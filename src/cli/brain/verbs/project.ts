@@ -8,7 +8,8 @@ import { resolve } from "node:path";
 
 import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
 import { findVaultPointer, readVaultPointer } from "../../../core/paths/index.ts";
-import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { parse, resolveBrainVault } from "../helpers.ts";
 
 export async function cmdBrainProject(argv: string[]): Promise<number> {
   const action = argv[0];

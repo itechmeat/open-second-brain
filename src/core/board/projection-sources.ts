@@ -30,9 +30,9 @@ import { listPledges, pledgeRel } from "../commitments/pledges.ts";
 import {
   SETTING_BOARD_DONE_WINDOW_DAYS,
   SETTING_BOARD_OBLIGATION_LEAD_DAYS,
-  type StorePartition,
 } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { lanePagesInStore, laneVaultRoot } from "../store/lane-pages.ts";
 import { foldLaneEntries, LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND } from "../store/lane-records.ts";

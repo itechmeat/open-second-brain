@@ -12,10 +12,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  collectMaintenanceActions,
-  type MaintenanceCollectError,
-} from "../../../src/core/upkeep/maintenance/collect.ts";
+import { collectMaintenanceActions } from "../../../src/core/upkeep/maintenance/collect.ts";
+import type { MaintenanceCollectError } from "../../../src/core/rules/index.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 

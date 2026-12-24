@@ -20,7 +20,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
+import { NEEDS_LLM_STEP } from "../../../src/core/answers/llm-step.ts";
 import {
   SKILL_BENCH_CHECK,
   type SkillBenchmarkTask,
@@ -28,18 +28,18 @@ import {
 import {
   SKILL_REWRITE_ROUND_ARM,
   SKILL_REWRITE_STEP,
-  SKILL_REWRITE_VERDICT,
   buildRewriteEnvelopes,
   buildRewriteGradeRecord,
   buildRewriteHeldoutEnvelopes,
   checkRewriteHeldout,
-  resolveSkillRewriteMode,
   runRewriteJudge,
   scoreRewriteTranscripts,
   selectRewriteCandidate,
   type RewriteSubmission,
   type RewriteTaskScore,
 } from "../../../src/core/surface/skill-rewrite.ts";
+import { SKILL_REWRITE_VERDICT } from "../../../src/core/surface/skill-rewrite-spec.ts";
+import { resolveSkillRewriteMode } from "../../../src/core/paths/index.ts";
 import {
   buildSkillRewriteSpec,
   SKILL_REWRITE_METRIC,

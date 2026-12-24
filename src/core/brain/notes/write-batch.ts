@@ -43,7 +43,7 @@ import {
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { atomicWriteFileSync, FileDriftError, fileMatchesExpected } from "../../fs-atomic.ts";
 import {
   NOTE_WRITE_POLICY_MEMBERS,
@@ -64,8 +64,8 @@ import {
   parseFrontmatterTextWithNotices,
   readPageForEdit,
 } from "../../vault.ts";
-import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../graph/privacy-markers.ts";
-import { normToken } from "../../graph/visibility.ts";
+import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../paths/index.ts";
+import { normToken } from "../../paths/index.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import { writePathAdvisoryField, type WritePathAdvisoryField } from "./write-path-advisory.ts";
 import type { AppendApplyEvidenceInput, AppendApplyEvidenceOptions } from "../../rules/index.ts";
@@ -73,15 +73,15 @@ import { appendBrainNote, type AppendBrainNoteInput } from "./note.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD, originChannelStamp } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { preferencePath, validateSlug } from "../paths.ts";
-import type { WriteSubject } from "../../audit/receipts/types.ts";
+import type { WriteSubject } from "../../rules/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../../fs/index.ts";
 import { writeBatchPrivacy } from "./write-batch-privacy.ts";
 import type { NoteBatchPolicy, NoteTargetPolicy } from "./note-walk.ts";
 import type { OperationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { BRAIN_APPLY_RESULT } from "../types.ts";
-import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,
@@ -841,7 +841,7 @@ function mutationChannelStamp(existing: FrontmatterMap): FrontmatterMap {
  * `sensitivity`). Unlike {@link RESERVED_UPDATE_FRONTMATTER_KEYS} these are
  * boundary state one layer over: the read roots resolve a deny value under
  * any of them to the same reserved remote-deny token
- * (`graph/privacy-markers.ts`). A caller-named update may rewrite a
+ * (`paths/privacy-markers.ts`). A caller-named update may rewrite a
  * marker's VALUE freely while the note's deny status stands still - an
  * `access: read-only`, or a move from `access: public` to `access: team`,
  * changes nothing the read roots act on - but a merge that would CLEAR the

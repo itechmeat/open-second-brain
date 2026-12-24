@@ -23,7 +23,7 @@ import { createHash } from "node:crypto";
 
 import { foldBoard, type BoardFold } from "../../../src/core/board/fold.ts";
 import { foldText, mixedBoard } from "./fixtures/mixed-board.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { at, createBody, MINUTE, placed, T0, ulidAt } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 

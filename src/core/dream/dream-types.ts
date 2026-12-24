@@ -370,7 +370,7 @@ export type DreamHealEnrichment = (
   vault: string,
   options: {
     readonly safeguard?: import("../brain/policy/index.ts").Safeguard;
-    readonly onProgress?: import("../brain/progress.ts").ProgressSink;
+    readonly onProgress?: import("../answers/progress.ts").ProgressSink;
   },
 ) => {
   readonly scanned: number;
@@ -587,7 +587,7 @@ export interface DreamOptions {
    * Emitted at the same boundaries `safeguard` is checked at, because a
    * run worth guarding with a deadline is a run worth reporting on.
    */
-  readonly onProgress?: import("../brain/progress.ts").ProgressSink;
+  readonly onProgress?: import("../answers/progress.ts").ProgressSink;
   /**
    * Time budget of the view render at the end of the pass, in
    * milliseconds (default `VIEW_DREAM_BUDGET_MS`); pages it does not reach

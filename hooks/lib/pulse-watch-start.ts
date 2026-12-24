@@ -47,7 +47,7 @@ import {
   pulseWatchUnitInstalled,
 } from "../../src/core/pages/pulse/watch-unit.ts";
 import { readPulseWebSettings } from "../../src/core/pages/pulse/web-settings.ts";
-import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/index.ts";
 
 type WatchModule = typeof import("../../src/core/pages/pulse/watch.ts");
 

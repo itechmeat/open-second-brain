@@ -45,14 +45,9 @@ import type * as Custody from "../../../core/brain/secrets/index.ts";
 type CustodyDoor = typeof Custody;
 import { EGRESS_REDACTION_NOTICE, redactForEgress } from "../../../core/egress/guard.ts";
 import { SECRET_VERB_USAGE, secretOpAccepts } from "../help-text.ts";
-import {
-  assertDestinationOutsideView,
-  brainVerbContext,
-  fail,
-  ok,
-  okJson,
-  parse,
-} from "../helpers.ts";
+import { assertDestinationOutsideView } from "../../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { readStdinText } from "../../stdin.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 

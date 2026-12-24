@@ -10,7 +10,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,6 +77,7 @@ describe("session-level boundary at import", () => {
       now: NOW,
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.boundary_decision).toBe("ignore");
     expect(result.turns_scanned).toBe(0);
@@ -96,6 +97,7 @@ describe("session-level boundary at import", () => {
       now: NOW,
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.boundary_decision).toBe("stateless");
     expect(result.signals_created).toBe(0);
@@ -119,6 +121,7 @@ describe("message-level boundary at import", () => {
       now: NOW,
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.boundary_decision).toBe("capture");
     expect(result.suppressed_turns).toBe(1);
@@ -141,6 +144,7 @@ describe("fact extraction at import", () => {
       now: NOW,
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(first.facts_extracted).toBe(1);
     const second = await importSession(vault, path, {
@@ -151,6 +155,7 @@ describe("fact extraction at import", () => {
       now: NOW,
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(second.facts_extracted).toBe(0);
     expect(second.facts_deduped).toBe(1);
@@ -166,6 +171,7 @@ describe("fact extraction at import", () => {
       now: NOW,
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.boundary_decision).toBe("capture");
     expect(result.suppressed_turns).toBe(0);
@@ -193,6 +199,7 @@ describe("the policy operations an import hands to its writers", () => {
           now: NOW,
           format: "claude",
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         }),
       ).rejects.toThrow(
         new TypeError(`importSession requires the policy operation ${member} from the caller`),

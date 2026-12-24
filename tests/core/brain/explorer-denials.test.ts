@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { collectExplorerDenials } from "../../../src/core/brain/explorer.ts";
+import { collectExplorerDenials } from "../../../src/core/brain/temporal/explorer.ts";
 import {
   moveToRetired,
   writePreference,

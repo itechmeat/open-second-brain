@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 
 import type { ResolvedSearchConfig, TunedParameters } from "./types.ts";
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 

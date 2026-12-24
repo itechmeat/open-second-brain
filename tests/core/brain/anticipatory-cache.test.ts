@@ -10,7 +10,7 @@
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -676,6 +676,7 @@ describe("hook integration", () => {
         prompt: "plain prompt with no markers",
       },
       {
+        readDeviceId,
         searchOperations,
         stampReads,
         policy: testRulePolicy,
@@ -704,6 +705,7 @@ describe("hook integration", () => {
         prompt: "plain prompt",
       },
       {
+        readDeviceId,
         searchOperations,
         stampReads,
         policy: testRulePolicy,

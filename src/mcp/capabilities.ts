@@ -1,9 +1,6 @@
 import type { RuntimeCapabilityWindow, ToolScope } from "../core/serving/index.ts";
-import {
-  RUNTIME_FACTS,
-  TOOL_CEILING_KIND,
-  type InstallTargetId,
-} from "../core/runtime/host-facts.ts";
+import { RUNTIME_FACTS, TOOL_CEILING_KIND } from "../core/runtime/host-facts.ts";
+import type { InstallTargetId } from "../core/paths/index.ts";
 import type {
   HostCeilingReport,
   ToolCapabilityEntry,

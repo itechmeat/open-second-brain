@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The record-lane modules on the lane page store (task 2.10 WP6), each in
  * every mode: an unswitched machine writes its pages, a store-only machine
@@ -41,11 +41,11 @@ import {
   removePledge,
   showPledge,
 } from "../../../src/core/commitments/pledges.ts";
-import { isProfileStale, writeProfileDoc } from "../../../src/core/brain/profile-doc.ts";
+import { isProfileStale, writeProfileDoc } from "../../../src/core/brain/temporal/profile-doc.ts";
 import {
   loadLatestReportSnapshot,
   writeReportSnapshot,
-} from "../../../src/core/brain/report-snapshot.ts";
+} from "../../../src/core/brain/temporal/report-snapshot.ts";
 import { loadPersonas, personasDir } from "../../../src/core/brain/notes/write-session/personas.ts";
 import {
   createWriteSession,
@@ -55,7 +55,8 @@ import {
   saveWriteSession,
 } from "../../../src/core/brain/notes/write-session/store.ts";
 import type { WriteSessionRecord } from "../../../src/core/brain/notes/write-session/types.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import {
   autoCloseRecalledGaps,
   GAP_TASK_CLOSED_RETENTION_MS,
@@ -65,7 +66,7 @@ import {
   promoteGapsToTasks,
   type GapRecallRetriever,
 } from "../../../src/core/search/gaps/gap-loop.ts";
-import type { RecallResultSet } from "../../../src/core/delivery/recall-inject.ts";
+import type { RecallResultSet } from "../../../src/core/search/index.ts";
 import {
   archiveCapture,
   listAllCaptures,
@@ -114,7 +115,7 @@ import {
   setIntention,
   showIntention,
 } from "../../../src/core/commitments/intentions.ts";
-import { discoverIdeas } from "../../../src/core/brain/idea-discovery.ts";
+import { discoverIdeas } from "../../../src/core/brain/temporal/idea-discovery.ts";
 import { commitDesignNote } from "../../../src/core/claims/design-note.ts";
 import {
   listOpenDecisions,
@@ -377,8 +378,8 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       lastErrors: [],
       failReason: null,
     });
-    const a = createWriteSession(vault, at, build);
-    const b = createWriteSession(vault, at, build);
+    const a = createWriteSession(vault, at, readDeviceId, build);
+    const b = createWriteSession(vault, at, readDeviceId, build);
     expect(a.id).not.toBe(b.id);
     saveWriteSession(vault, { ...a, attempts: 1 });
     expect(readWriteSession(vault, a.id, at).session?.attempts).toBe(1);
@@ -784,7 +785,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
         slug: "tabs",
         source: ["[[notes/a.md]]"],
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
       policy: testRulePolicy,
@@ -855,7 +856,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
         date: "2026-11-06",
         slug: "otter-care",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const ideas = discoverIdeas(
       vault,

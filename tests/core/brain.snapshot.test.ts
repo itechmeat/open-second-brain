@@ -33,7 +33,7 @@ import {
   BRAIN_MANIFEST_SCHEMA_VERSION,
   manifestSidecarPath,
   readManifestSidecar,
-} from "../../src/core/brain/manifest.ts";
+} from "../../src/core/snapshots/snapshot-transient.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../src/core/brain/types.ts";
 import { extractSnapshotArchive } from "../helpers/snapshot-archive.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";

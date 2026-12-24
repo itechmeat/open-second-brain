@@ -39,7 +39,7 @@
  *     a `VaultScope` with classified rules for both polarities.
  */
 
-import { STORE_VAULT_DIR } from "../../../store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../fs/index.ts";
 import { existsSync, readdirSync, realpathSync, statSync, type Dirent } from "node:fs";
 import { join, sep } from "node:path";
 
@@ -50,10 +50,10 @@ import { toPosix } from "../../../path-safety.ts";
 import {
   DEFAULT_VAULT_IGNORE_PATHS,
   classifyVaultPathRule,
-  pathCovers,
   type VaultPathRule,
   type VaultScopeRules,
 } from "./defaults.ts";
+import { pathCovers } from "../../../paths/index.ts";
 import { admitToIndex } from "./index-admission.ts";
 
 export {

@@ -9,7 +9,7 @@
  * the owner, nothing written.
  */
 
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { repairKey } from "../../../../src/core/repairs/records.ts";
 import { newUlid } from "../../../../src/core/store/ulid.ts";

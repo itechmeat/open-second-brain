@@ -48,7 +48,7 @@ import {
   todaySpendUsd,
 } from "../../../src/core/decision-model/record.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
-import type { PlatformDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../src/core/paths/index.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { recallInjectFilterOutcome } from "../../../src/core/delivery/recall-inject.ts";

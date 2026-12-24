@@ -22,7 +22,7 @@ import {
   type SpellingEntry,
   type SpellingIndex,
 } from "../../../src/core/pulse/resolver.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { archiveRec, at, closeRec, itemRec, numberRec, ref, slotRec } from "./fixtures/records.ts";
 
 const fold = (records: StoreRecord[]) => foldPulse(records, { now: at(600) });

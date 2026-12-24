@@ -13,7 +13,7 @@ import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
 import { BOARD_SETTINGS } from "../../src/core/paths/index.ts";
 import { BOARD_LOCAL_REACH_ONLY } from "../../src/mcp/brain/board-tools.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { SETTING_SET_KIND } from "../../src/core/store/constants.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

@@ -40,8 +40,10 @@ import { posix, relative } from "node:path";
 import { resolveSkillsDir } from "../config.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { discoverSkills, skillRoots } from "./skills.ts";
-import { EXCLUDED_DIRS, listVaultPages, matchFrontmatterBlock, slugify } from "../vault.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
+import { EXCLUDED_DIRS, listVaultPages } from "../vault.ts";
+import { matchFrontmatterBlock } from "../paths/index.ts";
+import { slugify } from "../text/index.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
 import { observedReuseRates } from "../audit/observed-use.ts";
 import {
   ageDaysFromIso,
@@ -52,20 +54,20 @@ import {
   readTier,
   type PageTier,
 } from "../paths/index.ts";
-import { BRAIN_ROOT_REL } from "../brain/paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import {
   assertResponseCheck,
   registerResponseCheck,
   SEMANTIC_VIOLATION_CODES,
   semanticViolation,
   type SemanticViolation,
-} from "../brain/response-checks.ts";
+} from "../answers/response-checks.ts";
 import {
   assertResponseShape,
   SHAPE_ROOT_PATH,
   SKILL_PAGE_DRAFT_SHAPE,
   SKILL_PAGE_DRAFT_SURFACE,
-} from "../brain/response-shape.ts";
+} from "../answers/response-shape.ts";
 import {
   draftMaturePageSkillProposal,
   MATURE_PAGE_PATTERN_KIND,
@@ -75,7 +77,7 @@ import {
 } from "./skill-proposals.ts";
 import { assertCreateMatchAtReach, LaneEntryWithheldError } from "../store/lane-reach-guard.ts";
 import { BRAIN_CONFIDENCE, readConfidence, type PageConfidence } from "../brain/types.ts";
-import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 
 /** Lowest tier a page may carry and still be a skill candidate. */
 export const MATURE_PAGE_TIER: PageTier = PAGE_TIER.core;

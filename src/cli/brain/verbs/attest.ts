@@ -52,7 +52,8 @@ import {
   ATTESTATIONS_ABSENT_CODE,
 } from "../../../core/brain/policy/signals/codes.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
-import { brainVerbContext, fail, info, parse, writeJson, ok, okJson } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, info, writeJson, ok, okJson } from "../../output.ts";
 import { readStdinText } from "../../stdin.ts";
 
 const ATTEST_VERBS = Object.freeze({

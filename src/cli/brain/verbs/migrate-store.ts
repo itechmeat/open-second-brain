@@ -51,7 +51,8 @@ import {
   storeMigrationSite,
 } from "../../store-migration-host.ts";
 import { viewSteps } from "../../helpers.ts";
-import { brainVerbContext, failWith, parse, usageError, writeJson } from "../helpers.ts";
+import { brainVerbContext, parse, usageError } from "../helpers.ts";
+import { failWith, writeJson } from "../../output.ts";
 import {
   cohortLines,
   runForceReleaseGate,

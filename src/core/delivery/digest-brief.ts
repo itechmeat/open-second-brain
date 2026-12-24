@@ -5,10 +5,10 @@ import { deviceLocalStateRoot, vaultKey } from "../state/layout.ts";
 import { acquireProcessLock } from "../store/process-lock.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
-import { logDayReader } from "../brain/log-days.ts";
+import { logDayReader } from "../audit/log-days.ts";
 import { workrunPath, WORKRUN_PHASE } from "../dream/dream-workrun.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import type { QuietQuestion, BoardStoreSource, SessionBoardSource } from "../board/index.ts";
 import {
   QUIET_QUESTIONS_MORE_COMMAND,
@@ -19,7 +19,7 @@ import { quietNoticeShownToday, recordQuietNoticeDay } from "../board/quiet-noti
 import { boardShardsUnread, requireBoardStoreSource } from "../board/read.ts";
 import { MissingOperationError } from "../paths/index.ts";
 import { boardSessionStore } from "../board/session-block.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 
 const DELIVERED_LIMIT = 20;
 const BRIEF_LIMIT = 600;

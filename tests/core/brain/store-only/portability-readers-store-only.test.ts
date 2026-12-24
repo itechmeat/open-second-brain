@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Readers of preferences, retired rules and signals on a switched vault
  * with no `Brain/` tree: page dedup candidates, the semantics backfill
@@ -31,7 +31,7 @@ import {
   writePreference,
   type WritePreferenceInput,
 } from "../../../../src/core/rules/preference.ts";
-import { planSemanticsBackfill } from "../../../../src/core/brain/semantics-backfill.ts";
+import { planSemanticsBackfill } from "../../../../src/core/repairs/semantics-backfill.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { BRAIN_RETIRED_REASON } from "../../../../src/core/brain/types.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
@@ -131,7 +131,7 @@ test("the sources dashboard counts the store's signals", () => {
         date: "2026-11-06",
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 

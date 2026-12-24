@@ -40,15 +40,15 @@ import {
   significantTerms,
   type CoverageReport,
 } from "./coverage.ts";
-import { NEEDS_LLM_STEP, buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
-import { assertResponseShape, type ShapeDescriptor } from "../brain/response-shape.ts";
+import { NEEDS_LLM_STEP, buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
+import { assertResponseShape, type ShapeDescriptor } from "../answers/response-shape.ts";
 import {
   assertResponseCheck,
   registerResponseCheck,
   semanticViolation,
   SEMANTIC_VIOLATION_CODES,
   type SemanticViolation,
-} from "../brain/response-checks.ts";
+} from "../answers/response-checks.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { randomBytes } from "node:crypto";
 

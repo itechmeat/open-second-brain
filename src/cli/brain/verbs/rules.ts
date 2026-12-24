@@ -14,7 +14,8 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { parse, resolveBrainAgent, usageError } from "../helpers.ts";
 
 const USAGE =
   "usage: o2b brain rules unclassified [--limit <n>] [--after <id>] [--json]\n" +

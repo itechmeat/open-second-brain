@@ -20,7 +20,7 @@
  * explained them while four other modules re-derived them in silence.
  */
 
-import { normalisePathSegments, pathCovers } from "../vault-scope/defaults.ts";
+import { normalisePathSegments, pathCovers } from "../../../paths/index.ts";
 
 /**
  * Canonical form of one declared prefix: no `./` segments, no repeated

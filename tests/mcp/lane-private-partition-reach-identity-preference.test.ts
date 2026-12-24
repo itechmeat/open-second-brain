@@ -19,7 +19,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { readStoreEntities } from "../../src/core/store/read/store-entities.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
-import { slugify } from "../../src/core/vault.ts";
+import { slugify } from "../../src/core/text/index.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import {

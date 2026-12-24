@@ -6,7 +6,7 @@
  * baseline line count.
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import type { PulseAuthority } from "./constants.ts";
 import type { PulseDiffOp } from "./types.ts";
 

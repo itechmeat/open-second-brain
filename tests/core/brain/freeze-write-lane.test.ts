@@ -35,7 +35,7 @@ import {
   VaultFrozenError,
   WRITE_LANE,
   resetFreezeMarkerCache,
-} from "../../../src/core/brain/freeze-marker.ts";
+} from "../../../src/core/store/freeze-gate.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { brainDirs, brainDirsForWrite } from "../../../src/core/brain/paths.ts";
@@ -73,6 +73,7 @@ import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";
 import {
   hygieneScanPort,
   hygieneGate,
+  recompileOperations,
   healthBaselinePort,
   laneRunPlaces,
   machinePlaces,
@@ -436,6 +437,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
         ),
         {
           snapshotGate: hygieneGate(defaultConfigPath()),
+          ...recompileOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,

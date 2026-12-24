@@ -13,7 +13,7 @@ import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +26,7 @@ import {
   planExtractSignalsPrefiltered,
   recordExtractPrefilterCommit,
 } from "../../../src/core/rules/extract-signals-prefilter.ts";
-import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
+import { ResponseShapeError } from "../../../src/core/answers/response-shape.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import {
   decisionModelModeFor,
@@ -101,6 +101,7 @@ function commit(items: unknown[], now: Date, opts: { dedup?: Map<string, DedupIn
       writeApprovalEnabled: false,
       ...(opts.dedup !== undefined ? { dedup: opts.dedup } : {}),
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );

@@ -15,7 +15,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { writeLanePage } from "../../src/core/store/lane-pages.ts";

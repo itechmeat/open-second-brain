@@ -58,16 +58,15 @@ import {
 } from "../paths/index.ts";
 import { renderUnifiedDiff } from "../diff.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { ManagedBlockError, insertManagedBlock, type BlockOpts } from "./managed-block.ts";
+import { ManagedBlockError, insertManagedBlock } from "./managed-block.ts";
+import type { BlockOpts } from "../paths/index.ts";
 import {
   RULES_BLOCK_ERROR_KIND,
-  RULES_BLOCK_ID,
-  RULES_BLOCK_MARKERS,
-  type RulesBlockId,
   RulesBlockError,
   removeRulesBlock,
   writeRulesBlock,
 } from "./rules-block.ts";
+import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "../paths/index.ts";
 import type { InstallEnv } from "./types.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 

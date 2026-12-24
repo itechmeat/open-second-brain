@@ -19,10 +19,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendClaimEvent } from "../../../../src/core/claims/truth/store.ts";
-import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
-import { ownerScopeView } from "../../../../src/core/brain/owner-scope-view.ts";
+import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
+import { ownerScopeView } from "../../../../src/core/sources/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../../../src/core/brain/artifact-ref-view.ts";
-import { reachView } from "../../../../src/core/brain/reach-view.ts";
+import { reachView } from "../../../../src/core/sources/reach-view.ts";
 import { claimEventsReport } from "../../../../src/core/claims/truth/claim-events-report.ts";
 
 // The counters live beside forwarding mocks installed over the three

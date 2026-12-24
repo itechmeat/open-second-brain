@@ -17,12 +17,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { LEGACY_VIEW_DEFAULT_DIR, VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
+import { LEGACY_VIEW_DEFAULT_DIR, VIEW_DEFAULT_DIR } from "../../../src/core/paths/index.ts";
 import { finishDefaultFolder } from "../../../src/core/view/default-folder.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
 import { resolveViewTarget } from "../../../src/core/config.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedPreference } from "./fixtures/seed.ts";

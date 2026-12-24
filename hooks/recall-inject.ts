@@ -76,10 +76,12 @@ import {
   recallInjectAuditDetails,
   recallInjectTelemetryMetadata,
   recallLoadError,
-  type RecallInjectDecision,
-  type RecallInjectFilter,
-  type RecallRetriever,
 } from "../src/core/delivery/recall-inject.ts";
+import type {
+  RecallInjectDecision,
+  RecallInjectFilter,
+  RecallRetriever,
+} from "../src/core/search/index.ts";
 import { RECALL_CHANNEL } from "../src/core/audit/gate-telemetry.ts";
 import {
   RECALL_TELEMETRY_MODE,

@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openClaims } from "../../src/core/claims/index.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { FACT_ROUTE_HOST } from "../../src/core/rules/signal.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -99,6 +99,7 @@ describe("configuration reads arrive as values", () => {
       sessionRef: "session#turn-1",
       dedup: new Map(),
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     };
     expect(() => routeExtractedFacts(vault, input as never, defaultConfigPath())).toThrow(
       "routeExtractedFacts requires ambientWriteback from the caller",

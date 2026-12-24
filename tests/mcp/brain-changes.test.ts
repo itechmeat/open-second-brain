@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { STORE_CATCH_UP_INTERVAL_ENV } from "../../src/core/search/brain-store/constants.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";

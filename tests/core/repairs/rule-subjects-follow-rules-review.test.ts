@@ -32,9 +32,10 @@ import {
 } from "../../../src/core/repairs/rules/rule-subjects-follow-rules.ts";
 import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
-import type { RecordBody, StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { RecordBody, StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { shardMonth, shardPath } from "../../../src/core/store/store-paths.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { rec } from "../store/fixtures/fold-records.ts";
 import { records, repairsOn } from "./helpers.ts";

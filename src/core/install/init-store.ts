@@ -26,14 +26,16 @@ import {
   type MachinePlace,
 } from "../config.ts";
 import { ulidFromSeed } from "../store/ulid.ts";
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
-import { STORE_PARTITIONS } from "../store/constants.ts";
-import { initStore, StoreInitRefusal } from "../store/store-init.ts";
+import { STORE_PARTITIONS } from "../store-engine/index.ts";
+import { initStore } from "../store/store-init.ts";
+import { StoreInitRefusal } from "../store-engine/index.ts";
 import { bindStoreIdentity } from "../store/store-identity.ts";
-import { inspectStore, openStore, StoreOpenError } from "../store/store-open.ts";
+import { inspectStore, openStore } from "../store/store-open.ts";
+import { StoreOpenError } from "../store-engine/index.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import type { TopicsViewWriterGroup } from "../topics/index.ts";
 import { isStoreOnly } from "../store/store-only.ts";

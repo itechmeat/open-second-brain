@@ -7,14 +7,12 @@ import { isValidIsoInstant } from "../../../core/text/index.ts";
 import {
   brainVerbContext,
   resolveBrainAgent,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
   parse,
   policyGroups,
   usageError,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 /**
  * `o2b brain health-baseline` - operate the acknowledge-before watermark

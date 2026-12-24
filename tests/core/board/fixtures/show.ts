@@ -14,7 +14,7 @@ import { boardStoreWith } from "../../../../src/core/maintenance/board-store.ts"
 import { runBoardAction, type BoardActionRequest } from "../../../../src/core/board/actions.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import { VIEW_BOARD } from "../../../helpers/pulse-operations.ts";
-import { VIEW_DEFAULT_DIR } from "../../../../src/core/view/constants.ts";
+import { VIEW_DEFAULT_DIR } from "../../../../src/core/paths/index.ts";
 import { bytesSum, writeRender } from "../../../../src/core/view/view-records.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { humanContext } from "./actions.ts";

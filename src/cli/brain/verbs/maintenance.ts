@@ -68,20 +68,18 @@ import {
 import type { EmbeddingSpendPreview, SearchGroupsOf } from "../../../core/search/index.ts";
 import { onInterrupt } from "../../interrupt.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
+import { MAINTENANCE_USAGE } from "../help-text.ts";
 import {
-  MAINTENANCE_USAGE,
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   parse,
   customTaskSettings,
   laneTaskOperations,
   openRulePolicy,
   policyGroups,
 } from "../helpers.ts";
-import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { restrictToOwner } from "../../../core/runtime/index.ts";
+import { processDirsEnv } from "../../../core/runtime/index.ts";
 
 /**
  * What this verb's exit code says, and why a refusal has its own number.

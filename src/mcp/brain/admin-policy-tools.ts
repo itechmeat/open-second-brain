@@ -1,7 +1,8 @@
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { absoluteVaultRoot, callerEnv } from "../../core/runtime/connection-context.ts";
+import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
 /**
  * The vault-policy tools of the admin family: the label vocabulary
  * (`brain_labels`), the frontmatter tier guard (`brain_tiers`) and the
@@ -13,26 +14,26 @@ import { absoluteVaultRoot, callerEnv } from "../../core/runtime/connection-cont
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { StandingRulesWriteRefusedError } from "../../core/rules/standing-rules.ts";
+import { StandingRulesWriteRefusedError } from "../../core/brain/paths.ts";
 import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
 import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
-import type { FrontmatterMap } from "../../core/types.ts";
+import type { FrontmatterMap } from "../../core/text/index.ts";
 import { readLabels } from "../../core/text/index.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
 import { coerceStrList, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**

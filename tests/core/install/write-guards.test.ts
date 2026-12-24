@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
 import { openPolicy, type PolicyHandle } from "../../../src/core/brain/policy/index.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";

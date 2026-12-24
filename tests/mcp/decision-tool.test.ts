@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/text/index.ts";
 
 /**
  * The fence a remote read of an unstamped decision page carries

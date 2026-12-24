@@ -23,20 +23,21 @@ import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import {
   isDeviceSwitched,
-  migratedMark,
   MIGRATION_COHORT_KIND,
   MIGRATION_STREAM,
-} from "../../../src/core/store-migration/migration-records.ts";
+} from "../../../src/core/store/switch-facts.ts";
+import { migratedMark } from "../../../src/core/store/lane-records.ts";
 import {
   migrationDir,
   readMigrationState,
@@ -63,7 +64,7 @@ import {
   readRemovalInProgress,
   REMOVAL_RUN_PREFIX,
 } from "../../../src/core/store-migration/removal.ts";
-import { legacyDevices } from "../../../src/core/store-migration/migration-records.ts";
+import { legacyDevices } from "../../../src/core/store/switch-facts.ts";
 import {
   cohortStatus,
   legacyEvidenceInput,

@@ -16,21 +16,21 @@
  */
 
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import type { EventAnchorBackfillResult } from "../../../core/search/index.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { info, ok } from "../../output.ts";
 import {
   flagBoolean,
-  parseFlags,
   resolveConfig,
   resolveConfigPath,
   searchAdvisoryStream,
   VAULT_FLAGS,
 } from "../helpers.ts";
+import { parseFlags } from "../../argparse.ts";
 
 /**
  * The state this verb leaves an operator in when work remains: indexed

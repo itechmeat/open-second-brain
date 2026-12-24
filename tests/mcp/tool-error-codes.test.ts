@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Mock } from "bun:test";
 
 import { BrainPreferenceNotFoundError } from "../../src/core/rules/apply-evidence.ts";
-import { CountGuardError } from "../../src/core/brain/count-guard.ts";
+import { CountGuardError } from "../../src/core/answers/count-guard.ts";
 import {
   ExpirationTargetNotFoundError,
   ExpirationValueError,
@@ -28,24 +28,24 @@ import {
 import { BrainParseError } from "../../src/core/brain/parse-error.ts";
 import { BrainStatusFolderMismatchError } from "../../src/core/rules/preference.ts";
 import { PinnedBatchError } from "../../src/core/delivery/pinned.ts";
-import { SHAPE_VIOLATION_CODES } from "../../src/core/brain/response-shape.ts";
-import { SEMANTIC_VIOLATION_CODES } from "../../src/core/brain/response-checks.ts";
+import { SHAPE_VIOLATION_CODES } from "../../src/core/answers/response-shape.ts";
+import { SEMANTIC_VIOLATION_CODES } from "../../src/core/answers/response-checks.ts";
 import {
   SafeguardAbortError,
   SafeguardTimeoutError,
 } from "../../src/core/brain/policy/safeguard.ts";
 import { WriteBatchError } from "../../src/core/brain/notes/write-batch.ts";
-import { ConfigReadError } from "../../src/core/config.ts";
+import { ConfigReadError } from "../../src/core/paths/index.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../../src/core/search/search-error.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../../src/core/brain/policy/write-binding/index.ts";
+import { VAULT_ADAPTER_REQUIRED_CODE } from "../../src/core/paths/index.ts";
 import {
-  VAULT_ADAPTER_REQUIRED_CODE,
   VAULT_BINDING_MISMATCH_CODE,
   VaultAdapterRequiredError,
   VaultBindingMismatchError,
   VaultBindingsUnreadableError,
 } from "../../src/core/vault-adapter/index.ts";
-import { PENDING_STAGE_CONFLICT_CODE } from "../../src/core/brain/notes/pending/pending-lanes.ts";
+import { PENDING_STAGE_CONFLICT_CODE } from "../../src/core/paths/index.ts";
 import {
   WRITE_REFUSAL_CODES,
   STORAGE_ERROR_CODES,

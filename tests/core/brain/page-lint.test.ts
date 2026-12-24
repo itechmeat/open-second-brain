@@ -20,7 +20,6 @@ import {
   NEAR_DUPLICATE_JACCARD,
   NEAR_DUPLICATE_MAX_CANDIDATES,
   PAGE_LINT_KEY,
-  PAGE_LINT_MAX_FINDINGS,
   PAGE_LINT_SKIP_REASON,
   PAGE_LINT_UNAVAILABLE_CODE,
   UNDATED_QUANTITY_CODE,
@@ -31,6 +30,7 @@ import {
   type LintContext,
   type NearDuplicateCandidate,
 } from "../../../src/core/upkeep/page-lint.ts";
+import { PAGE_LINT_MAX_FINDINGS } from "../../../src/core/sources/distill/quote-verdict.ts";
 import { LINT_CONSOLIDATE_KIND } from "../../../src/core/paths/index.ts";
 import {
   NEAR_DUPLICATE_MIN_TOKENS,

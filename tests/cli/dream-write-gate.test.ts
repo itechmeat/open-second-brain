@@ -11,7 +11,8 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
+import { readDeviceId } from "../../src/core/config.ts";
+import { resetFreezeMarkerCache } from "../../src/core/store/freeze-gate.ts";
 import { claimDreamOwner, claimSettled, readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import {
   answerWork,
@@ -22,7 +23,7 @@ import {
   type DreamQueue,
 } from "../../src/core/dream/queue/queue.ts";
 import { ROLLUP_SUMMARY_OPERATION } from "../../src/core/dream/queue/rollup-work.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -76,7 +77,7 @@ function brain(served: "files" | "store"): void {
         date: DAY,
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

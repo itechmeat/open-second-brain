@@ -10,7 +10,7 @@ import { chunkMarkdown } from "../../../src/core/search/chunker.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import { MIGRATED_FIELD } from "../../../src/core/store-migration/migration-records.ts";
 import { PRODUCT_DIGESTS } from "../../../src/core/search/brain-store/record-text.ts";
-import { LOG_CHAIN_FIELDS } from "../../../src/core/brain/log-chain.ts";
+import { LOG_CHAIN_FIELDS } from "../../../src/core/audit/log-chain.ts";
 
 function record(body: Record<string, unknown>) {
   return buildRecord({

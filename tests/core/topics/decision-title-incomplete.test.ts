@@ -17,7 +17,7 @@ import { logEventRecord } from "../../../src/core/store/dual-write-records.ts";
 import { laneEntryRecord } from "../../../src/core/store/lane-records.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { isTopicPlanningInput, topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { decisionTitlesOfCatchUp } from "../../../src/core/topics/decision-titles.ts";
@@ -25,7 +25,7 @@ import {
   catchUpSettings,
   catchUpWhere,
   partitionRecords,
-} from "../../../src/core/view/catch-up.ts";
+} from "../../../src/core/store/catch-up.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimSettled, claimViewWriter, foldViewWriter } from "../../helpers/view-writer.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

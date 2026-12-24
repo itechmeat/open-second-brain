@@ -49,7 +49,7 @@
  */
 
 import { compareCodeUnits } from "../../store/compare.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { SETTING_TOPIC_QUIET_DAYS } from "../../store/constants.ts";
 import { recordProjectOf } from "../../brain/record-origin.ts";
@@ -63,7 +63,7 @@ import {
 } from "../../topics/constants.ts";
 import { foldTopics, topicOfRecord } from "../../topics/fold.ts";
 import { isTopicRecordKind } from "../../topics/records.ts";
-import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND, repairOf } from "../records.ts";
+import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND, repairOf } from "../../store/repair-records.ts";
 import type { PlannedRecord, RepairRule, Violation } from "../types.ts";
 
 export const TOPICS_BY_PROJECT_RULE = "topics-by-project";

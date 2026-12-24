@@ -11,18 +11,19 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public KNOWLEDGE_TOOLS surface.
  */
 
-import { absoluteVaultRoot, callerCwd } from "../../core/runtime/connection-context.ts";
+import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
+import { callerCwd } from "../../core/runtime/index.ts";
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
 import { listContextPackEvidence } from "../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../core/delivery/context-pack-outcome.ts";
-import { isoSecond } from "../../core/brain/time.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
+import { isoSecond } from "../../core/paths/index.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
 import type { CodegraphReport } from "../../core/project-history/index.ts";
 import { toolPath } from "./device-path.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, contextVault, openRulePolicy } from "../tool-contract.ts";

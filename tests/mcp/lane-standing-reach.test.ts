@@ -24,11 +24,8 @@ import { appendRecord } from "../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { HLC_MAX_DRIFT_MS } from "../../src/core/store-engine/index.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
-import {
-  laneEntryInPrivate,
-  readLaneText,
-  writeLanePage,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { readLaneText, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { lanePlaceOf } from "../../src/core/store/lane-paths.ts";
 import { LANE_ENTRY_KIND, laneEntryKey } from "../../src/core/store/lane-records.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";

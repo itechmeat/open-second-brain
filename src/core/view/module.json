@@ -15,8 +15,8 @@
   ],
   "exceptions": [
     {
-      "imports": "core/brain/delivery-shaping.ts",
-      "until": "a module claims this file and the import uses its door"
+      "imports": "core/answers/delivery-shaping.ts",
+      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/ledger-shards.ts",
@@ -72,10 +72,6 @@
     },
     {
       "imports": "core/store/content-write-gates.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/envelope.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

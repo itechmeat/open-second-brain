@@ -20,13 +20,9 @@
  * is the pass's own; nothing else runs inside it.
  */
 
-import {
-  LOG_EVENT_KIND,
-  PREFERENCE_EVIDENCE_KIND,
-  SIGNAL_KIND,
-  type StorePartition,
-} from "../constants.ts";
-import type { StoreRecord } from "../envelope.ts";
+import { LOG_EVENT_KIND, PREFERENCE_EVIDENCE_KIND, SIGNAL_KIND } from "../constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { parseHlc } from "../../store-engine/index.ts";
 import type { ShardPosition } from "./shards-from.ts";
 

@@ -7,7 +7,7 @@ import { lanePlaceOf } from "../store/lane-paths.ts";
 import { opaqueFields } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 
 import { ensureInsideVault } from "../path-safety.ts";
 import { rebuildProceduralHints } from "./procedural-hints.ts";
@@ -25,9 +25,7 @@ import type {
 } from "../brain/types.ts";
 import {
   assertLaneWrite,
-  laneEntryInPrivate,
   lanePageExists,
-  lanePagesInStore,
   listLaneTree,
   parseLanePage,
   writeLaneText,
@@ -35,6 +33,7 @@ import {
   readLanePage,
   withLaneLock,
 } from "../store/lane-pages.ts";
+import { laneEntryInPrivate, lanePagesInStore } from "../store/lane-entry-store.ts";
 
 interface UsageRecord {
   readonly usedCount: number;

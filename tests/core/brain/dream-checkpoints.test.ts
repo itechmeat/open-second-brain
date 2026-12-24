@@ -1,6 +1,6 @@
 import { scanBrain, testDreamOperations } from "../../helpers/dream-operations.ts";
 import { testDreamHost } from "../../helpers/dream-host.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Dream tells the truth about its own progress (no-dead-ends, Unit E).
  *
@@ -37,7 +37,7 @@ import { join, relative, sep } from "node:path";
 import { dream } from "../../helpers/dream.ts";
 import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
 import { applyDreamPlan } from "../../../src/core/dream/dream-apply.ts";
-import { logDayReader } from "../../../src/core/brain/log-days.ts";
+import { logDayReader } from "../../../src/core/audit/log-days.ts";
 import type { PlanState } from "../../../src/core/dream/dream-plan.ts";
 import type { RefreshResult } from "../../../src/core/dream/dream-refresh.ts";
 import { loadBrainConfig } from "../../../src/core/brain/policy/config-exports.ts";
@@ -46,8 +46,8 @@ import {
   createSafeguard,
   SafeguardAbortError,
   SafeguardTimeoutError,
-  type Safeguard,
 } from "../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../src/core/integrity/index.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
@@ -94,7 +94,7 @@ function seedPromotion(target: string = vault, topic = "ckpt-topic"): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

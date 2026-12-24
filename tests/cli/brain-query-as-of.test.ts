@@ -17,6 +17,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -119,11 +120,12 @@ function seed(): void {
   writeSignal(vault, signal("lapsed", { expiration_date: LAPSED_EXPIRY }), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   writeSignal(
     vault,
     signal("evergreen", { created_at: "2026-05-02T00:00:00Z", date: "2026-05-02" }),
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

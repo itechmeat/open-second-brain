@@ -14,16 +14,20 @@ import { fileURLToPath } from "node:url";
 
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
-import { openStore, readStoreId } from "../../../src/core/store/store-open.ts";
-import { deviceStateDirFor, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { readStoreId } from "../../../src/core/store/store-inspect.ts";
+import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import {
   flushVerifiedPrefixes,
   resetVerifiedPrefixesForTests,
   trustVerifiedPrefixes,
-  VERIFIED_PREFIXES_EAGER_LINES,
-  VERIFIED_PREFIXES_VERIFIER,
   verifiedPrefixStats,
 } from "../../../src/core/store/verified-prefixes.ts";
+import {
+  VERIFIED_PREFIXES_EAGER_LINES,
+  VERIFIED_PREFIXES_VERIFIER,
+} from "../../../src/core/store-engine/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 

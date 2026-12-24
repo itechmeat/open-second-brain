@@ -8,22 +8,162 @@
 import { createHash } from "node:crypto";
 import { join, posix } from "node:path";
 
-import {
-  LEDGER_STREAM,
-  STORE_BLOBS_DIR,
-  STORE_PARTITIONS,
-  STORE_SHARD_EXT,
-  STORE_STREAMS,
-  type StorePartition as FormatPartition,
-  type StoreStream as FormatStream,
-} from "../store/constants.ts";
 import { isUlid, isValidDeviceId, isWindowsReservedDeviceId } from "./ids.ts";
 
+// ---- The names of the store format that the engine reads ----
+
+/** Format version written into every record envelope (`v`). */
+export const STORE_FORMAT_VERSION = 1;
+
+/** Whether an identity file's `format` is one this release knows; an absent one is the present format. */
+export function isKnownStoreFormat(format: unknown): boolean {
+  return format === undefined || format === STORE_FORMAT_VERSION;
+}
+
+/** The format document shipped into the store root and every partition. */
+export const STORE_FORMAT_FILE = "FORMAT.md";
+
+/** Per-partition identity file: the store id and the format version that created it. */
+export const STORE_IDENTITY_FILE = "store.json";
+
+/** Sensitivity partitions, each a separate top-level folder synced on its own. */
+export const STORE_PARTITIONS = Object.freeze(["shared", "private"] as const);
+
 /** A partition of a store: `shared` or `private`. */
-export type StorePartition = FormatPartition;
+export type StorePartition = (typeof STORE_PARTITIONS)[number];
+
+/**
+ * Streams inside a partition. `ledgers` carries one more path segment, the
+ * ledger name (`ledgers/<name>/<device>/<YYYY-MM>.jsonl`).
+ */
+export const STORE_STREAMS = Object.freeze([
+  "events",
+  "log",
+  "ledgers",
+  "topics",
+  "settings",
+  "digests",
+  "dream-work",
+  "dream-replay",
+  "board",
+  "pulse",
+] as const);
 
 /** A stream of a partition. */
-export type StoreStream = FormatStream;
+export type StoreStream = (typeof STORE_STREAMS)[number];
+
+/** The stream whose files sit one directory deeper, under a ledger name. */
+export const LEDGER_STREAM: StoreStream = "ledgers";
+
+/** Content-addressed blob directory inside a partition. */
+export const STORE_BLOBS_DIR = "blobs";
+
+/** Extension of every shard file. */
+export const STORE_SHARD_EXT = "jsonl";
+
+/**
+ * Envelope fields in the order the appender writes them. `topic` and
+ * `scope` may be `null`; every other field is always present.
+ */
+export const ENVELOPE_FIELDS = Object.freeze([
+  "v",
+  "id",
+  "hlc",
+  "device",
+  "agent",
+  "kind",
+  "scope",
+  "topic",
+  "sum",
+  "body",
+] as const);
+export type EnvelopeField = (typeof ENVELOPE_FIELDS)[number];
+
+/**
+ * Reserved key of a blob reference body: `{ "$blob": <sha256>, "bytes": <n> }`.
+ * A record whose body was spilled into `blobs/` carries this body on its
+ * line; the real body is the blob's content.
+ */
+export const BLOB_REF_KEY = "$blob";
+
+/** The byte-count key that rides beside {@link BLOB_REF_KEY}. */
+export const BLOB_REF_BYTES_KEY = "bytes";
+
+/** Store-level record kind: a compaction replaced one set of shards with another. */
+export const COMPACTED_KIND = "compacted";
+
+/**
+ * Record kinds the store layer itself defines and understands. Domain
+ * kinds (signals, topics, settings) are defined by the modules that own
+ * them, in later waves.
+ */
+export const STORE_RECORD_KINDS = Object.freeze([COMPACTED_KIND] as const);
+
+/**
+ * Line-size cap in bytes, newline included. A record whose line would be
+ * longer is written with its body spilled into a blob.
+ */
+export const STORE_LINE_CAP_BYTES = 16 * 1024;
+
+/**
+ * Deepest nesting of objects and arrays a record body may have, the body
+ * object itself counting as one level. A deeper body is never written and
+ * is read as a corrupt record, so checksumming a body peer-planted in a
+ * blob can never exhaust the stack.
+ */
+export const STORE_BODY_MAX_DEPTH = 64;
+
+/**
+ * Largest blob a reader loads. A spilled body is a record body (a pinned
+ * text, a signal, a ledger row), far below this; a larger file in a
+ * synced `blobs/` folder is refused unread rather than allocated.
+ */
+export const STORE_BLOB_MAX_BYTES = 64 * 1024 * 1024;
+
+/** Records or rows a long read handles between two hints to the garbage collector. */
+export const GC_HINT_EVERY = 32_768;
+
+/**
+ * File in a store root the store was relocated away from (the 2.0.0
+ * default outside the vault): names the store id and the new root. The old
+ * root stays as an inactive recovery copy; nothing writes it again.
+ */
+export const STORE_RELOCATED_FILE = "relocated.json";
+
+/** Device-local subdirectory of shard append locks (never inside the synced store). */
+export const STORE_LOCKS_DIR = "locks";
+
+/** Device-local subdirectory of the persisted hybrid logical clock. */
+export const STORE_CLOCK_DIR = "clock";
+
+/**
+ * Device-local file (in a store's device-local directory, one per store
+ * root, the root's hash before the extension) listing every shard this
+ * machine has seen, so a shard that later goes missing reads as
+ * unreadable rather than as "no records" (`seen-shards.ts`).
+ */
+export const SEEN_SHARDS_FILE = "seen-shards.json";
+
+/** Body field that carries the authority of a mutable-entity record. */
+export const AUTHORITY_FIELD = "authority";
+
+/** A human record that takes a device off the digest roster (`settings` stream). */
+export const DEVICE_RETIRE_KIND = "device-retire";
+
+/**
+ * Device-local subdirectory where blob temp files are written before they
+ * are linked into the store, when it is on the store's filesystem.
+ */
+export const STORE_TMP_DIR = "tmp";
+
+/**
+ * Prefix of a blob temp file written inside `blobs/` (when the device-local
+ * directory is on another filesystem). Readers and sync setups ignore
+ * names that start with a dot.
+ */
+export const BLOB_TEMP_PREFIX = ".tmp-";
+
+// ---- The paths of a store and of its device-local state ----
 
 /** A stream, with the ledger name the `ledgers` stream needs. */
 export interface StreamRef {

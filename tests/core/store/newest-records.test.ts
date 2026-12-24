@@ -29,10 +29,11 @@ import {
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { compareRecords, type StoreRecord } from "../../../src/core/store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { newestRecordOfEachDevice } from "../../../src/core/store/newest-records.ts";
 import { forEachPartitionRecord } from "../../../src/core/store/state-digest.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 

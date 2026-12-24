@@ -31,7 +31,7 @@ import {
 import { auditRowNamesPrivatePage, type AuditRecord } from "../reliability/audit.ts";
 import type { Authority } from "../store/constants.ts";
 import { DERIVED_FIELDS, normalizeDerivedKeys } from "../store/preference-fields.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import {
   auditRowRecord,
   DUAL_WRITE_LEDGERS,
@@ -46,7 +46,7 @@ import {
   truthClaimRowRecord,
   type RowPartition,
 } from "../store/dual-write-records.ts";
-import { isRecordLabel } from "../store/envelope.ts";
+import { isRecordLabel } from "../store-engine/index.ts";
 import {
   callerInput,
   operationPrivacy,
@@ -214,7 +214,7 @@ export const gitCommitRow: RecordFromItem = (_vault, item) => {
 /** The stem `pref-<slug>.history` of an edit-history shard name. */
 const HISTORY_SHARD_RE = /^pref-(.+)\.history(?:\.[a-z0-9-]{1,32})?\.jsonl$/;
 
-/** One edit-history entry, wrapped with its preference slug (`health/edit-history.ts`). */
+/** One edit-history entry, wrapped with its preference slug (`rules/lifecycle/edit-history.ts`). */
 export const editHistoryRow: RecordFromItem = (vault, item) => {
   const entry = rowOf(item);
   if (item.shape !== "line") throw new LegacyItemShapeError("not a ledger line");

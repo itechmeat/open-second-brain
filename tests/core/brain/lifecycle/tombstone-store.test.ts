@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Forgetting one record on a switched vault (the single-record lifecycle
  * verbs, design D14): with the frozen legacy tree still on disk and after
@@ -31,7 +31,7 @@ import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { renderActive } from "../../../../src/core/rules/active.ts";
 import { readSignals } from "../../../../src/core/store/read/signals.ts";
 import { readLanePage, writeLanePage } from "../../../../src/core/store/lane-pages.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainOutsideLog, partitionRecords, switchDevice } from "../store-only/fixtures.ts";
 import { storeRecordPages } from "../../../../src/core/rules/memory-pages.ts";
@@ -102,10 +102,12 @@ describe("a switched machine with the legacy tree still on disk", () => {
     const sig = writeSignal(env.vault, signalInput("forget-me"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const kept = writeSignal(env.vault, signalInput("keep-me"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     expect(existsSync(sig.path)).toBe(true);
@@ -202,14 +204,17 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const a = writeSignal(env.vault, signalInput("by-path"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const b = writeSignal(env.vault, signalInput("by-id"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const c = writeSignal(env.vault, signalInput("by-store"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
@@ -250,10 +255,12 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const a = writeSignal(env.vault, signalInput("old-fact"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const b = writeSignal(env.vault, signalInput("new-fact"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
@@ -277,10 +284,12 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const a = writeSignal(env.vault, signalInput("fact-before"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const b = writeSignal(env.vault, signalInput("fact-after"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
@@ -323,6 +332,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const a = writeSignal(env.vault, signalInput("corrected-fact"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
@@ -344,6 +354,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const flat = writeSignal(env.vault, signalInput("flatly-wrong"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     correct({
       policy: testRulePolicy,
@@ -398,10 +409,12 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const a = writeSignal(env.vault, signalInput("retire-by-store"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const b = writeSignal(env.vault, signalInput("expire-by-path"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
@@ -422,6 +435,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     writeSignal(env.vault, signalInput("present"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
@@ -452,6 +466,7 @@ describe("an unswitched machine", () => {
     const sig = writeSignal(env.vault, signalInput("legacy-forget"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const res = tombstone({
       policy: testRulePolicy,

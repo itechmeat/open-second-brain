@@ -1,8 +1,9 @@
 import { openDream, type DreamOwnerGroup } from "../../../core/dream/index.ts";
 import { machinePlace } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { setPrimaryAgent, type SetPrimaryAgentResult } from "../../../core/brain/set-primary.ts";
-import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { setPrimaryAgent, type SetPrimaryAgentResult } from "../../../core/repairs/set-primary.ts";
+import { brainVerbContext, parse, resolveBrainAgent } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 /**
  * On a brain with a dream owner (change `agent-neutral-dream`, design D4)

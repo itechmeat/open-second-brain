@@ -17,34 +17,19 @@ import {
   quotesReadable,
 } from "../../vault.ts";
 import { pathIsInside, posixRel } from "../../path-safety.ts";
-import { isBrainLogRel, isCompiledDigestRel } from "../../brain/paths.ts";
+import { isBrainLogRel, isCompiledDigestRel } from "../../brain/path-constants.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../graph/visibility.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../paths/index.ts";
 import { isOwnerVisible, pageOwner, remoteDenyVisibilityTokens } from "../../paths/index.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
-import { storeRecordPages, type StoreMemoryPage } from "../../rules/memory-pages.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
+import { storeRecordPages } from "../../rules/memory-pages.ts";
+import type { StoreMemoryPage } from "../../rules/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
+import type { CachedFrontmatter, FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { isStoreRecordPath } from "./store-record-path.ts";
 
-/**
- * A cached frontmatter read, plus whether the file could be read at all.
- *
- * The two are inseparable because `parseFrontmatter` resolves an
- * unreadable file to EMPTY metadata, which is byte-indistinguishable from
- * a genuinely field-less page. Every fail-open filter is right to ignore
- * the difference; the ownership boundary is not, and would leak an
- * owner-private page the moment its file is deleted, renamed, or made
- * unreadable after the last index run.
- */
-export interface CachedFrontmatter {
-  readonly meta: FrontmatterMap;
-  /** True when the file itself could not be READ, so nothing is known. */
-  readonly unreadable: boolean;
-}
-
-/** Per-`search()`-call frontmatter read cache, keyed by vault-relative path. */
-export type FrontmatterCache = Map<string, CachedFrontmatter>;
+export type { CachedFrontmatter, FrontmatterCache };
 
 /**
  * One frontmatter read per (vault, path) pair, shared across every filter
@@ -295,7 +280,7 @@ export function quotedNotesReadable(
  * The visibility tokens that say whether the page at `path` may be sent to a
  * model outside this machine, or `null` when it may not be told: the page
  * cannot be read, or it quotes a note a remote caller may not read. The tokens
- * fold in an informal privacy marker's reservation (`graph/privacy-markers.ts`),
+ * fold in an informal privacy marker's reservation (`paths/privacy-markers.ts`),
  * so a marker-only page, which has no caller-scope token at all, is withheld
  * like a formal one.
  */

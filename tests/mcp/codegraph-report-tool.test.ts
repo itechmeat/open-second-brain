@@ -15,7 +15,7 @@ import { delimiter, isAbsolute, join } from "node:path";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 
 let vault: string;
 

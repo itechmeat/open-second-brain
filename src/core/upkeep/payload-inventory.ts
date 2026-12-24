@@ -96,12 +96,8 @@ import {
 import { dirname, join, posix, relative, sep } from "node:path";
 
 import { continuityLogDir } from "../audit/continuity/store.ts";
-import {
-  BRAIN_LOG_REL,
-  BRAIN_PAYLOADS_REL,
-  BRAIN_SNAPSHOTS_REL,
-  vaultRelative,
-} from "../brain/paths.ts";
+import { BRAIN_LOG_REL, BRAIN_PAYLOADS_REL, BRAIN_SNAPSHOTS_REL } from "../brain/path-constants.ts";
+import { vaultRelative } from "../path-safety.ts";
 import { STORE_VAULT_DIR } from "../fs/index.ts";
 import type { OutsideReferences } from "./payload-store-references.ts";
 import { requirePolicyOperations } from "../paths/index.ts";

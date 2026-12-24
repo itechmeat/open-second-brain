@@ -6,7 +6,8 @@ import {
   readProceduralHints,
   rebuildProceduralHints,
 } from "../../../core/surface/procedural-hints.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainProceduralGraph(argv: string[]): Promise<number> {
   const sub = argv[0];

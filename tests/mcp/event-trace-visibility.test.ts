@@ -17,8 +17,8 @@ import {
   type EventTraceSelector,
 } from "../../src/core/audit/event-trace.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";

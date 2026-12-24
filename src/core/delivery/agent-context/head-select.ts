@@ -13,8 +13,8 @@
  */
 
 import { decisionModelModeFor } from "../../decision-model/config.ts";
-import type { ResolvedDecisionModelConfig } from "../../decision-model/config-types.ts";
-import type { DecisionProvider, DecisionNoulQuestion } from "../../decision-model/contract.ts";
+import type { ResolvedDecisionModelConfig } from "../../decision-model/index.ts";
+import type { DecisionProvider, DecisionNoulQuestion } from "../../decision-model/index.ts";
 import {
   HEAD_SELECT_QUESTIONS,
   TOPIC_DECISION_LIMITS,
@@ -22,8 +22,9 @@ import {
 import { mayStartRequest } from "../../decision-model/request-floor.ts";
 import { runDecision } from "../../decision-model/run.ts";
 import { appliedThreshold } from "../../decision-model/use-thresholds.ts";
-import { buildCandidateState, type StateCandidate } from "../../decision-model/state.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
+import { buildCandidateState } from "../../decision-model/state.ts";
+import type { StateCandidate } from "../../decision-model/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { privateRegionTexts } from "../../redactor.ts";
 import type { TopicState } from "../../topics/index.ts";
 import { mayShareRecord, shareableHeadFields } from "../../decision-model/egress-guard.ts";

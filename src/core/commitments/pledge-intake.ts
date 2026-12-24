@@ -76,8 +76,8 @@ import {
   type PledgePage,
 } from "./pledges.ts";
 import { validateIsoDate } from "../brain/paths.ts";
-import { strictestVisibilityOf } from "../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { strictestVisibilityOf } from "../paths/index.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { PROMISED_TO_RELATION } from "../graph/relation-vocab.ts";
 import {
   normalizeForQuoteComparison,
@@ -87,10 +87,10 @@ import {
 import {
   acquireLaneLock,
   assertLaneWrite,
-  readLaneBase,
   removeLanePage,
   writeLaneText,
 } from "../store/lane-pages.ts";
+import { readLaneBase } from "../store/lane-standing.ts";
 import { assertCreateMatchAtReach } from "../store/lane-reach-guard.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 

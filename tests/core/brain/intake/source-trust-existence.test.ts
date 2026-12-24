@@ -51,7 +51,7 @@ import {
 import {
   INTAKE_TRUST,
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
-} from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+} from "../../../../src/core/text/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 

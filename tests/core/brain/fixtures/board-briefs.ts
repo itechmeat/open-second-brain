@@ -9,7 +9,7 @@
 import { spyOn } from "bun:test";
 
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import type { TransportReach } from "../../../../src/core/graph/transport-reach.ts";
+import type { TransportReach } from "../../../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import type { StoreEnv } from "../../store/fixtures/store-env.ts";

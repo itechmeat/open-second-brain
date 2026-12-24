@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { applyCrossEncoderRerank } from "../../../src/core/search/rerank/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";

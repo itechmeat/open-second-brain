@@ -30,7 +30,7 @@ import type {
   DecisionAnswer,
   DecisionChoiceQuestion,
 } from "../decision-model/index.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { stripPrivateRegions } from "../redactor.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { LabelVocabularyError } from "./labels.ts";
@@ -180,7 +180,7 @@ export async function suggestNoteLabels(
 
   const dimensions = requestedDimensions(opts.pack, opts.dimensions);
   // The tokens fold in an informal privacy marker's reservation
-  // (graph/privacy-markers.ts): a marker-only note resolves to no
+  // (paths/privacy-markers.ts): a marker-only note resolves to no
   // caller-scope token at all, and without the fold `mayLeaveMachine`
   // would read it as public and send it.
   if (!mayLeaveMachine(remoteDenyVisibilityTokens(meta)))

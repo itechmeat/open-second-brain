@@ -48,7 +48,7 @@ import {
   RECOMMENDED_EMBEDDING_MODEL,
   resolveEmbeddingPrefixes,
 } from "../../../src/core/search/embeddings/presets.ts";
-import { requireNextStep } from "../../../src/core/brain/next-step.ts";
+import { requireNextStep } from "../../../src/core/answers/next-step.ts";
 import type {
   EmbeddingProviderName,
   ResolvedEmbeddingConfig,

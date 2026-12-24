@@ -25,7 +25,7 @@ import { resolveSearchConfig } from "../../../../src/core/search/search-config.t
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
-import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import * as dayCheck from "../../../../src/core/dream/trigger/check.ts";

@@ -10,15 +10,11 @@
  * section (`## Parts` or `## Table`); for every other source nothing.
  */
 
-import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { matchFrontmatterBlock, parseFrontmatterText } from "../../vault.ts";
 import { isSourceHidden, readSourceOrigin, SourceTrustError } from "../intake/source-trust.ts";
-import {
-  INTAKE_TRUST,
-  type IntakeTrust,
-  sourceContentHashFrontmatter,
-} from "../../rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST, type IntakeTrust, sourceContentHashFrontmatter } from "../../text/index.ts";
 import { extractHtml, type HtmlExtractResult, renderPartsSection } from "./extract-html.ts";
 import {
   SOURCE_EXTRACT_SKIP_REASON,

@@ -26,8 +26,8 @@ import {
   emitRecallTelemetry,
   RECALL_SIGNALS_DIVERSITY_MAX_ROWS,
   RECALL_SIGNALS_UNMEASURED_CARDS,
-  RECALL_CHANNEL,
 } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import { clipPayloadToBudget } from "../../../src/core/audit/continuity/store.ts";
 import type { BrainSearchResult } from "../../../src/core/search/search-result.ts";
 

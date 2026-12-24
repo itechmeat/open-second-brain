@@ -85,7 +85,7 @@
  */
 
 import type { ResolvedEmbeddingConfig } from "../types.ts";
-import { SearchError } from "../types.ts";
+import { SearchError } from "../search-error.ts";
 import { Semaphore } from "./http-util.ts";
 import { embeddingSignature } from "./signature.ts";
 import type { EmbeddingIdentity } from "./signature.ts";

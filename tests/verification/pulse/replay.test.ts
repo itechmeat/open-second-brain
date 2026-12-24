@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { openPulse, type FoldedItem, type PulseFold } from "../../../src/core/pulse/index.ts";
-import { EnvelopeError } from "../../../src/core/store/envelope.ts";
+import { EnvelopeError } from "../../../src/core/store-engine/index.ts";
 import {
   InvalidEnvelopeError,
   envelopeOf,

@@ -31,8 +31,6 @@ import {
   vaultBindingStatus,
 } from "./vault-binding.ts";
 
-export { VAULT_ADAPTER_REQUIRED_CODE } from "../paths/index.ts";
-
 /** A vault-adapter feature was asked for on a machine with no vault. */
 export class VaultAdapterRequiredError extends Error {
   readonly code = VAULT_ADAPTER_REQUIRED_CODE;

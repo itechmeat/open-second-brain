@@ -7,7 +7,7 @@
  */
 import { writeFileSync } from "node:fs";
 
-import { logReadStats } from "../../../src/core/brain/log-days.ts";
+import { logReadStats } from "../../../src/core/audit/log-days.ts";
 
 const target = process.env["RECORD_LOG_READS_TO"];
 if (target !== undefined && target !== "") {

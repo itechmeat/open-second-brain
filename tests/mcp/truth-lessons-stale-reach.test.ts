@@ -7,7 +7,7 @@
 import { afterEach, expect, test } from "bun:test";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import {
   notePage,

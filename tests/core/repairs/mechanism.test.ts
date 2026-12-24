@@ -24,17 +24,19 @@ import { backoffMs, readBackoffs, readJournal } from "../../../src/core/repairs/
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import {
   DEVICE_RELEASE_KIND,
-  PRODUCT_AUTHORITY,
   REPAIR_AGENT,
   STORE_REQUIREMENT_KIND,
 } from "../../../src/core/repairs/records.ts";
+import { PRODUCT_AUTHORITY } from "../../../src/core/store/repair-records.ts";
 import {
   assertKindsAllowed,
+  StoreRequirementError,
+} from "../../../src/core/store/requirement-gate.ts";
+import {
   blockedKinds,
   foldRequirements,
   refreshRequirementsFile,
   requirementBody,
-  StoreRequirementError,
 } from "../../../src/core/repairs/requirements.ts";
 import { runRepairs, RepairContractError } from "../../../src/core/repairs/runner.ts";
 import {
@@ -51,7 +53,8 @@ import {
 } from "../../../src/core/repairs/types.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { fixture as leakFixture } from "./fixtures/leaked-test-samples.ts";
 import { append, records, repairLauncher, repairsOn } from "./helpers.ts";

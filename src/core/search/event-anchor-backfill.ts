@@ -20,7 +20,7 @@
  * Nothing else on the row moves - not the stat fingerprint, not the
  * chunks, not the links - so a backfill cannot disturb the fastpaths.
  *
- * Contract, taken verbatim from `brain/authored-at-backfill.ts` and
+ * Contract, taken verbatim from `repairs/authored-at-backfill.ts` and
  * `search/vector-backfill.ts`:
  *   - Dry-run by DEFAULT. {@link planEventAnchorBackfill} without `apply`
  *     opens the index read-only, counts, and writes nothing at all.

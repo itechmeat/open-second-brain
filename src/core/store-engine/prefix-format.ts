@@ -9,7 +9,7 @@
 
 import type { BigIntStats } from "node:fs";
 
-import { STORE_FORMAT_VERSION } from "../store/constants.ts";
+import { STORE_FORMAT_VERSION } from "./layout.ts";
 import { ENVELOPE_RULES_VERSION } from "./envelope.ts";
 
 /**

@@ -21,7 +21,7 @@
  */
 
 import { assertHttpEgressEndpoint, linkAbortSignal } from "../embeddings/http-util.ts";
-import type { OpenAiCompatEndpoint } from "../embeddings/provider-resolve.ts";
+import type { OpenAiCompatEndpoint } from "../../egress/http-endpoint.ts";
 import type { RerankCallOptions, RerankProvider } from "./contract.ts";
 import {
   RERANK_FAILURE_CATEGORY,

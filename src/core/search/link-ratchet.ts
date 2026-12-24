@@ -64,8 +64,10 @@ import { join } from "node:path";
 
 import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS, searchConfigNeeds } from "./search-config.ts";
 import { indexVault } from "./indexer.ts";
-import { LAST_FULL_INDEX_AT_STATE_KEY, LAST_INDEXED_AT_STATE_KEY, Store } from "./store.ts";
-import { type SearchConfigOperations, SearchError, type ResolvedSearchConfig } from "./types.ts";
+import { LAST_FULL_INDEX_AT_STATE_KEY, LAST_INDEXED_AT_STATE_KEY } from "./store/state.ts";
+import { Store } from "./store.ts";
+import type { SearchConfigOperations, ResolvedSearchConfig } from "./types.ts";
+import { SearchError } from "./search-error.ts";
 import { walkVault, WALK_SCOPE_MEMBERS, type WalkScope } from "./walker.ts";
 import {
   MissingOperationError,

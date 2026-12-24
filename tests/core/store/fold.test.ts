@@ -8,7 +8,7 @@ import { cpSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { prepareRecords } from "../../../src/core/store/fold.ts";
+import { prepareRecords } from "../../../src/core/store-engine/index.ts";
 import { foldPinned } from "../../../src/core/store/fold-pinned.ts";
 import {
   foldPreferences,
@@ -20,7 +20,7 @@ import { SETTING_KEYS } from "../../../src/core/store/constants.ts";
 import { BOARD_SETTINGS } from "../../../src/core/paths/index.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { authored, rec } from "./fixtures/fold-records.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
 

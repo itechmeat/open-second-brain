@@ -35,7 +35,7 @@ import { rollback } from "../../src/core/store-migration/rollback-outcome.ts";
 import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
-import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { deviceTokenStorePath } from "../../src/core/brain/secrets/device-token-path.ts";

@@ -61,7 +61,7 @@ import { attestationKeyPaths, attestationKeysDir } from "../../brain/secrets/att
 import { requireOwnerProtection } from "../../paths/index.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
 import { resolveNamedSecret } from "../../brain/secrets/secret-resolver.ts";
-import { WRITE_LANE } from "../../brain/freeze-marker.ts";
+import { WRITE_LANE } from "../../store/freeze-gate.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import {
   attestationSealVerifies,

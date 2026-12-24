@@ -11,7 +11,7 @@
  * raises the resource object's floor before each record is handed on.
  */
 
-import { BLOB_REF_KEY, GC_HINT_EVERY } from "../store/constants.ts";
+import { BLOB_REF_KEY, GC_HINT_EVERY } from "./layout.ts";
 import { PartitionUnavailableError } from "./errors.ts";
 import { compareHlc, parseHlc, type Hlc } from "./hlc.ts";
 import {

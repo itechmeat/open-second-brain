@@ -40,7 +40,7 @@ import {
 import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
-import { applyCharBudget } from "../../../src/core/search/recall-budget.ts";
+import { applyCharBudget } from "../../../src/core/audit/receipts/char-budget.ts";
 import { guardBrainContextSnippet } from "../../../src/core/brain/policy/safety/context-guard.ts";
 import {
   neutralizeStoredText,

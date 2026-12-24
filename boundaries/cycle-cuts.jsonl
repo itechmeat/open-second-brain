@@ -1,13 +1,11 @@
 {"level":"module","set":"value","from":"src/core/brain/idempotency-ledger.ts","to":"src/core/runtime/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/brain/ledger-shards.ts","to":"src/core/config.ts"}
-{"level":"module","set":"value","from":"src/core/brain/log.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/runtime/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/migration-gate.ts","to":"src/core/runtime/process-alive.ts"}
 {"level":"module","set":"value","from":"src/core/reliability/audit.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/reliability/command-bridge.ts","to":"src/core/runtime/connection-context.ts"}
 {"level":"module","set":"value","from":"src/core/state/state-moves.ts","to":"src/core/runtime/owner-acl.ts"}
 {"level":"module","set":"value","from":"src/core/store/content-write-gates.ts","to":"src/core/runtime/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/store/device-roster.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/device-state-scan.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/dual-write.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/fresh-switch.ts","to":"src/core/config.ts"}
@@ -17,7 +15,6 @@
 {"level":"module","set":"value","from":"src/core/store/process-lock.ts","to":"src/core/runtime/process-alive.ts"}
 {"level":"module","set":"value","from":"src/core/store/process-lock.ts","to":"src/core/runtime/process-identity.ts"}
 {"level":"module","set":"value","from":"src/core/store/reference-privacy.ts","to":"src/core/runtime/platform-dirs.ts"}
-{"level":"module","set":"value","from":"src/core/store/shard-list.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-identity.ts","to":"src/core/runtime/platform-dirs.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-location.ts","to":"src/core/config.ts"}
 {"level":"module","set":"value","from":"src/core/store/store-only.ts","to":"src/core/config.ts"}

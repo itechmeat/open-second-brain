@@ -21,9 +21,10 @@ import {
   type MoveIntoVaultPlan,
   type MoveIntoVaultResult,
 } from "../core/store-migration/index.ts";
-import { MOVE_INTO_VAULT_COMMAND, STORE_VAULT_DIR } from "../core/store/constants.ts";
+import { MOVE_INTO_VAULT_COMMAND } from "../core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../core/fs/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { sortedReplacer } from "./helpers.ts";
+import { sortedReplacer } from "./sorted-replacer.ts";
 import { STORE_MOVE_USAGE } from "./store-path.ts";
 import { storeMachinePlace } from "../core/config.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";

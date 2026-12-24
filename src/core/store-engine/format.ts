@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { STORE_FORMAT_FILE } from "../store/constants.ts";
+import { STORE_FORMAT_FILE } from "./layout.ts";
 import { formatDocVersion, shippedFormatDoc } from "../store/format-doc-text.ts";
 import { publishTextMode } from "./atomic.ts";
 

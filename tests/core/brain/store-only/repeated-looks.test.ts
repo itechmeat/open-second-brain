@@ -9,13 +9,14 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { scanFreshness } from "../../../../src/core/brain/freshness.ts";
+import { scanFreshness } from "../../../../src/core/sources/freshness.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { boardStoreWith } from "../../../../src/core/maintenance/board-store.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import { AUTHORITY_FIELD, SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
+import { AUTHORITY_FIELD } from "../../../../src/core/store-engine/index.ts";
+import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { BOARD_FOLD } from "../../../helpers/board-topics.ts";
 import { dream } from "../../../helpers/dream.ts";

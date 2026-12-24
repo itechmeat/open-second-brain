@@ -20,7 +20,7 @@ import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { SEARCH_DB_ENV } from "../../../src/core/store/index-location.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
@@ -32,7 +32,7 @@ import {
   parseRetiredMeta,
 } from "../../../src/core/rules/preference.ts";
 import { parseSignal, parseStoreSignal } from "../../../src/core/rules/signal.ts";
-import type { FrontmatterMap } from "../../../src/core/types.ts";
+import type { FrontmatterMap } from "../../../src/core/text/index.ts";
 import { loadBrainConfig } from "../../helpers/policy-capabilities.ts";
 import { openClaims } from "../../../src/core/claims/index.ts";
 

@@ -8,7 +8,7 @@ import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../helpers/dream.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

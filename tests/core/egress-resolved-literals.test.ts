@@ -18,7 +18,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { redactConfigMapping, redactForEgress } from "../../src/core/egress/guard.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import {
   MAX_REDACTOR_INPUT,
   REDACTION_PLACEHOLDER,

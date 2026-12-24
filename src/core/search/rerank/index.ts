@@ -23,9 +23,10 @@
  */
 
 import { resolveOpenAiCompatEndpoint } from "../embeddings/provider-resolve.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { carriesPrivateText, stripPrivateRegions } from "../../redactor.ts";
-import type { BrainSearchResult, ResolvedRerankConfig } from "../types.ts";
+import type { BrainSearchResult } from "../search-result.ts";
+import type { ResolvedRerankConfig } from "../types.ts";
 import { makeRerankProvider } from "./provider.ts";
 import type { RerankProvider } from "./contract.ts";
 import type { DecisionProvider } from "../../decision-model/index.ts";

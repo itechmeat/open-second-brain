@@ -11,7 +11,7 @@ import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up
 import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import * as reader from "../../../src/core/store/reader.ts";

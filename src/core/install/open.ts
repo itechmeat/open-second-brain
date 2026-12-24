@@ -165,6 +165,12 @@ export interface InstallFrictionGroup extends Pick<
   "FRICTION_DIMENSIONS" | "buildFrictionMatrix" | "diffFrictionRows" | "frictionRowFor"
 > {}
 
+/** The configTemplate group: the settings file a new vault gets. */
+export interface InstallConfigTemplateGroup extends Pick<
+  typeof import("../brain/config-template.ts"),
+  "DEFAULT_BRAIN_CONFIG_YAML"
+> {}
+
 /** The groups of the handle by name. */
 export interface InstallGroups {
   readonly environment: InstallEnvironmentGroup;
@@ -178,6 +184,7 @@ export interface InstallGroups {
   readonly update: InstallUpdateGroup;
   readonly brain: InstallBrainGroup;
   readonly store: InstallStoreGroup;
+  readonly configTemplate: InstallConfigTemplateGroup;
   readonly boardHost: InstallBoardHostGroup;
   readonly ownership: InstallOwnershipGroup;
   readonly readiness: InstallReadinessGroup;
@@ -209,6 +216,7 @@ export interface InstallHandle {
   update(): Promise<InstallUpdateGroup>;
   brain(): Promise<InstallBrainGroup>;
   store(): Promise<InstallStoreGroup>;
+  configTemplate(): Promise<InstallConfigTemplateGroup>;
   boardHost(): Promise<InstallBoardHostGroup>;
   ownership(): Promise<InstallOwnershipGroup>;
   readiness(): Promise<InstallReadinessGroup>;
@@ -359,6 +367,12 @@ export function openInstall(): InstallHandle {
       return {
         ensureBrainStore: initStore.ensureBrainStore,
         requireNewBrainClaims: initStore.requireNewBrainClaims,
+      };
+    },
+    async configTemplate(): Promise<InstallConfigTemplateGroup> {
+      const configTemplate = await import("../brain/config-template.ts");
+      return {
+        DEFAULT_BRAIN_CONFIG_YAML: configTemplate.DEFAULT_BRAIN_CONFIG_YAML,
       };
     },
     async boardHost(): Promise<InstallBoardHostGroup> {

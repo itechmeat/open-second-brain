@@ -33,7 +33,7 @@ import { basename, dirname } from "node:path";
 
 import { compareCodeUnits } from "../store/compare.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import type { ViewCatchUp } from "./catch-up.ts";
+import type { ViewCatchUp } from "../store/catch-up.ts";
 import { VIEW_RENDER_KIND, VIEW_RETIRING_DIRS } from "./constants.ts";
 import { pageLines } from "./corrections.ts";
 import {

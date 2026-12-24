@@ -36,7 +36,7 @@
  */
 
 import { quietCardQuestions, renderQuietQuestions } from "../board/dream-step.ts";
-import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../paths/index.ts";
 import { withPrivateWithheld } from "../store/caller-reach.ts";
 import { MissingOperationError, requireOperationFacts } from "../paths/index.ts";
 import { readerRefView } from "../brain/artifact-ref-view.ts";

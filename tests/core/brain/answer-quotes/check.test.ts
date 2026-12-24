@@ -16,11 +16,13 @@ import { describe, expect, test } from "bun:test";
 import {
   ANSWER_QUOTE_VERDICT,
   ANSWER_QUOTE_VERDICTS,
-  checkAnswerQuotes,
   isAnswerQuoteVerdict,
   mergeAnswerQuoteVerdicts,
-  type AnswerQuoteEvidence,
   type AnswerQuoteVerdict,
+} from "../../../../src/core/audit/receipts/answer-quote-facts.ts";
+import {
+  checkAnswerQuotes,
+  type AnswerQuoteEvidence,
 } from "../../../../src/core/sources/answer-quotes/check.ts";
 import { QUOTE_SPAN_PREVIEW_MAX_CHARS } from "../../../../src/core/sources/distill/quote-verdict.ts";
 import { findQuoteSpans } from "../../../../src/core/sources/distill/quote-spans.ts";

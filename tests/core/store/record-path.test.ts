@@ -18,7 +18,7 @@ import {
 } from "../../../src/core/record-path.ts";
 import { foldLaneEntries, isLaneEntryId } from "../../../src/core/store/lane-records.ts";
 import { migratedMark } from "../../../src/core/store-migration/migration-records.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { authored, rec } from "./fixtures/fold-records.ts";
 
 const HOSTILE = [

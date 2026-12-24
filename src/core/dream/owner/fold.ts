@@ -32,8 +32,9 @@
  */
 
 import { isValidDeviceId } from "../../paths/index.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
-import { prepareRecords, recordAuthority, type RejectedRecord } from "../../store/fold.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
+import { prepareRecords } from "../../store-engine/index.ts";
+import { recordAuthority, type RejectedRecord } from "../../store/fold.ts";
 import { isUlid } from "../../store-engine/index.ts";
 import {
   DREAM_OWNER_CLAIM_KIND,

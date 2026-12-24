@@ -11,7 +11,7 @@ import {
   PULSE_STREAM,
 } from "../../../../src/core/pulse/constants.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 
 /** The ids of the claim and the item {@link appendForeignItem} writes. */
 export const FOREIGN_CLAIM = "01KB00000000000000000000C1";

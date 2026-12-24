@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ConfigPathEnv } from "../../../src/core/config.ts";
+import type { ConfigPathEnv } from "../../../src/core/paths/index.ts";
 import { withConfigFile } from "../../../src/core/paths/index.ts";
 import {
   buildPayload,

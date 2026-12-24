@@ -22,10 +22,10 @@ import { basename, dirname, join } from "node:path";
 
 import {
   FREEZE_MARKER_UNREADABLE_REASON,
-  frozenMarkerPath,
   readFreezeMarker,
   resetFreezeMarkerCache,
-} from "../../../src/core/brain/freeze-marker.ts";
+} from "../../../src/core/store/freeze-gate.ts";
+import { frozenMarkerPath } from "../../../src/core/brain/freeze-marker.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";

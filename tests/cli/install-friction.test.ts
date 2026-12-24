@@ -18,7 +18,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli as baseRunCli, type RunCliOptions, type RunResult } from "../helpers/run-cli.ts";
 import { INSTALL_EXIT } from "../../src/cli/install/install.ts";
 import { FRICTION_DIMENSIONS } from "../../src/core/install/friction.ts";
-import { INSTALL_TARGET_IDS } from "../../src/core/runtime/host-facts.ts";
+import { INSTALL_TARGET_IDS } from "../../src/core/paths/index.ts";
 
 // The adapters resolve the target home at module-load time, so each call
 // needs a fresh process to honour this file's per-case temp HOME.

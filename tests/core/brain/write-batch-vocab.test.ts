@@ -16,7 +16,8 @@ import { join } from "node:path";
 
 import { idempotencyLogDir } from "../../../src/core/brain/idempotency-ledger.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/notes/write-batch.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
+import { WriteBatchError } from "../../../src/core/paths/index.ts";
 
 let vault: string;
 

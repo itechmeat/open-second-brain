@@ -27,9 +27,8 @@ import {
   TagSyntaxError,
   isObsidianTagValue,
   requireObsidianTagValue,
-  scopeTagValues,
-  topicTagValue,
-} from "../../../src/core/brain/tag-syntax.ts";
+} from "../../../src/core/text/index.ts";
+import { scopeTagValues, topicTagValue } from "../../../src/core/brain/tag-syntax.ts";
 import {
   caselessLetters,
   capitalised,

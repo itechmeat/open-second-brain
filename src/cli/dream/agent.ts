@@ -13,7 +13,7 @@
  */
 
 import { openDream, type DreamAgentCommand, type DreamAgentGroup } from "../../core/dream/index.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
 import {
   defaultConfigPath,
@@ -25,8 +25,8 @@ import {
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { sortedReplacer } from "../helpers.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { sortedReplacer } from "../sorted-replacer.ts";
 
 export const DREAM_AGENT_USAGE = [
   "usage: o2b dream agent [show] [--config <file>] [--json]",

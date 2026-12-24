@@ -41,7 +41,7 @@ import { basename, join } from "node:path";
 
 import { atomicCreateFileSyncExclusive } from "../../fs-atomic.ts";
 import { canonicalJson, digestVerifies, sealWithDigest } from "../../integrity/index.ts";
-import { WRITE_LANE } from "../../brain/freeze-marker.ts";
+import { WRITE_LANE } from "../../store/freeze-gate.ts";
 import { parseShardedName, resolveAppendShardId } from "../../brain/ledger-shards.ts";
 import { LOG_HEAD_GRAMMAR } from "../../brain/log.ts";
 import { acquireLockSync } from "../../brain/sync-lockfile.ts";
@@ -53,8 +53,8 @@ import {
 } from "./digest.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import { DERIVED_STORE_DIR } from "../../brain/path-constants.ts";
-import { STORE_PARTITIONS } from "../../store/constants.ts";
-import { compareRecords, type StoreRecord } from "../../store/envelope.ts";
+import { STORE_PARTITIONS } from "../../store-engine/index.ts";
+import { compareRecords, type StoreRecord } from "../../store-engine/index.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
 import { protectionStoreUnavailable } from "../../store/read/protection-store.ts";
 import { readSource } from "../../store/read/read-context.ts";
@@ -62,7 +62,8 @@ import { trackSeenShards } from "../../store/seen-shards.ts";
 import { readShard, shardReadGap } from "../../store/reader.ts";
 import { listShards } from "../../store/shard-list.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
-import { partitionDir, storesStateDir } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
+import { storesStateDir } from "../../store/store-paths.ts";
 import { storeWrite } from "../../store/store-write.ts";
 import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
 

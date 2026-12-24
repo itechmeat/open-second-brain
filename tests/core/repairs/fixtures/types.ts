@@ -4,7 +4,7 @@
  * suite drives over every rule (`../conformance.test.ts`).
  */
 
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 
 export interface RepairFixture {
   /** The rule id; the fixture file is named after it. */

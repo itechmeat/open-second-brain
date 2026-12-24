@@ -42,7 +42,7 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { STORE_VAULT_DIR } from "./constants.ts";
+import { STORE_VAULT_DIR } from "../fs/index.ts";
 import { StoreUnsafePathError } from "../store-engine/index.ts";
 
 /** The store engine's error class, re-exported by name so both interfaces share one constructor. */

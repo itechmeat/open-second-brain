@@ -61,7 +61,7 @@ import { existsSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { homedir } from "node:os";
 
-import { delegatedAgentName } from "../../agent-identity.ts";
+import { delegatedAgentName } from "../../paths/index.ts";
 import { readSkillOfferId, SKILL_OFFER_ID_KEY } from "../../surface/skill-offer.ts";
 import { checkpointingEnabled } from "../checkpoint-store.ts";
 import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
@@ -71,7 +71,12 @@ import { appendContinuityRecord } from "../../audit/continuity/store.ts";
 
 import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
-import { isoDateAt, isoSecondAt, requirePolicyOperations } from "../../paths/index.ts";
+import {
+  isoDateAt,
+  isoSecondAt,
+  requireDeviceIdReader,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
 import {
   clearSessionCheckpoint,
@@ -82,21 +87,16 @@ import {
   SESSION_CHECKPOINT_TURN_INTERVAL,
   type SessionResumeDiscard,
 } from "./checkpoint.ts";
-import { tryReadSessionDetectHead } from "./head.ts";
+import { tryReadSessionDetectHead } from "../../paths/index.ts";
 import { readFirstLine } from "./read-lines.ts";
 import { detectAdapterFromHead, getAdapter } from "./registry.ts";
 import { isDreamSessionTranscript } from "./dream-transcript.ts";
 import { sessionFilesUnder } from "./session-files.ts";
-import {
-  SessionImportError,
-  type SessionAdapter,
-  type SessionAdapterId,
-  type SessionToolCall,
-  type SessionTurn,
-} from "./types.ts";
+import { SessionImportError, type SessionAdapter } from "./types.ts";
+import type { SessionAdapterId, SessionToolCall, SessionTurn } from "../../paths/index.ts";
 import { validateBrainFeedbackInput } from "./validate-feedback.ts";
 import type { SessionCaptureDecision } from "../../rules/index.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { DeviceIdReader, PlatformDirsEnv } from "../../paths/index.ts";
 import { emitIngestDedupReport } from "../../audit/dedup-telemetry.ts";
 import { readLineageLedger } from "../../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../../audit/lineage/resolve.ts";
@@ -115,6 +115,8 @@ export interface ImportSessionOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Platform directories of the host, for the capture boundary and host reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the signal writer. */
+  readonly readDeviceId: DeviceIdReader;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Force a specific adapter, bypassing autodetect. */
@@ -413,6 +415,7 @@ export async function importSession(
 ): Promise<ImportSessionResult> {
   // A turn that cannot be written is one collected error: a missing operation refuses the call.
   requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "importSession");
+  requireDeviceIdReader(opts.readDeviceId, "importSession");
   const rules = await (
     await import("../../rules/index.ts")
   )
@@ -578,7 +581,12 @@ export async function importSession(
               : {}),
             ...(opts.rawCodec === true ? { rawCodec: true } : {}),
           },
-          { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn, policy: opts.policy },
+          {
+            platformDirsEnv: opts.platformDirsEnv,
+            readDeviceId: opts.readDeviceId,
+            warn: opts.warn,
+            policy: opts.policy,
+          },
         );
         // A session-replayed signal is prompt-derived material by
         // definition - it is a turn of an agent conversation - so the
@@ -781,6 +789,7 @@ export async function importSession(
           {
             ...ambient,
             host: rules.FACT_ROUTE_HOST,
+            readDeviceId: opts.readDeviceId,
             platformDirsEnv: opts.platformDirsEnv,
             warn: opts.warn,
             policy: opts.policy,

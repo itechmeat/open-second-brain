@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
@@ -19,7 +19,7 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { migrationDir, readRollbackRecord } from "../../../src/core/store-migration/journal.ts";
-import { migratedMark } from "../../../src/core/store-migration/migration-records.ts";
+import { migratedMark } from "../../../src/core/store/lane-records.ts";
 import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { removeLegacy, rollback } from "./fixtures/outcome.ts";
 import { runStateOf } from "./fixtures/run-state.ts";

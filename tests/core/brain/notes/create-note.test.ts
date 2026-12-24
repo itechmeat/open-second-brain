@@ -25,7 +25,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createNote, CreateNoteError } from "../../../../src/core/brain/notes/create-note.ts";
+import { createNote } from "../../../../src/core/brain/notes/create-note.ts";
+import { CreateNoteError } from "../../../../src/core/paths/index.ts";
 
 let vault: string;
 beforeEach(() => {

@@ -36,9 +36,10 @@ import {
   writeDreamTriggerRecord,
 } from "../../src/core/dream/trigger/record.ts";
 import { ensureBrainStore } from "../../src/core/install/init-store.ts";
-import { isoDate } from "../../src/core/brain/time.ts";
+import { isoDate } from "../../src/core/paths/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import { SETTING_SET_KIND, STORE_VAULT_DIR } from "../../src/core/store/constants.ts";
+import { SETTING_SET_KIND } from "../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../src/core/fs/index.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { markedProcessesEnded } from "../helpers/process-mark.ts";
 import {

@@ -13,7 +13,7 @@
 
 import { VAULT_ID_FIELD } from "../store/constants.ts";
 import { isAuthority } from "../store/fold.ts";
-import type { RecordBody } from "../store/envelope.ts";
+import type { RecordBody } from "../store-engine/index.ts";
 import { isUlid } from "../store-engine/index.ts";
 import { newUlid } from "../store/ulid.ts";
 import {

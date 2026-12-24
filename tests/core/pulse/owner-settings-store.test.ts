@@ -26,7 +26,8 @@ import {
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";

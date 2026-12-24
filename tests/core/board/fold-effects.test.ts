@@ -11,8 +11,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { foldBoard, type BoardFold, type FoldBoardOptions } from "../../../src/core/board/fold.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { at, createBody, DAY, idsOf, MINUTE, placed, T0, ulidAt } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 

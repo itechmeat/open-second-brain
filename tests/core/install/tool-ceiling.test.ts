@@ -54,12 +54,8 @@ import {
   resolveInstallToolProfile,
 } from "../../../src/core/install/settings.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
-import {
-  INSTALL_TARGET_IDS,
-  RUNTIME_FACTS,
-  TOOL_CEILING_KIND,
-  type InstallTargetId,
-} from "../../../src/core/runtime/host-facts.ts";
+import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/paths/index.ts";
+import { RUNTIME_FACTS, TOOL_CEILING_KIND } from "../../../src/core/runtime/host-facts.ts";
 import { CONFIG_ORIGIN } from "../../../src/core/validate.ts";
 import { evaluateToolCapabilities } from "../../../src/mcp/capabilities.ts";
 import { resolveToolSurface } from "../../../src/mcp/profiles.ts";

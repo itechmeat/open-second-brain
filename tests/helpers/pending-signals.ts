@@ -3,6 +3,7 @@
  * staged with an explicit target folder through the rules door, and the
  * listing, apply and reject of the notes door.
  */
+import { readDeviceId } from "../../src/core/config.ts";
 import { openNotes, type NotesPendingGroup } from "../../src/core/brain/notes/index.ts";
 import { brainDirsForWrite } from "../../src/core/brain/paths.ts";
 import type { BrainSignal } from "../../src/core/brain/types.ts";
@@ -35,6 +36,7 @@ export function stagePendingSignal(
   const { id, path } = writeSignal(vault, input, {
     targetDir: brainDirsForWrite(vault).pending,
     platformDirsEnv,
+    readDeviceId,
     warn: undefined,
     policy,
   });

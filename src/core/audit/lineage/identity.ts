@@ -89,7 +89,7 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import type { LedgerShardGrammar } from "../../brain/ledger-shards.ts";
-import { ensureInsideVault } from "../../brain/paths.ts";
+import { ensureInsideVault } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { brainStateDirPath } from "./ledger.ts";
 

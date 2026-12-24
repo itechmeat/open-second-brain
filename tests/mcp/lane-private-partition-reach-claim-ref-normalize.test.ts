@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { logRefsNamePrivatePage } from "../../src/core/store/reference-privacy.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

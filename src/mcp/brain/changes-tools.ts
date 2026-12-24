@@ -22,8 +22,8 @@ import {
   type ServerContext,
   type ToolDefinition,
 } from "../tool-contract.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 async function toolBrainChanges(

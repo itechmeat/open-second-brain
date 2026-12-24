@@ -11,6 +11,7 @@
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,7 +23,7 @@ import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { parseSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 import { queryByRuleTopic, readAllLogEntries } from "../../../src/core/search/query.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import {
   InvalidSignalIdError,
   retireSignal,
@@ -50,7 +51,7 @@ function seedSignal(slug: string, topic = slug): string {
       source_type: "extracted",
       dedup_hash: `hash-${slug}`,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   return res.id;
 }

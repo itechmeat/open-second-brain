@@ -13,7 +13,8 @@
 
 import { boardDeparture } from "../core/board/departure.ts";
 import { digestCacheRoot } from "../core/rules/compiled-digest-path.ts";
-import { ConfigReadError, resolveVault, VIEW_TARGET_HOST } from "../core/config.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
+import { resolveVault, VIEW_TARGET_HOST } from "../core/config.ts";
 import { join } from "node:path";
 import {
   leavePartition,
@@ -24,14 +25,14 @@ import {
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
   type StorePartition,
-} from "../core/store/constants.ts";
+} from "../core/store-engine/index.ts";
+import { partitionDir } from "../core/store-engine/index.ts";
 import {
-  partitionDir,
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { sortedReplacer } from "./helpers.ts";
+import { sortedReplacer } from "./sorted-replacer.ts";
 
 export const STORE_PARTITION_USAGE =
   "usage: o2b store partition leave <partition> [--force] [--config <file>] [--json]";

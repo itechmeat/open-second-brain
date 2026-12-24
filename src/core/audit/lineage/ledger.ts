@@ -81,11 +81,12 @@ import {
   literalBase,
   mergeShardedRows,
   resolveAppendShardId,
-  shardedFileName,
   type LedgerShardGrammar,
   type ShardedRow,
 } from "../../brain/ledger-shards.ts";
-import { BRAIN_ROOT_REL, ensureInsideVault } from "../../brain/paths.ts";
+import { shardedFileName } from "../../paths/index.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { ensureInsideVault } from "../../path-safety.ts";
 import { withConfigFile } from "../../paths/index.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import {
@@ -101,7 +102,7 @@ import type { SessionLineage } from "./types.ts";
 import { dualWrite } from "../../store/dual-write.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
-import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../../fs/index.ts";
 import { storeWrite } from "../../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../../store/dual-write-records.ts";
 

@@ -190,7 +190,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "Per signal file: its name, size, modification time, id and dedup hash. No principle " +
       "text, but every signal id embeds its topic slug. Stat data is per machine, which is why " +
       "it is not kept in the vault a sync tool shares.",
-    sources: ["src/core/brain/dedup-index-cache.ts"],
+    sources: ["src/core/audit/dedup-index-cache.ts"],
   },
   {
     id: "machine_config",
@@ -983,7 +983,7 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
       "is no home or XDG token in this file for the sweep to match on",
   ],
   [
-    "src/core/brain/dedup-index-cache.ts",
+    "src/core/audit/dedup-index-cache.ts",
     "the cache root comes from `cacheBaseDir()` in `core/runtime/platform-dirs.ts`, or from " +
       "OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR, so there is no home or XDG token in this file for the " +
       "sweep to match on",

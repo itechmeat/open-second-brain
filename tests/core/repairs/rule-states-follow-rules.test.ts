@@ -25,7 +25,8 @@ import { RULE_STATES_FOLLOW_RULES_RULE } from "../../../src/core/repairs/rules/r
 import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { cloneStore, records, repairsOn, syncInto } from "./helpers.ts";
 import { page, render } from "./long-lived-brain.ts";

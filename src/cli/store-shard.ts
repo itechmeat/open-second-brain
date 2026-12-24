@@ -33,16 +33,18 @@
  * `{ ok: false, reason, error }` answer on stdout.
  */
 
-import { ConfigReadError, readDeviceId } from "../core/config.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
+import { readDeviceId } from "../core/config.ts";
 import {
   LEDGER_STREAM,
   STORE_PARTITIONS,
   STORE_STREAMS,
   type StorePartition,
   type StoreStream,
-} from "../core/store/constants.ts";
+} from "../core/store-engine/index.ts";
 import { readShard } from "../core/store/reader.ts";
-import { listShards, type ShardEntry } from "../core/store/shard-list.ts";
+import { listShards } from "../core/store/shard-list.ts";
+import type { ShardEntry } from "../core/store-engine/index.ts";
 import {
   addQuarantine,
   QuarantineLedgerUnreadableError,
@@ -59,13 +61,13 @@ import {
 } from "../core/store/shard-quarantine.ts";
 import {
   HeldPartitionLostError,
-  inspectStore,
   NoStoreError,
   StoreOpenError,
   type StoreInspection,
-} from "../core/store/store-open.ts";
+} from "../core/store-engine/index.ts";
+import { inspectStore } from "../core/store/store-inspect.ts";
+import { partitionDir } from "../core/store-engine/index.ts";
 import {
-  partitionDir,
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";

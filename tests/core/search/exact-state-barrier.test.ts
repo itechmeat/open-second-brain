@@ -6,7 +6,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { applyExactStateBarrier } from "../../../src/core/search/result-filters.ts";
-import { writeExactState } from "../../../src/core/brain/exact-state.ts";
+import { writeExactState } from "../../../src/core/commitments/exact-state.ts";
 import type { BrainSearchResult } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";

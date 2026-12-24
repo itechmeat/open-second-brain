@@ -38,7 +38,7 @@ import {
   type ProgressEvent,
   type ProgressReason,
   type ProgressSink,
-} from "../core/brain/progress.ts";
+} from "../core/answers/progress.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS, JSONRPC_VERSION } from "../core/serving/index.ts";
 import type { JsonRpcNotification } from "../core/serving/index.ts";

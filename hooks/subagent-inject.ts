@@ -112,19 +112,15 @@ import {
 import {
   BRAIN_ACTIVE_FILE,
   BRAIN_LESSONS_FILE,
-  BRAIN_ROOT_REL,
   BRAIN_STANDING_RULES_FILE,
 } from "../src/core/brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../src/core/fs/index.ts";
 import { readScopedRules } from "../src/core/rules/scoped-rules.ts";
 import { projectKeyOf } from "../src/core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../src/core/brain/scope-identity.ts";
 import { readStandingRules } from "../src/core/rules/standing-rules.ts";
-import {
-  ConfigReadError,
-  defaultConfigPath,
-  readDeviceId,
-  resolveDeviceId,
-} from "../src/core/config.ts";
+import { ConfigReadError } from "../src/core/paths/index.ts";
+import { defaultConfigPath, readDeviceId, resolveDeviceId } from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import {

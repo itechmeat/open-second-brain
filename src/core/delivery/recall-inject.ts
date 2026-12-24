@@ -53,33 +53,12 @@ import type { RecallSliceSpec } from "../brain/types.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import { requirePolicyOperations, LOCAL_ORIGIN, type PlatformDirsEnv } from "../paths/index.ts";
 
-import {
-  RECALL_INJECT_FAULT,
-  type RecallInjectFault,
-} from "../decision-model/reports/recall-inject.ts";
-
-export {
-  RECALL_INJECT_MAX_NOTES,
-  type RecallAbstainReason,
-  type RecallCandidate,
-  type RecallInjectDecision,
-  type RecallInjectDecisionModelInfo,
-  type RecallInjectFilter,
-  type RecallInjectFilterInput,
-  type RecallInjectFilterMode,
-  type RecallInjectFilterVerdict,
-  type RecallInjectOptions,
-  type RecallInjectedNote,
-  type RecallResultSet,
-  type RecallRetriever,
-  type RecallRetrieverFilter,
-  type RecallSliceOutcome,
-} from "../search/index.ts";
+import { RECALL_INJECT_FAULT } from "../decision-model/reports/recall-inject.ts";
+import type { RecallInjectFault } from "../decision-model/index.ts";
 
 export {
   RECALL_INJECT_FAULT,
   RECALL_INJECT_FAULTS,
-  type RecallInjectFault,
   isRecallInjectFault,
 } from "../decision-model/reports/recall-inject.ts";
 

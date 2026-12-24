@@ -30,7 +30,7 @@ import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/re
 import {
   APPLIER_CAPABILITY,
   REPAIR_VERDICT,
-} from "../../../../src/core/brain/applier-capability.ts";
+} from "../../../../src/core/audit/applier-capability.ts";
 import type { DoctorCheckContext } from "../../../../src/core/brain/doctor/check.ts";
 import {
   CHUNK_HOLDS_ACTIVE_CODE,

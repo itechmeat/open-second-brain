@@ -1,6 +1,6 @@
 --- a/src/core/rules/rule-subject.ts
 +++ b/src/core/rules/rule-subject.ts
-@@ -372,8 +372,7 @@
+@@ -373,8 +373,7 @@
    agent: string,
    now: number,
  ): RuleStrike[] {

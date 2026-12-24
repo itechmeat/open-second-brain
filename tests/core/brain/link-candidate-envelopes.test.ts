@@ -25,10 +25,10 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { diarize } from "../../../src/core/brain/diarization.ts";
+import { diarize } from "../../../src/core/brain/temporal/diarization.ts";
 import { planDesignNote } from "../../../src/core/claims/design-note.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
-import { NEEDS_LLM_STEP_KEYS } from "../../../src/core/brain/llm-step.ts";
+import { NEEDS_LLM_STEP_KEYS } from "../../../src/core/answers/llm-step.ts";
 import {
   buildLinkCandidateManifest,
   linkCandidateSchemaHint,

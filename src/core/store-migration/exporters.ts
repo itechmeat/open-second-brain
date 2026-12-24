@@ -57,8 +57,8 @@ import {
   BRAIN_PREFERENCES_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
-  BRAIN_ROOT_REL,
 } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { preferencePath, retiredPath, validateSlug } from "../brain/paths.ts";
 import type { PreferenceBodies } from "./destinations.ts";
 import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
@@ -84,7 +84,7 @@ import {
   SIGNAL_KIND,
   VAULT_ID_FIELD,
 } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldPinned } from "../store/fold-pinned.ts";
 import {
   foldSignals,
@@ -93,7 +93,7 @@ import {
   type SignalsFold,
 } from "../store/fold-signals.ts";
 import { foldPreferences } from "../store/fold-preferences.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { formatFrontmatter, parseFrontmatterWithNotices } from "../vault.ts";
 import { migratedMark, type MigratedMark } from "./migration-records.ts";
 

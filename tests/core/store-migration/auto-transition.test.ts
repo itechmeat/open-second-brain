@@ -15,7 +15,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { runAutoTransition } from "../../../src/core/store-migration/auto-transition.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { legacyDevices } from "../../../src/core/store-migration/migration-records.ts";
+import { legacyDevices } from "../../../src/core/store/switch-facts.ts";
 import { vaultFile } from "../../../src/core/store-migration/transition-watermark.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";

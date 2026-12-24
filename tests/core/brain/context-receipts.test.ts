@@ -13,17 +13,19 @@ import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.
 import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import {
   CONTEXT_RECEIPT_TRIGGERS,
-  emitContextReceipt,
   isContextReceiptTrigger,
+} from "../../../src/core/audit/context-receipt-trigger.ts";
+import {
+  emitContextReceipt,
   lookupReceiptReplyPresence,
   summarizeContextReceipt,
 } from "../../../src/core/audit/context-receipts.ts";
-import { reachView } from "../../../src/core/brain/reach-view.ts";
+import { reachView } from "../../../src/core/sources/reach-view.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
 import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchMembers } from "../../helpers/search-members.ts";

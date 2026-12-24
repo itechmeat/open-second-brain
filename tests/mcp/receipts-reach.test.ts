@@ -40,7 +40,7 @@ import { continuityLogDir } from "../../src/core/audit/continuity/store.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { RECEIPT_COMPACTION_OPERATION } from "../../src/core/audit/receipts/types.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { RECEIPT_COMPACT_REACH_REASON, RECEIPT_TOOLS } from "../../src/mcp/brain/receipt-tools.ts";

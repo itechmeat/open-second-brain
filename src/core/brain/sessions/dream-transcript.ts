@@ -13,9 +13,9 @@
 import { existsSync } from "node:fs";
 
 import { beginsWithDreamSessionLine } from "../../paths/index.ts";
-import { readSessionDetectHead } from "./head.ts";
+import { readSessionDetectHead } from "../../paths/index.ts";
 import { detectAdapterFromHead, getAdapter } from "./registry.ts";
-import type { SessionAdapterId } from "./types.ts";
+import type { SessionAdapterId } from "../../paths/index.ts";
 
 /** Whether the transcript at `path` opens with the dream session line. */
 export async function isDreamSessionTranscript(

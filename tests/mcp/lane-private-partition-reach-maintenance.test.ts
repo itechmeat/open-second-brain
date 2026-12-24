@@ -25,12 +25,8 @@ import {
 import * as journalModule from "../../src/core/surface/skill-accept-journal.ts";
 import { readSkillAcceptJournals } from "../../src/core/surface/skill-accept-journal.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
-import {
-  laneEntryInPrivate,
-  lanePageExists,
-  readLaneText,
-  writeLanePage,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { lanePageExists, readLaneText, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { dropPrivateEvents } from "./lane-private-partition-reach-store-fixture.ts";
 import {

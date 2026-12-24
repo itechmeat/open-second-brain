@@ -16,7 +16,8 @@ import {
   refreshAnticipatoryCache,
 } from "../../../core/delivery/anticipatory-cache.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
-import { brainVerbContext, fail, packStampOperations, parse } from "../helpers.ts";
+import { brainVerbContext, packStampOperations, parse } from "../helpers.ts";
+import { fail } from "../../output.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 

@@ -68,7 +68,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import {
   CONTENT_CLASS_FIELD,
   CONTENT_CLASS,

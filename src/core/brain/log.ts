@@ -62,7 +62,7 @@ import {
   validateIsoDate,
 } from "./paths.ts";
 import { WRITE_LANE } from "../store/freeze-gate.ts";
-import { isValidDeviceId } from "../config.ts";
+import { isValidDeviceId } from "../paths/index.ts";
 import { listShardedFiles, resolveAppendShardId } from "./ledger-shards.ts";
 import { isDualWriteEnabled, type DualWriteRecord } from "../store/dual-write.ts";
 import { routeWrite, type StoreWriteError } from "../store/store-write.ts";
@@ -72,9 +72,10 @@ import { logEventRecord } from "../store/dual-write-records.ts";
 import { operationPrivacy, type PrivacyVerdict } from "../store/operation-privacy.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { ORIGIN_CHANNEL_FIELD, originChannelStamp } from "../origin-channel.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_LOG_EVENT_KIND_SET, type BrainLogEventKind } from "./types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND_SET, type BrainLogEventKind } from "./types.ts";
 import { PREF_ID_PREFIX } from "./wikilink.ts";
-import { VaultUnexaminableError } from "../vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../fs/index.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { isoSecondAt } from "../paths/index.ts";
 

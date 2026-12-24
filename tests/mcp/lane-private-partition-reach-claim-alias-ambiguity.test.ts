@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { upsertEntity, type UpsertEntityInput } from "../../src/core/claims/entities/registry.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { AGENT, REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 

@@ -19,7 +19,7 @@
 import { DEFAULT_RELATION_TYPES, normalizeRelation } from "../../graph/relation-vocab.ts";
 import type { ClaimsSchemaPackGroup } from "../../claims/index.ts";
 import { rrfKey } from "../../scope-key.ts";
-import type { TransportReach } from "../../graph/transport-reach.ts";
+import type { TransportReach } from "../../paths/index.ts";
 import { EXACT_WIKILINK_RE } from "../../brain/wikilink.ts";
 import { SUPERSEDED_BY_KEY, discoverConfigAt } from "../../paths/index.ts";
 import { envOrConfig, parseBool } from "../../validate.ts";
@@ -31,7 +31,8 @@ import {
   type TraversalBudgets,
 } from "../relational-fanout.ts";
 import { parseRelationalQuery } from "../relational-query.ts";
-import { readCachedFrontmatterEntry, type FrontmatterCache } from "../result-filters.ts";
+import { readCachedFrontmatterEntry } from "../../sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { admitIndexRefs, resolvePoolFilters } from "./pool-filters.ts";
 import { parseValidityWindow } from "../validity.ts";
 import { SearchError } from "../search-error.ts";

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Owner-scope isolation regression matrix (context-integrity-gates,
  * Unit A / Task 8).
@@ -60,11 +60,8 @@ import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
-import {
-  BRAIN_CONFIDENCE,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-} from "../../src/core/brain/types.ts";
+import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { OWNER_SCOPE_REFUSAL } from "../../src/mcp/owner-scope-refusal.ts";
 import {
   CROSS_OWNER_MARKER,
@@ -92,7 +89,7 @@ import {
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
-import type { TransportReach } from "../../src/core/graph/transport-reach.ts";
+import type { TransportReach } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
@@ -503,7 +500,7 @@ test("brain_agent_query excludes another owner's preference contributions", asyn
         date: "2026-05-01",
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 
@@ -539,7 +536,7 @@ test("brain_agent_query's roster names only what the caller may see", async () =
       date: "2026-05-01",
       slug: "secret-pref",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   makePref("secret-pref", OWNER_A);
 
@@ -646,7 +643,7 @@ async function seedTwoOwnerFixture(): Promise<void> {
       slug: NEUTRAL_SIGNAL_SLUG,
       source: [`[[${SHARED_ID}]]`],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 
   // `applied_count: 0` is what the hygiene scan's usefulness detector

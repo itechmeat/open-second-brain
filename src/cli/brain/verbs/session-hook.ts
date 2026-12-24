@@ -1,12 +1,10 @@
-import { defaultConfigPath, resolveAgentName } from "../../../core/config.ts";
+import { defaultConfigPath, readDeviceId, resolveAgentName } from "../../../core/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { captureSessionLifecycleEvent } from "../../../core/brain/session-lifecycle.ts";
 import { readHookInput } from "../../../../hooks/lib/stdin.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import {
-  fail,
-  ok,
-  okJson,
   packStampOperations,
   parse,
   resolveBrainVault,
@@ -37,6 +35,7 @@ export async function cmdBrainSessionHook(argv: string[]): Promise<number> {
     const result = await captureSessionLifecycleEvent(vault, payload, {
       policy: { ...(await openRulePolicy()), ...(await captureMarkerOperations()) },
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       warn: permissionWarningSinkFor(vault, config),
       protectToOwner: restrictToOwner,
       agent,

@@ -21,7 +21,7 @@
 
 import { readdirSync } from "node:fs";
 
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../paths/index.ts";
 import { SETTING_BOARD_VAULT_BOARD } from "../../store/constants.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";

@@ -16,11 +16,36 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteText } from "../fs-atomic.ts";
-import { STORE_FORMAT_FILE } from "./constants.ts";
+import { DEVICE_RETIRE_KIND, STORE_FORMAT_FILE } from "../store-engine/index.ts";
+import {
+  PINNED_CLEAR_KIND,
+  PINNED_SET_KIND,
+  PREFERENCE_EVIDENCE_KIND,
+  PREFERENCE_REMOVE_KIND,
+  PREFERENCE_SET_KIND,
+  SETTING_ENTRY_KIND,
+  SETTING_SET_KIND,
+  SETTING_UNSET_KIND,
+  STATE_DIGEST_KIND,
+} from "./constants.ts";
 import { formatDocVersion, shippedFormatDoc } from "./format-doc-text.ts";
 
 /** File mode of the format document: readable by every tool that opens the store. */
 const FORMAT_DOC_MODE = 0o644;
+
+/** Every record kind the folds and digests define; FORMAT.md documents each. */
+export const FOLD_RECORD_KINDS = Object.freeze([
+  PREFERENCE_SET_KIND,
+  PREFERENCE_REMOVE_KIND,
+  PREFERENCE_EVIDENCE_KIND,
+  PINNED_SET_KIND,
+  PINNED_CLEAR_KIND,
+  SETTING_SET_KIND,
+  SETTING_UNSET_KIND,
+  SETTING_ENTRY_KIND,
+  DEVICE_RETIRE_KIND,
+  STATE_DIGEST_KIND,
+] as const);
 
 export { formatDocVersion, shippedFormatDoc };
 

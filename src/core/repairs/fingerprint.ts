@@ -25,10 +25,11 @@ import { lstatSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
-import type { StorePartition, StoreStream } from "../store/constants.ts";
+import type { StorePartition, StoreStream } from "../store-engine/index.ts";
 import { listShards } from "../store/shard-list.ts";
-import { partitionDir } from "../store/store-paths.ts";
-import { FINGERPRINT_FILE, readJsonObject, repairsPath, writeJsonObject } from "./local-state.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { FINGERPRINT_FILE, writeJsonObject } from "./local-state.ts";
+import { readJsonObject, repairsPath } from "../store/device-state-files.ts";
 import type { RepairRule } from "./types.ts";
 
 /** How often a change of the shards alone starts a pass. */

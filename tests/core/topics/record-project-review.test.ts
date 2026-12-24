@@ -20,7 +20,7 @@ import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { readTopicPlanOutcome } from "../../helpers/topic-plan-outcome.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { readTopics } from "../../../src/core/topics/read.ts";

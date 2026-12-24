@@ -13,7 +13,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { foldBoard } from "../../../src/core/board/fold.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { at, createBody, idsOf, placed, T0, ulidAt } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 

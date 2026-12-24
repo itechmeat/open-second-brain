@@ -327,7 +327,7 @@ test("a malformed traversal knob value does not fail a non-relational query", ()
 // the off shape stays byte-identical.
 
 import { Store } from "../../../src/core/search/store.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { startFakeHttp, type FakeRequest, type FakeResponseSpec } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";

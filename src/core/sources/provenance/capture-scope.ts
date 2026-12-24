@@ -30,14 +30,14 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { FENCE_CHAR, fenceFor, MIN_FENCE_LENGTH } from "../../markdown-fence.ts";
 import {
   classifySourceTrust,
   normalizeSourceIdentity,
   vaultShapedIdentity,
 } from "../intake/source-trust.ts";
-import { INTAKE_TRUST, type IntakeTrust } from "../../rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST, type IntakeTrust } from "../../text/index.ts";
 
 /** The closed vocabulary. See the module docblock for what each member proves. */
 export const CAPTURE_SCOPE = Object.freeze({

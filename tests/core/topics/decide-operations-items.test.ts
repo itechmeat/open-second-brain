@@ -8,11 +8,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { produceWork } from "../../../src/core/dream/queue/queue.ts";
-import {
-  closedQuestion,
-  closedQuestions,
-  type ClosedOperation,
-} from "../../../src/core/topics/decide-operations.ts";
+import { closedQuestion, closedQuestions } from "../../../src/core/topics/decide-operations.ts";
+import type { ClosedOperation } from "../../../src/core/decision-model/index.ts";
 import { TOPIC_MILESTONE_KIND, TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";

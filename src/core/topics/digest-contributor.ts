@@ -7,7 +7,7 @@
  * the topic feature.
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import type { TopicDigestContributor } from "../store/state-digest.ts";
 import { foldTopics, topicsFingerprint } from "./fold.ts";
 import { isTopicRecordKind } from "./records.ts";

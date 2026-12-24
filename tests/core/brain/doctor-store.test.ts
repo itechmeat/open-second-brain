@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { PERMISSIONS_UNREADABLE_CODE } from "../../../src/core/brain/doctor/permissions-check.ts";
-import { nextCommandField } from "../../../src/core/brain/next-step.ts";
+import { nextCommandField } from "../../../src/core/answers/next-step.ts";
 import {
   STORE_CLOCK_AHEAD_CODE,
   STORE_DIGEST_DIVERGENT_CODE,
@@ -49,11 +49,13 @@ import {
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import { bodyChecksum } from "../../../src/core/store/envelope.ts";
+import { bodyChecksum } from "../../../src/core/store-engine/index.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { publishStateDigest } from "../../../src/core/store/state-digest.ts";
 import { TOPIC_DIGEST_CONTRIBUTOR } from "../../../src/core/topics/digest-contributor.ts";
-import { inspectStore, openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { switchDevice } from "./store-only/fixtures.ts";

@@ -34,7 +34,7 @@ import {
 } from "../../../helpers/dream-replay-fixtures.ts";
 import { keptBrain } from "../../../helpers/kept-brain.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
-import { partitionDir } from "../../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
 import { dreamReplayCheck } from "../../../../src/core/brain/doctor/dream-replay-check.ts";
 import { switchDevice } from "../store-only/fixtures.ts";

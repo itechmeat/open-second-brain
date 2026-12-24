@@ -11,13 +11,12 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { formatStampMismatch } from "../../../core/integrity/index.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
 import { SCHEMA_VOCAB_CATEGORIES } from "../../../core/paths/index.ts";
-import { fail, parse, resolveBrainVault } from "../helpers.ts";
+import { fail } from "../../output.ts";
+import { parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import {
-  refuseDocumentDeny,
-  type WriteDispositionPolicy,
-} from "../../../core/rules/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../core/rules/write-disposition.ts";
+import type { WriteDispositionPolicy } from "../../../core/rules/index.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { signalPageRaw, storePagesIn } from "../../../core/rules/memory-pages.ts";
 import {

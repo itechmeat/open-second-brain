@@ -25,8 +25,8 @@ import { mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
-import type { StorePartition, StoreStream } from "../store/constants.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
+import type { StorePartition, StoreStream } from "../store-engine/index.ts";
 import { assertStoreNativeWrite, isContentStop } from "../store/content-write-gates.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { markEvents, preferencesTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
@@ -39,7 +39,7 @@ import {
   TOPIC_UNDO_KIND,
 } from "../topics/constants.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
-import type { StoreHandle } from "../store/store-open.ts";
+import type { StoreHandle } from "../store/store-handle.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { newUlid } from "../store/ulid.ts";
 import { repairsOff, ruleOff, type RepairsOff } from "./kill-switch.ts";
@@ -49,20 +49,18 @@ import {
   ATTIC_KEEP_DAYS,
   backoffMs,
   readBackoffs,
-  repairsDir,
   writeBackoffs,
   type JournalLine,
   type RuleBackoff,
 } from "./local-state.ts";
+import { repairsDir } from "../store/device-state-files.ts";
 import {
   CONTENT_QUARANTINE_KIND,
   foldRepairUndos,
-  isExempt,
   PRODUCT_AUTHORITY,
-  repairKey,
-  REPAIR_AGENT,
   REPAIR_UNDO_KIND,
-} from "./records.ts";
+} from "../store/repair-records.ts";
+import { isExempt, repairKey, REPAIR_AGENT } from "./records.ts";
 import { REPAIR_RULES } from "./registry.ts";
 import type {
   PlannedMove,

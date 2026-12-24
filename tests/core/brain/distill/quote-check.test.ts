@@ -6,7 +6,7 @@
 
 import { describe, expect, spyOn, test } from "bun:test";
 
-import type { DistillClaim } from "../../../../src/core/sources/distill/distill-source.ts";
+import type { DistillClaim } from "../../../../src/core/sources/distill/claim.ts";
 import {
   checkClaimQuotes,
   type QuoteEvidence,

@@ -18,14 +18,15 @@ import {
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../../../src/core/state/machine-state.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { migratedMark } from "../../../../src/core/store-migration/migration-records.ts";
 import { makeLegacyVault, UNMAPPED_LEGACY_ENTRIES as UNMAPPED } from "./legacy-vault.ts";
 

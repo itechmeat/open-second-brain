@@ -22,7 +22,8 @@ import {
   writePreference,
 } from "../../../../src/core/rules/preference.ts";
 import { preferencePathOf, retiredPathOf } from "../../../../src/core/brain/paths.ts";
-import { resolveTitleSlug, slugify } from "../../../../src/core/vault.ts";
+import { resolveTitleSlug } from "../../../../src/core/vault.ts";
+import { slugify } from "../../../../src/core/text/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "../store-only/fixtures.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";

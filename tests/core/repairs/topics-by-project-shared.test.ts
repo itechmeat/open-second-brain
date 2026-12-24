@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { topicsByProjectRule } from "../../../src/core/repairs/rules/topics-by-project.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";

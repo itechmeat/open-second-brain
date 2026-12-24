@@ -16,7 +16,7 @@ import {
   retryDelayMs,
 } from "../../../../src/core/dream/trigger/outcome.ts";
 import { emptyDreamTriggerRecord } from "../../../../src/core/dream/trigger/record.ts";
-import { LockBusyError } from "../../../../src/core/store/local-lock.ts";
+import { LockBusyError } from "../../../../src/core/store-engine/index.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { agentFixture } from "../dream-agent/fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";

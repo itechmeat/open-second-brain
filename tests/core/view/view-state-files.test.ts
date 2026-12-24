@@ -7,12 +7,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
-import {
-  VIEW_INTENT_DIR,
-  VIEW_PAGE_STATS_FILE,
-  VIEW_STATE_DIR,
-} from "../../../src/core/view/constants.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
+import { VIEW_INTENT_DIR, VIEW_PAGE_STATS_FILE } from "../../../src/core/view/constants.ts";
+import { VIEW_STATE_DIR } from "../../../src/core/paths/index.ts";
 import { readPageStats } from "../../../src/core/view/page-stats.ts";
 import { pendingIntents } from "../../../src/core/view/view-records.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";

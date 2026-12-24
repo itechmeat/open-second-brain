@@ -16,9 +16,9 @@
  */
 
 import { PINNED_CLEAR_KIND, PINNED_SET_KIND } from "./constants.ts";
-import type { StoreRecord } from "./envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import {
-  prepareRecords,
   recordAuthority,
   RegisterSet,
   TOMBSTONE,

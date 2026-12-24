@@ -8,18 +8,17 @@ import { join } from "node:path";
 
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
+import { emitRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL, RECALL_CHANNELS } from "../../src/core/audit/gate-telemetry.ts";
 import {
-  emitRecallTelemetry,
-  RECALL_CHANNEL,
-  RECALL_CHANNELS,
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
-} from "../../src/core/search/recall-telemetry.ts";
+} from "../../src/core/audit/continuity/telemetry-facts.ts";
 import { recordHostMemoryWrite } from "../../src/core/brain/host-memory-write.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";

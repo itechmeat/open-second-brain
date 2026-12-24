@@ -12,7 +12,7 @@ import { writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { pathsForCaller, REDACTED_DEVICE_PATH } from "../../src/mcp/brain/device-path.ts";

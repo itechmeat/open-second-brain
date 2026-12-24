@@ -12,6 +12,7 @@ import { join } from "node:path";
 import ts from "typescript";
 
 import { reindexStartInput } from "../../src/cli/helpers.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { installationChecks } from "../../src/core/brain/doctor/installation-checks.ts";
 import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { runStoreSideDoctor } from "../../src/core/brain/doctor/store-side-pass.ts";
@@ -32,7 +33,7 @@ import { makeEmbeddingsHealthCheck } from "../../src/core/brain/doctor/embedding
 import { makeRerankHealthCheck } from "../../src/core/brain/doctor/rerank-health-check.ts";
 import { buildStoreStatusBlock } from "../../src/core/delivery/store-status.ts";
 import { collectRuntimeNotices } from "../../src/core/brain/runtime-notices.ts";
-import { scoreSignalNovelty } from "../../src/core/brain/surprisal.ts";
+import { scoreSignalNovelty } from "../../src/core/brain/temporal/surprisal.ts";
 import { probeEmbeddingProvider } from "../../src/core/install/doctor-readiness.ts";
 import { measureDataOwnership } from "../../src/core/install/ownership-measure.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
@@ -152,6 +153,7 @@ const lifecycle = (event: string, error: Error) =>
     env.vault,
     { hook_event_name: event, session_id: "s", prompt: "an example prompt" },
     {
+      readDeviceId,
       ...host,
       stampReads,
       searchOperations: failingPort(error),
@@ -751,7 +753,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/brain/runtime-notices.ts": 1,
   "src/core/brain/session-checkpoint.ts": 1,
   "src/core/brain/session-lifecycle.ts": 2,
-  "src/core/brain/surprisal.ts": 1,
+  "src/core/brain/temporal/surprisal.ts": 1,
   "src/core/brain/temporal/operator-snapshot.ts": 4,
   "src/core/commitments/triggers/scan.ts": 1,
   "src/core/delivery/anticipatory-cache.ts": 1,

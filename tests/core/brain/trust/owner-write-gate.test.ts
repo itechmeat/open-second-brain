@@ -31,12 +31,10 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { PermissionsDocument } from "../../../../src/core/brain/policy/permissions/document.ts";
-import { resolvePermission } from "../../../../src/core/brain/policy/permissions/resolve.ts";
-import {
-  OWNER_SCOPE_WRITES_KEY,
-  refuseCrossOwnerWrite,
-} from "../../../../src/core/rules/trust/owner-write-gate.ts";
+import type { PermissionsDocument } from "../../../../src/core/paths/index.ts";
+import { resolvePermission } from "../../../../src/core/paths/index.ts";
+import { OWNER_SCOPE_WRITES_KEY } from "../../../../src/core/paths/index.ts";
+import { refuseCrossOwnerWrite } from "../../../../src/core/rules/trust/owner-write-gate.ts";
 import { GATE_MODE } from "../../../../src/core/integrity/stamp.ts";
 
 const SELF = "agent-self";

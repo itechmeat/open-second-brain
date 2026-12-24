@@ -50,12 +50,8 @@ import { searchAcrossVaults } from "../cross-vault.ts";
 import { coverageOverResults } from "../evidence-verification.ts";
 import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../search-config.ts";
 import { Store } from "../store.ts";
-import type {
-  BrainSearchResult,
-  ReindexStartInput,
-  ResolvedSearchConfig,
-  SearchConfigOperations,
-} from "../types.ts";
+import type { BrainSearchResult } from "../search-result.ts";
+import type { ReindexStartInput, ResolvedSearchConfig, SearchConfigOperations } from "../types.ts";
 import type { RecallCandidate } from "../recall-types.ts";
 import type { GapRecallRetriever } from "./gap-loop.ts";
 import {

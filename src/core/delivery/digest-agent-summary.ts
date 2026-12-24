@@ -6,16 +6,12 @@
  * apply-evidence / note), and attribution to confirmed/retired rules.
  */
 
-import {
-  memoryPageNamed,
-  storeMemoryPages,
-  type MemoryFolder,
-  type MemoryPage,
-} from "../rules/memory-pages.ts";
+import { memoryPageNamed, storeMemoryPages } from "../rules/memory-pages.ts";
+import type { MemoryFolder, MemoryPage } from "../rules/index.ts";
 
 import type { BrainLogEntry } from "../brain/log.ts";
-import { logDayReader } from "../brain/log-days.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import { logDayReader } from "../audit/log-days.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 
 export interface AgentSummaryEntry {
   readonly agent: string;

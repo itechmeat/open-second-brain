@@ -12,7 +12,8 @@ import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
-import { control, privateFolder, SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+import { control, SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+import { privateFolder } from "../../src/core/serving/index.ts";
 
 const SHARED_OPS = { control, privateFolder, SHARED_CODE_ROOT };
 import { checkSharedMcp, forwarderBinaryOf } from "../../src/cli/shared-doctor.ts";

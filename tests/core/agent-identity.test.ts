@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { deriveRuntimeAgentName, normalizeAgentArgument } from "../../src/core/agent-identity.ts";
+import { deriveRuntimeAgentName, normalizeAgentArgument } from "../../src/core/paths/index.ts";
 
 describe("deriveRuntimeAgentName", () => {
   test("keeps the host segment and substitutes the runtime's own vendor token", () => {

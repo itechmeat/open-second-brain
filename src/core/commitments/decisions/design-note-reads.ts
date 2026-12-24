@@ -7,7 +7,7 @@
  * line verb and the MCP tool) supply this one value.
  */
 
-import type { DesignNoteReads } from "../../claims/design-note.ts";
+import type { DesignNoteReads } from "../../claims/index.ts";
 import { buildLinkCandidateManifest, linkCandidateSchemaHint } from "../../vault.ts";
 import { findSimilarDecisions, listDecisions } from "./record.ts";
 

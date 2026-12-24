@@ -23,12 +23,9 @@ import { join } from "node:path";
 
 import { addObligation, type ObligationPage } from "../../src/core/commitments/obligations.ts";
 import { addPledge, type PledgePage } from "../../src/core/commitments/pledges.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import {
-  laneEntryInPrivate,
-  readLaneText,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { readLaneText, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../src/core/vault.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";

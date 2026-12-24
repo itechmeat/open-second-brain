@@ -31,7 +31,8 @@ import { PULSE_HOST_FACTS } from "../../src/core/maintenance/pulse-operations.ts
 import { callerEnv } from "../../src/core/runtime/connection-context.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { foldPulse, readPulseRecords } from "../../src/core/pulse/fold.ts";
 import {
   pulseRead,

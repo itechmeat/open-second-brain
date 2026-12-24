@@ -11,14 +11,14 @@
  * keeps its exports by name and the whole-pass read.
  */
 
-import type { StorePartition } from "../store/constants.ts";
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
-import { prepareRecords } from "../store/fold.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import { observeClock } from "../store/clock-store.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { readPartition, type UnreadableShard } from "../store/state-digest.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 import type { ViewCatchUp } from "../store/catch-up.ts";
 
 export {

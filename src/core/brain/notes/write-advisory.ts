@@ -38,10 +38,14 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { vaultRelative } from "../../path-safety.ts";
-import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
 
 import { appendLogEvent } from "../log.ts";
-import { nextCommandField, requireNextStep, type NextCommandField } from "../next-step.ts";
+import {
+  nextCommandField,
+  requireNextStep,
+  type NextCommandField,
+} from "../../answers/next-step.ts";
 import { brainDirsOf } from "../paths.ts";
 import type { StoreMemoryPage } from "../../rules/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
@@ -53,11 +57,8 @@ import {
   type NearDuplicatePoolEntry,
 } from "../near-duplicate.ts";
 import { tokenise } from "../../text/index.ts";
-import {
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-  type BrainPreferenceStatus,
-} from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import { BRAIN_PREFERENCE_STATUS, type BrainPreferenceStatus } from "../types.ts";
 
 /** Extension every Brain corpus document on disk carries. */
 const MARKDOWN_EXT = ".md";

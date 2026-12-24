@@ -20,9 +20,6 @@ import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 import type { MarkerWritebackEntry } from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   openRulePolicy,
   parse,
   policyGroups,
@@ -30,6 +27,7 @@ import {
   vaultMapOperations,
   noteAttributeOperations,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 /** 1 MiB read cap, matching `scanInline`'s size limit for note walks. */
 const MAX_FILE_SIZE_BYTES = 1024 * 1024;

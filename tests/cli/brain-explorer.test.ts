@@ -21,7 +21,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { collectExplorerData, renderExportedHtml } from "../../src/core/brain/explorer.ts";
+import { collectExplorerData, renderExportedHtml } from "../../src/core/brain/temporal/explorer.ts";
 import { moveToRetired, writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_RETIRED_REASON } from "../../src/core/brain/types.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";

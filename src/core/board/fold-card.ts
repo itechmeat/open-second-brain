@@ -6,7 +6,7 @@
  * restore it.
  */
 
-import type { RecordBody, StoreRecord } from "../store/envelope.ts";
+import type { RecordBody, StoreRecord } from "../store-engine/index.ts";
 import { isAuthority } from "../store/fold.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import {

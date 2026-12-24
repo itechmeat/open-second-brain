@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { openInstall } from "../../src/core/install/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -49,7 +50,7 @@ export function makeTreeBrain(topic: string): TreeBrain {
         date: SIGNAL_DAY,
         slug: `${topic}-${slug}`,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
   return {

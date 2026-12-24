@@ -30,7 +30,7 @@ import type {
   WritePathAdvisoryField,
 } from "../../core/brain/notes/index.ts";
 import type { ReadableRef } from "../../core/brain/near-duplicate.ts";
-import { nextCommandField } from "../../core/brain/next-step.ts";
+import { nextCommandField } from "../../core/answers/next-step.ts";
 import type {
   LintWrittenPagesOptions,
   PageLintField,
@@ -38,7 +38,7 @@ import type {
   UpkeepPageLintGroup,
 } from "../../core/upkeep/index.ts";
 import { resolveNearDuplicateWriteWideningEnabled } from "../../core/config.ts";
-import { ROUTE_STAGE, timeStage, timeStageSync } from "../../core/route-scope.ts";
+import { ROUTE_STAGE, timeStage, timeStageSync } from "../../core/answers/route-scope.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { MCPError } from "../protocol.ts";
@@ -54,8 +54,8 @@ import {
   rpcCodeFor,
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /** Starts the detached stale-index refresh through the host launch module. */

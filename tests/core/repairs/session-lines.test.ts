@@ -15,7 +15,8 @@ import {
   repairSessionLines,
   writeRepairSummary,
 } from "../../../src/core/repairs/summary.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { repairLauncher, repairsOn } from "./helpers.ts";

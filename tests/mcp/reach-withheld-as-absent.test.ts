@@ -25,7 +25,7 @@ import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { readableAtContextReach } from "../../src/mcp/brain/reach-readable.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

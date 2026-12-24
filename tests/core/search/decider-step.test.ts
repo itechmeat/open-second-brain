@@ -23,12 +23,12 @@ import {
   pauseStateDigest,
 } from "../../../src/core/search/decider-step.ts";
 import type { CoverageReport } from "../../../src/core/search/coverage.ts";
-import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
-import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
+import { NEEDS_LLM_STEP } from "../../../src/core/answers/llm-step.ts";
+import { ResponseShapeError } from "../../../src/core/answers/response-shape.ts";
 import {
   ResponseCheckError,
   SEMANTIC_VIOLATION_CODES,
-} from "../../../src/core/brain/response-checks.ts";
+} from "../../../src/core/answers/response-checks.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { runFtsQueryDetailed } from "../../../src/core/search/fts.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";

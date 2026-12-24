@@ -6,10 +6,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { BRAIN_COMMITMENT_TIER, isCommitmentTier } from "../../../src/core/brain/types.ts";
 import {
-  BRAIN_COMMITMENT_TIER,
   CommitmentError,
-  isCommitmentTier,
   readCommitmentTier,
   validateCommitmentTier,
 } from "../../../src/core/rules/commitment.ts";

@@ -38,10 +38,8 @@ import {
   semanticCapabilityLabel,
 } from "../../../src/core/search/capability-tier.ts";
 import { SEMANTIC_VECTOR_CODE } from "../../../src/core/search/vocabulary.ts";
-import {
-  providerProducesVectors,
-  type EmbeddingProvider,
-} from "../../../src/core/search/embeddings/contract.ts";
+import { providerProducesVectors } from "../../../src/core/egress/provider-vectors.ts";
+import type { EmbeddingProvider } from "../../../src/core/search/embeddings/contract.ts";
 import { NullProvider } from "../../../src/core/search/embeddings/null-provider.ts";
 import { indexCheck, indexVault } from "../../../src/core/search/indexer.ts";
 import { PROVIDER_PROBE } from "../../../src/core/search/provider-probe.ts";
@@ -49,7 +47,7 @@ import { runSemanticPhase } from "../../../src/core/search/semantic-phase.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { ResolvedEmbeddingConfig } from "../../../src/core/search/types.ts";
 import { probeEmbeddingProvider } from "../../../src/core/install/doctor-readiness.ts";
-import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
+import { resolveNextStep } from "../../../src/core/answers/next-step.ts";
 import { detectSemanticDedup } from "../../../src/core/upkeep/hygiene/detectors/dedup.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";

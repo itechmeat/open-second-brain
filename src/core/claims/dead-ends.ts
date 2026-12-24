@@ -23,7 +23,7 @@ import {
   readLanePage,
   writeLanePage,
 } from "../store/lane-pages.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 import { allocateAndCreate } from "../brain/paths.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";

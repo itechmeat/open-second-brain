@@ -15,7 +15,7 @@ import {
   PREFERENCE_SET_KIND,
   SIGNAL_KIND,
 } from "./constants.ts";
-import type { StoreRecord } from "./envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldPreferences } from "./fold-preferences.ts";
 import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "./fold-signals.ts";
 import { foldLaneEntries, LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND } from "./lane-records.ts";

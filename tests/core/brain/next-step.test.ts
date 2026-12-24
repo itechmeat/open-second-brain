@@ -1,5 +1,5 @@
 /**
- * Tests for src/core/brain/next-step.ts - strict next-step resolution over
+ * Tests for src/core/answers/next-step.ts - strict next-step resolution over
  * the existing {@link DIAGNOSTIC_SIGNALS} registry (no-dead-ends, task 1).
  *
  * Three obligations are pinned here. First, every registered code resolves
@@ -17,7 +17,7 @@ import {
   DIAGNOSTIC_SIGNALS,
   resolveSignal,
 } from "../../../src/core/brain/policy/signals/registry.ts";
-import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
+import { resolveNextStep } from "../../../src/core/answers/next-step.ts";
 
 /** A code no registry entry uses, and none plausibly will. */
 const UNREGISTERED_CODE = "no-such-diagnostic-code";

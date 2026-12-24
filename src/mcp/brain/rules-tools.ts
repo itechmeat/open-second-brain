@@ -10,7 +10,7 @@
  */
 
 import { resolveAgentName } from "../../core/config.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
 import {
   acceptBatch,
   closeBatch,

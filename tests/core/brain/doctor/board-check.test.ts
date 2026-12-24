@@ -28,7 +28,7 @@ import { BOARD_STREAM } from "../../../../src/core/board/constants.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { BOARD_CAPTURE_SILENT_CODE } from "../../../../src/core/brain/doctor/board-check.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/registry.ts";
-import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { runMigration } from "../../store-migration/fixtures/migrate.ts";

@@ -9,11 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  STORE_IDENTITY_FILE,
-  STORE_ROOT_CONFIG_KEY,
-  STORE_ROOT_ENV,
-} from "../../../src/core/store/constants.ts";
+import { STORE_IDENTITY_FILE } from "../../../src/core/store-engine/index.ts";
+import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { VIEW_TARGET_CONFIG_KEY, VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { describeStoreLocation } from "../../../src/core/delivery/store-location.ts";

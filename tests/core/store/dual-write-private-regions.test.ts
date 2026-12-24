@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Dual-written records whose text carries a `<private>` region, or the
  * placeholder a stripped region leaves, go to `private` only: a Brain log
@@ -29,7 +29,7 @@ import {
   STORE_DUAL_WRITE_ENV,
   STORE_ROOT_ENV,
 } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { neverHeld } from "../../helpers/held-partitions.ts";
@@ -177,7 +177,7 @@ describe("other dual-written records", () => {
         date: "2026-11-06",
         slug: "lease",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(ofKind("shared", SIGNAL_KIND)).toEqual([]);
     expect(ofKind("private", SIGNAL_KIND).length).toBe(1);

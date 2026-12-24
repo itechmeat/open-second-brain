@@ -36,7 +36,7 @@ import { requirePolicyOperations } from "../../paths/index.ts";
 import { normalizeDerivedKeys } from "../../store/preference-fields.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { parseFrontmatter } from "../../vault.ts";
-import { ownerScopeView } from "../owner-scope-view.ts";
+import { ownerScopeView } from "../../sources/owner-scope-view.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { ALIAS_PAGE_MEMBERS, buildAliasIndex, type AliasPagePolicy } from "./alias-index.ts";
@@ -45,7 +45,7 @@ import {
   parseWikilinkRich,
   normaliseWikilinkTarget,
 } from "../wikilink.ts";
-import { storeLogDays } from "../log-days.ts";
+import { storeLogDays } from "../../audit/log-days.ts";
 import { withoutPrivateEntries } from "../log-events-at-reach.ts";
 import { listLogShardFiles, readLogDay } from "../log-jsonl.ts";
 import { brainDirs } from "../paths.ts";

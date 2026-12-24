@@ -1,17 +1,15 @@
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { attentionFlowsDir, brainDirs, vaultRelative } from "../brain/paths.ts";
+import { attentionFlowsDir, brainDirs } from "../brain/paths.ts";
+import { vaultRelative } from "../path-safety.ts";
 import { listProceduralMemory } from "../surface/procedural-memory.ts";
 import { listPendingSkillProposals } from "../surface/skill-proposals.ts";
 import { listRecurrenceEntries } from "../commitments/recurrence.ts";
 import { parsePreference } from "../rules/preference.ts";
 import { parseSignal } from "../rules/signal.ts";
-import {
-  resolvePreferenceProvenance,
-  type SessionRefOrigin,
-  type SignalSessionRefLookup,
-} from "../rules/preference-provenance.ts";
+import { resolvePreferenceProvenance } from "../rules/preference-provenance.ts";
+import type { SessionRefOrigin, SignalSessionRefLookup } from "../rules/index.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../brain/types.ts";
 import {
   assertLaneWrite,

@@ -37,10 +37,7 @@ import {
   classifyRetrievalTrust,
   RETRIEVAL_TRUST_EXCLUSION_REASON,
 } from "../../../../src/core/rules/trust/retrieval-gate.ts";
-import {
-  INTAKE_TRUST,
-  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
-} from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST, UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../../../src/core/text/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

@@ -16,11 +16,8 @@ import { dirname } from "node:path";
 import { skillProposalAcceptedPath, skillProposalPendingPath } from "../../src/core/brain/paths.ts";
 import { skillAcceptJournalPath } from "../../src/core/state/machine-state-paths.ts";
 import { writeSkillAcceptJournal } from "../../src/core/surface/skill-accept-journal.ts";
-import {
-  laneEntryInPrivate,
-  lanePageExists,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { lanePageExists, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   REGION,

@@ -26,7 +26,8 @@ import {
   loadEntityLexicon,
 } from "../../src/core/claims/entities/lexicon.ts";
 import { withPrivateShown } from "../../src/core/store/caller-reach.ts";
-import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { callJson, localServer, server } from "./lane-private-partition-reach-writes-fixture.ts";
 import { rawRecords } from "./lane-reach-residuals-owed-fixture.ts";

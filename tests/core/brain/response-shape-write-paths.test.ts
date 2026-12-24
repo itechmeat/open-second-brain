@@ -22,13 +22,13 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   BRAIN_DISTILLATIONS_REL,
   BRAIN_REPORTS_REL,
-  brainConfigPath,
-} from "../../../src/core/brain/paths.ts";
+} from "../../../src/core/brain/path-constants.ts";
+import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   ResponseShapeError,
   SHAPE_VIOLATION_CODES,
-} from "../../../src/core/brain/response-shape.ts";
+} from "../../../src/core/answers/response-shape.ts";
 import { parseDistillClaims } from "../../../src/core/sources/distill/distill-source.ts";
 import { parseDeriveFactInput } from "../../../src/core/claims/derived-fact.ts";
 import { parseResearchReportInput } from "../../../src/core/sources/research/research.ts";

@@ -19,10 +19,6 @@ import type { NotesPendingGroup, PendingViewGuard } from "../../../core/brain/no
 import { REVIEW_LANE, REVIEW_LANES, isReviewLane } from "../../../core/brain/policy/write-gate.ts";
 import {
   brainVerbContext,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
   parse,
   usageError,
   pendingSignalReads,
@@ -30,6 +26,8 @@ import {
   pendingResolutionOperations,
   viewGuardOperations,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 /** The `--lane` values, in registry order plus the all-lane wildcard. */
 const LANE_FLAGS = [...REVIEW_LANES, "all"] as const;

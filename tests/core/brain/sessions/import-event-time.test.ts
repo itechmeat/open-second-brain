@@ -17,7 +17,7 @@
 
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +33,7 @@ import {
   writeSignal,
   type WriteSignalInput,
 } from "../../../../src/core/rules/signal.ts";
-import { isoSecond } from "../../../../src/core/brain/time.ts";
+import { isoSecond } from "../../../../src/core/paths/index.ts";
 import type { BrainSignal } from "../../../../src/core/brain/types.ts";
 
 let tmp: string;
@@ -112,6 +112,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       now: NOW,
       preserveEventTime: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(1);
 
@@ -141,6 +142,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       now: NOW,
       preserveEventTime: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(1);
 
@@ -166,6 +168,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       agent: "test",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(1);
 
@@ -188,6 +191,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       now: NOW,
       preserveEventTime: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(1);
 
@@ -215,6 +219,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       now: NOW,
       preserveEventTime: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(1);
 
@@ -242,6 +247,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       now: NOW,
       preserveEventTime: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(1);
 
@@ -268,6 +274,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
       agent: "test",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBe(1);
 
@@ -298,7 +305,7 @@ describe("writeSignal — additive bi-temporal event-time slots", () => {
         valid_from: "2020-03-15T08:30:00Z",
         recorded_at: "2020-03-15T08:30:00Z",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const sig = parseSignal(path);
     expect(sig.valid_from).toBe("2020-03-15T08:30:00Z");
@@ -309,6 +316,7 @@ describe("writeSignal — additive bi-temporal event-time slots", () => {
     const { path } = writeSignal(tmp, base, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const sig = parseSignal(path);
     expect(sig.valid_from).toBeUndefined();

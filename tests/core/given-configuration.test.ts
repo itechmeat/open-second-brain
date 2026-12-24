@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import {
   lineageGapSessionIds,
   readLineageLedger,
@@ -250,6 +251,7 @@ describe("a session checkpoint", () => {
   const input = (configPath?: string) => ({
     policy: checkpointPolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
     sessionId: "s-1",
     agent: "tester",
     signals: [{ topic: "checkpoint", signal: "positive" as const, principle: "Checkpoint rule" }],

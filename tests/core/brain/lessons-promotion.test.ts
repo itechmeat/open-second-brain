@@ -31,7 +31,6 @@ import { join } from "node:path";
 import {
   LESSONS_APPROVALS_FILE,
   LESSON_PROMOTION_BLOCKED,
-  LESSONS_PROMOTION_SCOPES_CONFIG_KEY,
   LessonRenderError,
   LessonsPromotionScopesMalformedError,
   lessonPromotionCandidates,
@@ -46,22 +45,21 @@ import {
   type LessonApprovalRow,
   type LessonPromotionCandidate,
 } from "../../../src/core/rules/lessons-promotion.ts";
+import { LESSONS_PROMOTION_SCOPES_CONFIG_KEY } from "../../../src/core/paths/index.ts";
 import { LESSON_TIER, type LessonEntry } from "../../../src/core/rules/lessons.ts";
 import { computeContentHash } from "../../../src/core/integrity/index.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { listLogDates, readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { resolveLessonsPromotionScopes } from "../../../src/core/brain/policy/blocks/lessons.ts";
-import {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
-} from "../../../src/core/install/managed-block.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../../src/core/paths/index.ts";
 import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS } from "../../../src/core/install/rules-block.ts";
 import {
   missingWritebackGateClauses,
   WRITEBACK_CONTRACT_REQUIREMENTS,
 } from "../../../src/core/brain/notes/writeback-contract.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 
 // ----- Fixtures -------------------------------------------------------------
 

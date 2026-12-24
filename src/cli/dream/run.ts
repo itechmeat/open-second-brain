@@ -50,7 +50,7 @@ import type { BoardPageStep } from "../../core/pulse/index.ts";
 import "../../core/maintenance/board-dream-work.ts";
 import { resolveVault, defaultConfigPath, machinePlace } from "../../core/config.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { collectBetweenSteps } from "../../core/runtime/process-alive.ts";
+import { collectBetweenSteps } from "../../core/runtime/index.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { isLockContention, withBackgroundLockWait } from "../../core/store/local-lock.ts";
 import {
@@ -63,10 +63,12 @@ import { openBoard } from "../../core/board/index.ts";
 import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
-import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
-import { sortedReplacer, dreamTransitionImport } from "../helpers.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { describeErrorChain } from "../output.ts";
+import { openRulePolicy } from "../brain/helpers.ts";
+import { sortedReplacer } from "../sorted-replacer.ts";
+import { dreamTransitionImport } from "../helpers.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 export const DREAM_RUN_USAGE =
   "usage: o2b dream run [--claim <token>] [--catch-up <minutes>] [--vault <path> | --no-vault] [--config <file>] [--json]";

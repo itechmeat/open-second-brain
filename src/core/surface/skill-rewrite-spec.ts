@@ -25,7 +25,8 @@
  */
 
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
-import { SKILL_BENCH_SKILL_NAME_RE, type SkillBenchmarkTaskSet } from "./skill-rewrite-tasks.ts";
+import { SKILL_BENCH_SKILL_NAME_RE } from "../paths/index.ts";
+import type { SkillBenchmarkTaskSet } from "./skill-rewrite-tasks.ts";
 
 /** Bumped on any deliberate re-registration; part of the spec hash. */
 export const SKILL_REWRITE_SPEC_SCHEMA = "o2b.skill-rewrite.v1";

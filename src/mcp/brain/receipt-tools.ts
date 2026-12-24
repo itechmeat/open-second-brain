@@ -23,7 +23,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { compactReceiptLedgers } from "../../core/audit/receipts/compact.ts";
 import { receiptShardNameError, scanReceiptLedgers } from "../../core/audit/receipts/scan.ts";
@@ -37,9 +37,9 @@ import {
   RECEIPT_MODES,
   type ReceiptShardRef,
 } from "../../core/audit/receipts/types.ts";
-import { CountGuardError } from "../../core/brain/count-guard.ts";
-import { WriteRefusedError } from "../../core/rules/write-disposition.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { CountGuardError } from "../../core/answers/count-guard.ts";
+import { WriteRefusedError } from "../../core/paths/index.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceBool } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

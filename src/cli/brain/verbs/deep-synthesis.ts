@@ -12,10 +12,11 @@ import {
   deepSynthesis,
   synthesisCandidates,
   synthesisFindingsJson,
-} from "../../../core/brain/deep-synthesis.ts";
+} from "../../../core/brain/temporal/deep-synthesis.ts";
 import { createTriggers } from "../../../core/commitments/triggers/store.ts";
 import { SearchError } from "../../../core/search/index.ts";
-import { fail, ok, okJson, parse, policyGroups, resolveBrainVault } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { parse, policyGroups, resolveBrainVault } from "../helpers.ts";
 import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";

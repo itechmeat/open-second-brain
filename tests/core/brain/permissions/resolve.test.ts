@@ -15,16 +15,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  loadPermissionsDocument,
-  type PermissionVerdict,
-  type PermissionsDocument,
-} from "../../../../src/core/brain/policy/permissions/document.ts";
+import { loadPermissionsDocument } from "../../../../src/core/brain/policy/permissions/document.ts";
+import type { PermissionVerdict, PermissionsDocument } from "../../../../src/core/paths/index.ts";
 import { createPermissionWarningWriter } from "../../../../src/core/runtime/permission-warnings.ts";
-import {
-  resolvePermission,
-  type PermissionSubject,
-} from "../../../../src/core/brain/policy/permissions/resolve.ts";
+import { resolvePermission, type PermissionSubject } from "../../../../src/core/paths/index.ts";
 
 let vault: string;
 

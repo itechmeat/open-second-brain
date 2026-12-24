@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Admission and the inputs of a window (dream replay task 3.1; spec "A
  * late record counts from its admission and reopens nothing", "Unknown
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { dream } from "../../../helpers/dream.ts";
 import type { DreamAdmissionBody } from "../../../../src/core/dream/replay/records.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
-import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../../src/core/integrity/index.ts";
 import { readStoreEntities } from "../../../../src/core/store/read/store-entities.ts";
 import { withStoreReadView } from "../../../../src/core/store/read/read-view.ts";
 import { readStoreLogEvents } from "../../../../src/core/store/read/log-events.ts";
@@ -58,7 +58,7 @@ function capture(
       scope: "coding",
       ...(options.raw !== undefined ? { raw: options.raw } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

@@ -25,7 +25,7 @@ import {
   loadBrainConfigDetailed,
   resolveSessionPayloadPolicy,
 } from "./policy/config-exports.ts";
-import type { SessionTurn } from "./sessions/types.ts";
+import type { SessionTurn } from "../paths/index.ts";
 import type { ResolvedSessionPayloadPolicy } from "./types.ts";
 import {
   compareRecords,

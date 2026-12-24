@@ -14,7 +14,7 @@ import { runViewPass } from "../../../src/core/view/render.ts";
 import { isoWeek } from "../../../src/core/view/pages.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference, seedSetting } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";

@@ -1,7 +1,7 @@
 /**
  * Informal privacy markers (write-honesty, F1).
  *
- * `graph/visibility.ts` reserves ONE token - `private` - and reads it from
+ * `paths/visibility.ts` reserves ONE token - `private` - and reads it from
  * the `visibility:` key only. Vaults written before that convention say
  * `access: private`, `confidentiality: secret` or
  * `sensitivity: confidential` instead, and those pages resolve to default

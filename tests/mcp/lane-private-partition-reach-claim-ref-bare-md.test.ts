@@ -9,12 +9,9 @@ import { join } from "node:path";
 
 import { readerRefView } from "../../src/core/brain/artifact-ref-view.ts";
 import { isPathReadableAtReach } from "../../src/core/search/result-filters.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import {
-  laneEntryInPrivate,
-  lanePageExists,
-  writeLanePage,
-} from "../../src/core/store/lane-pages.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { lanePageExists, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { logRefsNamePrivatePage } from "../../src/core/store/reference-privacy.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";

@@ -5,6 +5,7 @@
  * both, with no capture lost.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { cpSync, existsSync, readdirSync, statSync } from "node:fs";
@@ -101,16 +102,18 @@ test("two switched devices minting from one input both keep their records", () =
   const a = writeSignal(env.vault, SIGNAL, {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
-  const sa = createWriteSession(env.vault, AT, session);
+  const sa = createWriteSession(env.vault, AT, readDeviceId, session);
 
   process.env["O2B_DEVICE_ID"] = "dev-b";
   process.env[STORE_ROOT_ENV] = rootB;
   const b = writeSignal(env.vault, SIGNAL, {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
-  const sb = createWriteSession(env.vault, AT, session);
+  const sb = createWriteSession(env.vault, AT, readDeviceId, session);
 
   expect(a.id).not.toBe(b.id);
   expect(sa.id).not.toBe(sb.id);

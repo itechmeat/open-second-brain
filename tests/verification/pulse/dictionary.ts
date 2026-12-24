@@ -6,7 +6,8 @@
  * no default, reorders nothing and leaves out no mapped field.
  */
 import type { FoldedItem, PulseFold } from "../../../src/core/pulse/index.ts";
-import { buildRecord, verifyEnvelope, type StoreRecord } from "../../../src/core/store/envelope.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
+import { verifyEnvelope, type StoreRecord } from "../../../src/core/store-engine/index.ts";
 import type { PulseRow } from "./matrix.ts";
 
 type PulseAnswer = FoldedItem["answers"][number];

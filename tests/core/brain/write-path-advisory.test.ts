@@ -15,10 +15,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import {
-  WRITE_PATH_ADVISORY_KEY,
-  writePathAdvisoryField,
-} from "../../../src/core/brain/notes/write-path-advisory.ts";
+import { WRITE_PATH_ADVISORY_KEY } from "../../../src/core/paths/index.ts";
+import { writePathAdvisoryField } from "../../../src/core/brain/notes/write-path-advisory.ts";
 
 // The scanner is oblivious to string literals - compose the concrete
 // segments so this file stays clean under the repo gate's grammar.

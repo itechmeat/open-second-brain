@@ -53,26 +53,25 @@ import { resolveAgentName, resolveStoreDualWrite } from "../config.ts";
 import { ORIGIN_CHANNEL, resolveOriginChannel } from "../origin-channel.ts";
 import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
-import { appendRecords, PartitionUnavailableError, type AppendResult } from "./appender.ts";
-import {
-  STORE_PARTITIONS,
-  VAULT_ID_FIELD,
-  type Authority,
-  type StorePartition,
-} from "./constants.ts";
-import type { RecordBody } from "./envelope.ts";
+import { appendRecords, type AppendResult } from "./appender.ts";
+import { PartitionUnavailableError } from "../store-engine/index.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
+import { VAULT_ID_FIELD, type Authority } from "./constants.ts";
+import type { RecordBody } from "../store-engine/index.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { activeOperationPrivate } from "./operation-scope.ts";
 import { valueCarriesPrivateRegion } from "./private-region.ts";
-import { NoStoreError, openStore, readStoreId, type StoreHandle } from "./store-open.ts";
+import { NoStoreError } from "../store-engine/index.ts";
+import { openStore } from "./store-open.ts";
+import { readStoreId } from "./store-inspect.ts";
+import type { StoreHandle } from "./store-handle.ts";
 import {
   dualWriteStatusPath,
   storeRootForbiddenInVault,
-  partitionDir,
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,
-  type StreamRef,
 } from "./store-paths.ts";
+import { partitionDir, type StreamRef } from "../store-engine/index.ts";
 
 /** One store record a legacy write produces. */
 export interface DualWriteRecord extends StreamRef {

@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { readMigrationGate } from "../../../src/core/migration-gate.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { repairLaneEntryIds } from "../../../src/core/store-migration/lane-id-repair.ts";
 import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";

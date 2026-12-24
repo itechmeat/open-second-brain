@@ -18,7 +18,7 @@ import { selectBoardItems, selectionOrder } from "../../../src/core/view/board-p
 import * as pageStats from "../../../src/core/view/page-stats.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
+import { VIEW_DEFAULT_DIR } from "../../../src/core/paths/index.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";

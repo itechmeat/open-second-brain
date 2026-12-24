@@ -48,11 +48,8 @@ import { readHeldRecords } from "../../../src/core/store-migration/journal.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { laneStoreFold } from "../../../src/core/store/lane-fold-cache.ts";
 import { laneStoreStamp } from "../../../src/core/store/lane-pages.ts";
-import {
-  PINNED_SET_KIND,
-  SETTING_SET_KIND,
-  STORE_LINE_CAP_BYTES,
-} from "../../../src/core/store/constants.ts";
+import { PINNED_SET_KIND, SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
+import { STORE_LINE_CAP_BYTES } from "../../../src/core/store-engine/index.ts";
 import { LANE_ENTRY_KIND } from "../../../src/core/store/lane-records.ts";
 import { BRAIN_ENTITY_KIND } from "../../../src/core/claims/entities/types.ts";
 import { readEntitiesOf } from "../../../src/core/store/read/store-entities.ts";
@@ -72,8 +69,9 @@ import {
   QUARANTINE_HASH_CAP_BYTES,
   type QuarantineShardReader,
 } from "../../../src/core/store/shard-quarantine.ts";
-import { inspectStore, openStore } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";

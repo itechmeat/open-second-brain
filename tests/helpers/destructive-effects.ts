@@ -9,8 +9,8 @@ import { withDestructiveSnapshot } from "./snapshot-gate.ts";
 import { testRulePolicy } from "./rule-policy.ts";
 import { traceNoteDerivations } from "../../src/core/sources/source-cleanup.ts";
 import { storeUnreachable } from "../../src/core/upkeep/governance/store-unreachable.ts";
+import type { DestructiveSnapshotGate } from "../../src/core/brain/types.ts";
 import type {
-  DestructiveSnapshotGate,
   NoteLifecycleEffects,
   SourceCleanupEffects,
 } from "../../src/core/brain/notes/destructive-effects.ts";

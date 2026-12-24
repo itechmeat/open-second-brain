@@ -15,7 +15,7 @@ import { existsSync, writeSync } from "node:fs";
 
 import { withDreamPassLock } from "../../src/core/dream/owner/owner.ts";
 import { sleepSync } from "../../src/core/fs-atomic.ts";
-import type { StoreHandle } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 
 const [handleJson, holdMs, untilFile] = process.argv.slice(2);
 const raw = JSON.parse(handleJson!) as Omit<StoreHandle, "partitions"> & { partitions: string[] };

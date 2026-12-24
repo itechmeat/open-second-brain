@@ -24,7 +24,7 @@ import {
   type SearchGroupsOf,
   type SearchOutcome,
 } from "../core/search/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../core/paths/index.ts";
 import { rethrowVaultUnreadable } from "./vault-unreachable.ts";
 import {
   defaultConfigPath,
@@ -73,8 +73,8 @@ import {
   RECALL_CHANNEL,
 } from "../core/audit/gate-telemetry.ts";
 import { emitGatedTelemetry } from "../core/audit/continuity/emit.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
+import { processDirsEnv } from "../core/runtime/index.ts";
 import { searchConfigOperations } from "./rule-claims-operations.ts";
 
 /**

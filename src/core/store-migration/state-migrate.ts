@@ -81,7 +81,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync, FileDriftError } from "../fs-atomic.ts";
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { requireOwnerCopies, type OwnerCopies } from "./destinations.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";

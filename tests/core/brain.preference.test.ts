@@ -15,7 +15,7 @@ import {
   type WritePreferenceInput,
 } from "../../src/core/rules/preference.ts";
 import { brainDirs, preferencePath, retiredPath } from "../../src/core/brain/paths.ts";
-import { TagSyntaxError } from "../../src/core/brain/tag-syntax.ts";
+import { TagSyntaxError } from "../../src/core/text/index.ts";
 
 let tmp: string;
 

@@ -20,7 +20,8 @@ import { join } from "node:path";
 
 import { AUTO_LEGACY_REMOVAL_ENV } from "../../../src/core/config.ts";
 import { appendRecord, type AppendInput } from "../../../src/core/store/appender.ts";
-import { STORE_ROOT_ENV, STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../src/core/fs/index.ts";
 import { retireDevice } from "../../../src/core/store/device-roster.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";

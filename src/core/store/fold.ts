@@ -21,8 +21,9 @@
  * applied; the fold reports them as rejected so doctor can name them.
  */
 
-import { AUTHORITIES, AUTHORITY_FIELD, type Authority } from "./constants.ts";
-import type { StoreRecord } from "./envelope.ts";
+import { AUTHORITIES, type Authority } from "./constants.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 
 /** The value of a register that a removal record decided. */
 export const TOMBSTONE: unique symbol = Symbol("tombstone");

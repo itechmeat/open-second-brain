@@ -23,33 +23,28 @@
  * Pure: no I/O, no clock beyond the `now` it is handed.
  */
 
-import { strictestVisibilityOf } from "../graph/visibility.ts";
+import { strictestVisibilityOf } from "../paths/index.ts";
 import {
   emptyPlan,
   filterWithinWindow,
   preferenceSlug,
   recordSignalMove,
-  topicKey,
   type PlanState,
   type PreferenceRecord,
   type RetiredRecord,
   type ScanResult,
-  type SignalRecord,
 } from "./dream-plan.ts";
+import { topicKey } from "../text/index.ts";
+import type { SignalRecord } from "../rules/index.ts";
 import { PREF_ID_PREFIX, RETIRED_ID_PREFIX } from "../brain/wikilink.ts";
-import type { DreamWarning } from "./dream-types.ts";
+import type { DreamWarning } from "../brain/types.ts";
 import type { DreamOperations } from "./dream-types.ts";
 import { isPinned } from "./pin.ts";
 import { countSigns, dominantSignOf } from "../audit/sign.ts";
 import { extractTemporalConstraints } from "../brain/temporal-extract.ts";
 import { renderPrefLink } from "../brain/wikilink.ts";
-import {
-  BRAIN_RETIRED_REASON,
-  BRAIN_SIGNAL_SIGN,
-  type BrainConfig,
-  type BrainSignal,
-  type BrainSignalSign,
-} from "../brain/types.ts";
+import { BRAIN_RETIRED_REASON, type BrainConfig, type BrainSignal } from "../brain/types.ts";
+import { BRAIN_SIGNAL_SIGN, type BrainSignalSign } from "../paths/index.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

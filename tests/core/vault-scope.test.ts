@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * Anchored in docs/plans/2026-05-19-vault-scope-design.md §5.
  */
 
-import { STORE_VAULT_DIR } from "../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../src/core/fs/index.ts";
 import { afterEach, beforeEach, test, expect } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,11 +25,10 @@ import {
 import {
   classifyVaultPathRule,
   DEFAULT_VAULT_IGNORE_PATHS,
-  normalisePathSegments,
-  pathCovers,
   type VaultPathRule,
   type VaultScopeRules,
 } from "../../src/core/brain/policy/vault-scope/defaults.ts";
+import { normalisePathSegments, pathCovers } from "../../src/core/paths/index.ts";
 
 /** Build a `VaultScope` by hand, the way a resolver would. */
 function scopeOf(ignore: ReadonlyArray<string>, include: ReadonlyArray<string> | null): VaultScope {

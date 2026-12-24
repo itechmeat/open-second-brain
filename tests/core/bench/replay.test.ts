@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
-import type { RecallInjectDecision } from "../../../src/core/delivery/recall-inject.ts";
+import type { RecallInjectDecision } from "../../../src/core/search/index.ts";
 import { parseBenchFixture } from "../../../src/core/search/bench/fixture.ts";
 import { runMemoryBench } from "../../../src/core/search/bench/phases.ts";
 import {

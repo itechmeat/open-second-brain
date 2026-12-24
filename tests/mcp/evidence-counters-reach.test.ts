@@ -13,7 +13,7 @@ import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";

@@ -8,7 +8,6 @@ import { describe, expect, test } from "bun:test";
 
 import {
   claimedTitleSlot,
-  hasTitleWords,
   isIdentitySuffixedStem,
   isTitleSlug,
   legacySlugForms,
@@ -16,10 +15,8 @@ import {
   locateTitledPage,
   resolveSuffixedTitleSlug,
   resolveTitleSlug,
-  slugify,
-  titleKeySlug,
-  titleSlug,
 } from "../../src/core/vault.ts";
+import { hasTitleWords, slugify, titleKeySlug, titleSlug } from "../../src/core/text/index.ts";
 import {
   capitalised,
   letterWithLastingMark,

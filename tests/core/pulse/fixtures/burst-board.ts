@@ -29,7 +29,7 @@ import {
   PULSE_OUTSIDE_ID,
   PULSE_TRANSITION_KIND,
 } from "../../../../src/core/pulse/constants.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { rec, seededRandom, seededUlid } from "../../store/fixtures/fold-records.ts";
 import {
   adoptRec,

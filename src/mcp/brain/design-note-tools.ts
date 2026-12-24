@@ -12,10 +12,10 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
-import { ResponseCheckError } from "../../core/brain/response-checks.ts";
-import { ResponseShapeError } from "../../core/brain/response-shape.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
+import { ResponseCheckError } from "../../core/answers/response-checks.ts";
+import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { coerceStr } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";

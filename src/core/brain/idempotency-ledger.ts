@@ -40,15 +40,16 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
+import { JSONL_LEDGER_EXT } from "./path-constants.ts";
 import {
-  JSONL_LEDGER_EXT,
   listShardedFiles,
   resolveAppendShardId,
-  shardedFileName,
   type LedgerShardGrammar,
 } from "./ledger-shards.ts";
+import { shardedFileName } from "../paths/index.ts";
 import { withConfigFile } from "../paths/index.ts";
-import { BRAIN_ROOT_REL, ensureInsideVault } from "./paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { ensureInsideVault } from "../path-safety.ts";
 import { acquireLockSync } from "./sync-lockfile.ts";
 import { isoSecondAt } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";

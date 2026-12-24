@@ -8,7 +8,7 @@ import {
   governDecisionRecall,
   matchRatedDecisions,
   type DecisionRecallState,
-} from "../../../../src/core/delivery/inject-governor.ts";
+} from "../../../../src/core/commitments/decisions/recall-governor.ts";
 import { recallRatedDecisions } from "../../../../src/core/commitments/decisions/recall.ts";
 import { recordDecision } from "../../../../src/core/commitments/decisions/record.ts";
 

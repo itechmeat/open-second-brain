@@ -1,6 +1,6 @@
 --- a/src/core/dream/owner/fold.ts
 +++ b/src/core/dream/owner/fold.ts
-@@ -176,7 +176,10 @@
+@@ -177,7 +177,10 @@
          take(record, "request", device, agent);
          requests.set(device, { id: record.id, outcome: "granted" });
        } else if (current.device !== device) {

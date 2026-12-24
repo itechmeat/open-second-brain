@@ -38,13 +38,13 @@ import {
   stageDream,
 } from "../../../helpers/dream-stage.ts";
 import { LANE_TASK, runMaintenance } from "../../../../src/core/upkeep/maintenance/lane.ts";
-import { buildReviewCandidates } from "../../../../src/core/brain/review-candidates.ts";
+import { buildReviewCandidates } from "../../../../src/core/brain/temporal/review-candidates.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import * as decideAuto from "../../../../src/core/topics/decide-auto.ts";
-import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";

@@ -14,20 +14,22 @@ import {
   buildCoverageReceipt,
   classifyNegativeRecall,
   COVERAGE_DIGEST_FIELDS,
-  isNegativeRecallState,
-  isNegativeRecallUnknownReason,
   isRetractionEvidenceKind,
-  NEGATIVE_RECALL_STATE,
-  NEGATIVE_RECALL_UNKNOWN_REASON,
-  NEGATIVE_RECALL_UNKNOWN_REASONS,
   NegativeRecallError,
   RETRACTION_EVIDENCE_KIND,
   retractionEvidenceFromClaim,
   type CoverageIndexSnapshot,
   withoutCorpusCounts,
   type CoverageScope,
-  type NegativeRecallUnknownReason,
 } from "../../../src/core/search/negative-recall.ts";
+import {
+  isNegativeRecallState,
+  isNegativeRecallUnknownReason,
+  NEGATIVE_RECALL_STATE,
+  NEGATIVE_RECALL_UNKNOWN_REASON,
+  NEGATIVE_RECALL_UNKNOWN_REASONS,
+  type NegativeRecallUnknownReason,
+} from "../../../src/core/audit/gate-telemetry.ts";
 
 const INDEXED_AT = "2026-08-01T00:00:00.000Z";
 

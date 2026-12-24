@@ -11,7 +11,8 @@
  * folder itself and imports nothing from that module.
  */
 
-import { titleIdentity, titleSlug } from "../vault.ts";
+import { titleIdentity } from "../vault.ts";
+import { titleSlug } from "../text/index.ts";
 import { obligationPath } from "../brain/paths.ts";
 import { lanePageExists } from "../store/lane-pages.ts";
 

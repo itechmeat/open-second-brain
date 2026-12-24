@@ -43,7 +43,8 @@ import type {
   ClaimsSchemaPackGroup,
   SchemaPack,
 } from "../../claims/index.ts";
-import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
+import { OPERATION } from "../policy/index.ts";
+import { progressCounter, withProgress, type ProgressCounter } from "../../answers/progress.ts";
 import {
   assertLaneWrite,
   readLaneText,
@@ -92,7 +93,7 @@ export interface DiscoverBridgesOptions {
    * same boundaries the deadline is checked at; absence means nobody
    * asked and the scan behaves exactly as before.
    */
-  readonly onProgress?: import("../progress.ts").ProgressSink;
+  readonly onProgress?: import("../../answers/progress.ts").ProgressSink;
 }
 
 /** The one stage this scan has: it walks candidates and compares them. */

@@ -11,12 +11,11 @@ import type {
   SearchLaneTiming,
 } from "../../../core/search/index.ts";
 import { jsonForOutcome, renderOutcomeHuman } from "../outcome-render.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
 import {
-  CliError,
   flagBoolean,
   flagString,
   isIntegerWithin,
-  parseFlags,
   resolveConfig,
   resolveConfigPath,
   VAULT_FLAGS,

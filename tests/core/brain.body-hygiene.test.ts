@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * v0.10.1 — body hygiene + signal suppression.
  *
@@ -57,7 +57,7 @@ describe("signal body — no placeholder Raw", () => {
         agent: "claude",
         principle: "Something",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const content = readFileSync(signalPath(vault, "2026-05-16", "no-raw-here"), "utf8");
     expect(content).not.toContain("## Raw");
@@ -77,7 +77,7 @@ describe("signal body — no placeholder Raw", () => {
         principle: "Something",
         raw: "verbatim user quote",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const content = readFileSync(signalPath(vault, "2026-05-16", "with-raw"), "utf8");
     expect(content).toContain("## Raw");
@@ -282,7 +282,7 @@ describe("§6 signal suppression", () => {
           agent: "claude",
           principle: "be noisy",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     }
 
@@ -351,7 +351,7 @@ describe("§6 signal suppression", () => {
           principle: "different-scope rule",
           scope: "coding",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     }
 

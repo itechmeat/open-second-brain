@@ -57,7 +57,6 @@ import {
   BRAIN_PROCESSED_REL,
   BRAIN_REPORTS_REL,
   BRAIN_RETIRED_REL,
-  BRAIN_ROOT_REL,
   BRAIN_SKILL_PROPOSALS_ACCEPTED_REL,
   BRAIN_SKILL_PROPOSALS_PENDING_REL,
   BRAIN_SKILL_PROPOSALS_REJECTED_REL,
@@ -70,6 +69,7 @@ import {
   BRAIN_THESES_REL,
   JSONL_LEDGER_EXT,
 } from "./path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import {
   SKILL_BENCHMARK_SPEC_FILE,

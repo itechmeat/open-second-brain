@@ -17,7 +17,7 @@ import { join, relative } from "node:path";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { hashBytes } from "../../src/core/sources/ingest/content-manifest.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 
 const CSV_PATH = "Clips/parts.csv";

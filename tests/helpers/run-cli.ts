@@ -166,7 +166,7 @@ const WINDOWS_HOME_DEFAULTS: ReadonlyArray<readonly [string, ReadonlyArray<strin
  * real home in either mode, and the real-home guard sees the entries and
  * control-file changes such a run leaves, not what it reads, so that is
  * refused. `XDG_CACHE_HOME` is among them: the signal dedup cache
- * (`src/core/brain/dedup-index-cache.ts`) lives under it when its own
+ * (`src/core/audit/dedup-index-cache.ts`) lives under it when its own
  * variable is unset or empty. So is `USERPROFILE` passed empty on Windows,
  * the home itself.
  */

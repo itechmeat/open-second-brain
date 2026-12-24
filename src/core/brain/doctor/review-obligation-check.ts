@@ -16,14 +16,14 @@
  * none. Read-only.
  */
 
-import { BRAIN_ROOT_REL } from "../path-constants.ts";
-import type { StorePartition } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { brainRelOfEntry } from "../../store/lane-paths.ts";
 import { wholeLaneStoreFold } from "../../store/lane-fold-cache.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
-import type { StoreInspection } from "../../store/store-open.ts";
+import type { StoreInspection } from "../../store-engine/index.ts";
 import { withholdsPrivate } from "./store-check.ts";
 import type {
   DoctorFindings,

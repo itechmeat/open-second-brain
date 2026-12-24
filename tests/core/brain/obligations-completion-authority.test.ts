@@ -22,7 +22,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../../../src/core/origin-channel.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";

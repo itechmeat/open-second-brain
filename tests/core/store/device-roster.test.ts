@@ -9,11 +9,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { legacyDevices } from "../../../src/core/store-migration/migration-records.ts";
-import {
-  DEVICE_RETIRE_KIND,
-  DIGEST_ROSTER_WINDOW_DAYS,
-  DAY_MS,
-} from "../../../src/core/store/constants.ts";
+import { DEVICE_RETIRE_KIND } from "../../../src/core/store-engine/index.ts";
+import { DIGEST_ROSTER_WINDOW_DAYS, DAY_MS } from "../../../src/core/store/constants.ts";
 import {
   DeviceRetireRefusal,
   listDevices,
@@ -23,7 +20,7 @@ import {
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { computeRoster } from "../../../src/core/store/state-digest-compare.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
 
 let temp: TempStore | null = null;

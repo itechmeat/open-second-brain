@@ -11,9 +11,10 @@
 
 import { readFileSync } from "node:fs";
 
-import { isoSecond } from "../../../core/brain/time.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
 import { resolveDeviceId } from "../../../core/config.ts";
-import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { brainVerbContext, parse, resolveBrainAgent } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const USAGE =

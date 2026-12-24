@@ -10,10 +10,8 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import {
-  CLI_COMMAND_MANIFEST,
-  type CliCommandManifest,
-} from "../../../src/cli/command-manifest.ts";
+import { CLI_COMMAND_MANIFEST } from "../../../src/cli/command-manifest.ts";
+import type { CliCommandManifest } from "../../../src/cli/registrations/compose.ts";
 import { runSelfHealUpgrade } from "../../helpers/upgrade.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

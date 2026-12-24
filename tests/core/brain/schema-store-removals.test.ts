@@ -9,10 +9,8 @@ import { refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { applySchemaAdminMutations } from "../../../src/core/claims/schema-admin.ts";
-import {
-  assessSchemaPackIntegrity,
-  SCHEMA_DECIDED_RECORDS_FIELD,
-} from "../../../src/core/claims/schema-integrity.ts";
+import { assessSchemaPackIntegrity } from "../../../src/core/claims/schema-integrity.ts";
+import { SCHEMA_DECIDED_RECORDS_FIELD } from "../../../src/core/audit/attestation/store-facts.ts";
 import type { SchemaMutation } from "../../../src/core/claims/schema-mutate.ts";
 import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";

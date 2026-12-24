@@ -15,7 +15,7 @@ import { normalizeEntityName } from "../entities/canonical.ts";
 import type { EntityKeep } from "../entities/index-builder.ts";
 import { listEntities } from "../entities/registry.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../entities/status-scope.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
 import {
   loadClaimProvenanceIndex,
   resolveClaimProvenanceFromIndex,

@@ -1,9 +1,10 @@
-import { planAuthoredAtBackfill } from "../../../core/brain/authored-at-backfill.ts";
+import { planAuthoredAtBackfill } from "../../../core/repairs/authored-at-backfill.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import { brainVerbContext, info, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { info, ok, okJson } from "../../output.ts";
 
 /**
  * `o2b brain authored-at-backfill` (conversation chronology, S1).

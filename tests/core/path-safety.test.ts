@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, win32 } from "node:path";
 
 import { ensureInsideVault, pathIsInsideOn, vaultRelative } from "../../src/core/path-safety.ts";
-import { VaultUnexaminableError } from "../../src/core/vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../../src/core/fs/index.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 
 // Resolving `/v` produces a platform-appropriate absolute path:

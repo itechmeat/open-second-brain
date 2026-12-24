@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { TOPIC_CREATE_KIND } from "../../../src/core/topics/constants.ts";
@@ -20,9 +20,9 @@ import { planTopics } from "../../../src/core/topics/plan.ts";
 import {
   emptyTopicVerdicts,
   topicGroupKey,
-  type TopicVerdictBody,
   type TopicVerdicts,
 } from "../../../src/core/topics/verdicts.ts";
+import type { TopicVerdictBody } from "../../../src/core/dream/index.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";
 

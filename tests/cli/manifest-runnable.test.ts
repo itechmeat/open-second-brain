@@ -23,7 +23,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { collectSurfaces } from "../../scripts/feature-catalog.ts";
-import { CLI_COMMAND_MANIFEST, type CliCommandManifest } from "../../src/cli/command-manifest.ts";
+import { CLI_COMMAND_MANIFEST } from "../../src/cli/command-manifest.ts";
+import type { CliCommandManifest } from "../../src/cli/registrations/compose.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";

@@ -47,7 +47,7 @@ import {
   EMBEDDING_MODEL_PRESETS,
   RECOMMENDED_EMBEDDING_MODEL,
 } from "../../../src/core/search/embeddings/presets.ts";
-import { requireNextStep } from "../../../src/core/brain/next-step.ts";
+import { requireNextStep } from "../../../src/core/answers/next-step.ts";
 import { serializeIndexStatus } from "../../../src/core/search/serialize.ts";
 import { chunkWindowDiagnosticCode } from "../../../src/core/search/types.ts";
 import type {

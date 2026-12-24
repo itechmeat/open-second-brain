@@ -13,7 +13,7 @@
 import fc from "fast-check";
 
 import type { FoldedItem, PulseFold } from "../../../src/core/pulse/index.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import {
   ITEM_IDS,
   MODEL_NULL,

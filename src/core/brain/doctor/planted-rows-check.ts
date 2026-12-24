@@ -42,7 +42,7 @@
  * an operator needs before turning the mode on.
  */
 
-import { planPlantedRows } from "../planted-rows.ts";
+import { planPlantedRows } from "../../repairs/planted-rows.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   type MarkdownNeutralizeMode,

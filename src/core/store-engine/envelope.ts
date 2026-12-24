@@ -31,7 +31,7 @@ import {
   ENVELOPE_FIELDS,
   STORE_BODY_MAX_DEPTH,
   STORE_FORMAT_VERSION,
-} from "../store/constants.ts";
+} from "./layout.ts";
 import { compareHlc, parseHlc } from "./hlc.ts";
 import { isUlid, isValidDeviceId } from "./ids.ts";
 

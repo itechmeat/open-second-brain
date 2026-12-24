@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * One privacy verdict per write operation: every brain store record one
  * writer operation produces (the main record, the split preference
@@ -39,7 +39,8 @@ import { logShardPath } from "../../../src/core/brain/paths.ts";
 import { setPinned } from "../../../src/core/delivery/pin.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/notes/write-batch.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
+import { WriteBatchError } from "../../../src/core/paths/index.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
@@ -222,7 +223,7 @@ const CASES: Record<string, Case> = {
           raw: TEXT[trigger],
           idempotency_key: nextKey(),
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     },
   },
@@ -242,7 +243,7 @@ const CASES: Record<string, Case> = {
           slug: "plain-topic",
           idempotency_key: nextKey(),
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     },
   },
@@ -263,7 +264,7 @@ const CASES: Record<string, Case> = {
           source: [trigger === "link" ? "[[Notes/secret]]" : "[[Notes/open]]"],
           idempotency_key: nextKey(),
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     },
   },
@@ -708,6 +709,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
       writeSignal(vault, input as never, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }),
     opaque: new Set(["created_at", "date", "slug", "idempotency_key"]),
     refuses: new Set(["signal", "date", "slug", "scope"]),

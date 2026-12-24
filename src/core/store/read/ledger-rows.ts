@@ -10,8 +10,9 @@
  * (FORMAT.md, "Order and folds"), each row as its writer wrote it.
  */
 
-import { compareRecords, type StoreRecord } from "../envelope.ts";
-import { LEDGER_ROW_KIND, STORE_PARTITIONS } from "../constants.ts";
+import { compareRecords, type StoreRecord } from "../../store-engine/index.ts";
+import { LEDGER_ROW_KIND } from "../constants.ts";
+import { STORE_PARTITIONS } from "../../store-engine/index.ts";
 import { LEDGER_NAME_RE } from "../store-paths.ts";
 import { protectionStoreUnavailable } from "./protection-store.ts";
 import { readSource, type ReadContext } from "./read-context.ts";

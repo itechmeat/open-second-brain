@@ -25,7 +25,7 @@ import { dream, DreamPreviewReadableError } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { dreamRunsDir } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
-import { buildReviewCandidates } from "../../../src/core/brain/review-candidates.ts";
+import { buildReviewCandidates } from "../../../src/core/brain/temporal/review-candidates.ts";
 import type { RetireSibling } from "../../../src/core/rules/retire-siblings.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";

@@ -14,9 +14,9 @@ import { describe, expect, test } from "bun:test";
 import {
   classifyContradiction,
   resolveContradiction,
-  RECONCILE_DOMAIN,
   type ContradictionInput,
 } from "../../../src/core/dream/reconcile-domains.ts";
+import { RECONCILE_DOMAIN } from "../../../src/core/brain/types.ts";
 
 const now = new Date("2026-05-29T12:00:00Z");
 

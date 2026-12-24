@@ -12,7 +12,8 @@
 
 import { join } from "node:path";
 
-import { BRAIN_ROOT_REL, SWITCHED_SKILLS_DIR } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { SWITCHED_SKILLS_DIR } from "../brain/path-constants.ts";
 import { machineStateLocation } from "../state/machine-state.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import { storeOnlyMode } from "../store/store-only.ts";

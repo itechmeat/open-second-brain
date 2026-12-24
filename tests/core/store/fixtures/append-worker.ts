@@ -21,7 +21,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import { STORE_LINE_CAP_BYTES } from "../../../../src/core/store/constants.ts";
+import { STORE_LINE_CAP_BYTES } from "../../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 
 const [root, device, stateHome, worker, countText, readyDir, goFile, bodies] = process.argv.slice(

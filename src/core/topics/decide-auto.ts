@@ -38,11 +38,11 @@ import {
   closedQuestions,
   readTopicQuestionState,
   wordingGroups,
-  type ClosedOperation,
   type ClosedQuestion,
   type TopicQuestionState,
   registerTopicWork,
 } from "./decide-operations.ts";
+import type { ClosedOperation } from "../decision-model/index.ts";
 import {
   TOPIC_QUESTION_MEMBERS,
   TOPIC_WORDING_OPERATION,

@@ -13,7 +13,7 @@ import {
   PENDING_STAGED_DIAGNOSTIC_CODE,
 } from "../../core/paths/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 import { preferenceSlugHeldInPrivate } from "./feedback-reach.ts";
@@ -21,26 +21,23 @@ import { resolve } from "node:path";
 import { isStoreOnly } from "../../core/store/store-only.ts";
 import { loadPermissionsDocumentFor } from "../../core/brain/policy/permissions/document-source.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { resolveAgentName } from "../../core/config.ts";
+import { readDeviceId, resolveAgentName } from "../../core/config.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
 import { preferencePathOf } from "../../core/brain/paths.ts";
-import { ROUTE_STAGE, timeStageSync } from "../../core/route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../../core/answers/route-scope.ts";
 import type { CaptureRoutingHint, WriteConflictAdvisory } from "../../core/brain/notes/index.ts";
 import { loadFeedbackDefaultScopeSafe } from "../../core/brain/policy/config-exports.ts";
 import { sha256Hex } from "../../core/integrity/index.ts";
-import { validateBrainFeedbackInput } from "../../core/brain/sessions/validate-feedback.ts";
-import { isoDate, isoSecond } from "../../core/brain/time.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
-import {
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-  type BrainSignalSign,
-} from "../../core/brain/types.ts";
+import { validateBrainFeedbackInput } from "../../core/brain/sessions/index.ts";
+import { isoDate, isoSecond } from "../../core/paths/index.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND, type BrainSignalSign } from "../../core/paths/index.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../core/brain/types.ts";
 import { appendLogEvent, mirrorReportFields } from "../../core/brain/log.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { nextCommandField, requireNextStep } from "../../core/brain/next-step.ts";
-import { resolvePermission } from "../../core/brain/policy/permissions/resolve.ts";
+import { nextCommandField, requireNextStep } from "../../core/answers/next-step.ts";
+import { resolvePermission } from "../../core/paths/index.ts";
 import { computeDedupHash } from "../../core/brain/dedup-hash.ts";
 import type {
   RuleSubjectInput,
@@ -402,6 +399,7 @@ export async function toolBrainFeedback(
   const writeOpts = {
     policy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
     warn: permissionWarningSinkFor(vault, ctx.configPath),
     ...(defaultScope !== undefined ? { defaultScope } : {}),
   };

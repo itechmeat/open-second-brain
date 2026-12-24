@@ -17,7 +17,7 @@ import {
   manifestSidecarPath,
   readManifestSidecar,
   writeManifestSidecar,
-} from "../../../src/core/brain/manifest.ts";
+} from "../../../src/core/snapshots/snapshot-transient.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 
 let vault: string;

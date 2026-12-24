@@ -12,7 +12,8 @@ import { join } from "node:path";
 import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 
 const WORKER = join(import.meta.dir, "fixtures", "raise-worker.ts");

@@ -11,7 +11,8 @@
  * a second answer to that question in a second place.
  */
 
-import type { BrainConfig, BrainHealthConfig, ResolvedBrainHealthConfig } from "../../types.ts";
+import type { BrainConfig, BrainHealthConfig } from "../../types.ts";
+import type { ResolvedBrainHealthConfig } from "../../../paths/index.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 import { isValidIsoInstant } from "../../../text/index.ts";
 import { BRAIN_HEALTH_DEFAULTS, BrainConfigError } from "../../../paths/index.ts";

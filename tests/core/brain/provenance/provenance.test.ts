@@ -18,9 +18,11 @@ import { createHash } from "node:crypto";
 import {
   asProvenanceLevel,
   provenanceTrustRank,
+  PROVENANCE_LEVELS,
+} from "../../../../src/core/text/index.ts";
+import {
   renderProvenanceSection,
   sourceIdentityHash,
-  PROVENANCE_LEVELS,
   type Provenance,
 } from "../../../../src/core/sources/provenance/provenance.ts";
 

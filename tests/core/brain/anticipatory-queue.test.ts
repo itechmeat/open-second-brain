@@ -15,7 +15,7 @@
  * its holder's process, never by age alone.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -835,6 +835,7 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -861,6 +862,7 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,

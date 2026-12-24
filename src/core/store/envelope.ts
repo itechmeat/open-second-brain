@@ -20,13 +20,11 @@
  * file is named by the hash of its content, and its content is the
  * canonical JSON of the body. See `blobs.ts`.
  *
- * The verification rules, the record shape and the fold order live in the
+ * The checks of a record, the record shape and the fold order live in the
  * store engine (`src/core/store-engine/`) and are re-exported here by
  * name; this file keeps the writer's side: building a record from input.
  */
 
-import { canonicalJson, sha256Hex } from "../integrity/index.ts";
-import { BLOB_REF_BYTES_KEY, BLOB_REF_KEY, STORE_BODY_MAX_DEPTH } from "./constants.ts";
 import {
   buildRecord as buildRecordEngine,
   type Hlc,
@@ -46,72 +44,6 @@ export interface RecordInput {
   readonly body: RecordBody;
   /** Explicit id; a fresh ULID when omitted. */
   readonly id?: string;
-}
-
-/** Record kinds: lowercase words joined by hyphens. */
-export const RECORD_KIND_RE = /^[a-z][a-z0-9-]{0,63}$/;
-const MAX_LABEL_LENGTH = 200;
-
-/** Canonical JSON text of a body: what `sum` hashes and what a blob holds. */
-export function canonicalBodyText(body: RecordBody): string {
-  return canonicalJson(body);
-}
-
-/** The checksum of a body: sha256 of its canonical JSON. */
-export function bodyChecksum(body: RecordBody): string {
-  return sha256Hex(canonicalBodyText(body));
-}
-
-/**
- * Whether `body` nests objects and arrays deeper than
- * {@link STORE_BODY_MAX_DEPTH}, the body itself counting as one level.
- * Iterative, so the check itself cannot exhaust the stack; it is made
- * before any recursive walk (the canonical JSON) touches the body.
- */
-export function bodyTooDeep(body: unknown): boolean {
-  const stack: Array<readonly [unknown, number]> = [[body, 1]];
-  while (stack.length > 0) {
-    const [value, depth] = stack.pop()!;
-    if (value === null || typeof value !== "object") continue;
-    if (depth > STORE_BODY_MAX_DEPTH) return true;
-    for (const child of Array.isArray(value) ? value : Object.values(value)) {
-      if (child !== null && typeof child === "object") stack.push([child, depth + 1]);
-    }
-  }
-  return false;
-}
-
-/** The corrupt-record reason for a body nested past the bound. */
-export const BODY_TOO_DEEP_REASON = `body nests deeper than ${STORE_BODY_MAX_DEPTH} levels`;
-
-/** Whether a line body is a blob reference rather than the body itself. */
-export function isBlobRef(body: RecordBody): boolean {
-  const bytes = body[BLOB_REF_BYTES_KEY];
-  return (
-    Object.keys(body).length === 2 &&
-    typeof body[BLOB_REF_KEY] === "string" &&
-    typeof bytes === "number" &&
-    Number.isSafeInteger(bytes) &&
-    bytes >= 0
-  );
-}
-
-/**
- * Why `value` is not a valid label (`agent`, `scope`): a non-empty,
- * one-line string of at most {@link MAX_LABEL_LENGTH} characters. `null`
- * when it is valid. One rule for building and for verifying.
- */
-function labelProblem(value: unknown): string | null {
-  if (typeof value !== "string" || value.trim() === "" || value.length > MAX_LABEL_LENGTH) {
-    return `must be a non-empty string of at most ${MAX_LABEL_LENGTH} characters`;
-  }
-  if (/[\r\n]/.test(value)) return "must be one line";
-  return null;
-}
-
-/** Whether `value` can stand as a record's `agent` or `scope`. */
-export function isRecordLabel(value: unknown): value is string {
-  return labelProblem(value) === null;
 }
 
 /**
@@ -138,9 +70,16 @@ export function buildRecord(input: RecordInput): StoreRecord {
 }
 
 export {
+  BODY_TOO_DEEP_REASON,
+  bodyChecksum,
+  bodyTooDeep,
+  canonicalBodyText,
   compareRecords,
   ENVELOPE_RULES_VERSION,
   EnvelopeError,
+  isBlobRef,
+  isRecordLabel,
+  RECORD_KIND_RE,
   verifyEnvelope,
 } from "../store-engine/index.ts";
 export type { EnvelopeCheck, RecordBody, StoreRecord } from "../store-engine/index.ts";

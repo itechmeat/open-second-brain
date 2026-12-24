@@ -17,7 +17,7 @@
  * Integers and fixed words only: no vault text crosses into the note.
  */
 
-import type { BodyCut } from "../../rules/active-budget.ts";
+import type { BodyCut } from "../../rules/index.ts";
 
 /** Which lane a cut belongs to. */
 export type DigestCutSource = "active-body" | "lessons-body" | "pinned-context";

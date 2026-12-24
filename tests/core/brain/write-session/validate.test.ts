@@ -14,7 +14,7 @@ import {
   validateArtifact,
   validateTargetPath,
 } from "../../../../src/core/brain/notes/write-session/validate.ts";
-import { resolveSchemaVocabulary } from "../../../../src/core/claims/schema-vocab.ts";
+import { resolveSchemaVocabulary } from "../../../../src/core/paths/index.ts";
 
 let tmp: string;
 let vault: string;

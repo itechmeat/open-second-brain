@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { grokAdapter } from "../../src/core/brain/sessions/grok.ts";
 import { SessionImportError } from "../../src/core/brain/sessions/types.ts";
-import type { SessionTurn } from "../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../src/core/paths/index.ts";
 
 const FIXTURE = join(import.meta.dir, "..", "fixtures", "sessions", "grok-minimal.jsonl");
 

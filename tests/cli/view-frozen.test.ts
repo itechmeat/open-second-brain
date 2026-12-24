@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { handleViewSubcommand } from "../../src/cli/view.ts";
 import { freezeVault, unfreezeVault } from "../../src/core/brain/policy/freeze.ts";
-import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import {
@@ -23,9 +23,11 @@ import {
 import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { withConfigFile } from "../../src/core/paths/index.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { isLargeEdit } from "../../src/core/view/accept.ts";
-import { VIEW_REPLACED_KIND, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
+import { VIEW_REPLACED_KIND } from "../../src/core/view/constants.ts";
+import { VIEW_TARGET_ENV } from "../../src/core/paths/index.ts";
 import { openView } from "../../src/core/view/index.ts";
 import { runViewPass, type ViewPassOptions } from "../../src/core/view/render.ts";
 import { heldEditsDir } from "../core/view/fixtures/held-edits.ts";

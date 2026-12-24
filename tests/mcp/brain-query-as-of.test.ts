@@ -14,6 +14,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -25,7 +26,7 @@ import { writeSignal, type WriteSignalInput } from "../../src/core/rules/signal.
 import { PROPERTY_DESCRIPTION_MAX } from "../../src/mcp/registry-guard.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const TOPIC = "deploy";
@@ -86,11 +87,12 @@ function seed(): void {
   writeSignal(vault, signal("lapsed", { expiration_date: LAPSED_EXPIRY }), {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   writeSignal(
     vault,
     signal("evergreen", { created_at: "2026-05-02T00:00:00Z", date: "2026-05-02" }),
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

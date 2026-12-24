@@ -8,7 +8,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { join } from "node:path";
 
 import { initStore } from "../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { openTopics } from "../../src/core/topics/index.ts";
 import { openView } from "../../src/core/view/index.ts";
 import { partitionRecords } from "../core/brain/store-only/fixtures.ts";

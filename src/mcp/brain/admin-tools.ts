@@ -14,16 +14,16 @@ import {
   viewRenderBoard,
   viewRenderPulse,
 } from "../../core/maintenance/pulse-operations.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import type { ProgressSink } from "../../core/brain/progress.ts";
+import type { ProgressSink } from "../../core/answers/progress.ts";
 import { toolSafeguard } from "./shared.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import type { DailyWindow, LaneTaskId } from "../../core/upkeep/index.ts";
 import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { collectBetweenSteps } from "../../core/runtime/process-alive.ts";
+import { collectBetweenSteps } from "../../core/runtime/index.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
   LANE_TASKS,
@@ -35,7 +35,7 @@ import {
   CUSTOM_TASK_MAX,
 } from "../../core/paths/index.ts";
 import type { LaneTask } from "../../core/paths/index.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
 import { coerceInt, coerceStrList, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -43,9 +43,9 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { toolBrainLabels, toolBrainSecrets, toolBrainTiers } from "./admin-policy-tools.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import {
   customTaskSettings,
   laneTaskOperations,

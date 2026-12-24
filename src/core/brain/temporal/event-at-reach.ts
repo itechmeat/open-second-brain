@@ -9,8 +9,8 @@
 
 import type { ArtifactRefView } from "../artifact-ref-view.ts";
 import { DREAM_SUMMARY_SLOTS, recordRefs, trimTransitions } from "../log-events-at-reach.ts";
-import { isBrainLogRel } from "../paths.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { isBrainLogRel } from "../path-constants.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import type { DreamSummarySlots, TemporalEvent } from "./types.ts";
 
 /**

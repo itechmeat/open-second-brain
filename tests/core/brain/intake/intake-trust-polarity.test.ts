@@ -46,7 +46,7 @@ import { getEntity, listEntities } from "../../../../src/core/claims/entities/re
 import { BRAIN_ENTITY_STATUS } from "../../../../src/core/claims/entities/types.ts";
 import { intakeExtraction } from "../../../../src/core/sources/intake/extract-intake.ts";
 import { classifySourceOrigin } from "../../../../src/core/sources/intake/source-trust.ts";
-import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST } from "../../../../src/core/text/index.ts";
 import { NER_TOOLS } from "../../../../src/mcp/brain/ner-tools.ts";
 import { MCPError } from "../../../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../../../src/mcp/tool-contract.ts";

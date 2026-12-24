@@ -22,7 +22,7 @@ import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import type { AnswerQuoteCheckReads } from "../../src/core/runtime/quote-check-modes.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import type { ConfigDiscovery } from "../../src/core/types.ts";
-import { lookAtDirectory } from "../../src/core/vault-unexaminable.ts";
+import { lookAtDirectory } from "../../src/core/fs/index.ts";
 import type {
   PackStampReads,
   ReindexStartInput,

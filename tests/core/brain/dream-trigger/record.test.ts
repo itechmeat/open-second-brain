@@ -20,7 +20,8 @@ import {
   updateDreamTriggerRecord,
   writeDreamTriggerRecord,
 } from "../../../../src/core/dream/trigger/record.ts";
-import { STORE_ROOT_ENV, STORE_VAULT_DIR } from "../../../../src/core/store/constants.ts";
+import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../../src/core/fs/index.ts";
 import { resolveConfiguredStoreRoot } from "../../../../src/core/store/store-paths.ts";
 
 let tmp: string;

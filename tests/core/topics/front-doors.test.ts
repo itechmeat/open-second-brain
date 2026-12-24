@@ -47,7 +47,7 @@ import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decis
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";

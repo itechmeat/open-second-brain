@@ -19,8 +19,8 @@ import { dirname, join } from "node:path";
 
 import { ORIGIN_CHANNEL, setOriginChannel } from "../../../src/core/origin-channel.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
-import type { RecordBody, StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
+import type { RecordBody, StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { HLC_MAX_DRIFT_MS, parseHlc } from "../../../src/core/store-engine/index.ts";
 import { storeEntryRead } from "../../../src/core/store/lane-entry-store.ts";
@@ -28,16 +28,18 @@ import { wholeLaneStoreFold } from "../../../src/core/store/lane-fold-cache.ts";
 import {
   LaneEntryChangedError,
   LaneWriteNotAppliedError,
+} from "../../../src/core/store/lane-authority.ts";
+import {
   lanePageExists,
   moveLanePage,
   moveLaneTree,
-  readLaneBase,
   readLaneText,
   removeLanePage,
   removeLaneTree,
   writeLanePage,
   writeLaneText,
 } from "../../../src/core/store/lane-pages.ts";
+import { readLaneBase } from "../../../src/core/store/lane-standing.ts";
 import { lanePlaceOf } from "../../../src/core/store/lane-paths.ts";
 import {
   foldLaneEntries,
@@ -46,7 +48,8 @@ import {
   LANE_ENTRY_REMOVE_KIND,
 } from "../../../src/core/store/lane-records.ts";
 import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { shardMonth, shardPath } from "../../../src/core/store/store-paths.ts";

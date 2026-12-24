@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Report-shaped delivery binding (delivery-trust, lane A).
  *
@@ -36,15 +36,12 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
-import {
-  BRAIN_CONFIDENCE,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-} from "../../src/core/brain/types.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/text/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
@@ -188,7 +185,7 @@ beforeEach(() => {
       slug: "agented-signal",
       raw: RAW_BODY,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 
   // One more unstamped preference whose body mentions the agented id

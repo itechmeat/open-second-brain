@@ -31,7 +31,7 @@ import {
   type StampMismatch,
 } from "../integrity/index.ts";
 
-import { SearchError } from "./types.ts";
+import { SearchError } from "./search-error.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import type { EventAnchor } from "./event-anchor.ts";
 import type { IndexedStore } from "../store/index-location.ts";

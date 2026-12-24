@@ -40,9 +40,10 @@
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { basename, join, posix, relative, resolve, sep } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
-import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../../brain/path-constants.ts";
+import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { resolveNotePathIn } from "../../paths/index.ts";
 import {
   MEMORY_FOLDERS,
@@ -50,7 +51,8 @@ import {
   storeMemoryPage,
   type StoreMemoryPage,
 } from "../memory-pages.ts";
-import { preferencePrivacy, preferenceStoreRecords, storeFieldsOf } from "../preference.ts";
+import { preferencePrivacy, preferenceStoreRecords } from "../preference.ts";
+import { storeFieldsOf } from "../../store/preference-fields.ts";
 import { storePreferenceEntry, typedPreferenceFields } from "../preference-store.ts";
 import { signalStateRecord, storeSignal } from "../signal-state.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
@@ -62,7 +64,8 @@ import {
   winnerHeldInPrivate,
 } from "../../store/lane-reach-guard.ts";
 import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
-import { STORE_PARTITIONS, type Authority } from "../../store/constants.ts";
+import { STORE_PARTITIONS } from "../../store-engine/index.ts";
+import type { Authority } from "../../store/constants.ts";
 import { authorityFromOrigin, dualWrite, type DualWriteRecord } from "../../store/dual-write.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { protectionStore } from "../../store/read/protection-store.ts";
@@ -79,7 +82,8 @@ import { brainRelOfEntry, lanePlaceOf } from "../../store/lane-paths.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { storeWrite } from "../../store/store-write.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
-import { memoryIdOfRef, normalizeChainLink } from "./tombstone-read.ts";
+import { memoryIdOfRef } from "./tombstone-read.ts";
+import { normalizeChainLink } from "../../paths/index.ts";
 
 /** Every refusal of {@link resolveMemoryTarget}. */
 export class MemoryTargetError extends Error {

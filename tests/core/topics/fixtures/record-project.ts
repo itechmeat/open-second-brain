@@ -9,12 +9,9 @@ import { expect } from "bun:test";
 
 import { MCPServer } from "../../../../src/mcp/server.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
-import {
-  TRANSPORT_REACH,
-  type TransportReach,
-} from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../../../src/core/paths/index.ts";
 import { runMigration } from "../../store-migration/fixtures/migrate.ts";
-import { catchUpSettings } from "../../../../src/core/view/catch-up.ts";
+import { catchUpSettings } from "../../../../src/core/store/catch-up.ts";
 import { claimSettled, claimViewWriter, foldViewWriter } from "../../../helpers/view-writer.ts";
 import { makeFleet, type Fleet, type Machine } from "../../store-migration/fixtures/fleet.ts";
 

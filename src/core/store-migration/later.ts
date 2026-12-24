@@ -16,11 +16,12 @@
 import { statSync } from "node:fs";
 
 import { sleepSync } from "../fs-atomic.ts";
-import { STORE_PARTITIONS, type StorePartition } from "../store/constants.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { forEachPartitionRecord, type CutEntry } from "../store/state-digest.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { stateDirsOf } from "../store/store-paths.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { migrationDoneRecords, switchRecordsWithCuts } from "./migration-records.ts";
 
 export interface CutWait {

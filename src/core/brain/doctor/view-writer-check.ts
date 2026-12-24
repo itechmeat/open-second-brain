@@ -18,9 +18,9 @@
  */
 
 import { isDualWriteEnabled } from "../../store/dual-write.ts";
-import { compareRecords, type StoreRecord } from "../../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../../store-engine/index.ts";
 import { parseHlc } from "../../store-engine/index.ts";
-import { prepareRecords } from "../../store/fold.ts";
+import { prepareRecords } from "../../store-engine/index.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { inspectStore } from "../../store/store-open.ts";
 import { resolveConfiguredStoreRoot, shardMonth } from "../../store/store-paths.ts";

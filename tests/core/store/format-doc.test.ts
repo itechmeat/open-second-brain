@@ -8,16 +8,17 @@ import { describe, expect, test } from "bun:test";
 import { PULSE_RECORD_KINDS, PULSE_V2_RECORD_KINDS } from "../../../src/core/pulse/constants.ts";
 import {
   AUTHORITIES,
+  DUAL_WRITE_RECORD_KINDS,
+  PREFERENCE_COUNTER_FIELDS,
+  SETTING_KEYS,
+  STATE_DIGEST_FOLDS,
+} from "../../../src/core/store/constants.ts";
+import {
   AUTHORITY_FIELD,
   BLOB_REF_BYTES_KEY,
   BLOB_REF_KEY,
   BLOB_TEMP_PREFIX,
-  DUAL_WRITE_RECORD_KINDS,
   ENVELOPE_FIELDS,
-  FOLD_RECORD_KINDS,
-  PREFERENCE_COUNTER_FIELDS,
-  SETTING_KEYS,
-  STATE_DIGEST_FOLDS,
   STORE_BLOBS_DIR,
   STORE_FORMAT_FILE,
   STORE_FORMAT_VERSION,
@@ -27,9 +28,10 @@ import {
   STORE_PARTITIONS,
   STORE_RECORD_KINDS,
   STORE_STREAMS,
-} from "../../../src/core/store/constants.ts";
+} from "../../../src/core/store-engine/index.ts";
 import { DUAL_WRITE_LEDGERS } from "../../../src/core/store/dual-write-records.ts";
-import { formatDocVersion, shippedFormatDoc } from "../../../src/core/store/format-doc.ts";
+import { FOLD_RECORD_KINDS } from "../../../src/core/store/format-doc.ts";
+import { formatDocVersion, shippedFormatDoc } from "../../../src/core/store/format-doc-text.ts";
 import {
   IF_DECIDED_BY_FIELD,
   KEYED_LIST_SETTINGS,
@@ -37,9 +39,9 @@ import {
 import {
   SCHEMA_DECIDED_RECORDS_FIELD,
   SCHEMA_IMPORT_BASELINE_ACTION,
-  SCHEMA_MUTATION_AUDIT_ACTION,
   SCHEMA_MUTATION_AUDIT_DIR,
-} from "../../../src/core/claims/schema-integrity.ts";
+} from "../../../src/core/audit/attestation/store-facts.ts";
+import { SCHEMA_MUTATION_AUDIT_ACTION } from "../../../src/core/claims/schema-integrity.ts";
 import { SCHEMA_PACK_FIELDS } from "../../../src/core/claims/schema-pack-store.ts";
 
 const doc = shippedFormatDoc();

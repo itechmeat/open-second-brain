@@ -33,11 +33,12 @@ import {
 } from "../../../src/core/board/write.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { appendStoreRecords } from "../../../src/core/store/dual-write.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { evidenceEntry } from "./fixtures/records.ts";

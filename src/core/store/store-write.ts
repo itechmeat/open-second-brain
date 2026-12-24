@@ -32,7 +32,8 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { spendingLockWait, withLockWaitReserve } from "../lock-wait-allowance.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
-import { PartitionUnavailableError, type AppendResult } from "./appender.ts";
+import { PartitionUnavailableError } from "../store-engine/index.ts";
+import type { AppendResult } from "./appender.ts";
 import { privateWithheld } from "./caller-reach.ts";
 import {
   appendStoreRecords,
@@ -48,7 +49,7 @@ import {
 import { withLocalLock } from "./local-lock.ts";
 import { assertStoreIdentityForWrite, StoreIdentityMismatchError } from "./store-identity.ts";
 import { storeOnlyMode, type StoreOnlyOptions } from "./store-only.ts";
-import { NoStoreError } from "./store-open.ts";
+import { NoStoreError } from "../store-engine/index.ts";
 import { StoreRootInsideVaultError, storesStateDir } from "./store-paths.ts";
 import { foreignVaultProblem } from "./vault-of-store.ts";
 

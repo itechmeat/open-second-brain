@@ -40,13 +40,15 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   BASENAME_REWRITE,
-  isNoteLifecycleAction,
   NOTE_ARCHIVE_ROOT,
+  noteLifecycle,
+} from "../../../../src/core/brain/notes/lifecycle.ts";
+import {
+  isNoteLifecycleAction,
   NOTE_LIFECYCLE_ACTION,
   NOTE_LIFECYCLE_ACTIONS,
-  noteLifecycle,
   NoteLifecycleError,
-} from "../../../../src/core/brain/notes/lifecycle.ts";
+} from "../../../../src/core/paths/index.ts";
 import {
   folderLifecycle,
   isFolderLifecycleAction,

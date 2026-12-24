@@ -13,7 +13,8 @@ import { defaultConfigPath } from "../../../core/config.ts";
  */
 
 import { executeRecompile, planRecompile } from "../../../core/brain/recompile.ts";
-import { brainVerbContext, fail, parse, resolveBrainAgent, openRulePolicy } from "../helpers.ts";
+import { brainVerbContext, parse, resolveBrainAgent, openRulePolicy } from "../helpers.ts";
+import { fail } from "../../output.ts";
 
 export async function cmdBrainRefresh(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

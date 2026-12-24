@@ -11,7 +11,7 @@ import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import {
   REINFORCE_BOOST_CAP,
   applyReinforceBoost,

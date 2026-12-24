@@ -9,7 +9,7 @@ import type { AppendInput } from "../../src/core/store/appender.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { foldDreamReplay, type DreamReplayState } from "../../src/core/dream/replay/fold.ts";
 import { DREAM_COVERAGE_KIND, DREAM_REPLAY_STREAM } from "../../src/core/dream/replay/records.ts";
-import type { StoreRecord } from "../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../src/core/store-engine/index.ts";
 import { readReplayRecords } from "../../src/core/dream/replay/pass.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";

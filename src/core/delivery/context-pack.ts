@@ -41,13 +41,10 @@ import {
   collectPreferencePages,
   formatOwnerScopeWarning,
   resolveOwnerScopeDelivery,
-  type OwnerScopeDelivery,
 } from "../rules/preferences-collect.ts";
-import {
-  buildChainLookup,
-  isTombstoned,
-  resolveChainTip,
-} from "../rules/lifecycle/tombstone-read.ts";
+import type { OwnerScopeDelivery } from "../rules/index.ts";
+import { buildChainLookup } from "../rules/lifecycle/tombstone-read.ts";
+import { isTombstoned, resolveChainTip } from "../paths/index.ts";
 import { preferChainTips } from "./inject-governor.ts";
 import { tensionWarningsForContextItems } from "../claims/tensions.ts";
 import { readCommitmentTier } from "../rules/commitment.ts";
@@ -71,7 +68,7 @@ import {
 import { emitContextReceipt, type ContextReceiptOptions } from "../audit/context-receipts.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
 import type { NotesPromptPrefixGroup } from "../brain/notes/index.ts";
-import { isoSecond } from "../brain/time.ts";
+import { isoSecond } from "../paths/index.ts";
 import {
   applyContextTransforms,
   type ContextTransformOptions,
@@ -87,7 +84,7 @@ import { buildAttentionContextBlock } from "./attention-flows.ts";
 import type { ContextPackStamp } from "../brain/pack-stamp.ts";
 import { anchorEntityForms } from "../claims/atomic-facts.ts";
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
-import type { BrainEntity } from "../claims/entities/types.ts";
+import type { BrainEntity } from "../claims/index.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../claims/entities/status-scope.ts";
 import { resolveEntityLexicon } from "../claims/entities/lexicon.ts";
 import type { OwnerProtection } from "../paths/index.ts";

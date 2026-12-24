@@ -28,13 +28,15 @@
  */
 
 import { originFields, type RecordOrigin } from "../brain/record-origin.ts";
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
-import { dualWrite } from "../store/dual-write.ts";
 import {
-  isPrivateFrontmatter,
-  signalRecord,
-  type SignalRawShape,
-} from "../store/dual-write-records.ts";
+  requireDeviceIdReader,
+  requirePlatformDirsEnv,
+  type DeviceIdReader,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
+import { dualWrite } from "../store/dual-write.ts";
+import { isPrivateFrontmatter } from "../store/private-page.ts";
+import { signalRecord, type SignalRawShape } from "../store/dual-write-records.ts";
 import {
   callerInput,
   operationPrivacy,
@@ -52,7 +54,7 @@ import { existsSync } from "node:fs";
 import { join, posix, relative, resolve } from "node:path";
 
 import type { WriteSubject } from "../audit/receipts/types.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { sanitiseTextField } from "../redactor.ts";
 import { CODEC_VERSION, SCOPE_MAX_LEN, compress, expand } from "../text/index.ts";
 
@@ -64,21 +66,23 @@ import {
   rememberKey,
 } from "../brain/idempotency-ledger.ts";
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
-import { ROUTE_STAGE, timeStageSync } from "../route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../answers/route-scope.ts";
 import {
   ORIGIN_CHANNEL_FIELD,
   isOriginChannelStamp,
   originChannelStamp,
   type OriginChannelStamp,
 } from "../origin-channel.ts";
-import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
+import { EXPIRATION_DATE_FIELD } from "../store/constants.ts";
+import { normalizeExpirationDate } from "./expiration.ts";
 import {
   formatFrontmatter,
   parseFrontmatter,
   parseFrontmatterText,
   writeFrontmatterAtomic,
 } from "../vault.ts";
-import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
+import { requireObsidianTagValue } from "../text/index.ts";
+import { scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
 import { REVIEW_LANE } from "../paths/index.ts";
 import {
   requireRulePolicyMembers,
@@ -86,12 +90,8 @@ import {
   resolveWriteDisposition,
   type WriteDispositionPolicy,
 } from "./write-disposition.ts";
-import {
-  allocateAndCreate,
-  brainDirsForWrite,
-  validateIsoDate,
-  BRAIN_INBOX_REL,
-} from "../brain/paths.ts";
+import { allocateAndCreate, brainDirsForWrite, validateIsoDate } from "../brain/paths.ts";
+import { BRAIN_INBOX_REL } from "../brain/path-constants.ts";
 import { BRAIN_PENDING_REL } from "../brain/path-constants.ts";
 import { allocateRecordName, deviceTaggedSlug } from "../brain/record-name.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "./gates/durability.ts";
@@ -100,13 +100,12 @@ import {
   validateSchemaToken,
   type BrainSchemaVocabulary,
 } from "../paths/index.ts";
+import { BRAIN_SIGNAL_SIGN, type BrainSignalSign } from "../paths/index.ts";
 import {
-  BRAIN_SIGNAL_SIGN,
   BRAIN_SIGNAL_SOURCE_TYPE,
   BRAIN_SIGNAL_SOURCE_TYPES,
   isBrainSignalSourceType,
   type BrainSignal,
-  type BrainSignalSign,
   type BrainSignalSourceType,
 } from "../brain/types.ts";
 
@@ -254,6 +253,8 @@ export interface WriteSignalOptions {
   readonly policy: WriteDispositionPolicy;
   /** Platform directories of the host, for the device-local allocation lock. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id; a name minted for the store carries its tag. */
+  readonly readDeviceId: DeviceIdReader;
   /** Maximum distinct names to try; defaults to the allocator's own cap. */
   readonly maxSlugAttempts?: number;
   /**
@@ -391,6 +392,7 @@ export function writeSignal(
   options: WriteSignalOptions,
 ): WriteSignalResult {
   requirePlatformDirsEnv(options?.platformDirsEnv, "writeSignal");
+  requireDeviceIdReader(options?.readDeviceId, "writeSignal");
   requireRulePolicyMembers(options?.policy, "writeSignal", WRITE_DISPOSITION_POLICY_MEMBERS);
   // Resolve the effective scope FIRST: an explicit non-empty per-call
   // scope wins; otherwise the configured `defaultScope` fallback applies;
@@ -538,7 +540,10 @@ function writeJudgedSignal(
     // The name carries this device's tag: the fold this machine checks is
     // only its own view, so another device may mint the same name before
     // their shards meet (`deviceMintTag`).
-    const storeAllocation = { ...allocationOptions, slug: deviceTaggedSlug(sanitised.slug) };
+    const storeAllocation = {
+      ...allocationOptions,
+      slug: deviceTaggedSlug(sanitised.slug, options.readDeviceId),
+    };
     const { allocation: allocated, value: id } = timeStageSync(ROUTE_STAGE.documentWrite, () =>
       withLocalLock(signalAllocationLock(options.platformDirsEnv), () =>
         allocateAndCreate(storeAllocation, (allocation) => {
@@ -673,7 +678,7 @@ function writeVaultlessSignal(
     withLocalLock(signalAllocationLock(options.platformDirsEnv), () => {
       const { name } = allocateRecordName(
         prefix,
-        deviceTaggedSlug(sanitised.slug),
+        deviceTaggedSlug(sanitised.slug, options.readDeviceId),
         (candidate) => storeSignal(candidate) !== undefined,
         options.maxSlugAttempts,
       );

@@ -16,42 +16,38 @@ import { existsSync } from "node:fs";
 import { resolveTriggerCooldownDays } from "../../core/config.ts";
 import { appendMetric } from "../../core/audit/metrics.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
-import type { ProgressSink } from "../../core/brain/progress.ts";
+import type { ProgressSink } from "../../core/answers/progress.ts";
 import { createTriggersAtReach } from "../../core/commitments/triggers/create-at-reach.ts";
 import {
   deepSynthesis,
   synthesisCandidates,
   synthesisFindingsJson,
-} from "../../core/brain/deep-synthesis.ts";
-import { diarize, DiarizationError } from "../../core/brain/diarization.ts";
-import { discoverIdeas, ideaCandidates } from "../../core/brain/idea-discovery.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+} from "../../core/brain/temporal/deep-synthesis.ts";
+import { diarize, DiarizationError } from "../../core/brain/temporal/diarization.ts";
+import { discoverIdeas, ideaCandidates } from "../../core/brain/temporal/idea-discovery.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
-import { isoSecond } from "../../core/brain/time.ts";
+import { isoSecond } from "../../core/paths/index.ts";
 import { laneVault } from "./lane-vault.ts";
 import { buildForesight, FORESIGHT_HORIZON_DAYS } from "../../core/brain/temporal/foresight.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput, openRulePolicy } from "../tool-contract.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceStr, coerceBool, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, toolSafeguard } from "./shared.ts";
-import {
-  lanePageExists,
-  lanePagesInStore,
-  listLaneFiles,
-  parseLanePage,
-} from "../../core/store/lane-pages.ts";
+import { lanePageExists, listLaneFiles, parseLanePage } from "../../core/store/lane-pages.ts";
+import { lanePagesInStore } from "../../core/store/lane-entry-store.ts";
 import { sourceRefShown } from "./reach-events.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { withPrivateShown } from "../../core/store/caller-reach.ts";
 import { assertLaneWriteAtReach } from "../../core/store/lane-reach-guard.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**

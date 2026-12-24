@@ -14,22 +14,22 @@ import { defaultRegistry } from "../core/install/registry.ts";
 import { buildPayload } from "../core/install/payload.ts";
 import { payloadAsWritten } from "../core/install/payload-host.ts";
 import { grokMcpServers } from "../core/install/grok-asset.ts";
-import { isInstallTargetId } from "../core/runtime/host-facts.ts";
+import { isInstallTargetId } from "../core/paths/index.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { hasLegacyTree } from "../core/store/store-only.ts";
-import {
-  InstallError,
-  type ApplyResult,
-  type InstallAdapter,
-  type InstallEnv,
-  type McpPayload,
-  type VerifyResult,
-} from "../core/install/types.ts";
+import { InstallError } from "../core/install/types.ts";
+import type {
+  ApplyResult,
+  InstallAdapter,
+  InstallEnv,
+  McpPayload,
+  VerifyResult,
+} from "../core/install/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { INSTALL_EXIT } from "./install/install.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
+import { processDirsEnv } from "../core/runtime/index.ts";
 
 /**
  * The dispatcher operations the setup verbs call, handed over by the

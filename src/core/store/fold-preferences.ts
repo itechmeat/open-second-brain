@@ -52,8 +52,8 @@
  * history, plus the records rejected as malformed.
  */
 
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
 import {
-  AUTHORITY_FIELD,
   EVIDENCE_RESULTS,
   PREFERENCE_COUNTER_FIELDS,
   PREFERENCE_EVIDENCE_KIND,
@@ -63,16 +63,16 @@ import {
   type EvidenceResult,
 } from "./constants.ts";
 import { repairOf, withoutVoidedRepairs } from "./repair-records.ts";
-import { compareRecords, type StoreRecord } from "./envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { compareHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
 import {
   isAuthority,
-  prepareRecords,
   recordAuthority,
   RegisterSet,
   TOMBSTONE,
   type RejectedRecord,
 } from "./fold.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 
 /** Field names: lowercase words joined by underscores. */
 export const PREFERENCE_FIELD_RE = /^[a-z][a-z0-9_]{0,63}$/;

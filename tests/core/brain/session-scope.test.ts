@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 
-import { resolveSessionScope, SessionScopeError } from "../../../src/core/brain/session-scope.ts";
+import { resolveSessionScope, SessionScopeError } from "../../../src/core/text/index.ts";
 
 test("normalises arbitrary session ids to safe slugs", () => {
   expect(resolveSessionScope("Sess_01 (Claude)")).toBe("sess-01-claude");

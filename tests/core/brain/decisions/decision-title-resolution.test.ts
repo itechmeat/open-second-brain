@@ -34,7 +34,7 @@ import {
   resolveOpenDecision,
 } from "../../../../src/core/commitments/decisions/open-store.ts";
 import { listObligations } from "../../../../src/core/commitments/obligations.ts";
-import { slugify, titleSlug } from "../../../../src/core/vault.ts";
+import { slugify, titleSlug } from "../../../../src/core/text/index.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 /**

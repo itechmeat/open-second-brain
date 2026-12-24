@@ -165,7 +165,7 @@ const LOG_READERS: Readonly<Record<string, LogReaderRow>> = Object.freeze(
     ...rows(
       [
         "core/upkeep/governance/forget-plan.ts",
-        "core/brain/profile-doc.ts",
+        "core/brain/temporal/profile-doc.ts",
         "core/brain/temporal/citations.ts",
         "core/discipline/log-counts.ts",
       ],
@@ -214,7 +214,7 @@ const LOG_READERS: Readonly<Record<string, LogReaderRow>> = Object.freeze(
     ),
     ...rows(
       [
-        "core/brain/log-days.ts",
+        "core/audit/log-days.ts",
         "core/store/read/log-events.ts",
         "core/brain/temporal/build-index.ts",
       ],

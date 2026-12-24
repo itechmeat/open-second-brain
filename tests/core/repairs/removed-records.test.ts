@@ -11,7 +11,8 @@ import { holdBackMisfiled, listUnclassified } from "../../../src/core/rules/rule
 import { readRuleSubjects } from "../../../src/core/rules/rule-subject-store.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { fixture as leakFixture } from "./fixtures/leaked-test-samples.ts";
 import { append, repairsOn } from "./helpers.ts";

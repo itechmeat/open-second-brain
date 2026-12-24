@@ -182,7 +182,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   },
   { name: "pulse-reply", event: "UserPromptSubmit", pin: 287, base: 533 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 78, base: 160 },
-  { name: "post-write-reminder", event: "PostToolUse", pin: 14, base: 84 },
+  { name: "post-write-reminder", event: "PostToolUse", pin: 4, base: 84 },
   {
     name: "subagent-inject",
     event: "PostToolUse",
@@ -205,7 +205,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   },
   { name: "pretool-orient", event: "PreToolUse", pin: 74, base: 213 },
   { name: "pretool-host-backup", event: "PreToolUse", pin: 0, base: 74 },
-  { name: "pulse-gate", event: "PreToolUse", pin: 12, base: 76 },
+  { name: "pulse-gate", event: "PreToolUse", pin: 2, base: 76 },
   {
     name: "active-inject",
     event: "SessionStart",

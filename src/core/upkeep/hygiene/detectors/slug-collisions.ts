@@ -47,7 +47,8 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 
-import { listVaultNotePaths, titleKeySlug } from "../../../vault.ts";
+import { listVaultNotePaths } from "../../../vault.ts";
+import { titleKeySlug } from "../../../text/index.ts";
 import { pathStem } from "../../../fs-utils.ts";
 import { hygieneFindingId, walkedPageShown } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";

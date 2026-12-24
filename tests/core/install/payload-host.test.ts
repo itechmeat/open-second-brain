@@ -43,7 +43,7 @@ import {
   writtenToolProfile,
 } from "../../../src/core/install/payload-host.ts";
 import { buildPayload } from "../../../src/core/install/payload.ts";
-import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/runtime/host-facts.ts";
+import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/paths/index.ts";
 import type { ApplyOpts, InstallEnv } from "../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 

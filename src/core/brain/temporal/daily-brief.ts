@@ -16,7 +16,7 @@
  * Task 6 in `plan.md`.
  */
 
-import { isoSecond } from "./../time.ts";
+import { isoSecond } from "../../paths/index.ts";
 import type { BrainLogEventKind } from "./../types.ts";
 import { selectEvents } from "./select-events.ts";
 import {

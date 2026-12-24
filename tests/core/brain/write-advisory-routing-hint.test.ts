@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Unit 4 (t_75597bb9): the unroutable-capture routing hint.
  *
@@ -19,12 +19,12 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { readAllLogEntries } from "../../../src/core/search/query.ts";
-import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../src/core/brain/next-step.ts";
+import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../src/core/answers/next-step.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import {
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
   type BrainPreferenceStatus,
 } from "../../../src/core/brain/types.ts";
@@ -85,7 +85,7 @@ function signal(slug: string, scope?: string): void {
       slug,
       ...(scope !== undefined ? { scope } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

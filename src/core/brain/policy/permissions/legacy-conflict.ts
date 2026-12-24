@@ -18,8 +18,8 @@ import {
   PERMISSIONS_DOCUMENT_REL,
   PermissionsDocumentError,
   type PermissionWarningSink,
-  type PermissionsDocument,
 } from "./document.ts";
+import type { PermissionsDocument } from "../../../paths/index.ts";
 
 /** Whether one verdict table holds a deny. */
 function denies(verdicts: Readonly<Record<string, unknown>>): boolean {

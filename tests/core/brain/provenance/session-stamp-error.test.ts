@@ -24,6 +24,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { readDeviceId } from "../../../../src/core/config.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
@@ -78,6 +79,7 @@ describe("a stamp failure is reported against the signal page", () => {
       policy: testRulePolicy,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     // The writes themselves succeeded; every created signal then failed
     // to stamp, and every failure is named.

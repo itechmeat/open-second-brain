@@ -8,6 +8,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -75,7 +76,7 @@ test("daily brief: first run no delta, second run reports the change", async () 
       slug: "delta-1",
       scope: "writing",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   const second = await runCli(
     ["brain", "daily", "--date", "2026-06-05", "--vault", vault, "--json"],

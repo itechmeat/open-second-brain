@@ -22,8 +22,8 @@ import {
   WRITE_APPROVAL_NOTES_CONFIG_KEY,
   WRITE_APPROVAL_NOTES_ENV_KEY,
   isReviewLane,
-  resolveWriteApprovalLane,
-} from "../../../src/core/brain/policy/write-gate.ts";
+} from "../../../src/core/paths/index.ts";
+import { resolveWriteApprovalLane } from "../../../src/core/brain/policy/write-gate.ts";
 
 const toCleanup: string[] = [];
 const envSaved = new Map<string, string | undefined>();

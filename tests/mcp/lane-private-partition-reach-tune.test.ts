@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";

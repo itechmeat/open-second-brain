@@ -26,7 +26,7 @@ import {
 } from "../../../src/core/board/dream-step.ts";
 import { readBoardFold } from "../../../src/core/board/read.ts";
 import { readTriggers, transitionTrigger } from "../../../src/core/commitments/triggers/store.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { countOpens } from "../../helpers/read-counter.ts";
 import { runCli } from "../../helpers/run-cli.ts";

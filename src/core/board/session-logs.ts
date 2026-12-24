@@ -105,7 +105,7 @@ import {
   type SessionRootsContext,
   type SessionRootView,
 } from "../paths/index.ts";
-import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../paths/index.ts";
 import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";

@@ -31,7 +31,7 @@ import {
   EMBEDDING_PRICE_SOURCE,
 } from "../../../src/core/search/embeddings/pricing.ts";
 import { COST_GATE_KEY, formatEstimatedUsd } from "../../../src/core/search/embedding-spend.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import type {
   ResolvedEmbeddingConfig,
   ResolvedSearchConfig,

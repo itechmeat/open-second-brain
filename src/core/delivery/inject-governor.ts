@@ -32,8 +32,6 @@ export {
   effectiveStaleThresholdDays,
   isLowRecallSupersededAncestor,
   isSuperseded,
-  type ChainCandidate,
-  type LowRecallSupersededInput,
 };
 
 export interface PreferChainTipsOptions {

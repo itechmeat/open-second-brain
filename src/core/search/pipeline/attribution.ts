@@ -13,7 +13,8 @@ import { addStructuredReasons } from "../structured-lanes.ts";
 import type { RelationalReach } from "./relational-arm.ts";
 import type { LearnedWeights } from "../feedback.ts";
 import type { Store } from "../store.ts";
-import type { BrainSearchResult, SearchOutcome, StructuredRecallQueryDocument } from "../types.ts";
+import type { BrainSearchResult } from "../search-result.ts";
+import type { SearchOutcome, StructuredRecallQueryDocument } from "../types.ts";
 
 export interface DecorationInput {
   readonly store: Store;

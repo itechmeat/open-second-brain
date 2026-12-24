@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { sha256Hex } from "../../src/core/integrity/index.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";

@@ -11,7 +11,7 @@ import {
   resolveLogEventTraces,
 } from "../../../src/core/audit/event-trace.ts";
 import { UNFILTERED_ARTIFACT_REFS } from "../../../src/core/brain/artifact-ref-view.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 
 let vault: string;
 

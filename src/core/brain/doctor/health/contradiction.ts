@@ -16,7 +16,8 @@
 
 import { dominantSignOf } from "../../../audit/sign.ts";
 import { findSimilarPairs, tokenise } from "../../../text/index.ts";
-import { BRAIN_PREFERENCE_STATUS, type BrainSignalSign } from "../../types.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../types.ts";
+import type { BrainSignalSign } from "../../../paths/index.ts";
 import type { PreferenceForContradiction } from "../../notes/index.ts";
 
 export interface ContradictionFinding {

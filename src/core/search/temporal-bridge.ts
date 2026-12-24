@@ -18,7 +18,7 @@
  */
 
 import type { ResolvedTimeRange } from "./time-range.ts";
-import type { BrainSearchResult } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
 
 /** Default event-time pad around the query window, in days. */
 export const DEFAULT_WINDOW_PAD_DAYS = 7;

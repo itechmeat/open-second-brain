@@ -41,13 +41,14 @@
 
 import { closeSync, lstatSync, openSync, readSync } from "node:fs";
 
-import type { StorePartition } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
 import { compareHlc, parseHlc } from "../../store-engine/index.ts";
-import { readShard, type Compaction } from "../../store/reader.ts";
+import { readShard } from "../../store/reader.ts";
+import type { Compaction } from "../../store-engine/index.ts";
 import { listShards } from "../../store/shard-list.ts";
-import { partitionDir } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 import { TOPIC_STREAM } from "../../topics/constants.ts";
 
 /** Where the session's last turn stopped reading one shard. */

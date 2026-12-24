@@ -12,10 +12,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { loadOrCreateKey } from "../../../../src/core/brain/secrets/crypto.ts";
-import {
-  SecretStoreLockedError,
-  wrapKeyfile,
-} from "../../../../src/core/brain/secrets/envelope.ts";
+import { SecretStoreLockedError } from "../../../../src/core/paths/index.ts";
+import { wrapKeyfile } from "../../../../src/core/brain/secrets/envelope.ts";
 import {
   matchesAllowlist,
   runWithSecret,

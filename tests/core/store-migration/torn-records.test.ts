@@ -29,7 +29,7 @@ import {
 } from "../../../src/core/config.ts";
 import type { OwnerProtection } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { legacyArchivePath } from "../../../src/core/store/legacy-kept.ts";
+import { legacyArchivePath } from "../../../src/core/store/removal-marker.ts";
 import { exportRecords } from "../../../src/core/store-migration/exporters.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { rollback as realRollback } from "../../../src/core/store-migration/rollback-outcome.ts";

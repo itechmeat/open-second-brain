@@ -14,7 +14,8 @@ import { join } from "node:path";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { observedClockFloor } from "../../../src/core/store/clock-floor.ts";
 import { formatHlc } from "../../../src/core/store-engine/index.ts";
-import { readShard, scanShard, type ReadRecord } from "../../../src/core/store/reader.ts";
+import { readShard, scanShard } from "../../../src/core/store/reader.ts";
+import type { ReadRecord } from "../../../src/core/store-engine/index.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import {
@@ -26,7 +27,7 @@ import {
   type UnreadableShard,
 } from "../../../src/core/store/state-digest.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
 let env: StoreEnv | null = null;

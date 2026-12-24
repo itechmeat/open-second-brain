@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Kernel 2 (atomic multi-operation write core) unit tests, note-op
  * vocabulary (W1, t_3ff3fe77).
@@ -43,14 +43,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import {
-  applyWriteBatch,
-  WRITE_BATCH_RECEIPT_STATUS,
-  WriteBatchError,
-  type WriteOperation,
-} from "../../../src/core/brain/notes/write-batch.ts";
+import { applyWriteBatch, type WriteOperation } from "../../../src/core/brain/notes/write-batch.ts";
+import { WRITE_BATCH_RECEIPT_STATUS, WriteBatchError } from "../../../src/core/paths/index.ts";
 import { parseFrontmatterText, parseFrontmatterTextWithNotices } from "../../../src/core/vault.ts";
-import { PRIVACY_MARKER_KEYS } from "../../../src/core/graph/privacy-markers.ts";
+import { PRIVACY_MARKER_KEYS } from "../../../src/core/paths/index.ts";
 import {
   ORIGIN_CHANNEL,
   clearOriginChannel,
@@ -1488,7 +1484,7 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
         slug: "shared-key-topic",
         idempotency_key: "shared-key",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const res = applyWriteBatch(vault, LOG_OP, {
       policy: testRulePolicy,

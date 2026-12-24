@@ -8,15 +8,15 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public QUERY_TOOLS surface.
  */
 
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../../core/brain/path-constants.ts";
 import { deliveryView, memoryPageRelIn, UNPROBED_DELIVERY_REL } from "./reach-events.ts";
 import { cursorOffsetArg } from "./pagination.ts";

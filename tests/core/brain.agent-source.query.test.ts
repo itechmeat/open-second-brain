@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Agent-source query core tests.
  */
@@ -51,7 +51,7 @@ function seedVault(): void {
       slug: "agent-query",
       scope: "brain",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writeSignal(
     tmp,
@@ -65,7 +65,7 @@ function seedVault(): void {
       slug: "agent-diff",
       scope: "brain",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writePreference(
     tmp,

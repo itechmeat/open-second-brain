@@ -14,7 +14,7 @@ import type { BrainLogEntry } from "../../core/brain/log.ts";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../../core/brain/path-constants.ts";
 import type { AgentSourceContribution } from "../../core/audit/agent-source/types.ts";
 import { deliveryView, signalDeliveryRel, UNPROBED_DELIVERY_REL } from "./reach-events.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 
 /** The page a preference or retired payload was parsed from. */
 export function preferenceDeliveryRel(p: BrainPreference | BrainRetired): string {

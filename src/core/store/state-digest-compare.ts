@@ -29,10 +29,11 @@ import {
   STATE_DIGEST_REQUIRED_FOLDS,
   STATE_DIGEST_KIND,
   type StateDigestFold,
-  type StorePartition,
 } from "./constants.ts";
-import { latestRetirements, wroteAfter } from "./device-retirement.ts";
-import { compareRecords, type StoreRecord } from "./envelope.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import { latestRetirements } from "../store-engine/index.ts";
+import { wroteAfter } from "./device-retirement.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { prepareRecords } from "./fold.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import type { DigestBody } from "./state-digest.ts";

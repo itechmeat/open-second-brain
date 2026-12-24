@@ -36,14 +36,3 @@ rule L1
 rule L4
 rule L5
 rule Y2
-shim src/core/brain/content-hash.ts
-shim src/core/brain/health/edit-history.ts
-shim src/core/brain/note-path.ts
-shim src/core/brain/text/normalize.ts
-shim src/core/brain/time.ts
-shim src/core/fs-identity.ts
-shim src/core/fs-stamp.ts
-shim src/mcp/drain.ts
-shim src/mcp/http.ts
-shim src/mcp/stdio.ts
-shim src/mcp/token-source.ts

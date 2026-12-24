@@ -48,11 +48,12 @@ import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts"
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 import { canonicalNotePath, ensureInsideVault, vaultRelative } from "../path-safety.ts";
 import { formatFrontmatter, parseFrontmatter } from "../vault.ts";
-import { AUTHORITY_FIELD, PREFERENCE_REMOVE_KIND } from "../store/constants.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
+import { PREFERENCE_REMOVE_KIND } from "../store/constants.ts";
 import {
   assertLaneWrite,
   lanePageExists,
@@ -76,13 +77,13 @@ import {
   BRAIN_REPORTS_REL,
   BRAIN_RETIRED_REL,
   BRAIN_SOURCES_REL,
-  brainDirs,
-} from "../brain/paths.ts";
+} from "../brain/path-constants.ts";
+import { brainDirs } from "../brain/paths.ts";
 import { BRAIN_SOURCE_KIND } from "./ingest/ingest.ts";
 import { isSourceHidden } from "./intake/source-trust.ts";
 import { manifestPath, readManifest, writeManifestAtomic } from "./ingest/content-manifest.ts";
 import { appendContinuitySourceInvalidation } from "../audit/continuity/store.ts";
-import { isoSecond } from "../brain/time.ts";
+import { isoSecond } from "../paths/index.ts";
 import {
   classifyRecoverability,
   type DestructiveBlastRadius,
@@ -92,8 +93,9 @@ import type { SourceCleanupEffects } from "../brain/notes/index.ts";
 import { withRuleState } from "../rules/rule-state-place.ts";
 import { stringArrayField, wikilinkTarget } from "./source-links.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
-import { refuseDocumentDeny, type WriteSubject } from "../rules/write-disposition.ts";
-import { REVIEW_LANE } from "../brain/policy/write-gate.ts";
+import { refuseDocumentDeny } from "../rules/write-disposition.ts";
+import type { WriteSubject } from "../rules/index.ts";
+import { REVIEW_LANE } from "../paths/index.ts";
 import {
   assertCleanupMembersAtReach,
   removeCleanupLaneMembersAtReach,

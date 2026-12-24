@@ -22,10 +22,8 @@ import {
   isSessionFileName,
   sessionFilesUnder,
 } from "../../../../src/core/brain/sessions/session-files.ts";
-import {
-  SESSION_FILE_EXTENSION,
-  SessionImportError,
-} from "../../../../src/core/brain/sessions/types.ts";
+import { SESSION_FILE_EXTENSION } from "../../../../src/core/paths/index.ts";
+import { SessionImportError } from "../../../../src/core/brain/sessions/types.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 
 function tempDir(): string {

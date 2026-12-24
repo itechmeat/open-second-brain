@@ -32,7 +32,7 @@ import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { createSafeguard } from "../../src/core/brain/policy/index.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { openUpkeep, type LaneTaskBuildOptions } from "../../src/core/upkeep/index.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { openInstall } from "../../src/core/install/index.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";

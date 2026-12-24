@@ -24,10 +24,9 @@ import {
   CREATE_NOTE_IF_EXISTS,
   type CreateNoteIfExists,
 } from "../../../core/paths/index.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { ok, okJson } from "../../output.ts";
 import {
-  normalizeFlagString,
-  ok,
-  okJson,
   parse,
   resolveBrainVault,
   openRulePolicy,

@@ -19,7 +19,7 @@ import { dirname } from "node:path";
 
 import { requirePolicyOperations, type OwnerProtection } from "../../paths/index.ts";
 import { SearchError, type SearchConfigOperations } from "../types.ts";
-import { BRAIN_ROOT_REL } from "../../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 

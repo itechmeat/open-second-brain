@@ -17,12 +17,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import {
-  frozenMarkerPath,
-  VaultFrozenError as PolicyVaultFrozenError,
-} from "../../../src/core/brain/freeze-marker.ts";
+import { frozenMarkerPath } from "../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError as PolicyVaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { RecordBody, StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { RecordBody, StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { assertStoreContentWrite } from "../../../src/core/store/content-write-gates.ts";
 import { resetFreezeMarkerCache, VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import {
@@ -34,8 +32,9 @@ import {
   TopicContributionMissingError,
   type TopicDigestContributor,
 } from "../../../src/core/store/state-digest.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { TOPIC_DIGEST_CONTRIBUTOR } from "../../../src/core/topics/digest-contributor.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";

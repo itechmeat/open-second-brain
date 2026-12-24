@@ -1,5 +1,6 @@
 import { extractPreCompactRecords } from "../../../core/delivery/pre-compact-extract.ts";
-import { CliError, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { parse } from "../helpers.ts";
 import { inspect } from "node:util";
 
 export async function cmdBrainPreCompactExtract(argv: string[]): Promise<number> {

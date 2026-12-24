@@ -17,7 +17,7 @@ import { join } from "node:path";
 import type { DecisionProvider } from "../../../src/core/decision-model/index.ts";
 import { openDream } from "../../../src/core/dream/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { TOPIC_MILESTONE_KIND, TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
 import { closedQuestions } from "../../../src/core/topics/decide-operations.ts";

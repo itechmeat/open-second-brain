@@ -20,7 +20,7 @@
 import { readdirSync, statSync, realpathSync, type Dirent, type Stats } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { canonicalNotePath } from "../path-safety.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 import type { PolicyScopeGroup } from "../brain/policy/index.ts";

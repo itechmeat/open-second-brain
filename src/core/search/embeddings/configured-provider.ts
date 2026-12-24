@@ -11,7 +11,7 @@
 import { resolveSearchConfig } from "../search-config.ts";
 import type { SearchConfigOperations } from "../types.ts";
 import { makeProvider } from "./provider.ts";
-import { providerProducesVectors } from "./contract.ts";
+import { providerProducesVectors } from "../../egress/provider-vectors.ts";
 import type { EmbeddingProvider } from "./contract.ts";
 import {
   type PlatformDirsEnv,

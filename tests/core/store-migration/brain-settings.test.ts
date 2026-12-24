@@ -9,16 +9,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { PERMISSIONS_DOCUMENT_SETTING } from "../../../src/core/brain/policy/permissions/document.ts";
 import { brainConfigKnownKeys } from "../../../src/core/brain/policy/validate.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import {
-  SETTING_SET_KIND,
-  SETTING_UNSET_KIND,
-  STORE_LINE_CAP_BYTES,
-} from "../../../src/core/store/constants.ts";
+import { SETTING_SET_KIND, SETTING_UNSET_KIND } from "../../../src/core/store/constants.ts";
+import { STORE_LINE_CAP_BYTES } from "../../../src/core/store-engine/index.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
 import { importBrainSettings } from "../../../src/core/store-migration/brain-settings.ts";
 import { heldRecords } from "../../../src/core/store-migration/journal.ts";
 import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
-import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
+import { isDeviceSwitched } from "../../../src/core/store/switch-facts.ts";
 import { blobPath } from "../../../src/core/store/store-paths.ts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";

@@ -14,7 +14,7 @@ import {
   AUTO_MIGRATION_OUTCOME,
   runAutoStoreMigration,
 } from "../../../src/core/store-migration/auto-worker.ts";
-import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
+import { isDeviceSwitched } from "../../../src/core/store/switch-facts.ts";
 import type { StoreMigrationHost } from "../../../src/core/store-migration/migration-host.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import {

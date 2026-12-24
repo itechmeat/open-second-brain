@@ -16,7 +16,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { ProposalBook } from "../../../src/core/board/fold-index.ts";
 import { foldBoard } from "../../../src/core/board/fold.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { at, createBody, placed, ulidAt, T0, MINUTE } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 

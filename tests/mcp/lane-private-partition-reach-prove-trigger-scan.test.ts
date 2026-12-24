@@ -20,7 +20,7 @@ import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   callJson,

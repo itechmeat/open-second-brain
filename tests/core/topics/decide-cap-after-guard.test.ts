@@ -14,7 +14,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { TOPIC_DECISION_LIMITS } from "../../../src/core/decision-model/questions-topics.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
 import { TOPIC_MILESTONE_KIND, TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";

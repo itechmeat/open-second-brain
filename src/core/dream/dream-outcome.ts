@@ -9,12 +9,8 @@
 import { shouldGateRetireFromConfirmed } from "./dream-apply.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
-import type {
-  DreamGatedRetireEntry,
-  DreamOperations,
-  DreamRunSummary,
-  DreamWarning,
-} from "./dream-types.ts";
+import type { DreamGatedRetireEntry, DreamOperations, DreamRunSummary } from "./dream-types.ts";
+import type { DreamWarning } from "../brain/types.ts";
 import { READ_ALL_REFS } from "../brain/near-duplicate.ts";
 import type { RollupLadderPlan } from "./rollup-ladder.ts";
 

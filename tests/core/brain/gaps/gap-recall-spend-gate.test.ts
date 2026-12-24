@@ -23,7 +23,7 @@ import {
 } from "../../../../src/core/search/gaps/gap-loop.ts";
 import { gapScopedRecallRetriever } from "../../../../src/core/search/gaps/gap-recall.ts";
 import { brainGapTasksDir } from "../../../../src/core/brain/paths.ts";
-import type { RecallResultSet } from "../../../../src/core/delivery/recall-inject.ts";
+import type { RecallResultSet } from "../../../../src/core/search/index.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";

@@ -12,7 +12,8 @@
  * store degrades the block and never the status call that carries it.
  */
 
-import { ConfigReadError, readDeviceId } from "../config.ts";
+import { ConfigReadError } from "../paths/index.ts";
+import { readDeviceId } from "../config.ts";
 import {
   configuredStoreRootSource,
   storeLocationFacts,

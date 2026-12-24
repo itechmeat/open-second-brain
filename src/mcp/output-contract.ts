@@ -1,7 +1,7 @@
 /**
  * Output contracts for Model Context Protocol tools.
  *
- * The JSON-subset checker itself lives in `core/brain/response-shape.ts`,
+ * The JSON-subset checker itself lives in `core/answers/response-shape.ts`,
  * which the agent-authored write paths validate against too. This module is
  * the protocol-facing skin over that ONE definition: it keeps the historical
  * `OutputSchema` vocabulary the tool table is written in, and renders the
@@ -15,7 +15,7 @@ import {
   formatShapeViolation,
   type ShapeDescriptor,
   type ShapeType,
-} from "../core/brain/response-shape.ts";
+} from "../core/answers/response-shape.ts";
 
 export type OutputSchemaType = ShapeType;
 

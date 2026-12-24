@@ -16,7 +16,7 @@ import {
   catchUpWhereKept,
   type CatchUpTails,
   type ViewCatchUp,
-} from "../../../src/core/view/catch-up.ts";
+} from "../../../src/core/store/catch-up.ts";
 import { closedFixture, type ClosedFixture } from "../topics/fixtures/closed-fixture.ts";
 
 let f: ClosedFixture;

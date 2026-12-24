@@ -15,9 +15,9 @@ import { join } from "node:path";
 
 import {
   findMergeCandidates,
-  JACCARD_MERGE_SUGGEST_THRESHOLD,
   MERGE_SUGGESTION_LIMIT,
 } from "../../../src/core/rules/merge-candidates.ts";
+import { JACCARD_MERGE_SUGGEST_THRESHOLD } from "../../../src/core/paths/index.ts";
 import { setMergedInto } from "../../../src/core/brain/notes/page-meta/page-id.ts";
 import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";

@@ -27,7 +27,8 @@ import {
 import { withConfigFile } from "../../paths/index.ts";
 import { toPosix } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
-import type { DoctorIssue, ResolvedBrainHealthConfig } from "../types.ts";
+import type { DoctorIssue } from "../types.ts";
+import type { ResolvedBrainHealthConfig } from "../../paths/index.ts";
 import {
   readAllPreferenceRecords,
   type PreferenceRecord,

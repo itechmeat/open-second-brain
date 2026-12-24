@@ -28,8 +28,12 @@
 import type { Store } from "../store.ts";
 import { getRecord } from "../store/brain-records.ts";
 import { storeRecordVisibility, type StoreVisibility } from "./catch-up.ts";
-import { LOG_EVENT_KIND, STORE_PARTITIONS } from "../../store/constants.ts";
-import { isStoreRecordPath, STORE_RECORD_PATH_PREFIX } from "./constants.ts";
+import { LOG_EVENT_KIND } from "../../store/constants.ts";
+import { STORE_PARTITIONS } from "../../store-engine/index.ts";
+import {
+  isStoreRecordPath,
+  STORE_RECORD_PATH_PREFIX,
+} from "../../sources/provenance/store-record-path.ts";
 import { isForgettingFoldKind, namesForgottenEntity, noForgottenRefs } from "./forgotten.ts";
 
 /** The record id of a store record path (`.brain-store/<partition>/<id>`). */

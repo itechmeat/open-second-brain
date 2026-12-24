@@ -12,7 +12,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { authenticateRequest } from "../../src/core/serving/http.ts";
-import { deviceTokenStorePath, resolveMcpToken } from "../../src/core/serving/token-source.ts";
+import { deviceTokenStorePath } from "../../src/core/brain/secrets/index.ts";
+import { resolveMcpToken } from "../../src/core/serving/token-source.ts";
 import type { IncomingMessage } from "node:http";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../../src/core/brain/audit-dirs.ts";
 import { switchDevice } from "../core/brain/fixtures/memory-twins.ts";

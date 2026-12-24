@@ -6,7 +6,8 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { compactRunStamp, isoDate, isoSecond, relativeAge } from "../../src/core/brain/time.ts";
+import { compactRunStamp, isoDate, isoSecond, relativeAge } from "../../src/core/paths/index.ts";
+import * as pathsDoor from "../../src/core/paths/index.ts";
 import { compactRunStampAt, isoDateAt, isoSecondAt } from "../../src/core/paths/index.ts";
 import { lexCode } from "../helpers/source-lexer.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../helpers/source-scan-timeout.ts";
@@ -97,4 +98,25 @@ test("the forms of a supplied instant equal the forms that take a date", () => {
     expect(isoDateAt({ nowMs })).toBe(isoDate(date));
     expect(compactRunStampAt({ nowMs })).toBe(compactRunStamp(date));
   }
+});
+
+describe("the default clock through the paths door", () => {
+  test("the door hands out the bindings of the old path", () => {
+    const door: Record<string, unknown> = { ...pathsDoor };
+    expect(door["compactRunStamp"]).toBe(compactRunStamp);
+    expect(door["isoDate"]).toBe(isoDate);
+    expect(door["isoSecond"]).toBe(isoSecond);
+    expect(door["relativeAge"]).toBe(relativeAge);
+  });
+
+  test("without an argument the current instant is used, and an invalid date gives what it gave", () => {
+    const before = Date.now();
+    const read = Date.parse(isoSecond());
+    expect(read).toBeGreaterThanOrEqual(Math.floor(before / 1000) * 1000);
+    expect(read).toBeLessThanOrEqual(Date.now());
+    const invalid = new Date(Number.NaN);
+    expect(() => isoSecond(invalid)).toThrow(RangeError);
+    expect(() => isoDate(invalid)).toThrow(RangeError);
+    expect(compactRunStamp(invalid)).toBe("0NaN-NaN-NaN-NaNNaNNaN");
+  });
 });

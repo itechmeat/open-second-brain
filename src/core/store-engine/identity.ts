@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { isKnownStoreFormat, STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
+import { isKnownStoreFormat, STORE_IDENTITY_FILE, STORE_PARTITIONS } from "./layout.ts";
 import {
   LinkedVaultStoreFolderError,
   StoreFormatError,

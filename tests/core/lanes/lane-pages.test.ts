@@ -22,7 +22,7 @@ import { basename, dirname, join } from "node:path";
 
 import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import { BrainSnapshotError, listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { clearOperatorRules } from "../../../src/core/rules/standing-rules-write.ts";
@@ -37,9 +37,8 @@ import { storePreferenceIdIsPrivate } from "../../../src/core/store/store-privac
 import { ROLLUP_SUMMARY_OPERATION } from "../../../src/core/dream/queue/rollup-work.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { evaluateStaleness, MATERIALIZE_FRESHNESS } from "../../../src/core/upkeep/staleness.ts";
+import { laneEntryClockMs, laneEntryInPrivate } from "../../../src/core/store/lane-entry-store.ts";
 import {
-  laneEntryClockMs,
-  laneEntryInPrivate,
   lanePageExists,
   listLaneFiles,
   moveLanePage,

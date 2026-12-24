@@ -23,7 +23,7 @@ import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
-import { partitionDir } from "../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../src/core/store-engine/index.ts";
 import {
   FIXTURE_CLOSED,
   registerFixtureOperations,

@@ -26,7 +26,7 @@ Define how Open Second Brain exposes the decision model as one declared module: 
 
 #### Scenario: An exception names the wrong owner
 
-- **WHEN** the entry for `core/route-scope.ts`, which no module plans, names `core/audit` as the owner that claims it
+- **WHEN** the entry for `core/answers/route-scope.ts`, which `core/answers` plans, names `core/audit` as the owner that claims it
 - **THEN** the gate gives an M1 finding naming the file
 
 #### Scenario: A dependency is omitted

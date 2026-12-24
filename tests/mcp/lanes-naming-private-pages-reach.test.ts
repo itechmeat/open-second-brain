@@ -23,7 +23,7 @@ import { basename, join } from "node:path";
 
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import {
   notePage,
   personPage,
@@ -34,7 +34,7 @@ import {
   toolAnswer,
 } from "../helpers/private-entry-pair.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { seedPreference } from "../core/view/fixtures/seed.ts";
 import { makeDreamReplayFixture } from "../helpers/dream-replay-fixtures.ts";

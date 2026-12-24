@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { readManifest } from "../../src/core/sources/ingest/content-manifest.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 
 const SOURCE_PATH = "Clips/reserved.csv";

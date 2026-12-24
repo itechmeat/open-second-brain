@@ -18,11 +18,13 @@
 import { join } from "node:path";
 
 import { SETTING_PULSE_PROJECT_NAMES } from "../store/constants.ts";
-import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
+import { LockBusyError } from "../store-engine/index.ts";
+import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { PULSE_STATE_DIR, PULSE_WRITE_LOCK } from "./constants.ts";
 import { readPulseRecords } from "./fold.ts";
-import { pulseNameEntry, pulseNameProblem, pulseNameRefusal, pulseTrimName } from "./name-rule.ts";
+import { pulseNameEntry, pulseNameRefusal } from "./name-rule.ts";
+import { pulseNameProblem, pulseTrimName } from "../store/setting-grammar.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { pulseOwnerSettingsContext, settingsWriteTo } from "./project-order.ts";
 import type { PulseSettingsOperations } from "./settings-operations.ts";
@@ -34,14 +36,13 @@ export {
   PULSE_NAME_MARKS_MAX,
   PULSE_NAME_MAX,
   PULSE_NAMES_MAX,
-  pulseNameEntry,
   pulseNameEntryProblem,
   pulseNameProblem,
   pulseNamesValueProblem,
-  pulseShownName,
   pulseTrimName,
   splitPulseNameEntry,
-} from "./name-rule.ts";
+} from "../store/setting-grammar.ts";
+export { pulseNameEntry, pulseShownName } from "./name-rule.ts";
 export { pulseProjectNamesOf } from "./project-name-read.ts";
 
 /** Who writes a name: the owner, through the settings commit (design D5). */

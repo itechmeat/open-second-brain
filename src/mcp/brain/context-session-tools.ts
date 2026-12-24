@@ -7,14 +7,14 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public CONTEXT_TOOLS surface.
  */
 
-import { resolveAgentName } from "../../core/config.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
+import { readDeviceId, resolveAgentName } from "../../core/config.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
 import type {
   NotesSessionGroup,
   WriteSessionRequestReason,
   WriteSessionEnvelope,
 } from "../../core/brain/notes/index.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -64,6 +64,7 @@ export async function toolBrainWriteSession(
           const target = coerceStr(args, "target", false);
           return asRecord(
             openPanelSession(ctx.vault, {
+              readDeviceId,
               agent,
               topic,
               requireReview,
@@ -91,6 +92,7 @@ export async function toolBrainWriteSession(
         const retryCap = args["retry_cap"];
         return asRecord(
           openArtifactSession(ctx.vault, {
+            readDeviceId,
             agent,
             targetPath: target,
             intent,

@@ -13,7 +13,7 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { MIGRATION_STATE_DIR, realOrSelf, sameVaultPath, vaultKey } from "../state/layout.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { configuredStore } from "./read/store-entities.ts";
-import type { StoreHandle } from "./store-open.ts";
+import type { StoreHandle } from "./store-handle.ts";
 import { deviceStateDirFor } from "./store-paths.ts";
 
 /*

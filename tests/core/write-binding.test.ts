@@ -63,10 +63,12 @@ import {
   writeBindingAdmits,
   writeBindingPrefixCovers,
 } from "../../src/core/brain/policy/write-binding/index.ts";
-import { resolveNextStep } from "../../src/core/brain/next-step.ts";
-import { CreateNoteError, createNote } from "../../src/core/brain/notes/create-note.ts";
-import { WriteBatchError, applyWriteBatch } from "../../src/core/brain/notes/write-batch.ts";
-import { BrainConfigError } from "../../src/core/brain/policy/config-exports.ts";
+import { resolveNextStep } from "../../src/core/answers/next-step.ts";
+import { CreateNoteError } from "../../src/core/paths/index.ts";
+import { createNote } from "../../src/core/brain/notes/create-note.ts";
+import { WriteBatchError } from "../../src/core/paths/index.ts";
+import { applyWriteBatch } from "../../src/core/brain/notes/write-batch.ts";
+import { BrainConfigError } from "../../src/core/paths/index.ts";
 import { validateBrainConfig } from "../../src/core/brain/policy/config-exports.ts";
 import { parseBrainYaml } from "../../src/core/brain/yaml-parse.ts";
 import { runCli } from "../helpers/run-cli.ts";

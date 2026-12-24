@@ -7,7 +7,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../../src/core/store/freeze-gate.ts";
 import { PULSE_HOST_FACTS } from "../../../../src/core/maintenance/pulse-operations.ts";
 import { adoptPulseGroup } from "../../../../src/core/pulse/adopt.ts";
 import {
@@ -22,7 +22,8 @@ import { writePulseProjectOrder } from "../../../../src/core/pulse/project-order
 import { pulseMarkSeen } from "../../../../src/core/pulse/seen.ts";
 import { forgetMachineStateCache } from "../../../../src/core/state/machine-state.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { claimViewWriter } from "../../../helpers/view-writer.ts";
 import { PULSE_SETTINGS } from "../../../helpers/pulse-settings.ts";
 import type { TestStore } from "../../../helpers/test-store.ts";

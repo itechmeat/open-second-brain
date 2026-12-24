@@ -16,7 +16,7 @@ import { autoStoreMigrationSetting } from "../../../src/core/config.ts";
 import { migrationGatePath, readMigrationGateState } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { migrationAvailability } from "../../../src/core/store/migration-availability.ts";
-import { inspectStore } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { ownMigrationRunRead } from "../../../src/core/store-migration/auto-probe.ts";
 import {

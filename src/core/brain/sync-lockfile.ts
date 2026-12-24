@@ -87,7 +87,8 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "./path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { DERIVED_STORE_DIR } from "./path-constants.ts";
 
 export interface LockHandle {
   /** Filesystem path to the underlying `.lock` file. */

@@ -23,7 +23,7 @@ import {
 } from "../../../../src/core/dream/replay/records.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import { writePreference } from "../../../../src/core/rules/preference.ts";
-import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../../src/core/integrity/index.ts";
 import { appendRecords, type AppendInput } from "../../../../src/core/store/appender.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";

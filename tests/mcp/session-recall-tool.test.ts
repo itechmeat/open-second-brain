@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
-import type { SessionTurn } from "../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";

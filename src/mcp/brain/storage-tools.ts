@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { coerceFormat } from "../coerce.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 
 async function toolBrainStorage(

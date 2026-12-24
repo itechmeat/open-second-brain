@@ -22,8 +22,8 @@ import { existsSync } from "node:fs";
 import { relative, sep } from "node:path";
 
 import { preferencePath, retiredPath } from "../brain/paths.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
 import {
-  AUTHORITY_FIELD,
   LEDGER_ROW_KIND,
   LOG_EVENT_KIND,
   PINNED_CLEAR_KIND,
@@ -36,7 +36,7 @@ import {
   type EvidenceResult,
 } from "./constants.ts";
 import type { DualWriteRecord } from "./dual-write.ts";
-import type { RecordBody } from "./envelope.ts";
+import type { RecordBody } from "../store-engine/index.ts";
 import { PREFERENCE_FIELD_RE } from "./fold-preferences.ts";
 import { isPrivatePageFile } from "./private-page.ts";
 import { judgesFromStore, storePreferenceIdIsPrivate } from "./store-privacy.ts";

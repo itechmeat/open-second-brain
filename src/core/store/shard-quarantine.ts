@@ -43,7 +43,11 @@ import { createHash } from "node:crypto";
 import { closeSync, readFileSync, readSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { STORE_LINE_CAP_BYTES, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import {
+  STORE_LINE_CAP_BYTES,
+  STORE_PARTITIONS,
+  type StorePartition,
+} from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
 import { storesStateDir, type StateDirs } from "./store-paths.ts";

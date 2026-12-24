@@ -17,11 +17,13 @@ import { join } from "node:path";
 
 import { compareVersions } from "../../../src/core/text/index.ts";
 import { readJournal } from "../../../src/core/repairs/local-state.ts";
-import { DEVICE_RELEASE_KIND, repairOf } from "../../../src/core/repairs/records.ts";
+import { DEVICE_RELEASE_KIND } from "../../../src/core/repairs/records.ts";
+import { repairOf } from "../../../src/core/store/repair-records.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { repairsAtStart, runRepairWorker } from "../../../src/core/repairs/start.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import type { RepairFixture } from "./fixtures/types.ts";
 import { records, repairLauncher, repairRecords, repairsOn } from "./helpers.ts";

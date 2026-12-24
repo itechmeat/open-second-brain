@@ -12,7 +12,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import {
   existsSync,
   mkdirSync,
@@ -124,6 +124,7 @@ function capture(
       durabilityDenylist: [],
       ...(linkDerivedEntityIds !== undefined ? { linkDerivedEntityIds } : {}),
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -235,6 +236,7 @@ describe("routeExtractedFacts link-derived attachment (F4/C2)", () => {
         durabilityDenylist: [],
         linkDerivedEntityIds: ["ent-people-ada-lovelace"],
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );

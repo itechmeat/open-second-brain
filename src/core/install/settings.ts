@@ -57,7 +57,8 @@
  * a broken vault config went unnoticed for exactly those runs.
  */
 
-import { discoverConfig, resolveDefaultConfigPath } from "../config.ts";
+import { discoverConfig } from "../config.ts";
+import { resolveDefaultConfigPath } from "../paths/index.ts";
 import {
   BRAIN_INSTALL_DEFAULTS,
   INSTALL_HOOK_TIMEOUT_SECONDS_MAX,

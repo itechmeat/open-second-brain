@@ -1,7 +1,8 @@
 import { buildTimelineIndex, type LogEntryAtReach } from "./build-index.ts";
 import { collectTransitions } from "./period-common.ts";
 import type { TemporalEvent } from "./types.ts";
-import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_APPLY_RESULT } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 
 export interface MonthlyReviewWindow {
   readonly since: string;

@@ -44,7 +44,8 @@ import {
 } from "../../../core/repairs/start.ts";
 import { undoRepairs, UndoSelectionError } from "../../../core/repairs/undo.ts";
 import { viewSteps } from "../../helpers.ts";
-import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { parse, resolveBrainAgent, usageError } from "../helpers.ts";
 
 const USAGE =
   "usage: o2b brain repair status [--json]\n" +

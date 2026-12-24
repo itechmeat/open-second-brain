@@ -26,8 +26,8 @@ import {
   parsePermissionsDocumentText,
   PERMISSIONS_DOCUMENT_SETTING,
   type PermissionWarningSink,
-  type PermissionsDocument,
 } from "./document.ts";
+import type { PermissionsDocument } from "../../../paths/index.ts";
 
 /** The label refusals and the CLI name for a store-backed document. */
 export const PERMISSIONS_SETTING_LABEL = `brain setting ${PERMISSIONS_DOCUMENT_SETTING}`;

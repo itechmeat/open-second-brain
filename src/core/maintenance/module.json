@@ -12,6 +12,7 @@
     "core/pulse",
     "core/runtime",
     "core/search",
+    "core/store-engine",
     "core/store-migration",
     "core/topics",
     "core/view"
@@ -22,16 +23,12 @@
       "until": "core/audit claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/config-template.ts",
-      "until": "a module claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/log.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/manifest.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/brain/notes claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/path-constants.ts",
@@ -119,10 +116,6 @@
     },
     {
       "imports": "core/types.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/vault-unexaminable.ts",
       "until": "core/paths claims this file and the import uses its door"
     },
     {

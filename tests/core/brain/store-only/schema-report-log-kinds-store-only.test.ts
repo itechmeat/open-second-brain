@@ -21,7 +21,7 @@ import {
   parseRetiredMeta,
 } from "../../../../src/core/rules/preference.ts";
 import { parseSignal, parseStoreSignal } from "../../../../src/core/rules/signal.ts";
-import type { FrontmatterMap } from "../../../../src/core/types.ts";
+import type { FrontmatterMap } from "../../../../src/core/text/index.ts";
 import { loadBrainConfig } from "../../../helpers/policy-capabilities.ts";
 
 // The memory page reads and parsers the schema command supplies (`SchemaReportReads`).

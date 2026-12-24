@@ -19,7 +19,7 @@ import {
 import { dirname, join } from "node:path";
 
 import { sha256Hex } from "../../../src/core/integrity/index.ts";
-import { BLOB_REF_BYTES_KEY, BLOB_REF_KEY } from "../../../src/core/store/constants.ts";
+import { BLOB_REF_BYTES_KEY, BLOB_REF_KEY } from "../../../src/core/store-engine/index.ts";
 import {
   appendRecords,
   createStoreResources,

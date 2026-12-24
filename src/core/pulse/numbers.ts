@@ -13,7 +13,7 @@
  * (the number it lost and the device that issued it).
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 
 /** One `pulse-slot` record, as the fold met it. */
 export interface SlotClaim {

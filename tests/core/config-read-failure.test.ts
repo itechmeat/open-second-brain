@@ -27,8 +27,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { ConfigReadError } from "../../src/core/paths/index.ts";
 import {
-  ConfigReadError,
   discoverConfig,
   resolveDeviceId,
   resolveInstallationSecret,

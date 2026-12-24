@@ -24,7 +24,7 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
-import { BLOB_TEMP_PREFIX } from "../store/constants.ts";
+import { BLOB_TEMP_PREFIX } from "./layout.ts";
 import { renameOver, sleepSyncMs } from "./atomic.ts";
 import { blobPath } from "./layout.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";

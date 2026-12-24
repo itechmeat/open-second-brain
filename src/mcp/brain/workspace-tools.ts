@@ -23,9 +23,9 @@ import {
   type TriggerAction,
 } from "../../core/commitments/triggers/store.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "../../core/brain/wikilink.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import {
   isTriggerStatus,
   TRIGGER_STATUSES,
@@ -41,7 +41,7 @@ import {
   setIntention,
   showIntention,
 } from "../../core/commitments/intentions.ts";
-import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
+import { isAlreadyRecorded } from "../../core/answers/repeat-call.ts";
 import { resolveSessionScope } from "../../core/text/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS, loadDiagnosticHost } from "../../core/serving/index.ts";
@@ -51,9 +51,9 @@ import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 function toolBrainIntention(
   ctx: ServerContext,

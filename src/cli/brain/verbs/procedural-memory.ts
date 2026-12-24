@@ -3,7 +3,8 @@ import {
   markProceduralMemoryUsed,
   reconcileProceduralMemory,
 } from "../../../core/surface/procedural-memory.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 import { join } from "node:path";
 
 export async function cmdBrainProceduralMemory(argv: string[]): Promise<number> {

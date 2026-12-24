@@ -16,9 +16,10 @@ import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { storeLaneEntryAt } from "../../src/core/brain/artifact-ref-resolve.ts";
-import { reachView } from "../../src/core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { reachView } from "../../src/core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv, type LaneMode } from "../core/lanes/fixtures/lane-env.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { REGION, callJson, localServer } from "./lane-private-partition-reach-writes-fixture.ts";

@@ -19,7 +19,7 @@ import { basename, join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import {
   readableAtContextReach,
   recordedRefShown,

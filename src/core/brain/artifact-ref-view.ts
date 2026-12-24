@@ -32,7 +32,7 @@
 import { resolve } from "node:path";
 
 import { pathIsInside } from "../path-safety.ts";
-import type { FrontmatterCache } from "../sources/provenance/reach-read.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import {
   artifactRefScope,
   type LaneRefMatch,
@@ -41,6 +41,25 @@ import {
   resolveArtifactRef,
   withReferenceFold,
 } from "./artifact-ref-resolve.ts";
+
+/**
+ * A cached frontmatter read, plus whether the file could be read at all.
+ *
+ * The two are inseparable because `parseFrontmatter` resolves an
+ * unreadable file to EMPTY metadata, which is byte-indistinguishable from
+ * a genuinely field-less page. Every fail-open filter is right to ignore
+ * the difference; the ownership boundary is not, and would leak an
+ * owner-private page the moment its file is deleted, renamed, or made
+ * unreadable after the last index run.
+ */
+export interface CachedFrontmatter {
+  readonly meta: FrontmatterMap;
+  /** True when the file itself could not be READ, so nothing is known. */
+  readonly unreadable: boolean;
+}
+
+/** Per-`search()`-call frontmatter read cache, keyed by vault-relative path. */
+export type FrontmatterCache = Map<string, CachedFrontmatter>;
 
 /**
  * A reference a report row carries: either a vault-relative path

@@ -20,6 +20,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import {
   brainDirs,
   preferencePath,
@@ -66,7 +67,12 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const context = () => ({ policy: testRulePolicy, platformDirsEnv: processDirsEnv(), configPath });
+const context = () => ({
+  policy: testRulePolicy,
+  platformDirsEnv: processDirsEnv(),
+  readDeviceId,
+  configPath,
+});
 
 const pass = (day: string) =>
   dream(vault, { ...context(), now: new Date(`${day}T20:00:00Z`), agentName: "tester" });

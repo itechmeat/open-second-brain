@@ -6,7 +6,8 @@
  * validated shim or a forwarder the `doors` command lists, its kind matches,
  * `Importers` and the reason counts agree with both graph lists and the door
  * analysis, every reason is known, a date and an end condition are present,
- * and an `open-change` row names a pull request number. Once the change is
+ * and an `open-change` row names a pull request number. Every shim and
+ * forwarder below `src/` that the command lists needs a row. Once the change is
  * archived, the test also reads its scope list and fails for each existing
  * scope path that has no row.
  */
@@ -357,6 +358,23 @@ function archivedScopePaths(root: string, problems: string[]): string[] {
   return paths;
 }
 
+/**
+ * Each shim or forwarder of `src/` the `doors` command lists that has no row.
+ * A forward beside real code names what it forwards.
+ */
+function unregistered(
+  candidates: ReadonlyArray<DoorsCandidate>,
+  rowPaths: ReadonlySet<string>,
+): string[] {
+  return candidates
+    .filter((entry) => entry.kind !== "inner" && entry.path.startsWith("src/"))
+    .filter((entry) => !rowPaths.has(entry.path))
+    .map((entry) => {
+      const names = entry.forwardedNames.map((item) => item.name).join(", ");
+      return `missing row for ${entry.kind} ${entry.path}${names === "" ? "" : `: ${names}`}`;
+    });
+}
+
 /** Every problem of the register of `root` against the tree of `root`. */
 function registerProblems(root: string): string[] {
   const problems: string[] = [];
@@ -371,20 +389,17 @@ function registerProblems(root: string): string[] {
       problems.push(`missing row for scope path ${path}`);
     }
   }
-  if (rows.length === 0) return problems;
   const loaded = validateRoot(root);
   const present = rows.filter((row) => existsSync(join(root, ...row.path.split("/"))));
-  const needsPreview =
-    present.some((row) => !loaded.shims.has(row.path)) ||
-    present.some((row) => row.reasons.some((entry) => entry.reason !== "open-change"));
-  const preview = needsPreview ? doorPreview(root) : null;
+  const preview = doorPreview(root);
   const analysis: RowAnalysis = {
     shims: loaded.shims,
     importers: loaded.importers,
-    kept: preview?.kept ?? [],
-    candidates: preview?.candidates ?? [],
+    kept: preview.kept ?? [],
+    candidates: preview.candidates ?? [],
     fileSet: loaded.fileSet,
   };
+  problems.push(...unregistered(analysis.candidates, rowPaths));
   for (const row of rows) {
     if (!existsSync(join(root, ...row.path.split("/")))) {
       problems.push(`line ${row.line}: row for a removed path ${row.path}`);
@@ -436,6 +451,10 @@ const { doorsTree } = doorsFixtures();
 /** The mixed forwarder of the register fixture. */
 const MIXED = "src/core/loose/fwd.ts";
 
+/** The row of the shim that every register fixture holds. */
+const SHIM_ROW =
+  "| `src/core/brain/time.ts` | shim | open-change | 0 | #1 | 2026-12-18 | The pull request merges. |";
+
 /** A register text with the given table rows. */
 function registerText(rows: ReadonlyArray<string>): string {
   return `# Forwarding paths\n\n${[HEADER, SEPARATOR, ...rows].join("\n")}\n`;
@@ -458,6 +477,7 @@ describe("the forwarding paths register", () => {
   test("a mixed forwarder row separates two statements on one line", () => {
     const files: Record<string, string> = {
       [REGISTER]: registerText([
+        SHIM_ROW,
         `| \`${MIXED}\` | mixed forwarder | load 1 | 1 | none | 2026-12-18 | The file loses the effect. |`,
       ]),
       [MIXED]:
@@ -470,9 +490,34 @@ describe("the forwarding paths register", () => {
     expect(registerProblems(doorsTree(files))).toEqual([]);
   });
 
+  test("a forwarding file without a row fails, beside real code with the forwarded name", () => {
+    const user = (from: string): string =>
+      `import { now } from "../core/loose/${from}.ts";\nexport const a = now;\n`;
+    const files: Record<string, string> = {
+      [REGISTER]: registerText([SHIM_ROW]),
+      "src/core/loose/only.ts": `export { now } from "../paths/index.ts";\n`,
+      [MIXED]: `export { now } from "../paths/index.ts";\nexport const own = 1;\n`,
+      "src/cli/only.ts": user("only"),
+      "src/cli/beside.ts": user("fwd"),
+    };
+    const found = registerProblems(doorsTree(files));
+    expect(found).toContain("missing row for forwarder src/core/loose/only.ts: now");
+    expect(found).toContain(`missing row for mixed forwarder ${MIXED}: now`);
+  });
+
+  test("a file of a declared module that hands on a name of that module needs no row", () => {
+    const files: Record<string, string> = {
+      [REGISTER]: registerText([SHIM_ROW]),
+      "src/core/paths/clock.ts": `export { now } from "./time.ts";\n`,
+      "src/core/paths/open.ts": `export const openClock = () => import("./clock.ts");\n`,
+    };
+    expect(registerProblems(doorsTree(files))).toEqual([]);
+  });
+
   test("a mixed forwarder row counts only the importers of its forwarded names", () => {
     const files = (importers: number): Record<string, string> => ({
       [REGISTER]: registerText([
+        SHIM_ROW,
         `| \`${MIXED}\` | mixed forwarder | load 1 | ${importers} | none | 2026-12-18 | The file loses the effect. |`,
       ]),
       [MIXED]:
@@ -483,8 +528,8 @@ describe("the forwarding paths register", () => {
     });
     expect(registerProblems(doorsTree(files(1)))).toEqual([]);
     expect(registerProblems(doorsTree(files(2)))).toEqual([
-      "line 5: reason counts add up to 1, not 2",
-      `line 5: ${MIXED} has 1 importers, not 2`,
+      "line 6: reason counts add up to 1, not 2",
+      `line 6: ${MIXED} has 1 importers, not 2`,
     ]);
   });
 });

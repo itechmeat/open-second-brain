@@ -13,12 +13,12 @@
  *   bun run scripts/cli-surface.ts --check  # compare only, exit 1 on a difference
  */
 
-import {
-  manifestForJson,
-  type CliCommandManifest,
-  type CliFlagManifest,
-  type CliRootManifest,
-} from "../src/cli/command-manifest.ts";
+import { manifestForJson } from "../src/cli/command-manifest.ts";
+import type {
+  CliCommandManifest,
+  CliFlagManifest,
+  CliRootManifest,
+} from "../src/cli/registrations/compose.ts";
 import { renderHelp, renderUsage } from "../src/cli/help-render.ts";
 import {
   PROCESS_SINKS,

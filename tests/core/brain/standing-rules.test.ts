@@ -29,13 +29,15 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { caselessLetters, ideographs } from "../../helpers/unicode-samples.ts";
 import {
   STANDING_RULES_HEADER,
-  STANDING_RULES_MAX_CHARS_DEFAULT,
-  STANDING_RULES_MAX_CHARS_MAX,
-  STANDING_RULES_MAX_CHARS_MIN,
   readStandingRules,
   renderStandingRules,
   renderStandingRulesFailure,
 } from "../../../src/core/rules/standing-rules.ts";
+import {
+  STANDING_RULES_MAX_CHARS_DEFAULT,
+  STANDING_RULES_MAX_CHARS_MAX,
+  STANDING_RULES_MAX_CHARS_MIN,
+} from "../../../src/core/paths/index.ts";
 
 let vault: string;
 

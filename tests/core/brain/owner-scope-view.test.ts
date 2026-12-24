@@ -28,7 +28,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ownerScopeView } from "../../../src/core/brain/owner-scope-view.ts";
+import { ownerScopeView } from "../../../src/core/sources/owner-scope-view.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

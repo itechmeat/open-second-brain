@@ -31,10 +31,8 @@ import {
   readScopedRules,
 } from "../../src/core/rules/scoped-rules.ts";
 import { budgetActiveBodyContent } from "../../src/core/rules/active-budget.ts";
-import {
-  neutralizeUntrustedText,
-  untrustedBindingFramingHeader,
-} from "../../src/core/brain/policy/untrusted-source.ts";
+import { neutralizeUntrustedText } from "../../src/core/text/index.ts";
+import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import { SOURCE_ACTIVE_BODY } from "../../hooks/lib/active-context.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
 import { homeEnv } from "../helpers/platform.ts";

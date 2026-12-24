@@ -1,5 +1,5 @@
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 /**
  * `o2b brain panel <op>` (Agent Write Contract Suite, t_0cc6fdff):
  * convenience face of the decision-panel session kind. `open` takes
@@ -15,14 +15,12 @@ import { readFileSync } from "node:fs";
 import type { WriteSessionEnvelope } from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   parse,
   policyGroups,
   resolveBrainAgent,
   type BrainVerbFlags,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain panel <open <topic...>|submit <session-id>|status <session-id>|personas|" +
@@ -98,6 +96,7 @@ export async function cmdBrainPanel(argv: string[]): Promise<number> {
         }
         const personasFlag = flags["personas"] as string | undefined;
         const env = openPanelSession(vault, {
+          readDeviceId,
           agent: resolveBrainAgent(flags, config),
           topic,
           requireReview: flags["require-review"] === true,

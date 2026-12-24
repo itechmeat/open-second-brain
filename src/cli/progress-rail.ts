@@ -34,7 +34,7 @@ import {
   isProgressKind,
   type ProgressEvent,
   type ProgressSink,
-} from "../core/brain/progress.ts";
+} from "../core/answers/progress.ts";
 
 import { ownsInternalJson } from "./json-helpers.ts";
 

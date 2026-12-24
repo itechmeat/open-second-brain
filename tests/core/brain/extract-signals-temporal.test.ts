@@ -21,7 +21,7 @@
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,7 +38,7 @@ import { parsePreference } from "../../../src/core/rules/preference.ts";
 import {
   ResponseCheckError,
   SEMANTIC_VIOLATION_CODES,
-} from "../../../src/core/brain/response-checks.ts";
+} from "../../../src/core/answers/response-checks.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import { parseSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
@@ -104,6 +104,7 @@ function commit(session: { id: string; principle: string }) {
       now: NOW,
       writeApprovalEnabled: false,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );

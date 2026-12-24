@@ -11,11 +11,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import {
-  CreateNoteError,
-  createNote,
-  resolveNoteTarget,
-} from "../../../../src/core/brain/notes/create-note.ts";
+import { CreateNoteError } from "../../../../src/core/paths/index.ts";
+import { createNote, resolveNoteTarget } from "../../../../src/core/brain/notes/create-note.ts";
 import {
   IDENTITY_STRENGTH,
   REPAIR_CONFIRM_PHRASE,
@@ -24,10 +21,8 @@ import {
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { folderLifecycle } from "../../../../src/core/brain/notes/folder-lifecycle.ts";
 import { openNotes } from "../../../../src/core/brain/notes/index.ts";
-import {
-  NOTE_LIFECYCLE_ACTION,
-  noteLifecycle,
-} from "../../../../src/core/brain/notes/lifecycle.ts";
+import { NOTE_LIFECYCLE_ACTION } from "../../../../src/core/paths/index.ts";
+import { noteLifecycle } from "../../../../src/core/brain/notes/lifecycle.ts";
 import {
   requireScaffoldPolicy,
   scaffoldStub,
@@ -44,7 +39,7 @@ import {
   openPanelSession,
   submitToPanelSession,
 } from "../../../../src/core/brain/notes/write-session/panel.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { noteRefreshOperations } from "../../../../src/core/search/post-write-refresh.ts";
@@ -368,6 +363,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
         policy: policy as Parameters<typeof scanInline>[1]["policy"],
         configPath: defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         agent: "fixture-agent",
         now: new Date(NOW),
         dryRun: false,
@@ -413,6 +409,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     members: ["checkWriteBinding", "loadSchemaPack"],
     prepare: () =>
       openArtifactSession(vault, {
+        readDeviceId,
         agent: "fixture-agent",
         targetPath: "Brain/notes/adr.md",
         now: NOW,
@@ -434,6 +431,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     members: ["checkWriteBinding"],
     prepare: () => {
       const id = openArtifactSession(vault, {
+        readDeviceId,
         agent: "fixture-agent",
         targetPath: "Brain/notes/adr.md",
         requireReview: true,
@@ -462,8 +460,12 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     name: "submitToPanelSession",
     members: ["checkWriteBinding"],
     prepare: () =>
-      openPanelSession(vault, { agent: "fixture-agent", topic: "Adopt sessions", now: NOW })
-        .session_id,
+      openPanelSession(vault, {
+        readDeviceId,
+        agent: "fixture-agent",
+        topic: "Adopt sessions",
+        now: NOW,
+      }).session_id,
     invoke: (policy, id) =>
       submitToPanelSession(
         vault,
@@ -481,6 +483,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     members: ["checkWriteBinding", "loadSchemaPack"],
     prepare: () =>
       openArtifactSession(vault, {
+        readDeviceId,
         agent: "fixture-agent",
         targetPath: "Brain/notes/adr.md",
         now: NOW,

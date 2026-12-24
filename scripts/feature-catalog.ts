@@ -39,11 +39,8 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  CLI_COMMAND_MANIFEST,
-  type CliCommandManifest,
-  type CliFlagManifest,
-} from "../src/cli/command-manifest.ts";
+import { CLI_COMMAND_MANIFEST } from "../src/cli/command-manifest.ts";
+import type { CliCommandManifest, CliFlagManifest } from "../src/cli/registrations/compose.ts";
 import { BOOTSTRAP_TARGETS } from "../src/cli/bootstrap/targets.ts";
 import { DREAM_EXECUTOR_SERVER_NAME, DREAM_EXECUTOR_TOOLS } from "../src/core/paths/index.ts";
 import { BRAIN_YAML_KEYS } from "../src/core/brain/policy/settings-keys.ts";
@@ -51,12 +48,9 @@ import { parseFrontmatterText } from "../src/core/vault.ts";
 import { STORE_NATIVE_SETTINGS } from "../src/core/brain/policy/settings-names.ts";
 import { brainConfigKnownKeys } from "../src/core/brain/policy/validate.ts";
 import { HOST_KINDS } from "../src/core/install/host-kinds.ts";
-import { REMOVED_TOOLS } from "../src/core/removed-surfaces.ts";
-import {
-  INSTALL_TARGET_IDS,
-  RUNTIME_FACTS,
-  SESSION_RUNTIME_IDS,
-} from "../src/core/runtime/host-facts.ts";
+import { REMOVED_TOOLS } from "../src/core/repairs/removed-surfaces.ts";
+import { INSTALL_TARGET_IDS } from "../src/core/paths/index.ts";
+import { RUNTIME_FACTS, SESSION_RUNTIME_IDS } from "../src/core/runtime/index.ts";
 import { firstLine, surfaceGroup } from "../src/core/surface/descriptor.ts";
 import { evaluateToolCapabilities } from "../src/mcp/capabilities.ts";
 import { TOOL_SURFACE_PROFILES, resolveToolSurface } from "../src/mcp/profiles.ts";
@@ -504,7 +498,7 @@ function collectResources() {
 
 function collectRemoved() {
   return {
-    source: "src/core/removed-surfaces.ts (REMOVED_TOOLS)",
+    source: "src/core/repairs/removed-surfaces.ts (REMOVED_TOOLS)",
     method: "import",
     note: "Excluded from coverage: calling one answers an INVALID_PARAMS tombstone naming the replacement. The file declares no removed CLI verbs.",
     mcp_tools: Object.entries(REMOVED_TOOLS)

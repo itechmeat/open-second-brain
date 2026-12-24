@@ -20,7 +20,8 @@ import {
 } from "../../src/core/brain/policy/index.ts";
 import { createPermissionWarningWriter } from "../../src/core/runtime/permission-warnings.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import { AUTHORITY_FIELD, SETTING_SET_KIND } from "../../src/core/store/constants.ts";
+import { AUTHORITY_FIELD } from "../../src/core/store-engine/index.ts";
+import { SETTING_SET_KIND } from "../../src/core/store/constants.ts";
 import { VaultFrozenError } from "../../src/core/store/freeze-gate.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

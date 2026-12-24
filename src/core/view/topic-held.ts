@@ -20,13 +20,14 @@
  */
 
 import { isPrivateFrontmatter } from "../store/private-page.ts";
-import { LOG_EVENT_KIND, SIGNAL_KIND, type StorePartition } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import { LOG_EVENT_KIND, SIGNAL_KIND } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../store/fold-signals.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { TopicFold } from "../topics/index.ts";
 import type { ViewTopicOperations } from "./ports.ts";
-import type { ViewCatchUp } from "./catch-up.ts";
+import type { ViewCatchUp } from "../store/catch-up.ts";
 
 /** One held record a topic page lists. */
 export interface ViewHeldRecord {

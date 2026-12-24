@@ -29,7 +29,7 @@ import {
   type CodexRunner,
 } from "../../../../src/core/install/adapters/codex.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
-import { INSTALL_TARGET_ID, INSTALL_TARGET_IDS } from "../../../../src/core/runtime/host-facts.ts";
+import { INSTALL_TARGET_ID, INSTALL_TARGET_IDS } from "../../../../src/core/paths/index.ts";
 import type { InstallEnv } from "../../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 

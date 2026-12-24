@@ -30,15 +30,16 @@
  * machine made.
  */
 
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
-import type { StorePartition } from "../store/constants.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import type { StoreHandle } from "../store/store-open.ts";
+import type { StoreHandle } from "../store/store-handle.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { TOPIC_UNDO_KIND } from "../topics/constants.ts";
-import { foldRepairUndos, repairKey, repairOf, REPAIR_UNDO_KIND } from "./records.ts";
+import { foldRepairUndos, repairOf, REPAIR_UNDO_KIND } from "../store/repair-records.ts";
+import { repairKey } from "./records.ts";
 
 export interface UndoSelection {
   readonly run?: string;

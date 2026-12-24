@@ -1,4 +1,5 @@
 {"rule":"C2","file":"src/core/audit/attestation/signing.ts","count":1}
+{"rule":"C2","file":"src/core/audit/dedup-index-cache.ts","count":1}
 {"rule":"C2","file":"src/core/audit/lineage/identity.ts","count":1}
 {"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/attestation-paths.ts"}
 {"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/envelope.ts"}
@@ -8,6 +9,5 @@
 {"rule":"D1","file":"src/core/audit/context-receipts-verify.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/audit/continuity/promote-host-memory.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/audit/continuity/promote-host-memory.ts","target":"src/core/brain/policy/defaults.ts"}
-{"rule":"D1","file":"src/core/audit/receipts/compact.ts","target":"src/core/brain/policy/recoverability.ts"}
+{"rule":"D1","file":"src/core/audit/dedup-index-cache.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/core/audit/receipts/compact.ts","target":"src/core/brain/policy/write-gate.ts"}
-{"rule":"R4","file":"src/core/audit/continuity/promote-host-memory.ts","target":"src/core/brain/time.ts"}

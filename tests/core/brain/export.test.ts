@@ -26,11 +26,8 @@ import {
   PreferenceParseError,
   type PreferenceDenyKey,
 } from "../../../src/core/brain/portability/export.ts";
-import {
-  PRIVACY_DENY_MARKER_VALUES,
-  PRIVACY_MARKER_KEYS,
-} from "../../../src/core/graph/privacy-markers.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEYS } from "../../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import {
   moveToRetired,
   writePreference,

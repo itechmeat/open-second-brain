@@ -20,13 +20,13 @@ import { join } from "node:path";
 import {
   appendGitRecords,
   gitStoreDir,
-  gitStoreRootDir,
   listGitCommits,
   listGitRepos,
   listGitTags,
   readGitState,
   writeGitState,
 } from "../../../../src/core/project-history/git/store.ts";
+import { gitStoreRootDir } from "../../../../src/core/audit/attestation/store-facts.ts";
 import type {
   GitCommitRecord,
   GitTagRecord,

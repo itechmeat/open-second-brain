@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * MCP Resources end-to-end tests.
  *
@@ -27,7 +27,7 @@ import { writeSignal } from "../../src/core/rules/signal.ts";
 import { regenerateActive } from "../../src/core/rules/active.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { pendingDreamDigest } from "../../src/core/delivery/digest-brief.ts";
 
 let tmp: string;
@@ -420,7 +420,7 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
         slug: "ulid-like",
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const server = makeServer();
     await initialize(server);
@@ -441,7 +441,7 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
         slug: "first",
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     writePreference(
       vault,

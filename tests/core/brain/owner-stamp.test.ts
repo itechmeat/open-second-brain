@@ -41,8 +41,8 @@ import { brainConfigPath, brainDirs, preferencePath } from "../../../src/core/br
 import { brainConfigKnownKeys } from "../../../src/core/brain/policy/config-exports.ts";
 import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
-import { PLACEHOLDER_AGENT_VALUES } from "../../../src/core/agent-identity.ts";
-import { ownerStampFor } from "../../../src/core/graph/agent-scope.ts";
+import { PLACEHOLDER_AGENT_VALUES } from "../../../src/core/paths/index.ts";
+import { ownerStampFor } from "../../../src/core/paths/index.ts";
 import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
 import {
   collectPreferences,

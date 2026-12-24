@@ -25,9 +25,10 @@ import {
   STORE_STREAMS,
   type StorePartition,
   type StoreStream,
-} from "../../store/constants.ts";
+} from "../../store-engine/index.ts";
 import { isReadableDeviceDir, isShardFileName } from "../../store/shard-list.ts";
-import { LEDGER_NAME_RE, partitionDir } from "../../store/store-paths.ts";
+import { LEDGER_NAME_RE } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 import type { IndexedStore } from "../../store/index-location.ts";
 
 /** A listing taken this close to its directory's mtime is re-taken next time. */

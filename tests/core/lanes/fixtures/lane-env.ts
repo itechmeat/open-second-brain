@@ -21,7 +21,7 @@ import {
 import { laneVaultRoot } from "../../../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 

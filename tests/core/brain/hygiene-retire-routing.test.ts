@@ -31,13 +31,11 @@ import {
   HYGIENE_PROPOSED_ACTIONS,
   type HygieneFinding,
 } from "../../../src/core/upkeep/hygiene/types.ts";
-import { requireRepairCapability } from "../../../src/core/brain/applier-capability.ts";
-import {
-  WRITE_REFUSAL_CODES,
-  type WriteSubject,
-} from "../../../src/core/rules/write-disposition.ts";
+import { requireRepairCapability } from "../../../src/core/audit/applier-capability.ts";
+import { WRITE_REFUSAL_CODES } from "../../../src/core/paths/index.ts";
+import type { WriteSubject } from "../../../src/core/rules/index.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
-import { hygieneScanPort, hygieneGate } from "../../helpers/upkeep-ports.ts";
+import { hygieneScanPort, hygieneGate, recompileOperations } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 let savedAgentName: string | undefined;
@@ -169,6 +167,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
 
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -221,6 +220,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
 
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -257,6 +257,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
 
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -315,6 +316,7 @@ describe("the retire deny consult answers for the credential subject", () => {
 
     const result = await applyHygienePlan(vault, planFor(finding), {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -357,6 +359,7 @@ describe("the retire deny consult answers for the credential subject", () => {
 
     const result = await applyHygienePlan(vault, planFor(finding), {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,

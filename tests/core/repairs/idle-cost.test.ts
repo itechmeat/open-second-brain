@@ -11,7 +11,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { repairsAtStart, runRepairWorker } from "../../../src/core/repairs/start.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { repairLauncher, repairsOn } from "./helpers.ts";
 

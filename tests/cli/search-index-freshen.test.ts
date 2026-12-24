@@ -12,12 +12,12 @@ import { join } from "node:path";
 import { listMetrics } from "../../src/core/audit/metrics.ts";
 import {
   claimFreshen,
-  FRESHEN_CLAIM_FILE,
   INDEX_FRESHEN_SURFACE,
   markFreshenPending,
   readFreshenPending,
   readFreshenState,
 } from "../../src/core/search/freshen.ts";
+import { FRESHEN_CLAIM_FILE } from "../../src/core/brain/path-constants.ts";
 import { acquireWriterLockSync } from "../../src/core/search/store/writer-lock.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { runWithRefusedLoad } from "../helpers/refused-search-load.ts";

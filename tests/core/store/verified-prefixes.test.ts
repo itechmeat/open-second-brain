@@ -37,12 +37,16 @@ import { buildOperatorSnapshot } from "../../../src/core/brain/temporal/operator
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
-import { openStore, readStoreId } from "../../../src/core/store/store-open.ts";
-import { deviceStateDirFor, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { readStoreId } from "../../../src/core/store/store-inspect.ts";
+import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import {
   VERIFIED_PREFIXES_BLOCK_BYTES,
   VERIFIED_PREFIXES_LAYOUT,
   VERIFIED_PREFIXES_VERIFIER,
+} from "../../../src/core/store-engine/index.ts";
+import {
   flushVerifiedPrefixes,
   resetVerifiedPrefixesForTests,
   trustVerifiedPrefixes,

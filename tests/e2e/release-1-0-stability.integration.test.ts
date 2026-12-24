@@ -11,7 +11,7 @@
  */
 
 import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,7 +25,7 @@ import { createSafeguard, SafeguardTimeoutError } from "../../src/core/brain/pol
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
@@ -149,7 +149,7 @@ test("the 1.0.0 composition holds end to end", async () => {
         slug: `e2e-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
   const bundle = stageDream(vault, {

@@ -27,7 +27,7 @@ import {
   SNAPSHOT_STORE_EXCLUSION,
   writeManifestSidecar,
   type BrainManifest,
-} from "../../../src/core/brain/manifest.ts";
+} from "../../../src/core/snapshots/snapshot-transient.ts";
 import { BRAIN_SNAPSHOT_REASON, BRAIN_SNAPSHOT_REASONS } from "../../../src/core/brain/types.ts";
 
 let vault: string;

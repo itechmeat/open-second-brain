@@ -1,15 +1,15 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../../core/sources/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
 import {
   backlinkIndexOperation,
   brainVerbContext,
-  fail,
   openRulePolicy,
   parse,
   resolveBrainAgent,
 } from "../helpers.ts";
-import { reachView } from "../../../core/brain/reach-view.ts";
+import { fail } from "../../output.ts";
+import { reachView } from "../../../core/sources/reach-view.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 
 /**

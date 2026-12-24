@@ -52,8 +52,9 @@ import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { PULSE_MOVE_KIND } from "../../../src/core/pulse/constants.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
@@ -75,12 +76,12 @@ import { namedBoardRecords } from "../pulse/fixtures/named-board.ts";
 import { at as namedAt } from "../pulse/fixtures/records.ts";
 import {
   LEGACY_VIEW_DEFAULT_DIR,
-  VIEW_PULSE_MARKER,
   VIEW_PULSE_PAGE,
   VIEW_DEFAULT_DIR,
   VIEW_TARGET_ENV,
-} from "../../../src/core/view/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+} from "../../../src/core/paths/index.ts";
+import { VIEW_PULSE_MARKER } from "../../../src/core/view/constants.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { passPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { runViewPass, type ViewPassOptions } from "../../../src/core/view/render.ts";
 import { resolveViewTarget } from "../../../src/core/config.ts";

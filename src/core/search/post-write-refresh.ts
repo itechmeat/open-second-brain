@@ -9,7 +9,7 @@ import type { SearchConfigOperations } from "./types.ts";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { requireNextStep } from "../brain/next-step.ts";
+import { requireNextStep } from "../answers/next-step.ts";
 import {
   MissingOperationError,
   requirePolicyOperations,

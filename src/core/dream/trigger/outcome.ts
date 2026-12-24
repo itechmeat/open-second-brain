@@ -46,7 +46,7 @@ import {
   waitingByOperation,
 } from "../queue/status-view.ts";
 import { daysBehind, readConfiguredReplay } from "../replay/behind.ts";
-import { DreamReplayUnreadableError } from "../replay/pass.ts";
+import { DreamReplayUnreadableError } from "../replay/fold.ts";
 import { isoDateAt } from "../../paths/index.ts";
 import {
   DREAM_TRIGGER_CLAIM_GRACE_MS,

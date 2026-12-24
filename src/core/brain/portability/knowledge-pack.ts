@@ -50,9 +50,9 @@ import { join, posix, relative } from "node:path";
 
 import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
 import { EXCLUDED_DIRS, parseFrontmatterText } from "../../vault.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { pageVisibility } from "../../graph/visibility.ts";
-import { hasPrivacyDenyMarker } from "../../graph/privacy-markers.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
+import { pageVisibility } from "../../paths/index.ts";
+import { hasPrivacyDenyMarker } from "../../paths/index.ts";
 import {
   omittedPageReferenceMatcher,
   readContentClass,
@@ -67,7 +67,7 @@ import { appendContinuitySourceInvalidation } from "../../audit/continuity/store
 import type { MemoryPage, RulesPagesGroup, StoreMemoryPage } from "../../rules/index.ts";
 import { removeFile } from "../../sources/source-cleanup.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
-import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../../fs/index.ts";
 import {
   KNOWLEDGE_PACK_FIELD,
   maskPromptInjection,
@@ -84,13 +84,9 @@ import {
 } from "./export.ts";
 import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import { classifyRecoverability } from "../../paths/index.ts";
-import {
-  BRAIN_PREFERENCES_REL,
-  BRAIN_ROOT_REL,
-  ensureInsideVault,
-  preferencePath,
-  retiredPath,
-} from "../paths.ts";
+import { BRAIN_PREFERENCES_REL, preferencePath, retiredPath } from "../paths.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { ensureInsideVault } from "../../path-safety.ts";
 import type { ViewFolderGuardPort } from "./graph.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
@@ -526,7 +522,7 @@ function pageBlockReason(page: OkfPage): KnowledgePackBlockReason | null {
   if (pageVisibility(page.frontmatter).length > 0) return "visibility";
   // An informal privacy marker (`access: private` and its siblings) denies
   // a remote read just as the reserved token does
-  // (graph/privacy-markers.ts), so a marker-only page - which declares no
+  // (paths/privacy-markers.ts), so a marker-only page - which declares no
   // `visibility:` at all - is blocked under the same reason rather than
   // shipped with its body.
   if (hasPrivacyDenyMarker(page.frontmatter)) return "visibility";

@@ -34,11 +34,8 @@ import {
   contentClassOmissionNotice,
   egressContentClassSplit,
 } from "../../src/core/egress/guard.ts";
-import {
-  CONTENT_CLASS,
-  CONTENT_CLASS_FIELD,
-  treeCarriesPromptDerived,
-} from "../../src/core/sources/provenance/content-class.ts";
+import { CONTENT_CLASS, CONTENT_CLASS_FIELD } from "../../src/core/origin-channel.ts";
+import { treeCarriesPromptDerived } from "../../src/core/sources/provenance/content-class.ts";
 import { spoolTranscriptCorpus, type SpoolOutcome } from "../../src/cli/brain/verbs/export.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

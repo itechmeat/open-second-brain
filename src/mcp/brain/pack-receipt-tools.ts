@@ -10,9 +10,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import {
   assertContextReceiptWindowBound,
-  CONTEXT_RECEIPT_TRIGGERS,
   getContextReceipt,
-  isContextReceiptTrigger,
   listContextReceipts,
   lookupReceiptReplyPresence,
   RECEIPT_ITEM_ACTIVE_BODY,
@@ -20,6 +18,10 @@ import {
   summarizeContextReceipt,
   summarizeContextReceiptSession,
 } from "../../core/audit/context-receipts.ts";
+import {
+  CONTEXT_RECEIPT_TRIGGERS,
+  isContextReceiptTrigger,
+} from "../../core/audit/context-receipt-trigger.ts";
 import { verifyContextReceipt } from "../../core/audit/context-receipts-verify.ts";
 import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
 import {
@@ -30,16 +32,16 @@ import {
 import { observedReuseRates } from "../../core/audit/observed-use.ts";
 import { EventTraceSelectorError, resolveLogEventTraces } from "../../core/audit/event-trace.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { BRAIN_LOG_EVENT_KIND_SET, type BrainLogEventKind } from "../../core/brain/types.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceBool, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, optionalStringArg } from "./shared.ts";

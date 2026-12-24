@@ -67,8 +67,8 @@ import {
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
 import { resolveEntityLexicon } from "../claims/entities/lexicon.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../claims/entities/status-scope.ts";
-import type { BrainEntity } from "../claims/entities/types.ts";
-import { readLifecycleState } from "../rules/lifecycle/tombstone-read.ts";
+import type { BrainEntity } from "../claims/index.ts";
+import { readLifecycleState } from "../paths/index.ts";
 import { BRAIN_PREFERENCES_REL } from "../brain/path-constants.ts";
 import { validateIsoDate } from "../brain/paths.ts";
 import {
@@ -78,9 +78,10 @@ import {
   pledgeRel,
   type PledgeListItem,
 } from "./pledges.ts";
-import { neutralizeSingleLine, untrustedFramingHeader } from "../brain/policy/untrusted-source.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, strictestVisibilityOf } from "../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { neutralizeSingleLine } from "../text/index.ts";
+import { untrustedFramingHeader } from "../brain/policy/untrusted-source.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, strictestVisibilityOf } from "../paths/index.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import {
   DEGRADATION_CODE,
   emitDegradationNotice,
@@ -92,7 +93,8 @@ import {
   parseFrontmatterWithNotices,
 } from "../vault.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
-import { laneEntryInPrivate, readLaneText } from "../store/lane-pages.ts";
+import { laneEntryInPrivate } from "../store/lane-entry-store.ts";
+import { readLaneText } from "../store/lane-pages.ts";
 
 /**
  * The most items one brief may carry. Three dated lines is the injection

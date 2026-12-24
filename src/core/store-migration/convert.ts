@@ -46,11 +46,12 @@ import { lstatSync, readFileSync } from "node:fs";
 import { relative, sep } from "node:path";
 
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
-import { PartitionUnavailableError } from "../store/appender.ts";
+import { PartitionUnavailableError } from "../store-engine/index.ts";
 import { LOG_CHAIN_FIELDS } from "../brain/log.ts";
-import { LOG_EVENT_KIND, VAULT_ID_FIELD, type StorePartition } from "../store/constants.ts";
+import { LOG_EVENT_KIND, VAULT_ID_FIELD } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
-import type { RecordBody, StoreRecord } from "../store/envelope.ts";
+import type { RecordBody, StoreRecord } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { endPrivacyBatchChunk, withPrivacyBatch } from "../store/reference-privacy.ts";
 import type { UnparseableItem } from "./backup.ts";
@@ -77,12 +78,9 @@ import {
   type SyncConflictCopy,
   type SyncCopyReport,
 } from "./sync-leftovers.ts";
-import {
-  LEGACY_DEVICE_FIELD,
-  MIGRATED_FIELD,
-  migratedMark,
-  writtenWhileSwitched,
-} from "./migration-records.ts";
+import { LEGACY_DEVICE_FIELD, migratedMark } from "../store/lane-records.ts";
+import { MIGRATED_FIELD } from "../store/constants.ts";
+import { writtenWhileSwitched } from "./migration-records.ts";
 
 /**
  * Fault-injection points; the CLI never sets them. They stay because a

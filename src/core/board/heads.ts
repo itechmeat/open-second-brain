@@ -10,7 +10,7 @@
  * no group and never conflict.
  */
 
-import type { RecordBody } from "../store/envelope.ts";
+import type { RecordBody } from "../store-engine/index.ts";
 import {
   BOARD_FIELD_GROUPS,
   BOARD_UNDO_KIND,

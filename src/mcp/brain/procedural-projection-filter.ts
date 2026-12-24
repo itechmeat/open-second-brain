@@ -34,14 +34,15 @@
 
 import { join } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../core/fs/index.ts";
 import type {
   ProceduralGraphNode,
   ProceduralGraphProjection,
 } from "../../core/surface/procedural-graph.ts";
 import type { ProceduralHintsProjection } from "../../core/surface/procedural-hints.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
-import { lanePagesInStore, readLanePage } from "../../core/store/lane-pages.ts";
+import { lanePagesInStore } from "../../core/store/lane-entry-store.ts";
+import { readLanePage } from "../../core/store/lane-pages.ts";
 
 type Readable = (rel: string) => boolean;
 

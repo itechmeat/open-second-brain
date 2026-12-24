@@ -13,7 +13,7 @@ import { withoutPrivateEntries } from "../log-events-at-reach.ts";
 import { listLogMarkdownFiles } from "../log-jsonl.ts";
 import { parseLogDayFile, type BrainLogEntry } from "../log.ts";
 import { brainDirs } from "../paths.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { parseArtifactRef } from "../wikilink.ts";
 import type { DoctorCheck, DoctorCheckContext } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";

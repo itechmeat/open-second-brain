@@ -54,11 +54,11 @@ import {
   FIXED_LINE_KEY_PREFIX,
   ID_LINE_KEY,
   linkLabel,
-  plainText,
   relativeLink,
   type PageLine,
   type PageModel,
 } from "./pages.ts";
+import { plainText } from "../text/index.ts";
 import type { ViewHeldRecord } from "./topic-held.ts";
 
 /** How many held records a topic page lists; the rest are counted. */

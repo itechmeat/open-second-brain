@@ -24,7 +24,9 @@ import {
 } from "../../../core/search/index.ts";
 import { defaultConfigPath, resolveBenchJudgeCmd } from "../../../core/config.ts";
 import { BENCH_RUNS_REL } from "../../../core/brain/path-constants.ts";
-import { CliError, fail, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { fail } from "../../output.ts";
+import { parse } from "../helpers.ts";
 import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { benchHost } from "../bench-host.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";

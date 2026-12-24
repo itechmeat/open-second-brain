@@ -18,7 +18,7 @@
  */
 import type { FreshenDecision, SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { repairsAtStart } from "../repairs/start.ts";
-import { isPathInsideResolved } from "../store/store-paths.ts";
+import { isPathInsideResolved } from "../fs/index.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import {
@@ -49,7 +49,7 @@ import {
   type SelfHealSpawnDecision,
 } from "./self-heal-reindex.ts";
 import { closeDatabase } from "../sqlite-close.ts";
-import type { SelfHealUpgradeOutcome, SelfHealUpgradeRun } from "./self-heal-upgrade.ts";
+import type { SelfHealUpgradeOutcome } from "../store-migration/index.ts";
 import {
   claimSelfHealUpgradeLock,
   readSelfHealUpgradeFailure,
@@ -900,21 +900,15 @@ async function ensureVaultCurrentJudged(
   // The migration this process runs itself, with its operations, is loaded
   // before anything is changed. A start loads neither: the worker does.
   let migrateHere: (() => void) | null = null;
-  let upgradeHere: (() => SelfHealUpgradeRun) | null = null;
+  let upgradeHere: (() => ReturnType<StoreMigrationHost["runUpgrade"]>) | null = null;
   if (!background) {
     const { runAutoStoreMigration } = await openStoreMigration().worker();
-    const { runSelfHealUpgrade } = await import("./self-heal-upgrade.ts");
-    const { openPolicy } = await import("../brain/policy/index.ts");
-    const { loadBrainConfig } = await openPolicy({
-      vault,
-      configPath: opts.configPath,
-    }).settingReads();
+    const host = await opts.storeMigrationHost();
     // The same machine config this run judged store-only mode by.
     upgradeHere = () =>
       asMachineOf(opts.configPath, () =>
-        runSelfHealUpgrade(vault, { configPath: opts.configPath, loadBrainConfig }),
+        host.runUpgrade(vault, { now: new Date(), configPath: opts.configPath }),
       );
-    const host = await opts.storeMigrationHost();
     migrateHere = () => {
       asMachineOf(opts.configPath, () =>
         runAutoStoreMigration(vault, { host, at: migrationSiteOf(opts.configPath) }),

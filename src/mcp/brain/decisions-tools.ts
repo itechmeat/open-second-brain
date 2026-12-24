@@ -65,8 +65,8 @@ import {
 } from "../../core/commitments/decisions/receipts.ts";
 import { recallRatedDecisions } from "../../core/commitments/decisions/recall.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { contextReach } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { BRAIN_DECISIONS_REL } from "../../core/brain/path-constants.ts";

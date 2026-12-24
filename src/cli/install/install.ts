@@ -58,21 +58,22 @@ import {
   diffFrictionRows,
   FRICTION_DIMENSIONS,
   frictionRowFor,
-  type FrictionInput,
 } from "../../core/install/friction.ts";
-import { isInstallTargetId, type InstallTargetId } from "../../core/runtime/host-facts.ts";
+import type { FrictionInput } from "../../core/install/index.ts";
+import { isInstallTargetId, type InstallTargetId } from "../../core/paths/index.ts";
 import { renderDataOwnership } from "../../core/install/ownership.ts";
-import type { DataOwnership } from "../../core/install/ownership.ts";
+import type { DataOwnership } from "../../core/install/index.ts";
 import { measureDataOwnership } from "../../core/install/ownership-measure.ts";
-import { InstallError, type InstallPlan, type InstallStep } from "../../core/install/types.ts";
-import type { ApplyOpts, InstallEnv, VerifyResult } from "../../core/install/types.ts";
+import { InstallError } from "../../core/install/types.ts";
+import type { InstallPlan, InstallStep } from "../../core/install/index.ts";
+import type { ApplyOpts, InstallEnv, VerifyResult } from "../../core/install/index.ts";
 import {
   applyInstructionBlock,
   instructionBlockTargetFor,
   instructionStepNoPrecedenceReason,
   planInstructionBlock,
 } from "../../core/install/instruction-block.ts";
-import type { InstructionBlockPlan } from "../../core/install/instruction-block.ts";
+import type { InstructionBlockPlan } from "../../core/install/index.ts";
 import { RULES_BLOCK_ERROR_KIND, RulesBlockError } from "../../core/install/rules-block.ts";
 import {
   renderApplyJson,
@@ -97,8 +98,8 @@ import {
   pulseWatchUnitLeftAlone,
   pulseWatchUnitUpkeep,
 } from "./pulse-watch-unit.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 /**
  * Every code this verb can return, named once so the docblock above, the

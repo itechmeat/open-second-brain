@@ -9,8 +9,9 @@
  * the writer.
  */
 
-import type { FrontmatterMap } from "../types.ts";
-import { pageText, PREFERENCE_TEXT_FIELD } from "./preference-store.ts";
+import type { FrontmatterMap } from "../text/index.ts";
+import { pageText } from "./preference-store.ts";
+import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
 import { fencedLineMask } from "../text/index.ts";
 import type { BrainEvidenceSummary } from "../brain/types.ts";
 

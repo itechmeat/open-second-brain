@@ -1,7 +1,7 @@
 import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * What the replay shows (dream replay task 8.1; spec "The status tells
  * three things apart"): the status section, the doctor codes, the
@@ -58,7 +58,7 @@ function capture(vault: string, slug: string, day: number): void {
       slug,
       scope: "coding",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

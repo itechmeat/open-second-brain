@@ -26,16 +26,17 @@ import { machinePlace } from "../../core/config.ts";
 import { cmdAgent, DREAM_AGENT_USAGE } from "./agent.ts";
 import { cmdRun, DREAM_RUN_USAGE } from "./run.ts";
 import { cmdStatus, DREAM_STATUS_USAGE } from "./status.ts";
-import { ConfigReadError, resolveVault } from "../../core/config.ts";
-import { StoreOpenError } from "../../core/store/store-open.ts";
+import { ConfigReadError } from "../../core/paths/index.ts";
+import { resolveVault } from "../../core/config.ts";
+import { StoreOpenError } from "../../core/store-engine/index.ts";
 import { isLockContention } from "../../core/store/local-lock.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
-import { sortedReplacer } from "../helpers.ts";
+import { sortedReplacer } from "../sorted-replacer.ts";
 import { cmdQueue, DREAM_QUEUE_USAGE } from "./queue.ts";
 import { openTopics } from "../../core/topics/index.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 const USAGE = [
   "usage: o2b dream owner [--vault <path>] [--config <file>] [--json]",

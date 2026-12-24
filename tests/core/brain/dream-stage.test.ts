@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Staged dream pipeline, stage half (t_ae8a8ec0): `stageDream` runs
  * the existing engine in dry-run mode and persists a discardable
@@ -57,7 +57,7 @@ function seedCluster(topic: string): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

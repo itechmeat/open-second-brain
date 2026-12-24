@@ -23,7 +23,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { planPrivacyMarkerRestamp } from "../../../src/core/brain/privacy-marker-restamp.ts";
+import { planPrivacyMarkerRestamp } from "../../../src/core/repairs/privacy-marker-restamp.ts";
 import * as vaultModule from "../../../src/core/vault.ts";
 import {
   VaultIdentityMismatchError,

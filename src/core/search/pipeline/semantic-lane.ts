@@ -6,14 +6,14 @@
 
 import { detectHybridDegrade } from "../enrich.ts";
 import { runSemanticPhase, semanticPoolSize } from "../semantic-phase.ts";
-import { contradictedAbiFields, formatEmbeddingAbiDrift } from "../store.ts";
+import { contradictedAbiFields, formatEmbeddingAbiDrift } from "../store/embedding-abi.ts";
 import { noteDegradation } from "../retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { RetrievalDegradationSink } from "../retrieval-trail.ts";
 import type { SemanticEmbedTiming, SemanticPolicy } from "../semantic-phase.ts";
 import type { PropertyPushdown } from "../property-pushdown.ts";
 import type { Store } from "../store.ts";
-import type { TransportReach } from "../../graph/transport-reach.ts";
+import type { TransportReach } from "../../paths/index.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
 
 export interface SemanticLaneInput {

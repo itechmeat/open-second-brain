@@ -29,7 +29,7 @@ import { join, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
-import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { storesStateDir, type StateDirs } from "./store-paths.ts";
 
 /**

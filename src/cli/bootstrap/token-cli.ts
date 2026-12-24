@@ -33,7 +33,7 @@ import {
   rotateAgentToken,
 } from "../../core/brain/secrets/token-store.ts";
 import { CliError, parseFlags } from "../argparse.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
 
 /** Every code this dispatcher can return, named once. */
 export const TOKEN_EXIT = Object.freeze({

@@ -5,14 +5,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
-import { shippedFormatDoc } from "../../../src/core/store/format-doc.ts";
+import { shippedFormatDoc } from "../../../src/core/store/format-doc-text.ts";
 import { LANE_RECORD_KINDS, STANDING_RULE_LANE } from "../../../src/core/store/lane-records.ts";
 import { MIGRATION_LEDGERS } from "../../../src/core/store-migration/destinations.ts";
-import {
-  LEGACY_DEVICE_FIELD,
-  MIGRATED_FIELD,
-  MIGRATION_RECORD_KINDS,
-} from "../../../src/core/store-migration/migration-records.ts";
+import { LEGACY_DEVICE_FIELD } from "../../../src/core/store/lane-records.ts";
+import { MIGRATED_FIELD } from "../../../src/core/store/constants.ts";
+import { MIGRATION_RECORD_KINDS } from "../../../src/core/store-migration/migration-records.ts";
 
 const doc = shippedFormatDoc();
 const bullet = (name: string): RegExp => new RegExp(`^- \`${name}\`:`, "m");

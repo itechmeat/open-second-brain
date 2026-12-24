@@ -42,7 +42,7 @@ import {
   resolveDocumentEventTimeWindow,
 } from "../../../src/core/search/pipeline/event-time.ts";
 import { EVENT_ANCHOR_SOURCE, type EventAnchor } from "../../../src/core/search/event-anchor.ts";
-import type { FrontmatterCache } from "../../../src/core/search/result-filters.ts";
+import type { FrontmatterCache } from "../../../src/core/brain/artifact-ref-view.ts";
 
 // Fixed instants: any real clock here would make the census nondeterministic.
 const DEC = Date.UTC(2025, 11, 1);

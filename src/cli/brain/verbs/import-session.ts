@@ -23,15 +23,16 @@
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { statSync } from "node:fs";
-import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/index.ts";
 import {
+  defaultConfigPath,
+  readDeviceId,
   resolveAgentName,
   resolveSessionCaptureRoles,
-  defaultConfigPath,
 } from "../../../core/config.ts";
 import { buildCaptureBoundary } from "../../../core/rules/capture-boundary.ts";
 import { type DedupIndexEntry } from "../../../core/brain/dedup-hash.ts";
-import { loadDedupIndex } from "../../../core/audit/dedup-telemetry.ts";
+import { loadDedupIndex } from "../../../core/audit/dedup-index-cache.ts";
 import {
   buildBacklogProposals,
   type BacklogCandidate,
@@ -61,13 +62,14 @@ import type {
 } from "../../../core/brain/sessions/index.ts";
 import { buildMiningStep } from "../../../core/rules/extract-signals.ts";
 import { recordMiningSurvey } from "../../../core/rules/session-mining-surveys.ts";
-import type { NeedsLlmStep } from "../../../core/brain/llm-step.ts";
+import type { NeedsLlmStep } from "../../../core/answers/llm-step.ts";
 import { minedTurnsHash } from "../../../core/rules/session-mining-ledger.ts";
 import {
   buildSessionTurnIndex,
   type SessionTurnIndex,
-} from "../../../core/brain/session-recall.ts";
-import { serializeImportCensus, type ImportCensus } from "../../../core/brain/import-census.ts";
+} from "../../../core/audit/continuity/session-turns.ts";
+import { serializeImportCensus } from "../../../core/brain/import-census.ts";
+import type { ImportCensus } from "../../../core/sources/ingest/reconcile.ts";
 import {
   createSafeguard,
   OPERATION,
@@ -75,20 +77,13 @@ import {
 } from "../../../core/brain/policy/index.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
-import {
-  CliError,
-  brainVerbContext,
-  fail,
-  info,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  parseOptionalIsoDate,
-  openRulePolicy,
-} from "../helpers.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse, openRulePolicy } from "../helpers.ts";
+import { fail, info, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { parseOptionalIsoDate } from "../../coerce.ts";
 
 export async function cmdBrainImportSession(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
@@ -169,6 +164,7 @@ export async function cmdBrainImportSession(argv: string[]): Promise<number> {
     configPath: config ?? defaultConfigPath(),
     env: process.env,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
     warn: permissionWarningSinkFor(vault, config),
     ...(format ? { format } : {}),
     ...(since ? { since } : {}),

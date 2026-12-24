@@ -72,13 +72,13 @@ import {
 import {
   assertLaneWrite,
   lanePageExists,
-  lanePagesInStore,
   listLaneFiles,
   readLaneFile,
   vaultOfBrainPath,
   withLaneLock,
   rewriteLaneText,
 } from "../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../store/lane-entry-store.ts";
 
 export const TRIGGER_TTL_DAYS = 14;
 export const TRIGGER_COOLDOWN_DAYS = 7;

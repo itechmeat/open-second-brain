@@ -37,8 +37,8 @@ import {
   scoreRewriteTranscripts,
   selectRewriteCandidate,
   type RewriteTaskScore,
-  type SkillRewriteMode,
 } from "../../../core/surface/skill-rewrite.ts";
+import type { SkillRewriteMode } from "../../../core/paths/index.ts";
 import {
   parseSkillRewriteSpec,
   skillRewriteSpecHash,
@@ -47,18 +47,16 @@ import {
   type SkillRewriteSpec,
 } from "../../../core/surface/skill-rewrite-spec.ts";
 import { sha256Hex } from "../../../core/integrity/index.ts";
-import {
-  parseSkillBenchmarkTasks,
-  SKILL_BENCHMARK_TASKS_FILE,
-} from "../../../core/surface/skill-rewrite-tasks.ts";
+import { parseSkillBenchmarkTasks } from "../../../core/surface/skill-rewrite-tasks.ts";
+import { SKILL_BENCHMARK_TASKS_FILE } from "../../../core/paths/index.ts";
 import {
   skillBenchmarkRoundsDir,
   skillBenchmarkSpecPath,
   skillBenchmarkTasksPath,
 } from "../../../core/brain/paths.ts";
 import { deriveSkillUsage } from "../../../core/surface/skill-usage.ts";
-import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
-import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
+import { ResponseShapeError } from "../../../core/answers/response-shape.ts";
+import { ResponseCheckError } from "../../../core/answers/response-checks.ts";
 import {
   parsePayloadJson,
   PayloadJsonError,
@@ -66,7 +64,9 @@ import {
   type PayloadStrip,
 } from "../../../core/brain/payload-json.ts";
 import { canonicalNotePath } from "../../../core/path-safety.ts";
-import { CliError, brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { failWith, writeJson } from "../../output.ts";
 
 /**
  * The consent verdict this verb answers with when a `scored_rewrite`

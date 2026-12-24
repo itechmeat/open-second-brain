@@ -41,11 +41,8 @@ import { emitObservedUse } from "../../../src/core/audit/observed-use.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
-import {
-  BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-} from "../../../src/core/brain/types.ts";
+import { BRAIN_APPLY_RESULT, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 

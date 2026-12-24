@@ -1,11 +1,7 @@
 import type { FrontmatterMap } from "../../text/index.ts";
 import type { BrainLogEntry } from "../../brain/log.ts";
-import {
-  BRAIN_LOG_EVENT_KIND,
-  type BrainPreference,
-  type BrainRetired,
-  type BrainSignal,
-} from "../../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import type { BrainPreference, BrainRetired, BrainSignal } from "../../brain/types.ts";
 import { normaliseWikilinkTarget } from "../../brain/wikilink.ts";
 import { deepFreeze } from "./freeze.ts";
 import type { AgentSourceContribution, AgentSourceProvider } from "./types.ts";

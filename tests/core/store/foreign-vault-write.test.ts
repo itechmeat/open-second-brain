@@ -15,7 +15,7 @@ import { recordDecision } from "../../../src/core/commitments/decisions/record.t
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { configuredStoreId, deviceStateDir } from "../../../src/core/state/layout.ts";
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { snapshot } from "../../contract/store-door/fixtures.ts";

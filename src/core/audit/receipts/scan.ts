@@ -39,8 +39,8 @@ import { join, relative } from "node:path";
 
 import { continuityLogDir, isCanonicalUtcTimestamp } from "../continuity/store.ts";
 import { CLIP_PROTECTED_PAYLOAD_KEYS, isContinuityRecordKind } from "../continuity/types.ts";
+import { JSONL_LEDGER_EXT } from "../../brain/path-constants.ts";
 import {
-  JSONL_LEDGER_EXT,
   listShardedFiles,
   parseShardedName,
   resolveAppendShardId,

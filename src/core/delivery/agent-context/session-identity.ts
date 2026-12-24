@@ -4,16 +4,6 @@
  * and the own-record rule stays here.
  */
 
-export {
-  CLAUDE_CODE_SESSION_ENV,
-  SESSION_ENV,
-  SESSION_FIELD,
-  recordSessionOf,
-  sessionKey,
-  sessionStamp,
-  writerSessionKey,
-} from "../../text/index.ts";
-
 /**
  * Whether a record is this session's own: same device and agent name,
  * and either the record names no session or it names this one.

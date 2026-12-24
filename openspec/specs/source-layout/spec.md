@@ -49,11 +49,6 @@ The combined relocation SHALL NOT move a feeder of a module that is already decl
 - **WHEN** a file planned for the declared sessions module lies outside its root and a test imports it
 - **THEN** the relocation leaves it where it is, and the tool refuses a plan that would move it
 
-#### Scenario: The time parser
-
-- **WHEN** the feeder `src/core/brain/health/` is moved under the doctor root
-- **THEN** its delegate `iso-time.ts`, which forwards to the text kernel, lies under `src/core/brain/doctor/health/` with the rest of the feeder, and under the fallback it is held at its present path
-
 #### Scenario: An owner changed without a move
 
 - **WHEN** the catalogue of the head plans a file that did not move for another row than the catalogue of the base
@@ -213,3 +208,50 @@ The move list of the combined relocation SHALL be kept in the archived change, i
 
 - **WHEN** a later plan names as a source a destination of the archived move list
 - **THEN** its design states the change of the destination rule as a change of its own, since a plan names the final place of a file
+
+### Requirement: A flat-root file moves when its place is final
+
+A file SHALL leave a flat root only for a place under the root of its own row, or into the entry unit that alone ships its use, and SHALL move once. The first such move SHALL take the 40 files of its move list. A file that code outside a declared module imports SHALL stay until the door of that module can serve those imports.
+
+#### Scenario: A file whose place is final
+
+- **WHEN** a contributor looks up `src/core/brain/response-shape.ts` after the move
+- **THEN** it lies at `src/core/answers/response-shape.ts`, and no file is left at the old path
+
+#### Scenario: A file that has to wait
+
+- **WHEN** a contributor asks why `src/core/config.ts` still lies in the flat root
+- **THEN** the catalogue gives its owner, and the move list does not name it
+
+#### Scenario: A file enters its door later
+
+- **WHEN** a door can take a file that stayed
+- **THEN** the file moves into that module, and this is its first move
+
+### Requirement: The first flat-root move changes paths only
+
+The 40 files SHALL move in one direct relocation whose plan the derivation prints, with no shim, no changed declaration of code and no deleted file. Every load point SHALL load the same set of files under the mapping. Every moved file SHALL keep the catalogue row it had on the base, no row SHALL be added, and no module SHALL join a cycle.
+
+#### Scenario: The comparison of loads
+
+- **WHEN** the loads of base and head are compared with the plan and the exact option
+- **THEN** no point, file or set differs, and the command exits 0
+
+#### Scenario: The page template
+
+- **WHEN** the explorer page is written from an installed package after the move
+- **THEN** it has the same bytes, and the lookup in `explorer.ts` is the only edit by hand in a moved file
+
+### Requirement: A move of shipped files names the processes to restart
+
+The changelog of a pull request that removes or moves shipped source files SHALL list the old and new paths, and SHALL say that a checkout restarts its sessions, the shared server process and the pulse watch service after the pull, with the command for each.
+
+#### Scenario: A read in an old process
+
+- **WHEN** a process started before the pull loads a moved file at its first use
+- **THEN** the read fails or mixes old and new files until the restart, and the changelog says so
+
+#### Scenario: The shared server
+
+- **WHEN** the version did not change and a new session joins a shared server from before the pull
+- **THEN** the restart of the session alone does not help, and the changelog gives `o2b mcp shared drain`

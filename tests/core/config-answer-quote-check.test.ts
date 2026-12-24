@@ -15,9 +15,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { ANSWER_QUOTE_CHECK_MODES, isAnswerQuoteCheckMode } from "../../src/core/paths/index.ts";
 import {
-  ANSWER_QUOTE_CHECK_MODES,
-  isAnswerQuoteCheckMode,
   resolveAnswerQuoteCheckActive,
   resolveAnswerQuoteCheckRecall,
   resolveAnswerQuoteCheckSubagent,

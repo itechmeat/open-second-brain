@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { openPulse, type PulseWriteAnswer } from "../../../src/core/pulse/index.ts";

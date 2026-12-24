@@ -34,15 +34,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseFrontmatterText } from "../../src/core/vault.ts";
 import { activeDigestPathForRead } from "../../src/core/rules/active.ts";
 import { lessonsDigestPathForRead } from "../../src/core/rules/lessons.ts";
-import {
-  budgetActiveBodyContent,
-  type BudgetedBody,
-  wholeBodyCut,
-} from "../../src/core/rules/active-budget.ts";
-import {
-  neutralizeUntrustedText,
-  untrustedBindingFramingHeader,
-} from "../../src/core/brain/policy/untrusted-source.ts";
+import { budgetActiveBodyContent, wholeBodyCut } from "../../src/core/rules/active-budget.ts";
+import type { BudgetedBody } from "../../src/core/rules/index.ts";
+import { neutralizeUntrustedText } from "../../src/core/text/index.ts";
+import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import {
   INJECT_BUDGET_CHARS_DEFAULT,
   loadBrainConfig,
@@ -58,7 +53,8 @@ import {
 } from "../../src/core/rules/scoped-rules.ts";
 import { projectKeyOf } from "../../src/core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../../src/core/brain/scope-identity.ts";
-import { ConfigReadError, resolveDeviceId } from "../../src/core/config.ts";
+import { ConfigReadError } from "../../src/core/paths/index.ts";
+import { resolveDeviceId } from "../../src/core/config.ts";
 import {
   collectRuntimeNotices,
   renderRuntimeNotices,

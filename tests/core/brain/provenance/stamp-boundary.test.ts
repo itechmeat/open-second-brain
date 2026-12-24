@@ -18,9 +18,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CONTENT_CLASS_FIELD, CONTENT_CLASS } from "../../../../src/core/origin-channel.ts";
 import {
-  CONTENT_CLASS_FIELD,
-  CONTENT_CLASS,
   readContentClass,
   stampPromptDerivedLine,
 } from "../../../../src/core/sources/provenance/content-class.ts";

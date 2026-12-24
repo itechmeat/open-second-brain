@@ -36,19 +36,19 @@ import { gzipSync } from "node:zlib";
 import lockfile from "proper-lockfile";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
+import { manifestSidecarPath } from "../../../src/core/snapshots/snapshot-transient.ts";
 import { BRAIN_ARTIFACTS_DIR } from "../../../src/core/brain/path-constants.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { snapshotPath, snapshotStorePath } from "../../../src/core/state/machine-state-paths.ts";
 import {
   BrainSnapshotError,
   createSnapshot,
-  isStoreFamilyEntry,
   restoreSnapshot,
   SNAPSHOT_TOOL_TIMEOUT_ENV,
   StoreLockToken,
   storePlacement,
 } from "../../../src/core/snapshots/snapshot.ts";
+import { isStoreFamilyEntry } from "../../../src/core/sqlite-file-set.ts";
 import { restoreSnapshotWithRecoveryPoint } from "../../helpers/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { DERIVED_STORE_DIR } from "../../src/core/brain/path-constants.ts";
 import {
   firstRunScanCutoffDate,

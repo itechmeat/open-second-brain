@@ -17,7 +17,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { requireNextStep } from "../../src/core/brain/next-step.ts";
+import { requireNextStep } from "../../src/core/answers/next-step.ts";
 import {
   declaredInputWindowTokens,
   RECOMMENDED_EMBEDDING_MODEL,

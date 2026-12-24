@@ -60,7 +60,7 @@
 import { relative } from "node:path";
 
 import { retiredPageKeys } from "../../paths/index.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
 import {
@@ -74,7 +74,7 @@ import {
   DISTILL_CLAIMS_SHAPE,
   DISTILL_CLAIMS_SURFACE,
   assertResponseShape,
-} from "../../brain/response-shape.ts";
+} from "../../answers/response-shape.ts";
 import {
   INTAKE_TRUST,
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
@@ -82,7 +82,7 @@ import {
   sourceContentHashFrontmatter,
   untrustedSourceFrontmatter,
   type IntakeTrust,
-} from "../../rules/trust/untrusted-provenance.ts";
+} from "../../text/index.ts";
 import {
   renderProvenanceSection,
   sourceIdentityHash,

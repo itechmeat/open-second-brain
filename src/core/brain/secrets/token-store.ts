@@ -69,7 +69,7 @@ function writePath(vault: string, configPath: string, protectToOwner: OwnerProte
  * the device-config copy once switched (the per-vault map until a writer
  * first writes the copy), the per-vault map before; with no vault, the
  * device-config copy when it exists. The one rule the writers here and
- * the MCP transport (`mcp/token-source.ts`) share, so they always name
+ * the MCP transport (`core/serving/token-source.ts`) share, so they always name
  * the same file for one machine config.
  */
 export function tokenMapReadPath(

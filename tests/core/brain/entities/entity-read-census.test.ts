@@ -151,7 +151,7 @@ const UNSCOPED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "alias is that entity is a member, whatever its status (an archived or " +
     "quarantined record of a private entity carries the same name); a status " +
     "filter here would leave out a member whose reach is then never judged.",
-  "src/core/brain/deep-synthesis.ts":
+  "src/core/brain/temporal/deep-synthesis.ts":
     "hands the whole index to `checkEntityContamination`, which applies the " +
     "shared predicate at its own boundary. A second filter here would be a " +
     "duplicate of that decision, not an independent one.",

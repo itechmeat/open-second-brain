@@ -24,8 +24,10 @@ import {
   type DerivedPersonAmbiguity,
   type EntityAliasReads,
 } from "../entity-alias.ts";
-import { readCachedFrontmatter, type FrontmatterCache } from "../result-filters.ts";
-import type { HydratedChunk, Store } from "../store.ts";
+import { readCachedFrontmatter } from "../result-filters.ts";
+import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
+import type { HydratedChunk } from "../store/chunks.ts";
+import type { Store } from "../store.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;

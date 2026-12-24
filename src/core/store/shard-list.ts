@@ -7,9 +7,9 @@
  * shard and is left out, so a reader never folds a half-merged copy.
  */
 
-import { isValidDeviceId, isWindowsReservedDeviceId } from "../config.ts";
+import { isValidDeviceId, isWindowsReservedDeviceId } from "../paths/index.ts";
 import { listShardFiles, type ShardEntry, type StreamRef } from "../store-engine/index.ts";
-import { STORE_SHARD_EXT } from "./constants.ts";
+import { STORE_SHARD_EXT } from "../store-engine/index.ts";
 import { nativeStorePath } from "./store-paths.ts";
 
 /** Shard file names: a month, an optional compaction suffix, the extension. */
@@ -35,9 +35,6 @@ export function isReadableDeviceDir(
 ): boolean {
   return isValidDeviceId(name) && !(platform === "win32" && isWindowsReservedDeviceId(name));
 }
-
-/** One shard of a stream: the store engine's shape. */
-export type { ShardEntry } from "../store-engine/index.ts";
 
 /**
  * Every shard of `ref` in the partition at `partitionRoot`, sorted by

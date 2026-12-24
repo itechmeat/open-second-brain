@@ -47,19 +47,13 @@ import { digestVerifies, sealWithDigest, sha256Hex } from "../../integrity/index
 import { loadBrainConfig } from "../../brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../../brain/policy/defaults.ts";
 import { appendLogEvent } from "../../brain/log.ts";
-import {
-  BRAIN_PREFERENCES_REL,
-  preferencePath,
-  retiredPath,
-  vaultRelative,
-} from "../../brain/paths.ts";
-import { TagSyntaxError } from "../../brain/tag-syntax.ts";
-import { isoSecond } from "../../brain/time.ts";
-import {
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_SNAPSHOT_REASON,
-  type BrainSnapshotReason,
-} from "../../brain/types.ts";
+import { BRAIN_PREFERENCES_REL } from "../../brain/path-constants.ts";
+import { preferencePath, retiredPath } from "../../brain/paths.ts";
+import { vaultRelative } from "../../path-safety.ts";
+import { TagSyntaxError } from "../../text/index.ts";
+import { isoSecond } from "../../paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import { BRAIN_SNAPSHOT_REASON, type BrainSnapshotReason } from "../../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import {
   HOST_MEMORY_WRITE_KIND,

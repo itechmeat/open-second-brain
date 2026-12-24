@@ -25,7 +25,7 @@ import { TOPIC_MERGE_KIND } from "../../../src/core/topics/constants.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { topicPairsForSame } from "../../../src/core/topics/plan.ts";
 import { describeTopicPlanning } from "../../../src/core/topics/dream-topic-step.ts";
-import type { TopicPlanningReport } from "../../../src/core/topics/planning.ts";
+import type { TopicPlanningReport } from "../../../src/core/dream/index.ts";
 import { FakeDecisionProvider, startFakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";

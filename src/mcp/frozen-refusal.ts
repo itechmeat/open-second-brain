@@ -32,9 +32,9 @@
  */
 
 import { appendLogEvent } from "../core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../core/brain/types.ts";
-import { isoSecond } from "../core/brain/time.ts";
-import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../core/paths/index.ts";
+import { isoSecond } from "../core/paths/index.ts";
+import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import { MigrationInProgressError } from "../core/migration-gate.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Dream run-id collision resolution (#161, spine A).
  *
@@ -31,7 +31,7 @@ import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import { compactRunStamp } from "../../../src/core/brain/time.ts";
+import { compactRunStamp } from "../../../src/core/paths/index.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
@@ -64,7 +64,7 @@ beforeEach(() => {
         slug,
         scope: "coding",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 });

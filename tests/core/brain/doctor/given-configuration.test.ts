@@ -9,7 +9,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { openDoctor } from "../../../../src/core/brain/doctor/index.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { withConfigFile } from "../../../../src/core/paths/index.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
@@ -56,7 +56,7 @@ test("the semantic report reads the rules of the given brain", () => {
         date: "2026-05-14",
         slug: "given-d",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     ),
   );
   const frequency = (brain: Brain) =>

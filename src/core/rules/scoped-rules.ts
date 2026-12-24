@@ -17,15 +17,18 @@ import { join, posix } from "node:path";
 
 import { listLaneFiles } from "../store/lane-pages.ts";
 
-import { BRAIN_ROOT_REL, BRAIN_SCOPED_RULES_DIR } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { BRAIN_SCOPED_RULES_DIR } from "../brain/path-constants.ts";
 import { scopedRuleKey } from "./scoped-rule-key.ts";
-import { SCOPED_RULE_AXES, SCOPED_RULE_AXIS, type ScopedRuleAxis } from "./scoped-rule-axis.ts";
 import { brainScopedRulePath, brainScopedRulesDir } from "../brain/paths.ts";
 import { readOperatorRuleFile } from "./standing-rules.ts";
 import {
+  SCOPED_RULE_AXES,
+  SCOPED_RULE_AXIS,
   SCOPED_RULES_MAX_CHARS_DEFAULT,
   SCOPED_RULES_MAX_CHARS_MAX,
   SCOPED_RULES_MAX_CHARS_MIN,
+  type ScopedRuleAxis,
 } from "../paths/index.ts";
 
 export { SCOPED_RULES_MAX_CHARS_DEFAULT, SCOPED_RULES_MAX_CHARS_MAX, SCOPED_RULES_MAX_CHARS_MIN };
@@ -37,15 +40,15 @@ import {
 
 // ---------- Axes ----------
 
-// The axis vocabulary lives in a leaf module so that `paths.ts` can type
-// `brainScopedRulePath` without importing this reader (which imports
-// `paths.ts` and `standing-rules.ts`); it is re-exported here unchanged.
+// The axis vocabulary lives in the kernel paths module so that
+// `brain/paths.ts` can type `brainScopedRulePath` without importing this
+// reader; the group of this module that opens the reader offers it.
 export {
   isScopedRuleAxis,
   SCOPED_RULE_AXES,
   SCOPED_RULE_AXIS,
   type ScopedRuleAxis,
-} from "./scoped-rule-axis.ts";
+} from "../paths/index.ts";
 
 /** Code-authored subheading label per axis. */
 export const SCOPED_RULE_AXIS_LABEL: Readonly<Record<ScopedRuleAxis, string>> = Object.freeze({
@@ -67,7 +70,7 @@ import type { HarnessId } from "../paths/index.ts";
 
 // ---------- Keys ----------
 
-export { SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey } from "./scoped-rule-key.ts";
+export { SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey } from "../text/index.ts";
 
 // ---------- Cap ----------
 

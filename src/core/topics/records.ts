@@ -16,7 +16,7 @@
  */
 
 import { scopedRuleKey } from "../text/index.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { authorityRank, isAuthority, recordAuthority } from "../store/fold.ts";
 import { isUlid } from "../store-engine/index.ts";
 import {

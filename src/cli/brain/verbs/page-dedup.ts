@@ -17,7 +17,8 @@ import type {
   PageMergePolicy,
   UpkeepPageDuplicatesGroup,
 } from "../../../core/upkeep/index.ts";
-import { brainVerbContext, fail, okJson, pageMergeOperations, parse } from "../helpers.ts";
+import { brainVerbContext, pageMergeOperations, parse } from "../helpers.ts";
+import { fail, okJson } from "../../output.ts";
 
 /**
  * One merge attempt that refused to land: the cluster's dedup key, the

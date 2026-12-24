@@ -10,8 +10,9 @@
  */
 
 import { appendMetric } from "../../../core/audit/metrics.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
-import { brainVerbContext, fail, ok, okJson, parse, semanticHealthOperations } from "../helpers.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
+import { brainVerbContext, parse, semanticHealthOperations } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE = "usage: o2b brain vitals [--orphan-threshold N] [--vault <path>] [--json]";
 

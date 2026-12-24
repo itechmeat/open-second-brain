@@ -13,8 +13,8 @@ import {
   isVisible,
   normalizeVisibilityScope,
   pageVisibility,
-} from "../../../src/core/graph/visibility.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+} from "../../../src/core/paths/index.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";

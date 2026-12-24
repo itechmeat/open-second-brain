@@ -20,12 +20,12 @@ import type {
   ResolveDecisionSecret,
 } from "../decision-model/index.ts";
 import type { PlatformDirsEnv, OwnerProtection } from "../paths/index.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
+import type { TransportReach } from "../paths/index.ts";
 import type { DegradationNotice } from "../integrity/index.ts";
 import type { StampMismatch } from "../integrity/index.ts";
 import type { ReconciliationOutcome, ReconciliationReport } from "../store-engine/index.ts";
 import type { PolicyScopeGroup, VaultPathRule, VaultScopeRules } from "../brain/policy/index.ts";
-import type { NeedsLlmStep } from "../brain/llm-step.ts";
+import type { NeedsLlmStep } from "../answers/llm-step.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import type { EmbeddingPriceOverride, EmbeddingPriceSource } from "./embeddings/pricing.ts";
 import type { IndexedStore } from "../store/index-location.ts";
@@ -230,7 +230,7 @@ export type ChunkWindowUndeclared = Extract<ChunkWindowCensus, { verdict: "windo
 
 /**
  * Registered diagnostic codes for the two census verdicts, resolved
- * through `core/brain/next-step.ts`. Declared beside the verdict they
+ * through `core/answers/next-step.ts`. Declared beside the verdict they
  * belong to so the core surface that formats the warning and the CLI
  * surface that serializes the record cannot drift on which code names
  * which state.
@@ -803,7 +803,7 @@ export interface ExpandHitInput {
   readonly agentScope?: string;
   /**
    * How far this caller reached, minted by the transport
-   * (`src/core/graph/transport-reach.ts`). Absent resolves to the
+   * (`src/core/paths/transport-reach.ts`). Absent resolves to the
    * narrowest, on the same terms {@link SearchOptions.transportReach}
    * does.
    *
@@ -1165,7 +1165,7 @@ export interface SearchOptions {
    * Pages with no `visibility:` frontmatter are always returned;
    * a page that declares visibility values is returned only when this
    * scope includes one of them. Absent/empty = default scope (reaches
-   * untagged pages only). See src/core/graph/visibility.ts.
+   * untagged pages only). See src/core/paths/visibility.ts.
    *
    * This argument NARROWS and cannot lift: a scope naming
    * {@link REMOTE_DENY_VISIBILITY_TOKEN} does not make a page reserved
@@ -1176,7 +1176,7 @@ export interface SearchOptions {
   /**
    * How far the caller of this search had to reach to get here, minted by
    * the transport that accepted the request
-   * (`src/core/graph/transport-reach.ts`).
+   * (`src/core/paths/transport-reach.ts`).
    *
    * Absent resolves to {@link TRANSPORT_REACH.remote}, the narrowest: a
    * search whose caller nobody established anything about is not a search
@@ -1201,7 +1201,7 @@ export interface SearchOptions {
    * declares an `owner:` frontmatter token is returned only if its owner
    * equals this scope; ownerless (shared) pages are always returned.
    * Absent/empty = no ownership filtering at all, so results are
-   * byte-identical to today. See src/core/graph/agent-scope.ts.
+   * byte-identical to today. See src/core/paths/agent-scope.ts.
    */
   readonly agentScope?: string;
   /**

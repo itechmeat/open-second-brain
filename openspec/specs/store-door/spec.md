@@ -381,9 +381,37 @@ The contract page SHALL group the names of the door by operation and state the l
 #### Scenario: A reader asks what is left
 
 - **WHEN** the contract page and the declaration are compared
-- **THEN** both name the same two exceptions, `core/store/constants.ts` and `core/store/format-doc-text.ts`
+- **THEN** both name the same single exception, `core/store/format-doc-text.ts`
 
 #### Scenario: An exception is added
 
 - **WHEN** a file of the engine imports another source file outside its allowed modules
 - **THEN** the gate fails, because the declaration does not list it
+
+### Requirement: The format names have one home
+
+The names of the store format that the engine reads SHALL be declared in the engine. `src/core/store/constants.ts` SHALL keep only names the engine does not read, and SHALL import nothing from the engine.
+
+#### Scenario: A setting key without the engine
+
+- **WHEN** a load point takes only setting keys from `core/store/constants.ts` after the names have left it
+- **THEN** its load set holds no file of the engine
+
+#### Scenario: A released store
+
+- **WHEN** a store of each released version is opened
+- **THEN** it is read and upgraded as before
+
+### Requirement: The door offers the format names and the record checks
+
+The door of the engine SHALL export the 26 names of the store format that the engine reads and the checks of a record, each as the binding its file declares. The older record file SHALL take the checks from the door, and SHALL hold no copy of a body, depth, blob, label or kind check of its own.
+
+#### Scenario: The older checks and the engine's
+
+- **WHEN** the recorded vectors run: body text, checksum, depth at and past the limit, blob references and labels
+- **THEN** the engine gives the result that the older copy gave for each vector
+
+#### Scenario: A record with a minted id
+
+- **WHEN** a writer builds a record without an id and one of its fields is refused
+- **THEN** no id is minted, and an id the caller gives is used as it is

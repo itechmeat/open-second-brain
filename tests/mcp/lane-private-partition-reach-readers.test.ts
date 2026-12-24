@@ -22,8 +22,9 @@ import { join } from "node:path";
 
 import { proceduralEntryId } from "../../src/core/surface/procedural-memory.ts";
 import { setIntention } from "../../src/core/commitments/intentions.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { foldIncomplete } from "../../src/core/store/lane-entry-store.ts";
 import { makeLaneEnv, type LaneEnv, type LaneMode } from "../core/lanes/fixtures/lane-env.ts";

@@ -11,7 +11,7 @@
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,6 +85,7 @@ test("importSession completes and never reads provider credentials", async () =>
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBeGreaterThan(0);

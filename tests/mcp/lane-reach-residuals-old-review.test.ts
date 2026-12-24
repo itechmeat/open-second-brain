@@ -21,8 +21,8 @@ import { basename, join } from "node:path";
 import { recordDecision } from "../../src/core/commitments/decisions/record.ts";
 import { addObligation } from "../../src/core/commitments/obligations.ts";
 import { decisionPath, obligationPath } from "../../src/core/brain/paths.ts";
-import { titleSlug } from "../../src/core/vault.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
+import { titleSlug } from "../../src/core/text/index.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   AGENT,

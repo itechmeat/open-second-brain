@@ -78,7 +78,7 @@ import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/delivery/digest-brief.ts";
 import { boardStoreSource } from "../src/core/maintenance/board-store.ts";
-import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../src/core/paths/index.ts";
 import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { loadInjectContextFailOpen } from "../src/core/delivery/inject-failopen.ts";
@@ -136,7 +136,7 @@ import { estimateTokens } from "../src/core/brain/text/tokenizer.ts";
 import type { InjectContextSource } from "../src/core/delivery/inject-failopen.ts";
 import { quoteCheckReads, resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { MissingOperationError } from "../src/core/paths/index.ts";
-import { withWholeLogReadPass } from "../src/core/brain/log-days.ts";
+import { withWholeLogReadPass } from "../src/core/audit/log-days.ts";
 import { trustVerifiedPrefixes } from "../src/core/store/verified-prefixes.ts";
 import { dreamDayLook } from "../src/core/dream/trigger/check.ts";
 import type { DreamDayCheckResult, DreamDayLook } from "../src/core/dream/index.ts";
@@ -161,8 +161,8 @@ import { readRuleSummary, ruleSessionLines } from "../src/core/rules/rule-subjec
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
 import { machinePlace, resolveAgentName } from "../src/core/config.ts";
-import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../src/core/runtime/index.ts";
+import { processDirsEnv } from "../src/core/runtime/index.ts";
 
 /** The session notices of the rule subjects; none on any failure. */
 function ruleSubjectNotices(

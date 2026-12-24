@@ -12,9 +12,11 @@ import {
   setIntention,
   showIntention,
 } from "../../../core/commitments/intentions.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 export async function cmdBrainIntention(argv: string[]): Promise<number> {
   const action = argv[0];

@@ -68,7 +68,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
     "src/cli/store-migration-host.ts": ["owner/owner.ts"],
   },
   "read at load": {
-    "src/core/brain/index.ts": ["dream-gates.ts", "dream-step.ts"],
     "src/core/delivery/digest-brief.ts": ["dream-workrun.ts"],
     "src/core/delivery/inject-governor.ts": ["decay.ts"],
     "src/core/delivery/pin.ts": ["pin.ts"],

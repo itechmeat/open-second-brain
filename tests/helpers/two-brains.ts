@@ -7,14 +7,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import { dreamTriggerRecordPath } from "../../src/core/dream/trigger/record.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { openRules } from "../../src/core/rules/index.ts";
-import {
-  STORE_ROOT_CONFIG_KEY,
-  STORE_ROOT_ENV,
-  type StorePartition,
-} from "../../src/core/store/constants.ts";
+import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import type { StorePartition } from "../../src/core/store-engine/index.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -75,7 +73,7 @@ function makeBrain(
         slug: `${name}-${slug}`,
         ...(isPrivate ? { raw: "<private>told in confidence</private>" } : {}),
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
   return brain;

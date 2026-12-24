@@ -14,7 +14,7 @@
  * and scoring. No I/O.
  */
 
-import type { BrainSearchResult } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
 
 /** Representative chunk of an expansion document (one per documentId). */
 export interface TraversalDoc {

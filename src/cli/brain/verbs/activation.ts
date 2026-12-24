@@ -8,7 +8,8 @@
  * errors.
  */
 
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain activation <status|sweep> " +

@@ -1,8 +1,10 @@
+{"rule":"D1","file":"src/core/repairs/authored-at-backfill.ts","target":"src/core/rules/signal-state.ts"}
 {"rule":"D1","file":"src/core/repairs/batches.ts","target":"src/core/rules/rule-classify.ts"}
 {"rule":"D1","file":"src/core/repairs/batches.ts","target":"src/core/rules/rule-subject-place.ts"}
-{"rule":"D1","file":"src/core/repairs/batches.ts","target":"src/core/rules/rule-subject-store.ts"}
 {"rule":"D1","file":"src/core/repairs/batches.ts","target":"src/core/rules/rule-subject.ts"}
 {"rule":"D1","file":"src/core/repairs/kill-switch.ts","target":"src/core/runtime/connection-context.ts"}
+{"rule":"D1","file":"src/core/repairs/planted-rows.ts","target":"src/core/claims/entities/types.ts"}
+{"rule":"D1","file":"src/core/repairs/planted-rows.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"src/core/repairs/records.ts","target":"src/core/rules/gates/repair-key.ts"}
 {"rule":"D1","file":"src/core/repairs/rules/rule-states-follow-rules.ts","target":"src/core/rules/rule-state-place.ts"}
 {"rule":"D1","file":"src/core/repairs/rules/rule-subjects-follow-rules.ts","target":"src/core/rules/rule-subject-place.ts"}
@@ -14,6 +16,9 @@
 {"rule":"D1","file":"src/core/repairs/rules/topics-by-project.ts","target":"src/core/topics/fold.ts"}
 {"rule":"D1","file":"src/core/repairs/rules/topics-by-project.ts","target":"src/core/topics/records.ts"}
 {"rule":"D1","file":"src/core/repairs/runner.ts","target":"src/core/topics/constants.ts"}
+{"rule":"D1","file":"src/core/repairs/semantics-backfill.ts","target":"src/core/rules/memory-pages.ts"}
+{"rule":"D1","file":"src/core/repairs/semantics-backfill.ts","target":"src/core/rules/preference.ts"}
+{"rule":"D1","file":"src/core/repairs/set-primary.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/repairs/start.ts","target":"src/core/rules/rule-subject-summary.ts"}
 {"rule":"D1","file":"src/core/repairs/start.ts","target":"src/core/store-migration/detached-launcher.ts"}
 {"rule":"D1","file":"src/core/repairs/undo.ts","target":"src/core/topics/constants.ts"}

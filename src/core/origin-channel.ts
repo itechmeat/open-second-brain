@@ -70,7 +70,7 @@
  * None may be folded into this one, and none may absorb it.
  */
 
-import type { FrontmatterMap } from "./types.ts";
+import type { FrontmatterMap } from "./text/index.ts";
 
 /**
  * The closed vocabulary. Three members because three process shapes can

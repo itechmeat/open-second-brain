@@ -47,7 +47,7 @@ import type { DreamPlace } from "./place.ts";
 import { vaultRelative } from "../brain/paths.ts";
 import { requireDreamScanOperations, type DreamScanOperations } from "./dream-scan.ts";
 import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
-import type { ProgressSink } from "../brain/progress.ts";
+import type { ProgressSink } from "../answers/progress.ts";
 import type { Safeguard } from "../brain/policy/index.ts";
 
 /**

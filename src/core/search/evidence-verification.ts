@@ -16,7 +16,8 @@ import {
 import type { EvidenceVerification } from "./evidence-pack.ts";
 import { runFtsQueryDetailed } from "./fts.ts";
 import { Store } from "./store.ts";
-import type { BrainSearchResult, EvidenceUnionRecord } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
+import type { EvidenceUnionRecord } from "./types.ts";
 
 /**
  * The caller's admission rule over index references: which of the named

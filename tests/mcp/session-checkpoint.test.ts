@@ -9,7 +9,7 @@ import * as boardWrite from "../../src/core/board/write.ts";
 import { fulfillPledge, listPledges } from "../../src/core/commitments/pledges.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
 import { getSessionSummary } from "../../src/core/brain/session-summary.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * A new preference a window planned converges across a resume (design
  * D4.2): the write of its records and the write of its idempotency
@@ -53,7 +53,7 @@ function promotingBrain(): DreamReplayFixture {
         slug,
         scope: "coding",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
   return f;

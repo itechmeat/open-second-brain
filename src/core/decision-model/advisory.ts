@@ -15,14 +15,11 @@
 import { readFileSync } from "node:fs";
 
 import { discoverConfigAt } from "../paths/index.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { privateRegionTexts } from "../redactor.ts";
 import { parseFrontmatter } from "../vault.ts";
-import {
-  decisionModelModeFor,
-  resolveDecisionModelConfig,
-  type ResolvedDecisionModelConfig,
-} from "./config.ts";
+import { decisionModelModeFor, resolveDecisionModelConfig } from "./config.ts";
+import type { ResolvedDecisionModelConfig } from "./config-types.ts";
 import type { DecisionModelUse, DecisionProvider } from "./contract.ts";
 import type { OwnerProtection } from "../brain/secrets/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
@@ -134,7 +131,7 @@ export function pageEgressFacts(absPath: string | null): PageEgressFacts {
     const [meta] = parseFrontmatter(absPath);
     const text = readFileSync(absPath, "utf8");
     // The tokens fold in an informal privacy marker's reservation
-    // (graph/privacy-markers.ts), so a marker-only page cannot leave.
+    // (paths/privacy-markers.ts), so a marker-only page cannot leave.
     return {
       visibility: remoteDenyVisibilityTokens(meta),
       privateRegions: privateRegionTexts(text),

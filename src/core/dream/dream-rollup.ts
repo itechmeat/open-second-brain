@@ -5,7 +5,7 @@
  */
 
 import { buildLinkCandidateManifest, type LinkCandidateManifest } from "../vault.ts";
-import { gatedOwnerScopeView } from "../brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../sources/owner-scope-view.ts";
 import { readRollupLedger } from "./replay/window-ledgers.ts";
 import type { RollupLedger } from "./replay/window-ledgers.ts";
 import {

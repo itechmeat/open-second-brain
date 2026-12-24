@@ -32,7 +32,7 @@ import {
   type UnitCommandResult,
   type UnitCommandRunner,
 } from "../../src/cli/install/pulse-watch-unit.ts";
-import type { PlatformDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../src/core/paths/index.ts";
 import {
   pulseWatchUnitEnvironment,
   pulseWatchUnitPlace,
@@ -45,7 +45,8 @@ import {
 } from "../../src/core/pages/pulse/watch-state.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { vaultStoreRoot } from "../../src/core/store/store-paths.ts";
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";

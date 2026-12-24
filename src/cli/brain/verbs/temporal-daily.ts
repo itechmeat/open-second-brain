@@ -2,8 +2,12 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { buildDailyBrief } from "../../../core/brain/temporal/daily-brief.ts";
 import { loadTemporalConfigSafe } from "../../../core/brain/policy/config-exports.ts";
-import { CliError, brainVerbContext, localTimeFields, parse } from "../helpers.ts";
-import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, localTimeFields, parse } from "../helpers.ts";
+import {
+  captureReportDelta,
+  renderReportDelta,
+} from "../../../core/brain/temporal/report-snapshot.ts";
 
 const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 

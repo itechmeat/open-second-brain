@@ -12,10 +12,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import {
-  NoteTemplateError,
-  renderNoteTemplate,
-} from "../../../../src/core/brain/notes/note-template.ts";
+import { NoteTemplateError } from "../../../../src/core/paths/index.ts";
+import { renderNoteTemplate } from "../../../../src/core/brain/notes/note-template.ts";
 
 describe("renderNoteTemplate - construct 1: typed variable substitution", () => {
   test("renders a string variable as-is", () => {

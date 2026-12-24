@@ -23,13 +23,13 @@ import { join, resolve } from "node:path";
 
 import * as fsAtomic from "../../../src/core/fs-atomic.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { STORE_LOCKS_DIR, STORE_RELOCATED_FILE } from "../../../src/core/store/constants.ts";
+import { STORE_LOCKS_DIR, STORE_RELOCATED_FILE } from "../../../src/core/store-engine/index.ts";
 import * as safeFs from "../../../src/core/store/safe-fs.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import * as storeOpen from "../../../src/core/store/store-open.ts";
-import { inspectStore } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
 import {
   carryLateWrites,
   relocateStore,

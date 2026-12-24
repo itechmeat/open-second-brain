@@ -35,17 +35,17 @@ import {
   resolveDefaultConfigPath,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
-import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { lostHeldPartitions } from "./held-ledger.ts";
 import { readStoreId } from "./store-open.ts";
 import { isUlid } from "../store-engine/index.ts";
 import {
   deviceStateDirFor,
-  partitionDir,
   resolveStoreRoot,
   storesStateDir,
   StoreRootInsideVaultError,
 } from "./store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 import { envOrConfig } from "../validate.ts";
 
 /**

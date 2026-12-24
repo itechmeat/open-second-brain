@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import type { DreamOptions, DreamRunSummary } from "../../../src/core/dream/index.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
 import { viewDreamPassStep, withViewPass } from "../../../src/core/view/dream-view-step.ts";
 import { isMissingOperation } from "../../../src/core/view/ports.ts";

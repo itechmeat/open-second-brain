@@ -13,7 +13,7 @@
 
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -105,6 +105,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.mined_extracted).toBe(2);
@@ -162,6 +163,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     // Turn 1 mints symbol:SessionStore; turn 2 repeats it - the prose
@@ -182,6 +184,7 @@ describe("importSession - session entity mining", () => {
       now: NOW,
       dryRun: true,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.mined_extracted).toBe(0);
@@ -202,6 +205,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.mined_extracted).toBe(0);
@@ -222,6 +226,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.mined_private_withheld).toBe(1);
@@ -242,6 +247,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.boundary_decision).toBe("ignore");
@@ -266,6 +272,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.boundary_decision).toBe("stateless");
@@ -282,6 +289,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     // A run's dedupe set is seeded from the ledger rows already on disk,
     // so a re-import folds every mention to its (family, key, sessionRef)
@@ -294,6 +302,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(second.mined_extracted).toBe(0);
@@ -307,6 +316,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(third.mined_extracted).toBe(0);
     expect(third.mined_deduped).toBe(1);
@@ -329,6 +339,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.mined_extracted).toBe(0);
@@ -351,6 +362,7 @@ describe("importSession - session entity mining", () => {
       agent: "tester",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.mined_extracted).toBe(MAX_MINED_KEYS_PER_SESSION);

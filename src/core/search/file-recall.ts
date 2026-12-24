@@ -17,8 +17,9 @@
 import { statSync } from "node:fs";
 
 import { search } from "./search.ts";
-import type { BrainSearchResult, ReindexStartInput, ResolvedSearchConfig } from "./types.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
+import type { BrainSearchResult } from "./search-result.ts";
+import type { ReindexStartInput, ResolvedSearchConfig } from "./types.ts";
+import type { TransportReach } from "../paths/index.ts";
 import type { RetrievalDegradationCode } from "./vocabulary.ts";
 
 const DEFAULT_LIMIT = 5;
@@ -41,7 +42,7 @@ export interface FileContextOptions {
   readonly agentScope?: string;
   /**
    * How far this caller reached, minted by the transport
-   * (`src/core/graph/transport-reach.ts`) and threaded straight into
+   * (`src/core/paths/transport-reach.ts`) and threaded straight into
    * {@link SearchOptions.transportReach}, so a page reserved against
    * remote reads is withheld here on exactly the same terms it is
    * withheld from a direct search. Omitted resolves to the narrowest,

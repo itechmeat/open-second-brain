@@ -20,7 +20,7 @@ import { basename, join } from "node:path";
 
 import { emitIngestDedupReport } from "../../src/core/audit/dedup-telemetry.ts";
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { lanePlaceOf } from "../../src/core/store/lane-paths.ts";
 import { LANE_ENTRY_KIND } from "../../src/core/store/lane-records.ts";

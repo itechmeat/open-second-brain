@@ -1,5 +1,5 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,14 +13,14 @@ import {
   writePreference,
   type WritePreferenceInput,
 } from "../../../src/core/rules/preference.ts";
-import { resolveSchemaVocabulary } from "../../../src/core/claims/schema-vocab.ts";
+import { resolveSchemaVocabulary } from "../../../src/core/paths/index.ts";
 import { parseSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
-  BRAIN_SIGNAL_SIGN,
 } from "../../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../../src/core/paths/index.ts";
 
 let vault: string;
 
@@ -154,7 +154,7 @@ describe("Brain artifact schema metadata", () => {
         slug: "observation",
         schema_type: "Observation",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
 
     expect(readFileSync(res.path, "utf8")).toContain("schema_type: observation");

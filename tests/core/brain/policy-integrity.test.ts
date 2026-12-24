@@ -19,17 +19,13 @@ import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
 import {
   BRAIN_INTEGRITY_DEFAULTS,
   BRAIN_INTEGRITY_STRICT_FALLBACK,
-  BrainConfigError,
   brainConfigReadFailure,
   loadIntegrityConfigSafe,
   PACK_VALIDITY_SECONDS_DEFAULT,
   resolveIntegrity,
   validateBrainConfigDetailed,
 } from "../../../src/core/brain/policy/config-exports.ts";
-import {
-  BRAIN_INTEGRITY_DEFAULTS as BARREL_DEFAULTS,
-  resolveIntegrity as barrelResolveIntegrity,
-} from "../../../src/core/brain/index.ts";
+import { BrainConfigError } from "../../../src/core/paths/index.ts";
 import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
 
 function validate(yaml: string) {
@@ -60,11 +56,6 @@ describe("BRAIN_INTEGRITY_DEFAULTS", () => {
 
   test("is frozen", () => {
     expect(Object.isFrozen(BRAIN_INTEGRITY_DEFAULTS)).toBe(true);
-  });
-
-  test("is reachable through the Brain barrel", () => {
-    expect(BARREL_DEFAULTS).toBe(BRAIN_INTEGRITY_DEFAULTS);
-    expect(barrelResolveIntegrity(validate(HEAD).config)).toEqual(BRAIN_INTEGRITY_DEFAULTS);
   });
 });
 

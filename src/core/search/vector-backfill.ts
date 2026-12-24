@@ -17,7 +17,7 @@
  * embeddings) and later configures a provider closes the gap with it
  * instead of re-indexing the whole vault.
  *
- * Contract, taken verbatim from `brain/authored-at-backfill.ts`:
+ * Contract, taken verbatim from `repairs/authored-at-backfill.ts`:
  *   - Dry-run by DEFAULT. {@link planVectorBackfill} without `apply`
  *     opens the index read-only, counts, and writes nothing at all.
  *   - `apply` is the only mutating path, and it is the only path that
@@ -49,12 +49,8 @@ import { Store } from "./store.ts";
 import type { PendingVectorScope } from "./store/chunks.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
-import {
-  OPERATION,
-  progressCounter,
-  withProgressAsync,
-  type ProgressCounter,
-} from "../brain/progress.ts";
+import { OPERATION } from "../brain/policy/index.ts";
+import { progressCounter, withProgressAsync, type ProgressCounter } from "../answers/progress.ts";
 
 export interface VectorBackfillOptions {
   /** When true, compute and store the missing vectors. Default false. */
@@ -76,7 +72,7 @@ export interface VectorBackfillOptions {
    * holds the loop - so the counter is built here and lent to the phase.
    * One run, one counter, one terminator.
    */
-  readonly onProgress?: import("../brain/progress.ts").ProgressSink;
+  readonly onProgress?: import("../answers/progress.ts").ProgressSink;
 }
 
 export interface VectorBackfillResult {

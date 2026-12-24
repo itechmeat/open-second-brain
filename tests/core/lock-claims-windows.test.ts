@@ -17,11 +17,8 @@ import {
   ownsSelfHealUpgradeLock,
   selfHealUpgradeLockPath,
 } from "../../src/core/maintenance/self-heal-upgrade-state.ts";
-import {
-  FRESHEN_CLAIM_FILE,
-  FRESHEN_SKIP,
-  tryClaimFreshen,
-} from "../../src/core/search/freshen.ts";
+import { FRESHEN_CLAIM_FILE } from "../../src/core/brain/path-constants.ts";
+import { FRESHEN_SKIP, tryClaimFreshen } from "../../src/core/search/freshen.ts";
 import {
   autoMigrationLockPath,
   claimAutoMigrationLock,

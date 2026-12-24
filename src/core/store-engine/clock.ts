@@ -12,7 +12,7 @@
 import { closeSync, fsyncSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { STORE_CLOCK_DIR } from "../store/constants.ts";
+import { STORE_CLOCK_DIR } from "./layout.ts";
 import { renameOver } from "./atomic.ts";
 import { StoreClockDamagedError } from "./errors.ts";
 import {

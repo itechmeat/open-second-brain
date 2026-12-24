@@ -28,7 +28,7 @@ import {
   PROGRESS_OUTCOME,
   reportProgressRefusal,
 } from "../../src/cli/progress-rail.ts";
-import { PROGRESS_REASON } from "../../src/core/brain/progress.ts";
+import { PROGRESS_REASON } from "../../src/core/answers/progress.ts";
 import { OPERATION, SafeguardAbortError } from "../../src/core/brain/policy/safeguard.ts";
 
 /** Run `body` with both output streams captured. */

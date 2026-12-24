@@ -1,5 +1,5 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -37,7 +37,7 @@ function signal(topic: string, sign: "positive" | "negative", index: number): vo
       date: `2026-05-2${index}`,
       slug: `${topic}-${index}`,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

@@ -8,19 +8,15 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readFreezeMarker, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { readFreezeMarker, resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { initPreflight } from "../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import {
-  inspectStore,
-  openStore,
-  readStoreId,
-  StoreFormatError,
-  StoreIdentityError,
-} from "../../../src/core/store/store-open.ts";
+import { inspectStore, readStoreId } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { StoreFormatError, StoreIdentityError } from "../../../src/core/store-engine/index.ts";
 import { recordSwitchMarker } from "../../../src/core/store/store-only.ts";
 import { configuredStoreLocationFacts } from "../../../src/core/store/store-location.ts";
 import { runAutoTransition } from "../../../src/core/store-migration/auto-transition.ts";

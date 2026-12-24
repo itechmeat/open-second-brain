@@ -9,7 +9,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { addRecallSource } from "../../../src/core/brain/portability/recall-sources.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-store/constants.ts";
 import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up.ts";
 import { storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";

@@ -9,7 +9,7 @@
  * reaching the vec table or degrading ranking silently.
  */
 
-import { SearchError } from "./types.ts";
+import { SearchError } from "./search-error.ts";
 
 /**
  * Throw {@link SearchError} `EMBEDDING_INVALID_VECTOR` when `vector` is empty,

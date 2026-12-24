@@ -10,6 +10,7 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openDoctor } from "../../src/core/brain/doctor/index.ts";
 import {
@@ -101,7 +102,7 @@ function seedSignals(): void {
         date: "2026-05-14",
         slug: `short-answers-${n}`,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }
@@ -299,7 +300,7 @@ describe("a refusal raised inside the pass is never a result of the pass", () =>
         date: "2026-05-14",
         slug: "seen-once",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(() => dream(vault, options(replaced("routeSignalState"), LATER))).toThrow(
       MissingOperationError,

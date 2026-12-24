@@ -13,7 +13,7 @@ import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun
 import { join } from "node:path";
 
 import * as resolver from "../../src/core/board/project-resolver.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { BOARD_TOOLS } from "../../src/mcp/brain/board-tools.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

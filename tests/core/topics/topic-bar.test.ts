@@ -13,7 +13,8 @@ import { expect, test } from "bun:test";
 import { DAY_MS } from "../../../src/core/store/constants.ts";
 import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import { planTopics, type PlanSettings } from "../../../src/core/topics/plan.ts";
+import { planTopics } from "../../../src/core/topics/plan.ts";
+import type { PlanSettings } from "../../../src/core/dream/index.ts";
 
 const SETTINGS: PlanSettings = {
   minRecords: 5,

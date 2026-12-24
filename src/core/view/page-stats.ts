@@ -19,7 +19,8 @@ import { join } from "node:path";
 
 import { timesSettled } from "../fs/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { VIEW_PAGE_STATS_FILE, VIEW_STATE_DIR } from "./constants.ts";
+import { VIEW_PAGE_STATS_FILE } from "./constants.ts";
+import { VIEW_STATE_DIR } from "../paths/index.ts";
 
 export interface PageStat {
   readonly size: number;

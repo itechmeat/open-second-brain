@@ -6,12 +6,11 @@
  */
 
 import { SearchError } from "../../../core/search/index.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
 import {
-  CliError,
   flagBoolean,
   flagString,
   isIntegerWithin,
-  parseFlags,
   resolveConfig,
   VAULT_FLAGS,
 } from "../helpers.ts";

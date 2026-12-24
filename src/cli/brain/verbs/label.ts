@@ -18,11 +18,12 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * errors.
  */
 
-import { resolveNotePath } from "../../../core/brain/note-path.ts";
+import { resolveNotePath } from "../../../core/paths/index.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { readLabels } from "../../../core/text/index.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";

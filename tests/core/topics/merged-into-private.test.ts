@@ -14,7 +14,7 @@ import { openInstall } from "../../../src/core/install/index.ts";
 import { openBoard } from "../../../src/core/board/index.ts";
 import { boardPages } from "../../../src/core/pages/html-state.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";

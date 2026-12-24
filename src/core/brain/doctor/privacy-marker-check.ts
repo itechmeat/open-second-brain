@@ -3,7 +3,7 @@
  *
  * The read roots withhold a page saying `access: private`,
  * `confidentiality: secret` or `sensitivity: confidential` from a remote
- * caller (see `graph/privacy-markers.ts`), but the reservation lives in an
+ * caller (see `paths/privacy-markers.ts`), but the reservation lives in an
  * informal key. Nothing that reads `visibility:` - derived-page stamping,
  * an export filtering on the token, an operator auditing reservations -
  * can see it, and a page whose author believed it declared its audience
@@ -21,7 +21,7 @@
  * remote caller must not learn how many reserved pages exist.
  */
 
-import { planPrivacyMarkerRestamp } from "../privacy-marker-restamp.ts";
+import { planPrivacyMarkerRestamp } from "../../repairs/privacy-marker-restamp.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 

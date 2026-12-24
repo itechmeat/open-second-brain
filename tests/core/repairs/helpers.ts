@@ -24,11 +24,12 @@ import { REPAIRS_OFF_ENV } from "../../../src/core/repairs/kill-switch.ts";
 import { foldQuarantine } from "../../../src/core/repairs/records.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import type { DetachedCommandLauncher } from "../../../src/core/store-migration/detached-launcher.ts";
 
 /** A host launcher for the repair start tests that records the argv and log it is given. */

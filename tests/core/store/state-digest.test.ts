@@ -10,8 +10,8 @@ import { appendFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
-import type { RecordBody } from "../../../src/core/store/envelope.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
+import type { RecordBody } from "../../../src/core/store-engine/index.ts";
 import { checkStateDigests } from "../../../src/core/brain/doctor/state-digest.ts";
 import { compareDigests } from "../../../src/core/store/state-digest-compare.ts";
 import {
@@ -21,8 +21,9 @@ import {
   readPartition,
 } from "../../../src/core/store/state-digest.ts";
 import { TOPIC_DIGEST_CONTRIBUTOR } from "../../../src/core/topics/digest-contributor.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
 
 const DAY = 24 * 60 * 60 * 1000;

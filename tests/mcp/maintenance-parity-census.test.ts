@@ -47,6 +47,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -75,7 +76,7 @@ import {
   PROPERTY_DESCRIPTION_MAX as RETRY_PROPERTY_DESCRIPTION_MAX,
   TOOL_DESCRIPTION_MAX,
 } from "../../src/mcp/registry-guard.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
@@ -805,7 +806,7 @@ describe("the relink arm is opt-in on the tool too", () => {
         // verbatim quote carries, and the line the relink rewrite can fill.
         raw: "_(not provided)_",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const inbox = join(vault, "Brain", "inbox");
     const name = readdirSync(inbox).find((f) => f.startsWith("sig-") && f.endsWith(".md"));

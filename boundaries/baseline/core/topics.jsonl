@@ -8,7 +8,6 @@
 {"rule":"D1","file":"tests/contract/board-characterization.test.ts","target":"src/core/topics/write.ts"}
 {"rule":"D1","file":"tests/contract/dream-place.test.ts","target":"src/core/topics/decide-auto.ts"}
 {"rule":"D1","file":"tests/contract/topics-characterization.test.ts","target":"src/core/topics/actions.ts"}
-{"rule":"D1","file":"tests/contract/topics-characterization.test.ts","target":"src/core/topics/planning.ts"}
 {"rule":"D1","file":"tests/contract/topics-characterization.test.ts","target":"src/core/topics/read.ts"}
 {"rule":"D1","file":"tests/contract/topics-operations.test.ts","target":"src/core/topics/actions.ts"}
 {"rule":"D1","file":"tests/contract/topics-operations.test.ts","target":"src/core/topics/review.ts"}
@@ -87,12 +86,10 @@
 {"rule":"D1","file":"tests/core/topics/decide-topic-same.test.ts","target":"src/core/topics/dream-topic-step.ts"}
 {"rule":"D1","file":"tests/core/topics/decide-topic-same.test.ts","target":"src/core/topics/fold.ts"}
 {"rule":"D1","file":"tests/core/topics/decide-topic-same.test.ts","target":"src/core/topics/plan.ts"}
-{"rule":"D1","file":"tests/core/topics/decide-topic-same.test.ts","target":"src/core/topics/planning.ts"}
 {"rule":"D1","file":"tests/core/topics/decision-title-incomplete.test.ts","target":"src/core/topics/actions.ts"}
 {"rule":"D1","file":"tests/core/topics/decision-title-incomplete.test.ts","target":"src/core/topics/candidates.ts"}
 {"rule":"D1","file":"tests/core/topics/decision-title-incomplete.test.ts","target":"src/core/topics/decision-titles.ts"}
 {"rule":"D1","file":"tests/core/topics/fixtures/closed-fixture.ts","target":"src/core/topics/constants.ts"}
-{"rule":"D1","file":"tests/core/topics/fixtures/closed-run.ts","target":"src/core/topics/planning.ts"}
 {"rule":"D1","file":"tests/core/topics/fold-property.test.ts","target":"src/core/topics/fold.ts"}
 {"rule":"D1","file":"tests/core/topics/fold-undo-cycle.test.ts","target":"src/core/topics/fold.ts"}
 {"rule":"D1","file":"tests/core/topics/fold.test.ts","target":"src/core/topics/fold.ts"}

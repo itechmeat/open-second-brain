@@ -22,9 +22,9 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   distillSource,
-  type DistillClaim,
   type DistillSourceResult,
 } from "../../../../src/core/sources/distill/distill-source.ts";
+import type { DistillClaim } from "../../../../src/core/sources/distill/claim.ts";
 import {
   QUOTE_CHECK_OUTCOME,
   QUOTE_UNVERIFIED_CODE,
@@ -33,7 +33,7 @@ import {
   QuoteCheckError,
 } from "../../../../src/core/sources/distill/quote-verdict.ts";
 import { hashFile } from "../../../../src/core/sources/ingest/content-manifest.ts";
-import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
+import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/path-constants.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";

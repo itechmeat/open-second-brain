@@ -10,7 +10,7 @@ import {
   MODEL_CONTEXT_WINDOWS,
   resolveModelContextWindowTokens,
   structuralModelContextWindowTokens,
-} from "../../../src/core/brain/model-window.ts";
+} from "../../../src/core/answers/model-window.ts";
 
 describe("model context window table", () => {
   test("every table entry is a published in-band window with provenance", () => {

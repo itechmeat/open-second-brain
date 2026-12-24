@@ -18,11 +18,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import {
   computeSourceStamp,
   formatSourceStampFrontmatter,
-} from "../../../src/core/brain/freshness.ts";
+} from "../../../src/core/sources/freshness.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";

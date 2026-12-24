@@ -19,10 +19,10 @@ import { pulseRead, pulseWrite, type PulseCaller } from "../../../src/core/pulse
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { runPulseDispatcher } from "../../../src/core/pulse/trigger-run.ts";
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/paths/index.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";

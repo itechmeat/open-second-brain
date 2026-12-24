@@ -17,10 +17,10 @@ import {
 } from "../../../src/core/claims/schema-mutate.ts";
 import {
   dropDanglingReferences,
-  FRONTMATTER_TIERS,
   parseSchemaPack,
   renderSchemaBlock,
 } from "../../../src/core/claims/schema-pack.ts";
+import { FRONTMATTER_TIERS } from "../../../src/core/paths/index.ts";
 
 /** Schema tokens used by the cases below. */
 const DEPENDS_ON = "depends_on";

@@ -18,7 +18,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { sessionKey } from "../../src/core/delivery/agent-context/session-identity.ts";
+import { sessionKey } from "../../src/core/text/index.ts";
 import {
   PULSE_REFRESH_LOCK,
   PULSE_SESSION_END_KIND,
@@ -28,7 +28,7 @@ import {
 import { foldPulse, readPulseRecords } from "../../src/core/pulse/fold.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { clockFilePath } from "../../src/core/store/clock-store.ts";
-import type { StoreRecord } from "../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../src/core/store-engine/index.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

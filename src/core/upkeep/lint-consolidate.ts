@@ -53,7 +53,8 @@ import { formatFrontmatter, parseFrontmatter, parseFrontmatterText } from "../va
 import type { StorePreferencePage } from "../rules/index.ts";
 import type { LintPreferencesPort } from "./ports.ts";
 import { WIKILINK_TARGET_RE, isBrainArtifactId, isLiveWikilinkSpan } from "../brain/wikilink.ts";
-import { BRAIN_ROOT_REL, brainDirs } from "../brain/paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { brainDirs } from "../brain/paths.ts";
 import {
   MissingOperationError,
   PAGE_LIFECYCLE,

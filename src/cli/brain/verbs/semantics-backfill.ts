@@ -1,5 +1,6 @@
-import { planSemanticsBackfill } from "../../../core/brain/semantics-backfill.ts";
-import { brainVerbContext, info, okJson, parse } from "../helpers.ts";
+import { planSemanticsBackfill } from "../../../core/repairs/semantics-backfill.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { info, okJson } from "../../output.ts";
 
 export async function cmdBrainSemanticsBackfill(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

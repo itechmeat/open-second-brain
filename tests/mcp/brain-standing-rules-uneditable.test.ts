@@ -40,11 +40,12 @@ import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import { CreateNoteError, resolveNoteTarget } from "../../src/core/brain/notes/create-note.ts";
+import { CreateNoteError } from "../../src/core/paths/index.ts";
+import { resolveNoteTarget } from "../../src/core/brain/notes/create-note.ts";
 import {
   assertStandingRulesNotTargeted,
   StandingRulesWriteRefusedError,
-} from "../../src/core/rules/standing-rules.ts";
+} from "../../src/core/brain/paths.ts";
 import {
   BRAIN_SCOPED_RULES_DIR,
   BRAIN_STANDING_RULES_FILE,

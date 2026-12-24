@@ -22,7 +22,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { verifyLogChain } from "../../../src/core/brain/log-chain.ts";
+import { verifyLogChain } from "../../../src/core/audit/log-chain.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { appendLogEvent, LOG_CHAIN_FIELDS } from "../../../src/core/brain/log.ts";
 import { logJsonlPath, logPath } from "../../../src/core/brain/paths.ts";

@@ -20,17 +20,17 @@ import { join, resolve } from "node:path";
 import { pathIsInsideOn } from "../path-safety.ts";
 import { noVaultRoot, processDirsEnv } from "../runtime/platform-dirs.ts";
 import { StoreFormatError } from "../store-engine/index.ts";
-import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
+import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store-engine/index.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { storeOnlyMode, type StoreOnlyMode, type StoreOnlyOptions } from "../store/store-only.ts";
 import { heldPartitions } from "../store/store-inspect.ts";
 import {
   deviceStateDirFor,
   fileStampNow,
-  partitionDir,
   resolveConfiguredStoreRoot,
   storesStateDir,
 } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 
 /** The migration's own folder, below a device state directory. */
 export const MIGRATION_STATE_DIR = "migration";

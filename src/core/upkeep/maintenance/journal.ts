@@ -17,12 +17,12 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   interleaveShardRows,
-  JSONL_LEDGER_EXT,
   jsonlLedgerGrammar,
   readShardLinesByShard,
   resolveAppendShardId,
-  shardedFileName,
 } from "../../brain/ledger-shards.ts";
+import { JSONL_LEDGER_EXT } from "../../brain/path-constants.ts";
+import { shardedFileName } from "../../paths/index.ts";
 import { DERIVED_STORE_DIR } from "../../brain/path-constants.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import type { StorageForecastTier } from "../storage/forecast.ts";

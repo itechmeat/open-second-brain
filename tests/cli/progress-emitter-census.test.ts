@@ -88,6 +88,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -95,7 +96,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
-import { PROGRESS_KIND } from "../../src/core/brain/progress.ts";
+import { PROGRESS_KIND } from "../../src/core/answers/progress.ts";
 import { LANE_TASKS } from "../../src/core/paths/index.ts";
 import { OPERATION, type Operation } from "../../src/core/brain/policy/safeguard.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
@@ -436,7 +437,7 @@ beforeAll(async () => {
         slug: `census-progress-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 
@@ -519,7 +520,7 @@ beforeAll(async () => {
       slug: "census-relink",
       scope: "writing",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 });
 

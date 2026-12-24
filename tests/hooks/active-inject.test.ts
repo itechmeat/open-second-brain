@@ -6,10 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
-import {
-  UNTRUSTED_SOURCE_TAG,
-  untrustedBindingFramingHeader,
-} from "../../src/core/brain/policy/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/text/index.ts";
+import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import {
   renderLogDayHeader,
   renderLogEntryBlock,

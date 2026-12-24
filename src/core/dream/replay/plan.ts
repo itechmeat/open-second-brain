@@ -17,7 +17,7 @@ import { canonicalJson } from "../../integrity/index.ts";
 import type { PlanState } from "../dream-plan.ts";
 import type { CrossTopicLedger } from "./window-ledgers.ts";
 import type { RefreshResult } from "../dream-refresh.ts";
-import type { DreamWarning } from "../dream-types.ts";
+import type { DreamWarning } from "../../brain/types.ts";
 import type { ReconcileOutcomes } from "../reconcile-outcomes.ts";
 import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import type { SalienceGateVerdict } from "../salience-gate.ts";

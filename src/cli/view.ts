@@ -19,9 +19,9 @@
  */
 
 import { viewRenderBoard, viewRenderPulse } from "../core/maintenance/pulse-operations.ts";
-import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../core/store/freeze-gate.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
 import {
-  ConfigReadError,
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
@@ -30,8 +30,10 @@ import {
 import { MigrationInProgressError } from "../core/migration-gate.ts";
 import { commandForGivenConfig, ViewTargetError } from "../core/paths/index.ts";
 import { StoreClockDamagedError } from "../core/store-engine/index.ts";
-import { PartitionUnavailableError } from "../core/store/appender.ts";
-import { StoreOpenError, openStore, type StoreHandle } from "../core/store/store-open.ts";
+import { PartitionUnavailableError } from "../core/store-engine/index.ts";
+import { StoreOpenError } from "../core/store-engine/index.ts";
+import { openStore } from "../core/store/store-open.ts";
+import type { StoreHandle } from "../core/store/store-handle.ts";
 import {
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,

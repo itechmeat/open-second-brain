@@ -3,16 +3,13 @@
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { lanePagesInStore, listLaneTree, parseLanePage } from "../../store/lane-pages.ts";
-import { BRAIN_ROOT_REL, vaultRelative } from "../../brain/paths.ts";
-import {
-  MEMORY_FOLDERS,
-  memoryFolderRel,
-  memoryFromStore,
-  storeMemoryPages,
-} from "../memory-pages.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { vaultRelative } from "../../path-safety.ts";
+import { MEMORY_FOLDERS, memoryFolderRel, storeMemoryPages } from "../memory-pages.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import {
   normalizeChainLink,
   readScalar,

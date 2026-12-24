@@ -32,7 +32,8 @@ import type {
 } from "../../core/upkeep/index.ts";
 import { ingestSource } from "../../core/sources/ingest/ingest.ts";
 import type { PartsOutcome, TableOutcome } from "../../core/sources/ingest/extract-source.ts";
-import type { CodeEdgeSeed, PreExtractResult } from "../../core/sources/ingest/pre-extract.ts";
+import type { CodeEdgeSeed } from "../../core/sources/ingest/pre-extract-seeds.ts";
+import type { PreExtractResult } from "../../core/sources/ingest/pre-extract.ts";
 import { IntakeValidationError } from "../../core/sources/intake/extract-intake.ts";
 import {
   discardSourceArchive,
@@ -49,12 +50,10 @@ import {
   type SourceCleanupPlan,
 } from "../../core/sources/source-cleanup.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
-import {
-  isPathOwnerVisible,
-  type FrontmatterCache,
-} from "../../core/sources/provenance/reach-read.ts";
+import { normalizeAgentScope } from "../../core/paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
+import { isPathOwnerVisible } from "../../core/sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
 import { coerceAgentScope, coerceBoolOptional, coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -62,7 +61,7 @@ import { codeForError } from "../tool-error-codes.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { parseExtractionIntakeArgs } from "./intake-args.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
-import { nextCommandField } from "../../core/brain/next-step.ts";
+import { nextCommandField } from "../../core/answers/next-step.ts";
 import { enforceCountGuard, readCountGuardArgs, wrapToolErrors } from "./shared.ts";
 import type { IngestSourceResult } from "../../core/sources/ingest/ingest.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";

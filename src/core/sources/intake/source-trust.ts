@@ -71,7 +71,7 @@ import {
   realpathInsideVault,
 } from "../../path-safety.ts";
 import { hashBytes } from "../ingest/content-manifest.ts";
-import { INTAKE_TRUST, type IntakeTrust } from "../../rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST, type IntakeTrust } from "../../text/index.ts";
 
 /** `[[Articles/x.md]]` - the wikilink form the NER tool's `source` arrives in. */
 const WIKILINK_WRAPPER_RE = /^\[\[(.*)\]\]$/s;

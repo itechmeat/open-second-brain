@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Decision panel as a write-session kind
  * (Agent Write Contract Suite, t_0cc6fdff on the t_bc36a8a2 kernel).
@@ -40,6 +40,7 @@ const NOW = "2026-06-04T10:00:00.000Z";
 
 function openPanel(over: Record<string, unknown> = {}) {
   return openPanelSession(vault, {
+    readDeviceId,
     agent: "fixture-agent",
     topic: "Adopt the new sync engine",
     now: NOW,
@@ -247,6 +248,7 @@ test("dispatchSubmit routes by session kind", () => {
     }).step,
   ).toBe("persona:strategic");
   const artifact = openArtifactSession(vault, {
+    readDeviceId,
     agent: "fixture-agent",
     targetPath: "Brain/notes/x.md",
     now: NOW,

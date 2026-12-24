@@ -18,11 +18,8 @@ import { createTriggersAtReach } from "../../src/core/commitments/triggers/creat
 import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
 import type { InsightCandidate } from "../../src/core/commitments/triggers/types.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
-import {
-  laneEntryInPrivate,
-  readLaneText,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { readLaneText, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   REGION,

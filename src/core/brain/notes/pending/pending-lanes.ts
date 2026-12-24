@@ -42,10 +42,11 @@ import { basename, dirname, join } from "node:path";
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault } from "../../../path-safety.ts";
 import { parseFrontmatter, readPageToReplace, writeFrontmatterAtomic } from "../../../vault.ts";
-import type { FrontmatterMap } from "../../../types.ts";
+import type { FrontmatterMap } from "../../../text/index.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
-import { BRAIN_INBOX_REL, BRAIN_SOURCES_REL, brainDirs } from "../../paths.ts";
+import { BRAIN_INBOX_REL, BRAIN_SOURCES_REL } from "../../path-constants.ts";
+import { brainDirs } from "../../paths.ts";
 import type {
   PendingPageResolutionPolicy,
   PendingResolutionPolicy,
@@ -65,7 +66,6 @@ import {
 import {
   assertLaneWrite,
   lanePageExists,
-  lanePagesInStore,
   listLaneFiles,
   parseLanePage,
   readLanePageToReplace,
@@ -74,6 +74,7 @@ import {
   removeLanePage,
   writeLaneText,
 } from "../../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../../store/lane-entry-store.ts";
 import {
   assertStagedTargetsAtReach as stagedTargetsAtReach,
   type StagedEntryReads,

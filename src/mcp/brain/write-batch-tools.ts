@@ -18,10 +18,10 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
 import { BRAIN_ROLES } from "../../core/rules/trust/role.ts";
 import type { BrainApplyOutcome, BrainApplyResult } from "../../core/brain/types.ts";
 import {
@@ -52,7 +52,7 @@ import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import { unknownOperationError } from "../coerce.ts";
-import { nextCommandField } from "../../core/brain/next-step.ts";
+import { nextCommandField } from "../../core/answers/next-step.ts";
 
 /** Recognised batch operation discriminators. */
 const OP_KINDS = [

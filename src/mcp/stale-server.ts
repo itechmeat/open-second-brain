@@ -65,11 +65,8 @@ import { existsSync, lstatSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import {
-  installedVerdict,
-  readSeenFile,
-  type InstalledVerdict,
-} from "../core/install/installed-version.ts";
+import { installedVerdict, readSeenFile } from "../core/install/installed-version.ts";
+import type { InstalledVerdict } from "../core/install/index.ts";
 import { classifyOrigin, installOrigin } from "../core/install/origin.ts";
 import {
   noteMissingPulseOperation,
@@ -82,11 +79,8 @@ import {
   outdatedServerMarkExists,
   writeOutdatedServerMark,
 } from "../core/pulse/outdated-marks.ts";
-import {
-  ownAccount,
-  ownStartInstant,
-  processStartIdentity,
-} from "../core/runtime/process-identity.ts";
+import { ownAccount, processStartIdentity } from "../core/runtime/index.ts";
+import { ownStartInstant } from "../core/runtime/process-identity.ts";
 import { hasLegacyTree, storeOnlyAnswer } from "../core/store/store-only.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { MCPError } from "./protocol.ts";

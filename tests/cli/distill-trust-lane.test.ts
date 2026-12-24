@@ -42,7 +42,7 @@ import { join } from "node:path";
 import { runCli } from "../helpers/run-cli.ts";
 import { DISTILL_TOOLS } from "../../src/mcp/brain/distill-tools.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
-import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../src/core/rules/trust/untrusted-provenance.ts";
+import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../src/core/text/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";

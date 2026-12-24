@@ -25,7 +25,7 @@
 import { describe, expect, test } from "bun:test";
 import { sep } from "node:path";
 
-import { compactRunStamp } from "../../src/core/brain/time.ts";
+import { compactRunStamp } from "../../src/core/paths/index.ts";
 import {
   BACKUP_DIR_NAME,
   backupFolderStamp,

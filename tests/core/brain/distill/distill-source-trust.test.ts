@@ -49,13 +49,13 @@ import { join, relative } from "node:path";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
+import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/path-constants.ts";
 import {
   distillSource,
   type DistillSourceResult,
 } from "../../../../src/core/sources/distill/distill-source.ts";
 import { hashFile } from "../../../../src/core/sources/ingest/content-manifest.ts";
-import { planPlantedRows } from "../../../../src/core/brain/planted-rows.ts";
+import { planPlantedRows } from "../../../../src/core/repairs/planted-rows.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE_ENV,
   MarkdownNeutralizeModeError,
@@ -68,12 +68,12 @@ import {
   classifyRetrievalTrust,
   RETRIEVAL_TRUST_EXCLUSION_REASON,
 } from "../../../../src/core/rules/trust/retrieval-gate.ts";
+import { hasUntrustedSourceMarker } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import {
-  hasUntrustedSourceMarker,
   INTAKE_TRUST,
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
-} from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+} from "../../../../src/core/text/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";

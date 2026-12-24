@@ -34,12 +34,13 @@ import {
   resolveSafeguardTimeoutMs,
 } from "../../../core/brain/policy/index.ts";
 import { InvalidEntityLabelError } from "../../../core/claims/entities/canonical.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
-import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
+import { brainVerbContext, parse, resolveBrainAgent } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain hallways mine [--min-co N] [--min-score X] [--limit N] [--min-sessions N] [--progress] | " +

@@ -15,7 +15,8 @@ import { rerankByRelevance } from "../enrich.ts";
 import { applyTraversal } from "../graph-phases.ts";
 import { mmrRerank } from "../mmr.ts";
 import { rankResults } from "../ranker.ts";
-import { applyExactStateBarrier, type FrontmatterCache } from "../result-filters.ts";
+import { applyExactStateBarrier } from "../result-filters.ts";
+import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { semanticPoolSize } from "../semantic-phase.ts";
 import { applyTemporalBridge } from "../temporal-bridge.ts";
 import { applySessionPoolCap, resolveSessionPoolCap } from "./session-pool-cap.ts";
@@ -25,11 +26,14 @@ import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { RetrievalDegradationSink } from "../retrieval-trail.ts";
 import type { CandidateSignals } from "./candidate-signals.ts";
 import type { DuplicatePassageLocation } from "../search-result.ts";
-import type { HydratedChunk, KeywordHit, SemanticHit, Store } from "../store.ts";
+import type { HydratedChunk } from "../store/chunks.ts";
+import type { KeywordHit } from "../store/keyword.ts";
+import type { SemanticHit } from "../store/vectors.ts";
+import type { Store } from "../store.ts";
 import type { ResolvedTimeRange } from "../time-range.ts";
 import type { TemporalIntent } from "../temporal-intent.ts";
+import type { BrainSearchResult } from "../search-result.ts";
 import type {
-  BrainSearchResult,
   ResolvedSearchConfig,
   SearchOptionsBase,
   SearchSessionFocus,

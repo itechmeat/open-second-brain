@@ -39,7 +39,7 @@ import { appendContinuityRecord, listContinuityRecords } from "../audit/continui
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
 import { withConfigFile } from "../paths/index.ts";
 import { sessionIdOf } from "./session-recall.ts";
-import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
+import { scopedRuleKey } from "../text/index.ts";
 import { resolveSessionScope, SessionScopeError } from "../text/index.ts";
 
 export class SessionSummaryError extends Error {

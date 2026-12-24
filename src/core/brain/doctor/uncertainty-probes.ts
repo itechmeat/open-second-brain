@@ -22,7 +22,7 @@ import { scanStaleLocks } from "../sync-lockfile.ts";
 import { vaultMarkerAbsentNotice } from "../vault-identity.ts";
 import type { DoctorCheck } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
 
 /** Site recorded on the notices the doctor's Brain-tree sweep collects. */
 const DOCTOR_FRONTMATTER_SITE = "brain.doctor";

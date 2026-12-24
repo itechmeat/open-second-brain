@@ -49,32 +49,30 @@ import type {
 } from "../../../core/rules/index.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
 import type { RuleCallerPort } from "../../../core/rules/index.ts";
-import { BRAIN_LOG_EVENT_KIND, type BrainLogEventKind } from "../../../core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
+import type { BrainLogEventKind } from "../../../core/brain/types.ts";
 import { AGENT_INSTRUCTION_FILES } from "../../../core/paths/index.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import {
   FUTURE_ANCHOR_ALLOWANCE_MS,
   RULES_BLOCK_ERROR_KIND,
-  RULES_BLOCK_ID,
   RulesBlockError,
   readRulesBlock,
   removeRulesBlock,
   writeRulesBlock,
 } from "../../../core/install/rules-block.ts";
+import { RULES_BLOCK_ID } from "../../../core/paths/index.ts";
 import { renderUnifiedDiff } from "../../../core/diff.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   openRulePolicy,
   parse,
   resolveBrainAgent,
   usageError,
-  writeJson,
 } from "../helpers.ts";
+import { fail, ok, okJson, writeJson } from "../../output.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
 
 /**

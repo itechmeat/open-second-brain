@@ -32,6 +32,11 @@ import { dirname, join } from "node:path";
 
 import {
   clearSessionPaths,
+  sessionPathsLockTarget,
+  sessionPathsPath,
+  type SessionPathsHome,
+} from "../../../src/core/store/session-paths-clear.ts";
+import {
   readSessionPaths,
   recordSessionTranscriptPath,
   SESSION_PATHS_FILE_MAX_BYTES,
@@ -41,9 +46,6 @@ import {
   SESSION_PATHS_MAX_AGE_MS,
   SESSION_PATHS_PATH_MAX_BYTES,
   SESSION_PATHS_REFRESH_MS,
-  sessionPathsLockTarget,
-  sessionPathsPath,
-  type SessionPathsHome,
 } from "../../../src/core/board/session-paths.ts";
 import { acquireDirLock, LOCK_HOLDER_SUFFIX } from "../../../src/core/store/local-lock.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";

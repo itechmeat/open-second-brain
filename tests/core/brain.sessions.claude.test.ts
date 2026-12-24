@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { claudeAdapter } from "../../src/core/brain/sessions/claude.ts";
-import type { SessionTurn } from "../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../src/core/paths/index.ts";
 
 const FIXTURE = resolve("tests/fixtures/sessions/claude-minimal.jsonl");
 

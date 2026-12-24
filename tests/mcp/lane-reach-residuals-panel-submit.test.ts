@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * A refused panel step leaves nothing of the step (change
  * `lane-reach-residuals`, package 9, design R7, residual F2): below local
@@ -19,7 +19,8 @@ import {
   submitToPanelSession,
 } from "../../src/core/brain/notes/write-session/panel.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
-import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
@@ -67,6 +68,7 @@ function sessionOnHeldTarget(remote: boolean, step: Step): { e: LaneEnv; id: str
   lanes.push(e);
   const id = withPrivateWithheld(remote, () => {
     const opened = openPanelSession(e.vault, {
+      readDeviceId,
       agent: "tester",
       topic: TOPIC,
       personas: ["technical"],

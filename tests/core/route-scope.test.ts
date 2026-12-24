@@ -9,7 +9,7 @@ import {
   ROUTE_STAGE_NAMES,
   timeStage,
   timeStageSync,
-} from "../../src/core/route-scope.ts";
+} from "../../src/core/answers/route-scope.ts";
 
 describe("route scope", () => {
   test("with no scope open, both helpers return the value of fn", async () => {

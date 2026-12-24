@@ -5,7 +5,7 @@
  * it and the ingest writes it.
  */
 
-import type { RecordBody } from "../store/envelope.ts";
+import type { RecordBody } from "../store-engine/index.ts";
 
 export interface EditRecord {
   readonly stream: "events" | "topics";

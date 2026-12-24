@@ -8,7 +8,8 @@ import {
 } from "../../../core/brain/session-recall.ts";
 import { MINED_KEY_MAX_LENGTH } from "../../../core/paths/index.ts";
 import { SearchError, type SearchGroupsOf } from "../../../core/search/index.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainSessionGrep(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

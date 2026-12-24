@@ -32,8 +32,8 @@ import {
   requireOperationFacts,
   requirePolicyOperations,
 } from "../../paths/index.ts";
-import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
+import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { privateRegionTexts } from "../../redactor.ts";
 import type { StoreMemoryPage } from "../../rules/index.ts";
 import type { DedupDecisionPort, DedupVerdictPort } from "../ports.ts";

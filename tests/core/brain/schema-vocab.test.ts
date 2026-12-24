@@ -4,10 +4,10 @@ import {
   DEFAULT_SCHEMA_VOCAB,
   SchemaVocabularyError,
   isKnownSchemaToken,
-  normalizeSchemaToken,
   resolveSchemaVocabulary,
   validateSchemaDeclarations,
-} from "../../../src/core/claims/schema-vocab.ts";
+} from "../../../src/core/paths/index.ts";
+import { normalizeSchemaToken } from "../../../src/core/text/index.ts";
 
 describe("Brain schema vocabulary", () => {
   test("default vocabulary is frozen and exposes the built-in taxonomy", () => {

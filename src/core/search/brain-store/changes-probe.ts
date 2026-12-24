@@ -8,7 +8,7 @@
  * (`isPathReadableAtReach`).
  */
 
-import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
 import type { SearchConfigOperations } from "../types.ts";
 import { resolveSearchConfig } from "../search-config.ts";
 import { brainChanges, type BrainChanges } from "./changes.ts";

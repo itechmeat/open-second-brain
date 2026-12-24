@@ -14,7 +14,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
-import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../../src/core/paths/index.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../../../src/core/origin-channel.ts";
 import { readLaneText } from "../../../src/core/store/lane-pages.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";

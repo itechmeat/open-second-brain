@@ -21,19 +21,20 @@ import { createHash } from "node:crypto";
 import { relative } from "node:path";
 
 import { retiredPageKeys } from "../../paths/index.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
-import { SLUG_MAX_LEN, slugify } from "../../vault.ts";
+import { SLUG_MAX_LEN, slugify } from "../../text/index.ts";
 import { isoDateAt, isoSecondAt } from "../../paths/index.ts";
 import { reportPagePath } from "../../brain/paths.ts";
 import {
   RESEARCH_REPORT_SHAPE,
   RESEARCH_REPORT_SURFACE,
   assertResponseShape,
-} from "../../brain/response-shape.ts";
-import { isSecretReferenceValue, resolveNamedSecret } from "../../brain/secrets/secret-resolver.ts";
+} from "../../answers/response-shape.ts";
+import { isSecretReferenceValue } from "../../paths/index.ts";
+import { resolveNamedSecret } from "../../brain/secrets/secret-resolver.ts";
 import { renderProvenanceSection, type Provenance } from "../provenance/provenance.ts";
-import { CONTENT_CLASS, CONTENT_CLASS_FIELD } from "../provenance/content-class.ts";
+import { CONTENT_CLASS, CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import {
   CAPTURE_SCOPE,
   CAPTURE_SCOPES_KEY,

@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { tmpdir } from "node:os";
 
-import { scopedRuleKey } from "../../../src/core/rules/scoped-rule-key.ts";
+import { scopedRuleKey } from "../../../src/core/text/index.ts";
 import * as text from "../../../src/core/text/index.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";

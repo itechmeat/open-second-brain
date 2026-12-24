@@ -48,8 +48,9 @@ import type { RollupLadderPlan } from "../../../../src/core/dream/rollup-ladder.
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
-import type { FrontmatterMap } from "../../../../src/core/types.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { FrontmatterMap } from "../../../../src/core/text/index.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
 import { TEST_WORK } from "../../../helpers/dream-queue-fixtures.ts";

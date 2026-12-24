@@ -20,7 +20,7 @@ import {
 } from "../../src/core/dream/queue/run-record.ts";
 import { dreamSessionTask } from "../../src/core/dream/queue/dream-session.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
-import { INSTALL_TOOL_PROFILE_NAMES } from "../../src/core/brain/policy/blocks/install.ts";
+import { INSTALL_TOOL_PROFILE_NAMES } from "../../src/core/paths/index.ts";
 import {
   DREAM_EXECUTOR_PROFILE,
   openDreamExecutor,

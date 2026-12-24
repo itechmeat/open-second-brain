@@ -31,10 +31,8 @@ import {
   type SessionMiningEntry,
 } from "../../../src/core/rules/session-mining-ledger.ts";
 import { DERIVED_STORE_DIR } from "../../../src/core/brain/path-constants.ts";
-import {
-  importSessionRecall,
-  listSessionRawTurns,
-} from "../../../src/core/brain/session-recall.ts";
+import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
+import { listSessionRawTurns } from "../../../src/core/audit/continuity/session-turns.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 

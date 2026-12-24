@@ -42,7 +42,7 @@
 
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -73,9 +73,9 @@ import {
   SESSION_RESUME_DISCARD,
   sessionCheckpointPath,
 } from "../../../../src/core/brain/sessions/checkpoint.ts";
-import { listSessionRawTurns } from "../../../../src/core/brain/session-recall.ts";
-import { SESSION_ADAPTER_ID } from "../../../../src/core/brain/sessions/types.ts";
-import { SESSION_DETECT_HEAD_BYTES } from "../../../../src/core/brain/sessions/registry.ts";
+import { listSessionRawTurns } from "../../../../src/core/audit/continuity/session-turns.ts";
+import { SESSION_ADAPTER_ID } from "../../../../src/core/paths/index.ts";
+import { SESSION_DETECT_HEAD_BYTES } from "../../../../src/core/paths/index.ts";
 import { RECONCILIATION_OUTCOME } from "../../../../src/core/store-engine/index.ts";
 
 let vault: string;
@@ -272,6 +272,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(first.signals_created).toBe(2);
 
@@ -292,6 +293,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.resume_discarded).toBeNull();
@@ -314,6 +316,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(resumed.turns_scanned).toBe(TURNS);
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
@@ -330,6 +333,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(existsSync(sessionCheckpointPath(vault, importId))).toBe(false);
     expect(readSessionCheckpoint(vault, importId)).toBeNull();
@@ -345,6 +349,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.turns_resumed).toBe(0);
     expect(existsSync(sessionCheckpointPath(vault, importId))).toBe(false);
@@ -374,6 +379,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("head_changed");
@@ -403,6 +409,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("file_shrank");
@@ -432,6 +439,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe(SESSION_RESUME_DISCARD.payloadInvalid);
@@ -467,6 +475,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBeNull();
@@ -533,6 +542,7 @@ describe("the resume checkpoint hashes the former first line", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(result.resume_discarded).toBeNull();
@@ -561,6 +571,7 @@ describe("the resume checkpoint hashes the former first line", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(result.resume_discarded).toBeNull();
@@ -597,6 +608,7 @@ describe("the resume checkpoint hashes the former first line", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.turns_resumed).toBe(0);
     expect(result.resume_discarded).toBe("head_changed");
@@ -616,6 +628,7 @@ describe("a resumed import with recall keeps the recall DAG whole", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.resume_discarded).toBeNull();
@@ -651,6 +664,7 @@ describe("a resumed import with recall keeps the recall DAG whole", () => {
       configPath: defaultConfigPath(),
       env: process.env,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(resumed.turns_resumed).toBe(SESSION_CHECKPOINT_TURN_INTERVAL);
     expect(resumed.recall_turns_imported).toBe(0);

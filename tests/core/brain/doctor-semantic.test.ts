@@ -8,7 +8,7 @@
  */
 
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,11 +19,8 @@ import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
-import {
-  BRAIN_PREFERENCE_STATUS,
-  BRAIN_SIGNAL_SIGN,
-  type BrainSignalSign,
-} from "../../../src/core/brain/types.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN, type BrainSignalSign } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -58,7 +55,7 @@ function sig(slug: string, sign: BrainSignalSign, principle: string): string {
       date: "2026-05-01",
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 

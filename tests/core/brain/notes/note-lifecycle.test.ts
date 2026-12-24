@@ -34,25 +34,24 @@ import { dirname, join } from "node:path";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   BASENAME_REWRITE,
+  NOTE_ARCHIVE_ROOT,
+  noteLifecycle,
+} from "../../../../src/core/brain/notes/lifecycle.ts";
+import {
   INDEX_EVIDENCE,
   INDEX_REFRESH,
   INDEX_REFRESHES,
   isIndexRefresh,
   isNoteLifecycleAction,
-  NOTE_ARCHIVE_ROOT,
   NOTE_LIFECYCLE_ACTION,
   NOTE_LIFECYCLE_ACTIONS,
-  noteLifecycle,
   NoteLifecycleError,
-} from "../../../../src/core/brain/notes/lifecycle.ts";
-import { RECOVERABILITY_STATE } from "../../../../src/core/rules/gates/recoverability.ts";
-import { CountGuardError } from "../../../../src/core/brain/count-guard.ts";
+} from "../../../../src/core/paths/index.ts";
+import { RECOVERABILITY_STATE } from "../../../../src/core/paths/index.ts";
+import { CountGuardError } from "../../../../src/core/answers/count-guard.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import {
-  FRESHEN_PENDING_FILE,
-  readFreshenPending,
-  settleFreshenPending,
-} from "../../../../src/core/search/freshen.ts";
+import { FRESHEN_PENDING_FILE } from "../../../../src/core/brain/path-constants.ts";
+import { readFreshenPending, settleFreshenPending } from "../../../../src/core/search/freshen.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";

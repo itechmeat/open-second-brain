@@ -33,15 +33,19 @@ import { Database } from "bun:sqlite";
 import { closeDatabase } from "../../sqlite-close.ts";
 import { observeClock } from "../../store/clock-store.ts";
 import { compareHlc, parseHlc } from "../../store-engine/index.ts";
-import { readBlobBody, scanShard, type ShardScan } from "../../store/reader.ts";
+import { readBlobBody, scanShard } from "../../store/reader.ts";
+import type { ShardScan } from "../../store-engine/index.ts";
 import { isReadableDeviceDir, isShardFileName } from "../../store/shard-list.ts";
 import { quarantineStamp } from "../../store/shard-quarantine.ts";
-import { blobPath, blobStamp, partitionDir } from "../../store/store-paths.ts";
-import { SIGNAL_KIND, type StorePartition } from "../../store/constants.ts";
+import { blobPath, blobStamp } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
+import { SIGNAL_KIND } from "../../store/constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
 import { SIGNAL_STATE_KIND } from "../../store/fold-signals.ts";
 import { LANE_ENTRY_KIND } from "../../store/lane-records.ts";
 import { TOMBSTONE_KINDS } from "../../store/removal-backlog.ts";
-import { isBlobRef, type StoreRecord } from "../../store/envelope.ts";
+import { isBlobRef } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { LATEST_SCHEMA_VERSION, readSchemaVersion } from "../schema.ts";
 import { Store } from "../store.ts";
 import {
@@ -61,7 +65,8 @@ import {
   WRITER_LEASE_BLOCKING_BUDGET_MS,
   writerLeaseCheckIn,
 } from "../store/writer-lock.ts";
-import { SearchError, type ResolvedSearchConfig } from "../types.ts";
+import { SearchError } from "../search-error.ts";
+import type { ResolvedSearchConfig } from "../types.ts";
 import {
   STORE_CATCH_UP_INTERVAL_ENV,
   STORE_CATCH_UP_INTERVAL_MS,

@@ -42,13 +42,14 @@ import {
 import { readPulseSnapshot } from "../../src/core/pulse/snapshot.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import {
   autoViewAudit,
   runAutoViewPass,
   type AutoViewTrigger,
 } from "../../src/core/view/auto-render.ts";
-import { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
+import { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../../src/core/paths/index.ts";
 import { pulsePageFile, refreshPulsePage } from "../../src/core/view/pulse-page.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
 import { boardCheck, boardNameTaken } from "../../src/core/brain/doctor/board-check.ts";

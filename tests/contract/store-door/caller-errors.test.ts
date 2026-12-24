@@ -12,7 +12,7 @@ import {
   readStreamRecords,
   type StreamReadOptions,
 } from "../../../src/core/store-engine/index.ts";
-import { GC_HINT_EVERY } from "../../../src/core/store/constants.ts";
+import { GC_HINT_EVERY } from "../../../src/core/store-engine/index.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
   appendShard,

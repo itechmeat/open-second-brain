@@ -49,7 +49,9 @@ import {
 } from "../../../core/commitments/decisions/open-store.ts";
 import { queryDecisionChangeHistory } from "../../../core/commitments/decisions/receipts.ts";
 import { recallRatedDecisions } from "../../../core/commitments/decisions/recall.ts";
-import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { ok, okJson } from "../../output.ts";
+import { parse, resolveBrainVault } from "../helpers.ts";
 
 const USAGE_ERROR_EXIT = 2;
 

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * A preference the dream pass drafts keeps the strictest visibility of the
  * records it is drafted from.
@@ -28,11 +28,8 @@ import { moveToRetired, writePreference } from "../../../src/core/rules/preferen
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { BRAIN_RETIRED_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
-import {
-  pageVisibility,
-  REMOTE_DENY_VISIBILITY_TOKEN,
-} from "../../../src/core/graph/visibility.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
+import { pageVisibility, REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { MCPServer } from "../../../src/mcp/server.ts";
 
@@ -97,7 +94,7 @@ function seed(
       date: stamp.slice(0, 10),
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   if (tokens.length > 0) stampVisibility(path, tokens);
 }

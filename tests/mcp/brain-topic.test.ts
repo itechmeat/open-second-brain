@@ -12,12 +12,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  SESSION_ENV,
-  SESSION_FIELD,
-  sessionKey,
-} from "../../src/core/delivery/agent-context/session-identity.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { SESSION_ENV, SESSION_FIELD, sessionKey } from "../../src/core/text/index.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";

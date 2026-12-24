@@ -18,10 +18,10 @@ import { CONTINUITY_GRAMMAR } from "../audit/continuity/store.ts";
 import {
   DECISIONS_GRAMMAR,
   jsonlLedgerGrammar,
-  JSONL_LEDGER_EXT,
   RECEIPT_GRAMMAR,
   type LedgerShardGrammar,
 } from "../brain/ledger-shards.ts";
+import { JSONL_LEDGER_EXT } from "../brain/path-constants.ts";
 import { FRESHEN_CLAIM_FILE, FRESHEN_PENDING_FILE } from "../brain/path-constants.ts";
 import { LINEAGE_STATE_GRAMMARS } from "../audit/lineage/ledger.ts";
 import { LOG_HEAD_GRAMMAR } from "../brain/log.ts";
@@ -29,7 +29,8 @@ import { ANY_SURFACE_GRAMMAR } from "../audit/metrics.ts";
 import { PREF_AUDIT_GRAMMAR } from "../audit/attestation/store-facts.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR } from "../reliability/audit.ts";
 import { STATE_SURFACE_ID, type StateSurfaceId } from "../state/surfaces.ts";
-import { LEDGER_ROW_KIND, LEDGER_STREAM, LOG_EVENT_KIND } from "../store/constants.ts";
+import { LEDGER_ROW_KIND, LOG_EVENT_KIND } from "../store/constants.ts";
+import { LEDGER_STREAM } from "../store-engine/index.ts";
 import { DUAL_WRITE_LEDGERS, type RowPartition } from "../store/dual-write-records.ts";
 import { LANE_ENTRY_KIND } from "../store/lane-records.ts";
 import {

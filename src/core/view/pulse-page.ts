@@ -83,16 +83,12 @@ import { renameWithRetry } from "../fs-atomic.ts";
 import { destinationInGatedVault } from "../migration-gate.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
-import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
+import { LockBusyError } from "../store-engine/index.ts";
+import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { opensPulsePage } from "./default-folder.ts";
-import {
-  DEVICE_HOOK_AUDIT_DIR,
-  VIEW_PULSE_MARKER,
-  VIEW_PULSE_PAGE,
-  VIEW_PAGE_EXT,
-  VIEW_TEMP_PREFIX,
-} from "./constants.ts";
+import { DEVICE_HOOK_AUDIT_DIR, VIEW_PULSE_PAGE, VIEW_PAGE_EXT } from "../paths/index.ts";
+import { VIEW_PULSE_MARKER, VIEW_TEMP_PREFIX } from "./constants.ts";
 import { pageFileInside, requirePolicyOperations } from "../paths/index.ts";
 import {
   isMissingOperation,

@@ -8,7 +8,8 @@
 
 import { defaultConfigPath } from "../../../core/config.ts";
 import { SearchError } from "../../../core/search/index.ts";
-import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { parse, resolveBrainVault } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";

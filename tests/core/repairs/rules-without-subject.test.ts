@@ -29,7 +29,8 @@ import {
   rulesWithoutSubjectRule,
 } from "../../../src/core/repairs/rules/rules-without-subject.ts";
 import { undoRepairs } from "../../../src/core/repairs/undo.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { append, repairsOn } from "./helpers.ts";
 

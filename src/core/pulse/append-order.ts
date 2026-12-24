@@ -22,7 +22,7 @@
  * A leaf: it imports types only.
  */
 
-import type { PlannedRecord } from "./outcomes.ts";
+import type { PlannedRecord } from "./change-context.ts";
 
 /**
  * Append `planned` in order through `append`, which returns the ids the

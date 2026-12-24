@@ -19,7 +19,7 @@ import {
   releaseIfRequested,
   takeDreamOwner,
 } from "../../../../src/core/dream/owner/owner.ts";
-import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { addQuarantine } from "../../../../src/core/store/shard-quarantine-write.ts";

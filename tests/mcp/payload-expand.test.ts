@@ -19,7 +19,7 @@ import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts"
 import { payloadsDir } from "../../src/core/state/machine-state-paths.ts";
 import { PayloadRegistry } from "../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 

@@ -25,7 +25,7 @@ import {
   listLaneFiles,
   writeLaneText,
 } from "../../store/lane-pages.ts";
-import { hasTitleWords, titleKeySlug } from "../../vault.ts";
+import { hasTitleWords, titleKeySlug } from "../../text/index.ts";
 
 const CONVENTIONAL_BREAKING_RE = /^[a-z]+(\([^)]*\))?!:/;
 const REVERT_RE = /^revert\b/i;

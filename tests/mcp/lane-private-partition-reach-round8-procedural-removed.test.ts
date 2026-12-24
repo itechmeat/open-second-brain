@@ -24,14 +24,11 @@ import {
   listProceduralMemory,
   proceduralEntryId,
 } from "../../src/core/surface/procedural-memory.ts";
-import { reachView } from "../../src/core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { reachView } from "../../src/core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { withPrivateShown } from "../../src/core/store/caller-reach.ts";
-import {
-  laneEntryInPrivate,
-  removeLanePage,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { removeLanePage, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { lanePlaceOf } from "../../src/core/store/lane-paths.ts";
 import { winnerHeldInPrivate } from "../../src/core/store/lane-reach-guard.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";

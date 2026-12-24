@@ -9,8 +9,9 @@ import { dirname, join } from "node:path";
 
 import { probeIndexedStore, storeIndexPath } from "../../../../src/core/store/index-location.ts";
 import type { ResolvedSearchConfig } from "../../../../src/core/search/types.ts";
-import type { PlatformDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { PlatformDirsEnv } from "../../../../src/core/paths/index.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { ensureStore } from "../../store/fixtures/temp-store.ts";
 import { makeConfig } from "../../../helpers/search-fixtures.ts";
 

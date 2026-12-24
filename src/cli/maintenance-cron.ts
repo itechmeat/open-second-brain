@@ -32,12 +32,12 @@ import {
   parseRecipeFormat,
   renderCronRecipe,
   renderSystemdTimer,
-  shellQuote,
   singleLinePath,
   type CronRecipeOptions,
   type CronRecipeSpec,
   type RecipeFormat,
 } from "./cron-recipe.ts";
+import { shellQuote } from "../core/shell-quote.ts";
 
 /**
  * Stem of the per-vault job name. The full name appends a vault suffix

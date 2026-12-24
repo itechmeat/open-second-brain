@@ -19,25 +19,23 @@ import { relative } from "node:path";
 
 import { canonicalNotePath } from "../../../core/path-safety.ts";
 
-import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../../core/sources/owner-scope-view.ts";
 import {
   parsePayloadJson,
   PayloadJsonError,
   payloadStripNote,
   type PayloadStrip,
 } from "../../../core/brain/payload-json.ts";
-import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
-import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
+import { ResponseCheckError } from "../../../core/answers/response-checks.ts";
+import { ResponseShapeError } from "../../../core/answers/response-shape.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   openRulePolicy,
   parse,
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { DESIGN_NOTE_READS } from "../../../core/commitments/decisions/design-note-reads.ts";
 
 const USAGE =

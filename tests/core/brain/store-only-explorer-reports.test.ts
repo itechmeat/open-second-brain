@@ -8,8 +8,8 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { collectExplorerConsole } from "../../../src/core/brain/explorer-console.ts";
-import { writeReportSnapshot } from "../../../src/core/brain/report-snapshot.ts";
+import { collectExplorerConsole } from "../../../src/core/brain/temporal/explorer-console.ts";
+import { writeReportSnapshot } from "../../../src/core/brain/temporal/report-snapshot.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 

@@ -1,7 +1,7 @@
 import { defaultConfigPath } from "../core/config.ts";
 import { coerceBool, coerceInt, coerceStr } from "./coerce.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/index.ts";
 
 export const WATCHDOG_TOOLS: ReadonlyArray<ToolDefinition> = [
   {

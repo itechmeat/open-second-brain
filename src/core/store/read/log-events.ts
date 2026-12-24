@@ -22,8 +22,9 @@
 import { listLogShardFiles, readLogDay, type LogShardFile } from "../../brain/log-jsonl.ts";
 import type { BrainLogEntry } from "../../brain/log.ts";
 import type { BrainLogEventKind } from "../../brain/types.ts";
-import { LOG_EVENT_KIND, STORE_PARTITIONS, type StorePartition } from "../constants.ts";
-import { compareRecords, type StoreRecord } from "../envelope.ts";
+import { LOG_EVENT_KIND } from "../constants.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../../store-engine/index.ts";
+import { compareRecords, type StoreRecord } from "../../store-engine/index.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
 import { activeStoreReadView } from "./read-view.ts";
 import { readStreamViewed } from "./viewed-read.ts";

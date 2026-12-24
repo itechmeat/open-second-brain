@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { normalizeContextLane } from "../../../src/core/delivery/context-lanes.ts";
 import { packContext } from "../../../src/core/delivery/context-pack.ts";
-import { CONTEXT_GUARD_PLACEHOLDER } from "../../../src/core/brain/policy/safety/context-guard.ts";
+import { CONTEXT_GUARD_PLACEHOLDER } from "../../../src/core/text/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchMembers } from "../../helpers/search-members.ts";

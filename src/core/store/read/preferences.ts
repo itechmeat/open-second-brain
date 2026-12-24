@@ -32,14 +32,14 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../../brain/path-constants.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { PREFERENCE_COUNTER_FIELDS } from "../constants.ts";
 import { preferenceFields } from "../dual-write-records.ts";
 import type { PreferenceCounters } from "../fold-preferences.ts";
 import { storeFieldsOf } from "../preference-fields.ts";
 import { isPrivatePageFile } from "../private-page.ts";
-import type { StoreInspection } from "../store-open.ts";
+import type { StoreInspection } from "../../store-engine/index.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
 import { countersAtReach, readEntitiesOf } from "./store-entities.ts";
 

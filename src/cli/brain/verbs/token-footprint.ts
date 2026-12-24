@@ -6,7 +6,8 @@
  */
 
 import { computeTokenFootprint } from "../../../core/audit/token-footprint.ts";
-import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, okJson } from "../../output.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 
 export async function cmdBrainTokenFootprint(argv: string[]): Promise<number> {

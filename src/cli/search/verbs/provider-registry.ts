@@ -8,11 +8,10 @@
  */
 
 import type { EmbeddingModelPreset } from "../../../core/search/index.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
 import {
-  CliError,
   flagBoolean,
   flagString,
-  parseFlags,
   resolveConfig,
   VAULT_FLAGS,
   requireSearchVault,

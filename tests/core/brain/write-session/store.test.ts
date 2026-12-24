@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { readDeviceId } from "../../../../src/core/config.ts";
 import {
   allocateWriteSessionId,
   createWriteSession,
@@ -73,7 +74,7 @@ test("writeSessionDir nests under Brain/.sessions/write", () => {
 });
 
 test("session id grammar accepts allocated ids and rejects traversal shapes", () => {
-  const id = allocateWriteSessionId(vault, NOW);
+  const id = allocateWriteSessionId(vault, NOW, readDeviceId);
   expect(isWriteSessionId(id)).toBe(true);
   expect(id.startsWith("ws-")).toBe(true);
   expect(isWriteSessionId("../../etc/passwd")).toBe(false);
@@ -83,15 +84,15 @@ test("session id grammar accepts allocated ids and rejects traversal shapes", ()
 });
 
 test("createWriteSession claims ids exclusively - same-second creates never collide", () => {
-  const a = createWriteSession(vault, NOW, (id) => record(id));
-  const b = createWriteSession(vault, NOW, (id) => record(id));
+  const a = createWriteSession(vault, NOW, readDeviceId, (id) => record(id));
+  const b = createWriteSession(vault, NOW, readDeviceId, (id) => record(id));
   expect(a.id).not.toBe(b.id);
   expect(readWriteSession(vault, a.id, NOW).session).not.toBeNull();
   expect(readWriteSession(vault, b.id, NOW).session).not.toBeNull();
 });
 
 test("a structurally incomplete record reads as an error probe (fail closed)", () => {
-  const id = allocateWriteSessionId(vault, NOW);
+  const id = allocateWriteSessionId(vault, NOW, readDeviceId);
   mkdirSync(writeSessionDir(vault), { recursive: true });
   writeFileSync(
     writeSessionPath(vault, id),
@@ -111,15 +112,15 @@ test("sweep removes *.json files whose names violate the id grammar", () => {
 });
 
 test("allocateWriteSessionId never collides with an existing session file", () => {
-  const first = allocateWriteSessionId(vault, NOW);
+  const first = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(vault, record(first));
-  const second = allocateWriteSessionId(vault, NOW);
+  const second = allocateWriteSessionId(vault, NOW, readDeviceId);
   expect(second).not.toBe(first);
   expect(isWriteSessionId(second)).toBe(true);
 });
 
 test("save + read round-trips a record with snake_case on disk", () => {
-  const id = allocateWriteSessionId(vault, NOW);
+  const id = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(
     vault,
     record(id, {
@@ -153,7 +154,7 @@ test("missing session reads as a null probe without error", () => {
 });
 
 test("corrupted session file reads as an error probe, never throws", () => {
-  const id = allocateWriteSessionId(vault, NOW);
+  const id = allocateWriteSessionId(vault, NOW, readDeviceId);
   mkdirSync(writeSessionDir(vault), { recursive: true });
   writeFileSync(writeSessionPath(vault, id), "{broken");
   const probe = readWriteSession(vault, id, NOW);
@@ -162,7 +163,7 @@ test("corrupted session file reads as an error probe, never throws", () => {
 });
 
 test("lazy TTL: an expired non-terminal session reads as failed/expired", () => {
-  const id = allocateWriteSessionId(vault, NOW);
+  const id = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(vault, record(id, { status: "needs-correction" }));
   const fresh = readWriteSession(vault, id, NOW);
   expect(fresh.session!.status).toBe("needs-correction");
@@ -172,7 +173,7 @@ test("lazy TTL: an expired non-terminal session reads as failed/expired", () => 
 });
 
 test("lazy TTL leaves terminal sessions untouched", () => {
-  const id = allocateWriteSessionId(vault, NOW);
+  const id = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(vault, record(id, { status: "done" }));
   const probe = readWriteSession(vault, id, LATER);
   expect(probe.session!.status).toBe("done");
@@ -181,20 +182,20 @@ test("lazy TTL leaves terminal sessions untouched", () => {
 
 test("listWriteSessions returns sessions sorted by created_at then id", () => {
   expect(listWriteSessions(vault, NOW)).toEqual([]);
-  const a = allocateWriteSessionId(vault, NOW);
+  const a = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(vault, record(a, { createdAt: "2026-06-04T09:00:00Z" }));
-  const b = allocateWriteSessionId(vault, NOW);
+  const b = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(vault, record(b, { createdAt: "2026-06-04T08:00:00Z" }));
   const sessions = listWriteSessions(vault, NOW);
   expect(sessions.map((s) => s.id)).toEqual([b, a]);
 });
 
 test("delete removes the file; sweep removes terminal and expired sessions", () => {
-  const done = allocateWriteSessionId(vault, NOW);
+  const done = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(vault, record(done, { status: "done" }));
-  const expired = allocateWriteSessionId(vault, NOW);
+  const expired = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(vault, record(expired, { status: "needs-llm-step" }));
-  const live = allocateWriteSessionId(vault, NOW);
+  const live = allocateWriteSessionId(vault, NOW, readDeviceId);
   saveWriteSession(vault, record(live, { expiresAt: "2026-06-06T10:00:00Z" }));
 
   deleteWriteSession(vault, done, SNAPSHOT_GATE);

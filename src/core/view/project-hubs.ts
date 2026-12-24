@@ -29,18 +29,18 @@
 import { compareCodeUnits } from "../store/compare.ts";
 import { TOPIC_PROJECT_SCOPE_PREFIX } from "../topics/index.ts";
 import type { TopicFold, TopicState } from "../topics/index.ts";
-import { VIEW_DECISIONS_PAGE, VIEW_PAGE_EXT, VIEW_PROJECTS_DIR } from "./constants.ts";
+import { VIEW_DECISIONS_PAGE, VIEW_PAGE_EXT, VIEW_PROJECTS_DIR } from "../paths/index.ts";
 import type { ViewStrings } from "./i18n.ts";
 import {
   FIXED_LINE_KEY_PREFIX,
   idLine,
   linkLabel,
-  plainText,
   relativeLink,
   type PageLine,
   type PageModel,
   type ViewEntry,
 } from "./pages.ts";
+import { plainText } from "../text/index.ts";
 import { lineText } from "./topic-pages.ts";
 import type { ViewTopicOperations } from "./ports.ts";
 import type { TopicRef } from "./view-links.ts";

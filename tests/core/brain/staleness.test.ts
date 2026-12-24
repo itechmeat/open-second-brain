@@ -30,7 +30,7 @@ import {
   MATERIALIZE_UNKNOWN_REASON,
   stalenessReason,
 } from "../../../src/core/upkeep/staleness.ts";
-import { MS_PER_DAY } from "../../../src/core/brain/time.ts";
+import { MS_PER_DAY } from "../../../src/core/paths/index.ts";
 
 function setup(): string {
   return mkdtempSync(join(tmpdir(), "o2b-staleness-"));

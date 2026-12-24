@@ -20,7 +20,8 @@ import {
   withDreamPassLock,
 } from "../../../../src/core/dream/owner/owner.ts";
 import { ensureVaultCurrent } from "../../../helpers/ensure-current.ts";
-import { STORE_IDENTITY_FILE, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
+import { STORE_IDENTITY_FILE } from "../../../../src/core/store-engine/index.ts";
+import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";

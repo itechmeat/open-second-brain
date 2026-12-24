@@ -1,4 +1,5 @@
-import type { ScanResult, SignalRecord } from "../dream-plan.ts";
+import type { ScanResult } from "../dream-plan.ts";
+import type { SignalRecord } from "../../rules/index.ts";
 import type { CollectEvidenceOptions, CollectedEvidence, EvidenceDay } from "../../rules/index.ts";
 import type { RulesDreamPassGroup } from "../../rules/index.ts";
 import type { BrainLogEntry } from "../../brain/log.ts";

@@ -13,13 +13,14 @@ import { join } from "node:path";
 
 import { resolveStoreLaneRef } from "../../src/core/brain/artifact-ref-resolve.ts";
 import { readerRefView } from "../../src/core/brain/artifact-ref-view.ts";
-import { ownerScopeView } from "../../src/core/brain/owner-scope-view.ts";
-import { reachView } from "../../src/core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { ownerScopeView } from "../../src/core/sources/owner-scope-view.ts";
+import { reachView } from "../../src/core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { persistTension } from "../../src/core/claims/tensions.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import {
   claimSourceIsPrivate,

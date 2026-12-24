@@ -41,7 +41,7 @@ import type { Readable, Writable } from "node:stream";
 
 import { RequestDrain, resolveDrainDeadlineMs } from "./drain.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../origin-channel.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 
 /**
  * What a stdio connection establishes about its caller.
@@ -53,7 +53,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.t
  * host can spawn a stdio subprocess - and the alternative, minting
  * `remote` here, would take an operator's own reserved pages away from
  * their own editor and their own CLI. The limit is stated rather than
- * papered over; see `src/core/graph/transport-reach.ts`.
+ * papered over; see `src/core/paths/transport-reach.ts`.
  */
 export const STDIO_TRANSPORT_REACH: TransportReach = TRANSPORT_REACH.local;
 

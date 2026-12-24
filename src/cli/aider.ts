@@ -34,8 +34,8 @@ import {
   bracketAiderSession,
   renderAiderSidecar,
   resolveAiderSidecarPath,
-  type AiderSpawnResult,
 } from "../core/install/adapters/aider-wrapper.ts";
+import type { AiderSpawnResult } from "../core/install/index.ts";
 import { extractPreCompactRecords } from "../core/delivery/pre-compact-extract.ts";
 
 export async function handleAiderSubcommand(argv: string[]): Promise<number> {

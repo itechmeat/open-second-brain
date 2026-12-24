@@ -45,12 +45,8 @@ import {
 export { realPathKeyLookup, realPathOf, realPathResolver } from "../fs/index.ts";
 export { INSTALL_TARGET_ID, INSTALL_TARGET_IDS, isInstallTargetId } from "../paths/index.ts";
 export type { InstallTargetId } from "../paths/index.ts";
-import {
-  APP_DIR_NAME,
-  dataBaseDir,
-  windowsRoamingAppData,
-  type PlatformDirsEnv,
-} from "./platform-dirs.ts";
+import { APP_DIR_NAME, type PlatformDirsEnv } from "../paths/index.ts";
+import { dataBaseDir, windowsRoamingAppData } from "./platform-dirs.ts";
 import { envValue } from "../short-name.ts";
 
 // ---------- The target vocabulary ----------

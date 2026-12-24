@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * The lanes whose page name carries a title slug inside a longer stem, as
  * one table per lane group:
@@ -43,7 +43,7 @@ import {
 } from "../../../../src/core/brain/notes/write-session/panel.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { slugify, titleKeySlug } from "../../../../src/core/vault.ts";
+import { slugify, titleKeySlug } from "../../../../src/core/text/index.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
@@ -203,12 +203,18 @@ describe("panels: two sessions of one topic and day across an upgrade", () => {
     const legacy = `Brain/decisions/panels/panel-${DAY}-${slugify(topic)}.md`;
     // A session an older release opened, aimed at the old name.
     const first = openPanelSession(vault, {
+      readDeviceId,
       agent: "tester",
       topic,
       now: NOW.toISOString(),
       targetPath: legacy,
     });
-    const second = openPanelSession(vault, { agent: "tester", topic, now: NOW.toISOString() });
+    const second = openPanelSession(vault, {
+      readDeviceId,
+      agent: "tester",
+      topic,
+      now: NOW.toISOString(),
+    });
     expect(second.target_path).toBe(
       `Brain/decisions/panels/panel-${DAY}-${titleKeySlug(topic)}.md`,
     );
@@ -272,7 +278,8 @@ const EXCLUSIVE_LANES: readonly ExclusiveLane[] = [
     // A panel's target is fixed when the session opens and refused at
     // commit when occupied, so the target it opens with is the answer.
     write: (topic) =>
-      openPanelSession(vault, { agent: "tester", topic, now: NOW.toISOString() }).target_path,
+      openPanelSession(vault, { readDeviceId, agent: "tester", topic, now: NOW.toISOString() })
+        .target_path,
     refusesAtWrite: false,
   },
 ];

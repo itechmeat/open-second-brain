@@ -30,7 +30,7 @@ import {
 } from "../../../src/core/search/benchmark.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 
 const FIXTURE = join(import.meta.dir, "..", "..", "fixtures", "recall-benchmark");

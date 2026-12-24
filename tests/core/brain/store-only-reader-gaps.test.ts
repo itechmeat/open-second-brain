@@ -19,17 +19,17 @@ import {
 } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import {
   emitRecallTelemetry,
-  listRecallTelemetry,
-  RECALL_CHANNEL,
   summarizeRecallTelemetry,
 } from "../../../src/core/search/recall-telemetry.ts";
+import { listRecallTelemetry } from "../../../src/core/audit/continuity/telemetry-facts.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import { computeTokenFootprint } from "../../../src/core/audit/token-footprint.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { vaultDelta } from "../../../src/core/discipline/vault-delta.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
-import { resolveDeviceId } from "../../../src/core/config.ts";
+import { resolveDeviceId, readDeviceId } from "../../../src/core/config.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -59,6 +59,7 @@ describe("the vault delta on a switched machine", () => {
     const { id } = writeSignal(env.vault, signalInput("late-retire"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     Bun.sleepSync(5);
     const start = new Date();

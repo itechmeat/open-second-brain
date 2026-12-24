@@ -33,13 +33,11 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainConfigPath, brainDirs } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
-import {
-  BRAIN_CONFIDENCE,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-} from "../../src/core/brain/types.ts";
+import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
-import { readResource, type ResourceContext } from "../../src/mcp/resources.ts";
+import { readResource } from "../../src/mcp/resources.ts";
+import type { ResourceContext } from "../../src/mcp/resources-shared.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

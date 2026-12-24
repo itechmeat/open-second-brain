@@ -1,5 +1,5 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync } from "node:fs";
@@ -7,12 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
-import {
-  preferencePath,
-  processedSignalPath,
-  signalPath,
-  vaultRelative,
-} from "../../src/core/brain/paths.ts";
+import { preferencePath, processedSignalPath, signalPath } from "../../src/core/brain/paths.ts";
+import { vaultRelative } from "../../src/core/path-safety.ts";
 import { moveToRetired, writePreference } from "../../src/core/rules/preference.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { buildRetentionReview } from "../../src/core/rules/retention.ts";
@@ -76,7 +72,7 @@ describe("buildRetentionReview", () => {
         date: "2026-04-01",
         slug: "discarded-signal",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const activeSignal = signalPath(vault, "2026-04-01", "discarded-signal");
     const processedSignal = processedSignalPath(vault, "2026-04-01", "discarded-signal");

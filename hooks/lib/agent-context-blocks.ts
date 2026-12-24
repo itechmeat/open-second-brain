@@ -34,7 +34,7 @@ import {
   decisionThresholdsPathFor,
   resolveDecisionModelConfig,
 } from "../../src/core/decision-model/config.ts";
-import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
+import type { DecisionProvider } from "../../src/core/decision-model/index.ts";
 import { runHeadSelect } from "../../src/core/delivery/agent-context/head-select.ts";
 import {
   buildHeadsBlock,
@@ -59,13 +59,13 @@ import {
   type SessionBoardSource,
 } from "../../src/core/board/index.ts";
 import { readGitRepositoryLayout } from "../../src/core/project-history/git/reader.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { sayMissingOperation } from "./board-session.ts";
 import type { InjectionMeter } from "./standing-block.ts";
 import { LANE_BUDGETED } from "./standing-block.ts";
 import type { InjectionLimits } from "./active-context.ts";
-import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../src/core/runtime/index.ts";
+import { processDirsEnv } from "../../src/core/runtime/index.ts";
 const { resolveNamedSecret: hookResolveSecret } =
   await import("../../src/core/brain/secrets/index.ts");
 

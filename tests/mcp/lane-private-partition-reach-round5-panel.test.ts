@@ -13,10 +13,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import { openPanelSession } from "../../src/core/brain/notes/write-session/panel.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";
-import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
@@ -46,7 +48,8 @@ function seed(): LaneEnv {
   return e;
 }
 
-const open = (e: LaneEnv) => openPanelSession(e.vault, { agent: "tester", topic: TOPIC, now: NOW });
+const open = (e: LaneEnv) =>
+  openPanelSession(e.vault, { readDeviceId, agent: "tester", topic: TOPIC, now: NOW });
 
 describe("a panel session whose topic a private panel of the day holds", () => {
   test("a remote open gets the fixed refusal and writes nothing", () => {

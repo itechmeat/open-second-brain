@@ -24,6 +24,7 @@ import {
 } from "../../../src/core/upkeep/health-baseline.ts";
 import { openUpkeep } from "../../../src/core/upkeep/index.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { recompileOperations } from "../../helpers/upkeep-ports.ts";
 
 const upkeep = await openUpkeep().groups(
   "actions",
@@ -220,7 +221,25 @@ const ENTRIES: ReadonlyArray<Entry> = [
     entry: "assertRecompileEntryAtReach",
     operations: ["storePreferenceEntry"],
     call: (policy) =>
-      upkeep.assertRecompileEntryAtReach(vault, { page: "x" } as never, configPath, policy),
+      upkeep.assertRecompileEntryAtReach(
+        vault,
+        { page: "x" } as never,
+        configPath,
+        policy,
+        recompileOperations.planRecompile,
+      ),
+  },
+  {
+    entry: "assertRecompileEntryAtReach",
+    operations: ["planRecompile"],
+    call: ({ planRecompile }: typeof recompileOperations) =>
+      upkeep.assertRecompileEntryAtReach(
+        vault,
+        { page: "x" } as never,
+        configPath,
+        testRulePolicy,
+        planRecompile,
+      ),
   },
   {
     entry: "runMaintenance",
@@ -262,7 +281,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     entry: "applyHygienePlan",
-    operations: ["snapshotGate"],
+    operations: ["snapshotGate", "archivePage", "executeRecompile", "planRecompile"],
     call: (port) =>
       upkeep.applyHygienePlan(
         vault,

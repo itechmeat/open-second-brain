@@ -16,7 +16,7 @@ import {
   replyLines,
   type ReplyForm,
 } from "../../../src/core/pulse/reply.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { boardOfRecords, type BoardFiles } from "./fixtures/board-store.ts";
 import { namedBoardRecords } from "./fixtures/named-board.ts";
 import {

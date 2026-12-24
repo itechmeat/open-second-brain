@@ -118,6 +118,9 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
   store: {
     "./init-store.ts": ["ensureBrainStore", "requireNewBrainClaims"],
   },
+  configTemplate: {
+    "../brain/config-template.ts": ["DEFAULT_BRAIN_CONFIG_YAML"],
+  },
   boardHost: {
     "./board-host.ts": ["BOARD_HOST"],
   },
@@ -151,6 +154,7 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "InstallAiderGroup",
     "InstallBoardHostGroup",
     "InstallBrainGroup",
+    "InstallConfigTemplateGroup",
     "InstallEnvironmentGroup",
     "InstallFrictionGroup",
     "InstallGroupName",

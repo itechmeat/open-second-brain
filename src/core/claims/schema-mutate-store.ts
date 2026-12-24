@@ -58,11 +58,13 @@ import {
   computeSchemaPackDigest,
   readRecordedSchemaPackDigest,
   schemaAttestation,
-  SCHEMA_DECIDED_RECORDS_FIELD,
   SCHEMA_MUTATION_AUDIT_ACTION,
-  SCHEMA_MUTATION_AUDIT_DIR,
   SCHEMA_PACK_DIGEST_FIELD,
 } from "./schema-integrity.ts";
+import {
+  SCHEMA_DECIDED_RECORDS_FIELD,
+  SCHEMA_MUTATION_AUDIT_DIR,
+} from "../audit/attestation/store-facts.ts";
 import { readStoreSchemaPack, renderSchemaBlock, type SchemaPack } from "./schema-pack.ts";
 import {
   schemaDecidingRecords,

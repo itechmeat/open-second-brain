@@ -125,7 +125,14 @@ export const UPKEEP_GROUPS: Readonly<
 /** The types the door forwards, by the file that declares them. */
 export const UPKEEP_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./hygiene/detectors/capture-scope.ts": ["ArchiveStampAudit"],
-  "./hygiene/types.ts": ["HygieneFinding", "HygieneScanReport", "HygieneSeverity"],
+  "./hygiene/types.ts": [
+    "HygieneFinding",
+    "HygieneScanReport",
+    "HygieneSeverity",
+    "RecompileEntry",
+    "RecompilePlan",
+    "RecompileResult",
+  ],
   "./hygiene/stale-dependency-join.ts": ["StaleDependencyRow"],
   "./maintenance/action-scorer.ts": ["ActionInputs"],
   "./maintenance/collect.ts": ["MaintenanceCollectPolicy"],

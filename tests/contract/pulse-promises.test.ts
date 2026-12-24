@@ -21,8 +21,9 @@ import {
   type PulseWriteAnswer,
 } from "../../src/core/pulse/index.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
-import { partitionDir } from "../../src/core/store/store-paths.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
+import { partitionDir } from "../../src/core/store-engine/index.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * `computeBrainStatus`'s derived `maintenance_debt` block
  * (nothing-writes-silently, Unit D / t_6285e06f).
@@ -49,7 +49,7 @@ import { dream } from "../../helpers/dream.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 
@@ -94,7 +94,7 @@ function seedPromotion(topic = "maint-debt-topic"): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

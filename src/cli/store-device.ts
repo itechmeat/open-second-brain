@@ -12,28 +12,24 @@
  * error is a `{ ok: false, reason, error }` answer on stdout.
  */
 
-import {
-  ConfigReadError,
-  isValidDeviceId,
-  readDeviceId,
-  resolveAgentName,
-  resolveDeviceId,
-  resolveVault,
-} from "../core/config.ts";
+import { ConfigReadError, isValidDeviceId } from "../core/paths/index.ts";
+import { readDeviceId, resolveAgentName, resolveDeviceId, resolveVault } from "../core/config.ts";
 import {
   DeviceRetireRefusal,
   listDevices,
   retireDevice,
   type DeviceEntry,
 } from "../core/store/device-roster.ts";
-import { PartitionUnavailableError } from "../core/store/appender.ts";
-import { openStore, StoreOpenError, type StoreHandle } from "../core/store/store-open.ts";
+import { PartitionUnavailableError } from "../core/store-engine/index.ts";
+import { openStore } from "../core/store/store-open.ts";
+import { StoreOpenError } from "../core/store-engine/index.ts";
+import type { StoreHandle } from "../core/store/store-handle.ts";
 import {
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { sortedReplacer } from "./helpers.ts";
+import { sortedReplacer } from "./sorted-replacer.ts";
 
 const LIST_USAGE = "usage: o2b store device list [--config <file>] [--json]";
 const RETIRE_USAGE =

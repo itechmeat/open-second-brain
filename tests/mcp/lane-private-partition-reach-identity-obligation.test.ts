@@ -18,8 +18,9 @@ import { obligationPath } from "../../src/core/brain/paths.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryKey } from "../../src/core/store/lane-records.ts";
 import { moveLanePage } from "../../src/core/store/lane-pages.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
-import { isIdentitySuffixedStem, slugify, titleSlug } from "../../src/core/vault.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { isIdentitySuffixedStem } from "../../src/core/vault.ts";
+import { slugify, titleSlug } from "../../src/core/text/index.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   callJson,

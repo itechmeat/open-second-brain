@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { runCli } from "../helpers/run-cli.ts";
-import { INSTALL_TARGET_IDS, RUNTIME_FACTS } from "../../src/core/runtime/host-facts.ts";
+import { INSTALL_TARGET_IDS } from "../../src/core/paths/index.ts";
+import { RUNTIME_FACTS } from "../../src/core/runtime/host-facts.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

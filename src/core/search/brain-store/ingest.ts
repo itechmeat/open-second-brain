@@ -11,10 +11,10 @@
 
 import { posix } from "node:path";
 
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { sha256Hex } from "../../integrity/index.ts";
-import { STORE_FORMAT_VERSION } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import { STORE_FORMAT_VERSION } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { chunkMarkdown } from "../chunker.ts";
 import { expandTextForDenseScriptFts } from "../dense-script-tokenizer.ts";
 import { extractEntities } from "../entities.ts";
@@ -31,7 +31,8 @@ import {
 } from "../store/brain-records.ts";
 import type { ChunkInput } from "../store/chunks.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
-import { SEARCHABLE_STORE_STREAMS, STORE_RECORD_PATH_PREFIX } from "./constants.ts";
+import { SEARCHABLE_STORE_STREAMS } from "./constants.ts";
+import { STORE_RECORD_PATH_PREFIX } from "../../sources/provenance/store-record-path.ts";
 import { renderRecordText } from "./record-text.ts";
 import type { ShardStat } from "./shard-scan.ts";
 

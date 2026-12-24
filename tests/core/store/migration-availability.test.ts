@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DEVICE_ID_ENV } from "../../../src/core/config.ts";
+import { DEVICE_ID_ENV } from "../../../src/core/paths/index.ts";
 import {
   deviceSwitchedBody,
   MIGRATION_STREAM,
@@ -17,8 +17,8 @@ import {
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { isStoreOnly } from "../../../src/core/store/store-only.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/switch-facts.ts";
 import {
-  DEVICE_SWITCHED_KIND,
   MIGRATE_STORE_DRY_RUN_COMMAND,
   migrationAvailability,
   STORE_INIT_COMMAND,

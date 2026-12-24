@@ -10,13 +10,13 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import type { StorePartition } from "../../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../../src/core/store-engine/index.ts";
 import { forgetHeldPartition } from "../../../../src/core/store/held-ledger.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { newUlid } from "../../../../src/core/store/ulid.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { allRecords, catchUp } from "../../../../src/core/view/catch-up.ts";
-import { VIEW_DEFAULT_DIR } from "../../../../src/core/view/constants.ts";
+import { VIEW_DEFAULT_DIR } from "../../../../src/core/paths/index.ts";
 import {
   runViewPass,
   type ViewPassOptions,

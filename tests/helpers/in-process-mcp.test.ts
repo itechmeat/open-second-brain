@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import type { JsonRpcResponse } from "../../src/core/serving/index.ts";
 import { GUARDED_ENV } from "./env-leak-guard.ts";
 import { ConcurrentInProcessRunError, runInProcess } from "./in-process-cli.ts";

@@ -31,7 +31,8 @@ import {
   parseReceiptShardRef,
   type ReceiptShardRef,
 } from "../../../core/audit/receipts/types.ts";
-import { brainVerbContext, fail, openRulePolicy, parse, resolveBrainAgent } from "../helpers.ts";
+import { brainVerbContext, openRulePolicy, parse, resolveBrainAgent } from "../helpers.ts";
+import { fail } from "../../output.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { refuseDocumentDeny } from "../../../core/rules/write-disposition.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";

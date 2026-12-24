@@ -19,7 +19,8 @@ import { join, resolve } from "node:path";
 
 import { dirname } from "node:path";
 
-import { buildRecord, canonicalBodyText } from "../../../src/core/store/envelope.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
+import { canonicalBodyText } from "../../../src/core/store-engine/index.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { processLockHeld } from "../../../src/core/store/process-lock.ts";
 import { waitForRelocation } from "../../../src/core/store/relocation-marker.ts";

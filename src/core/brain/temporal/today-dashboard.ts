@@ -41,7 +41,7 @@ import {
   type OpenLoopPolicy,
   type OpenLoopScan,
 } from "../../commitments/open-loops.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecond } from "../../paths/index.ts";
 import { buildActivityTimeline, type ActivityTimeline } from "./activity-timeline.ts";
 import { buildTimelineIndex, type LogEntryAtReach } from "./build-index.ts";
 import type { TemporalEvent, TimelineIndex } from "./types.ts";

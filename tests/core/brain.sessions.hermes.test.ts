@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { hermesAdapter } from "../../src/core/brain/sessions/hermes.ts";
-import type { SessionTurn } from "../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../src/core/paths/index.ts";
 
 const FIXTURE = resolve("tests/fixtures/sessions/hermes-minimal.jsonl");
 

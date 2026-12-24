@@ -19,8 +19,9 @@ import {
 import { pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
 import { runPulseDispatcher } from "../../../src/core/pulse/trigger-run.ts";
 import type { PulseChanges } from "../../../src/core/pulse/types.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import {

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Staged dream bundles and the inbox archive (issue #195).
  *
@@ -55,7 +55,7 @@ function edgeSignal(): string {
       date: "2026-05-23",
       slug: "edge-topic",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 

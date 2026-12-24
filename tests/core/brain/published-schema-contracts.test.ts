@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The published `schemas/brain/*.schema.json` contracts, checked against the
  * REAL output of the report generators they describe.
@@ -36,11 +36,8 @@ import { preferencePath, processedSignalPath, signalPath } from "../../../src/co
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { buildRetentionReview } from "../../../src/core/rules/retention.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import {
-  BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_RETIRED_REASON,
-} from "../../../src/core/brain/types.ts";
+import { BRAIN_APPLY_RESULT, BRAIN_RETIRED_REASON } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import {
   buildComplexityReport,
   complexityPathFactors,
@@ -234,7 +231,7 @@ describe("brain.intent_review.v1", () => {
         date: `2026-05-2${index}`,
         slug: `${topic}-${index}`,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 
@@ -310,7 +307,7 @@ describe("brain.retention_review.v1", () => {
         date: "2026-04-01",
         slug: "discarded-signal",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     renameSync(
       signalPath(vault, "2026-04-01", "discarded-signal"),

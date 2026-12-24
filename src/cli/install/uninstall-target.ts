@@ -22,9 +22,10 @@ import "../../core/install/adapters/grok.ts";
 import "../../core/install/adapters/kiro.ts";
 import "../../core/install/adapters/opencode.ts";
 import "../../core/install/adapters/pi.ts";
-import { InstallError, type InstallEnv } from "../../core/install/types.ts";
+import { InstallError } from "../../core/install/types.ts";
+import type { InstallEnv } from "../../core/install/index.ts";
 import { buildInstallEnv, openInstallBlockReader } from "../../core/install/env.ts";
-import { isInstallTargetId, type InstallTargetId } from "../../core/runtime/host-facts.ts";
+import { isInstallTargetId, type InstallTargetId } from "../../core/paths/index.ts";
 import {
   instructionBlockTargetFor,
   instructionStepNoPrecedenceReason,

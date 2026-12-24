@@ -11,7 +11,9 @@ import {
   egressContentClassSplit,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { assertDestinationOutsideView, brainVerbContext, fail, parse } from "../helpers.ts";
+import { assertDestinationOutsideView } from "../../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail } from "../../output.ts";
 import { viewPageOmissionNotice } from "../../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 

@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Routing coverage for the two capture marker kinds added by "signals
  * that survive" unit 7.
@@ -32,7 +32,7 @@ import {
   rejectSkillProposal,
 } from "../../../src/core/surface/skill-proposals.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { slugify } from "../../../src/core/vault.ts";
+import { slugify } from "../../../src/core/text/index.ts";
 import { codePointsOf, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";
@@ -113,6 +113,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -138,6 +139,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -156,6 +158,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -188,6 +191,7 @@ describe("fact markers route to an unconfirmed preference", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -210,6 +214,7 @@ describe("the settings read of a scan", () => {
       const result = await scanInline(vault, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
         now: NOW,
@@ -233,6 +238,7 @@ describe("skill markers route to the pending proposal queue", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -269,6 +275,7 @@ describe("skill markers route to the pending proposal queue", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -293,6 +300,7 @@ describe("skill markers route to the pending proposal queue", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -318,6 +326,7 @@ describe("skill markers route to the pending proposal queue", () => {
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -347,6 +356,7 @@ describe("a destination that refuses a marker leaves it live and says why", () =
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -377,6 +387,7 @@ describe("re-running the scan is idempotent for the new kinds", () => {
     const first = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -389,6 +400,7 @@ describe("re-running the scan is idempotent for the new kinds", () => {
     const second = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -415,6 +427,7 @@ describe("a file with no markers of the new kinds is untouched by the new routin
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -451,6 +464,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     const dry = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -490,6 +504,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     const dry = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -499,6 +514,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     const real = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -527,6 +543,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
         await scanInline(vault, {
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
           skillProposals: DECLARED_SKILL_PROPOSALS,
           agent: "tester",
           now: NOW,
@@ -548,6 +565,7 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     const dry = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -568,6 +586,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -586,6 +605,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -609,6 +629,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -626,6 +647,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -643,6 +665,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -657,6 +680,7 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -686,6 +710,7 @@ describe("a file whose only markers are routed still appears in the report", () 
     const result = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "tester",
       now: NOW,
@@ -744,6 +769,7 @@ describe("fact markers with a topic outside the Latin script", () => {
       const result = await scanInline(vault, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
         now: NOW,
@@ -780,6 +806,7 @@ describe("fact markers with a topic outside the Latin script", () => {
       const result = await scanInline(vault, {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
         now: NOW,

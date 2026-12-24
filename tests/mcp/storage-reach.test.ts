@@ -39,7 +39,7 @@ import {
 import { listMetrics, type MetricRecord } from "../../src/core/audit/metrics.ts";
 import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/upkeep/storage/forecast.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
 import { STORAGE_REACH_REASON } from "../../src/core/upkeep/storage/report.ts";

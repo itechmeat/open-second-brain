@@ -26,17 +26,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
-  ManagedBlockError,
-} from "../../../src/core/install/managed-block.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../../src/core/paths/index.ts";
+import { ManagedBlockError } from "../../../src/core/install/managed-block.ts";
 import { fileMatchesExpected } from "../../../src/core/fs-atomic.ts";
 import {
   RulesBlockError,
   RULES_BLOCK_ERROR_KIND,
-  RULES_BLOCK_ID,
-  RULES_BLOCK_MARKERS,
   RULES_BLOCK_STATE,
   readRulesBlock,
   removeRulesBlock,
@@ -44,6 +39,7 @@ import {
   rulesBlockDrift,
   writeRulesBlock,
 } from "../../../src/core/install/rules-block.ts";
+import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS } from "../../../src/core/paths/index.ts";
 
 let tmp: string;
 

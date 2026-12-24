@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Reconcile-phase domain classification in the dream pass (Brain
  * lifecycle suite, Feature 3). The flat contradiction-topic list gains
@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { dream } from "../helpers/dream.ts";
 import { readLogDay } from "../../src/core/brain/log-jsonl.ts";
-import { isoDate } from "../../src/core/brain/time.ts";
+import { isoDate } from "../../src/core/paths/index.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -58,7 +58,7 @@ function sig(opts: {
       slug: opts.slug,
       ...(opts.scope ? { scope: opts.scope } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

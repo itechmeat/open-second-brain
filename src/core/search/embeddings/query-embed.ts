@@ -27,8 +27,8 @@
  * and an implicit arm, the semantic belief order always refuses.
  */
 
-import { resolvedTransportReach, TRANSPORT_REACH } from "../../graph/transport-reach.ts";
-import type { TransportReach } from "../../graph/transport-reach.ts";
+import { resolvedTransportReach, TRANSPORT_REACH } from "../../paths/index.ts";
+import type { TransportReach } from "../../paths/index.ts";
 import { activeSpendQuote, COST_GATE_KEY } from "../embedding-spend.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
 import {

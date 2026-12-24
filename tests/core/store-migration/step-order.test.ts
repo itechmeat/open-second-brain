@@ -16,10 +16,8 @@ import { SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { DEVICE_SWITCHED_KIND, markedSwitched } from "../../../src/core/store/store-only.ts";
 import { readMigrationBackup } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import {
-  MIGRATION_COHORT_KIND,
-  MIGRATION_DONE_KIND,
-} from "../../../src/core/store-migration/migration-records.ts";
+import { MIGRATION_COHORT_KIND } from "../../../src/core/store/switch-facts.ts";
+import { MIGRATION_DONE_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import { readViewWriter } from "../../helpers/view-writer.ts";
 import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { MIGRATION_STEP, runMigration, type MigrationHooks } from "./fixtures/migrate.ts";

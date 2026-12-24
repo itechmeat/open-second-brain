@@ -18,12 +18,8 @@ import {
 } from "../build-progress.ts";
 import { MissingOperationError } from "../../paths/index.ts";
 import { Store } from "../store.ts";
-import {
-  SearchError,
-  type ReindexStartInput,
-  type ResolvedSearchConfig,
-  type SearchErrorCode,
-} from "../types.ts";
+import { SearchError, type SearchErrorCode } from "../search-error.ts";
+import type { ReindexStartInput, ResolvedSearchConfig } from "../types.ts";
 
 export interface OpenReadOptions {
   /**

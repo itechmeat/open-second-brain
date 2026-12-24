@@ -22,7 +22,7 @@ import {
   normalizeAgentScope,
   ownerToken,
   pageOwner,
-} from "../../../src/core/graph/agent-scope.ts";
+} from "../../../src/core/paths/index.ts";
 import { parseFrontmatterText } from "../../../src/core/vault.ts";
 
 describe("pageOwner", () => {

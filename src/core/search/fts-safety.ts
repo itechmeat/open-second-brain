@@ -1,5 +1,6 @@
 import type { PropertyPushdown } from "./property-pushdown.ts";
-import type { KeywordHit, Store } from "./store.ts";
+import type { KeywordHit } from "./store/keyword.ts";
+import type { Store } from "./store.ts";
 import { SearchError } from "./types.ts";
 
 export interface SafeKeywordOutcome {

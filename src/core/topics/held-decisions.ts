@@ -35,12 +35,13 @@
  * {@link readDecisionEvents}.
  */
 
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
-import { LOG_EVENT_KIND, type StorePartition } from "../store/constants.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
+import { LOG_EVENT_KIND } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import { topicCandidates, withoutPrivateRegions } from "./candidates.ts";
 import {
   decisionTitlesOf,

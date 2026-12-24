@@ -14,7 +14,7 @@
 import { posix } from "node:path";
 
 import { scanShard } from "../../store/reader.ts";
-import { partitionDir } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 import type { Store } from "../store.ts";
 import { getRecord } from "../store/brain-records.ts";
 import type { ResolvedSearchConfig } from "../types.ts";

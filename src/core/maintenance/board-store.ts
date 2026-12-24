@@ -11,7 +11,8 @@
 import { resolveDeviceId } from "../config.ts";
 import { storeFor } from "../store/dual-write.ts";
 import { assertStoreIdentityForWrite } from "../store/store-identity.ts";
-import { inspectStore, NoStoreError, type StoreHandle } from "../store/store-open.ts";
+import { inspectStore, type StoreHandle } from "../store/store-open.ts";
+import { NoStoreError } from "../store-engine/index.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import type { TopicsGroupsOf } from "../topics/index.ts";
 

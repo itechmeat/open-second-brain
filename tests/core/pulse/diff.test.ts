@@ -14,7 +14,7 @@ import { recordMs } from "../../../src/core/pulse/fold.ts";
 import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
 import type { PulseWriteInput } from "../../../src/core/pulse/handler.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { CHANGE_TEXT, LINES_CHANGE_TEXT, SPOKEN_TEXT } from "./fixtures/change-text.ts";

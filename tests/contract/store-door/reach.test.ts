@@ -3,8 +3,8 @@
  * "Reachability"; Decision 4, undeclared dependencies). No file outside
  * the engine, a test included, imports a file of the engine other than its
  * door, in any form; the engine imports only its own files, the doors of
- * `core/fs` and `core/integrity`, the format vocabulary of
- * `core/store/constants.ts` and Node built-ins, and never the format
+ * `core/fs` and `core/integrity`, the text of the format document and Node
+ * built-ins, and never the format
  * writer, the host locks, the legacy file primitives or a process starter.
  * Each rule is also run on a synthetic input that breaks it.
  */
@@ -55,7 +55,6 @@ export function innerImports(files: ReadonlyArray<{ path: string; text: string }
 const ALLOWED_OUTSIDE = new Set([
   "src/core/fs/index.ts",
   "src/core/integrity/index.ts",
-  "src/core/store/constants.ts",
   "src/core/store/format-doc-text.ts",
 ]);
 const BUILTINS = new Set(["node:fs", "node:path", "node:crypto"]);
@@ -137,13 +136,13 @@ describe("imports of the engine land at its door", () => {
 });
 
 describe("the engine reaches only what its declaration allows", () => {
-  test("every engine import stays inside, at a kernel door, the format vocabulary or a built-in", () => {
+  test("every engine import stays inside, at a kernel door, the text of the format document or a built-in", () => {
     const engine = files.filter((f) => f.path.startsWith(ENGINE));
     expect(engine.length).toBeGreaterThan(10);
     expect(engineEdges(engine)).toEqual([]);
   });
 
-  test("the declaration lists only the format vocabulary and forbids starting a process", () => {
+  test("the declaration lists only the text of the format document and forbids starting a process", () => {
     const declaration = JSON.parse(readFileSync(join(REPO, ENGINE, "module.json"), "utf8")) as {
       readonly layer: string;
       readonly tier: number;
@@ -155,8 +154,9 @@ describe("the engine reaches only what its declaration allows", () => {
     expect(declaration.tier).toBe(2);
     expect(declaration.allow).toEqual(["core/fs", "core/integrity"]);
     expect(declaration.forbidExternal).toEqual(["node:child_process"]);
-    const ceiling = new Set(["core/store/constants.ts", "core/store/format-doc-text.ts"]);
-    for (const entry of declaration.exceptions) expect(ceiling.has(entry.imports)).toBe(true);
+    expect(declaration.exceptions.map((entry) => entry.imports)).toEqual([
+      "core/store/format-doc-text.ts",
+    ]);
   });
 
   test("an engine edge to the format writer, a host lock, a legacy primitive or a process starter is found", () => {

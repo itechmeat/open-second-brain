@@ -25,7 +25,12 @@ import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import { resolveConflictFindings } from "../../../src/core/upkeep/hygiene/resolve-conflicts.ts";
 import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
-import { hygieneScanPort, hygieneGate, resolveConflict } from "../../helpers/upkeep-ports.ts";
+import {
+  hygieneScanPort,
+  hygieneGate,
+  recompileOperations,
+  resolveConflict,
+} from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -91,6 +96,7 @@ describe("applyHygienePlan", () => {
     expect(plan.selected.length).toBeGreaterThan(0);
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -117,6 +123,7 @@ describe("applyHygienePlan", () => {
     const plan = buildHygienePlan(report);
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -192,6 +199,7 @@ describe("applyHygienePlan", () => {
     const plan = buildHygienePlan({ ...report, findings: withVerdicts });
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -224,6 +232,7 @@ describe("applyHygienePlan", () => {
       { selected: [finding], excluded_review: [], unknown_ids: [] },
       {
         snapshotGate: hygieneGate(defaultConfigPath()),
+        ...recompileOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,

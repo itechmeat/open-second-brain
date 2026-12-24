@@ -38,7 +38,6 @@
 {"rule":"D1","file":"tests/core/state/switched-location.test.ts","target":"src/core/store-migration/destinations.ts"}
 {"rule":"D1","file":"tests/core/state/switched-location.test.ts","target":"src/core/store-migration/surface-map.ts"}
 {"rule":"D1","file":"tests/core/store-migration/after-gate-recheck.test.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/core/store-migration/after-gate-recheck.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/after-gate-recheck.test.ts","target":"src/core/store-migration/rollback.ts"}
 {"rule":"D1","file":"tests/core/store-migration/answer-surface-table.test.ts","target":"src/core/store-migration/auto-report.ts"}
 {"rule":"D1","file":"tests/core/store-migration/answer-surface-table.test.ts","target":"src/core/store-migration/auto-state.ts"}
@@ -54,7 +53,6 @@
 {"rule":"D1","file":"tests/core/store-migration/auto-state.test.ts","target":"src/core/store-migration/auto-state.ts"}
 {"rule":"D1","file":"tests/core/store-migration/auto-transition.test.ts","target":"src/core/store-migration/auto-transition.ts"}
 {"rule":"D1","file":"tests/core/store-migration/auto-transition.test.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/core/store-migration/auto-transition.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/auto-transition.test.ts","target":"src/core/store-migration/transition-watermark.ts"}
 {"rule":"D1","file":"tests/core/store-migration/auto-worker-recovery.test.ts","target":"src/core/store-migration/auto-report.ts"}
 {"rule":"D1","file":"tests/core/store-migration/auto-worker-recovery.test.ts","target":"src/core/store-migration/auto-state.ts"}
@@ -65,13 +63,11 @@
 {"rule":"D1","file":"tests/core/store-migration/auto-worker.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/brain-settings.test.ts","target":"src/core/store-migration/brain-settings.ts"}
 {"rule":"D1","file":"tests/core/store-migration/brain-settings.test.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/core/store-migration/brain-settings.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/claim-decision-table.test.ts","target":"src/core/store-migration/auto-state.ts"}
 {"rule":"D1","file":"tests/core/store-migration/cohort-status.test.ts","target":"src/core/store-migration/cohort-status.ts"}
 {"rule":"D1","file":"tests/core/store-migration/cohort-still-waited-on.test.ts","target":"src/core/store-migration/cohort-in-flight.ts"}
 {"rule":"D1","file":"tests/core/store-migration/cohort-still-waited-on.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/cohort-uncertain.test.ts","target":"src/core/store-migration/cohort-status.ts"}
-{"rule":"D1","file":"tests/core/store-migration/cohort-uncertain.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/context.test.ts","target":"src/core/store-migration/auto-removal-notice.ts"}
 {"rule":"D1","file":"tests/core/store-migration/context.test.ts","target":"src/core/store-migration/auto-removal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/context.test.ts","target":"src/core/store-migration/auto-report.ts"}
@@ -102,7 +98,6 @@
 {"rule":"D1","file":"tests/core/store-migration/fixtures/auto-failure-table.ts","target":"src/core/store-migration/auto-state.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/auto-failure-table.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/auto-failure-table.ts","target":"src/core/store-migration/migrate.ts"}
-{"rule":"D1","file":"tests/core/store-migration/fixtures/auto-failure-table.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/auto-removal-notice.ts","target":"src/core/store-migration/auto-removal-notice.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/auto-worker.ts","target":"src/core/store-migration/auto-worker.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/claim-lock-child.ts","target":"src/core/store-migration/auto-state.ts"}
@@ -113,7 +108,6 @@
 {"rule":"D1","file":"tests/core/store-migration/fixtures/gate-holder-child.ts","target":"src/core/store-migration/quiesce.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/migrate.ts","target":"src/core/store-migration/migrate.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/migration-env.ts","target":"src/core/store-migration/dry-run.ts"}
-{"rule":"D1","file":"tests/core/store-migration/fixtures/migration-env.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/outcome.ts","target":"src/core/store-migration/auto-removal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/outcome.ts","target":"src/core/store-migration/migrate.ts"}
 {"rule":"D1","file":"tests/core/store-migration/fixtures/outcome.ts","target":"src/core/store-migration/migration-host.ts"}
@@ -167,7 +161,6 @@
 {"rule":"D1","file":"tests/core/store-migration/migrate.test.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/migrate.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/migrate.test.ts","target":"src/core/store-migration/quiesce.ts"}
-{"rule":"D1","file":"tests/core/store-migration/migrated-topic-sessions.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/migration-host-required.test.ts","target":"src/core/store-migration/auto-removal-notice.ts"}
 {"rule":"D1","file":"tests/core/store-migration/migration-host-required.test.ts","target":"src/core/store-migration/auto-worker.ts"}
 {"rule":"D1","file":"tests/core/store-migration/migration-host-required.test.ts","target":"src/core/store-migration/detached-launcher.ts"}
@@ -181,7 +174,6 @@
 {"rule":"D1","file":"tests/core/store-migration/newer-format-entries.test.ts","target":"src/core/store-migration/transition.ts"}
 {"rule":"D1","file":"tests/core/store-migration/operation-inside-run.test.ts","target":"src/core/store-migration/auto-worker.ts"}
 {"rule":"D1","file":"tests/core/store-migration/operation-inside-run.test.ts","target":"src/core/store-migration/migration-host.ts"}
-{"rule":"D1","file":"tests/core/store-migration/operation-inside-run.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/operations-required.test.ts","target":"src/core/store-migration/auto-removal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/operations-required.test.ts","target":"src/core/store-migration/auto-transition.ts"}
 {"rule":"D1","file":"tests/core/store-migration/operations-required.test.ts","target":"src/core/store-migration/auto-worker.ts"}
@@ -233,7 +225,6 @@
 {"rule":"D1","file":"tests/core/store-migration/removal-interrupted.test.ts","target":"src/core/store-migration/removal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/removal-leftovers.test.ts","target":"src/core/store-migration/backup.ts"}
 {"rule":"D1","file":"tests/core/store-migration/removal-leftovers.test.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/core/store-migration/removal-leftovers.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/removal-leftovers.test.ts","target":"src/core/store-migration/removal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/removal-leftovers.test.ts","target":"src/core/store-migration/sizes.ts"}
 {"rule":"D1","file":"tests/core/store-migration/removal-operation-inside.test.ts","target":"src/core/store-migration/journal.ts"}
@@ -246,7 +237,6 @@
 {"rule":"D1","file":"tests/core/store-migration/restore-paths.test.ts","target":"src/core/store-migration/backup.ts"}
 {"rule":"D1","file":"tests/core/store-migration/restore-paths.test.ts","target":"src/core/store-migration/exporters.ts"}
 {"rule":"D1","file":"tests/core/store-migration/restore-paths.test.ts","target":"src/core/store-migration/state-migrate.ts"}
-{"rule":"D1","file":"tests/core/store-migration/returning-device.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/rollback-interrupted.test.ts","target":"src/core/store-migration/backup.ts"}
 {"rule":"D1","file":"tests/core/store-migration/rollback-interrupted.test.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/rollback-interrupted.test.ts","target":"src/core/store-migration/migration-records.ts"}
@@ -254,7 +244,6 @@
 {"rule":"D1","file":"tests/core/store-migration/rollback-late-legacy.test.ts","target":"src/core/store-migration/rollback.ts"}
 {"rule":"D1","file":"tests/core/store-migration/rollback-late-writes.test.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/rollback-late-writes.test.ts","target":"src/core/store-migration/rollback.ts"}
-{"rule":"D1","file":"tests/core/store-migration/rollback-quarantine.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/rollback-quarantine.test.ts","target":"src/core/store-migration/rollback.ts"}
 {"rule":"D1","file":"tests/core/store-migration/rollback-uncarried-edits.test.ts","target":"src/core/store-migration/exporters.ts"}
 {"rule":"D1","file":"tests/core/store-migration/rollback.test.ts","target":"src/core/store-migration/journal.ts"}
@@ -275,7 +264,6 @@
 {"rule":"D1","file":"tests/core/store-migration/scratch-failures.test.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/scratch-failures.test.ts","target":"src/core/store-migration/spill-map.ts"}
 {"rule":"D1","file":"tests/core/store-migration/second-vault.test.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/core/store-migration/second-vault.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/second-vault.test.ts","target":"src/core/store-migration/rollback.ts"}
 {"rule":"D1","file":"tests/core/store-migration/sibling-families.test.ts","target":"src/core/store-migration/dry-run.ts"}
 {"rule":"D1","file":"tests/core/store-migration/spill-map.test.ts","target":"src/core/store-migration/journal.ts"}
@@ -288,7 +276,6 @@
 {"rule":"D1","file":"tests/core/store-migration/step-order.test.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/step-order.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/stopped-back-by-earlier-release.test.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/core/store-migration/stopped-back-by-earlier-release.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/stopped-by-earlier-release.test.ts","target":"src/core/store-migration/backup.ts"}
 {"rule":"D1","file":"tests/core/store-migration/stopped-by-earlier-release.test.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/store-migration/stopped-by-earlier-release.test.ts","target":"src/core/store-migration/migration-records.ts"}
@@ -321,10 +308,8 @@
 {"rule":"D1","file":"tests/core/store-migration/vault-map-setting.test.ts","target":"src/core/store-migration/dry-run.ts"}
 {"rule":"D1","file":"tests/core/store-migration/worker-claim-writes.test.ts","target":"src/core/store-migration/auto-state.ts"}
 {"rule":"D1","file":"tests/core/store-migration/worker-claim-writes.test.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/core/store-migration/worker-claim-writes.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/worker-claim-writes.test.ts","target":"src/core/store-migration/quiesce.ts"}
 {"rule":"D1","file":"tests/core/store-migration/worker-log.test.ts","target":"src/core/store-migration/worker-log.ts"}
-{"rule":"D1","file":"tests/core/store-migration/worker-transition-refused.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store/device-roster.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store/migration-availability.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store/newer-format.test.ts","target":"src/core/store-migration/auto-transition.ts"}
@@ -348,7 +333,6 @@
 {"rule":"D1","file":"tests/verification/store-migration/adapter.ts","target":"src/core/store-migration/cohort-in-flight.ts"}
 {"rule":"D1","file":"tests/verification/store-migration/adapter.ts","target":"src/core/store-migration/cohort-status.ts"}
 {"rule":"D1","file":"tests/verification/store-migration/adapter.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/verification/store-migration/adapter.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/verification/store-migration/adapter.ts","target":"src/core/store-migration/quiesce.ts"}
 {"rule":"D1","file":"tests/verification/store-migration/adapter.ts","target":"src/core/store-migration/removal.ts"}
 {"rule":"D1","file":"tests/verification/store-migration/properties.ts","target":"src/core/store-migration/backup.ts"}

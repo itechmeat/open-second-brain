@@ -8,12 +8,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import {
-  isStoreRecordPath,
-  STORE_CATCH_UP_INTERVAL_ENV,
-} from "../../src/core/search/brain-store/constants.ts";
-import { readStoreId } from "../../src/core/store/store-open.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { isStoreRecordPath } from "../../src/core/sources/provenance/store-record-path.ts";
+import { STORE_CATCH_UP_INTERVAL_ENV } from "../../src/core/search/brain-store/constants.ts";
+import { readStoreId } from "../../src/core/store/store-inspect.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { partitionRecords } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";

@@ -43,8 +43,8 @@
  * keeps its name, so no slug is resolved here.
  */
 
-import { BLOB_REF_KEY, type StorePartition } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import { BLOB_REF_KEY, type StorePartition } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldLaneEntries, LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND } from "../store/lane-records.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";

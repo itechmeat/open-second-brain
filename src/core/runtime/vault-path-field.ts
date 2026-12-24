@@ -30,7 +30,8 @@
  * next site from finding its own way to say `ctx.vault`.
  */
 
-import { ConfigReadError, resolveExposeHostPaths, vaultStoreReference } from "../config.ts";
+import { ConfigReadError } from "../paths/index.ts";
+import { resolveExposeHostPaths, vaultStoreReference } from "../config.ts";
 import {
   SecretReferenceError,
   SecretStoreKeyfileMissingError,

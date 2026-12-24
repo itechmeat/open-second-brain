@@ -7,7 +7,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -99,6 +99,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
         sessionRef: "session#turn-1",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -143,6 +144,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
         sessionRef: "session#turn-3",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -181,6 +183,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
         sessionRef: "session#turn-2",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -215,6 +218,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
         sessionRef: "session#turn-4",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -243,6 +247,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
         sessionRef: "session#turn-5",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -269,6 +274,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
         sessionRef: "session#turn-6",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -298,6 +304,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
         sessionRef: "session#turn-7",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );

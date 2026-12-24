@@ -53,7 +53,9 @@ import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
 import type { FlagsSchema } from "../../argparse.ts";
-import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { parse, usageError } from "../helpers.ts";
 
 /** The members of the board that word the listing. */
 type Listing = PulseGroupsOf<"listing">;

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * `brain_health` and the `brain_doctor` repair branch answer at the
  * caller's reach.
@@ -24,10 +24,11 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
-import { BRAIN_PREFERENCE_STATUS, BRAIN_SIGNAL_SIGN } from "../../src/core/brain/types.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { applyRepair, type ApplyRepairOptions } from "../../src/core/brain/doctor/repair.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
@@ -73,7 +74,7 @@ function signal(vault: string, slug: string, sign: "positive" | "negative"): str
       date: "2026-05-01",
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 

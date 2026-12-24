@@ -9,10 +9,12 @@ import { expect, test } from "bun:test";
 import {
   decideRecallInject,
   RECALL_INDEX_BUILDING_LINE,
-  type RecallCandidate,
-  type RecallResultSet,
-  type RecallRetriever,
 } from "../../../src/core/delivery/recall-inject.ts";
+import type {
+  RecallCandidate,
+  RecallResultSet,
+  RecallRetriever,
+} from "../../../src/core/search/index.ts";
 import type { RecallSliceSpec } from "../../../src/core/brain/types.ts";
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 

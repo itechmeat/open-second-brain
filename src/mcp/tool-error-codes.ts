@@ -42,10 +42,10 @@ import {
   BrainConfigError,
 } from "../core/paths/index.ts";
 import { BrainPreferenceNotFoundError } from "../core/rules/apply-evidence.ts";
-import { CountGuardError } from "../core/brain/count-guard.ts";
+import { CountGuardError } from "../core/answers/count-guard.ts";
 import { QuoteCheckError } from "../core/sources/distill/quote-verdict.ts";
-import type { ExactStateErrorCode } from "../core/brain/exact-state.ts";
-import { ExactStateError } from "../core/brain/exact-state.ts";
+import type { ExactStateErrorCode } from "../core/commitments/exact-state.ts";
+import { ExactStateError } from "../core/commitments/exact-state.ts";
 import {
   EXPIRATION_REFUSAL_CODE,
   EXPIRATION_REFUSAL_CODES,
@@ -53,7 +53,7 @@ import {
   ExpirationValueError,
   InvalidExpirationTargetError,
 } from "../core/rules/expiration-set.ts";
-import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import { MigrationInProgressError } from "../core/migration-gate.ts";
 import type { HostMemoryWriteErrorCode } from "../core/brain/host-memory-write.ts";
 import { HostMemoryWriteError } from "../core/brain/host-memory-write.ts";
@@ -75,16 +75,16 @@ import {
   BrainSettingError,
   type BrainSettingErrorCode,
 } from "../core/brain/policy/settings-write.ts";
-import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/brain/response-checks.ts";
-import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/brain/response-shape.ts";
+import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/answers/response-checks.ts";
+import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/answers/response-shape.ts";
 import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy/index.ts";
-import { ConfigReadError } from "../core/config.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
 import type { TopicRefusalCode } from "../core/topics/index.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../core/brain/policy/write-binding/index.ts";
+import { VAULT_ADAPTER_REQUIRED_CODE } from "../core/paths/index.ts";
 import {
-  VAULT_ADAPTER_REQUIRED_CODE,
   VAULT_BINDING_MISMATCH_CODE,
   VaultAdapterRequiredError,
   VaultBindingMismatchError,
@@ -103,7 +103,7 @@ import {
 import { OutputContractError } from "./output-contract.ts";
 import { REACH_REFUSAL } from "./reach-refusal.ts";
 import { STALE_SERVER_REFUSAL } from "./stale-server.ts";
-import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../core/fs/index.ts";
 
 /** The `_meta` key an `isError` result carries its code under. */
 export const TOOL_ERROR_META_KEY = "open-second-brain/error";
@@ -328,13 +328,6 @@ const TOPIC_REFUSAL_CODES = exhaustiveMembers<TopicRefusalCode>()([
   "topic_unknown-topic",
   "topic_unreadable",
 ]);
-
-/**
- * The leaf vocabulary, re-exported under the one name consumers of the
- * wire vocabulary already import from here. The canonical home stays in
- * the paths door; this only spares callers a second import path.
- */
-export { STORAGE_ERROR_CODES } from "../core/paths/index.ts";
 
 /**
  * The token a count-guard refusal is reported under on the wire. The core

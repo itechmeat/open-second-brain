@@ -19,14 +19,9 @@
 
 import type { QueryByTopicOptions } from "../../../core/search/index.ts";
 import { parseIsoUtc } from "../../../core/text/index.ts";
-import {
-  brainVerbContext,
-  fail,
-  parse,
-  parseOptionalIsoDate,
-  recordReadOperations,
-  usageError,
-} from "../helpers.ts";
+import { brainVerbContext, parse, recordReadOperations, usageError } from "../helpers.ts";
+import { fail } from "../../output.ts";
+import { parseOptionalIsoDate } from "../../coerce.ts";
 import {
   renderQueryLogText,
   renderQueryPreferenceText,

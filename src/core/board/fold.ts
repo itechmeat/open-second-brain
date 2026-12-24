@@ -71,9 +71,11 @@
  * routing rule (design D8 `board-route`).
  */
 
-import type { Authority, StorePartition } from "../store/constants.ts";
-import type { RecordBody, StoreRecord } from "../store/envelope.ts";
-import { isAuthority, prepareRecords } from "../store/fold.ts";
+import type { Authority } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import type { RecordBody, StoreRecord } from "../store-engine/index.ts";
+import { isAuthority } from "../store/fold.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import type { TopicFold } from "../topics/index.ts";
 import {
   BOARD_CLAIM_STALE_MS,

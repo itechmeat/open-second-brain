@@ -5,7 +5,7 @@
  * the environment names the brain itself, so a read of the decoy shows too.
  */
 import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { MCPServer } from "../../../src/mcp/index.ts";
@@ -28,7 +28,8 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { answerClosedQuestions, approveTopics } from "../../helpers/closed-answers.ts";
 import { buildLaneTasks, dreamDayCheck, runDreamStep } from "../../helpers/dream-assembly.ts";

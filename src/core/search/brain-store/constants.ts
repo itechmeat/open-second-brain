@@ -9,7 +9,7 @@
  * adds on top of them.
  */
 
-import type { StoreStream } from "../../store/constants.ts";
+import type { StoreStream } from "../../store-engine/index.ts";
 
 // The record path prefix is a fact the reach rule of the sources reads as
 // well; it lives in `brain/provenance/store-record-path.ts` and is

@@ -46,18 +46,11 @@ import {
   MissingOperationError,
   requirePolicyOperations,
 } from "../core/paths/index.ts";
-import type { StoreHandle } from "../core/store/store-open.ts";
+import type { StoreHandle } from "../core/store/store-handle.ts";
 import { BOARD_HOST } from "../core/install/board-host.ts";
 import { PROTOCOL_VERSION, SERVER_VERSION } from "./protocol.ts";
 
 export const DREAM_EXECUTOR_PROFILE = "dream-executor";
-export {
-  DREAM_EXECUTOR_SERVER_NAME,
-  DREAM_EXECUTOR_TOOLS,
-  DREAM_WORK_ANSWER,
-  DREAM_WORK_FINISH,
-  DREAM_WORK_TAKE,
-};
 
 const TOOLS = [
   {

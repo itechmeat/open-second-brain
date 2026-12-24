@@ -10,7 +10,7 @@ import { BRAIN_ENTITY_STATUS_VALUES } from "../../core/claims/entities/types.ts"
 import type { BrainEntity } from "../../core/claims/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { readerRefView } from "../../core/brain/artifact-ref-view.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";

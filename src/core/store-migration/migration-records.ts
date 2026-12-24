@@ -28,19 +28,17 @@
  * those names from there.
  */
 
-import {
-  AUTHORITY_FIELD,
-  SETTING_SILENT_DEVICE_DAYS,
-  type StorePartition,
-} from "../store/constants.ts";
-import { latestRetirements } from "../store/device-retirement.ts";
+import { AUTHORITY_FIELD, type StorePartition } from "../store-engine/index.ts";
+import { SETTING_SILENT_DEVICE_DAYS } from "../store/constants.ts";
+import { latestRetirements } from "../store-engine/index.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { parseHlc } from "../store-engine/index.ts";
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "../store/newest-records.ts";
-import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { stateDirsOf } from "../store/store-paths.ts";
 import {
   LEGACY_DEVICE_FIELD,
   migratedMark,

@@ -20,7 +20,7 @@ import {
   REINDEX_COMMAND,
   type SchemaGap,
 } from "../schema.ts";
-import { SearchError } from "../types.ts";
+import { SearchError } from "../search-error.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
 import { ensureFts5 } from "./keyword.ts";
 import { nowIso } from "./sql.ts";

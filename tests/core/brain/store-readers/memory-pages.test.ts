@@ -13,7 +13,7 @@ import {
   type MemoryFolder,
   type MemoryPage,
 } from "../../../../src/core/rules/memory-pages.ts";
-import { storeLogDays } from "../../../../src/core/brain/log-days.ts";
+import { storeLogDays } from "../../../../src/core/audit/log-days.ts";
 import { listLogDates, readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { makeMemoryTwins, normalized, useEnv, type MemoryTwins } from "../fixtures/memory-twins.ts";

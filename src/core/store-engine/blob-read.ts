@@ -8,7 +8,7 @@
 import { closeSync, fstatSync, readSync } from "node:fs";
 
 import { sha256Hex } from "../integrity/index.ts";
-import { BLOB_REF_KEY, STORE_BLOB_MAX_BYTES } from "../store/constants.ts";
+import { BLOB_REF_KEY, STORE_BLOB_MAX_BYTES } from "./layout.ts";
 import { BODY_TOO_DEEP_REASON, bodyChecksum, bodyTooDeep, type RecordBody } from "./envelope.ts";
 import { blobPath } from "./layout.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";

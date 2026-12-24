@@ -6,10 +6,13 @@
       "tier": 1,
       "units": ["core/fs"],
       "groups": [
-        "core/fs-*.ts",
-        "core/path-safety.ts",
+        "core/fs-atomic.ts",
+        "core/fs-lock.ts",
+        "core/fs-utils.ts",
         "core/lock-wait-allowance.ts",
-        "core/sqlite-*.ts"
+        "core/path-safety.ts",
+        "core/sqlite-close.ts",
+        "core/sqlite-file-set.ts"
       ],
       "hypothesis": false,
       "allow": []
@@ -20,16 +23,20 @@
       "tier": 0,
       "units": ["core/text", "core/brain/text"],
       "groups": [
-        "core/strings.ts",
-        "core/math.ts",
-        "core/markdown-fence.ts",
-        "core/diff.ts",
-        "core/shell-quote.ts",
-        "core/brain/yaml-parse.ts",
-        "core/brain/wikilink.ts",
-        "core/brain/tag-syntax.ts",
+        "core/brain/host-path-free.ts",
         "core/brain/near-duplicate.ts",
-        "core/brain/parse-error.ts"
+        "core/brain/parse-error.ts",
+        "core/brain/payload-json.ts",
+        "core/brain/regions.ts",
+        "core/brain/tag-syntax.ts",
+        "core/brain/undated-quantity.ts",
+        "core/brain/wikilink.ts",
+        "core/brain/yaml-parse.ts",
+        "core/diff.ts",
+        "core/markdown-fence.ts",
+        "core/math.ts",
+        "core/shell-quote.ts",
+        "core/strings.ts"
       ],
       "hypothesis": true,
       "allow": []
@@ -39,7 +46,7 @@
       "layer": "kernel",
       "tier": 0,
       "units": ["core/integrity"],
-      "groups": ["core/brain/content-hash.ts", "core/brain/dedup-hash.ts"],
+      "groups": [],
       "hypothesis": false,
       "allow": []
     },
@@ -49,21 +56,26 @@
       "tier": 0,
       "units": ["core/paths"],
       "groups": [
-        "core/vault*.ts",
-        "core/agent-identity.ts",
+        "core/brain/audit-dirs.ts",
+        "core/brain/dedup-hash.ts",
+        "core/brain/pack-stamp.ts",
+        "core/brain/path-constants.ts",
+        "core/brain/present-time.ts",
+        "core/brain/project-identity.ts",
+        "core/brain/scope-identity.ts",
+        "core/brain/temporal-extract.ts",
+        "core/brain/types.ts",
+        "core/origin-channel.ts",
         "core/record-path.ts",
         "core/scope-key.ts",
-        "core/origin-channel.ts",
+        "core/short-name.ts",
         "core/types.ts",
         "core/validate.ts",
-        "core/version.ts",
-        "core/brain/path-constants.ts",
-        "core/brain/note-path.ts",
-        "core/brain/time.ts",
-        "core/brain/present-time.ts",
-        "core/brain/scope-identity.ts",
-        "core/brain/project-identity.ts",
-        "core/brain/types.ts"
+        "core/vault-backing.ts",
+        "core/vault-presence.ts",
+        "core/vault-unexaminable.ts",
+        "core/vault.ts",
+        "core/version.ts"
       ],
       "hypothesis": true,
       "allow": ["core/fs", "core/text"]
@@ -75,7 +87,7 @@
       "units": ["core/graph"],
       "groups": [],
       "hypothesis": false,
-      "allow": ["core/paths"]
+      "allow": ["core/paths", "core/text"]
     },
     {
       "name": "core/egress",
@@ -98,18 +110,27 @@
         "core/state"
       ],
       "groups": [
-        "core/migration-gate.ts",
+        "core/brain/artifact-ref-resolve.ts",
+        "core/brain/artifact-ref-view.ts",
+        "core/brain/checkpoint-store.ts",
+        "core/brain/derived-artifact.ts",
         "core/brain/freeze-marker.ts",
+        "core/brain/idempotency-ledger.ts",
+        "core/brain/idempotency-reach.ts",
+        "core/brain/ledger-shards.ts",
+        "core/brain/log-append-io.ts",
+        "core/brain/log-events-at-reach.ts",
+        "core/brain/log-jsonl.ts",
+        "core/brain/log.ts",
         "core/brain/no-vault.ts",
         "core/brain/paths.ts",
-        "core/brain/vault-identity.ts",
-        "core/brain/ledger-shards.ts",
-        "core/brain/log*.ts",
-        "core/brain/idempotency-*.ts",
-        "core/brain/sync-lockfile.ts",
-        "core/brain/payload-json.ts",
         "core/brain/payload-registry.ts",
-        "core/brain/vault-seed.ts"
+        "core/brain/record-name.ts",
+        "core/brain/record-origin.ts",
+        "core/brain/sync-lockfile.ts",
+        "core/brain/vault-identity.ts",
+        "core/brain/vault-seed.ts",
+        "core/migration-gate.ts"
       ],
       "hypothesis": true,
       "allow": ["core/fs", "core/integrity"]
@@ -122,6 +143,15 @@
       "groups": [],
       "hypothesis": false,
       "allow": ["core/fs", "core/integrity", "core/paths", "core/store-engine", "core/text"]
+    },
+    {
+      "name": "core/answers",
+      "layer": "domain",
+      "tier": 0,
+      "units": ["core/answers"],
+      "groups": [],
+      "hypothesis": false,
+      "allow": ["core/brain/policy", "core/paths"]
     },
     {
       "name": "core/brain/secrets",
@@ -141,11 +171,11 @@
       "groups": [],
       "hypothesis": true,
       "allow": [
+        "core/answers",
         "core/brain/policy",
         "core/brain/secrets",
         "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/store-engine",
@@ -184,7 +214,7 @@
       "layer": "domain",
       "tier": 2,
       "units": ["core/rules"],
-      "groups": [],
+      "groups": ["core/brain/intent-review.ts"],
       "hypothesis": true,
       "allow": [
         "core/brain/policy",
@@ -203,7 +233,7 @@
       "layer": "domain",
       "tier": 1,
       "units": ["core/brain/notes"],
-      "groups": [],
+      "groups": ["core/brain/manifest.ts"],
       "hypothesis": false,
       "allow": [
         "core/brain/policy",
@@ -225,6 +255,7 @@
       "groups": [],
       "hypothesis": true,
       "allow": [
+        "core/answers",
         "core/audit",
         "core/brain/notes",
         "core/brain/policy",
@@ -245,14 +276,13 @@
       "layer": "domain",
       "tier": 1,
       "units": ["core/brain/portability"],
-      "groups": ["core/brain/pack-stamp.ts"],
+      "groups": [],
       "hypothesis": false,
-      "allow": ["core/paths", "core/rules", "core/text"],
+      "allow": ["core/fs", "core/paths", "core/rules", "core/text"],
       "intended": [
         "core/audit",
         "core/brain/policy",
         "core/egress",
-        "core/fs",
         "core/graph",
         "core/integrity",
         "core/sources",
@@ -309,12 +339,15 @@
       "units": ["core/snapshots"],
       "groups": [],
       "allow": [
+        "core/audit",
+        "core/brain/notes",
         "core/brain/policy",
         "core/fs",
         "core/integrity",
         "core/paths",
         "core/rules",
         "core/search",
+        "core/sources",
         "core/store-engine",
         "core/text"
       ]
@@ -383,6 +416,7 @@
       "groups": [],
       "hypothesis": true,
       "allow": [
+        "core/answers",
         "core/brain/notes",
         "core/brain/policy",
         "core/claims",
@@ -461,13 +495,13 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
+        "core/answers",
         "core/audit",
         "core/brain/notes",
         "core/brain/secrets",
         "core/decision-model",
         "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/search",
@@ -495,6 +529,7 @@
         "core/pulse",
         "core/rules",
         "core/search",
+        "core/store-engine",
         "core/text",
         "core/topics",
         "core/view"
@@ -507,7 +542,6 @@
         "core/integrity",
         "core/snapshots",
         "core/sources",
-        "core/store-engine",
         "core/store-migration"
       ]
     },
@@ -519,9 +553,13 @@
       "units": ["core/repairs"],
       "groups": [],
       "allow": [
+        "core/brain/policy",
+        "core/claims",
         "core/fs",
+        "core/integrity",
         "core/paths",
         "core/rules",
+        "core/sources",
         "core/store-engine",
         "core/store-migration",
         "core/text",
@@ -536,17 +574,23 @@
       "units": ["core/brain/temporal"],
       "groups": [],
       "allow": [
+        "core/answers",
         "core/audit",
         "core/board",
+        "core/brain/link-graph",
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/portability",
+        "core/claims",
         "core/commitments",
+        "core/dream",
+        "core/egress",
         "core/fs",
-        "core/graph",
+        "core/integrity",
         "core/paths",
         "core/rules",
         "core/search",
+        "core/sources",
         "core/store-engine",
         "core/store-migration",
         "core/text",
@@ -561,6 +605,7 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
+        "core/answers",
         "core/audit",
         "core/board",
         "core/brain/link-graph",
@@ -574,7 +619,6 @@
         "core/dream",
         "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
@@ -592,7 +636,7 @@
       "name": "core/brain/doctor",
       "layer": "domain",
       "tier": 1,
-      "units": ["core/brain/doctor", "core/brain/health"],
+      "units": ["core/brain/doctor"],
       "groups": [],
       "hypothesis": false,
       "allow": [
@@ -604,6 +648,7 @@
         "core/claims",
         "core/decision-model",
         "core/dream",
+        "core/fs",
         "core/integrity",
         "core/paths",
         "core/rules",
@@ -619,7 +664,6 @@
         "core/audit",
         "core/brain/temporal",
         "core/commitments",
-        "core/fs",
         "core/graph",
         "core/repairs",
         "core/snapshots",
@@ -631,7 +675,7 @@
       "layer": "host",
       "tier": 1,
       "units": ["core/runtime"],
-      "groups": ["core/config.ts"],
+      "groups": ["core/brain/vault-instruction-file.ts", "core/config.ts"],
       "hypothesis": true,
       "allow": ["core/brain/policy", "core/brain/secrets", "core/fs", "core/paths"],
       "intended": ["core/store-engine", "core/text"]
@@ -642,12 +686,23 @@
       "tier": 1,
       "units": ["core/brain/sessions", "core/discipline", "core/brain/agent-backend"],
       "groups": [
-        "core/brain/session-*.ts",
+        "core/brain/claude-memory-manifest.ts",
+        "core/brain/claude-memory-parser.ts",
+        "core/brain/claude-memory-paths.ts",
         "core/brain/export-transcripts.ts",
+        "core/brain/host-memory-promotions.ts",
+        "core/brain/host-memory-write.ts",
+        "core/brain/idea-lineage.ts",
+        "core/brain/import-census.ts",
+        "core/brain/import-claude-memory.ts",
         "core/brain/recent-turns.ts",
-        "core/brain/import-*.ts",
-        "core/brain/claude-memory-*.ts",
-        "core/brain/host-memory-*.ts"
+        "core/brain/recompile.ts",
+        "core/brain/session-checkpoint.ts",
+        "core/brain/session-lifecycle.ts",
+        "core/brain/session-recall.ts",
+        "core/brain/session-summary.ts",
+        "core/brain/thread-topics.ts",
+        "core/brain/tool-outcome.ts"
       ],
       "hypothesis": true,
       "allow": [
@@ -712,6 +767,7 @@
         "core/pulse",
         "core/runtime",
         "core/search",
+        "core/store-engine",
         "core/store-migration",
         "core/topics",
         "core/view"
@@ -721,7 +777,6 @@
         "core/brain/secrets",
         "core/repairs",
         "core/snapshots",
-        "core/store-engine",
         "core/text"
       ]
     },
@@ -732,22 +787,20 @@
       "units": ["core/project-history"],
       "groups": [],
       "hypothesis": true,
-      "allow": ["core/brain/policy", "core/runtime"],
-      "intended": [
-        "core/audit",
-        "core/fs",
-        "core/graph",
-        "core/paths",
-        "core/sources",
-        "core/store-engine"
-      ]
+      "allow": ["core/brain/policy", "core/paths", "core/runtime", "core/text"],
+      "intended": ["core/audit", "core/fs", "core/graph", "core/sources", "core/store-engine"]
     },
     {
       "name": "core/install",
       "layer": "host",
       "tier": 1,
       "units": ["core/install"],
-      "groups": ["core/doctor*.ts"],
+      "groups": [
+        "core/brain/config-template.ts",
+        "core/brain/gitignore-guard.ts",
+        "core/brain/runtime-notices.ts",
+        "core/doctor.ts"
+      ],
       "hypothesis": false,
       "allow": [
         "core/brain/notes",
@@ -761,17 +814,11 @@
         "core/project-history",
         "core/runtime",
         "core/search",
+        "core/store-engine",
         "core/text",
         "core/topics"
       ],
-      "intended": [
-        "core/board",
-        "core/delivery",
-        "core/egress",
-        "core/sources",
-        "core/store-engine",
-        "core/view"
-      ]
+      "intended": ["core/board", "core/delivery", "core/egress", "core/sources", "core/view"]
     },
     {
       "name": "core/serving",
@@ -779,7 +826,7 @@
       "tier": 1,
       "hypothesis": false,
       "units": ["core/serving"],
-      "groups": [],
+      "groups": ["core/brain/sdk.ts"],
       "allow": [
         "core/brain/secrets",
         "core/install",
@@ -802,6 +849,7 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
+        "core/answers",
         "core/audit",
         "core/board",
         "core/brain/doctor",
@@ -851,6 +899,7 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
+        "core/answers",
         "core/audit",
         "core/board",
         "core/brain/doctor",
@@ -904,7 +953,6 @@
         "core/claims",
         "core/egress",
         "core/fs",
-        "core/graph",
         "core/install",
         "core/paths",
         "core/runtime"

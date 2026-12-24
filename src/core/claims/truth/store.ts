@@ -26,15 +26,11 @@ import {
 import { join } from "node:path";
 
 import { parseFrontmatter } from "../../vault.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { vaultRelative } from "../../path-safety.ts";
-import {
-  CLAIMS_GRAMMAR,
-  CLAIMS_STEM,
-  JSONL_LEDGER_EXT,
-  parseShardedName,
-  shardedFileName,
-} from "../../brain/ledger-shards.ts";
+import { CLAIMS_GRAMMAR, CLAIMS_STEM, parseShardedName } from "../../brain/ledger-shards.ts";
+import { JSONL_LEDGER_EXT } from "../../brain/path-constants.ts";
+import { shardedFileName } from "../../paths/index.ts";
 import { BRAIN_TRUTH_REL } from "../../brain/path-constants.ts";
 import { normalizeEntityName } from "../entities/canonical.ts";
 import { ANCHORED_WIKILINK_RE, stripWikilinkDecoration } from "../../brain/wikilink.ts";

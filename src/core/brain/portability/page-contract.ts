@@ -19,14 +19,14 @@ import { statSync } from "node:fs";
 import { posix, relative } from "node:path";
 
 import { EXCLUDED_DIRS, extractWikilinks, listVaultPages, parseFrontmatter } from "../../vault.ts";
-import type { FrontmatterMap, FrontmatterValue } from "../../types.ts";
+import type { FrontmatterMap, FrontmatterValue } from "../../text/index.ts";
 import {
   extractFrontmatterRelations,
   normalizeRelationTarget,
 } from "../../graph/frontmatter-relations.ts";
 import { BRAIN_ROOT_REL } from "../paths.ts";
 import { isoSecondAt } from "../../paths/index.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
 
 export const PAGE_CONTRACT_VERSION = "1";
 

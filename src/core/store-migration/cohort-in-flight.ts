@@ -37,7 +37,7 @@
  * removal of the other branch calls it and waits.
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { otherDeviceMigrationMarks, type OtherDeviceMark } from "./auto-probe.ts";

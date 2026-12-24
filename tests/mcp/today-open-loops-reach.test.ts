@@ -26,8 +26,8 @@ import { join } from "node:path";
 
 import { addObligation } from "../../src/core/commitments/obligations.ts";
 import { addPledge } from "../../src/core/commitments/pledges.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import {
   buildReachLogFixture,
   maskVolatile,

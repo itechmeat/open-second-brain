@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * A consolidation pass reports while it runs (nothing-runs-unwatched, U1).
  *
@@ -28,7 +28,7 @@ import {
   PROGRESS_KIND,
   PROGRESS_REASON,
   type ProgressEvent,
-} from "../../../src/core/brain/progress.ts";
+} from "../../../src/core/answers/progress.ts";
 import {
   createSafeguard,
   OPERATION,
@@ -72,7 +72,7 @@ function seedPromotion(topic = "progress-topic"): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

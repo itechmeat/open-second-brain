@@ -14,7 +14,7 @@
 
 import { parseFrontmatterText, formatFrontmatter } from "../vault.ts";
 import { canonicalJson } from "../integrity/index.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 
 /**
  * A lane file's text as an entry's fields and text: a page's frontmatter

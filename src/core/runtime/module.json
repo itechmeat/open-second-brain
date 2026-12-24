@@ -25,7 +25,7 @@
     },
     {
       "imports": "core/short-name.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/store/holder-liveness.ts",

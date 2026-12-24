@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The later-machine path and the transition (task 2.4): two and three
  * devices, each with its own copy of the vault and of the store, synced
@@ -14,7 +14,7 @@ import { afterEach, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { existsSync, realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
@@ -28,9 +28,9 @@ import { runMigration } from "./fixtures/migrate.ts";
 import {
   DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
-  MIGRATION_DONE_KIND,
   MIGRATION_STREAM,
-} from "../../../src/core/store-migration/migration-records.ts";
+} from "../../../src/core/store/switch-facts.ts";
+import { MIGRATION_DONE_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import { migrateStore } from "./fixtures/outcome.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding.ts";
@@ -184,7 +184,7 @@ describe("a dual write the first machine matched", () => {
           date: "2026-11-03",
           slug: "dw-sig",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       ).path;
     } finally {
       if (prior === undefined) delete process.env[STORE_DUAL_WRITE_ENV];

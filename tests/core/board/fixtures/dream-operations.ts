@@ -24,7 +24,7 @@ import {
 import * as dreamSession from "../../../../src/core/paths/index.ts";
 import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
 import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { dreamEnv, ownDream, readsOf, type DreamEnv } from "./dream.ts";

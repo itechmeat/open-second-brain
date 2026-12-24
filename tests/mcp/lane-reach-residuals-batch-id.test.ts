@@ -28,7 +28,7 @@ import {
 } from "../../src/core/brain/notes/pending/pending-lanes.ts";
 import { canonicalNotePath } from "../../src/core/path-safety.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

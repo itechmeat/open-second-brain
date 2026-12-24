@@ -39,23 +39,21 @@ import {
 import { join } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
-import {
-  appendRecord,
-  appendRecords,
-  PartitionUnavailableError,
-  type AppendInput,
-} from "../store/appender.ts";
+import { appendRecord, appendRecords, type AppendInput } from "../store/appender.ts";
+import { PartitionUnavailableError } from "../store-engine/index.ts";
 import { writeBlob } from "../store/blobs.ts";
 import { assertStoreContentWrite, assertStoreNativeWrite } from "../store/content-write-gates.ts";
-import { DAY_MS, STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
-import { canonicalBodyText, compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { DAY_MS } from "../store/constants.ts";
+import { STORE_TMP_DIR, type StorePartition } from "../store-engine/index.ts";
+import { canonicalBodyText } from "../store-engine/index.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { readBlobBody } from "../store/reader.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 import {
   VIEW_HELD_EDITS_DIR,
   VIEW_INTENT_DIR,
@@ -65,10 +63,11 @@ import {
   VIEW_FIXED_WORDS,
   VIEW_RENDER_KIND,
   VIEW_REPLACED_KIND,
-  VIEW_STATE_DIR,
 } from "./constants.ts";
+import { VIEW_STATE_DIR } from "../paths/index.ts";
 import type { EditRecord } from "./edit-record.ts";
-import { allRecords, type ViewCatchUp } from "./catch-up.ts";
+import { allRecords } from "./catch-up.ts";
+import type { ViewCatchUp } from "../store/catch-up.ts";
 
 /** The merge base a render record names. */
 export interface RenderBase {

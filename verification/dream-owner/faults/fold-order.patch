@@ -1,6 +1,6 @@
 --- a/src/core/dream/owner/fold.ts
 +++ b/src/core/dream/owner/fold.ts
-@@ -122,7 +122,7 @@
+@@ -123,7 +123,7 @@
  
  /** Fold dream owner records (any order, duplicates allowed; other kinds ignored). */
  export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {

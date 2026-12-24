@@ -27,7 +27,6 @@
 
 import { requirePolicyOperations } from "../paths/index.ts";
 import type { AppendResult } from "../store/appender.ts";
-import { AUTHORITY_FIELD } from "../store/constants.ts";
 import { VIEW_WRITER_CLAIM_KIND, VIEW_WRITER_REQUEST_KIND } from "../topics/index.ts";
 import type { AnyStoreHandle, ViewWriterState, ViewWriterWriteOptions } from "../topics/index.ts";
 
@@ -64,7 +63,7 @@ export function claimViewWriter(
   const record = options.role.appendSetting(
     store,
     VIEW_WRITER_CLAIM_KIND,
-    { [AUTHORITY_FIELD]: "human", device: store.device },
+    { authority: "human", device: store.device },
     options,
   );
   return { claimed: true, record };
@@ -99,7 +98,7 @@ export function requestViewWriter(
   const record = options.role.appendSetting(
     store,
     VIEW_WRITER_REQUEST_KIND,
-    { [AUTHORITY_FIELD]: "human", device: store.device, force: options.force },
+    { authority: "human", device: store.device, force: options.force },
     options,
   );
   if (state.writer === null || state.writer === store.device) {

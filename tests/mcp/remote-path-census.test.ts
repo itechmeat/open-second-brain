@@ -15,7 +15,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";

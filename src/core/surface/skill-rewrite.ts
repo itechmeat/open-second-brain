@@ -45,16 +45,15 @@
 import { sha256Hex } from "../integrity/index.ts";
 import { SKILL_REWRITE_ROUNDS_DIR } from "../paths/index.ts";
 import { runJsonCommandBridge } from "../reliability/command-bridge.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
 import {
   SKILL_BENCH_CHECK,
-  skillBenchmarkRelPath,
-  SKILL_BENCHMARK_TASKS_FILE,
   type SkillBenchExpectation,
   type SkillBenchmarkTask,
   type SkillBenchmarkTaskSet,
   type SkillBenchValueClass,
 } from "./skill-rewrite-tasks.ts";
+import { skillBenchmarkRelPath, SKILL_BENCHMARK_TASKS_FILE } from "../paths/index.ts";
 import {
   SKILL_REWRITE_METRIC,
   SKILL_REWRITE_VERDICT,
@@ -72,9 +71,6 @@ export {
 
 /** The step name a rewrite task envelope answers. */
 export const SKILL_REWRITE_STEP = "skill-rewrite-task";
-
-/** Subdirectory of the skill's benchmark folder holding round transcripts. */
-export { SKILL_REWRITE_ROUNDS_DIR } from "../paths/index.ts";
 
 /** Which round an envelope belongs to. The dev rounds are the baseline
  * (incumbent body) and the candidate; `heldout` exists but is never a
@@ -118,16 +114,7 @@ export function isSkillRewriteRoundArm(value: unknown): value is SkillRewriteRou
 }
 
 // The rewrite-mode vocabulary and its resolver are facts of the kernel
-// paths module (`core/paths/config-values.ts`), re-exported here by name
-// so every importer keeps its path.
-export {
-  isSkillRewriteMode,
-  resolveSkillRewriteMode,
-  SkillRewriteError,
-  SKILL_REWRITE_MODE,
-  SKILL_REWRITE_MODES,
-} from "../paths/index.ts";
-export type { SkillRewriteMode } from "../paths/index.ts";
+// paths module (`core/paths/config-values.ts`).
 import { SkillRewriteError } from "../paths/index.ts";
 
 /** One scored transcript: which dev or held-out task, and which checks failed. */

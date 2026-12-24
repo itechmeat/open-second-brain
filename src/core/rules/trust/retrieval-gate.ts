@@ -36,7 +36,7 @@
  * excluding; `shadow` is reached only by naming it.
  */
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { excludeVerdict, keepVerdict, type RankAdjustVerdict } from "./rank-verdict.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../brain/types.ts";
 import { RETRIEVAL_TRUST_REFUSAL_LANE, type RetrievalTrustRefusal } from "./retrieval-receipts.ts";

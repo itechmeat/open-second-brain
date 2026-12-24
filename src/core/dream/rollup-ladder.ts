@@ -20,7 +20,7 @@
  */
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
 import { linkCandidateSchemaHint, type LinkCandidateManifest } from "../vault.ts";
 import type { BrainConfig } from "../brain/types.ts";
 import {

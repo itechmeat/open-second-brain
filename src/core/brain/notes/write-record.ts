@@ -46,10 +46,11 @@ import type { PlatformDirsEnv, NoteWriteOp } from "../../paths/index.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import type { PrivacyVerdict } from "../../store/operation-privacy.ts";
 import { appendLogEvent } from "../log.ts";
-import { SHA256_HEX_RE, ensureInsideVault, vaultRelative } from "../paths.ts";
+import { SHA256_HEX_RE } from "../paths.ts";
+import { ensureInsideVault, vaultRelative } from "../../path-safety.ts";
 import { writeImagePath, writeImagesDir } from "../../state/machine-state-paths.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 
 export type { NoteWriteOp } from "../../paths/index.ts";
 

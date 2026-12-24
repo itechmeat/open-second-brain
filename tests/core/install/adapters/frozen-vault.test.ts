@@ -14,7 +14,7 @@ import { join, relative } from "node:path";
 import { Writable } from "node:stream";
 
 import { freezeVault, unfreezeVault } from "../../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../../src/core/store/freeze-gate.ts";
 import { registerAllAdapters } from "../../../../src/core/install/adapters/all.ts";
 import { manifestPath } from "../../../../src/core/install/manifest.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";

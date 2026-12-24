@@ -58,7 +58,7 @@
  */
 
 import { listMetrics } from "../audit/metrics.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { isoSecondAt, MissingOperationError } from "../paths/index.ts";
 import {
   describeSelfHealUpgradeLock,
@@ -100,11 +100,8 @@ import {
   switchProvenRead,
   type GatheredGate,
 } from "./gate-state.ts";
-import {
-  AutoMigrationClaimLostError,
-  claimedWrites,
-  type ClaimedWrites,
-} from "./auto-claimed-writes.ts";
+import { AutoMigrationClaimLostError } from "./auto-state.ts";
+import { claimedWrites, type ClaimedWrites } from "./auto-claimed-writes.ts";
 import {
   autoMigrationClaimOwnership,
   autoMigrationStatePath,
@@ -124,12 +121,12 @@ import { checkMigrationPlan } from "./dry-run.ts";
 import {
   checkDisk,
   finishInterruptedSwitch,
-  MigrationRefusedError,
-  openMigrationStore,
   type MigrationHooks,
   type MigrationStep,
 } from "./migrate.ts";
-import { MigrationSwitchedError, migrateStore } from "./outcome.ts";
+import { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
+import { MigrationSwitchedError } from "./migrate.ts";
+import { migrateStore } from "./outcome.ts";
 import { MigrationGateBusyError, releaseStoppedRunGate, stoppedRunGateRemains } from "./quiesce.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

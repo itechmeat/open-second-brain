@@ -77,8 +77,9 @@ import { summarizeGraphHealth } from "../partner/codegraph-health.ts";
 import { buildCodegraphReport } from "../partner/codegraph-report.ts";
 import type { CodegraphReport, CodegraphReportOptions } from "../partner/codegraph-report.ts";
 import { repoKey as deriveRepoKey } from "../git/identity.ts";
-import { OPERATION, progressCounter, progressReasonForError } from "../../brain/progress.ts";
-import type { ProgressCounter, ProgressSink } from "../../brain/progress.ts";
+import { OPERATION } from "../../brain/policy/index.ts";
+import { progressCounter, progressReasonForError } from "../../answers/progress.ts";
+import type { ProgressCounter, ProgressSink } from "../../answers/progress.ts";
 import { buildRegionDocument, mergeRegions } from "../../brain/regions.ts";
 import type { Region } from "../../brain/regions.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
@@ -87,7 +88,8 @@ import { DEPENDENCY_MANIFESTS } from "../project-manifests.ts";
 import type { ManifestEcosystem } from "../project-manifests.ts";
 import { listRepoDecisionCandidates } from "./decisions.ts";
 import type { DecisionCandidateFact } from "./decisions.ts";
-import { compareCodePoints, MANIFEST_STATUS, oneLine } from "./manifests.ts";
+import { compareCodePoints, MANIFEST_STATUS } from "./manifests.ts";
+import { oneLine } from "../../sources/ingest/one-line.ts";
 import type { DependencyGroup, ManifestReading } from "./manifests.ts";
 import {
   ARCHITECT_STAGE,

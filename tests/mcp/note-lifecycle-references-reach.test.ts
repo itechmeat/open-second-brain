@@ -18,7 +18,7 @@ import { basename, dirname, join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 
 const TARGET = "Notes/target.md";

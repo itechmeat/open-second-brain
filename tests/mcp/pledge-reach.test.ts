@@ -30,8 +30,8 @@ import { join } from "node:path";
 
 import { addPledge, removePledge } from "../../src/core/commitments/pledges.ts";
 import { BRAIN_PLEDGES_REL } from "../../src/core/brain/path-constants.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import {
   buildReachLogFixture,
   maskVolatile,

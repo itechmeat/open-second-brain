@@ -38,10 +38,8 @@
  * the same bytes.
  */
 
-import type { FrontmatterValue } from "../../types.ts";
+import type { FrontmatterValue } from "../../text/index.ts";
 import { NoteTemplateError } from "../../paths/index.ts";
-
-export { NoteTemplateError } from "../../paths/index.ts";
 
 /**
  * Variables a template may reference. Deliberately the vault's own

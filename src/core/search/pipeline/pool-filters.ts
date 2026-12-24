@@ -8,9 +8,9 @@
  */
 
 import type { LinkGraphSnapshotGroup } from "../../brain/link-graph/index.ts";
-import { normalizeAgentScope } from "../../graph/agent-scope.ts";
-import { normalizeVisibilityScope } from "../../graph/visibility.ts";
-import { resolvedTransportReach, type TransportReach } from "../../graph/transport-reach.ts";
+import { normalizeAgentScope } from "../../paths/index.ts";
+import { normalizeVisibilityScope } from "../../paths/index.ts";
+import { resolvedTransportReach, type TransportReach } from "../../paths/index.ts";
 import { normalizeScopeFilter } from "../../scope-key.ts";
 import {
   resolvePropertyPushdown,
@@ -25,14 +25,15 @@ import {
   applyStatusFilter,
   applyReachFilter,
   applyVisibilityScope,
-  type FrontmatterCache,
 } from "../result-filters.ts";
+import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import type { Store } from "../store.ts";
 import { documentSourceFor, type DocumentSource } from "../brain-store/constants.ts";
 import { applyStoreEntityFilter } from "../brain-store/entity-filter.ts";
 import { documentSources } from "../store/brain-records.ts";
 import type { DegreePredicate } from "../property-filter.ts";
-import type { BrainSearchResult, SearchOptionsBase } from "../types.ts";
+import type { BrainSearchResult } from "../search-result.ts";
+import type { SearchOptionsBase } from "../types.ts";
 import { parseLinePointer } from "../line-numbering.ts";
 
 export interface PoolFilters {

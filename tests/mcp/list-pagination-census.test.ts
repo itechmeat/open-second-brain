@@ -3,7 +3,7 @@
  *
  * Cursor pagination on the MCP list tools is a decision, not an
  * accident: every tool whose input schema carries a `limit` either walks
- * by the shared offset cursor (src/core/brain/offset-cursor.ts, the
+ * by the shared offset cursor (src/core/answers/offset-cursor.ts, the
  * base64url form the decisions history shipped first) or is recorded
  * here as a deliberate report cap with the reason written out. A
  * newcomer tool that lands with a `limit` and neither a cursor nor a

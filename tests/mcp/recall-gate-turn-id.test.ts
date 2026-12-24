@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { CONTINUITY_TURN_ID_KEY } from "../../src/core/audit/continuity/types.ts";
 import { listGateTelemetry } from "../../src/core/audit/gate-telemetry.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 
 /** The declared bound, shared with `session_id` and the context pack's `turn_id`. */

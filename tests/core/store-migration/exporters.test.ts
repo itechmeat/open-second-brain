@@ -18,7 +18,7 @@ import {
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   exportRecords,

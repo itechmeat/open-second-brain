@@ -1,15 +1,11 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
 import {
   brainVerbContext,
-  fail,
-  info,
-  ok,
-  okJson,
   parse,
   resolveBrainAgent,
   openRulePolicy,
@@ -17,6 +13,7 @@ import {
   vaultMapOperations,
   markerScanOperations,
 } from "../helpers.ts";
+import { fail, info, ok, okJson } from "../../output.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../core/surface/skill-proposals.ts";
 
 export async function cmdBrainScanInline(argv: string[]): Promise<number> {
@@ -48,6 +45,7 @@ export async function cmdBrainScanInline(argv: string[]): Promise<number> {
         ...(await markerScanOperations()),
       },
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       warn: permissionWarningSinkFor(vault, config),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent,

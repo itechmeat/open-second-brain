@@ -37,7 +37,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { DREAM_STEP } from "../helpers/dream-assembly.ts";
-import type { MaintenanceSpendReceipt } from "../../src/core/upkeep/maintenance/journal.ts";
+import type { MaintenanceSpendReceipt } from "../../src/core/search/index.ts";
 import { LANE_TASKS } from "../../src/core/paths/index.ts";
 import { MAINTENANCE_EMBEDDINGS_CONFIG_KEY } from "../../src/core/config.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
@@ -48,8 +48,8 @@ import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { PROGRESS_META_KEY, PROGRESS_NOTIFICATION_METHOD } from "../../src/mcp/progress.ts";
 import type { JsonRpcNotification } from "../../src/core/serving/index.ts";
-import { PROGRESS_SCHEMA } from "../../src/core/brain/progress.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { PROGRESS_SCHEMA } from "../../src/core/answers/progress.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 
 /**
  * The lane, the dream pass and their stages are the operator's own

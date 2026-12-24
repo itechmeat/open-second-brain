@@ -49,7 +49,7 @@
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
 import "../../core/install/adapters/all.ts";
 import {
   buildInstallEnv,
@@ -59,7 +59,7 @@ import {
 import { buildPayload, PayloadError } from "../../core/install/payload.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
 import { InstallError } from "../../core/install/types.ts";
-import type { ApplyOpts, ManifestEntry, UninstallResult } from "../../core/install/types.ts";
+import type { ApplyOpts, ManifestEntry, UninstallResult } from "../../core/install/index.ts";
 import {
   listAgentTokens,
   mintAgentToken,

@@ -30,7 +30,7 @@
  */
 
 import { DREAM_GATE_NAMES, type DreamGateName } from "../paths/index.ts";
-import type { DreamGateOverrides } from "./dream.ts";
+import type { DreamGateOverrides } from "./dream-types.ts";
 
 /**
  * Accepted boolean tokens, in the spelling `_brain.yaml` itself uses.

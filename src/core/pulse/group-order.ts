@@ -7,7 +7,7 @@
  */
 
 import { SETTING_PULSE_PROJECT_ORDER } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldSettings, SETTING_RULES, settingValue } from "../store/fold-settings.ts";
 import { PULSE_OUTSIDE_ID } from "./constants.ts";
 import type { PulseFold } from "./fold.ts";

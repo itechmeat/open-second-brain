@@ -6,7 +6,7 @@
  * a page because its sources vanished is an operator call.
  */
 
-import { scanFreshness } from "../../../brain/freshness.ts";
+import { scanFreshness } from "../../../sources/freshness.ts";
 import { vaultRelative } from "../../../path-safety.ts";
 import { hygieneFindingId, walkedPageShown } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";

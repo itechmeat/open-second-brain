@@ -9,10 +9,10 @@ import { defaultConfigPath } from "../core/config.ts";
 
 import { isUlid } from "../core/store-engine/index.ts";
 import { readFileSync } from "node:fs";
-import { gatedOwnerScopeView } from "../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
-import { reachView } from "../core/brain/reach-view.ts";
-import { resolvedTransportReach, type TransportReach } from "../core/graph/transport-reach.ts";
+import { reachView } from "../core/sources/reach-view.ts";
+import { resolvedTransportReach, type TransportReach } from "../core/paths/index.ts";
 import { deliveryView } from "./brain/reach-events.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { MCPError } from "./protocol.ts";
@@ -53,7 +53,7 @@ export interface ResourceContext {
   readonly agentName?: string | undefined;
   /**
    * How far the caller of this read reached, minted by the transport
-   * (`src/core/graph/transport-reach.ts`) and threaded from
+   * (`src/core/paths/transport-reach.ts`) and threaded from
    * `MCPServer.reach` exactly as {@link ResourceContext.agentName} is
    * threaded from `MCPServer.agentName`.
    *

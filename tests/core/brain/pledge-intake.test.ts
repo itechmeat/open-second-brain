@@ -49,9 +49,10 @@ import {
 } from "../../../src/core/commitments/pledge-intake.ts";
 import { archiveEntity, upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
-import { parseFrontmatter, slugify } from "../../../src/core/vault.ts";
+import { parseFrontmatter } from "../../../src/core/vault.ts";
+import { slugify } from "../../../src/core/text/index.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");
 const AGENT = "intake-agent";

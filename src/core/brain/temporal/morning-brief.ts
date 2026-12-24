@@ -16,7 +16,7 @@
 import type { BoardStoreSource, QuietQuestion, QuietReader } from "../../board/index.ts";
 import { requireBoardStoreSource } from "../../board/read.ts";
 import { quietCardQuestions, renderQuietQuestions } from "../../board/dream-step.ts";
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../paths/index.ts";
 import { posix } from "node:path";
 
 import { type ArtifactRefView, readerRefView } from "../artifact-ref-view.ts";
@@ -24,12 +24,13 @@ import { BRAIN_PREFERENCES_REL } from "../path-constants.ts";
 import { brainDirs } from "../paths.ts";
 import { collectPreferences, resolveOwnerScopeDelivery } from "../../rules/preferences-collect.ts";
 import { applyCharBudget } from "../../audit/receipts/char-budget.ts";
-import { logDayReader } from "../log-days.ts";
+import { logDayReader } from "../../audit/log-days.ts";
 import { logEntryAtReach } from "../log-events-at-reach.ts";
 import { reconcileTopicPreferenceId } from "../log.ts";
 import { renderActivityTimeline, type ActivityItem } from "./render/activity-line.ts";
-import { isoDate, relativeAge } from "../time.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../types.ts";
+import { isoDate, relativeAge } from "../../paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../types.ts";
 
 export interface MorningBriefPreference {
   readonly id: string;

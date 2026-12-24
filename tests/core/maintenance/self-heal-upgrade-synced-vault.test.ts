@@ -154,10 +154,12 @@ function buildNewerRelease(dir: string): string {
     [
       'import { bootstrapBrain } from "./src/core/install/init.ts";',
       'import { openPolicy } from "./src/core/brain/policy/index.ts";',
+      'import { openInstall } from "./src/core/install/index.ts";',
       'import { runSelfHealUpgrade } from "./src/core/maintenance/self-heal-upgrade.ts";',
       "const [verb, vault, configPath] = process.argv.slice(2);",
       'if (verb === "bootstrap") bootstrapBrain(vault!, { configPath: configPath! });',
-      'const reads = await openPolicy({ vault: null, configPath: "" }).settingReads();',
+      'const { loadBrainConfig } = await openPolicy({ vault: null, configPath: "" }).settingReads();',
+      "const reads = { loadBrainConfig, ...(await openInstall().configTemplate()) };",
       'if (verb !== "bootstrap") process.stdout.write(runSelfHealUpgrade(vault!, reads).outcome);',
       "",
     ].join("\n"),

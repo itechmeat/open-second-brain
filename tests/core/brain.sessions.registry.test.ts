@@ -10,10 +10,10 @@ import { resolve } from "node:path";
 import {
   detectAdapter,
   getAdapter,
-  isSessionAdapterId,
   SESSION_ADAPTERS,
   sessionAdapterFormatChoices,
 } from "../../src/core/brain/sessions/registry.ts";
+import { isSessionAdapterId } from "../../src/core/paths/index.ts";
 
 const FIXTURES = {
   claude: resolve("tests/fixtures/sessions/claude-minimal.jsonl"),

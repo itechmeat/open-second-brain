@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * The last writers under `Brain/log/` and `Brain/search/` on a store-only
  * machine (task 2.10, design D14 items 1, 6 and 11): a dream pass, recall
@@ -95,7 +95,7 @@ function seedPromotion(vault: string): void {
         slug: `keep-vault-free-${i}`,
         scope: "coding",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

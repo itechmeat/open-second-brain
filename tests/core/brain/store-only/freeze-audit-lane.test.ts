@@ -32,7 +32,7 @@ import {
   AUDIT_LANE_STORE_WRITES,
   resetFreezeMarkerCache,
   VaultFrozenError,
-} from "../../../../src/core/brain/freeze-marker.ts";
+} from "../../../../src/core/store/freeze-gate.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../../../src/core/state/machine-state.ts";

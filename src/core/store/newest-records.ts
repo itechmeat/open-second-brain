@@ -45,17 +45,20 @@
 import { closeSync, readdirSync, readSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
-import { COMPACTED_KIND, STORE_LINE_CAP_BYTES, STORE_PARTITIONS } from "./constants.ts";
-import { compareRecords, type StoreRecord } from "./envelope.ts";
+import { COMPACTED_KIND, STORE_LINE_CAP_BYTES, STORE_PARTITIONS } from "../store-engine/index.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { gcHintTick } from "./gc-hint.ts";
 import { compareHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
-import { replacedShards, scanShard, shardScanGap, type Compaction } from "./reader.ts";
+import { replacedShards, scanShard, shardScanGap } from "./reader.ts";
+import type { Compaction } from "../store-engine/index.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
 import { trackSeenShards } from "./seen-shards.ts";
-import { isReadableDeviceDir, isShardFileName, listShards, type ShardEntry } from "./shard-list.ts";
+import { isReadableDeviceDir, isShardFileName, listShards } from "./shard-list.ts";
+import type { ShardEntry } from "../store-engine/index.ts";
 import { streamRefs } from "./digest-streams.ts";
 import type { ReadableStore } from "./store-handle.ts";
-import { partitionDir, stateDirsOf, type StateDirs, type StreamRef } from "./store-paths.ts";
+import { partitionDir, type StreamRef } from "../store-engine/index.ts";
+import { stateDirsOf, type StateDirs } from "./store-paths.ts";
 
 /** Each device's newest record, and the devices whose answer may be short. */
 export interface NewestRecords {

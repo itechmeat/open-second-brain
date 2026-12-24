@@ -26,11 +26,11 @@ import {
   type GenerationHandoffKind,
   type GenerationReportFilter,
   type GenerationUsage,
-} from "../../core/brain/generation-reports.ts";
+} from "../../core/audit/generation-reports.ts";
 import { isCanonicalUtcTimestamp, recordRefsShown } from "../../core/audit/continuity/store.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import type { ContinuitySourceRef } from "../../core/audit/continuity/types.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";

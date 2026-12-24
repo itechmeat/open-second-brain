@@ -38,27 +38,29 @@ import {
   resolveLinkGraph,
   resolveMaintenance,
   resolveNotes,
-  resolveSessions,
   resolveTemporal,
   validateBrainConfigDetailed,
   CONTEXT_WINDOW_TOKENS_DEFAULT,
   INJECT_BUDGET_CHARS_DEFAULT,
+} from "../../../src/core/brain/policy/config-exports.ts";
+import {
+  resolveSessions,
   LESSONS_CORROBORATION_MIN_DEFAULT,
   LESSONS_HALF_LIFE_DAYS_DEFAULT,
   LESSONS_LIMIT_DEFAULT,
   MOST_APPLIED_LIMIT_DEFAULT,
   MOST_APPLIED_WINDOW_DAYS_DEFAULT,
   STANDING_RULES_MAX_CHARS_DEFAULT,
-} from "../../../src/core/brain/policy/config-exports.ts";
+} from "../../../src/core/paths/index.ts";
 import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
 import { DEFAULT_VAULT_IGNORE_PATHS } from "../../../src/core/brain/policy/vault-scope/defaults.ts";
 import { resolveRollupThresholds } from "../../../src/core/dream/rollup-ladder.ts";
-import { resolveSchemaVocabulary } from "../../../src/core/claims/schema-vocab.ts";
+import { resolveSchemaVocabulary } from "../../../src/core/paths/index.ts";
 import {
   DEFAULT_ANTICIPATORY_MAX_TOKENS,
   DEFAULT_ANTICIPATORY_TTL_SECONDS,
 } from "../../../src/core/delivery/anticipatory-cache.ts";
-import { SCOPED_RULES_MAX_CHARS_DEFAULT } from "../../../src/core/rules/scoped-rules.ts";
+import { SCOPED_RULES_MAX_CHARS_DEFAULT } from "../../../src/core/paths/index.ts";
 import type { BrainConfig } from "../../../src/core/brain/types.ts";
 
 /**

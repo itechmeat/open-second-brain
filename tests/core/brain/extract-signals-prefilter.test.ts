@@ -40,11 +40,9 @@ import {
   recordSessionMiningOutcome,
   sessionMiningLedgerPath,
 } from "../../../src/core/rules/session-mining-ledger.ts";
-import {
-  importSessionRecall,
-  listSessionRawTurns,
-} from "../../../src/core/brain/session-recall.ts";
-import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
+import { listSessionRawTurns } from "../../../src/core/audit/continuity/session-turns.ts";
+import type { SessionTurn } from "../../../src/core/paths/index.ts";
 import {
   decisionModelModeFor,
   resolveDecisionModelConfig,

@@ -17,8 +17,8 @@ import { join } from "node:path";
 import { removePersona, setPersona } from "../../src/core/brain/notes/write-session/personas.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import {
-  laneEntryInPrivate,
   lanePageExists,
   moveLanePage,
   removeLanePage,

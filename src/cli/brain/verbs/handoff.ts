@@ -8,14 +8,13 @@ import { basename } from "node:path";
 
 import { resolveAgentName } from "../../../core/config.ts";
 import { writeHandoffNote } from "../../../core/delivery/handoff.ts";
-import {
-  detectAdapterFromHead,
-  getAdapter,
-  isSessionAdapterId,
-} from "../../../core/brain/sessions/registry.ts";
-import { readSessionDetectHead } from "../../../core/brain/sessions/head.ts";
-import type { SessionTurn } from "../../../core/brain/sessions/types.ts";
-import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
+import { detectAdapterFromHead, getAdapter } from "../../../core/brain/sessions/registry.ts";
+import { isSessionAdapterId } from "../../../core/paths/index.ts";
+import { readSessionDetectHead } from "../../../core/paths/index.ts";
+import type { SessionTurn } from "../../../core/paths/index.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 export async function cmdBrainHandoff(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {

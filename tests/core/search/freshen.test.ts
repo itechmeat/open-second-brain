@@ -16,8 +16,6 @@ import {
   claimFreshen,
   clearFreshenPending,
   decideFreshen,
-  FRESHEN_CLAIM_FILE,
-  FRESHEN_PENDING_FILE,
   FRESHEN_SKIP,
   markFreshenPending,
   maybeFreshenIndex,
@@ -29,6 +27,10 @@ import {
   takeFreshenPending,
   writeFreshenState,
 } from "../../../src/core/search/freshen.ts";
+import {
+  FRESHEN_CLAIM_FILE,
+  FRESHEN_PENDING_FILE,
+} from "../../../src/core/brain/path-constants.ts";
 import { freshenCommand, freshenSpawnOptions } from "../../../src/core/maintenance/o2b-command.ts";
 import { acquireWriterLockSync } from "../../../src/core/search/store/writer-lock.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";

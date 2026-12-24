@@ -36,8 +36,8 @@ import {
   CLI_COMMAND_MANIFEST,
   nestedCommand,
   nestedCommandNames,
-  type CliCommandManifest,
 } from "../../src/cli/command-manifest.ts";
+import type { CliCommandManifest } from "../../src/cli/registrations/compose.ts";
 import { renderCompletions } from "../../src/cli/completions.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

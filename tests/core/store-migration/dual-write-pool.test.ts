@@ -7,8 +7,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { contentKey, dualWritePool } from "../../../src/core/store-migration/convert.ts";
 import { Journal } from "../../../src/core/store-migration/journal.ts";
 import { journalScope } from "../../../src/core/store-migration/journal-scope.ts";

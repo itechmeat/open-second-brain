@@ -13,7 +13,7 @@
  * default.
  */
 
-import { REPAIR_VERDICT, requireRepairCapability } from "../../brain/applier-capability.ts";
+import { REPAIR_VERDICT, requireRepairCapability } from "../../audit/applier-capability.ts";
 import type { HygieneFinding, HygieneProposedAction, HygieneScanReport } from "./types.ts";
 
 export interface HygienePlan {

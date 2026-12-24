@@ -30,7 +30,7 @@
 
 import type { BrainLogEntry, BrainLogParseWarning } from "../log.ts";
 import type { WriteSessionStatus } from "./write-session/types.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import {
   DATE_LENGTH,
   DAY_END_SUFFIX,
@@ -38,7 +38,7 @@ import {
   parseWindowBound,
   timestampInWindow,
 } from "./log-window.ts";
-import { logDaysWithDevices } from "../log-days.ts";
+import { logDaysWithDevices } from "../../audit/log-days.ts";
 
 /** Which recorded write kinds a destination's rows cover. */
 export const WRITE_DESTINATION_KIND = Object.freeze({

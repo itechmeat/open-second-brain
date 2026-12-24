@@ -26,7 +26,8 @@ import { removeFile } from "../../../src/core/sources/source-cleanup.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import type { DualWriteRecord } from "../../../src/core/store/dual-write.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { cloneStore, records, syncInto } from "../repairs/helpers.ts";
 

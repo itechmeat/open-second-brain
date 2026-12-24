@@ -92,10 +92,10 @@ import { lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
 
 import { vaultRelative } from "../path-safety.ts";
-import { ROUTE_STAGE, timeStageSync } from "../route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../answers/route-scope.ts";
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
 import { parseFrontmatterText } from "../vault.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { memoryFromStore, storeMemoryRel } from "../store/read/memory-ids.ts";
 import type {
   BasenameReadPolicy,
@@ -110,7 +110,7 @@ import {
   type MergedLinkResolution,
   type MergedLinkResolver,
 } from "./lint-consolidate.ts";
-import { nextCommandField, type NextCommandField } from "../brain/next-step.ts";
+import { nextCommandField, type NextCommandField } from "../answers/next-step.ts";
 import { brainDirs } from "../brain/paths.ts";
 import type { PageLintSchemaPort } from "./ports.ts";
 import {

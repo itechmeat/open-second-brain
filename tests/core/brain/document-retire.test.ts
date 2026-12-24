@@ -45,7 +45,7 @@ import { listContinuityRecords } from "../../../src/core/audit/continuity/store.
 import {
   RETIRE_BASENAME_COLLISION_REFUSAL,
   retireDocumentCopies,
-} from "../../../src/core/brain/document-retire.ts";
+} from "../../../src/core/snapshots/document-retire.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let vault: string;

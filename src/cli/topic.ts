@@ -19,8 +19,8 @@
  */
 
 import "../core/maintenance/board-dream-work.ts";
-import { writerSessionKey } from "../core/delivery/agent-context/session-identity.ts";
-import { ConfigReadError } from "../core/config.ts";
+import { writerSessionKey } from "../core/text/index.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
 import { StoreWriteError } from "../core/store/store-write.ts";
 import { openTopics, type TopicActionInput } from "../core/topics/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";

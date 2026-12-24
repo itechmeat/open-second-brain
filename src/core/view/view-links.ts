@@ -18,7 +18,8 @@
 
 import { compareCodeUnits } from "../store/compare.ts";
 import type { TopicFold } from "../topics/index.ts";
-import { historyPagePath, isoWeek, plainText, type ViewEntry } from "./pages.ts";
+import { historyPagePath, isoWeek, type ViewEntry } from "./pages.ts";
+import { plainText } from "../text/index.ts";
 import type { ViewTopicOperations } from "./ports.ts";
 
 /** A rendered topic as a link names it. */

@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { appendRecord, type AppendInput } from "../../../../src/core/store/appender.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { migrateStore } from "../../store-migration/fixtures/outcome.ts";
 import {
   makeVaultFleet,

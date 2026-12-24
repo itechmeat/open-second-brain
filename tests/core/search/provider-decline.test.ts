@@ -27,7 +27,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { makeProvider } from "../../../src/core/search/embeddings/provider.ts";
-import { providerProducesVectors } from "../../../src/core/search/embeddings/contract.ts";
+import { providerProducesVectors } from "../../../src/core/egress/provider-vectors.ts";
 import { resolveConfiguredEmbeddingProvider } from "../../../src/core/search/embeddings/configured-provider.ts";
 import {
   PROVIDER_CONSENT_KEY,

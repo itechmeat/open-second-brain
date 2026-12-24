@@ -73,7 +73,7 @@ import type { RulesPagesGroup, RulesSignalsGroup } from "../../rules/index.ts";
 import type { UnreadableLogDay } from "../notes/index.ts";
 import { brainDirs } from "../paths.ts";
 import { isoDateAt, requirePolicyOperations } from "../../paths/index.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 
 /** Subsystem name the resolution sweeps report an unreadable path under. */
 export const ORPHAN_SESSION_SITE = "brain.doctor.orphanSession";

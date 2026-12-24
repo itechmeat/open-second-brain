@@ -20,7 +20,7 @@
 
 import type { AppendResult } from "../store/appender.ts";
 import type { Authority } from "../store/constants.ts";
-import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
+import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../answers/delivery-shaping.ts";
 import {
   TOPIC_ACTIONS,
   TOPIC_ASSIGN_KIND,

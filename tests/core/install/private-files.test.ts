@@ -24,11 +24,8 @@ import { basename, dirname, join, relative } from "node:path";
 import { openPolicy, type PolicyHandle } from "../../../src/core/brain/policy/index.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
 import { setConfigValue } from "../../../src/core/config.ts";
-import {
-  RULES_BLOCK_ID,
-  removeRulesBlock,
-  writeRulesBlock,
-} from "../../../src/core/install/rules-block.ts";
+import { RULES_BLOCK_ID } from "../../../src/core/paths/index.ts";
+import { removeRulesBlock, writeRulesBlock } from "../../../src/core/install/rules-block.ts";
 import { applyUpgrade } from "../../helpers/upgrade.ts";
 import { restoreSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { writeDeviceSettings } from "../../../src/core/runtime/device-config.ts";

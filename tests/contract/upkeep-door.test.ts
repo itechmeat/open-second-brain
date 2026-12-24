@@ -42,7 +42,7 @@ const RECORDED: Readonly<Record<string, string>> = {
   "src/cli/brain/verbs/storage.ts -> storage/forecast.ts": NO_ROOM,
   "src/cli/brain/verbs/storage.ts -> storage/report.ts": NO_ROOM,
   "src/cli/brain/verbs/watchdog.ts -> watchdog.ts": NO_ROOM,
-  "src/core/brain/review-candidates.ts -> page-lint.ts": NO_ROOM,
+  "src/core/brain/temporal/review-candidates.ts -> page-lint.ts": NO_ROOM,
   "src/core/brain/session-recall.ts -> hygiene/session-recall-search.ts": NO_ROOM,
   "src/core/delivery/anticipatory-cache.ts -> hygiene/session-recall-search.ts": NO_ROOM,
   "src/core/delivery/digest-collect.ts -> lint-consolidate.ts": DELIVERY,

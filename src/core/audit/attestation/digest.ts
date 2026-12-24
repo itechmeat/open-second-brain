@@ -49,7 +49,7 @@ import { BRAIN_SKILL_PROPOSALS_REL } from "../../brain/path-constants.ts";
 import { brainDirs, prefAuditDir } from "../../brain/paths.ts";
 import { hookAuditDir } from "../../state/machine-state-paths.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
-import type { ProgressSink } from "../../brain/progress.ts";
+import type { ProgressSink } from "../../answers/progress.ts";
 import { readVaultIdentity } from "../../brain/vault-identity.ts";
 import { collectLogShardHeads } from "../../brain/log.ts";
 import { isStoreOnly } from "../../store/store-only.ts";

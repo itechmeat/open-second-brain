@@ -28,8 +28,9 @@ import {
   recordMigrationGateProgress,
   releaseMigrationGate,
 } from "../../../src/core/migration-gate.ts";
-import { processDirsEnv, type PlatformDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { STORE_IDENTITY_FILE } from "../../../src/core/store/constants.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../src/core/paths/index.ts";
+import { STORE_IDENTITY_FILE } from "../../../src/core/store-engine/index.ts";
 import {
   isHeldPartitionMarked,
   recordHeldPartitions,
@@ -56,13 +57,10 @@ import {
   markedSwitched,
   recordSwitchMarker,
 } from "../../../src/core/store/store-only.ts";
+import { HeldPartitionLostError } from "../../../src/core/store-engine/index.ts";
+import { heldPartitionsChecked, openStore } from "../../../src/core/store/store-open.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import {
-  HeldPartitionLostError,
-  heldPartitionsChecked,
-  openStore,
-} from "../../../src/core/store/store-open.ts";
-import {
-  partitionDir,
   resolveConfiguredStoreRoot,
   stateDirsOf,
   storesStateDir,

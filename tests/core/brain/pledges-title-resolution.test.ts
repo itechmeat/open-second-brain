@@ -27,7 +27,7 @@ import {
   removePledge,
   showPledge,
 } from "../../../src/core/commitments/pledges.ts";
-import { slugify } from "../../../src/core/vault.ts";
+import { slugify } from "../../../src/core/text/index.ts";
 import { ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");

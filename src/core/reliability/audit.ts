@@ -9,21 +9,18 @@ import {
   redactRawOutput,
   SECRET_KEYS,
 } from "../redactor.ts";
-import {
-  JSONL_LEDGER_EXT,
-  resolveAppendShardId,
-  shardedFileName,
-  type LedgerShardGrammar,
-} from "../brain/ledger-shards.ts";
+import { JSONL_LEDGER_EXT } from "../brain/path-constants.ts";
+import { resolveAppendShardId, type LedgerShardGrammar } from "../brain/ledger-shards.ts";
+import { shardedFileName } from "../paths/index.ts";
 import {
   auditRowRecord,
   DUAL_WRITE_LEDGERS,
   ledgerRowRecord,
 } from "../store/dual-write-records.ts";
-import { isRecordLabel } from "../store/envelope.ts";
+import { isRecordLabel } from "../store-engine/index.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { isPathInsideResolved } from "../store/store-paths.ts";
+import { isPathInsideResolved } from "../fs/index.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { resolveVault } from "../config.ts";
 // The one value this module reads at module-evaluation time is declared in

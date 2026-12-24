@@ -24,7 +24,8 @@ import {
 } from "../core/serving/index.ts";
 import { callerEnv } from "../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { ConfigReadError, discoverConfig } from "../core/config.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
+import { discoverConfig } from "../core/config.ts";
 import { deviceConfigSecretData, installNamedSecretResolver } from "../core/config.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
 import {
@@ -32,16 +33,16 @@ import {
   resolvedSecretLiterals,
 } from "../core/brain/secrets/secret-resolver.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
-import { REMOVED_TOOLS } from "../core/removed-surfaces.ts";
+import { REMOVED_TOOLS } from "../core/repairs/removed-surfaces.ts";
 import { computeBrainStatus, logFileShown } from "../core/delivery/status.ts";
-import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../core/paths/index.ts";
 import { doctor } from "../core/doctor.ts";
-import { nextCommandField } from "../core/brain/next-step.ts";
+import { nextCommandField } from "../core/answers/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
 import { probeVaultDirectory, type UnresolvedField } from "../core/vault-presence.ts";
 import { resolveVaultScope, walkVaultScope } from "../core/brain/policy/vault-scope/index.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./brain/pagination.ts";
-import { pageSlice } from "../core/brain/offset-cursor.ts";
+import { pageSlice } from "../core/answers/offset-cursor.ts";
 import { buildSearchStatusBlock } from "./search-tools.ts";
 import { buildStoreStatusBlock } from "../core/delivery/store-status.ts";
 import { storeStatusForCaller } from "./brain/device-path.ts";
@@ -56,9 +57,9 @@ import {
   writerTools,
 } from "./registrations/compose.ts";
 import { TOOL_OWNERS } from "./registrations/owners.ts";
-import { normalizeAgentArgument } from "../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../core/paths/index.ts";
 import { vaultRelative } from "../core/path-safety.ts";
-import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/graph/agent-scope.ts";
+import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/paths/index.ts";
 import { listVaultPages } from "../core/vault.ts";
 import { DEGRADATION_CODE, type DegradationNotice } from "../core/integrity/index.ts";
 import { TOOL_CEILING_KINDS } from "../core/runtime/host-facts.ts";
@@ -83,12 +84,12 @@ import {
   type ToolCapabilityReport,
   type ToolDefinition,
 } from "./tool-contract.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/index.ts";
 
 // Entry code wires the named-secret resolver before any configuration use.
 installNamedSecretResolver({ resolveNamedSecret });
 
-// normalizeAgentArgument lives in `src/core/agent-identity.ts` so the
+// normalizeAgentArgument lives in `src/core/paths/agent-identity.ts` so the
 // OpenClaw native plugin shares the same normalisation without reaching
 // across to the MCP module.
 
@@ -537,7 +538,7 @@ const CAPABILITIES_OUTPUT_SCHEMA: OutputSchema = {
  * generic METHOD_NOT_FOUND, so a stale client learns the migration
  * from the error message itself. Zero token cost: tombstones are
  * never advertised. The canonical map lives in core
- * (src/core/removed-surfaces.ts) so `brain_doctor` shares it without
+ * (src/core/repairs/removed-surfaces.ts) so `brain_doctor` shares it without
  * importing the MCP layer; re-exported here for the server and tests.
  */
 export { REMOVED_TOOLS };

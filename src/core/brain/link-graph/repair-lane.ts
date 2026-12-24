@@ -33,7 +33,7 @@ import {
 } from "../../paths/index.ts";
 import { join, relative } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
 import {
   EXCLUDED_DIRS,

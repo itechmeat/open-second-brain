@@ -22,8 +22,8 @@ import {
 } from "../../../src/core/pulse/identity.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { MCPServer } from "../../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";

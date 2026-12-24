@@ -639,7 +639,7 @@ describe("the census cannot pass by finding nothing", () => {
       false,
     );
     expect(declaresNetworkDestination('const route = { method: "POST" };\n')).toBe(false);
-    for (const path of ["src/core/serving/http.ts", "src/core/brain/explorer.ts"]) {
+    for (const path of ["src/core/serving/http.ts", "src/core/brain/temporal/explorer.ts"]) {
       const text = moduleText(path);
       expect(`${path}: ${declaresNetworkDestination(text)}`).toBe(`${path}: false`);
     }

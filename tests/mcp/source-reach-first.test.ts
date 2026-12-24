@@ -23,9 +23,9 @@ import { distillSource } from "../../src/core/sources/distill/distill-source.ts"
 import { intakeExtraction } from "../../src/core/sources/intake/extract-intake.ts";
 import { SOURCE_HASH_MAX_BYTES } from "../../src/core/sources/intake/source-trust.ts";
 import { resolveCaptureScope } from "../../src/core/sources/provenance/capture-scope.ts";
-import { INTAKE_TRUST } from "../../src/core/rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST } from "../../src/core/text/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { DISTILL_TOOLS } from "../../src/mcp/brain/distill-tools.ts";
 import { NER_TOOLS } from "../../src/mcp/brain/ner-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

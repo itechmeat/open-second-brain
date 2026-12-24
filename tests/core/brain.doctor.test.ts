@@ -13,7 +13,7 @@
 
 import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { testMarkerGrammar } from "../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -229,7 +229,7 @@ describe("broken wikilinks", () => {
         date: "2026-05-13",
         slug: "alpha",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     writePreference(
       tmp,
@@ -1131,7 +1131,7 @@ describe("broken backlinks", () => {
         date: "2026-05-01",
         slug: "present",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     writePreference(
       tmp,

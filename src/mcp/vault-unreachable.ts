@@ -11,7 +11,7 @@
  * it as the refusal it is.
  */
 
-import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../core/fs/index.ts";
 
 /**
  * Re-raise a vault that cannot be reached ahead of any generic error

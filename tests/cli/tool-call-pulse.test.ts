@@ -13,8 +13,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { PULSE_STREAM } from "../../src/core/pulse/constants.ts";
-import { SESSION_ENV } from "../../src/core/delivery/agent-context/session-identity.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { SESSION_ENV } from "../../src/core/text/index.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { runsPulseToolWrite } from "../../hooks/lib/detect.ts";

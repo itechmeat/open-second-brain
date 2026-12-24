@@ -13,9 +13,10 @@ import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import type { RepairRule } from "../../../src/core/repairs/types.ts";
-import { PRODUCT_AUTHORITY } from "../../../src/core/repairs/records.ts";
+import { PRODUCT_AUTHORITY } from "../../../src/core/store/repair-records.ts";
 import { repairsOn } from "./helpers.ts";
 
 let clock = 1_000_000;

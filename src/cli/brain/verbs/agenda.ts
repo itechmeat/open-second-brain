@@ -13,7 +13,9 @@ import {
   type AgendaEventInput,
   type AgendaSnapshot,
 } from "../../../core/commitments/agenda.ts";
-import { fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { parse } from "../helpers.ts";
 
 const USAGE =
   "usage: o2b brain agenda --events <file|-> [--focus-min N] [--owner-domain D[,D2]] [--workday-start HH:MM --workday-end HH:MM] [--json]";

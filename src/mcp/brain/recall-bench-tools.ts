@@ -18,13 +18,13 @@ import { observedReuseRates } from "../../core/audit/observed-use.ts";
 import { DEAD_WEIGHT_MAX_LIMIT } from "../../core/paths/index.ts";
 import { computeDeadWeight } from "../../core/upkeep/dead-weight.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import {
   listRecallTelemetry,
   summarizeRecallTelemetryRecords,
 } from "../../core/audit/continuity/telemetry-facts.ts";
-import { isoSecond } from "../../core/brain/time.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { isoSecond } from "../../core/paths/index.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput } from "../tool-contract.ts";
@@ -36,8 +36,8 @@ import { optionalStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeNumber, recallTelemetryFilter } from "./recall-coerce-tools.ts";
 import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**

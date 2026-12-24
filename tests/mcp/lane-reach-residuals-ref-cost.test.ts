@@ -11,8 +11,8 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
-import { reachView } from "../../src/core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { reachView } from "../../src/core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
 import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { LANE_ENTRY_ID_MAX } from "../../src/core/store/lane-records.ts";

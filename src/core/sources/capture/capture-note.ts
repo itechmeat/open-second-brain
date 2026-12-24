@@ -57,19 +57,18 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { atomicWriteText, renameWithRetry } from "../../fs-atomic.ts";
+import { BRAIN_CAPTURES_PROCESSED_REL, BRAIN_CAPTURES_REL } from "../../brain/path-constants.ts";
 import {
-  BRAIN_CAPTURES_PROCESSED_REL,
-  BRAIN_CAPTURES_REL,
   allocateAndCreate,
   captureArchivePath,
   capturesDir,
   capturesProcessedDir,
   captureStagingPath,
-  vaultRelative,
 } from "../../brain/paths.ts";
+import { vaultRelative } from "../../path-safety.ts";
 import { captureWatermarkPath } from "../../state/machine-state-paths.ts";
 import { declaredPageTypes } from "../../claims/schema-pack.ts";
 import {
@@ -83,12 +82,12 @@ import {
 import {
   assertLaneWrite,
   lanePageExists,
-  lanePagesInStore,
   listLaneFiles,
   moveLanePage,
   parseLanePage,
   writeLanePage,
 } from "../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../store/lane-entry-store.ts";
 
 /** Frontmatter `kind:` marker of a staged inbound capture. */
 export const BRAIN_CAPTURE_KIND = "brain-capture";

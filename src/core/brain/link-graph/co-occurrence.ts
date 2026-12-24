@@ -25,7 +25,7 @@ import {
   extractFrontmatterRelations,
   normalizeRelationTarget,
 } from "../../graph/frontmatter-relations.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { BRAIN_ROOT_REL } from "../paths.ts";
 import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
 import { assertLaneWrite, readLaneText, writeLaneText } from "../../store/lane-pages.ts";

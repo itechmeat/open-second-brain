@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * How the automatic worker finishes what an attempt left: a pass that
  * finds the work already done by another one changes nothing, finishing
@@ -139,7 +139,7 @@ describe("finishing an interrupted switch", () => {
         date: "2026-11-17",
         slug: "b-signal",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     stopAfterSwitch();
     // It is configured now, and the automatic migration is off.

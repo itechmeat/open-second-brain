@@ -33,9 +33,9 @@ import {
   publishBoardHtml,
   readHtmlStamp,
   refreshBoardHtml,
-  REFUSAL_HTML_REFUSED,
   showWithPage,
 } from "../../../src/core/pages/html-state.ts";
+import { REFUSAL_HTML_REFUSED } from "../../../src/core/board/index.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as renderHtml from "../../../src/core/pages/render-html.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";

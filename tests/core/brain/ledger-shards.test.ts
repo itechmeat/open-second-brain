@@ -16,7 +16,6 @@ import { join } from "node:path";
 
 import {
   isSyncConflictName,
-  LEDGER_SHARD_ID_RE,
   listShardedFiles,
   listSyncConflictFiles,
   literalBase,
@@ -24,9 +23,9 @@ import {
   parseShardedName,
   readShardedLines,
   resolveAppendShardId,
-  shardedFileName,
   type LedgerShardGrammar,
 } from "../../../src/core/brain/ledger-shards.ts";
+import { LEDGER_SHARD_ID_RE, shardedFileName } from "../../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 const MONTH_GRAMMAR: LedgerShardGrammar = Object.freeze({

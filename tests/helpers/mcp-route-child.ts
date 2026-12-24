@@ -3,7 +3,7 @@
  * server over the copied fixture, call one tool or read one resource and
  * print its outcome, with the text of a resource. The tracer's preload sets the captured instant.
  */
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 
 const payload = JSON.parse(await Bun.stdin.text()) as {

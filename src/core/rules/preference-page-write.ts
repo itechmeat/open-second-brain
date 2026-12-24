@@ -28,21 +28,16 @@ import { routeWrite, storeWrite, type RoutedWrite } from "../store/store-write.t
 import { canonicalJson } from "../integrity/index.ts";
 import { join, posix } from "node:path";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../brain/path-constants.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { preferencePath } from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { preferencePrivacy, preferenceStoreRecords, storePreferenceMeta } from "./preference.ts";
+import { preferencePageBody, withPreferenceProse } from "./preference-body.ts";
+import { storeFieldsOf } from "../store/preference-fields.ts";
+import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
 import {
-  preferencePrivacy,
-  preferenceStoreRecords,
-  preferencePageBody,
-  storeFieldsOf,
-  storePreferenceMeta,
-  withPreferenceProse,
-} from "./preference.ts";
-import {
-  PREFERENCE_TEXT_FIELD,
   preferencesStoreOnly,
   storePreferenceEntries,
   storePreferenceEntry,

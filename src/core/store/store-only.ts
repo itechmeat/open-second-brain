@@ -39,7 +39,7 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { readDeviceId, resolveVault } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import {
@@ -47,7 +47,7 @@ import {
   isDeviceSwitched,
 } from "./switch-facts.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
-import { lookAtDirectory, VaultUnexaminableError } from "../vault-unexaminable.ts";
+import { lookAtDirectory, VaultUnexaminableError } from "../fs/index.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { inspectStore } from "./store-inspect.ts";
 import type { ReadableStore } from "./store-handle.ts";

@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { heldEditsDir } from "./fixtures/held-edits.ts";
 import { answerRec, projectRec, raiseRec, ref } from "../pulse/fixtures/records.ts";
 import { BOARD_T0, DAY_MS, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";

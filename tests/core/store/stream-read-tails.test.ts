@@ -16,7 +16,8 @@ import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import * as reader from "../../../src/core/store/reader.ts";
 import { readStreamRecords, type ShardTails } from "../../../src/core/store/read/stream-read.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 
 const NOW = Date.UTC(2026, 10, 20);

@@ -23,7 +23,11 @@ import {
 } from "../../src/cli/progress-rail.ts";
 import { advisoryIsLegal } from "../../src/cli/advisory-rail.ts";
 import { COMMANDS_WITH_INTERNAL_JSON, withJsonFallback } from "../../src/cli/json-helpers.ts";
-import { PROGRESS_KIND, PROGRESS_REASON, PROGRESS_SCHEMA } from "../../src/core/brain/progress.ts";
+import {
+  PROGRESS_KIND,
+  PROGRESS_REASON,
+  PROGRESS_SCHEMA,
+} from "../../src/core/answers/progress.ts";
 import { OPERATION } from "../../src/core/brain/policy/safeguard.ts";
 
 const EVENT = Object.freeze({

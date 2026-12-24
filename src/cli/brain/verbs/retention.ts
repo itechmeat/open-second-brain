@@ -1,4 +1,5 @@
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 
 /**
  * `o2b brain retention [--vault PATH] [--now ISO] [--json]`

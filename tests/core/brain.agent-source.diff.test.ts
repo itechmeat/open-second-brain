@@ -3,6 +3,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -47,7 +48,7 @@ function seedVault(): void {
       date: "2026-05-20",
       slug: "shared-claude",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writeSignal(
     tmp,
@@ -60,7 +61,7 @@ function seedVault(): void {
       date: "2026-05-21",
       slug: "shared-codex",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writeSignal(
     tmp,
@@ -73,7 +74,7 @@ function seedVault(): void {
       date: "2026-05-22",
       slug: "claude-only",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writeSignal(
     tmp,
@@ -86,7 +87,7 @@ function seedVault(): void {
       date: "2026-05-23",
       slug: "codex-only",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

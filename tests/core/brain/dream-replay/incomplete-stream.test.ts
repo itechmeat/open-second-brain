@@ -30,7 +30,7 @@ import {
 import { addQuarantine } from "../../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../../src/core/store/shard-quarantine.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
 import {
   makeDreamReplayFixture,
   type DreamReplayFixture,

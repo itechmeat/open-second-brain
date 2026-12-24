@@ -10,7 +10,7 @@
  */
 
 import { countersAtReach, type StorePreference } from "../store/read/store-entities.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { isRetiredEntry } from "./preference-store.ts";
 import { DERIVED_FIELDS } from "../store/preference-fields.ts";

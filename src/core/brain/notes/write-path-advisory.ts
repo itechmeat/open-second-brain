@@ -42,7 +42,6 @@
  */
 
 import { scanHardcodedPaths as scanText, type HardcodedPathDetector } from "../../text/index.ts";
-export { WRITE_PATH_ADVISORY_KEY } from "../../paths/index.ts";
 import { WRITE_PATH_ADVISORY_KEY } from "../../paths/index.ts";
 
 /** One hit, composed from identifiers and integers only. */

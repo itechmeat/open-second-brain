@@ -58,12 +58,8 @@ import {
   type BoardPointedLog,
 } from "./board-candidates-operation.ts";
 import { BOARD_CANDIDATES_OPERATION } from "./board-item-spec.ts";
-import {
-  openCard,
-  type BoardDreamReads,
-  type BoardSessionLogs,
-  type BoardSessionRead,
-} from "./dream-step.ts";
+import { openCard } from "./dream-step.ts";
+import type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/index.ts";
 import type { BoardCard } from "./fold-types.ts";
 import { readSessionTurns } from "./provenance.ts";
 import {
@@ -76,13 +72,8 @@ import {
   type BoardStoreTarget,
 } from "./read.ts";
 import { offerOpen } from "./scan-ledger.ts";
-import {
-  ENUMERATION_HOST,
-  enumerateSessionLogs,
-  readScanLedger,
-  reconcileOffers,
-  SESSION_LOGS_PER_PASS,
-} from "./session-logs.ts";
+import { ENUMERATION_HOST, enumerateSessionLogs, SESSION_LOGS_PER_PASS } from "./session-logs.ts";
+import { readScanLedger, reconcileOffers } from "./scan-ledger.ts";
 
 /** The store and its configuration, the host, and the reader of the queue. */
 export type ReadBoardDreamLogsOptions = BoardStoreTarget & {

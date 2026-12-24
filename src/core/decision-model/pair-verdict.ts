@@ -30,7 +30,8 @@
 
 import { randomUUID } from "node:crypto";
 
-import { decisionModelModeFor, type ResolvedDecisionModelConfig } from "./config.ts";
+import { decisionModelModeFor } from "./config.ts";
+import type { ResolvedDecisionModelConfig } from "./config-types.ts";
 import { mayStartRequest } from "./request-floor.ts";
 import type {
   DecisionChoiceQuestion,

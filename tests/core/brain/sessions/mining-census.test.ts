@@ -24,7 +24,7 @@
 
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,7 +41,7 @@ import {
   sessionMiningLedgerPath,
 } from "../../../../src/core/rules/session-mining-ledger.ts";
 import { buildCaptureBoundary } from "../../../../src/core/rules/capture-boundary.ts";
-import { listSessionRawTurns } from "../../../../src/core/brain/session-recall.ts";
+import { listSessionRawTurns } from "../../../../src/core/audit/continuity/session-turns.ts";
 import {
   recordSessionImports,
   sessionLedgerPath,
@@ -103,6 +103,7 @@ async function importOne(path: string): Promise<string> {
     now: NOW,
     recall: true,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
   return path;
@@ -155,6 +156,7 @@ function mineBarren(sessionId: string): void {
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -193,6 +195,7 @@ function mineYield(sessionId: string): void {
       now: NOW,
       surveyedTurnsHash: plan.surveyedTurnsHash,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     },
     defaultConfigPath(),
   );
@@ -429,6 +432,7 @@ describe("buildMiningCensus", () => {
       recall: true,
       recallSessionId: "pinned-session",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     recordSessionImports(vault, [
       { path, runtime: SESSION_RUNTIME_ID.claudeCode, sessionId: "pinned-session" },

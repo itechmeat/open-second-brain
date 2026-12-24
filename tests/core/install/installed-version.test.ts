@@ -28,17 +28,16 @@ import { describe, expect, test } from "bun:test";
 import {
   applyingEntry,
   checkVersionFolder,
-  compareVersions,
   installedVerdict,
   listVersionFolders,
   VERSION_FOLDERS_LOOKED_AT,
   machineEntry,
-  parseVersion,
   readInstallRecord,
   recordReasonText,
   versionFolderReasonText,
   type InstallRecord,
 } from "../../../src/core/install/installed-version.ts";
+import { compareVersions, parseVersion } from "../../../src/core/text/index.ts";
 import {
   CACHE_KEY as KEY,
   PACKAGE_NAME as PACKAGE,

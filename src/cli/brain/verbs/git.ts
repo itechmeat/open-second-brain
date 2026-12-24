@@ -14,10 +14,11 @@ import {
   listGitRepos,
   listGitTags,
 } from "../../../core/project-history/git/store.ts";
-import type { GitCommitFilter, GitCommitRecord } from "../../../core/project-history/git/store.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import type { GitCommitFilter, GitCommitRecord } from "../../../core/project-history/index.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE = "usage: o2b brain git <ingest|status|find|mine> [args] [--vault V] [--json]";
 

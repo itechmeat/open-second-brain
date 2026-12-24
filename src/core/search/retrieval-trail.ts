@@ -56,7 +56,7 @@ import type {
   NegativeRecallState,
   NegativeRecallUnknownReason,
   NegativeRecallVerdict,
-} from "./negative-recall.ts";
+} from "../audit/gate-telemetry.ts";
 import {
   RETRIEVAL_DEGRADATION,
   RETRIEVAL_TRAIL_KEY,

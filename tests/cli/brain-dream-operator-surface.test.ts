@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * The two shipped dream capabilities reach an operator (no-dead-ends,
  * phase 3, item 1).
@@ -38,7 +38,7 @@ import { writeSignal } from "../../src/core/rules/signal.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { DREAM_PHASE } from "../../src/core/dream/dream-phases.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { cmdBrainDream } from "../../src/cli/brain/verbs/dream.ts";
@@ -95,7 +95,7 @@ function seedPromotion(topic = "operator-surface"): void {
         slug: `op${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

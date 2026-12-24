@@ -49,7 +49,7 @@ import {
 } from "./constants.ts";
 import type { PulseFold } from "./fold.ts";
 import type { PulseHostFacts } from "./host-facts.ts";
-import type { ChangeRefusal, PlannedRecord, PulseChangeInput } from "./outcomes.ts";
+import type { ChangeRefusal, PlannedRecord, PulseChangeInput } from "./change-context.ts";
 import { ownerRenameCommand } from "./owner-command.ts";
 import type { FoldedProject } from "./projects.ts";
 import type { PulseQuoteOperations } from "./quote-operations.ts";

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { forEachPartitionRecord } from "../../../src/core/store/state-digest.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { journalScopeFor } from "../../../src/core/store-migration/backup.ts";
 import {
   journalFromStore,

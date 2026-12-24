@@ -13,8 +13,8 @@
  */
 
 import { STORE_MISSING_CODE } from "../core/paths/index.ts";
-import { nextCommandField } from "../core/brain/next-step.ts";
-import { ConfigReadError } from "../core/config.ts";
+import { nextCommandField } from "../core/answers/next-step.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
 import {
   describeConfiguredStoreLocation,
   type StoreLocationReport,

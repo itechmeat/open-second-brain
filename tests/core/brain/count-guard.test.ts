@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { CountGuardError, assertExpectedCount } from "../../../src/core/brain/count-guard.ts";
+import { CountGuardError, assertExpectedCount } from "../../../src/core/answers/count-guard.ts";
 
 test("a matching --expect passes", () => {
   expect(() => assertExpectedCount({ matched: 3, expect: 3, willMutate: true })).not.toThrow();

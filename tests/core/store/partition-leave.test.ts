@@ -26,11 +26,9 @@ import {
   isHeldPartitionMarked,
   recordHeldPartitions,
 } from "../../../src/core/store/held-ledger.ts";
-import {
-  HeldPartitionLostError,
-  openStore,
-  readStoreId,
-} from "../../../src/core/store/store-open.ts";
+import { HeldPartitionLostError } from "../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { readStoreId } from "../../../src/core/store/store-inspect.ts";
 import {
   leavePartition,
   PartitionDepartureMissingError,
@@ -43,7 +41,7 @@ import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-stor
 import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { LOCAL_DEVICE, makeStoreIndexFixture } from "../search/fixtures/brain-store-index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";

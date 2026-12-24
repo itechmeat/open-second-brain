@@ -21,9 +21,9 @@ import {
   createTavilyProvider,
   TAVILY_PROVIDER_NAME,
 } from "../../../../src/core/sources/research/providers/tavily.ts";
+import { BRAVE_API_KEY_ENV } from "../../../../src/core/sources/research/providers/brave.ts";
+import { TAVILY_API_KEY_ENV } from "../../../../src/core/sources/research/providers/tavily.ts";
 import {
-  BRAVE_API_KEY_ENV,
-  TAVILY_API_KEY_ENV,
   buildResearchPool,
   resolveResearchPoolEnv,
   runResearchPool,

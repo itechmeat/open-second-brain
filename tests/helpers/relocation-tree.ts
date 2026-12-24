@@ -41,7 +41,9 @@ export function fixtureGit(root: string, args: ReadonlyArray<string>): void {
   for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete inherited[name];
   const globalConfig = join(root, ".git", "fixture.gitconfig");
   mkdirSync(dirname(globalConfig), { recursive: true });
-  writeFileSync(globalConfig, "");
+  // A commit starts git's own upkeep in the background; its lock file would
+  // come and go inside a tree that a test compares before and after.
+  writeFileSync(globalConfig, "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n");
   const proc = Bun.spawnSync(["git", ...args], {
     cwd: root,
     stdout: "pipe",

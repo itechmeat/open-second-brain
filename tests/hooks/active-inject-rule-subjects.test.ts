@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { ruleSessionLines } from "../../src/core/rules/rule-subject-summary.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
-import { inspectStore } from "../../src/core/store/store-open.ts";
+import { inspectStore } from "../../src/core/store/store-inspect.ts";
 import { deviceStateDirFor } from "../../src/core/store/store-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { homeEnv } from "../helpers/platform.ts";

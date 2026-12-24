@@ -16,10 +16,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import type { StorePartition } from "../../store/constants.ts";
-import { partitionDir } from "../../store/store-paths.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 import { parseWikilink } from "../../brain/wikilink.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { eventTimeOf, isInputRecord } from "../../store/read/read-view.ts";
 import { EMPTY_DIGEST, readShardsFrom, type ShardPosition } from "../../store/read/shards-from.ts";
 import {

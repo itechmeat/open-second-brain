@@ -22,8 +22,9 @@ import {
 import { dirname, join, relative } from "node:path";
 
 import { appendRecord, type AppendInput } from "../../../src/core/store/appender.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
-import { buildRecord, type StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { foldPinned } from "../../../src/core/store/fold-pinned.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { foldSignals } from "../../../src/core/store/fold-signals.ts";
@@ -37,8 +38,9 @@ import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { inspectStore, openStore } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
 let env: StoreEnv | null = null;

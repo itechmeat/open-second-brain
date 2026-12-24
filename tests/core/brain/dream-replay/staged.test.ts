@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * A staged pass waits for the replay (dream replay task 5.4; spec "A
  * staged pass waits for the replay"): stage, validate, apply and retriage
@@ -19,7 +19,7 @@ import {
   validateDreamBundle,
 } from "../../../helpers/dream-stage.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
-import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import {
@@ -55,7 +55,7 @@ function cluster(f: DreamReplayFixture, day: number): void {
         slug,
         scope: "coding",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

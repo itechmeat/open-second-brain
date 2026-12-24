@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
@@ -20,11 +20,9 @@ import { DEVICE_SWITCHED_KIND, deviceSwitchedHere } from "../../../src/core/stor
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { readMigrationBackup } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import {
-  migratedMark,
-  MIGRATION_COHORT_KIND,
-  MIGRATION_DONE_KIND,
-} from "../../../src/core/store-migration/migration-records.ts";
+import { migratedMark } from "../../../src/core/store/lane-records.ts";
+import { MIGRATION_COHORT_KIND } from "../../../src/core/store/switch-facts.ts";
+import { MIGRATION_DONE_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { MIGRATION_STEP } from "./fixtures/migrate.ts";
 import { migrateStore } from "./fixtures/outcome.ts";

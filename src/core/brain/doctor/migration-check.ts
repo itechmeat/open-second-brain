@@ -35,7 +35,7 @@
  * removes the list the migration wrote.
  */
 
-import { pathPresent } from "../../vault-unexaminable.ts";
+import { pathPresent } from "../../fs/index.ts";
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,7 +49,8 @@ import {
   MIGRATE_STORE_COMMAND,
   migrationAvailability,
 } from "../../store/migration-availability.ts";
-import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { DERIVED_STORE_DIR } from "../path-constants.ts";
 import type {
   DoctorCheck,
   DoctorCheckContext,

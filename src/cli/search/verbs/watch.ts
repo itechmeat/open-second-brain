@@ -11,14 +11,8 @@ import { watch, type FSWatcher } from "node:fs";
 
 import { SafeguardAbortError } from "../../../core/brain/policy/index.ts";
 import { canonicalNotePath } from "../../../core/path-safety.ts";
-import {
-  CliError,
-  flagBoolean,
-  parseFlags,
-  requireSearchVault,
-  resolveConfig,
-  VAULT_FLAGS,
-} from "../helpers.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
+import { flagBoolean, requireSearchVault, resolveConfig, VAULT_FLAGS } from "../helpers.ts";
 
 /** Floor on the flush timer so a zero debounce still yields to the loop. */
 const MIN_FLUSH_INTERVAL_MS = 50;

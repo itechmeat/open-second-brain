@@ -21,7 +21,7 @@ import { machinePlace } from "../../core/config.ts";
 
 import { openDream, type DreamOwnerReleaseResult } from "../../core/dream/index.ts";
 import { openTopics } from "../../core/topics/index.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -31,7 +31,7 @@ import {
   type ServerContext,
   type ToolDefinition,
 } from "../tool-contract.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 const OPERATIONS = ["status", "take", "release"] as const;
 type DreamOwnerOperation = (typeof OPERATIONS)[number];

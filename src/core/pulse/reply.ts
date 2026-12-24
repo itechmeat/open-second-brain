@@ -33,9 +33,9 @@ import {
   parseSpelling,
   resolveSpelling,
   type SpellingEntry,
-  type SpellingIndex,
   type SpellingResolution,
 } from "./resolver.ts";
+import type { SpellingIndex } from "./types.ts";
 import type { PulseSnapshot, SnapshotItem } from "./types.ts";
 
 /**

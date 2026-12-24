@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import { listNoteWrites } from "../../../../src/core/brain/notes/write-log.ts";
 import { NOTE_WRITE_OP } from "../../../../src/core/brain/notes/write-record.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 
 let vault: string;
 beforeEach(() => {

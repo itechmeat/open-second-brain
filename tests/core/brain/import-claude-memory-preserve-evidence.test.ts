@@ -6,10 +6,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  importClaudeMemory,
-  mergePreservingEvidence,
-} from "../../../src/core/brain/import-claude-memory.ts";
+import { importClaudeMemory } from "../../../src/core/brain/import-claude-memory.ts";
+import { mergePreservingEvidence } from "../../../src/core/paths/index.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 
 describe("UPDATE preserves accumulated evidence", () => {

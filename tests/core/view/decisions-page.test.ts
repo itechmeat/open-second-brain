@@ -14,10 +14,10 @@ import { join } from "node:path";
 
 import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import { readPulseRecords } from "../../../src/core/pulse/fold.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { parseHlc } from "../../../src/core/store-engine/index.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { answerRec, closeRec, projectRec, raiseRec, ref } from "../pulse/fixtures/records.ts";

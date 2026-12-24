@@ -13,7 +13,8 @@ import { readRuleSubjects } from "../../../src/core/rules/rule-subject-store.ts"
 import { acceptBatch, closeBatch, nextBatch } from "../../../src/core/repairs/batches.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { rulesWithoutSubjectRule } from "../../../src/core/repairs/rules/rules-without-subject.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { append, repairsOn } from "./helpers.ts";
 

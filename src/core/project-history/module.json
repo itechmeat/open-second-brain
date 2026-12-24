@@ -1,8 +1,12 @@
 {
   "layer": "host",
   "tier": 1,
-  "allow": ["core/brain/policy", "core/runtime"],
+  "allow": ["core/brain/policy", "core/paths", "core/runtime", "core/text"],
   "exceptions": [
+    {
+      "imports": "core/answers/progress.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
     {
       "imports": "core/audit/attestation/store-facts.ts",
       "until": "core/audit claims this file and the import uses its door"
@@ -16,12 +20,8 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/progress.ts",
-      "until": "a module claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/regions.ts",
-      "until": "a module claims this file and the import uses its door"
+      "until": "core/text claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/sync-lockfile.ts",

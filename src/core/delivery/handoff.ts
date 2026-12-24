@@ -11,11 +11,11 @@
 
 import { join } from "node:path";
 
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { assertLaneWrite, withHeldFields, writeLanePage } from "../store/lane-pages.ts";
-import { computeSourceStamp } from "../brain/freshness.ts";
-import { isoDate, isoSecond } from "../brain/time.ts";
+import { computeSourceStamp } from "../sources/freshness.ts";
+import { isoDate, isoSecond } from "../paths/index.ts";
 import { resolveSessionScope } from "../text/index.ts";
 import type { SessionTurn } from "../paths/index.ts";
 

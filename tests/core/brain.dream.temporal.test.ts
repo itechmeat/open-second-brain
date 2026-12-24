@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Temporal extraction wired into dream promotion (Brain lifecycle
  * suite, Feature 5). When a promoted cluster's source signal carries a
@@ -50,7 +50,7 @@ function seed(topic: string, slug: string, date: string, principle: string): voi
       slug,
       scope: "writing",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

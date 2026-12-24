@@ -41,7 +41,7 @@ import {
   classifyRecoverability,
   type RecoverabilityFacts,
   type RecoverabilityVerdict,
-} from "./recoverability.ts";
+} from "../../paths/index.ts";
 
 /**
  * The calls that put existing bytes beyond reach: removal and
@@ -213,7 +213,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
     },
 
     // --- Files whose whole content is their existence --------------------
-    "src/core/brain/exact-state.ts": {
+    "src/core/commitments/exact-state.ts": {
       calls: ["rmSync"],
       recovery: UNARCHIVED_BRAIN,
       reason:

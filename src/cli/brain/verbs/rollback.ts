@@ -7,15 +7,15 @@ import {
   type SnapshotListing,
 } from "../../../core/snapshots/snapshot.ts";
 import { restoreSnapshotWithRecoveryPoint } from "../../../core/snapshots/snapshot-gate.ts";
+import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../../core/brain/manifest.ts";
 import {
-  BRAIN_MANIFEST_SIDECAR_SINCE_VERSION,
   buildManifest,
   diffManifests,
   manifestDiffHasDrift,
   readManifestSidecar,
   renderManifestDriftJson,
   renderManifestDriftMarkdown,
-} from "../../../core/brain/manifest.ts";
+} from "../../../core/snapshots/snapshot-transient.ts";
 import { diffBrainTrees } from "../../../core/snapshots/snapshot-diff.ts";
 import {
   renderDiffJson,
@@ -24,9 +24,10 @@ import {
 import { brainDirs } from "../../../core/brain/paths.ts";
 import { storeOnlyMode } from "../../../core/store/store-only.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { diffSummary, readSingleLine } from "../rollback-prompt.ts";
 import {
   renderDerivedStoreCoverage,

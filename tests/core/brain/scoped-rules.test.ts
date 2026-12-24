@@ -18,22 +18,23 @@ import {
   HARNESS_IDS,
   isHarnessId,
   isScopedRuleAxis,
-  readScopedRules,
   SCOPED_RULE_AXES,
   SCOPED_RULE_AXIS,
-  SCOPED_RULE_AXIS_LABEL,
-  SCOPED_RULE_KEY_MAX_CHARS,
-  SCOPED_RULES_HEADER,
-  SCOPED_RULES_HOST_UNREADABLE_NOTICE,
   SCOPED_RULES_MAX_CHARS_DEFAULT,
   SCOPED_RULES_MAX_CHARS_MAX,
   SCOPED_RULES_MAX_CHARS_MIN,
-  SCOPED_RULES_NOTICE_RESERVE,
-  scopedRuleKey,
   type ScopedRuleAxis,
+} from "../../../src/core/paths/index.ts";
+import {
+  readScopedRules,
+  SCOPED_RULE_AXIS_LABEL,
+  SCOPED_RULES_HEADER,
+  SCOPED_RULES_HOST_UNREADABLE_NOTICE,
+  SCOPED_RULES_NOTICE_RESERVE,
   type ScopedRuleIdentity,
 } from "../../../src/core/rules/scoped-rules.ts";
-import { STANDING_RULES_MAX_CHARS_MAX } from "../../../src/core/rules/standing-rules.ts";
+import { SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey } from "../../../src/core/text/index.ts";
+import { STANDING_RULES_MAX_CHARS_MAX } from "../../../src/core/paths/index.ts";
 import { INSTALL_TARGET_IDS } from "../../../src/core/runtime/host-facts.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {

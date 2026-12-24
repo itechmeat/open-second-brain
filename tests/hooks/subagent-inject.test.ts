@@ -43,15 +43,14 @@ import {
   renderDigestCutNote,
   type DigestCut,
 } from "../../src/core/delivery/agent-context/digest-cut-note.ts";
-import {
-  neutralizeUntrustedText,
-  untrustedBindingFramingHeader,
-} from "../../src/core/brain/policy/untrusted-source.ts";
+import { neutralizeUntrustedText } from "../../src/core/text/index.ts";
+import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import { SOURCE_ACTIVE_BODY, SOURCE_LESSONS_BODY } from "../../hooks/lib/active-context.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
 import { INJECT_BUDGET_CHARS_DEFAULT } from "../../src/core/brain/policy/config-exports.ts";
-import { readScopedRules, scopedRuleKey } from "../../src/core/rules/scoped-rules.ts";
-import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../../src/core/rules/standing-rules.ts";
+import { readScopedRules } from "../../src/core/rules/scoped-rules.ts";
+import { scopedRuleKey } from "../../src/core/text/index.ts";
+import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../../src/core/paths/index.ts";
 import { parseFrontmatterText } from "../../src/core/vault.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

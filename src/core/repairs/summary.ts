@@ -18,7 +18,8 @@
  */
 
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
-import { readJsonObject, repairsPath, toldOnce, writeJsonObject } from "./local-state.ts";
+import { readJsonObject, repairsPath } from "../store/device-state-files.ts";
+import { toldOnce, writeJsonObject } from "./local-state.ts";
 import type { OlderDevice } from "./requirements.ts";
 import type { RunReport } from "./runner.ts";
 

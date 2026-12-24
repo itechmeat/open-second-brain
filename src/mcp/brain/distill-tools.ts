@@ -27,7 +27,7 @@ import {
   CAPTURE_EXCERPT_MAX_BYTES,
   CaptureExcerptError,
 } from "../../core/sources/provenance/capture-scope.ts";
-import { ResponseShapeError } from "../../core/brain/response-shape.ts";
+import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { coerceBoolOptional, coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";

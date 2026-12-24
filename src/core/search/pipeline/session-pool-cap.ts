@@ -31,8 +31,8 @@
  */
 
 import { readCachedFrontmatterEntry, type FrontmatterCache } from "../result-filters.ts";
-import { SearchError } from "../types.ts";
-import type { BrainSearchResult } from "../types.ts";
+import { SearchError } from "../search-error.ts";
+import type { BrainSearchResult } from "../search-result.ts";
 
 /** Frontmatter key naming the SOURCE import session (signal notes). */
 const SESSION_REF_KEY = "session_ref";

@@ -6,7 +6,6 @@
 {"rule":"D1","file":"tests/cli/install-instruction-step.test.ts","target":"src/core/brain/notes/writeback-contract.ts"}
 {"rule":"D1","file":"tests/core/architecture/agent-text-paths-census.test.ts","target":"src/core/brain/notes/writeback-contract.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/brain/notes/lifecycle.ts"}
-{"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/brain/notes/write-record.ts"}
 {"rule":"D1","file":"tests/core/brain.inline-rewrite.test.ts","target":"src/core/brain/notes/inline-rewrite.ts"}
 {"rule":"D1","file":"tests/core/brain.inline-rewrite.test.ts","target":"src/core/brain/notes/inline.ts"}
 {"rule":"D1","file":"tests/core/brain.inline-scan.test.ts","target":"src/core/brain/notes/inline-scan.ts"}
@@ -156,12 +155,10 @@
 {"rule":"D1","file":"tests/core/vault-adapter/vault-adapter.test.ts","target":"src/core/brain/notes/create-note.ts"}
 {"rule":"D1","file":"tests/core/view/board-names.test.ts","target":"src/core/brain/notes/create-note.ts"}
 {"rule":"D1","file":"tests/core/view/board-names.test.ts","target":"src/core/brain/notes/folder-lifecycle.ts"}
-{"rule":"D1","file":"tests/core/view/board-names.test.ts","target":"src/core/brain/notes/lifecycle.ts"}
 {"rule":"D1","file":"tests/core/view/board-names.test.ts","target":"src/core/brain/notes/write-batch.ts"}
 {"rule":"D1","file":"tests/core/view/board-notes.test.ts","target":"src/core/brain/notes/lifecycle.ts"}
 {"rule":"D1","file":"tests/core/view/vault-guard.test.ts","target":"src/core/brain/notes/create-note.ts"}
 {"rule":"D1","file":"tests/core/view/vault-guard.test.ts","target":"src/core/brain/notes/folder-lifecycle.ts"}
-{"rule":"D1","file":"tests/core/view/vault-guard.test.ts","target":"src/core/brain/notes/lifecycle.ts"}
 {"rule":"D1","file":"tests/core/write-binding.test.ts","target":"src/core/brain/notes/create-note.ts"}
 {"rule":"D1","file":"tests/core/write-binding.test.ts","target":"src/core/brain/notes/write-batch.ts"}
 {"rule":"D1","file":"tests/e2e/agent-write-contract.integration.test.ts","target":"src/core/brain/notes/note.ts"}
@@ -190,5 +187,4 @@
 {"rule":"D1","file":"tests/mcp/lane-reach-residuals-private-removal.test.ts","target":"src/core/brain/notes/write-session/personas.ts"}
 {"rule":"D1","file":"tests/mcp/log-private-reach-surfaces.test.ts","target":"src/core/brain/notes/write-record.ts"}
 {"rule":"D1","file":"tests/mcp/note-lifecycle.test.ts","target":"src/core/brain/notes/lifecycle.ts"}
-{"rule":"D1","file":"tests/mcp/tool-error-codes.test.ts","target":"src/core/brain/notes/pending/pending-lanes.ts"}
 {"rule":"D1","file":"tests/mcp/tool-error-codes.test.ts","target":"src/core/brain/notes/write-batch.ts"}

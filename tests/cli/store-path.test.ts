@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { NEXT_COMMAND_KEY } from "../../src/core/brain/next-step.ts";
+import { NEXT_COMMAND_KEY } from "../../src/core/answers/next-step.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { runCli } from "../helpers/run-cli.ts";

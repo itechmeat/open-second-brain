@@ -101,7 +101,7 @@
       ],
       "code": [
         "src/core/claims/entities",
-        "src/core/brain/diarization.ts",
+        "src/core/brain/temporal/diarization.ts",
         "src/mcp/brain/entity-tools.ts"
       ],
       "keywords": [
@@ -389,7 +389,7 @@
       "code": [
         "src/core/brain/link-graph",
         "src/core/brain/link-graph/backlinks.ts",
-        "src/core/brain/explorer.ts"
+        "src/core/brain/temporal/explorer.ts"
       ],
       "keywords": [
         "knowledge graph",
@@ -438,9 +438,9 @@
         "docs/how-it-works.md#checked-quotes-and-capture-scope-since-v1670"
       ],
       "code": [
-        "src/core/brain/deep-synthesis.ts",
+        "src/core/brain/temporal/deep-synthesis.ts",
         "src/core/sources/research/research.ts",
-        "src/core/brain/idea-discovery.ts"
+        "src/core/brain/temporal/idea-discovery.ts"
       ],
       "keywords": [
         "research synthesis",

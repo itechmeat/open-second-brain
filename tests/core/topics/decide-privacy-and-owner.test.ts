@@ -27,7 +27,8 @@ import {
 } from "../../../src/core/topics/constants.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { writeVerdictRecords } from "../../../src/core/topics/verdicts.ts";
-import { emptyTopicVerdicts, type TopicVerdictBody } from "../../../src/core/topics/verdicts.ts";
+import { emptyTopicVerdicts } from "../../../src/core/topics/verdicts.ts";
+import type { TopicVerdictBody } from "../../../src/core/dream/index.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan, planAndWord } from "./fixtures/closed-run.ts";

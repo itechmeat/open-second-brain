@@ -55,9 +55,9 @@ import {
   servePulseWeb,
   type PulseWebListener,
   type PulseWebOrderWriter,
-  type PulseWebSeenWriter,
   type PulseWebRevision,
 } from "./web-server.ts";
+import type { PulseWebSeenWriter } from "./web-seen-body.ts";
 import { pulseStateFolder } from "./web-wake.ts";
 import { PULSE_WEB_PORT, webAuthority, type PulseWebSettings } from "./web-settings.ts";
 

@@ -6,7 +6,8 @@ import {
 } from "../../../core/audit/event-trace.ts";
 import { UNFILTERED_ARTIFACT_REFS } from "../../../core/brain/artifact-ref-view.ts";
 import { BRAIN_LOG_EVENT_KIND_SET, type BrainLogEventKind } from "../../../core/brain/types.ts";
-import { brainVerbContext, fail, parse, usageError } from "../helpers.ts";
+import { brainVerbContext, parse, usageError } from "../helpers.ts";
+import { fail } from "../../output.ts";
 
 /**
  * `o2b brain event-trace` — given one or more logged Brain events,

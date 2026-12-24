@@ -16,9 +16,9 @@
  *    layout.
  */
 
-import { AUTHORITY_FIELD, DEVICE_RETIRE_KIND, type StorePartition } from "./constants.ts";
+import { AUTHORITY_FIELD, DEVICE_RETIRE_KIND, type StorePartition } from "../store-engine/index.ts";
 import { returnedAfterRetirement } from "./device-retirement.ts";
-import { compareRecords, type StoreRecord } from "./envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "./newest-records.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
 import type { CutEntry } from "./digest-streams.ts";

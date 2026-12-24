@@ -8,7 +8,7 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -88,6 +88,7 @@ test("a dry run through the command reports the door's counters and writes nothi
     dryRun: true,
     now: NOW,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   expect(reported.files.length).toBe(1);
   expect(direct.files.length).toBe(1);

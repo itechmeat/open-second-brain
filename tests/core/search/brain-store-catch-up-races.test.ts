@@ -19,10 +19,12 @@ import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { INDEX_REVISION_STATE_KEY } from "../../../src/core/search/store/state.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { buildRecord, type StoreRecord } from "../../../src/core/store/envelope.ts";
-import { blobPath, partitionDir, shardPath } from "../../../src/core/store/store-paths.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import { blobPath, shardPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import {
   LOCAL_DEVICE,
   makeStoreIndexFixture,

@@ -43,15 +43,14 @@ import { parseBrainYaml } from "../brain/yaml-parse.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { brainSettingKey } from "../text/index.ts";
 import { appendRecord } from "../store/appender.ts";
+import { AUTHORITY_FIELD, STORE_PARTITIONS } from "../store-engine/index.ts";
 import {
-  AUTHORITY_FIELD,
   LEDGER_ROW_KIND,
   SETTING_ENTRY_KIND,
   SETTING_SET_KIND,
   SETTING_UNSET_KIND,
-  STORE_PARTITIONS,
 } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
 import { foldSettings } from "../store/fold-settings.ts";
 import type { StoreHandle } from "../store/store-open.ts";

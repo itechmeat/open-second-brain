@@ -54,7 +54,7 @@
  */
 
 import { vaultRelativeOf } from "../brain/no-vault.ts";
-import { withLogReadPass } from "../brain/log-days.ts";
+import { withLogReadPass } from "../audit/log-days.ts";
 import {
   compactRunStampAt,
   isoDateAt,
@@ -91,8 +91,8 @@ import {
   type DreamOptions,
   type DreamPassStages,
   type DreamRunSummary,
-  type DreamWarning,
 } from "./dream-types.ts";
+import type { DreamWarning } from "../brain/types.ts";
 import { openWorkrun, WORKRUN_PHASE, workrunPath, type WorkrunHandle } from "./dream-workrun.ts";
 import { buildIntentReview } from "../brain/intent-review.ts";
 import { createWindowContext, readWindowEvidence } from "./replay/window.ts";
@@ -104,26 +104,21 @@ import type { BrainConfig } from "../brain/types.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readStoreEntities } from "../store/read/store-entities.ts";
 import { logShardWikilink } from "../brain/log.ts";
+import { OPERATION } from "../brain/policy/index.ts";
 import {
-  OPERATION,
   progressCounter,
   PROGRESS_REASON,
   progressReasonForError,
   type ProgressCounter,
-} from "../brain/progress.ts";
+} from "../answers/progress.ts";
 import { brainDirsForWrite, collisionCandidateName } from "../brain/paths.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { buildReconcileOutcomes } from "./reconcile-outcomes.ts";
 import { buildRollupPlan, memoizedLinkCandidates } from "./dream-rollup.ts";
 import { collectWarnings, hasStateChange, withRetireSiblings } from "./dream-outcome.ts";
 import { gateSalience } from "./salience-gate.ts";
-import {
-  applyAtPassStart,
-  openQueuePass,
-  produceAtPassEnd,
-  withModelWork,
-  type DreamQueuePass,
-} from "./queue/pass.ts";
+import { applyAtPassStart, openQueuePass, produceAtPassEnd, withModelWork } from "./queue/pass.ts";
+import type { DreamQueuePass } from "./dream-types.ts";
 import { withDestructiveSnapshot } from "../snapshots/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
@@ -136,8 +131,8 @@ export type {
   DreamOptions,
   DreamRunSummary,
   DreamUncertainEntry,
-  DreamWarning,
 } from "./dream-types.ts";
+export type { DreamWarning } from "../brain/types.ts";
 export { shouldGateRetireFromConfirmed } from "./dream-apply.ts";
 export { scanBrain } from "./dream-scan.ts";
 

@@ -7,14 +7,14 @@ import { join } from "node:path";
 import { MCPServer, PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { serveStdioFromString } from "../../src/core/serving/stdio.ts";
-import { slugify } from "../../src/core/vault.ts";
+import { slugify } from "../../src/core/text/index.ts";
 import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";
 import { readToolErrorCode } from "../helpers/tool-error-envelope.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { PARTNER_CODEGRAPH_DISABLED_ENV } from "../../src/core/config.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.

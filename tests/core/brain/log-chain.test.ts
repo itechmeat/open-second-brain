@@ -18,11 +18,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  LOG_CHAIN_BREAK_REASON,
-  logChainHash,
-  verifyLogChain,
-} from "../../../src/core/brain/log-chain.ts";
+import { LOG_CHAIN_BREAK_REASON, verifyLogChain } from "../../../src/core/audit/log-chain.ts";
+import { logChainHash } from "../../../src/core/brain/log.ts";
 import { appendLogEvent, LOG_CHAIN_FIELDS } from "../../../src/core/brain/log.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { brainDirs, logJsonlPath, logShardJsonlPath } from "../../../src/core/brain/paths.ts";

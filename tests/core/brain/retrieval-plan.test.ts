@@ -15,13 +15,13 @@ import { mkdirSync, mkdtempSync, rmSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
+import { buildRetrievalPlan } from "../../../src/core/search/retrieval-plan.ts";
 import {
-  buildRetrievalPlan,
   marginalValueStop,
   STOP_BASE_FRACTION,
   STOP_MAX_EXTRA_FRACTION,
   STOP_P95_SCALE_MS,
-} from "../../../src/core/search/retrieval-plan.ts";
+} from "../../../src/core/answers/marginal-value-stop.ts";
 import type {
   ContextPackItem,
   ContextPackReport,
@@ -29,7 +29,7 @@ import type {
 import { searchMembers } from "../../helpers/search-members.ts";
 import { defaultRetrievalPlanPack } from "../../../src/mcp/brain/retrieval-plan-pack.ts";
 import type { TokenImpactSummary } from "../../../src/core/audit/token-impact.ts";
-import type { McpRouteLatencySummary } from "../../../src/core/brain/mcp-route-metrics.ts";
+import type { McpRouteLatencySummary } from "../../../src/core/audit/mcp-route-metrics.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { loadSchemaPack } from "../../helpers/search-ports.ts";

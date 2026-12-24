@@ -21,16 +21,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
-import type { FrontmatterCache } from "../../../../src/core/search/result-filters.ts";
-import { CONTENT_CLASS_FIELD } from "../../../../src/core/sources/provenance/content-class.ts";
+import type { FrontmatterCache } from "../../../../src/core/brain/artifact-ref-view.ts";
+import { CONTENT_CLASS_FIELD } from "../../../../src/core/origin-channel.ts";
 import { ORIGIN_CHANNEL_FIELD } from "../../../../src/core/origin-channel.ts";
-import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../../../src/core/text/index.ts";
 import {
   deliveryOriginLabel,
   pageOriginForDelivery,
   storedTextTreatment,
 } from "../../../../src/core/sources/provenance/page-origin.ts";
-import { DELIVERY_TREATMENT } from "../../../../src/core/brain/delivery-shaping.ts";
+import { DELIVERY_TREATMENT } from "../../../../src/core/answers/delivery-shaping.ts";
 
 let vault: string;
 let cache: FrontmatterCache;

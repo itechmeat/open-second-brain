@@ -15,12 +15,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import { catchUpWhere } from "../../../src/core/view/catch-up.ts";
+import { catchUpWhere } from "../../../src/core/store/catch-up.ts";
 import { VIEW_RENDER_KIND, VIEW_REPLACED_KIND } from "../../../src/core/view/constants.ts";
 import { pageLines } from "../../../src/core/view/corrections.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";

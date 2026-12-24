@@ -12,12 +12,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  isUsableLocalDeviceId,
-  isValidDeviceId,
-  readDeviceId,
-  resolveDeviceId,
-} from "../../src/core/config.ts";
+import { isUsableLocalDeviceId, readDeviceId, resolveDeviceId } from "../../src/core/config.ts";
+import { isValidDeviceId } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 

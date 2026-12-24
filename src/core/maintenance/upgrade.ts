@@ -41,15 +41,9 @@ import {
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import { defaultConfigPath, resolveAgentName } from "../config.ts";
 import { appendLogEvent } from "../brain/log.ts";
-import {
-  BRAIN_PREFERENCES_REL,
-  brainConfigPath,
-  brainDirs,
-  brainManualPath,
-  vaultRelative,
-} from "../brain/paths.ts";
+import { BRAIN_PREFERENCES_REL } from "../brain/path-constants.ts";
+import { brainConfigPath, brainDirs, brainManualPath, vaultRelative } from "../brain/paths.ts";
 import type { PolicySettingReadsGroup } from "../brain/policy/index.ts";
-import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { isSnapshotExcludedEntry } from "../snapshots/snapshot.ts";
 import { manualRevisionAhead, renderBrainManualFor } from "../brain/manifest.ts";
@@ -58,16 +52,30 @@ import {
   BrainConfigError,
   isoSecondAt,
   MissingOperationError,
+  requireOperationFacts,
   requirePolicyOperations,
 } from "../paths/index.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 
 // ----- Public types --------------------------------------------------------
 
-/** The strict read of the settings file, from the group `settingReads` of the policy door. */
-export type UpgradeReads = Pick<PolicySettingReadsGroup, "loadBrainConfig">;
+/**
+ * What a plan reads of other modules: the strict read of the settings file,
+ * from the group `settingReads` of the policy door, and the settings file a
+ * new vault gets, from the group `configTemplate` of the install door.
+ */
+export interface UpgradeReads extends Pick<PolicySettingReadsGroup, "loadBrainConfig"> {
+  readonly DEFAULT_BRAIN_CONFIG_YAML: string;
+}
+
+/** Refuse, before anything is read or written, a plan whose caller left out a part of {@link UpgradeReads}. */
+export function requireUpgradeReads(reads: Partial<UpgradeReads>, consumer: string): void {
+  requirePolicyOperations(reads, ["loadBrainConfig"], consumer);
+  requireOperationFacts(reads, ["DEFAULT_BRAIN_CONFIG_YAML"], consumer);
+}
 
 /** What the manual page reads of a configuration. */
 const MANUAL_CONFIG = { schema_version: BRAIN_CONFIG_SCHEMA_VERSION };
@@ -126,7 +134,7 @@ export interface ApplyUpgradeOptions extends Partial<UpgradeReads> {
   /**
    * The plan to apply - the one the operator was shown, or the one the
    * self-heal worker computed. Absent, `applyUpgrade` plans itself and
-   * needs `loadBrainConfig` for it.
+   * needs the members of {@link UpgradeReads} for it.
    */
   readonly plan?: UpgradePlan;
   readonly agent?: string;
@@ -172,7 +180,7 @@ export function planUpgrade(
   configPath: string | undefined,
   reads: UpgradeReads,
 ): UpgradePlan {
-  requirePolicyOperations(reads, ["loadBrainConfig"], "the plan of a Brain upgrade");
+  requireUpgradeReads(reads, "the plan of a Brain upgrade");
   configPath ??= defaultConfigPath();
   const files: UpgradeFilePlan[] = [
     planBrainYaml(vault, configPath, reads),
@@ -262,7 +270,7 @@ export function upgradeBlockedByStore(vault: string, configPath?: string): boole
 
 export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeApplyResult {
   if (opts.plan === undefined) {
-    requirePolicyOperations(opts, ["loadBrainConfig"], "a Brain upgrade without a plan");
+    requireUpgradeReads(opts, "a Brain upgrade without a plan");
   }
   if (upgradeBlockedByStore(vault, opts.configPath)) throw new BrainUpgradeStoreOnlyError();
   // Vault-identity write guard (context-integrity-gates, Unit J).
@@ -477,7 +485,7 @@ function snapshotRefusesLink(vault: string, path: string): boolean {
 function planBrainYaml(
   vault: string,
   configPath: string,
-  { loadBrainConfig }: UpgradeReads,
+  { loadBrainConfig, DEFAULT_BRAIN_CONFIG_YAML }: UpgradeReads,
 ): UpgradeFilePlan {
   const path = brainConfigPath(vault);
   const rel = vaultRelative(path, vault);

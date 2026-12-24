@@ -32,7 +32,7 @@ import {
 } from "../../src/core/audit/attestation/signing.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { writeVaultIdentity } from "../../src/core/brain/vault-identity.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { ATTEST_TOOLS } from "../../src/mcp/brain/attest-tools.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";

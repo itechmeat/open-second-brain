@@ -38,7 +38,7 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { migrationCatalogue, recordDestination } from "./catalogue.ts";
 import { closeRunRecords, migrationDir } from "./journal.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
-import { legacyDevices } from "./migration-records.ts";
+import { legacyDevices } from "../store/switch-facts.ts";
 import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
 import {
   heldPartitions,

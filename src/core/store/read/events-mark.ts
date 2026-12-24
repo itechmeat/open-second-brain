@@ -17,11 +17,11 @@
 import { lstatSync } from "node:fs";
 
 import { sameDevIno } from "../../fs/index.ts";
-import type { StorePartition } from "../constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
 import { readShard, shardReadGap } from "../reader.ts";
 import { listShards } from "../shard-list.ts";
 import { inspectStore } from "../store-open.ts";
-import { partitionDir } from "../store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 
 const EVENTS = { stream: "events" } as const;
 

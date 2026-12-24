@@ -12,7 +12,8 @@
  */
 
 import type { OrphanRepairReport } from "../../../core/brain/link-graph/index.ts";
-import { brainVerbContext, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { ok, okJson } from "../../output.ts";
 import { fail } from "../../output.ts";
 
 function reportJson(report: OrphanRepairReport): Record<string, unknown> {

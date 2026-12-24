@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * A window is finished once, whatever interrupts it (dream replay task
  * 5.1; spec "A window is finished once, whatever interrupts it", "A
@@ -22,9 +22,9 @@ import { DREAM_WINDOW_PLAN_KIND } from "../../../../src/core/dream/replay/record
 import * as healRun from "../../../../src/core/upkeep/heal-run.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import type { DreamRunSummary } from "../../../../src/core/dream/dream-types.ts";
-import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
+import type { ProgressEvent } from "../../../../src/core/answers/progress.ts";
 import { writePreference } from "../../../../src/core/rules/preference.ts";
-import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../../src/core/integrity/index.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { dumpStore, firstDreamHistoryDifference } from "../../../helpers/dream-history.ts";
 import {
@@ -99,7 +99,7 @@ const busy = keptBrain(() => {
         slug,
         scope: "coding",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
   for (const day of [1, 2, 3]) {

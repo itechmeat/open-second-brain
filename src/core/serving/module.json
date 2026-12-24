@@ -19,10 +19,6 @@
       "until": "core/runtime claims this file and the import uses its door"
     },
     {
-      "imports": "core/delivery/agent-context/session-identity.ts",
-      "until": "core/delivery claims this file and the import uses its door"
-    },
-    {
       "imports": "core/discipline/legacy-jobs.ts",
       "until": "core/brain/sessions claims this file and the import uses its door"
     },
@@ -33,10 +29,6 @@
     {
       "imports": "core/discipline/window.ts",
       "until": "core/brain/sessions claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/graph/transport-reach.ts",
-      "until": "core/graph claims this file and the import uses its door"
     },
     {
       "imports": "core/origin-channel.ts",

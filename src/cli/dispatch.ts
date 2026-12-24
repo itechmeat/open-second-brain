@@ -44,10 +44,10 @@ import type {
   ReadinessStatus,
   SelftestReport,
 } from "../core/install/index.ts";
-import type { HarnessId } from "../core/rules/scoped-rules.ts";
+import type { HarnessId } from "../core/paths/index.ts";
 
+import { ConfigReadError } from "../core/paths/index.ts";
 import {
-  ConfigReadError,
   configuredVaultKey,
   defaultConfigPath,
   discoverConfig,
@@ -93,10 +93,10 @@ import {
   requireVault,
   resolveOptionalVault,
   resolveSemanticConfigState,
-  sortedReplacer,
   searchConfigOperations,
 } from "./helpers.ts";
-import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
+import { sortedReplacer } from "./sorted-replacer.ts";
+import { VaultUnexaminableError } from "../core/fs/index.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
@@ -142,7 +142,7 @@ async function cmdStatus(argv: string[]): Promise<number> {
   const { buildStoreStatusBlock } = await import("../core/delivery/store-status.ts");
   const { storeStatusLine } = await import("./store-path.ts");
   const { emitNextStep } = await import("./advisory-rail.ts");
-  const { nextCommandField } = await import("../core/brain/next-step.ts");
+  const { nextCommandField } = await import("../core/answers/next-step.ts");
   const { flags } = parseFlags(argv, {
     config: { type: "string" },
     vault: { type: "string" },
@@ -1177,7 +1177,6 @@ function quoteRefusedValue(value: string): string {
   );
 }
 
-export type { McpLaunch } from "../core/serving/index.ts";
 import type { McpSharedOps } from "./mcp-shared.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import type { TokenSourceContext } from "../core/serving/index.ts";

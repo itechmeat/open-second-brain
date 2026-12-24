@@ -33,7 +33,8 @@
 
 import { readLines } from "./read-lines.ts";
 import { SESSION_TIMESTAMP_UNKNOWN } from "./types.ts";
-import type { SessionAdapter, SessionToolCall, SessionTurn } from "./types.ts";
+import type { SessionAdapter } from "./types.ts";
+import type { SessionToolCall, SessionTurn } from "../../paths/index.ts";
 
 interface ClaudeBlock {
   readonly type?: string;

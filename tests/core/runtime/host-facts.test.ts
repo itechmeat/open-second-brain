@@ -29,11 +29,13 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 
 import { IS_WINDOWS } from "../../helpers/platform.ts";
-import { isSessionAdapterId, SESSION_ADAPTER_ID } from "../../../src/core/brain/sessions/types.ts";
+import { isSessionAdapterId, SESSION_ADAPTER_ID } from "../../../src/core/paths/index.ts";
 import {
   INSTALL_TARGET_ID,
   INSTALL_TARGET_IDS,
   isInstallTargetId,
+} from "../../../src/core/paths/index.ts";
+import {
   isToolCeilingKind,
   resolveSessionRoots,
   runtimeFactsFor,

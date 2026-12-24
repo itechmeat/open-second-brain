@@ -6,14 +6,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import {
-  processDirsEnv,
-  type PlatformDirsEnv,
-} from "../../../../src/core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../../src/core/paths/index.ts";
 import { processFacts } from "../../../../src/core/runtime/process-identity.ts";
 import { deviceSwitchedHere } from "../../../../src/core/store/store-only.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import type {
   MigrationSite,
   StoreMigrationHost,
@@ -86,7 +85,7 @@ export function standingHost(device: string): StoreMigrationHost {
     createStore: () => {
       throw new Error("the store is there already");
     },
-    runUpgrade: () => ({ outcome: "current" }),
+    runUpgrade: () => ({ outcome: "current", filesUpdated: [], error: null }),
     claimViewWriter: () => ({ claimed: true }),
     readViewWriter: () => ({ writer: device }),
     claimDreamOwner: () => null,

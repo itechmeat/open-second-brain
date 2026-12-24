@@ -28,7 +28,7 @@ import type { DecisionModelUse } from "../../decision-model/index.ts";
 import type { BoardHost } from "../../paths/index.ts";
 import type { RulesDreamPassGroup } from "../../rules/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
-import type { StorePartition } from "../../store/constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
 import type { DreamPlace } from "../place.ts";
 import type { DreamWorkAnswer, DreamWorkItem, DreamWorkTraits } from "./fold.ts";
 

@@ -34,15 +34,18 @@ import {
   presetForResolvedWindow,
   unrecognisedModelBudgetRefusal,
 } from "../../core/delivery/context-presets.ts";
-import { type ModelWindowSource, type ResolvedModelWindow } from "../../core/brain/model-window.ts";
-import { ownerScopeView } from "../../core/brain/owner-scope-view.ts";
+import {
+  type ModelWindowSource,
+  type ResolvedModelWindow,
+} from "../../core/answers/model-window.ts";
+import { ownerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { exceedsMcpQueryCap, MCP_QUERY_CAP_MESSAGE } from "../search-tools.ts";
 import {
@@ -67,8 +70,8 @@ import {
   vaultRelative,
   withSearchErrorsOnWire,
 } from "./pack-shared.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 export async function toolBrainContextPack(

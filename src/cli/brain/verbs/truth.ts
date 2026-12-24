@@ -15,24 +15,17 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * errors.
  */
 
-import { isoSecond } from "../../../core/brain/time.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
 import { SearchError } from "../../../core/search/index.ts";
-import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
-import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
+import { TRANSPORT_REACH } from "../../../core/paths/index.ts";
+import { gatedOwnerScopeView } from "../../../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../../core/brain/artifact-ref-view.ts";
-import { reachView } from "../../../core/brain/reach-view.ts";
+import { reachView } from "../../../core/sources/reach-view.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { listContextPackEvidence } from "../../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../../core/delivery/context-pack-outcome.ts";
-import {
-  brainVerbContext,
-  fail,
-  ok,
-  okJson,
-  openRulePolicy,
-  parse,
-  resolveBrainAgent,
-} from "../helpers.ts";
+import { brainVerbContext, openRulePolicy, parse, resolveBrainAgent } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const OPS = [

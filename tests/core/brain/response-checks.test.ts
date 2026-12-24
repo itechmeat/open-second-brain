@@ -38,8 +38,8 @@ import {
   SEMANTIC_VIOLATION_CODES,
   semanticViolation,
   type ResponseCheck,
-} from "../../../src/core/brain/response-checks.ts";
-import { SHAPE_ROOT_PATH } from "../../../src/core/brain/response-shape.ts";
+} from "../../../src/core/answers/response-checks.ts";
+import { SHAPE_ROOT_PATH } from "../../../src/core/answers/response-shape.ts";
 
 /** Payload shape the worked cardinality example validates. */
 interface Alternatives {

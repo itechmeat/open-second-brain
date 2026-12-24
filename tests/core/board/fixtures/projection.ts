@@ -25,7 +25,7 @@ import {
 } from "../../../../src/core/board/write.ts";
 import { addObligation } from "../../../../src/core/commitments/obligations.ts";
 import { addPledge } from "../../../../src/core/commitments/pledges.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { runTopicAction } from "../../../../src/core/topics/actions.ts";
 import { evidenceEntry } from "./records.ts";

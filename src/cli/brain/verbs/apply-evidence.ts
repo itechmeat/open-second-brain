@@ -1,6 +1,8 @@
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 export async function cmdBrainApplyEvidence(argv: string[]): Promise<number> {
   const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("evidence");

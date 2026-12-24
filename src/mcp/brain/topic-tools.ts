@@ -13,9 +13,9 @@
  */
 
 import "../../core/maintenance/board-dream-work.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
-import { writerSessionKey } from "../../core/delivery/agent-context/session-identity.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
+import { writerSessionKey } from "../../core/text/index.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import {
   openTopics,
   TOPIC_ACTIONS,

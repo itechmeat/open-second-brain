@@ -3,11 +3,10 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
+import { ConfigReadError, parseSimpleYaml } from "../../src/core/paths/index.ts";
 import {
-  ConfigReadError,
   defaultConfigPath,
   discoverConfig,
-  parseSimpleYaml,
   resolveAgentName,
   resolveBacklogNudgeEnabled,
   resolveLogCatchupEnabled,

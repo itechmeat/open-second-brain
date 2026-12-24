@@ -20,12 +20,8 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import { legacyDeviceEvidenceRead, storeDeviceEvidence } from "./device-evidence.ts";
 import { judgeSilence } from "./device-silence.ts";
-import {
-  cohortFirstSeen,
-  legacyDevices,
-  silenceThresholdDays,
-  switchedDeviceIds,
-} from "./migration-records.ts";
+import { cohortFirstSeen, silenceThresholdDays, switchedDeviceIds } from "./migration-records.ts";
+import { legacyDevices } from "../store/switch-facts.ts";
 
 export type CohortDeviceState = "switched" | "retired" | "silent" | "pending";
 

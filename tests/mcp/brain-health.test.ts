@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * brain_health MCP tool (F6 surface): returns the semantic-health
  * report (contradiction / concept-gap / stale-claim domains + verdict)
@@ -17,7 +17,8 @@ import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
-import { BRAIN_PREFERENCE_STATUS, BRAIN_SIGNAL_SIGN } from "../../src/core/brain/types.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../src/core/paths/index.ts";
 
 let tmp: string;
 let vault: string;
@@ -102,7 +103,7 @@ describe("brain_health MCP tool", () => {
         date: "2026-05-01",
         slug: "tabs-pos",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     ).id;
     const neg = writeSignal(
       vault,
@@ -115,7 +116,7 @@ describe("brain_health MCP tool", () => {
         date: "2026-05-01",
         slug: "tabs-neg",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     ).id;
     for (const [slug, principle, ev] of [
       ["tabs-rule", "always indent source with tabs not spaces", pos],

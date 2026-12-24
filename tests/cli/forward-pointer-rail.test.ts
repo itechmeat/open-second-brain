@@ -54,7 +54,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
-import { resolveNextStep } from "../../src/core/brain/next-step.ts";
+import { resolveNextStep } from "../../src/core/answers/next-step.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { takesConfigFlag } from "../../src/core/paths/index.ts";
 import { runCli } from "../helpers/run-cli.ts";

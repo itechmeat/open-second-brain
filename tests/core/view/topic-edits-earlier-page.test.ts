@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import type { PageLine } from "../../../src/core/view/pages.ts";

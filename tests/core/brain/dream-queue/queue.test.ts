@@ -49,8 +49,9 @@ import * as appender from "../../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../../../src/core/store/shard-list.ts";
-import { blobPath, partitionDir } from "../../../../src/core/store/store-paths.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { blobPath } from "../../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { join } from "node:path";
 import { homeEnv } from "../../../helpers/platform.ts";
 import {

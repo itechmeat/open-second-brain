@@ -11,11 +11,8 @@ import {
   tableNote,
   TABLE_NOTE_GROUP_MAX_TOKENS,
 } from "../../../../src/core/sources/ingest/table-note.ts";
-import {
-  chunkMarkdown,
-  countChunkTokens,
-  DEFAULT_CHUNK_MAX_TOKENS,
-} from "../../../../src/core/search/chunker.ts";
+import { chunkMarkdown, DEFAULT_CHUNK_MAX_TOKENS } from "../../../../src/core/search/chunker.ts";
+import { countChunkTokens } from "../../../../src/core/text/index.ts";
 
 const COLUMNS = 15;
 const ROWS = 400;

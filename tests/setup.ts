@@ -378,7 +378,7 @@ if (process.platform === "win32") {
 }
 
 // The signal dedup index keeps a machine-local cache under the user cache
-// directory (`src/core/brain/dedup-index-cache.ts`). Every capture test
+// directory (`src/core/audit/dedup-index-cache.ts`). Every capture test
 // would otherwise leave one file per throwaway vault in the developer's
 // real cache, so the suite points it at a root of its own.
 // Always replaced, like the state root above.

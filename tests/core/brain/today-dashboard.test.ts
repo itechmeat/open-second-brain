@@ -32,7 +32,7 @@ import * as boardRead from "../../../src/core/board/read.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import { raiseDueTriggers } from "../../../src/core/board/triggers.ts";
 import { readTriggers } from "../../../src/core/commitments/triggers/store.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { switchDevice } from "./store-only/fixtures.ts";

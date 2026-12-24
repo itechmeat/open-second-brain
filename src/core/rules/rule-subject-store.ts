@@ -17,8 +17,8 @@ import {
   PREFERENCE_EVIDENCE_KIND,
   PREFERENCE_REMOVE_KIND,
   PREFERENCE_SET_KIND,
-  type StorePartition,
 } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";

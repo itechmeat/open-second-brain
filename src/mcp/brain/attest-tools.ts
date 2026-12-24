@@ -31,8 +31,8 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { toolPath } from "./device-path.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { contextReach } from "../tool-contract.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 async function toolBrainAttestations(
   ctx: ServerContext,

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { CAPTURE_SCOPE } from "../../src/core/sources/provenance/capture-scope.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { RESEARCH_TOOLS } from "../../src/mcp/brain/research-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

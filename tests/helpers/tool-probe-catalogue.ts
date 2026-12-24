@@ -27,7 +27,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { scanTriggers } from "../../src/core/commitments/triggers/scan.ts";
 import { transitionTrigger } from "../../src/core/commitments/triggers/store.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

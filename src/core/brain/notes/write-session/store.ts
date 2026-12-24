@@ -31,15 +31,16 @@ import {
 import {
   assertLaneWrite,
   lanePageExists,
-  lanePagesInStore,
   listLaneFiles,
   readLaneText,
   removeLanePage,
   writeLaneText,
 } from "../../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../../store/lane-entry-store.ts";
 import type { DestructiveSnapshotGate } from "../../types.ts";
 import { takenOnWholeFold } from "../../../store/lane-reach-guard.ts";
 import { deviceMintTag } from "../../record-name.ts";
+import { requireDeviceIdReader, type DeviceIdReader } from "../../../paths/index.ts";
 
 /** Session ids are lowercase slugs - the grammar doubles as path safety. */
 const SESSION_ID_RE = /^ws-[a-z0-9][a-z0-9-]*$/;
@@ -78,7 +79,11 @@ export function writeSessionPath(vault: string, id: string): string {
  * `deviceMintTag`) with `-2`, `-3`, ... suffixes when a session landed in
  * the same second - deterministic for fixture callers.
  */
-export function allocateWriteSessionId(vault: string, nowIso: string): string {
+export function allocateWriteSessionId(
+  vault: string,
+  nowIso: string,
+  readDeviceId: DeviceIdReader,
+): string {
   const ts = Date.parse(nowIso);
   if (Number.isNaN(ts)) {
     throw new Error(`invalid session timestamp: ${nowIso}`);
@@ -87,7 +92,7 @@ export function allocateWriteSessionId(vault: string, nowIso: string): string {
   const second = `ws-${iso.slice(0, 10).replaceAll("-", "")}-${iso.slice(11, 19).replaceAll(":", "")}`;
   // Once switched the id carries this device's tag: two synced devices
   // starting a session in the same second would otherwise write one entry.
-  const tag = lanePagesInStore(vault) ? deviceMintTag() : null;
+  const tag = lanePagesInStore(vault) ? deviceMintTag(readDeviceId) : null;
   const stem = tag === null ? second : `${second}-${tag}`;
   // The free id is picked on the fold of every partition, as a local
   // caller with the same store gets it (the write rule).
@@ -263,12 +268,14 @@ export function saveWriteSession(vault: string, record: WriteSessionRecord): voi
 export function createWriteSession(
   vault: string,
   nowIso: string,
+  readDeviceId: DeviceIdReader,
   build: (id: string) => WriteSessionRecord,
 ): WriteSessionRecord {
+  requireDeviceIdReader(readDeviceId, "createWriteSession");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   for (let attempt = 0; attempt < 10_000; attempt++) {
-    const id = allocateWriteSessionId(vault, nowIso);
+    const id = allocateWriteSessionId(vault, nowIso, readDeviceId);
     const record = build(id);
     try {
       writeLaneText(vault, writeSessionPath(vault, id), serializeRecord(record), {

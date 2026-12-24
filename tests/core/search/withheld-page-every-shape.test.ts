@@ -18,7 +18,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { expandHit } from "../../../src/core/search/cards.ts";
 import { planRead } from "../../../src/core/search/graph-prepass.ts";
 import {

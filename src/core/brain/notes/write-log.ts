@@ -25,7 +25,7 @@
  */
 
 import type { BrainLogEntry, BrainLogParseWarning } from "../log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { ORIGIN_CHANNEL_FIELD } from "../../origin-channel.ts";
 import {
   DATE_LENGTH,
@@ -35,7 +35,7 @@ import {
   timestampInWindow,
 } from "./log-window.ts";
 import { isNoteWriteOp, type NoteWriteOp } from "../../paths/index.ts";
-import { logDaysWithDevices } from "../log-days.ts";
+import { logDaysWithDevices } from "../../audit/log-days.ts";
 
 /** One recorded note write, projected from its log event. */
 export interface NoteWriteRecord {

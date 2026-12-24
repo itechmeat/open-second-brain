@@ -13,14 +13,14 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import { ownerScopeView } from "../../../src/core/brain/owner-scope-view.ts";
+import { ownerScopeView } from "../../../src/core/sources/owner-scope-view.ts";
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
 } from "../../../src/core/rules/preference-page-write.ts";
-import { reachView } from "../../../src/core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { reachView } from "../../../src/core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../../src/core/vault.ts";
 import { laneVaultRoot, writeLaneText } from "../../../src/core/store/lane-pages.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";

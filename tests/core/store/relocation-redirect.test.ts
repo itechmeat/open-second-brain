@@ -14,24 +14,22 @@ import {
   appendRecord,
   appendRecords,
   appendedBeforeFailure,
-  PartitionUnavailableError,
 } from "../../../src/core/store/appender.ts";
+import { PartitionUnavailableError } from "../../../src/core/store-engine/index.ts";
 import { noteObservedClock } from "../../../src/core/store/clock-floor.ts";
 import {
   STORE_LINE_CAP_BYTES,
   STORE_LOCKS_DIR,
   STORE_RELOCATED_FILE,
-  STORE_ROOT_ENV,
-} from "../../../src/core/store/constants.ts";
+} from "../../../src/core/store-engine/index.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { compareHlc, parseHlc } from "../../../src/core/store-engine/index.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { describeConfiguredStoreLocation } from "../../../src/core/delivery/store-location.ts";
-import {
-  inspectStore,
-  openStore,
-  RelocatedStoreUnavailableError,
-} from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { RelocatedStoreUnavailableError } from "../../../src/core/store-engine/index.ts";
 import { relocateStore } from "../../../src/core/store/store-relocation.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {

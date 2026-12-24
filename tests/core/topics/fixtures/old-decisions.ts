@@ -15,7 +15,7 @@
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { logEventRecord } from "../../../../src/core/store/dual-write-records.ts";
 import { laneEntryRecord } from "../../../../src/core/store/lane-records.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 const [PROJECT_ONE, PROJECT_TWO, TITLE_ONE, TITLE_TWO, TITLE_THREE, OPTION_ONE, OPTION_TWO, TABLE] =

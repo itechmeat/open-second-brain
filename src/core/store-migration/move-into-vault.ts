@@ -37,12 +37,8 @@ import { performance } from "node:perf_hooks";
 import { errorMessage } from "../strings.ts";
 
 import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "../paths/index.ts";
-import {
-  MOVE_INTO_VAULT_COMMAND,
-  STORE_FORMAT_FILE,
-  STORE_PARTITIONS,
-  type StorePartition,
-} from "../store/constants.ts";
+import { MOVE_INTO_VAULT_COMMAND } from "../store/constants.ts";
+import { STORE_FORMAT_FILE, STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { processLockHeld } from "../store/process-lock.ts";
 import {
   readRelocationMarker,

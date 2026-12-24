@@ -19,7 +19,7 @@
  * the command's refusals are `move-into-vault.test.ts`.
  */
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -27,14 +27,16 @@ import { join, relative, sep } from "node:path";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import { STORE_RELOCATED_FILE, STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
+import { STORE_RELOCATED_FILE } from "../../../src/core/store-engine/index.ts";
+import { STORE_VAULT_DIR } from "../../../src/core/fs/index.ts";
 import { foldSignals } from "../../../src/core/store/fold-signals.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { storesStateDir, isPathInside } from "../../../src/core/store/store-paths.ts";
+import { storesStateDir } from "../../../src/core/store/store-paths.ts";
+import { isPathInside } from "../../../src/core/fs/index.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";
-import { inspectStore } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { readAutoMigrationWaiting } from "../../../src/core/store-migration/auto-state.ts";
 import { migrateStore, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
@@ -79,7 +81,7 @@ function capture(m: VaultMachine, slug: string): void {
       date: "2026-11-24",
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

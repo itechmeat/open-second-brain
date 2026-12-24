@@ -30,7 +30,7 @@ import {
 import { readBoardFold } from "../../../src/core/board/read.ts";
 import { newCardId, shortCardId } from "../../../src/core/board/records.ts";
 import * as boardWrite from "../../../src/core/board/write.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { humanContext, run } from "./fixtures/actions.ts";
 import {

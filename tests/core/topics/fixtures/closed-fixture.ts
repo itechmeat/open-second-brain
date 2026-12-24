@@ -29,8 +29,9 @@ import {
 import type { DecisionModelUse } from "../../../../src/core/decision-model/contract.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { MIGRATED_FIELD } from "../../../../src/core/store-migration/migration-records.ts";
-import { DAY_MS, type StorePartition } from "../../../../src/core/store/constants.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { DAY_MS } from "../../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../../src/core/store-engine/index.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../../src/core/store/ulid.ts";
 import { TOPIC_ASSIGN_KIND, TOPIC_CREATE_KIND } from "../../../../src/core/topics/constants.ts";
 import { FAKE_DECISION_KEY } from "../../../helpers/fake-credentials.ts";

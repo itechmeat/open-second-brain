@@ -21,7 +21,8 @@ import { join } from "node:path";
 import { observeClock } from "../store/clock-store.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { parseHlc } from "../store-engine/index.ts";
-import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
+import { LockBusyError } from "../store-engine/index.ts";
+import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { storeWrite } from "../store/store-write.ts";
 import {

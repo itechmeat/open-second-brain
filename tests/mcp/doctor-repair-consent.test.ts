@@ -18,7 +18,7 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { listLogDates, readLogDay } from "../../src/core/brain/log-jsonl.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

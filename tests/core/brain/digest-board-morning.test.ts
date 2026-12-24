@@ -14,10 +14,10 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
-import { discoverIdeas } from "../../../src/core/brain/idea-discovery.ts";
+import { discoverIdeas } from "../../../src/core/brain/temporal/idea-discovery.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
-import { buildProfileDoc } from "../../../src/core/brain/profile-doc.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { buildProfileDoc } from "../../../src/core/brain/temporal/profile-doc.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { cmdBrainMorningBrief } from "../../../src/cli/brain/verbs/morning-brief.ts";
 import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "../board/fixtures/dream.ts";
 import { card, writeSource } from "../board/fixtures/projection.ts";

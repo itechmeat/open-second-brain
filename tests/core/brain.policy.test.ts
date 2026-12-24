@@ -8,8 +8,10 @@ import { parseBrainYaml } from "../../src/core/brain/yaml-parse.ts";
 import {
   BRAIN_CONFIG_SUPPORTED_VERSIONS,
   BrainConfigError,
-  DEFAULT_BRAIN_CONFIG,
   formatPrimaryAgentYamlValue,
+} from "../../src/core/paths/index.ts";
+import {
+  DEFAULT_BRAIN_CONFIG,
   loadBrainConfig,
   loadBrainConfigDetailed,
   validateBrainConfig,
@@ -17,7 +19,7 @@ import {
 } from "../../src/core/brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
 import { BRAIN_CONFIG_SCHEMA_VERSION } from "../../src/core/paths/index.ts";
-import { resolveSchemaVocabulary } from "../../src/core/claims/schema-vocab.ts";
+import { resolveSchemaVocabulary } from "../../src/core/paths/index.ts";
 
 let tmp: string;
 

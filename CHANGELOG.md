@@ -46,12 +46,103 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A freeze you lifted stays lifted.** After a store migration was stopped twice, a freeze lifted between the two attempts could come back with the switch. It no longer does. The same holds for the way back: a rollback that was stopped and run again takes no freeze back that you lifted or replaced since the snapshot. A freeze another machine set is not lost either: when this machine is frozen too, the other freeze waits and takes effect once you lift this machine's own before the rollback is through.
 - **The repair of lane ids stays in the store it read, and a dream pass says when it failed.** The repair writes only into the store it has read, and a dream pass that could not finish it names the reason in its summary.
 - **An update during a store migration cannot stop it half way.** `o2b brain migrate-store` in all its forms, `o2b store move-into-vault`, `o2b state migrate`, `o2b state rollback` and `o2b update` load all code a migration needs before their first write, so an installation that is replaced meanwhile takes no file away from a run that has begun.
-- **A freeze set with `sudo` can be read by the owner of the brain.** On a machine switched to the store, `o2b brain freeze` run by the administrator with the owner's home left a marker only the administrator could read, so every refusal named an unreadable marker instead of who froze the brain and why. The marker now belongs to the owner of the state folder and stays closed to everyone else. Where the administrator's freeze had to make the folder of the marker, that folder stays the administrator's: the owner can read the freeze, and `sudo o2b brain unfreeze` lifts it, which the refusal of the owner's own `o2b brain unfreeze` now says. The owner cannot write below such a folder, also after the freeze is lifted, until `sudo chown` gives it back; snapshots and other state of the machine are kept there too.
+- **A freeze set with `sudo` can be read by the owner of the brain.** On a machine switched to the store, `o2b brain freeze` run by the administrator with the owner's home left a marker only the administrator could read, so every refusal named an unreadable marker instead of who froze the brain and why. The marker now belongs to the owner of the state folder and stays closed to everyone else. Where the administrator's freeze had to make the folder of the marker, that folder stays the administrator's: the owner can read the freeze, but cannot lift it. The refusal of the owner's own `o2b brain unfreeze` now says so, and says to ask that user to lift the freeze with `o2b brain unfreeze`. The owner cannot write below such a folder, also after the freeze is lifted, until `sudo chown` gives it back; snapshots and other state of the machine are kept there too.
 - **A long run of spaces in the frontmatter of a page no longer holds up its reading.** A value with 64 KB of spaces in it took more than two seconds each time the page was read, and one that also held a line separator could take without end. Such a line is now read in one pass, with the same result.
 - **Names of private notes are withheld more reliably.** Where a pledge, a tension or another entry names its source, the name of a private note is now recognised in more spellings, also in a very long text, and is not shown to a reader who may not see that note. A name inside a sentence is still taken for plain text.
 - **A session also survives a shared server that ends right after it welcomed it again.** With the shared MCP server on, a session that had reconnected and lost the new connection before its start was repeated ended with an error. It now goes on to the next shared server, within the time a start may take, and to a server of its own after that.
 - **An update keeps the files of a shared server it cannot see.** Where the path of the runtime folder is very long, a shared server that handed over closes its socket, and the next `o2b update` took it for a dead one and removed its lock and log while it still served its sessions. The files now stay, and the update says why.
 - **What is reported as removed is gone.** When another program, such as a sync client, took a file out of a folder while Open Second Brain removed it, the removal could stop there without an error on Bun 1.4 and leave the rest: `o2b uninstall --apply-local` named the configuration folder as removed, and the leave of the private part or a move of the store could leave copies behind. Such a removal is now repeated for up to two seconds, and a folder that still stays is an error that names it.
+- **OpenClaw gets the reminder of the agent's name.** With an agent name set, the plugin looked for the text of the reminder one folder above the installed package. The step before each prompt failed with `Failed to load identity reminder template`, and the model was not told under which name to record. This was so in every release since 0.7.0, the first with that reminder. The plugin now finds the text in its own package.
+
+### Changed
+
+- **Source files moved, and old forwarding paths are gone.** Commands, tools, answers and stored data do not change. Code that imports files of the package by path needs the new paths below. A process that started before the update can still ask for a file at its old path, and such a read fails or mixes old and new files until the process is restarted. After the update:
+  1. Restart the agent sessions that are open.
+  2. If the shared MCP server is on, run `o2b mcp shared drain`. Restarting a session alone does not replace that server while the version is the same.
+  3. If the pulse watch service runs, restart it: `systemctl --user restart open-second-brain-pulse-watch.service` on Linux, `launchctl kickstart -k gui/$(id -u)/open-second-brain.pulse-watch` on macOS.
+
+  `o2b update` does steps 2 and 3 itself for a shared server and a watch service of an older version. Do them by hand after an update made another way, such as a pull of a checkout, or when the update says that it left one as it is.
+
+  These 40 files moved:
+
+  | Old path | New path |
+  | --- | --- |
+  | `src/core/brain/applier-capability.ts` | `src/core/audit/applier-capability.ts` |
+  | `src/core/brain/authored-at-backfill.ts` | `src/core/repairs/authored-at-backfill.ts` |
+  | `src/core/brain/count-guard.ts` | `src/core/answers/count-guard.ts` |
+  | `src/core/brain/dedup-index-cache.ts` | `src/core/audit/dedup-index-cache.ts` |
+  | `src/core/brain/deep-synthesis.ts` | `src/core/brain/temporal/deep-synthesis.ts` |
+  | `src/core/brain/delivery-shaping.ts` | `src/core/answers/delivery-shaping.ts` |
+  | `src/core/brain/diarization.ts` | `src/core/brain/temporal/diarization.ts` |
+  | `src/core/brain/document-retire.ts` | `src/core/snapshots/document-retire.ts` |
+  | `src/core/brain/exact-state.ts` | `src/core/commitments/exact-state.ts` |
+  | `src/core/brain/explorer-console.ts` | `src/core/brain/temporal/explorer-console.ts` |
+  | `src/core/brain/explorer.ts` | `src/core/brain/temporal/explorer.ts` |
+  | `src/core/brain/freshness.ts` | `src/core/sources/freshness.ts` |
+  | `src/core/brain/generation-reports.ts` | `src/core/audit/generation-reports.ts` |
+  | `src/core/brain/idea-discovery.ts` | `src/core/brain/temporal/idea-discovery.ts` |
+  | `src/core/brain/llm-step.ts` | `src/core/answers/llm-step.ts` |
+  | `src/core/brain/log-chain.ts` | `src/core/audit/log-chain.ts` |
+  | `src/core/brain/log-days.ts` | `src/core/audit/log-days.ts` |
+  | `src/core/brain/marginal-value-stop.ts` | `src/core/answers/marginal-value-stop.ts` |
+  | `src/core/brain/mcp-route-metrics.ts` | `src/core/audit/mcp-route-metrics.ts` |
+  | `src/core/brain/model-window.ts` | `src/core/answers/model-window.ts` |
+  | `src/core/brain/next-step.ts` | `src/core/answers/next-step.ts` |
+  | `src/core/brain/offset-cursor.ts` | `src/core/answers/offset-cursor.ts` |
+  | `src/core/brain/owner-scope-view.ts` | `src/core/sources/owner-scope-view.ts` |
+  | `src/core/brain/planted-rows.ts` | `src/core/repairs/planted-rows.ts` |
+  | `src/core/brain/privacy-marker-restamp.ts` | `src/core/repairs/privacy-marker-restamp.ts` |
+  | `src/core/brain/profile-doc.ts` | `src/core/brain/temporal/profile-doc.ts` |
+  | `src/core/brain/progress.ts` | `src/core/answers/progress.ts` |
+  | `src/core/brain/reach-view.ts` | `src/core/sources/reach-view.ts` |
+  | `src/core/brain/repeat-call.ts` | `src/core/answers/repeat-call.ts` |
+  | `src/core/brain/report-snapshot.ts` | `src/core/brain/temporal/report-snapshot.ts` |
+  | `src/core/brain/response-checks.ts` | `src/core/answers/response-checks.ts` |
+  | `src/core/brain/response-shape.ts` | `src/core/answers/response-shape.ts` |
+  | `src/core/brain/review-candidates.ts` | `src/core/brain/temporal/review-candidates.ts` |
+  | `src/core/brain/semantics-backfill.ts` | `src/core/repairs/semantics-backfill.ts` |
+  | `src/core/brain/set-primary.ts` | `src/core/repairs/set-primary.ts` |
+  | `src/core/brain/surprisal.ts` | `src/core/brain/temporal/surprisal.ts` |
+  | `src/core/brain/vault-dirty.ts` | `src/cli/vault-dirty.ts` |
+  | `src/core/identity-reminder.ts` | `src/openclaw/identity-reminder.ts` |
+  | `src/core/removed-surfaces.ts` | `src/core/repairs/removed-surfaces.ts` |
+  | `src/core/route-scope.ts` | `src/core/answers/route-scope.ts` |
+
+  These 29 files only passed on names of other files and are removed. Take the names from the place beside them:
+
+  | Removed path | Where its names are |
+  | --- | --- |
+  | `src/core/agent-identity.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/claude-memory-plan.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/claude-memory-render.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/content-hash.ts` | `src/core/integrity/content-hash.ts` |
+  | `src/core/brain/health/edit-history.ts` | `src/core/rules/lifecycle/edit-history.ts` |
+  | `src/core/brain/index.ts` | the file that declares the name |
+  | `src/core/brain/note-path.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/policy/recoverability.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/policy/rule-caps.ts` | `src/core/paths/index.ts` |
+  | `src/core/brain/policy/write-refusal-exit.ts` | `src/core/text/index.ts` |
+  | `src/core/brain/session-scope.ts` | `src/core/text/index.ts` |
+  | `src/core/brain/text/normalize.ts` | `src/core/text/normalize.ts` |
+  | `src/core/brain/time.ts` | `src/core/paths/index.ts` |
+  | `src/core/claims/schema-vocab.ts` | `src/core/paths/index.ts` and `src/core/text/index.ts` |
+  | `src/core/fs-identity.ts` | `src/core/fs/fs-identity.ts` |
+  | `src/core/fs-stamp.ts` | `src/core/fs/fs-stamp.ts` |
+  | `src/core/graph/agent-scope.ts` | `src/core/paths/index.ts` |
+  | `src/core/graph/privacy-markers.ts` | `src/core/paths/index.ts` |
+  | `src/core/graph/transport-reach.ts` | `src/core/paths/index.ts` |
+  | `src/core/graph/visibility.ts` | `src/core/paths/index.ts` |
+  | `src/core/rules/scoped-rule-axis.ts` | `src/core/paths/index.ts` |
+  | `src/core/search/recall-budget.ts` | `src/core/audit/receipts/char-budget.ts` |
+  | `src/core/sources/provenance/trust-order.ts` | `src/core/text/index.ts` |
+  | `src/core/store/legacy-kept.ts` | `src/core/store/removal-marker.ts` |
+  | `src/core/store/torn-line.ts` | `src/core/store-engine/index.ts` |
+  | `src/mcp/drain.ts` | `src/core/serving/drain.ts` |
+  | `src/mcp/http.ts` | `src/core/serving/http.ts` |
+  | `src/mcp/stdio.ts` | `src/core/serving/stdio.ts` |
+  | `src/mcp/token-source.ts` | `src/core/serving/token-source.ts` |
+
+  Some files that stay no longer pass on names of another module. Such a name is offered by the `index.ts` of the module that declares it, with two exceptions: `FOLD_RECORD_KINDS` is now in `src/core/store/format-doc.ts`, and the type `EnvelopeField` is only in `src/core/store-engine/layout.ts`.
 
 ## [2.6.4] - 2026-12-12
 

@@ -25,11 +25,9 @@
  */
 
 import type { DecisionProvider } from "./contract.ts";
-import {
-  resolveDecisionKeyValue,
-  resolvedProviderEntries,
-  type ResolvedDecisionModelConfig,
-} from "./config.ts";
+import { resolveDecisionKeyValue } from "./config.ts";
+import { resolvedProviderEntries } from "./provider-entries.ts";
+import type { ResolvedDecisionModelConfig } from "./config-types.ts";
 import type { ResolveDecisionSecret, ResolvedDecisionProvider } from "./config-types.ts";
 import type { OwnerProtection } from "../brain/secrets/index.ts";
 

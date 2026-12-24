@@ -55,16 +55,18 @@
 
 import { join } from "node:path";
 
-import { buildRecord, type StoreRecord } from "../store/envelope.ts";
+import { buildRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { observeClock } from "../store/clock-store.ts";
 import {
   assertStoreNativeWrite,
   assertVaultOfStoreNotStopped,
 } from "../store/content-write-gates.ts";
 import type { DualWriteContext, DualWriteRecord } from "../store/dual-write.ts";
-import { prepareRecords } from "../store/fold.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
-import { LockBusyError, withLocalLock, withLockWaitCap } from "../store/local-lock.ts";
+import { LockBusyError } from "../store-engine/index.ts";
+import { withLocalLock, withLockWaitCap } from "../store/local-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { activeOperationPrivate } from "../store/operation-scope.ts";
@@ -103,13 +105,8 @@ import {
   type PulseProject,
   type PulseProjectIdentity,
 } from "./identity.ts";
-import {
-  planChange,
-  planLines,
-  type PulseChangeInput,
-  type ChangeRefusal,
-  type PlannedRecord,
-} from "./outcomes.ts";
+import { planChange, planLines } from "./outcomes.ts";
+import type { PulseChangeInput, ChangeRefusal, PlannedRecord } from "./change-context.ts";
 import {
   compactBoard,
   itemsBySpellings,
@@ -122,7 +119,8 @@ import {
   type ItemsBySpellings,
 } from "./read.ts";
 import type { PulseQuoteOperations } from "./quote-operations.ts";
-import { planRename, requirePulseQuoteOperations, type SessionTurnsRead } from "./rename.ts";
+import { planRename, requirePulseQuoteOperations } from "./rename.ts";
+import type { SessionTurnsRead } from "../board/index.ts";
 import type { PulseHostFacts } from "./host-facts.ts";
 import { planSeen, type PulseSeenMark, type PulseSeenOutcome } from "./seen-plan.ts";
 import { replacesHintDue, type ReplacesHintResult } from "./replace-plan.ts";

@@ -12,7 +12,7 @@ import { readRepairState, runRepairs } from "../../../src/core/repairs/runner.ts
 import { topicsByProjectRule } from "../../../src/core/repairs/rules/topics-by-project.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import {
   allRecords,
   append,

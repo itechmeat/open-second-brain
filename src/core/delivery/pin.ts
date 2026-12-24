@@ -41,17 +41,14 @@ import { preferenceSetRecord } from "../store/dual-write-records.ts";
 import { callerInput, opaqueFields } from "../store/operation-privacy.ts";
 import { regenerateActiveQuiet } from "../rules/active.ts";
 import { appendLogEvent, logEventPrivacyContent, type BrainLogEntry } from "../brain/log.ts";
-import {
-  loadPreference,
-  preferencePrivacy,
-  storeFieldsOf,
-  storePreferenceMeta,
-} from "../rules/preference.ts";
+import { loadPreference, preferencePrivacy, storePreferenceMeta } from "../rules/preference.ts";
+import { storeFieldsOf } from "../store/preference-fields.ts";
 import { preferencesStoreOnly } from "../rules/preference-store.ts";
 import { preferencePathOf, validateSlug } from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
-import { isoSecond } from "../brain/time.ts";
-import { BRAIN_LOG_EVENT_KIND, type BrainPreference } from "../brain/types.ts";
+import { isoSecond } from "../paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import type { BrainPreference } from "../brain/types.ts";
 import { renderPrefLink } from "../brain/wikilink.ts";
 import { BrainPreferenceNotFoundError } from "../rules/apply-evidence.ts";
 

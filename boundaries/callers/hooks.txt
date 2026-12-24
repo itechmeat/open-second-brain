@@ -1,4 +1,3 @@
-src/core/brain/log-days.ts
 src/core/brain/log-jsonl.ts
 src/core/brain/log.ts
 src/core/brain/path-constants.ts
@@ -16,6 +15,5 @@ src/core/lock-wait-allowance.ts
 src/core/migration-gate.ts
 src/core/path-safety.ts
 src/core/types.ts
-src/core/vault-unexaminable.ts
 src/core/vault.ts
 src/core/version.ts

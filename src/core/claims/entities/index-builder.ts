@@ -38,12 +38,8 @@ import {
   type EntityConflict,
   type EntityConflictKind,
 } from "./types.ts";
-import {
-  lanePagesInStore,
-  laneStoreStamp,
-  listLaneTree,
-  parseLanePage,
-} from "../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../store/lane-entry-store.ts";
+import { laneStoreStamp, listLaneTree, parseLanePage } from "../../store/lane-pages.ts";
 
 export interface EntityIndex {
   /** Every parseable entity (any status), sorted by id. */

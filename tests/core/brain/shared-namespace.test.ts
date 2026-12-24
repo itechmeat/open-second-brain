@@ -6,6 +6,7 @@
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -70,6 +71,7 @@ test("mirrorSignal lands the signal in the shared vault with origin attribution"
     mirrorSignal(shared, vault, SIGNAL_INPUT, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     }),
   ).toEqual({
     outcome: MIRROR_OUTCOME.ok,
@@ -96,6 +98,7 @@ test("a broken shared namespace degrades to failed and says why", () => {
   const signal = mirrorSignal(shared, vault, SIGNAL_INPUT, {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.failed);
   expect(signal.reason).toBeDefined();
@@ -114,6 +117,7 @@ test("a shared namespace pointing at the origin vault is misconfigured, not fail
   const signal = mirrorSignal(vault, vault, SIGNAL_INPUT, {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.misconfigured);
   expect(signal.outcome).not.toBe(MIRROR_OUTCOME.failed);
@@ -238,6 +242,7 @@ test("a shared vault with no legacy tree is a misconfigured mirror, and nothing 
   const signal = mirrorSignal(shared, vault, SIGNAL_INPUT, {
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
   });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.misconfigured);
   expect(signal.reason).toContain("store-only");

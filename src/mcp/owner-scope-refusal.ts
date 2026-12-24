@@ -45,9 +45,9 @@ import { defaultConfigPath } from "../core/config.ts";
  * `fail` would do before turning it on.
  */
 
-import { normalizeAgentArgument } from "../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../core/paths/index.ts";
 import { loadIntegrityConfigSafe } from "../core/brain/policy/config-exports.ts";
-import { normalizeAgentScope } from "../core/graph/agent-scope.ts";
+import { normalizeAgentScope } from "../core/paths/index.ts";
 import { GATE_MODE } from "../core/integrity/index.ts";
 import type { RulePolicyPort } from "../core/brain/policy/index.ts";
 

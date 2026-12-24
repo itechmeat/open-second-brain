@@ -13,10 +13,8 @@ import {
   BRAIN_PREFERENCES_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
-  brainConfigPath,
-  brainDirs,
-  brainDirsForWrite,
-} from "../brain/paths.ts";
+} from "../brain/path-constants.ts";
+import { brainConfigPath, brainDirs, brainDirsForWrite } from "../brain/paths.ts";
 import {
   requireOperationFacts,
   requirePolicyOperations,

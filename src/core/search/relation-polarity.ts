@@ -21,7 +21,7 @@
  */
 
 import { clamp01 } from "../math.ts";
-import type { BrainSearchResult } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
 
 /** Multiplier applied to a matched predecessor's score. */
 export const SUPERSEDED_DEMOTION = 0.6;

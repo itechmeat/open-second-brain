@@ -328,14 +328,14 @@ CASES.push(
     }),
   ],
   [
-    "M src/core/identity-reminder.ts",
-    () => selectRecords(["src/core/identity-reminder.ts"]),
+    "M src/openclaw/identity-reminder.ts",
+    () => selectRecords(["src/openclaw/identity-reminder.ts"]),
     affected(
       () => [
         "tests/core/identity-reminder.test.ts",
         "tests/core/board/capture-health.test.ts",
         "tests/contract/startup-smoke.test.ts",
-        ...textImporters("/core/identity-reminder.ts"),
+        ...textImporters("/openclaw/identity-reminder.ts"),
       ],
       {
         below: [60, 100],
@@ -355,22 +355,22 @@ CASES.push(
     ]),
   ],
   [
-    "M src/core/identity-reminder.ts and M README.md",
-    () => selectRecords(["src/core/identity-reminder.ts", "README.md"]),
+    "M src/openclaw/identity-reminder.ts and M README.md",
+    () => selectRecords(["src/openclaw/identity-reminder.ts", "README.md"]),
     affected(
       () => [
         "tests/core/identity-reminder.test.ts",
         "tests/core/board/capture-health.test.ts",
         ...DOCS_READERS,
       ],
-      { superset: () => [...selectRecords(["src/core/identity-reminder.ts"]).selected] },
+      { superset: () => [...selectRecords(["src/openclaw/identity-reminder.ts"]).selected] },
     ),
   ],
   [
-    "M src/core/identity-reminder.ts and M OpenSpec Markdown",
-    () => selectRecords(["src/core/identity-reminder.ts", "openspec/project.md"]),
+    "M src/openclaw/identity-reminder.ts and M OpenSpec Markdown",
+    () => selectRecords(["src/openclaw/identity-reminder.ts", "openspec/project.md"]),
     affected(() => ["tests/core/identity-reminder.test.ts", ...DOCS_READERS], {
-      superset: () => [...selectRecords(["src/core/identity-reminder.ts"]).selected],
+      superset: () => [...selectRecords(["src/openclaw/identity-reminder.ts"]).selected],
     }),
   ],
   [
@@ -612,8 +612,8 @@ describe("negative controls against the same assertions", () => {
     expect(atLimit.selected.length * den).toBeGreaterThanOrEqual(inventory.length * num);
     expect(violations(math, atLimit)).not.toEqual([]);
     const sixty = Math.ceil((inventory.length * 60) / 100);
-    const source = expectationOf("M src/core/identity-reminder.ts");
-    const base = real("M src/core/identity-reminder.ts");
+    const source = expectationOf("M src/openclaw/identity-reminder.ts");
+    const base = real("M src/openclaw/identity-reminder.ts");
     const atSixty = {
       ...base,
       selected: [...new Set([...base.selected, ...inventory])].slice(0, sixty),

@@ -42,10 +42,10 @@ import {
   PREFERENCE_REMOVE_KIND,
   PREFERENCE_SET_KIND,
   SIGNAL_KIND,
-  type StorePartition,
 } from "../constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
 import { isPrivateFrontmatter } from "../private-page.ts";
-import type { StoreRecord } from "../envelope.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { foldPinned, type PinnedFold } from "../fold-pinned.ts";
 import {
   foldSignals,
@@ -62,7 +62,8 @@ import { privateWithheld } from "../caller-reach.ts";
 import { listShards } from "../shard-list.ts";
 import { inspectStore } from "../store-inspect.ts";
 import type { StoreInspection } from "../../store-engine/index.ts";
-import { partitionDir, pendingBlobStampLines, resolveConfiguredStoreRoot } from "../store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
+import { pendingBlobStampLines, resolveConfiguredStoreRoot } from "../store-paths.ts";
 import { readStreamRecords, type ShardTails } from "./stream-read.ts";
 import {
   activeStoreReadView,
@@ -71,7 +72,8 @@ import {
   type StoreReadView,
 } from "./read-view.ts";
 import { readStreamViewed } from "./viewed-read.ts";
-import { appendedByThisProcess, type AppendStamp } from "../own-appends.ts";
+import { appendedByThisProcess } from "../own-appends.ts";
+import type { AppendStamp } from "../../store-engine/index.ts";
 import { quarantineStamp } from "../shard-quarantine.ts";
 
 /** One preference of the fold, with its privacy. */

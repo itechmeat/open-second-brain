@@ -48,7 +48,7 @@ import {
   validatedTuningMark,
   writeTuningMark,
 } from "../../../src/core/decision-model/eval/mark.ts";
-import type { PlatformDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../src/core/paths/index.ts";
 import { decisionModelStateDir } from "../../../src/core/runtime/platform-dirs.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

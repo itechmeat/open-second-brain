@@ -5,7 +5,7 @@
 import { openRules } from "../../../src/core/rules/index.ts";
 import { resolveChainTip } from "../../../src/core/paths/index.ts";
 import type { DualWriteRecord } from "../../../src/core/store/dual-write.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import type { Trace } from "./trace-tool.ts";
 import { DAY, Device, prefState, replayIds, T0, T2 } from "./replay-device.ts";
 import type { StepCheck } from "./replay.ts";

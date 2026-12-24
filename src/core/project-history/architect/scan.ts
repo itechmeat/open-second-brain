@@ -33,8 +33,9 @@ import { DEPENDENCY_MANIFESTS } from "../project-manifests.ts";
 import { resolveUniqueMatch } from "../../graph/unique-match.ts";
 import { canonicalDependencyName, MANIFEST_STATUS, readManifestAt } from "./manifests.ts";
 import type { ManifestFact, ManifestReading } from "./manifests.ts";
-import { OPERATION, progressCounter, progressReasonForError } from "../../brain/progress.ts";
-import type { ProgressCounter, ProgressSink } from "../../brain/progress.ts";
+import { OPERATION } from "../../brain/policy/index.ts";
+import { progressCounter, progressReasonForError } from "../../answers/progress.ts";
+import type { ProgressCounter, ProgressSink } from "../../answers/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
 
 /**

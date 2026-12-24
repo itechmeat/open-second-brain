@@ -31,7 +31,7 @@ import {
 } from "../../../src/core/pages/pulse/watch.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";

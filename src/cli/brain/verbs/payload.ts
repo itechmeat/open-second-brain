@@ -39,7 +39,9 @@ import {
 } from "../../../core/brain/payload-registry.ts";
 import { shellWord, windowsShellWords } from "../../../core/shell-quote.ts";
 import { describeErrorChain } from "../../output.ts";
-import { brainVerbContext, CliError, fail, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain payload get <osb-payload://sha256> [--offset N] [--limit N] [--json]\n" +

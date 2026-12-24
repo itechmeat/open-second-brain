@@ -52,12 +52,12 @@ import type {
   TopicVerdictBody,
 } from "../dream/index.ts";
 import { MissingOperationError, requireOperationFacts } from "../paths/index.ts";
-import type { StorePartition, StoreStream } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StorePartition, StoreStream } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldSettings, settingValue, type SettingsFold } from "../store/fold-settings.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import type { TopicCandidate } from "./candidates.ts";
 import { TOPIC_DECISION_KIND, TOPIC_LOG_KIND, TOPIC_QUESTION_KIND } from "./constants.ts";
 import type { TopicFold } from "./fold.ts";

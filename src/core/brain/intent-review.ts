@@ -5,7 +5,8 @@ import { loadBrainConfig } from "./policy/config-exports.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { parseRetiredMeta } from "../rules/preference.ts";
 import { parseSignalPage } from "../rules/signal.ts";
-import { BRAIN_SIGNAL_SIGN, type BrainSignal, type BrainSignalSign } from "./types.ts";
+import { BRAIN_SIGNAL_SIGN, type BrainSignalSign } from "../paths/index.ts";
+import type { BrainSignal } from "./types.ts";
 
 export type BrainIntentDecision =
   | "ready_for_main_review"

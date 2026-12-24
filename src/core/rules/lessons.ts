@@ -45,10 +45,11 @@ import { decayWeight } from "../audit/continuity/usage-signal.ts";
 
 import { logEntryAtReach } from "../brain/log-events-at-reach.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
-import { brainDirsForWrite, brainDirsOf, brainLessonsPath, vaultRelative } from "../brain/paths.ts";
+import { brainDirsForWrite, brainDirsOf, brainLessonsPath } from "../brain/paths.ts";
+import { vaultRelative } from "../path-safety.ts";
 import { compiledDigestPath, digestsRenderedOnDemand } from "./compiled-digest-path.ts";
 import { legacyMemoryPage, type MemoryPage, storeMemoryPages } from "./memory-pages.ts";
-import { logDayReader, withLogReadPass } from "../brain/log-days.ts";
+import { logDayReader, withLogReadPass } from "../audit/log-days.ts";
 import { parsePreferenceMeta } from "./preference.ts";
 import {
   LESSONS_CORROBORATION_MIN_DEFAULT,
@@ -58,10 +59,10 @@ import {
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import {
   BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
   type BrainPreference,
 } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { isoSecondAt, withConfigFile } from "../paths/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import type { DeadEndEntry } from "../claims/index.ts";

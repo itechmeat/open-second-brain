@@ -9,7 +9,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { BRAIN_PREFERENCE_STATUS, BRAIN_SIGNAL_SIGN } from "../../../../src/core/brain/types.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../../../src/core/paths/index.ts";
 import type { PreferenceForContradiction } from "../../../../src/core/brain/notes/write-advisory.ts";
 import { detectContradictions } from "../../../../src/core/brain/doctor/health/contradiction.ts";
 

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Post-creation expiration mutation (unit 3c / t_5e338af1).
  *
@@ -111,7 +111,7 @@ function seedSignal(): string {
       slug: "staging-endpoint",
       scope: "coding",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 

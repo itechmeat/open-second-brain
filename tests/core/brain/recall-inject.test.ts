@@ -4,15 +4,17 @@ import {
   decideRecallInject,
   RECALL_INJECT_CONFIDENCE_FLOOR,
   RECALL_INJECT_MAX_CHARS,
-  RECALL_INJECT_MAX_NOTES,
   recallInjectNoteKey,
+} from "../../../src/core/delivery/recall-inject.ts";
+import {
+  RECALL_INJECT_MAX_NOTES,
   type RecallCandidate,
   type RecallInjectOptions,
   type RecallResultSet,
   type RecallRetriever,
-} from "../../../src/core/delivery/recall-inject.ts";
+} from "../../../src/core/search/index.ts";
 import { RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/policy/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/text/index.ts";
 import { computeSurfacingKey } from "../../../src/core/search/surfacing-key.ts";
 
 function candidate(overrides: Partial<RecallCandidate> = {}): RecallCandidate {

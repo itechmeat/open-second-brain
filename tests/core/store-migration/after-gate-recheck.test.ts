@@ -15,7 +15,7 @@ import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { MigrationRefusedError, MigrationSwitchedError, runMigration } from "./fixtures/migrate.ts";
-import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
+import { isDeviceSwitched } from "../../../src/core/store/switch-facts.ts";
 import { rollback, removeLegacyTree } from "./fixtures/outcome.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { makeLegacyVault, UNMAPPED_LEGACY_ENTRIES } from "./fixtures/legacy-vault.ts";

@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli as baseRunCli, type RunCliOptions, type RunResult } from "../../helpers/run-cli.ts";
 import { auditWritebackContractFile } from "../../../src/core/brain/notes/writeback-contract.ts";
-import { DEFAULT_BEGIN_MARKER } from "../../../src/core/install/managed-block.ts";
+import { DEFAULT_BEGIN_MARKER } from "../../../src/core/paths/index.ts";
 import { instructionBlockLockPath } from "../../../src/core/install/instruction-block.ts";
 
 function runCli(args: ReadonlyArray<string>, opts: RunCliOptions = {}): Promise<RunResult> {

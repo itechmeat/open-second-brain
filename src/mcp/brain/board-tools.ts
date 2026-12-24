@@ -51,7 +51,7 @@ import {
 import { boardPages } from "../../core/pages/html-state.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { BoardStoreSource } from "../../core/board/index.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";

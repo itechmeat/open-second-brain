@@ -23,7 +23,7 @@ import {
   StoreInitRefusal,
   type StoreInitRefusalReason,
 } from "../store-engine/index.ts";
-import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { nativeStorePath, storesStateDir, type StateDirs } from "./store-paths.ts";
 import { newUlid } from "./ulid.ts";
 

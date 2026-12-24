@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { pulseWrite } from "../../src/core/pulse/handler.ts";
 import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { toolBrainContext } from "../../src/mcp/brain/context-active-tools.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

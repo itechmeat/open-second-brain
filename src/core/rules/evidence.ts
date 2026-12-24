@@ -1,10 +1,10 @@
 import type { BrainLogEntry } from "../brain/log.ts";
 import {
   BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
   type BrainApplyResult,
   type BrainEvidenceSummary,
 } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 
 /** The log events used by the dream evidence read. */

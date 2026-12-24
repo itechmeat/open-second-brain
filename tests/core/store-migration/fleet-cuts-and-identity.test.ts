@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * What lets two machines that share only their vault agree (patch 2.0.1):
  *
@@ -28,10 +28,11 @@ import { legacyLogSeed } from "../../../src/core/brain/vault-seed.ts";
 import { AUTO_LEGACY_REMOVAL_ENV } from "../../../src/core/config.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { ulidFromSeed } from "../../../src/core/store/ulid.ts";
-import { STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../src/core/fs/index.ts";
 import { retireDevice } from "../../../src/core/store/device-roster.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import { inspectStore, openStore } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { shouldStartAutoLegacyRemoval } from "./fixtures/auto-removal-notice.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
@@ -149,7 +150,7 @@ describe("a first machine whose run resumed after its migration-done", () => {
         date: "2026-11-24",
         slug: "late-b",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     fleet.syncVault("dev-b", "dev-a");
     fleet.syncVault("dev-a", "dev-b");

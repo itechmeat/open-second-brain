@@ -20,9 +20,10 @@
  * the same partition as the state record.
  */
 
-import { STORE_PARTITIONS, type Authority, type StorePartition } from "../store/constants.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
+import type { Authority } from "../store/constants.ts";
 import { authorityFromOrigin, type DualWriteRecord } from "../store/dual-write.ts";
-import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
+import { isPrivateFrontmatter } from "../store/private-page.ts";
 import {
   foldSignals,
   SIGNAL_REMOVED_KIND,

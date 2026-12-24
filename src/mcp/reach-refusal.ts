@@ -2,7 +2,7 @@
  * Why a caller-supplied transport reach is REFUSED instead of honoured.
  *
  * The reach a request arrived at decides whether a page reserved against
- * remote reads may be answered (`src/core/graph/transport-reach.ts`). It
+ * remote reads may be answered (`src/core/paths/transport-reach.ts`). It
  * is minted by the transport, because the transport is the only party
  * that holds the fact - and the moment a caller could name it, the
  * boundary would be a request parameter and the reservation would mean

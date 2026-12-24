@@ -16,7 +16,8 @@ import {
   RECALL_CHANNELS,
 } from "../../../core/audit/gate-telemetry.ts";
 import { computeMemoryCostMeter } from "../../../core/audit/memory-cost-meter.ts";
-import { CliError, brainVerbContext, parse, policyGroups } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse, policyGroups } from "../helpers.ts";
 
 export async function cmdBrainRecallTelemetry(argv: string[]): Promise<number> {
   const subcommand = argv[0];

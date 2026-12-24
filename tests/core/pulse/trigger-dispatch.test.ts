@@ -37,11 +37,8 @@ import { pulseSnapshotPath, refreshPulse } from "../../../src/core/pulse/snapsho
 import { pulseTriggerFiles } from "../../../src/core/pulse/trigger.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import {
-  acquireDirLock,
-  LockBusyError,
-  STORE_LOCK_STALE_MS,
-} from "../../../src/core/store/local-lock.ts";
+import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
+import { LockBusyError } from "../../../src/core/store-engine/index.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";

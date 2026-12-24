@@ -11,11 +11,9 @@
 
 import { CHOICE_MAX_OPTIONS } from "./answers.ts";
 import { DECISION_MODEL_USES, isDecisionModelUse, type DecisionModelUse } from "./contract.ts";
-import {
-  resolveDecisionModelConfig,
-  resolvedProviderEntries,
-  type ResolvedDecisionModelConfig,
-} from "./config.ts";
+import { resolveDecisionModelConfig } from "./config.ts";
+import { resolvedProviderEntries } from "./provider-entries.ts";
+import type { ResolvedDecisionModelConfig } from "./config-types.ts";
 import { makeEntryDecisionProvider } from "./provider.ts";
 import { DECISION_MODEL_UNPRICED_ADAPTERS } from "./presets.ts";
 import type { DecisionProvider } from "./contract.ts";

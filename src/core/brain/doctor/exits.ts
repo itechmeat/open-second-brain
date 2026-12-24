@@ -43,7 +43,7 @@
  */
 
 import { REVIEW_OBLIGATION_SHARED_EXIT } from "./review-obligation-exit.ts";
-import { resolveNextStep } from "../next-step.ts";
+import { resolveNextStep } from "../../answers/next-step.ts";
 
 /** One doctor code with no single command, and the reason it has none. */
 export interface DoctorExitExclusion {

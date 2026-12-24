@@ -95,6 +95,7 @@ const PURE_GLOBALS: ReadonlySet<string> = new Set([
   "BigInt",
   "Boolean",
   "Buffer.from",
+  "Date.UTC",
   "Error",
   "Intl.Collator",
   "Intl.Segmenter",

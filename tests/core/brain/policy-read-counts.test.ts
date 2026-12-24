@@ -40,7 +40,7 @@ import { fileURLToPath } from "node:url";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
 import * as o2bCommand from "../../../src/core/maintenance/o2b-command.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { gone } from "../../helpers/audit-history.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

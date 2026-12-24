@@ -28,7 +28,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
+import { manifestSidecarPath } from "../../../src/core/snapshots/snapshot-transient.ts";
 import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import {

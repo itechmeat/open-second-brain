@@ -6,6 +6,7 @@
  * migrated record's page body reads as the page.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
@@ -57,7 +58,7 @@ test("a shared capture with a private later record is forgotten in both partitio
       date: "2026-11-06",
       slug: "forget-me",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   appendRecord(store, {
     partition: "private",
@@ -96,7 +97,7 @@ test("a removal while a shard of the signal is gone since this machine read it r
       date: "2026-11-06",
       slug: "forget-me",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   const peer = appendRecord(openStore({ root: env.storeRoot, device: "dev-b" }), {
     partition: "private",
@@ -147,7 +148,7 @@ test("a removal whose shared tombstone failed is finished by a retry", () => {
       date: "2026-11-06",
       slug: "forget-me",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   // The private tombstone landed, the shared one did not: this machine
   // folds the signal as forgotten, a machine holding only shared does not.
@@ -206,7 +207,7 @@ test("a captured quote that starts with a Raw heading reads back as written", ()
       slug: "pasted",
       raw: quote,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   const page = storeMemoryPage(env.vault, id)!;
   expect(page.body).toBe(`## Raw\n\n${quote}\n`);

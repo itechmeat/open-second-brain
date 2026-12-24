@@ -67,12 +67,14 @@ import { classifyDurability, resolveDurabilityDenylist } from "./gates/durabilit
 import {
   isoDateAt,
   isoSecondAt,
+  requireDeviceIdReader,
+  type DeviceIdReader,
   type PlatformDirsEnv,
   requirePolicyOperations,
   REVIEW_LANE,
 } from "../paths/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import {
   assertResponseCheck,
@@ -80,13 +82,13 @@ import {
   SEMANTIC_VIOLATION_CODES,
   semanticViolation,
   type SemanticViolation,
-} from "../brain/response-checks.ts";
+} from "../answers/response-checks.ts";
 import {
   assertResponseShape,
   EXTRACTED_SIGNALS_SHAPE,
   EXTRACTED_SIGNALS_SURFACE,
   SHAPE_ROOT_PATH,
-} from "../brain/response-shape.ts";
+} from "../answers/response-shape.ts";
 import { listSessionRawTurns, type ExpandedRawTurn } from "../audit/continuity/session-turns.ts";
 import { minedTurnsHash, recordSessionMiningOutcome } from "./session-mining-ledger.ts";
 import {
@@ -96,7 +98,8 @@ import {
 } from "./session-mining-surveys.ts";
 import { writeSignal } from "./signal.ts";
 import { WRITE_DISPOSITION_POLICY_MEMBERS } from "./write-disposition.ts";
-import { BRAIN_SIGNAL_SOURCE_TYPE, type BrainSignalSign } from "../brain/types.ts";
+import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
+import type { BrainSignalSign } from "../paths/index.ts";
 
 /** The policy members a commit reads itself, in the capture boundary and in the signal writer. */
 const COMMIT_POLICY_MEMBERS = Object.freeze([
@@ -350,6 +353,8 @@ export interface CommitExtractedSignalsOptions {
   readonly now: Date;
   /** Platform directories of the host, for the capture boundary's config read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the signal writer. */
+  readonly readDeviceId: DeviceIdReader;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
@@ -751,6 +756,7 @@ export function commitExtractedSignals(
   configPath: string,
 ): CommitExtractedSignalsResult {
   requirePolicyOperations(opts?.policy, COMMIT_POLICY_MEMBERS, "commitExtractedSignals");
+  requireDeviceIdReader(opts.readDeviceId, "commitExtractedSignals");
   const trimmed = sessionId.trim();
   if (trimmed.length === 0) {
     throw new ExtractSignalsError("extract-signals needs a session reference");
@@ -839,6 +845,7 @@ export function commitExtractedSignals(
         {
           ...(targetDir !== undefined ? { targetDir } : {}),
           platformDirsEnv: opts.platformDirsEnv,
+          readDeviceId: opts.readDeviceId,
           policy: opts.policy,
           warn: opts.warn,
         },

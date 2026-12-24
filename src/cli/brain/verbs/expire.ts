@@ -22,15 +22,9 @@ import { defaultConfigPath } from "../../../core/config.ts";
 
 import type { SetExpirationResult } from "../../../core/rules/index.ts";
 import { CliError } from "../../argparse.ts";
-import {
-  brainVerbContext,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  resolveBrainAgent,
-  openRulePolicy,
-} from "../helpers.ts";
+import { brainVerbContext, parse, resolveBrainAgent, openRulePolicy } from "../helpers.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { ok, okJson } from "../../output.ts";
 
 /** Refuse by name, exit 2, on whichever stream the caller is reading. */
 function refuse(message: string, asJson: boolean): number {

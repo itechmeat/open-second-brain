@@ -27,7 +27,8 @@ import { findDuplicateCandidates } from "../page-dedup.ts";
 import type { PageDuplicatesPort } from "../ports.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { computeTokenFootprint, type FootprintStorePages } from "../../audit/token-footprint.ts";
-import { scoreActions, type ActionItem } from "./action-scorer.ts";
+import { scoreActions } from "./action-scorer.ts";
+import type { ActionItem } from "../../rules/index.ts";
 
 import type {
   MaintenanceCollectError,

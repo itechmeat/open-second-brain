@@ -26,7 +26,7 @@
  */
 
 import { resolveHookStrictEnabled } from "../src/core/config.ts";
-import type { OrientDecision } from "../src/core/install/pretool-orient.ts";
+import type { OrientDecision } from "../src/core/install/index.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Namespaced stamps (binding D2 convention). */

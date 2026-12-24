@@ -67,7 +67,7 @@ import { statSync } from "node:fs";
 import { basename } from "node:path";
 
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
-import { readSessionDetectHead } from "./sessions/head.ts";
+import { readSessionDetectHead } from "../paths/index.ts";
 import {
   detectAdapterFromHead,
   getAdapter,
@@ -75,12 +75,8 @@ import {
 } from "./sessions/registry.ts";
 import type { SessionAdapterRegistry } from "./sessions/registry.ts";
 import { sessionFilesUnder } from "./sessions/session-files.ts";
-import {
-  SESSION_TIMESTAMP_UNKNOWN,
-  SessionImportError,
-  type SessionAdapterId,
-  type SessionTurn,
-} from "./sessions/types.ts";
+import { SESSION_TIMESTAMP_UNKNOWN, SessionImportError } from "./sessions/types.ts";
+import type { SessionAdapterId, SessionTurn } from "../paths/index.ts";
 
 /**
  * Versions the RECORD, not the corpus. A field added later is additive and

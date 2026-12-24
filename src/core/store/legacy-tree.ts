@@ -19,12 +19,8 @@
 import { readdirSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
-import {
-  BRAIN_BASES_REL,
-  BRAIN_CONFIG_FILE,
-  BRAIN_MANUAL_FILE,
-  BRAIN_ROOT_REL,
-} from "../brain/path-constants.ts";
+import { BRAIN_BASES_REL, BRAIN_CONFIG_FILE, BRAIN_MANUAL_FILE } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { VAULT_IDENTITY_FILE } from "../brain/vault-identity.ts";
 
 const BASES_DIR_NAME = BRAIN_BASES_REL.slice(BRAIN_ROOT_REL.length + 1);

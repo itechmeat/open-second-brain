@@ -24,7 +24,7 @@ import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { CAPTURE_SCOPE_DETECTOR_ID } from "../../src/core/upkeep/hygiene/detectors/capture-scope.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { HYGIENE_TOOLS } from "../../src/mcp/brain/hygiene-tools.ts";

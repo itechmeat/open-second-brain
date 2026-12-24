@@ -25,13 +25,11 @@ import { scoreSessionFocusTarget } from "./session-focus.ts";
 import { rrfFuse, DEFAULT_RRF_K, type FusionMode } from "./fusion.ts";
 import { temporalProximity, DEFAULT_WINDOW_PAD_DAYS } from "./temporal-bridge.ts";
 import type { TemporalIntent } from "./temporal-intent.ts";
-import type { KeywordHit, SemanticHit, HydratedChunk } from "./store.ts";
-import type {
-  BrainSearchResult,
-  ScoreBreakdown,
-  SearchSessionFocus,
-  WeightProfile,
-} from "./types.ts";
+import type { KeywordHit } from "./store/keyword.ts";
+import type { SemanticHit } from "./store/vectors.ts";
+import type { HydratedChunk } from "./store/chunks.ts";
+import type { BrainSearchResult, ScoreBreakdown } from "./search-result.ts";
+import type { SearchSessionFocus, WeightProfile } from "./types.ts";
 
 export interface RankerInputs {
   readonly keyword: ReadonlyArray<KeywordHit>;

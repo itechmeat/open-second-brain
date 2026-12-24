@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { PulseSnapshot, SnapshotGroupKind } from "../../../../src/core/pulse/types.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 
 // The constants of `src/core/pulse/constants.ts` as release 2.3.0 shipped them.
 const PULSE_ITEM_KINDS: ReadonlyArray<string> = ["question", "approval", "action", "notice"];

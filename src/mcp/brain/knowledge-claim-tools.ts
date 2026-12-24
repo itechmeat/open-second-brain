@@ -17,9 +17,9 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public KNOWLEDGE_TOOLS surface.
  */
 
-import { reachView } from "../../core/brain/reach-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { deliveryView } from "./reach-events.ts";
 import { storeRecordPages } from "../../core/rules/memory-pages.ts";

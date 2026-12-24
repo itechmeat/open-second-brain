@@ -2,16 +2,10 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { BRAIN_ROOT_REL } from "./paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { isMachineStateRelocated, machineStatePath } from "../state/machine-state.ts";
 import type {
-  HostMemoryPromotionEntry,
-  HostMemoryPromotionsManifest,
-  LoadedPromotionsManifest,
-} from "../paths/index.ts";
-
-export type {
   HostMemoryPromotionEntry,
   HostMemoryPromotionsManifest,
   LoadedPromotionsManifest,

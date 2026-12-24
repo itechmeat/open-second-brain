@@ -14,9 +14,9 @@ import {
   appendedBeforeFailure,
   appendRecord,
   appendRecords,
-  PartitionUnavailableError,
 } from "../../../src/core/store/appender.ts";
-import { StoreIdentityError, StoreOpenError } from "../../../src/core/store/store-open.ts";
+import { PartitionUnavailableError } from "../../../src/core/store-engine/index.ts";
+import { StoreIdentityError, StoreOpenError } from "../../../src/core/store-engine/index.ts";
 import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
 import { relocationLockTarget } from "../../../src/core/store/relocation-marker.ts";
@@ -24,20 +24,17 @@ import {
   BLOB_REF_KEY,
   STORE_LINE_CAP_BYTES,
   STORE_LOCKS_DIR,
-} from "../../../src/core/store/constants.ts";
+} from "../../../src/core/store-engine/index.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
-import { compareRecords } from "../../../src/core/store/envelope.ts";
+import { compareRecords } from "../../../src/core/store-engine/index.ts";
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
 import { compareHlc, parseHlc } from "../../../src/core/store-engine/index.ts";
 import { noteRootClock } from "../../../src/core/store/clock-floor.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
-import {
-  blobPath,
-  isPathInside,
-  partitionDir,
-  shardLockTarget,
-} from "../../../src/core/store/store-paths.ts";
+import { blobPath, shardLockTarget } from "../../../src/core/store/store-paths.ts";
+import { isPathInside } from "../../../src/core/fs/index.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { ensureStore, makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
 import { neverHeld } from "../../helpers/held-partitions.ts";

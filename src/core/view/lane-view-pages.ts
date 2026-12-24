@@ -24,14 +24,15 @@ import {
   LANE_ENTRY_REMOVE_KIND,
   type LaneEntryValue,
 } from "../store/lane-records.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
-import { VIEW_PAGE_EXT, VIEW_REPORTS_DIR, VIEW_SOURCES_DIR } from "./constants.ts";
+import { VIEW_PAGE_EXT, VIEW_REPORTS_DIR, VIEW_SOURCES_DIR } from "../paths/index.ts";
 import type { ViewStrings } from "./i18n.ts";
 import { RESERVED_DEVICE_NAME_RE } from "../paths/index.ts";
-import { idLine, plainText, type PageLine, type PageModel } from "./pages.ts";
+import { idLine, type PageLine, type PageModel } from "./pages.ts";
+import { plainText } from "../text/index.ts";
 
 /** The lanes whose entries the view renders, and their folder. */
 const LANES = Object.freeze([

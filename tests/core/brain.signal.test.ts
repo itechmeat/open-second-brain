@@ -1,4 +1,5 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
@@ -11,7 +12,7 @@ import {
   writeSignal,
   type WriteSignalInput,
 } from "../../src/core/rules/signal.ts";
-import { TagSyntaxError } from "../../src/core/brain/tag-syntax.ts";
+import { TagSyntaxError } from "../../src/core/text/index.ts";
 
 let tmp: string;
 
@@ -66,6 +67,7 @@ describe("writeSignal — required field validation", () => {
         writeSignal(tmp, partial as unknown as WriteSignalInput, {
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         }),
       ).toThrow(new RegExp(`signal missing field: ${String(field)}`));
     });
@@ -76,6 +78,7 @@ describe("writeSignal — required field validation", () => {
       writeSignal(tmp, baseInput({ signal: "neutral" as unknown as "positive" }), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }),
     ).toThrow(/must be 'positive' or 'negative'/);
   });
@@ -86,6 +89,7 @@ describe("writeSignal + parseSignal roundtrip", () => {
     const result = writeSignal(tmp, baseInput(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.id).toBe("sig-2026-05-14-no-internal-abbrev");
     const parsed = parseSignal(result.path);
@@ -110,6 +114,7 @@ describe("writeSignal + parseSignal roundtrip", () => {
     const first = writeSignal(tmp, baseInput(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const firstBytes = readFileSync(first.path, "utf8");
 
@@ -123,7 +128,7 @@ describe("writeSignal + parseSignal roundtrip", () => {
       baseInput({
         slug: "no-internal-abbrev-roundtrip",
       }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const secondBytes = readFileSync(second.path, "utf8");
 
@@ -169,6 +174,7 @@ describe("writeSignal — defaultScope option", () => {
     const r = writeSignal(tmp, input as unknown as WriteSignalInput, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       defaultScope: "coding",
     });
     const parsed = parseSignal(r.path);
@@ -180,6 +186,7 @@ describe("writeSignal — defaultScope option", () => {
     const r = writeSignal(tmp, baseInput({ slug: "explicit-wins", scope: "writing" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       defaultScope: "coding",
     });
     const parsed = parseSignal(r.path);
@@ -194,6 +201,7 @@ describe("writeSignal — defaultScope option", () => {
     const withDefault = writeSignal(tmp, noScope as unknown as WriteSignalInput, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const text = readFileSync(withDefault.path, "utf8");
     expect(text).not.toContain("scope:");
@@ -210,6 +218,7 @@ describe("writeSignal — wikilink preservation", () => {
     const first = writeSignal(tmp, input, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const parsed = parseSignal(first.path);
     expect(parsed.source).toEqual(["[[Daily/2026.05.14]]", "[[blog-header-draft]]"]);
@@ -222,7 +231,7 @@ describe("writeSignal — wikilink preservation", () => {
         slug: "wiki-roundtrip",
         source: [...parsed.source!],
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const reparsed = parseSignal(second.path);
     expect(reparsed.source).toEqual(["[[Daily/2026.05.14]]", "[[blog-header-draft]]"]);
@@ -232,6 +241,7 @@ describe("writeSignal — wikilink preservation", () => {
     const result = writeSignal(tmp, baseInput(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const bytes = readFileSync(result.path, "utf8");
     expect(bytes).toContain("[[Daily/2026.05.14]]");
@@ -258,7 +268,7 @@ describe("extractRawSection (via parseSignal)", () => {
         slug: "multi-line-raw",
         raw: multiLine,
       }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const parsed = parseSignal(result.path);
     expect(parsed.raw).toBe(multiLine);
@@ -272,6 +282,7 @@ describe("extractRawSection (via parseSignal)", () => {
     const result = writeSignal(tmp, noRawInput, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const parsed = parseSignal(result.path);
     expect(parsed.raw).toBeUndefined();
@@ -283,23 +294,34 @@ describe("writeSignal — slug collision allocator", () => {
     const a = writeSignal(tmp, baseInput(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(a.id).toBe("sig-2026-05-14-no-internal-abbrev");
 
     const b = writeSignal(tmp, baseInput(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(b.id).toBe("sig-2026-05-14-no-internal-abbrev-2");
     expect(b.path).not.toBe(a.path);
   });
 
   test("third write with the same slug receives `-3`", () => {
-    writeSignal(tmp, baseInput(), { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
-    writeSignal(tmp, baseInput(), { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+    writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+    });
+    writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+    });
     const c = writeSignal(tmp, baseInput(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(c.id).toBe("sig-2026-05-14-no-internal-abbrev-3");
   });
@@ -325,6 +347,7 @@ describe("writeSignal — a lost race retries instead of dropping the event (#16
     const result = writeSignal(tmp, baseInput(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
 
     expect(result.id).toBe("sig-2026-05-14-no-internal-abbrev-2");
@@ -340,6 +363,7 @@ describe("writeSignal — a lost race retries instead of dropping the event (#16
       writeSignal(tmp, baseInput(), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         maxSlugAttempts: 1,
       });
     } catch (err) {
@@ -361,7 +385,7 @@ describe("writeSignal — sanitisation (§7)", () => {
         principle: "do not put api_key=hunter2 anywhere",
         raw: 'config = {"client_secret": "shhh"}',
       }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const round = parseSignal(r.path);
     expect(round.principle).toContain("***REDACTED***");
@@ -384,7 +408,7 @@ describe("writeSignal — sanitisation (§7)", () => {
           slug: "sec-scope",
           scope: "writing token: abcd",
         }),
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     } catch (err) {
       thrown = err;
@@ -402,7 +426,7 @@ describe("writeSignal — sanitisation (§7)", () => {
         slug: "ctrl",
         principle: "be\x07tidy line2",
       }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const round = parseSignal(r.path);
     expect(round.principle).not.toContain("\x07");
@@ -415,6 +439,7 @@ describe("writeSignal — sanitisation (§7)", () => {
     const r = writeSignal(tmp, baseInput({ slug: "big", principle: huge }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const round = parseSignal(r.path);
     expect(round.principle.length).toBeLessThanOrEqual(512);
@@ -425,6 +450,7 @@ describe("writeSignal — sanitisation (§7)", () => {
       writeSignal(tmp, baseInput({ slug: "empty", principle: "\x00\x01\x07" }), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }),
     ).toThrow(/signal missing field: principle/);
   });
@@ -442,7 +468,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
         dedup_hash: "deadbeef".repeat(8),
         session_ref: "Daily/2026-05-14.md#turn-7",
       }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const raw = readFileSync(r.path, "utf8");
     expect(raw).toMatch(/^source_type: inline$/m);
@@ -456,6 +482,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
     const r = writeSignal(tmp, baseInput({ slug: "inline-tag", source_type: "inline" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const raw = readFileSync(r.path, "utf8");
     expect(raw).toMatch(/brain\/source\/inline/);
@@ -465,6 +492,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
     const r = writeSignal(tmp, baseInput({ slug: "session-tag", source_type: "session" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const raw = readFileSync(r.path, "utf8");
     expect(raw).toMatch(/brain\/source\/session/);
@@ -474,6 +502,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
     const r = writeSignal(tmp, baseInput({ slug: "live-default" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const raw = readFileSync(r.path, "utf8");
     expect(raw).not.toMatch(/brain\/source\//);
@@ -488,7 +517,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
         dedup_hash: "abc123",
         session_ref: "claude.jsonl#abc",
       }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const parsed = parseSignal(r.path);
     expect(parsed.source_type).toBe("session");
@@ -500,6 +529,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
     const r = writeSignal(tmp, baseInput({ slug: "no-ext-fields" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const parsed = parseSignal(r.path);
     expect(parsed.source_type).toBeUndefined();
@@ -515,7 +545,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
           slug: "bad-source-type",
           source_type: "bogus" as unknown as "live",
         }),
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       ),
     ).toThrow(/source_type/);
   });
@@ -528,6 +558,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
     const r = writeSignal(tmp, baseInput({ topic: "foo bar", slug: "spaced-topic" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const parsed = parseSignal(r.path);
     expect(parsed.topic).toBe("foo bar");
@@ -543,6 +574,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
       writeSignal(tmp, baseInput({ topic: "42", slug: "numeric-topic" }), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       });
     } catch (err) {
       thrown = err;
@@ -557,6 +589,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
       writeSignal(tmp, baseInput({ extraTags: ["not a tag"] }), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       });
     } catch (err) {
       thrown = err;
@@ -573,6 +606,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
       writeSignal(tmp, baseInput({ scope: "two words" }), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }),
     ).toThrow(TagSyntaxError);
   });
@@ -581,6 +615,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
     const r = writeSignal(tmp, baseInput({ scope: "alpha, beta" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(parseSignal(r.path).scope).toBe("alpha, beta");
     expect(readFileSync(r.path, "utf8")).toContain(
@@ -594,6 +629,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
       writeSignal(tmp, baseInput({ scope: "alpha,two words" }), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       });
     } catch (err) {
       thrown = err;
@@ -607,6 +643,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
     const r = writeSignal(tmp, baseInput(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const raw = readFileSync(r.path, "utf8");
     expect(raw).toContain(

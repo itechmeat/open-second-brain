@@ -37,9 +37,10 @@ import {
   applyUpgrade,
   BrainUpgradeStoreOnlyError,
   planUpgrade,
+  requireUpgradeReads,
   type UpgradeReads,
 } from "./upgrade.ts";
-import { MissingOperationError, requirePolicyOperations } from "../paths/index.ts";
+import { MissingOperationError } from "../paths/index.ts";
 import {
   claimSelfHealUpgradeLock,
   clearSelfHealUpgradeFailure,
@@ -105,7 +106,7 @@ export function runSelfHealUpgrade(
   vault: string,
   opts: RunSelfHealUpgradeOptions,
 ): SelfHealUpgradeRun {
-  requirePolicyOperations(opts, ["loadBrainConfig"], "the automatic Brain upgrade");
+  requireUpgradeReads(opts, "the automatic Brain upgrade");
   const now = opts.now ?? new Date();
   // Before the claim: the lock and the failure marker are files in the
   // per-vault state a migration of this vault is moving, so under its gate
@@ -171,7 +172,7 @@ function vaultGone(vault: string): boolean {
 function attempt(
   vault: string,
   now: Date,
-  { configPath, loadBrainConfig }: RunSelfHealUpgradeOptions,
+  { configPath, loadBrainConfig, DEFAULT_BRAIN_CONFIG_YAML }: RunSelfHealUpgradeOptions,
 ): SelfHealUpgradeRun {
   if (vaultGone(vault)) return run(SELF_HEAL_UPGRADE_OUTCOME.notInitialized);
   if (selfHealUpgradeBackoffActive(readSelfHealUpgradeFailure(vault, upgradePlace()), now)) {
@@ -180,7 +181,7 @@ function attempt(
   const started = performance.now();
   let pending: string[] = [];
   try {
-    const plan = planUpgrade(vault, configPath, { loadBrainConfig });
+    const plan = planUpgrade(vault, configPath, { loadBrainConfig, DEFAULT_BRAIN_CONFIG_YAML });
     if (plan.errors > 0) return run(SELF_HEAL_UPGRADE_OUTCOME.planErrors);
     if (plan.pending === 0) {
       clearSelfHealUpgradeFailure(vault);

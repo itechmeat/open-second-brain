@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * A remote submit of a review-required session whose target became
  * private after the session was opened: the submit is refused with the
@@ -17,7 +17,8 @@ import {
   submitToPanelSession,
 } from "../../src/core/brain/notes/write-session/panel.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
-import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
@@ -50,6 +51,7 @@ describe("a remote submit of a review-required session", () => {
     lane = e;
     const opened = withPrivateWithheld(true, () =>
       openArtifactSession(e.vault, {
+        readDeviceId,
         agent: "fixture-agent",
         targetPath: TARGET,
         requireReview: true,
@@ -82,6 +84,7 @@ describe("a remote submit of a review-required session", () => {
     const e = makeLaneEnv("store", "o2b-lane-claim-session-park-");
     lane = e;
     const opened = openArtifactSession(e.vault, {
+      readDeviceId,
       agent: "fixture-agent",
       targetPath: TARGET,
       requireReview: true,
@@ -111,6 +114,7 @@ describe("a remote submit of a review-required session", () => {
     lane = e;
     const opened = withPrivateWithheld(true, () =>
       openPanelSession(e.vault, {
+        readDeviceId,
         agent: "fixture-agent",
         topic: "zqclaimpark",
         targetPath: PANEL_TARGET,

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Surprisal-based novelty sampling (t_fddfe64a): inbox signals rank
  * by embedding-space distance to their nearest indexed neighbours
@@ -18,9 +18,9 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
-import { buildReviewCandidates } from "../../../src/core/brain/review-candidates.ts";
+import { buildReviewCandidates } from "../../../src/core/brain/temporal/review-candidates.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import { scoreSignalNovelty } from "../../../src/core/brain/surprisal.ts";
+import { scoreSignalNovelty } from "../../../src/core/brain/temporal/surprisal.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
@@ -94,7 +94,7 @@ function seedSignal(slug: string, principle: string): { id: string; relPath: str
       date: "2026-06-01",
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   return { id: res.id, relPath: `Brain/inbox/${res.id}.md` };
 }

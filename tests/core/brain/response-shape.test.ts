@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import * as responseShapeModule from "../../../src/core/brain/response-shape.ts";
+import * as responseShapeModule from "../../../src/core/answers/response-shape.ts";
 import { parseDistillClaims } from "../../../src/core/sources/distill/distill-source.ts";
 import { parseDeriveFactInput } from "../../../src/core/claims/derived-fact.ts";
 import { parseResearchReportInput } from "../../../src/core/sources/research/research.ts";
@@ -33,7 +33,7 @@ import {
   checkResponseShape,
   formatShapeViolation,
   type ShapeDescriptor,
-} from "../../../src/core/brain/response-shape.ts";
+} from "../../../src/core/answers/response-shape.ts";
 
 /** Object nesting an object descriptor reaches, counting through array items. */
 function objectNestingDepth(descriptor: ShapeDescriptor): number {

@@ -25,7 +25,7 @@ import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { withOperationPrivacy } from "../../../../src/core/store/operation-scope.ts";
 import { withoutReferenceJudging } from "../../../../src/core/store/reference-privacy.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
 import { withDestructiveSnapshot } from "../../../helpers/snapshot-gate.ts";

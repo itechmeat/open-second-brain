@@ -10,7 +10,7 @@
  * record, judges each continuity record the learn read.
  */
 
-import type { ContinuityRecord } from "../audit/continuity/store.ts";
+import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import {
   type RowPrivacyJudge,
   rowNamesPrivatePage,

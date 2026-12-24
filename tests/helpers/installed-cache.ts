@@ -24,7 +24,7 @@ import { CLI_NAMES } from "../../src/core/install/launcher-layout.ts";
 
 /** The three commands of the bin folder, as `src/cli/launcher-layout.ts` names them. */
 export { CLI_NAMES };
-import type { PlatformDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../src/core/paths/index.ts";
 
 /** The package's name, as a version folder's `package.json` carries it. */
 export const PACKAGE_NAME = "open-second-brain";

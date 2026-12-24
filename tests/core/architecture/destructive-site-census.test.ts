@@ -136,7 +136,7 @@ import {
   isRecoverabilityBlocker,
   isRecoveryCoverage,
   RECOVERABILITY_STATE,
-} from "../../../src/core/rules/gates/recoverability.ts";
+} from "../../../src/core/paths/index.ts";
 import { type LexedSource, lexSource } from "../../helpers/source-lexer.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
@@ -657,7 +657,7 @@ describe("the census can fail", () => {
     // The other half of the guarantee: a module already in the registry
     // must not be able to absorb a NEW kind of removal under the reason
     // written for the old one.
-    const path = "src/core/brain/exact-state.ts";
+    const path = "src/core/commitments/exact-state.ts";
     const declared = DESTRUCTIVE_SITES[path];
     expect(declared?.calls).toEqual(["rmSync"]);
     const withExtra = classify({

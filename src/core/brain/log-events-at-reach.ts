@@ -27,7 +27,7 @@
 import type { ArtifactRef, ArtifactRefView } from "./artifact-ref-view.ts";
 import { extractId, PREF_ID_PREFIX, RETIRED_ID_PREFIX, stripBrainIdPrefix } from "./wikilink.ts";
 import { logEntryArtifactRefs, type BrainLogEntry, type BrainLogEntryPayload } from "./log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "./types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 
 /**
  * Every spelling a preference record answers to across its retirement:

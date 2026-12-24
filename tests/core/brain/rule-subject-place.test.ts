@@ -18,7 +18,8 @@ import { readRuleSubjects, rulePartition } from "../../../src/core/rules/rule-su
 import { acceptBatch, closeBatch, nextBatch } from "../../../src/core/repairs/batches.ts";
 import { unclassifiedIds } from "../../../src/core/rules/rule-classify.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { records } from "../repairs/helpers.ts";

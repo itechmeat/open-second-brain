@@ -33,8 +33,10 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { forgetSeenPartition } from "../../../../src/core/store/seen-shards.ts";
-import { openStore, readStoreId } from "../../../../src/core/store/store-open.ts";
-import { deviceStateDirFor, partitionDir } from "../../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import { readStoreId } from "../../../../src/core/store/store-inspect.ts";
+import { deviceStateDirFor } from "../../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
 
 const [root, role, roundsText, readyDir, goFile, stopFile] = process.argv.slice(2) as [
   string,

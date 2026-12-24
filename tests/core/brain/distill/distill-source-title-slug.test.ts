@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 
 import { distillSource } from "../../../../src/core/sources/distill/distill-source.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
-import { slugify } from "../../../../src/core/vault.ts";
+import { slugify } from "../../../../src/core/text/index.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";

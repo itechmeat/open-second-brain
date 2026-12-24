@@ -59,18 +59,18 @@ import {
   requirePlatformDirsEnv,
   requirePolicyOperations,
 } from "../paths/index.ts";
+import { SearchError } from "./search-error.ts";
 import {
-  SearchError,
   type ResolvedEmbeddingConfig,
   type ResolvedFreshenConfig,
   type ResolvedRecallConfig,
   type ResolvedRerankConfig,
   type ResolvedSearchConfig,
   type SearchConfigOperations,
-  type VaultScopeRules,
   ITERATIVE_RECALL_MAX_ROUNDS_CAP,
   ITERATIVE_RECALL_MAX_ROUNDS_DEFAULT,
 } from "./types.ts";
+import type { VaultScopeRules } from "../brain/policy/index.ts";
 
 type SearchConfigOverrides = Partial<
   Omit<ResolvedSearchConfig, "scopeRules" | "semantic" | "rerank">

@@ -3,7 +3,8 @@ import {
   buildBeliefEvolution,
   type BeliefEvolutionTarget,
 } from "../../../core/brain/temporal/belief-evolution.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 
 /**
  * `o2b brain evolution [--vault PATH] (--pref-id ID | --topic SLUG)

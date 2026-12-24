@@ -18,12 +18,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  STORE_IDENTITY_FILE,
-  STORE_PARTITIONS,
-  STORE_RELOCATED_FILE,
-  type StorePartition,
-} from "../store/constants.ts";
+import { STORE_IDENTITY_FILE, STORE_PARTITIONS, STORE_RELOCATED_FILE } from "./layout.ts";
+import type { StorePartition } from "./layout.ts";
 import { isUlid } from "./ids.ts";
 import { pathProblem } from "./location.ts";
 

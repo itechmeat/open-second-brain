@@ -27,14 +27,14 @@ import {
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
 } from "../../core/brain/path-constants.ts";
-import type { FrontmatterCache } from "../../core/sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
 import {
   deliveryOriginLabel,
   pageOriginForDelivery,
   storedTextTreatment,
 } from "../../core/sources/provenance/page-origin.ts";
-import { shapeStoredTextForDelivery } from "../../core/brain/delivery-shaping.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
+import { shapeStoredTextForDelivery } from "../../core/answers/delivery-shaping.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
 import type { ServerContext } from "../tool-contract.ts";

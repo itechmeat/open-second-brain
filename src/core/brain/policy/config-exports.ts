@@ -69,15 +69,14 @@ export {
   INJECT_BUDGET_CHARS_DEFAULT,
   INJECT_BUDGET_CHARS_MAX,
   INJECT_BUDGET_CHARS_MIN,
-  MOST_APPLIED_LIMIT_DEFAULT,
   MOST_APPLIED_LIMIT_MAX,
   MOST_APPLIED_LIMIT_MIN,
-  MOST_APPLIED_WINDOW_DAYS_DEFAULT,
   MOST_APPLIED_WINDOW_DAYS_MAX,
   MOST_APPLIED_WINDOW_DAYS_MIN,
   resolveScopedRulesMaxChars,
   resolveStandingRulesMaxChars,
 } from "./blocks/active.ts";
+export { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../../paths/index.ts";
 /**
  * The standing-rules cap is declared beside the reader it governs
  * (`standing-rules.ts`) and re-exported here so every `active:` knob is
@@ -105,7 +104,7 @@ export {
   LESSONS_LIMIT_DEFAULT,
   LESSONS_LIMIT_MAX,
   LESSONS_LIMIT_MIN,
-} from "./blocks/lessons.ts";
+} from "../../paths/index.ts";
 export {
   BRAIN_STORAGE_DEFAULTS,
   STORAGE_CAP_BYTES_MIN,
@@ -130,7 +129,7 @@ export {
   INSTALL_HOOK_TIMEOUT_SECONDS_MIN,
   INSTALL_TOOL_PROFILE_DEFAULT,
   INSTALL_TOOL_PROFILE_NAMES,
-} from "./blocks/install.ts";
+} from "../../paths/index.ts";
 export {
   BRAIN_GUARDRAIL_DEFAULTS,
   INSTRUCTION_FILE_MAX_LINES_CEILING,

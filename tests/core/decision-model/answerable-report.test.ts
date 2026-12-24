@@ -12,10 +12,8 @@ import { join } from "node:path";
 import { postContextPackOutcome } from "../../../src/core/delivery/context-pack-outcome.ts";
 import { emitContextReceipt } from "../../../src/core/audit/context-receipts.ts";
 import { emitGateTelemetry } from "../../../src/core/audit/gate-telemetry.ts";
-import {
-  assessRecallAdequacy,
-  type RecallAdequacyVerdict,
-} from "../../../src/core/search/recall-adequacy.ts";
+import { assessRecallAdequacy } from "../../../src/core/search/recall-adequacy.ts";
+import type { RecallAdequacyVerdict } from "../../../src/core/audit/receipts/answer-quote-facts.ts";
 import { assessDecisionAnswerable } from "../../../src/core/decision-model/answerable.ts";
 import { emitDecisionModelCall } from "../../../src/core/decision-model/record.ts";
 import {

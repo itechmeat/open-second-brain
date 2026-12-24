@@ -32,7 +32,7 @@ import {
   readExcerptSection,
   renderExcerptSection,
 } from "../../../../src/core/sources/provenance/capture-scope.ts";
-import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST } from "../../../../src/core/text/index.ts";
 
 describe("CAPTURE_SCOPE vocabulary", () => {
   // Frozenness, membership and guard agreement are owned by the vocabulary

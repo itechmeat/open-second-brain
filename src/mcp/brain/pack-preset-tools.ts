@@ -27,15 +27,15 @@ import {
 import {
   MODEL_CONTEXT_WINDOW_ENV_KEY,
   type ResolvedModelWindow,
-} from "../../core/brain/model-window.ts";
+} from "../../core/answers/model-window.ts";
 import { extractPreCompactRecords } from "../../core/delivery/pre-compact-extract.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceStr, coerceBool, unknownOperationError } from "../coerce.ts";
 import {
@@ -51,8 +51,8 @@ import {
   resolveSurfaceModelWindow,
   vaultRelative,
 } from "./pack-shared.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 export async function toolBrainContextPresets(
   _ctx: ServerContext,

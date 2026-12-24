@@ -5,16 +5,9 @@ import type {
   PermissionsDocument,
 } from "../../../core/brain/policy/index.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import {
-  brainVerbContext,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  usageError,
-  type BrainVerbFlags,
-} from "../helpers.ts";
+import { brainVerbContext, parse, usageError, type BrainVerbFlags } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 /**
  * `o2b brain permissions` - the operator surface over the vault's trust

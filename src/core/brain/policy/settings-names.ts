@@ -42,7 +42,8 @@ import {
 } from "./permissions/document.ts";
 import { BOARD_SETTINGS, invalidVaultMapValue, VAULT_MAP_SETTING } from "../../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
-import { brainConfigKey, brainKeyHome, brainSettingKey } from "./settings-keys.ts";
+import { brainConfigKey, brainKeyHome } from "./settings-keys.ts";
+import { brainSettingKey } from "../../text/index.ts";
 import type { YamlSettingValue } from "./settings-yaml-edit.ts";
 
 /** Who writes a setting: the operator at the CLI, or an agent over MCP. */

@@ -60,20 +60,15 @@ import {
   formatFrontmatter,
   parseFrontmatterText,
 } from "../../vault.ts";
-import type { FrontmatterMap, FrontmatterValue } from "../../types.ts";
+import type { FrontmatterMap, FrontmatterValue } from "../../text/index.ts";
 import {
   extractFrontmatterRelations,
   normalizeRelationTarget,
 } from "../../graph/frontmatter-relations.ts";
 import { listLogShardFiles } from "../log-jsonl.ts";
-import {
-  BRAIN_ROOT_REL,
-  BRAIN_SOURCES_REL,
-  BRAIN_REPORTS_REL,
-  ensureInsideVault,
-  isInBrainLane,
-  isUnderBrainRoot,
-} from "../paths.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, isInBrainLane, isUnderBrainRoot } from "../paths.ts";
+import { ensureInsideVault } from "../../path-safety.ts";
 import {
   isoSecondAt,
   requirePlatformDirsEnv,
@@ -98,11 +93,11 @@ import {
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { groupLogDays, WHOLE_LOG } from "../log-days.ts";
+import { groupLogDays, WHOLE_LOG } from "../../audit/log-days.ts";
 import { readStoreLogEventsReport } from "../../store/read/log-events.ts";
 import { protectionStore } from "../../store/read/protection-store.ts";
 import { renderLogDayHeader, renderLogEntryBlock } from "../log.ts";
-import { pageVisibility, REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
+import { pageVisibility, REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 
 export const OKF_SCHEMA_VERSION = "1";
 export const OKF_PRODUCER = "open-second-brain";
@@ -1501,7 +1496,7 @@ export interface OkfImportResult {
  * `visibility` is deliberately NOT in this set. It is the page's
  * read-scope, and every token it can carry only NARROWS reach (a page
  * with no `visibility:` is reachable by every consumer; see
- * `graph/visibility.ts`). Stripping it could only widen what a page
+ * `paths/visibility.ts`). Stripping it could only widen what a page
  * exposes - a private page in the operator's own bundle would land
  * public in the review lane - while preserving it can at worst hide a
  * staged page from a remote read, which the review lane survives.

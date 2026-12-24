@@ -19,7 +19,7 @@ import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { VAULT_REQUIRED_CODE } from "../../src/mcp/tool-contract.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { resolveAgentName } from "../../src/core/config.ts";
 

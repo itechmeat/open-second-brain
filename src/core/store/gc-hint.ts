@@ -10,7 +10,7 @@
  * changes.
  */
 
-import { GC_HINT_EVERY } from "./constants.ts";
+import { GC_HINT_EVERY } from "../store-engine/index.ts";
 
 let counted = 0;
 

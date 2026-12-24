@@ -25,7 +25,7 @@ import { intakeCandidates, INTAKE_GENERATED_SOURCE } from "../../../src/core/boa
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { openBoard } from "../../../src/core/board/index.ts";
-import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
+import { VIEW_DEFAULT_DIR } from "../../../src/core/paths/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { item, quote } from "../board/fixtures/intake.ts";

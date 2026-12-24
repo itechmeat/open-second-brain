@@ -12,9 +12,9 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { appendFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { compareRecords } from "../../../src/core/store/envelope.ts";
+import { compareRecords } from "../../../src/core/store-engine/index.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { migrateStore, rollback } from "./fixtures/outcome.ts";

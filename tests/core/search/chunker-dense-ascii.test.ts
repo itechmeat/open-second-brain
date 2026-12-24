@@ -17,7 +17,8 @@
 
 import { test, expect } from "bun:test";
 
-import { chunkMarkdown, countChunkTokens } from "../../../src/core/search/chunker.ts";
+import { chunkMarkdown } from "../../../src/core/search/chunker.ts";
+import { countChunkTokens } from "../../../src/core/text/index.ts";
 import { extractLinks } from "../../../src/core/search/links.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
 

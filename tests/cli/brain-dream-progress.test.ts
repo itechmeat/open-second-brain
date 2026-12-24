@@ -16,6 +16,7 @@
  */
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -24,7 +25,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { EXIT_INTERRUPTED, interruptIsObservable } from "../../src/cli/interrupt.ts";
-import { PROGRESS_KIND } from "../../src/core/brain/progress.ts";
+import { PROGRESS_KIND } from "../../src/core/answers/progress.ts";
 import { OPERATION } from "../../src/core/brain/policy/safeguard.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -58,7 +59,7 @@ beforeEach(() => {
         slug: `cli-progress-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 });

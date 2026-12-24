@@ -29,9 +29,9 @@ import {
 import { createHash, type Hash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
-import { normToken, REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
+import { normToken, REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
 import { assertCheckpointId } from "../../brain/checkpoint-store.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
@@ -58,7 +58,7 @@ import {
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   untrustedSourceFrontmatter,
   type IntakeTrust,
-} from "../../rules/trust/untrusted-provenance.ts";
+} from "../../text/index.ts";
 import {
   CAPTURE_SCOPE_KEY,
   captureScopeForTrust,
@@ -71,9 +71,9 @@ import {
   SourceArchiveError,
   putSourceArchive,
 } from "../provenance/source-archive.ts";
-import type { FrontmatterCache } from "../provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { isPathReadableAtReach } from "../provenance/reach-read.ts";
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../paths/index.ts";
 import {
   renderProvenanceSection,
   sourceIdentityHash,
@@ -107,7 +107,8 @@ import {
   type PreExtractResult,
 } from "./pre-extract.ts";
 import { REVIEW_LANE } from "../../brain/policy/write-gate.ts";
-import { decideWriteDisposition, type WriteSubject } from "../../rules/write-disposition.ts";
+import { decideWriteDisposition } from "../../rules/write-disposition.ts";
+import type { WriteSubject } from "../../rules/index.ts";
 import {
   MARKDOWN_NEUTRALIZED_FRONTMATTER_KEY,
   MARKDOWN_NEUTRALIZE_MODE,

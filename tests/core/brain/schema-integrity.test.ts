@@ -17,13 +17,13 @@ import {
   isSchemaPackIntegrityStatus,
   isSchemaPackUnverifiedReason,
   readRecordedSchemaPackDigest,
-  SCHEMA_MUTATION_AUDIT_DIR,
   SCHEMA_PACK_DIGEST_FIELD,
   SCHEMA_PACK_INTEGRITY,
   SCHEMA_PACK_INTEGRITY_STATUSES,
   SCHEMA_PACK_UNVERIFIED_REASON,
   SCHEMA_PACK_UNVERIFIED_REASONS,
 } from "../../../src/core/claims/schema-integrity.ts";
+import { SCHEMA_MUTATION_AUDIT_DIR } from "../../../src/core/audit/attestation/store-facts.ts";
 import { applySchemaMutations } from "../../../src/core/claims/schema-mutate.ts";
 import { parseSchemaPack, readSchemaPackSource } from "../../../src/core/claims/schema-pack.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";

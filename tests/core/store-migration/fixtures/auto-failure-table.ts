@@ -76,6 +76,7 @@
  * claim and the save of `phase: done`), so one row covers both.
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, spyOn } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -83,7 +84,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
-import { resetFreezeMarkerCache } from "../../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../../src/core/store/freeze-gate.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
@@ -93,7 +94,8 @@ import { forgetMachineStateCache } from "../../../../src/core/state/machine-stat
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { deviceSwitchedHere, storeOnlyMode } from "../../../../src/core/store/store-only.ts";
-import { inspectStore, openStore } from "../../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
 import { listMetrics } from "../../../../src/core/audit/metrics.ts";
 import * as probe from "../../../../src/core/store-migration/auto-probe.ts";
 import { autoMigrationReport } from "../../../../src/core/store-migration/auto-report.ts";
@@ -115,7 +117,7 @@ import {
 } from "../../../../src/core/store-migration/journal.ts";
 import * as migrate from "../../../../src/core/store-migration/migrate.ts";
 import { runStateOf } from "./run-state.ts";
-import { migratedMark } from "../../../../src/core/store-migration/migration-records.ts";
+import { migratedMark } from "../../../../src/core/store/lane-records.ts";
 import { updateStoreMigration } from "./update-step.ts";
 import { vaultBindingStatus } from "../../../../src/core/vault-adapter/vault-binding.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
@@ -218,7 +220,7 @@ function setUp(): void {
       date: "2026-11-17",
       slug: "legacy-signal",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   signalPath = written.path;
   signalText = readFileSync(signalPath, "utf8");
@@ -429,7 +431,7 @@ function agentWrite(layout: Layout): void {
       date: "2026-11-18",
       slug: `oracle-${writes}`,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { readFreezeMarker, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { readFreezeMarker, resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { configuredStoreId, migrationLocalRoot } from "../../../src/core/state/layout.ts";
 import {
   forgetMachineStateCache,

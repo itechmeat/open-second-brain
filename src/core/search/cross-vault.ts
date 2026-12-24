@@ -25,7 +25,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { isStoreRecordPath } from "./brain-store/constants.ts";
+import { isStoreRecordPath } from "../sources/provenance/store-record-path.ts";
 import { resolveIndexPath, storeIndexPath } from "../store/index-location.ts";
 import { resolveSearchConfig } from "./search-config.ts";
 import { buildRetrievalTrail, noteDegradation } from "./retrieval-trail.ts";
@@ -37,15 +37,15 @@ import type {
   RetrievalDegradation,
   RetrievalDegradationSink,
 } from "./retrieval-trail.ts";
-import {
-  type SearchConfigOperations,
-  SearchError,
-  type BrainSearchResult,
-  type ResolvedSearchConfig,
-  type SearchCard,
-  type SearchRequestOptions,
-  type SearchOutcome,
+import type {
+  SearchConfigOperations,
+  ResolvedSearchConfig,
+  SearchCard,
+  SearchRequestOptions,
+  SearchOutcome,
 } from "./types.ts";
+import { SearchError } from "./search-error.ts";
+import type { BrainSearchResult } from "./search-result.ts";
 import {
   MissingOperationError,
   type PlatformDirsEnv,

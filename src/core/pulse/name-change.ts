@@ -23,12 +23,14 @@
  */
 
 import { PULSE_OUTSIDE_GROUP, PULSE_QUOTE_MAX, type PulseAuthority } from "./constants.ts";
-import { PULSE_NAME_MAX, pulseNameRefusal, pulseTrimName } from "./name-rule.ts";
-import type { ChangeRefusal, PulseChangeInput } from "./outcomes.ts";
+import { PULSE_NAME_MAX, pulseTrimName } from "../store/setting-grammar.ts";
+import { pulseNameRefusal } from "./name-rule.ts";
+import type { ChangeRefusal, PulseChangeInput } from "./change-context.ts";
 import { ownerClearNameCommand, ownerNameCommand } from "./owner-command.ts";
 import { pulseNameWriteCheck, type PulseNameContext } from "./project-names.ts";
 import type { PulseQuoteOperations } from "./quote-operations.ts";
-import { ownerQuoteTurns, type SessionTurnsRead } from "./rename.ts";
+import { ownerQuoteTurns } from "./rename.ts";
+import type { SessionTurnsRead } from "../board/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 
 /** What a `name` change does: a refusal, a whole-call refusal, or the name to write after the board records. */

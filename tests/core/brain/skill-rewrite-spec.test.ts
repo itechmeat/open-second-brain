@@ -242,13 +242,17 @@ describe("skillRewriteSpecHash", () => {
 });
 
 describe("the kernel stays a true leaf", () => {
-  test("it imports nothing beyond the digest and the task kernel", () => {
+  test("it imports nothing beyond the digest, the paths door and the task kernel", () => {
     const text = readFileSync(
       join(REPO_ROOT, "src", "core", "surface", "skill-rewrite-spec.ts"),
       "utf8",
     );
     const imports = [...text.matchAll(/^import\s[^;]*?from\s*"([^"]+)"/gm)].map((m) => m[1]!);
-    const allowed = new Set(["../integrity/index.ts", "./skill-rewrite-tasks.ts"]);
+    const allowed = new Set([
+      "../integrity/index.ts",
+      "../paths/index.ts",
+      "./skill-rewrite-tasks.ts",
+    ]);
     const unexpected = imports.filter((specifier) => !allowed.has(specifier));
     expect(unexpected).toEqual([]);
   });

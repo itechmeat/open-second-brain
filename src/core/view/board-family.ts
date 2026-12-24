@@ -50,7 +50,7 @@ import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { BoardAnswer, BoardFamilyNames, BoardItem } from "../board/index.ts";
-import { PartitionUnavailableError } from "../store/appender.ts";
+import { PartitionUnavailableError } from "../store-engine/index.ts";
 import { readClock } from "../store/clock-store.ts";
 import {
   SETTING_BOARD_VAULT_BOARD,
@@ -64,7 +64,8 @@ import { renderBoardBase } from "./board-base.ts";
 import { pageFileInside } from "../paths/index.ts";
 import { renderCardNote } from "./board-notes.ts";
 import { renderBoardPage, selectBoardItems, type BoardPageLevel } from "./board-page.ts";
-import { catchUpWhere, partitionRecords, withOwnRecord, type ViewCatchUp } from "./catch-up.ts";
+import { catchUpWhere, partitionRecords, type ViewCatchUp } from "../store/catch-up.ts";
+import { withOwnRecord } from "./catch-up.ts";
 import { VIEW_FIXED_WORDS, VIEW_RENDER_ATTEMPTS, VIEW_RENDER_KIND } from "./constants.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import {

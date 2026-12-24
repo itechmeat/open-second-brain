@@ -21,8 +21,9 @@
  * whether to surface (`--semantic`) or warn (implicit).
  */
 
-import { EMBEDDING_QUOTA_MESSAGE, isRequestTimeout, SearchError } from "../types.ts";
-import type { EmbeddingErrorCategory, ResolvedEmbeddingConfig } from "../types.ts";
+import { EMBEDDING_QUOTA_MESSAGE, isRequestTimeout, SearchError } from "../search-error.ts";
+import type { EmbeddingErrorCategory } from "../search-error.ts";
+import type { ResolvedEmbeddingConfig } from "../types.ts";
 import type { EmbedCallOptions, EmbeddingProvider, EmbedKind, PingResult } from "./contract.ts";
 import {
   AUTH_STATUSES,

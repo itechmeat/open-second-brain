@@ -30,7 +30,7 @@ import { closingProse, PULSE_ASK_MODEL } from "../helpers/pulse-ask-model.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { CLI_TRANSPORT_REACH } from "../../src/cli/transport-reach.ts";
 import { setSecret } from "../../src/core/brain/secrets/store.ts";
-import { sessionKey, SESSION_ENV } from "../../src/core/delivery/agent-context/session-identity.ts";
+import { sessionKey, SESSION_ENV } from "../../src/core/text/index.ts";
 import { PULSE_ASK_WAIT_MIN } from "../../src/core/decision-model/questions.ts";
 import { FAKE_DECISION_KEY, FAKE_VENDOR_KEY, fakeCredential } from "../helpers/fake-credentials.ts";
 import {

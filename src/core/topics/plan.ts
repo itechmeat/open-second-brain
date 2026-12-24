@@ -49,7 +49,8 @@ import {
   TOPIC_PERSONAL_SCOPE,
   TOPIC_PROJECT_SCOPE_PREFIX,
 } from "./constants.ts";
-import { subjectTokens, type TopicCandidate, type TopicCandidateKind } from "./candidates.ts";
+import { subjectTokens, type TopicCandidate } from "./candidates.ts";
+import type { TopicCandidateKind } from "../dream/index.ts";
 import type {
   MergeProposal,
   PlanSettings,
@@ -70,9 +71,9 @@ import {
   grewPastVeto,
   legacyTopicGroupKey,
   topicGroupKey,
-  type TopicVerdictBody,
   type TopicVerdicts,
 } from "./verdicts.ts";
+import type { TopicVerdictBody } from "../dream/index.ts";
 
 const NO_RULES: ReadonlySet<string> = new Set();
 

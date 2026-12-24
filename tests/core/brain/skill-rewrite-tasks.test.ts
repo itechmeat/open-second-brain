@@ -14,8 +14,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { SKILL_BENCHMARKS_DIR } from "../../../src/core/state/layout-names.ts";
+import { SKILL_BENCHMARKS_ROOT_REL, skillBenchmarkRelPath } from "../../../src/core/paths/index.ts";
 import {
-  SKILL_BENCHMARKS_ROOT_REL,
   SKILL_BENCH_CHECK,
   SKILL_BENCH_CHECKS,
   SKILL_BENCH_TASK_ID_RE,
@@ -27,7 +27,6 @@ import {
   isSkillBenchTaskKind,
   isSkillBenchValueClass,
   parseSkillBenchmarkTasks,
-  skillBenchmarkRelPath,
   skillBenchmarkTaskSetHash,
 } from "../../../src/core/surface/skill-rewrite-tasks.ts";
 

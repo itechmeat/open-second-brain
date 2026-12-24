@@ -56,7 +56,7 @@ import type { NoteAttributePolicy, NoteWalkPolicy, NotesBindingPort } from "./no
 import type { RuleCallerPort } from "../../rules/index.ts";
 import { assertStandingRulesNotTargeted, StandingRulesWriteRefusedError } from "../paths.ts";
 import { resolveNoteTarget, resolveVaultNotePath } from "./note-title-resolver.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
 /** The `marker_writeback` guardrail flag name, surfaced in refusals. */

@@ -32,7 +32,8 @@ import { PERMISSIONS_DOCUMENT_SETTING } from "../../src/core/brain/policy/permis
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { dropPrivateEvents } from "./lane-private-partition-reach-store-fixture.ts";

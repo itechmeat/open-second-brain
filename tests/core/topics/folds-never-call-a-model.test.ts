@@ -32,11 +32,12 @@ import {
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { foldSettings } from "../../../src/core/store/fold-settings.ts";
-import { inspectStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { readTopicsOf } from "../../../src/core/topics/read.ts";
 import { reviewTopics } from "../../../src/core/topics/plan.ts";
-import { partitionRecords } from "../../../src/core/view/catch-up.ts";
+import { partitionRecords } from "../../../src/core/store/catch-up.ts";
 import { catchUp } from "../../../src/core/view/catch-up.ts";
 import {
   AUTO_NOW,

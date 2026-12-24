@@ -12,7 +12,7 @@
  * structured `signal` field, never from inspecting principle text.
  */
 
-import { BRAIN_SIGNAL_SIGN, type BrainSignalSign } from "../brain/types.ts";
+import { BRAIN_SIGNAL_SIGN, type BrainSignalSign } from "../paths/index.ts";
 import { parseWikilink } from "../brain/wikilink.ts";
 
 /**

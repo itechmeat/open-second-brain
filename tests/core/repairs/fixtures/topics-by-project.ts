@@ -7,7 +7,7 @@
  */
 
 import { appendRecords, type AppendInput } from "../../../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../../src/core/store/ulid.ts";
 import type { RepairFixture } from "./types.ts";

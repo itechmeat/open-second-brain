@@ -11,7 +11,7 @@
  * card is its own last lifecycle record, applied or not, so stale heads
  * and conflicts arise as they do between agents.
  */
-import type { RecordBody, StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { RecordBody, StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { rec, seededRandom, seededUlid } from "../../store/fixtures/fold-records.ts";
 import { DAY, MINUTE, T0, createBody, evidenceEntry } from "./records.ts";
 

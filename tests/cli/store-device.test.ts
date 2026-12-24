@@ -10,11 +10,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendRecord } from "../../src/core/store/appender.ts";
-import { DEVICE_RETIRE_KIND, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { DEVICE_RETIRE_KIND } from "../../src/core/store-engine/index.ts";
+import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
-import { partitionDir } from "../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../src/core/store-engine/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

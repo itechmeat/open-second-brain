@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Freshness-trend classification (Time-Aware Recall & Activation
  * Suite, t_ee09a6ce): pure classifier over evidence-event time
@@ -177,7 +177,7 @@ describe("dream refresh stamps freshness_trend", () => {
           slug: `seed-${i}`,
           scope: "coding",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     }
     dream(vault, {

@@ -35,7 +35,8 @@
 
 import type { AppendResult } from "../store/appender.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
-import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
+import type { Authority } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { DualWriteContext, DualWriteRecord } from "../store/dual-write.ts";
 import { storeWrite } from "../store/store-write.ts";

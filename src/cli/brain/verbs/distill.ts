@@ -22,9 +22,9 @@ import {
   distillSource,
   DistillValidationError,
   parseDistillClaims,
-  type DistillClaim,
   type DistillSourceResult,
 } from "../../../core/sources/distill/distill-source.ts";
+import type { DistillClaim } from "../../../core/sources/distill/claim.ts";
 import {
   QuoteCheckError,
   type QuoteCheckReport,
@@ -34,7 +34,7 @@ import {
   CaptureExcerptError,
   type CaptureScope,
 } from "../../../core/sources/provenance/capture-scope.ts";
-import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
+import { ResponseShapeError } from "../../../core/answers/response-shape.ts";
 import {
   parsePayloadJson,
   PayloadJsonError,
@@ -45,16 +45,9 @@ import {
   INTAKE_TRUST,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   type IntakeTrust,
-} from "../../../core/rules/trust/untrusted-provenance.ts";
-import {
-  brainVerbContext,
-  fail,
-  ok,
-  okJson,
-  parse,
-  resolveBrainAgent,
-  markerGrammarOperation,
-} from "../helpers.ts";
+} from "../../../core/text/index.ts";
+import { brainVerbContext, parse, resolveBrainAgent, markerGrammarOperation } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain distill <source> (--claims <json> | --claims-file <path>) [--strict-quotes] [--excerpt-file <path>] [--agent <name>] [--vault <path>] [--json]";

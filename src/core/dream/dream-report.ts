@@ -24,7 +24,7 @@ import { writeRollupLedger, type RollupLadderPlan } from "./rollup-ladder.ts";
 import { isoSecondAt } from "../paths/index.ts";
 import { renderPrefLink } from "../brain/wikilink.ts";
 import { effectId } from "./replay/ledgers.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 
 /** Spacing between consecutive events so their log headings stay distinct. */
 const EVENT_STAMP_STEP_MS = 1000;

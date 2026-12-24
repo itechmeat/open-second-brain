@@ -9,7 +9,7 @@
 import { originFields, type RecordOrigin } from "../record-origin.ts";
 import { resolve } from "node:path";
 
-import { normalizeAgentArgument } from "../../agent-identity.ts";
+import { normalizeAgentArgument } from "../../paths/index.ts";
 import {
   requirePlatformDirsEnv,
   resolveAgentNameWith,
@@ -36,7 +36,7 @@ import {
   type AppendLogEventResult,
   type MirrorOutcome,
 } from "../log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import type { WriteSubject } from "../../rules/index.ts";
 
 const NOTE_TEXT_MAX_LEN = 4096;

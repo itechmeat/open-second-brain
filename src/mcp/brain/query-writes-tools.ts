@@ -13,8 +13,8 @@ import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceInt, unknownOperationError } from "../coerce.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 
 /**

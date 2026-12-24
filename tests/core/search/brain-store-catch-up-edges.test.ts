@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-store/constants.ts";
 import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up.ts";
 import { storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";
@@ -17,7 +17,8 @@ import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readClock } from "../../../src/core/store/clock-store.ts";
 import { compareHlc, parseHlc } from "../../../src/core/store-engine/index.ts";
-import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { blobPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import {
   LOCAL_DEVICE,
   makeStoreIndexFixture,

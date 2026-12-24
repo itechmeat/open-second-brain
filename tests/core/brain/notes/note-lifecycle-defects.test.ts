@@ -86,16 +86,15 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { BASENAME_REWRITE, noteLifecycle } from "../../../../src/core/brain/notes/lifecycle.ts";
 import {
-  BASENAME_REWRITE,
   INDEX_EVIDENCE,
   INDEX_REFRESH,
   NOTE_LIFECYCLE_ACTION,
-  noteLifecycle,
   NoteLifecycleError,
-} from "../../../../src/core/brain/notes/lifecycle.ts";
-import { RECOVERABILITY_STATE } from "../../../../src/core/rules/gates/recoverability.ts";
-import { CountGuardError } from "../../../../src/core/brain/count-guard.ts";
+} from "../../../../src/core/paths/index.ts";
+import { RECOVERABILITY_STATE } from "../../../../src/core/paths/index.ts";
+import { CountGuardError } from "../../../../src/core/answers/count-guard.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { writeFreshenState } from "../../../../src/core/search/freshen.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";

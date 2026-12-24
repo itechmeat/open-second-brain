@@ -15,7 +15,7 @@ import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS, BRAIN_CONFIDENCE } from "../../../src/core/brain/types.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
 import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
-import { CONTEXT_GUARD_PLACEHOLDER } from "../../../src/core/brain/policy/safety/context-guard.ts";
+import { CONTEXT_GUARD_PLACEHOLDER } from "../../../src/core/text/index.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;

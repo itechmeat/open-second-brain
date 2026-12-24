@@ -27,7 +27,7 @@ import type { PulseWebBoard } from "../../../src/core/pages/pulse/web-page.ts";
 import { pulseWakePath } from "../../../src/core/pages/pulse/web-wake.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { pulsePageLocation } from "../../../src/core/view/pulse-page.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";

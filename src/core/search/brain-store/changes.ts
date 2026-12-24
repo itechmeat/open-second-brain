@@ -17,7 +17,8 @@
 
 import { openReadOrSelfHeal } from "../pipeline/store-open.ts";
 import { recordsAfter } from "../store/brain-records.ts";
-import { SearchError, type ResolvedSearchConfig } from "../types.ts";
+import { SearchError } from "../search-error.ts";
+import type { ResolvedSearchConfig } from "../types.ts";
 import { CHANGES_DEFAULT_LIMIT, CHANGES_MAX_LIMIT } from "../vocabulary.ts";
 import { catchUpBrainStore, type CatchUpResult } from "./catch-up.ts";
 import { STORE_INDEX_GENERATION_KEY } from "./constants.ts";

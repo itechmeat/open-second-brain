@@ -1,11 +1,11 @@
 import { scanBrain } from "../../helpers/dream-operations.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Derived pages inherit an informal privacy marker's reservation
  * (write-honesty review, fold regression).
  *
  * The read roots deny a remote read for a page saying `access: private`
- * (`graph/privacy-markers.ts`), but every page DERIVED from such a page -
+ * (`paths/privacy-markers.ts`), but every page DERIVED from such a page -
  * a preference the dream pass drafts from its signals, a cross-topic rule
  * promoted from its sources, a counterparty-brief item drawn from a
  * pledge - folds the `visibility:` tokens of its inputs. A fold fed only
@@ -41,10 +41,7 @@ import { brainConfigPath, preferencePath } from "../../../src/core/brain/paths.t
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import {
-  pageVisibility,
-  REMOTE_DENY_VISIBILITY_TOKEN,
-} from "../../../src/core/graph/visibility.ts";
+import { pageVisibility, REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 
 const NOW = new Date("2026-06-05T12:00:00Z");
@@ -108,7 +105,7 @@ describe("the dream pass folds a marker into the preference it drafts", () => {
         date: SIGNAL_STAMP.slice(0, 10),
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     if (marker) stampMarker(path, "access: private");
   }

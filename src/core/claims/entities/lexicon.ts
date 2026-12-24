@@ -37,7 +37,7 @@ import { statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { EXCLUDED_DIRS, listVaultPages, parseFrontmatter } from "../../vault.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../../brain/paths.ts";
 import { stampKey } from "../../fs/index.ts";
 import {
@@ -47,7 +47,8 @@ import {
   type DerivedArtifact,
 } from "../../brain/derived-artifact.ts";
 import type { EntityLexiconHandle } from "./canonical.ts";
-import { laneEntryClockMs, lanePagesInStore, readLaneText } from "../../store/lane-pages.ts";
+import { laneEntryClockMs, lanePagesInStore } from "../../store/lane-entry-store.ts";
+import { readLaneText } from "../../store/lane-pages.ts";
 import { withPrivateShown } from "../../store/caller-reach.ts";
 import { isoSecondAt } from "../../paths/index.ts";
 

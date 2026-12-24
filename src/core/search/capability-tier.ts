@@ -31,7 +31,7 @@
  * Every operator-facing sentence resolves a REGISTERED code through
  * `core/brain/diagnostics.ts` (the v1.40.0 advisory rail). A STATIC
  * import of that registry from `core/search/` closes a module cycle -
- * `brain/next-step.ts` -> `brain/diagnostics.ts` -> `brain/doctor.ts` ->
+ * `answers/next-step.ts` -> `brain/diagnostics.ts` -> `brain/doctor.ts` ->
  * `brain/doctor/entity-checks.ts` -> `brain/entities/semantic-dedup.ts`
  * -> `search/embeddings/configured-provider.ts` -> `search/index.ts` ->
  * back into this layer - which the import-cycle ratchet fails, and
@@ -174,6 +174,6 @@ export function isBlockedCapability(
  * invented sentence - would put it back while reading as success.
  */
 export async function semanticCapabilityLabel(code: string): Promise<string> {
-  const { requireNextStep } = await import("../brain/next-step.ts");
+  const { requireNextStep } = await import("../answers/next-step.ts");
   return requireNextStep(code).issueClass;
 }

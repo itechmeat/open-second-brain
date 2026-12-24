@@ -16,7 +16,7 @@ import {
 } from "../../../../src/core/sources/ingest/extract-source.ts";
 import { LINEAR_CEILING_MS } from "../../../helpers/linear-time.ts";
 import { SOURCE_HASH_MAX_BYTES } from "../../../../src/core/sources/intake/source-trust.ts";
-import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST } from "../../../../src/core/text/index.ts";
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 

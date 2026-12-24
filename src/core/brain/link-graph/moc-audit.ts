@@ -29,8 +29,9 @@ import { requirePolicyOperations } from "../../paths/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { matchFrontmatterBlock } from "../../vault.ts";
 import { buildBacklinkIndex } from "./backlinks.ts";
-import { ownerScopeView } from "../owner-scope-view.ts";
-import { brainDirs, vaultRelative } from "../paths.ts";
+import { ownerScopeView } from "../../sources/owner-scope-view.ts";
+import { brainDirs } from "../paths.ts";
+import { vaultRelative } from "../../path-safety.ts";
 import type { PolicyHandle } from "../policy/index.ts";
 import {
   normaliseWikilinkTarget,

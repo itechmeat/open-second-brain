@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/dream/queue/constants.ts";
 import { foldDreamWork } from "../../../src/core/dream/queue/fold.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { TOPIC_CREATE_KIND } from "../../../src/core/topics/constants.ts";

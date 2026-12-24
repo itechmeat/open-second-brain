@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { DigestJson } from "../../../src/core/delivery/digest.ts";
+import type { DigestJson } from "../../../src/core/delivery/digest-types.ts";
 import { renderDigest } from "../../helpers/topic-review.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";

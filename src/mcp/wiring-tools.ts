@@ -51,7 +51,7 @@ import { defaultRegistry } from "../core/install/registry.ts";
 // The canonical adapter set registers itself into `defaultRegistry` at
 // module-load time through this barrel, exactly as the CLI verb does.
 import "../core/install/adapters/all.ts";
-import type { VerifyResult } from "../core/install/types.ts";
+import type { VerifyResult } from "../core/install/index.ts";
 import { dispatchByView } from "./brain/shared.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";

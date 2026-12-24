@@ -25,14 +25,14 @@ import { join } from "node:path";
 import lockfile from "proper-lockfile";
 
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 import { queryDecisionChangeHistory } from "../../../../src/core/commitments/decisions/receipts.ts";
 import {
   listDecisions,
   recordDecision,
   showDecision,
 } from "../../../../src/core/commitments/decisions/record.ts";
-import { slugify } from "../../../../src/core/vault.ts";
+import { slugify } from "../../../../src/core/text/index.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { BRAIN_DECISIONS_REL } from "../../../../src/core/brain/path-constants.ts";
 import { decisionsDir } from "../../../../src/core/brain/paths.ts";

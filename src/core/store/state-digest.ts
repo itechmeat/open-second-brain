@@ -42,28 +42,23 @@ import {
   SETTING_UNSET_KIND,
   STATE_DIGEST_KIND,
   type StateDigestFold,
-  type StorePartition,
-  type StoreStream,
 } from "./constants.ts";
-import { compareRecords, type StoreRecord } from "./envelope.ts";
+import type { StorePartition, StoreStream } from "../store-engine/index.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { foldPinned, pinnedFingerprint } from "./fold-pinned.ts";
 import { foldPreferences, preferencesFingerprint } from "./fold-preferences.ts";
 import { foldSettings, settingsFingerprint } from "./fold-settings.ts";
 import { parseHlc } from "../store-engine/index.ts";
-import {
-  replacedShards,
-  scanShard,
-  shardScanGap,
-  type Compaction,
-  type ShardScan,
-} from "./reader.ts";
+import { replacedShards, scanShard, shardScanGap } from "./reader.ts";
+import type { Compaction, ShardScan } from "../store-engine/index.ts";
 import { SEEN_SHARD_MISSING_REASON, trackSeenShards } from "./seen-shards.ts";
 import { listShards } from "./shard-list.ts";
 import type { StoreHandle } from "./store-handle.ts";
 import { streamRefs, type CutEntry } from "./digest-streams.ts";
 
 export { streamRefs, type CutEntry } from "./digest-streams.ts";
-import { partitionDir, stateDirsOf, type StateDirs, type StreamRef } from "./store-paths.ts";
+import { partitionDir, type StreamRef } from "../store-engine/index.ts";
+import { stateDirsOf, type StateDirs } from "./store-paths.ts";
 
 /** The stream digests are published in, and which every cut leaves out. */
 export const DIGEST_STREAM: StoreStream = "digests";

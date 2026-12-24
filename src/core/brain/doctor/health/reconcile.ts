@@ -11,7 +11,7 @@
  * and the corpus; this module never touches the filesystem.
  */
 
-import type { BrainSignalSign } from "../../types.ts";
+import type { BrainSignalSign } from "../../../paths/index.ts";
 import type { PreferenceForContradiction } from "../../notes/index.ts";
 import { detectContradictions, type ContradictionFinding } from "./contradiction.ts";
 import {

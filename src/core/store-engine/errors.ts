@@ -5,12 +5,8 @@
  * constructor, with the same name, discriminants and message.
  */
 
-import {
-  STORE_FORMAT_VERSION,
-  STORE_IDENTITY_FILE,
-  STORE_LINE_CAP_BYTES,
-  type StorePartition,
-} from "../store/constants.ts";
+import { STORE_FORMAT_VERSION, STORE_IDENTITY_FILE, STORE_LINE_CAP_BYTES } from "./layout.ts";
+import type { StorePartition } from "./layout.ts";
 import { relocationUnavailableReason, type RelocationRefused } from "./relocation.ts";
 import { VAULT_STORE_LINK_REMEDY, VAULT_STORE_LINK_WHY } from "./safe-fs.ts";
 

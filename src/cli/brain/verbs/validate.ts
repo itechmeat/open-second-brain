@@ -34,12 +34,9 @@
 
 import type { PageLintReport, UpkeepPageLintGroup } from "../../../core/upkeep/index.ts";
 import { READ_ALL_REFS } from "../../../core/brain/near-duplicate.ts";
-import {
-  VaultDirtyError,
-  listDirtyMarkdownPaths,
-  vaultRelativeOrNull,
-} from "../../../core/brain/vault-dirty.ts";
-import { brainVerbContext, ok, okJson, parse, usageError, pageLintOperations } from "../helpers.ts";
+import { VaultDirtyError, listDirtyMarkdownPaths, vaultRelativeOrNull } from "../../vault-dirty.ts";
+import { brainVerbContext, parse, usageError, pageLintOperations } from "../helpers.ts";
+import { ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain validate --paths <path> [--paths <path>...] [--strict] [--vault <path>] [--json]\n" +

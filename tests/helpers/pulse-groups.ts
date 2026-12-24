@@ -125,6 +125,7 @@ export const PULSE_GROUP_MEMBERS: Readonly<
 /** The types the door forwards, by the file that declares each. */
 export const PULSE_DOOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./ask-verdict.ts": ["AskVerdictFn"],
+  "./change-context.ts": ["ChangeRefusal", "PulseChangeInput"],
   "./dispatcher-host.ts": ["PulseDispatcherHost"],
   "./fold.ts": ["FoldedItem", "PulseFold"],
   "./handler.ts": [
@@ -138,15 +139,20 @@ export const PULSE_DOOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> =
   "./host-facts.ts": ["PulseCommandSettings", "PulseHostFacts", "PulsePlaceHost"],
   "./i18n.ts": ["PulseStrings"],
   "./model-operations.ts": ["PulseModelOperations"],
-  "./outcomes.ts": ["ChangeRefusal", "PulseChangeInput"],
-  "./outdated-marks.ts": ["OutdatedCountOptions", "OutdatedServerCount"],
+  "./outdated-marks.ts": ["OutdatedCountOptions"],
   "./project-names.ts": ["PulseNameWrite"],
   "./project-order.ts": ["PulseOrderContext"],
   "./quote-operations.ts": ["PulseQuoteOperations"],
   "./read.ts": ["CompactItem", "FullItem"],
   "./settings-operations.ts": ["PulseSettingsOperations"],
   "./snapshot.ts": ["RefreshResult"],
-  "./types.ts": ["PulseSnapshot", "SnapshotGroup", "SnapshotItem", "SnapshotSession"],
+  "./types.ts": [
+    "OutdatedServerCount",
+    "PulseSnapshot",
+    "SnapshotGroup",
+    "SnapshotItem",
+    "SnapshotSession",
+  ],
   "./view-operations.ts": [
     "BoardPageStep",
     "BoardPageStepLoader",

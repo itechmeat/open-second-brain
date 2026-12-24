@@ -16,7 +16,8 @@ import { DREAM_GROUPS } from "./view-ports.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 
 export const { DreamPreviewReadableError, shouldGateRetireFromConfirmed } = real;
-export type { DreamOptions, DreamRunSummary, DreamWarning } from "../../src/core/dream/dream.ts";
+export type { DreamOptions, DreamRunSummary } from "../../src/core/dream/dream.ts";
+export type { DreamWarning } from "../../src/core/brain/types.ts";
 
 /** The options of a test's pass: a config path stands for this machine under that config. */
 export type TestDreamOptions = Partial<DreamOptions> & { readonly configPath?: string };

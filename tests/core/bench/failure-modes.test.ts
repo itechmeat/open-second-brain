@@ -34,8 +34,8 @@ import type { BenchFixture } from "../../../src/core/search/bench/types.ts";
 import {
   decideRecallInject,
   RECALL_INJECT_CONFIDENCE_FLOOR,
-  type RecallResultSet,
 } from "../../../src/core/delivery/recall-inject.ts";
+import type { RecallResultSet } from "../../../src/core/search/index.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";

@@ -42,7 +42,7 @@ import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { appendClaimEvent, readClaimEvents } from "../../../../src/core/claims/truth/store.ts";
 import { computeTruthStateWithConflicts } from "../../../../src/core/claims/truth/conflicts.ts";
 import { readDecisionChangeReceipts } from "../../../../src/core/commitments/decisions/receipts.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";

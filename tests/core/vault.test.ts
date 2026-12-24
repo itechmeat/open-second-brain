@@ -22,19 +22,18 @@ import {
   extractWikilinks,
   formatFrontmatter,
   listVaultPages,
-  matchFrontmatterBlock,
   parseFrontmatter,
   parseFrontmatterText,
   parseFrontmatterTextWithNotices,
   parseFrontmatterWithNotices,
-  slugify,
-  titleSlug,
   writeFrontmatter,
   writeFrontmatterAtomic,
 } from "../../src/core/vault.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { isRemotelyReadable } from "../../src/core/graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../../src/core/graph/privacy-markers.ts";
+import { matchFrontmatterBlock } from "../../src/core/paths/index.ts";
+import { slugify, titleSlug } from "../../src/core/text/index.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { isRemotelyReadable } from "../../src/core/paths/index.ts";
+import { remoteDenyVisibilityTokens } from "../../src/core/paths/index.ts";
 import { classifyRetrievalTrust } from "../../src/core/rules/trust/retrieval-gate.ts";
 import {
   capitalised,

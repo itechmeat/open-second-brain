@@ -13,7 +13,7 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
 import { cmdBrainForesight } from "../../../src/cli/brain/verbs/foresight.ts";
-import { writeExactState } from "../../../src/core/brain/exact-state.ts";
+import { writeExactState } from "../../../src/core/commitments/exact-state.ts";
 import { exactStatePath } from "../../../src/core/brain/paths.ts";
 import {
   closeThesis,
@@ -24,7 +24,7 @@ import {
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { openNotes } from "../../../src/core/brain/notes/index.ts";
 import { openPortability } from "../../../src/core/brain/portability/index.ts";
-import { writeProfileDoc } from "../../../src/core/brain/profile-doc.ts";
+import { writeProfileDoc } from "../../../src/core/brain/temporal/profile-doc.ts";
 import {
   discardOpenDecision,
   openDecision,
@@ -44,7 +44,7 @@ import {
 } from "../../../src/core/commitments/triggers/store.ts";
 import { defaultConfigPath, resolveAgentName } from "../../../src/core/config.ts";
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { openRules } from "../../../src/core/rules/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";

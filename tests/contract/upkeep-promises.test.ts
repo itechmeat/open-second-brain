@@ -21,7 +21,7 @@ import {
 import { join } from "node:path";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
-import { resetFreezeMarkerCache, VaultFrozenError } from "../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache, VaultFrozenError } from "../../src/core/store/freeze-gate.ts";
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../src/core/brain/payload-registry.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
@@ -42,6 +42,7 @@ import { buildLaneTasks } from "../helpers/dream-assembly.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import {
   hygieneGate,
+  recompileOperations,
   hygieneScanPort,
   laneRunPlaces,
   laneTaskPorts,
@@ -133,6 +134,7 @@ const apply = (
 ) =>
   upkeep.applyHygienePlan(env.vault, plan, {
     snapshotGate: hygieneGate(env.configPath),
+    ...recompileOperations,
     policy: testRulePolicy,
     platformDirsEnv,
     resolveDeviceId,

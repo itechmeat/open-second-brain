@@ -41,9 +41,11 @@ import { migrationGateRefuses } from "../migration-gate.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import type { DetachedCommandLauncher } from "../store-migration/index.ts";
 import { requireDetachedLauncher } from "../store-migration/detached-launcher.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { acquireProcessLock, processLockHeld } from "../store/process-lock.ts";
-import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
+import { inspectStore } from "../store/store-inspect.ts";
+import { openStore } from "../store/store-open.ts";
+import type { StoreHandle } from "../store/store-handle.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { storeWrite } from "../store/store-write.ts";
 import {
@@ -54,7 +56,8 @@ import {
   writeFingerprint,
 } from "./fingerprint.ts";
 import { envRepairsOff, repairsOff, ruleOff, type RepairsOff } from "./kill-switch.ts";
-import { repairsDir, repairsPath, WORKER_LOCK, WORKER_LOG } from "./local-state.ts";
+import { repairsDir, repairsPath } from "../store/device-state-files.ts";
+import { WORKER_LOCK, WORKER_LOG } from "./local-state.ts";
 import { DEVICE_RELEASE_KIND, REPAIR_AGENT, STORE_REQUIREMENT_KIND } from "./records.ts";
 import { REPAIR_RULES } from "./registry.ts";
 import {

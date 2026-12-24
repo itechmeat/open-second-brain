@@ -37,7 +37,7 @@ import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { dedupeIdentical, fnv1aHex } from "./feedback.ts";
-import type { BrainSearchResult } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
 
 /** Maximum additive boost a fully-reinforced path receives. */
 export const REINFORCE_BOOST_CAP = 0.05;

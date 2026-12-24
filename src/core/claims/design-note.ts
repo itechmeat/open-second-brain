@@ -44,21 +44,22 @@ import { join, posix } from "node:path";
 import { ensureInsideVault } from "../path-safety.ts";
 
 import { titleIdentity, titleKeySlug } from "../vault.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
-import { BRAIN_TENSIONS_REL, decisionsDir } from "../brain/paths.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
+import { BRAIN_TENSIONS_REL } from "../brain/path-constants.ts";
+import { decisionsDir } from "../brain/paths.ts";
 import {
   assertResponseCheck,
   registerResponseCheck,
   SEMANTIC_VIOLATION_CODES,
   semanticViolation,
   type SemanticViolation,
-} from "../brain/response-checks.ts";
+} from "../answers/response-checks.ts";
 import {
   assertResponseShape,
   DESIGN_NOTE_SHAPE,
   DESIGN_NOTE_SURFACE,
   SHAPE_ROOT_PATH,
-} from "../brain/response-shape.ts";
+} from "../answers/response-shape.ts";
 import { DECISION_SIMILARITY_THRESHOLD, jaccard, tokenise } from "../text/index.ts";
 import { listTensions, TENSION_UNRESOLVED_STATUSES, type TensionRecord } from "./tensions.ts";
 import { computeTruthState } from "./truth/fold.ts";

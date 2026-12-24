@@ -5,7 +5,8 @@
  * each surfaced result. Parsing lives in `structured-query.ts`.
  */
 
-import type { BrainSearchResult, StructuredRecallQueryDocument } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
+import type { StructuredRecallQueryDocument } from "./types.ts";
 
 export function structuredKeywordQuery(
   query: string,

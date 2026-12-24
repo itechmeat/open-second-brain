@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { checkPageFreshness } from "../../../src/core/brain/freshness.ts";
+import { checkPageFreshness } from "../../../src/core/sources/freshness.ts";
 import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { executeRecompile, planRecompile } from "../../../src/core/brain/recompile.ts";
@@ -92,7 +92,7 @@ describe("planRecompile", () => {
     writeFileSync(source, "v1", "utf8");
     const page = join(vault, "Brain", "derived.md");
     const { computeSourceStamp, formatSourceStampFrontmatter } =
-      require("../../../src/core/brain/freshness.ts") as typeof import("../../../src/core/brain/freshness.ts");
+      require("../../../src/core/sources/freshness.ts") as typeof import("../../../src/core/sources/freshness.ts");
     writeFileSync(
       page,
       `---\n${formatSourceStampFrontmatter(computeSourceStamp(vault, ["data.txt"]))}\n---\nbody`,
