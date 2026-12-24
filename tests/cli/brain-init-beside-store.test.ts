@@ -9,7 +9,7 @@
  * sync would carry to the next.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openInstall } from "../../src/core/install/index.ts";
@@ -65,9 +65,9 @@ const findsRule = async (topic: string) =>
   (await o2b("brain", "query", "--topic", topic)).stdout.includes(`pref-${topic}`);
 
 /** The answer of one MCP tool of this machine, as text. */
-async function askTool(name: string): Promise<string> {
+async function askTool(name: string, reach: "local" | "remote" = "local"): Promise<string> {
   const machine = { vault: env.vault, configPath: env.configPath };
-  const server = new MCPServer(machine, { reach: "local" });
+  const server = new MCPServer(machine, { reach });
   const request = { jsonrpc: "2.0", id: 1, method: "tools/call" } as const;
   return JSON.stringify(
     await server.handleRequest({ ...request, params: { name, arguments: {} } }),
@@ -161,6 +161,28 @@ describe("o2b brain init on a vault without Brain/ whose store holds records", (
     expect(doctor).toContain("store-unreadable");
     expect(doctor).toContain("holds records and no store.json yet; let sync finish");
     expect(doctor).not.toContain("o2b brain init");
+    // Below local reach the cause, which names a folder of this machine, stays here.
+    const remote = await askTool("brain_doctor", "remote");
+    expect(remote).toContain("store-unreadable");
+    expect(remote).toContain("on this machine for the cause and the remedy");
+    expect(remote).not.toContain("holds records and no store.json yet");
+  });
+
+  test.each([
+    ["the store's identity file", false],
+    ["the identity file of their partition", true],
+  ])("settings that arrived before %s may be another device's switch", (_label, otherIsHere) => {
+    const inVault = join(env.vault, ".open-second-brain-store");
+    delete process.env[STORE_ROOT_ENV];
+    if (otherIsHere) {
+      cpSync(join(env.storeRoot, "private"), join(inVault, "private"), { recursive: true });
+    }
+    const settings = join(inVault, "shared", "settings", "dev-z");
+    mkdirSync(settings, { recursive: true });
+    writeFileSync(join(settings, "2026-12.jsonl"), "");
+
+    expect(() => init(env.vault)).toThrow("holds records and no store.json yet");
+    expect(hasTree()).toBe(false);
   });
 });
 

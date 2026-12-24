@@ -49,7 +49,7 @@ import {
   readMigrationGateState,
   recordMigrationGateProgress,
 } from "../migration-gate.ts";
-import { BRAIN_ROOT_REL, isPathInsideResolved, lookAtDirectory } from "../fs/index.ts";
+import { BRAIN_ROOT_REL, lookAtDirectory } from "../fs/index.ts";
 import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
@@ -490,6 +490,19 @@ function finishSwitch(
   return claim.claimed ? store.device : claim.writer;
 }
 
+/**
+ * Refuse a vault whose folder is not there. It may be on a disk that is not
+ * mounted, with memory this machine has not migrated, and a store that lies
+ * in it is gone with it.
+ */
+export function refuseMissingVault(vault: string): void {
+  if (lookAtDirectory(vault) !== "absent") return;
+  throw new MigrationRefusedError(
+    `the vault folder ${vault} is not there, so it cannot be told what it holds; nothing was ` +
+      "changed. Mount or restore it, or point the machine config at the vault, then try again",
+  );
+}
+
 /** Whether `Brain/` holds no file, or only pages the release generates again. */
 function holdsNothingToMigrate(vault: string, host: StoreMigrationHost): boolean {
   // Its settings are to be migrated, and no brain is read twice to say so.
@@ -532,10 +545,11 @@ export function switchWithoutRun(
   } catch (error) {
     throw new MigrationRefusedError((error as Error).message);
   }
-  const absent = lookAtDirectory(tree) === "absent";
+  const holdsSomething = (): boolean =>
+    lookAtDirectory(tree) !== "absent" && !holdsNothingToMigrate(vault, host);
   if (readMigrationGateState(options.at.dirs).kind !== "none") return false;
   if (preflight(store, options)?.phase === "in-progress") return false;
-  if (!absent && !holdsNothingToMigrate(vault, host)) return false;
+  if (holdsSomething()) return false;
   if (mustWait(firstMachine(vault, store, options))) return false;
   const later = standingDoneRecords(store).length > 0;
   const marker = markerWait(vault, store);
@@ -548,6 +562,8 @@ export function switchWithoutRun(
   const release = acquireTransitionImportLock(migrationDir(store), options.at);
   try {
     if (deviceSwitchedHere(store, store.device)) return true;
+    // Sync may have brought files meanwhile, whose settings only the run imports.
+    if (holdsSomething()) return false;
     settingsRecord(
       store,
       agent,

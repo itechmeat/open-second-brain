@@ -36,6 +36,7 @@ import { convertPass, dualWritePool, type ConvertHooks } from "./convert.ts";
 import { closeRunRecords, loadJournalAndUnmarked, migrationDir } from "./journal.ts";
 import { MigrationScratch, SCRATCH_DIR, sweepDeadScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
+import { otherDeviceMigrationMarks } from "./auto-probe.ts";
 import { journalScopeFor, knownVaultId, markerWait, readMigrationBackup } from "./backup.ts";
 import {
   firstMachineWait,
@@ -123,7 +124,8 @@ export function lateImportWait(vault: string, store: StoreHandle): CutWait | nul
   if (own !== null && (sameVaultPath(own.path, vault) || (id !== null && own.vault_id === id))) {
     return null;
   }
-  const wait = firstMachineWait(store);
+  // The log of the tree tells of a migration whose records are still on their way.
+  const wait = firstMachineWait(store, otherDeviceMigrationMarks(vault, store.device).marks);
   return mustWait(wait) ? wait : null;
 }
 

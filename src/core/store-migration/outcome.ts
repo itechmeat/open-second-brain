@@ -37,6 +37,7 @@ import {
 import {
   finishInterruptedSwitch,
   MigrationSwitchedError,
+  refuseMissingVault,
   runMigration,
   switchWithoutRun,
   type MigrationOptions,
@@ -129,6 +130,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
   // Refused before the store is opened: opening it may already write.
   const host = requireMigrationHost(options.host);
   requireMigrationSite(options.at, "the store migration");
+  if (options.automatic !== true) refuseMissingVault(vault);
   const store = openMigrationStore(vault, options.at);
   const agent = options.agent ?? options.at.agent();
   // With nothing to migrate this machine is only connected to the store, and

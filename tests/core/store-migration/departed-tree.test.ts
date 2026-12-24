@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -34,6 +35,7 @@ import { runCli } from "../../helpers/run-cli.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 
@@ -222,7 +224,71 @@ describe("a later machine after the tree left the vault", () => {
   });
 });
 
+describe("files that sync brings while a machine is being connected", () => {
+  test("a tree that comes after the first look is migrated, not passed over", () => {
+    treeLeaves();
+    fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel.startsWith("Brain/") });
+    b.use();
+    let delivered = false;
+    const host = {
+      ...MIGRATION_HOST,
+      // Asked right before the switch is recorded.
+      claimDreamOwner: (...args: Parameters<typeof MIGRATION_HOST.claimDreamOwner>) => {
+        if (!delivered) {
+          delivered = true;
+          cpSync(oldTree, join(b.vault, "Brain"), { recursive: true });
+        }
+        return MIGRATION_HOST.claimDreamOwner(...args);
+      },
+    };
+
+    const outcome = migrateStore(b.vault, { ...FAST, host, agent: "tester" });
+
+    expect(delivered).toBe(true);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.mode).toBe("migration");
+  });
+
+  test("a connected machine waits for the records of a migration the log of a tree names", () => {
+    // Of the store only its identity is here, of the vault nothing.
+    fleet.syncVault("dev-a", "dev-b", {
+      skip: (rel) => rel.startsWith("Brain/") || rel.endsWith(".jsonl"),
+    });
+    b.use();
+    expect(recordFreshInstallSwitch({ vault: b.vault, configPath: defaultConfigPath() })).toBe(
+      "recorded",
+    );
+    cpSync(oldTree, join(b.vault, "Brain"), { recursive: true });
+
+    const waiting = migrateStore(b.vault, FAST);
+    if (waiting.mode !== "waiting") throw new Error(`unexpected ${waiting.mode}`);
+    expect(waiting.reason).toContain("waiting for the records of dev-a");
+    expect(importedItems(b)).toEqual([]);
+
+    a.use();
+    const items = importedItems(a);
+    fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel.startsWith("Brain/") });
+    b.use();
+    expect(migrateStore(b.vault, FAST).ok).toBe(true);
+    expect(importedItems(b)).toEqual(items);
+  });
+});
+
 describe("a vault whose marker is gone, and the commands that name the way", () => {
+  test("brain init of a vault that is not the configured one asks the store of that vault", async () => {
+    const other = join(fleet.parent, "other-vault");
+    cpSync(a.vault, other, { recursive: true });
+    rmSync(join(other, "Brain", "vault-id.json"));
+    b.use();
+
+    const init = await runCli(["brain", "init", "--vault", other], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: defaultConfigPath() },
+    });
+
+    expect(init.returncode).toBe(0);
+    expect(readVaultIdentity(other)!.vault_id).toBe(vaultId);
+  });
+
   /** dev-b with the whole vault but the marker: its `Brain/` was deleted by hand and made again. */
   const withoutMarker = (): void => {
     fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel === "Brain/vault-id.json" });
@@ -402,6 +468,40 @@ test("two runs that connect the machine at once leave one switch record", async 
 
   expect(switches()).toHaveLength(1);
 });
+
+test.each(["in the vault", "outside the vault"])(
+  "a vault folder that is not there is refused, and its memory is migrated once it is back (store %s)",
+  async (place) => {
+    // Memory in files that this machine never migrated, on a disk that is not mounted.
+    treeLeaves();
+    arrive((brain) => {
+      mkdirSync(join(brain, "log"));
+      writeFileSync(join(b.vault, ...OWN_LOG.split("/")), `${OWN_ROW}\n`);
+    });
+    const outside = join(fleet.parent, "own-store");
+    if (place === "outside the vault") {
+      cpSync(b.vaultStore, outside, { recursive: true });
+      process.env[STORE_ROOT_ENV] = outside;
+    }
+    const away = join(fleet.parent, "unmounted");
+    renameSync(b.vault, away);
+
+    const refused = await o2b("brain", "migrate-store");
+
+    expect(refused.returncode).toBe(1);
+    expect(refused.stderr).toContain(`the vault folder ${b.vault} is not there`);
+    expect(refused.stderr).not.toContain("o2b store init");
+    expect(existsSync(b.vault)).toBe(false);
+
+    renameSync(away, b.vault);
+    for (const root of [b.vaultStore, ...(existsSync(outside) ? [outside] : [])]) {
+      expect(recordsAt(root).filter((r) => r.device === "dev-b")).toEqual([]);
+    }
+    delete process.env[STORE_ROOT_ENV];
+    expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
+    expect(JSON.stringify(b.records())).toContain("written on dev-b");
+  },
+);
 
 test.skipIf(process.platform === "win32")(
   "a Brain link whose target is not there is refused, and nothing is switched",

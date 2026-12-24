@@ -2761,15 +2761,24 @@ async function freeParkedName(
       : null;
   }
   try {
+    // The damaged index goes first and the marker names the one to come back:
+    // a stop between two moves then leaves no journal beside a main file it
+    // does not belong to, and the next command that writes finishes the move.
+    writeParkMarker(dbPath, path);
+    discardSqliteFileSet(dbPath, undefined, () => lease.assertHeld());
     unparkSqliteFileSet(path, dbPath, undefined, () => lease.assertHeld());
     return null;
   } catch (e) {
-    return (
+    const failed =
       `the live index fails its check (${plan.fault}) and ${path} could not be put ` +
       `back over it (${e instanceof Error ? e.message : String(e)}); stop everything that uses ` +
-      `the index, move ${dbPath} together with its -wal, -shm and -journal files out of the ` +
-      "folder, and the next open of the index restores the parked one"
-    );
+      "the index";
+    // Once the damaged file is gone, a journal at its name is the parked index's own.
+    return existsSync(dbPath)
+      ? `${failed}, move ${dbPath} together with its -wal, -shm and -journal files out of the ` +
+          "folder, and the next open of the index restores the parked one"
+      : `${failed} and run the rebuild again, which restores the parked one; leave every file ` +
+          `beside ${dbPath} where it is`;
   }
 }
 

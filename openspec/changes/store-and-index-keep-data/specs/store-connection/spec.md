@@ -26,6 +26,11 @@ On a machine that has not recorded that it uses the brain store, a command SHALL
 - **WHEN** `o2b brain migrate-store` runs on a vault whose files have already left it for the store
 - **THEN** the machine uses the store, and no `Brain/` folder is made
 
+#### Scenario: A vault folder that is not there
+
+- **WHEN** `o2b brain migrate-store` runs on a machine that has not recorded its store, and the vault folder is missing, for example on a disk that is not mounted
+- **THEN** it changes nothing, says that the folder is not there and exits 1
+
 ### Requirement: A machine that left its store is told the way back
 
 The doctor SHALL name a machine whose vault has a store with records it does not read, and the command it names SHALL bring the machine back to them. No file of the user SHALL be deleted on the way.

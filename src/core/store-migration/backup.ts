@@ -52,10 +52,11 @@ import { legacyLogSeed } from "../brain/log-jsonl.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
 import { journalScope, sameVault, type JournalScope } from "./journal-scope.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
-import { MIGRATION_SYNC_COPIES_DIR, MIGRATION_SYNC_COPIES_LIST } from "./device-state-layout.ts";
 import {
   MIGRATION_BACKUP_DIR as BACKUP_DIR,
   MIGRATION_BACKUP_FILES_DIR as FILES_DIR,
+  MIGRATION_SYNC_COPIES_DIR,
+  MIGRATION_SYNC_COPIES_LIST,
 } from "../state/layout.ts";
 import { migrationDir, rawLines, RUN_RECORD_MODE, UNPARSEABLE_FILE } from "./journal.ts";
 import { legacyTreeRemovedRecords, type CutWait } from "./migration-records.ts";

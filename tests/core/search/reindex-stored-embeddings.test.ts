@@ -376,6 +376,67 @@ function parkWithLog(): void {
   }
 }
 
+/** Kill a rebuild before this step of its swap, and run the next one; the step's name. */
+async function putBackKilledAt(step: number): Promise<string> {
+  place("c0", "-", "c4");
+  parkWithLog();
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      join(import.meta.dir, "fixtures", "killed-rebuild.ts"),
+      cfg.vault!,
+      dbPath,
+      String(step),
+    ],
+    { env: { ...process.env }, stdin: "ignore", stdout: "pipe", stderr: "inherit" },
+  );
+  const at = (await new Response(child.stdout).text()).trim();
+  await child.exited;
+  // The dead process holds no lock any more.
+  rmSync(`${dbPath}.lock`, { recursive: true, force: true });
+  await rebuild();
+  expect([step, at, holdings().sound >= 2]).toEqual([step, at, true]);
+  return at;
+}
+
+test("a rebuild killed while it puts a previous index back over a damaged one costs no embeddings", async () => {
+  const steps: string[] = [];
+  while (steps.at(-1) !== "finished") {
+    // eslint-disable-next-line no-await-in-loop -- one index, one kill at a time
+    const at = await putBackKilledAt(steps.length);
+    // A child that names no step failed by itself.
+    expect(at).not.toBe("");
+    steps.push(at);
+  }
+  // Not vacuous: one kill came between the log and the main file of the previous index.
+  expect(steps.indexOf("rename .bak-wal")).toBeGreaterThan(-1);
+  expect(steps.indexOf("rename .bak-wal")).toBeLessThan(steps.indexOf("rename .bak"));
+}, 60_000);
+
+test("a previous index that cannot be put back is safe, and the next rebuild uses it", async () => {
+  place("c0", "-", "c4");
+  parkWithLog();
+  const realRename = fs.renameSync;
+  const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+    if (String(from) === `${dbPath}.bak`) {
+      throw Object.assign(new Error("simulated EIO"), { code: "EIO" });
+    }
+    realRename(from, to);
+  });
+  let refusal: string | null;
+  try {
+    ({ refusal } = await rebuild());
+  } finally {
+    spy.mockRestore();
+  }
+
+  expect(refusal).toContain("simulated EIO");
+  expect(refusal).toContain("run the rebuild again, which restores the parked one");
+  expect(refusal).not.toContain("out of the folder");
+  expect(await rebuild()).toEqual({ refusal: null, built: true });
+  expect(holdings().sound).toBe(2);
+});
+
 // Windows does not rename an index that a search has open.
 for (const journals of ["with its journals", "without its journals"] as const) {
   test.skipIf(process.platform === "win32")(
