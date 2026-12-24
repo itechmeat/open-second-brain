@@ -41,6 +41,7 @@ import type { RegenerateActiveResult } from "../../core/rules/index.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
+import { withoutPrivateParts } from "../../core/redactor.ts";
 import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/fs/index.ts";
@@ -55,9 +56,10 @@ import {
   type VaultUnreachable,
   openRulePolicy,
 } from "../tool-contract.ts";
+import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { deliveryView } from "./reach-events.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import {
   appendPinnedToContextContent,
@@ -322,13 +324,23 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // a vault that simply has no instruction file: the field vanished and
   // nothing said why. The reason now rides its own key, so the
   // enrichment stays best-effort without being silent.
+  //
+  // Below local reach the file answers as any page does: a private one is
+  // not there, and a private region gives way to its placeholder.
   let vaultInstruction: ReturnType<typeof readVaultInstructionFile> = null;
   let vaultInstructionError: string | undefined;
   try {
     vaultInstruction =
       vault === null
         ? null
-        : readVaultInstructionFile(vault, ctx.configPath ?? defaultConfigPath());
+        : readVaultInstructionFile(
+            vault,
+            ctx.configPath ?? defaultConfigPath(),
+            undefined,
+            contextReach(ctx) === TRANSPORT_REACH.local
+              ? undefined
+              : { readable: textReadableFor(ctx, vault), shown: withoutPrivateParts },
+          );
   } catch (err) {
     vaultInstructionError = (err as Error)?.message ?? String(err);
   }
@@ -362,6 +374,12 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       ? { vault_instruction_error: vaultInstructionError }
       : {}),
   };
+}
+
+/** Whether the caller may read a page whose text can be read: a mark in any other file would be missed. */
+function textReadableFor(ctx: ServerContext, vault: string): (rel: string) => boolean {
+  const readable = readableAtContextReach(ctx);
+  return (rel) => readable(rel) && pageTextAt(vault, rel, new Map()) !== null;
 }
 
 /**

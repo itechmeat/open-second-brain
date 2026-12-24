@@ -44,3 +44,4 @@
 - [x] 42. A region inside a region, an open line that a region repeats, a page of many regions measured by the lines looked at, a source named by a note's name or by an alias with a colon.
 - [x] 43. The refusal with its code from the tools that make a page from a source; the outcome and the rationale of a decision, the title, description and goal of a topic; pinned text changed around a private part on this machine.
 - [x] 44. A private part inside or beside a login cookie or another secret, taken out in either order; a line cut from a page after its secrets were hidden; a field without white space.
+- [x] 45. The file that says what the vault is for, private as a whole and with a private part, in `brain_context` and in the test over all tools, resources and the answer to a new connection.

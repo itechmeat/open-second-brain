@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 
@@ -110,5 +111,47 @@ describe("brain_context envelope vault_instruction extension (v0.10.17)", () => 
     const out = await callContext(server);
     const vi = out["vault_instruction"] as { path: string };
     expect(vi.path).toBe("GUIDE.md");
+  });
+
+  describe("asked from another machine", () => {
+    const ask = async (reach: TransportReach): Promise<Record<string, unknown>> => {
+      const server = new MCPServer({ vault, configPath }, { reach });
+      await initialize(server);
+      return callContext(server);
+    };
+    const WORDS = "zzpurposezz";
+
+    test.each([
+      ["marked private", `---\nvisibility: private\n---\n\n${WORDS}\n`],
+      ["with a mark that cannot be read", `---\n"visibility": private\n---\n\n${WORDS}\n`],
+      ["with an informal mark", `---\naccess: private\n---\n\n${WORDS}\n`],
+      ["that is no text", new Uint8Array([0xff, 0xfe, 0x00])],
+    ])("a file %s is not there", async (_, text) => {
+      const without = await ask(TRANSPORT_REACH.remote);
+      writeFileSync(join(vault, "VAULT.md"), text);
+      const out = await ask(TRANSPORT_REACH.remote);
+      expect(Object.keys(out)).toEqual(Object.keys(without));
+      expect(JSON.stringify(out)).not.toContain(WORDS);
+      expect(await ask(TRANSPORT_REACH.local)).toHaveProperty("vault_instruction");
+    });
+
+    test("a private region gives way to its placeholder and is not counted", async () => {
+      const text = `# Purpose\n\n<private>\n${WORDS}\nmore\n</private>\n\nTrips.\n`;
+      writeFileSync(join(vault, "VAULT.md"), text);
+      const out = await ask(TRANSPORT_REACH.remote);
+      expect(out["vault_instruction"]).toEqual({
+        path: "VAULT.md",
+        content: "# Purpose\n\n***PRIVATE***\n\nTrips.\n",
+        lines: 5,
+      });
+      const whole = await ask(TRANSPORT_REACH.local);
+      expect(whole["vault_instruction"]).toEqual({ path: "VAULT.md", content: text, lines: 8 });
+    });
+
+    test("an open file arrives as it is", async () => {
+      writeFileSync(join(vault, "VAULT.md"), "# Purpose\n");
+      const entry = { path: "VAULT.md", content: "# Purpose\n", lines: 1 };
+      expect((await ask(TRANSPORT_REACH.remote))["vault_instruction"]).toEqual(entry);
+    });
   });
 });

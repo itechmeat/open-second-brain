@@ -317,6 +317,8 @@ test(
       for (const page of holding) if (!now.has(page)) lost.push(`${label} took it out of ${page}`);
       holding = now;
     };
+    const greeting = await request(own, remote, "initialize", { protocolVersion: "2025-06-18" });
+    look("initialize", JSON.stringify(greeting));
     // First of all, while the index still holds what the pages do: the calls below write.
     for (const word of REGION_WORDS) {
       for (const [name, args] of windowsOn(word)) {

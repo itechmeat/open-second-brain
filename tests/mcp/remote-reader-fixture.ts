@@ -312,6 +312,12 @@ export async function seedRemoteReaderVault(
     if (!abs.slice(vault.length).includes(REGION_PAGE)) continue;
     writeFileSync(abs, `${readFileSync(abs, "utf8")}\n${regionText()}`);
   }
+  // The file that says what the vault is for is no note of a lane, and a tool hands it out whole.
+  const purpose = `# Purpose\n\n${WORDS} ${MARKS.reserved}\n`;
+  writeFileSync(
+    join(vault, "VAULT.md"),
+    regions ? `# Purpose\n\n${regionText()}` : `---\n${RESERVED_HEAD}\n---\n\n${purpose}`,
+  );
   if (regions) await seedSecondVault(root, at);
   await indexAt(at);
   const pack = await local("brain_context_pack", {

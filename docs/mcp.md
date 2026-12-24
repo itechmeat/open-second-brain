@@ -5044,6 +5044,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
   length, the budget and the skip count of the whole pack. A name written
   in another way than by a link stays, and `brain_search` shows the links of a
   readable page as they are written.
+- `brain_context` answers below local reach without `vault_instruction` when
+  the instruction file is private, when its visibility cannot be told or when
+  it cannot be read; `vault_instruction_error` is not given there for such a
+  file. `lines` counts the text as it is shown.
 - The text of a `<private>...</private>` region of a readable page gives way,
   below local reach, to `***PRIVATE***` in tool results, resource bodies and
   refusals. A search row, a card or a chunk that starts or ends inside a region
