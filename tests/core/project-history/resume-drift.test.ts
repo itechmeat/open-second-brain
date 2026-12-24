@@ -117,6 +117,14 @@ describe("the checkout of a record and the present one", () => {
     expect(line.match(/file-\d/g)).toHaveLength(5);
   });
 
+  test("names that cannot be looked for take no place of one that can", () => {
+    const files = Array.from({ length: 50 }, (_, i) => `src/relative-${i}.ts`);
+    files.push("/work/app-one/src/gone.ts");
+    expect(driftOf({ workspace: stateOn(MAIN), files }, resumeCheckout({ gone: () => true }))).toBe(
+      "Recorded at the same commit. Files it names that are gone: src/gone.ts.",
+    );
+  });
+
   test("a long path is told by its end", () => {
     const files = [`/work/app-one/${"deep/".repeat(20)}gone.ts`];
     const line = driftOf({ workspace: stateOn(MAIN), files }, resumeCheckout({ gone: () => true }));

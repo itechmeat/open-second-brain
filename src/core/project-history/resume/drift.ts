@@ -75,8 +75,7 @@ function goneFiles(files: ReadonlyArray<string>, checkout: ResumeCheckout): stri
   const { root } = checkout;
   if (root === null) return [];
   const out: string[] = [];
-  for (const file of files.slice(0, FILES_LOOKED_FOR)) {
-    if (!isAbsolute(file)) continue;
+  for (const file of files.filter((name) => isAbsolute(name)).slice(0, FILES_LOOKED_FOR)) {
     const path = resolve(file);
     const below = relative(root, path);
     if (below === "" || isAbsolute(below) || /^\.\.(?:[\\/]|$)/.test(below)) continue;
