@@ -8,7 +8,7 @@
  * well. The source file must be parsed with parent pointers.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 /** The names each scope node declares, computed once per node. */
 const DECLARED = new WeakMap<ts.Node, ReadonlySet<string>>();

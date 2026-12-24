@@ -3,7 +3,7 @@
  * launch and load forms, fixed code and literal shapes.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { findLocalConst } from "./values.ts";
 import {

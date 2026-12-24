@@ -15,14 +15,14 @@ export function controlRequest(
 ): Promise<Record<string, unknown> | null> {
   return new Promise((answer) => {
     const socket = connect(socketPath);
-    let buffer = "";
+    const chunks: Buffer[] = [];
     const timer = setTimeout(() => {
       socket.destroy();
       answer(null);
     }, timeoutMs);
     socket.on("connect", () => socket.write(`${JSON.stringify(request)}\n`));
-    socket.on("data", (chunk) => {
-      buffer += chunk.toString("utf8");
+    socket.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
     });
     socket.on("error", () => {
       clearTimeout(timer);
@@ -30,7 +30,8 @@ export function controlRequest(
     });
     socket.on("close", () => {
       clearTimeout(timer);
-      const line = buffer.split("\n")[0] ?? "";
+      // Decoded as a whole: a piece may end inside a character.
+      const line = Buffer.concat(chunks).toString("utf8").split("\n")[0] ?? "";
       try {
         const parsed: unknown = JSON.parse(line);
         answer(

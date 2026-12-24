@@ -521,18 +521,19 @@ export class OpenAICompatProvider implements EmbeddingProvider {
       );
     }
 
-    let json: OpenAiEmbeddingResponse;
+    // An empty body parses as `null` in this runtime, not as an error.
+    let json: OpenAiEmbeddingResponse | null;
     try {
-      json = (await response.json()) as OpenAiEmbeddingResponse;
+      json = (await response.json()) as OpenAiEmbeddingResponse | null;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       throw new SearchError("EMBEDDING_PROVIDER_HTTP", `embedding response not JSON: ${msg}`);
     }
 
-    if (!Array.isArray(json.data) || json.data.length !== texts.length) {
+    if (!Array.isArray(json?.data) || json.data.length !== texts.length) {
       throw new SearchError(
         "EMBEDDING_PROVIDER_HTTP",
-        `embedding response shape: expected ${texts.length} vectors, got ${json.data?.length ?? "none"}`,
+        `embedding response shape: expected ${texts.length} vectors, got ${json?.data?.length ?? "none"}`,
       );
     }
 

@@ -485,9 +485,10 @@ export async function runTelegramCapture(
 }
 
 /**
- * Build the real fetch-based transport. Used only by the CLI runner verb;
- * never constructed in tests, so no test path ever reaches the network. The
- * token travels only in the request URL path (never logged) per the Bot API.
+ * Build the real fetch-based transport. Used only by the CLI runner verb; a
+ * test that builds it answers the requests itself, so no test reaches the
+ * network. The token travels only in the request URL path (never logged) per
+ * the Bot API.
  */
 export function createFetchTelegramTransport(token: string): TelegramTransport {
   const base = `${TELEGRAM_API_BASE}/bot${token}`;
@@ -502,8 +503,9 @@ export function createFetchTelegramTransport(token: string): TelegramTransport {
       if (!res.ok) {
         throw new Error(`Telegram getUpdates failed with HTTP ${res.status}`);
       }
-      const body = (await res.json()) as { ok?: boolean; result?: TelegramUpdate[] };
-      if (body.ok !== true || !Array.isArray(body.result)) {
+      // An empty body parses as `null` in this runtime, not as an error.
+      const body = (await res.json()) as { ok?: boolean; result?: TelegramUpdate[] } | null;
+      if (body?.ok !== true || !Array.isArray(body.result)) {
         throw new Error("Telegram getUpdates returned a non-ok payload");
       }
       return body.result;

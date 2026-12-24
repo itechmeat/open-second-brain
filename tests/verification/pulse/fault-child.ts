@@ -7,11 +7,11 @@
  *
  *   bun tests/verification/pulse/fault-child.ts <staged fold.ts> <row>
  */
-import fc from "fast-check";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { openPulse } from "../../../src/core/pulse/index.ts";
+import { checkProperty } from "../../helpers/check-property.ts";
 import { PULSE_ROWS, type PulseRow } from "./matrix.ts";
 import { PROPERTY_RUNS, PROPERTY_SEED, rowProperty } from "./properties.ts";
 import { replayTrace, type Fold } from "./replay.ts";
@@ -38,7 +38,7 @@ const [staged, stagedFile, checkout] = await Promise.all([
   import(pathToFileURL(file).href) as Promise<FoldFile>,
   openPulse().fold(),
 ]);
-const result = fc.check(rowProperty(row as PulseRow, staged.foldPulse), {
+const result = await checkProperty(rowProperty(row as PulseRow, staged.foldPulse), {
   seed: PROPERTY_SEED,
   numRuns: PROPERTY_RUNS,
 });

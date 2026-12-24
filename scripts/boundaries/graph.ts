@@ -9,7 +9,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { collectImports } from "./imports.ts";
 import { collectProcessUses } from "./process-uses.ts";

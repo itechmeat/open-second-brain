@@ -207,7 +207,7 @@ afterwards and edit no generated file by hand:
 <plan.json>`, `bun run boundaries:check -- --base origin/main --plan
 <plan.json>`, `bun run boundaries:catalogue`, `bun run catalog:build`,
 `bun run scripts/pack-manifest.ts --write`, and
-`bunx bun@1.4.4 run build:openclaw` when an endpoint is reachable from
+`bunx bun@1.5.0 run build:openclaw` when an endpoint is reachable from
 `src/openclaw/index.ts`. The gate and the load comparison take the
 same plan: `bun run boundaries:measure -- --compare <dir> --plan
 <plan.json> --exact` holds a relocation to equality of load sets. The

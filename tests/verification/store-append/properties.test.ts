@@ -110,12 +110,12 @@ const unheldArb: fc.Arbitrary<UnheldCase> = fc.record({
   wall: fc.constantFrom(BASE, BASE + 86_400_000),
 });
 
-function runUnheld(
+async function runUnheld(
   arb: fc.Arbitrary<UnheldCase>,
   counters: { refused: number; accepted: number },
   numRuns: number,
-): void {
-  fc.assert(
+): Promise<void> {
+  await fc.assert(
     fc.property(arb, ({ heldPrivate, batch, wall }) => {
       const held = heldPrivate ? (["shared", "private"] as const) : (["shared"] as const);
       const f = fixture("o2b-prop-unheld-", [...held]);
@@ -147,9 +147,9 @@ function runUnheld(
 }
 
 describe("unheld batches write nothing", () => {
-  test("a generated batch succeeds exactly when every partition is held", () => {
+  test("a generated batch succeeds exactly when every partition is held", async () => {
     const counters = { refused: 0, accepted: 0 };
-    runUnheld(unheldArb, counters, 30);
+    await runUnheld(unheldArb, counters, 30);
     requireSituations("unheld batch", counters);
   });
 });
@@ -167,12 +167,12 @@ const restartArb: fc.Arbitrary<RestartCase> = fc.record({
   restartAt: fc.array(fc.nat({ max: 5 }), { minLength: 1, maxLength: 2 }),
 });
 
-function runRestart(
+async function runRestart(
   arb: fc.Arbitrary<RestartCase>,
   counters: { restarts: number; sameWall: number },
   numRuns: number,
-): void {
-  fc.assert(
+): Promise<void> {
+  await fc.assert(
     fc.property(arb, ({ walls, restartAt }) => {
       const f = fixture("o2b-prop-restart-", ["shared", "private"]);
       let resources = f.resources;
@@ -207,9 +207,9 @@ function runRestart(
 }
 
 describe("acknowledged stamps survive restart", () => {
-  test("generated appends across restarts at generated walls strictly increase", () => {
+  test("generated appends across restarts at generated walls strictly increase", async () => {
     const counters = { restarts: 0, sameWall: 0 };
-    runRestart(restartArb, counters, 30);
+    await runRestart(restartArb, counters, 30);
     requireSituations("restart", counters);
   });
 });
@@ -224,12 +224,12 @@ const concurrentArb: fc.Arbitrary<ConcurrentCase> = fc.record({
   wall: fc.constantFrom(BASE, BASE + 3_600_000),
 });
 
-function runConcurrent(
+async function runConcurrent(
   arb: fc.Arbitrary<ConcurrentCase>,
   counters: { mixed: number },
   numRuns: number,
-): void {
-  fc.assert(
+): Promise<void> {
+  await fc.assert(
     fc.property(arb, ({ choices, wall }) => {
       if (choices.includes(0) && choices.includes(1)) counters.mixed += 1;
       const f = fixture("o2b-prop-concurrent-", ["shared"]);
@@ -261,9 +261,9 @@ function runConcurrent(
 }
 
 describe("competing writers never share a stamp", () => {
-  test("a generated interleaving of two handles at one wall yields distinct stamps", () => {
+  test("a generated interleaving of two handles at one wall yields distinct stamps", async () => {
     const counters = { mixed: 0 };
-    runConcurrent(concurrentArb, counters, 25);
+    await runConcurrent(concurrentArb, counters, 25);
     requireSituations("competing writers", counters);
   });
 });
@@ -285,12 +285,12 @@ const replyArb: fc.Arbitrary<ReplyCase> = fc.record({
   readFirst: fc.boolean(),
 });
 
-function runReply(
+async function runReply(
   arb: fc.Arbitrary<ReplyCase>,
   counters: { admitted: number; beyond: number; unread: number },
   numRuns: number,
-): void {
-  fc.assert(
+): Promise<void> {
+  await fc.assert(
     fc.property(arb, ({ delta, readFirst }) => {
       const f = fixture("o2b-prop-reply-", ["shared"]);
       const peerPhysical = BASE + delta;
@@ -329,9 +329,9 @@ function runReply(
 }
 
 describe("a reply orders after an admissible peer stamp", () => {
-  test("generated drift deltas order exactly at the bound", () => {
+  test("generated drift deltas order exactly at the bound", async () => {
     const counters = { admitted: 0, beyond: 0, unread: 0 };
-    runReply(replyArb, counters, 30);
+    await runReply(replyArb, counters, 30);
     requireSituations("reply", counters);
   });
 });
@@ -346,12 +346,12 @@ const pendingArb: fc.Arbitrary<PendingCase> = fc.record({
   extra: fc.nat({ max: 3 }),
 });
 
-function runPending(
+async function runPending(
   arb: fc.Arbitrary<PendingCase>,
   counters: { pending: number; complete: number },
   numRuns: number,
-): void {
-  fc.assert(
+): Promise<void> {
+  await fc.assert(
     fc.property(arb, ({ deliver, extra }) => {
       const f = fixture("o2b-prop-pending-", ["shared"]);
       const pending = blobLine({
@@ -396,17 +396,17 @@ function runPending(
 }
 
 describe("a pending body is named until its blob arrives", () => {
-  test("generated delivery choices complete the record exactly when the blob landed", () => {
+  test("generated delivery choices complete the record exactly when the blob landed", async () => {
     const counters = { pending: 0, complete: 0 };
-    runPending(pendingArb, counters, 25);
+    await runPending(pendingArb, counters, 25);
     requireSituations("pending body", counters);
   });
 });
 
 describe("a generator that misses a situation fails its threshold", () => {
-  test("unheld: a generator that never refuses fails the refused threshold", () => {
+  test("unheld: a generator that never refuses fails the refused threshold", async () => {
     const counters = { refused: 0, accepted: 0 };
-    runUnheld(
+    await runUnheld(
       fc.constant<UnheldCase>({
         heldPrivate: true,
         batch: [{ partition: "shared", spill: false }],
@@ -419,9 +419,9 @@ describe("a generator that misses a situation fails its threshold", () => {
     expect(() => requireSituations("unheld batch", counters)).toThrow(/never produced/);
   });
 
-  test("restart: a generator with no repeated wall fails the sameWall threshold", () => {
+  test("restart: a generator with no repeated wall fails the sameWall threshold", async () => {
     const counters = { restarts: 0, sameWall: 0 };
-    runRestart(
+    await runRestart(
       fc.constant<RestartCase>({
         walls: [BASE, BASE + 3_600_000, BASE + 7_200_000, BASE + 10_800_000],
         restartAt: [0],
@@ -433,23 +433,31 @@ describe("a generator that misses a situation fails its threshold", () => {
     expect(() => requireSituations("restart", counters)).toThrow(/never produced/);
   });
 
-  test("competing writers: a one-handle generator fails the interleaving threshold", () => {
+  test("competing writers: a one-handle generator fails the interleaving threshold", async () => {
     const counters = { mixed: 0 };
-    runConcurrent(fc.constant<ConcurrentCase>({ choices: [0, 0, 0, 0], wall: BASE }), counters, 5);
+    await runConcurrent(
+      fc.constant<ConcurrentCase>({ choices: [0, 0, 0, 0], wall: BASE }),
+      counters,
+      5,
+    );
     expect(counters.mixed).toBe(0);
     expect(() => requireSituations("competing writers", counters)).toThrow(/never produced/);
   });
 
-  test("reply: a biased generator never admits, and the threshold assertion throws", () => {
+  test("reply: a biased generator never admits, and the threshold assertion throws", async () => {
     const counters = { admitted: 0, beyond: 0, unread: 0 };
-    runReply(fc.constant<ReplyCase>({ delta: HLC_MAX_DRIFT_MS + 1, readFirst: true }), counters, 5);
+    await runReply(
+      fc.constant<ReplyCase>({ delta: HLC_MAX_DRIFT_MS + 1, readFirst: true }),
+      counters,
+      5,
+    );
     expect(counters.admitted).toBe(0);
     expect(() => requireSituations("reply", counters)).toThrow(/never produced/);
   });
 
-  test("pending: a generator that always delivers fails the pending threshold", () => {
+  test("pending: a generator that always delivers fails the pending threshold", async () => {
     const counters = { pending: 0, complete: 0 };
-    runPending(fc.constant<PendingCase>({ deliver: true, extra: 0 }), counters, 5);
+    await runPending(fc.constant<PendingCase>({ deliver: true, extra: 0 }), counters, 5);
     expect(counters.pending).toBe(0);
     expect(() => requireSituations("pending body", counters)).toThrow(/never produced/);
   });

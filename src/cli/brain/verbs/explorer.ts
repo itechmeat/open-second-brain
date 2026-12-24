@@ -198,7 +198,12 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
     });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);
-    if (/EADDRINUSE|address already in use/i.test(msg))
+    // The runtime words the message its own way ("Is port 7777 in use?"); the
+    // code is what names the cause.
+    if (
+      (err as NodeJS.ErrnoException).code === "EADDRINUSE" ||
+      /EADDRINUSE|address already in use/i.test(msg)
+    )
       return fail(`port ${port} already in use; try --port <other>`);
     return fail(`failed to start explorer: ${msg}`);
   }

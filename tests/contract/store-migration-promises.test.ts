@@ -23,6 +23,7 @@ import {
   type MigrationBench,
 } from "../core/store-migration/fixtures/migration-env.ts";
 import { treeOf } from "../core/store-migration/fixtures/stopped-fs.ts";
+import { readOwnStartIdentity } from "../helpers/own-start-identity.ts";
 import { MIGRATION_HOST, UNDO_OPERATIONS } from "../helpers/store-migration-operations.ts";
 import { migrationSite } from "../helpers/store-migration-site.ts";
 import { digestVaultTree } from "../helpers/vault-digest.ts";
@@ -39,6 +40,7 @@ const migration = await openStoreMigration().groups(
 
 let bench: MigrationBench;
 beforeEach(() => {
+  readOwnStartIdentity();
   bench = makeMigrationBench("o2b-migration-promises-");
 });
 afterEach(() => bench.cleanup());

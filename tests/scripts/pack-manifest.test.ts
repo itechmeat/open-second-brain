@@ -30,10 +30,10 @@ const FORBIDDEN = [
   "*.pyc",
 ];
 
-const makeTemp = tempDirs();
-const REPO = resolve(import.meta.dir, "..", "..");
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
+const makeTemp = tempDirs();
+const REPO = resolve(import.meta.dir, "..", "..");
 describe("package manifest checks", () => {
   test("committed manifest matches the dry-run pack", () => {
     const manifest = parseManifest(readFileSync("package-files.txt", "utf8"));

@@ -50,17 +50,12 @@ var __toCommonJS = (from) => {
 };
 var __moduleCache;
 var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
-var __returnValue = (v) => v;
-function __exportSetter(name, newValue) {
-  this[name] = __returnValue.bind(null, newValue);
-}
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, {
       get: all[name],
       enumerable: true,
-      configurable: true,
-      set: __exportSetter.bind(all, name)
+      configurable: true
     });
 };
 var __esm = (fn, res, err) => () => {
@@ -3745,7 +3740,7 @@ var require_signal_exit = __commonJS(function(exports, module) {
 
 // node_modules/proper-lockfile/lib/mtime-precision.js
 var require_mtime_precision = __commonJS(function(exports, module) {
-  var cacheSymbol = Symbol();
+  var cacheSymbol = /* @__PURE__ */ Symbol();
   function probe(file, fs, callback) {
     const cachedPrecision = fs[cacheSymbol];
     if (cachedPrecision) {
@@ -4483,8 +4478,8 @@ function lockFsFor(lockPath, stale, ownsRelease) {
 }
 var import_proper_lockfile, LOCK_PROBE_PREFIX = ".o2b-lock-probe-", RELEASE_SETTLE_DELAYS_MS, LockDirectoryRefusedError, LockProbeCleanupError, LockRemovalRefusedError, REMOVAL_SYSCALLS, lockMemory, LOCK_MEMORY_FOLDERS = 256, LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-", LIBRARY_LEAST_STALE_MS = 2000, FS_CALLS;
 var init_fs_lock = __esm(() => {
-  init_fs_atomic();
   import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
+  init_fs_atomic();
   RELEASE_SETTLE_DELAYS_MS = [0, 10, 30];
   LockDirectoryRefusedError = class LockDirectoryRefusedError extends Error {
     code;
@@ -7984,7 +7979,7 @@ var init_append = __esm(() => {
   init_relocation();
   init_resources();
   init_write_fs();
-  FAILURE_SNAPSHOT = Symbol("store-append-completed");
+  FAILURE_SNAPSHOT = /* @__PURE__ */ Symbol("store-append-completed");
 });
 
 // src/core/store-engine/init.ts
@@ -12674,7 +12669,7 @@ var init_fold = __esm(() => {
   init_constants();
   init_store_engine();
   init_store_engine();
-  TOMBSTONE = Symbol("tombstone");
+  TOMBSTONE = /* @__PURE__ */ Symbol("tombstone");
 });
 
 // src/core/store/fold-preferences.ts
@@ -19356,7 +19351,7 @@ function resolveVaultPath(api) {
   const cfg = api.pluginConfig ?? {};
   return cfg.vault || process.env["VAULT_DIR"] || ".";
 }
-var openclaw_default = definePluginEntry({
+var index_default = definePluginEntry({
   register(api) {
     api.on("before_prompt_build", () => {
       const cfg = api.pluginConfig ?? {};
@@ -19478,5 +19473,5 @@ var openclaw_default = definePluginEntry({
   }
 });
 export {
-  openclaw_default as default
+  index_default as default
 };

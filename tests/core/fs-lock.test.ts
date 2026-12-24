@@ -27,7 +27,7 @@ import { tmpdir, userInfo } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import lockfile from "proper-lockfile";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import {
   isHeldLockCreateError,

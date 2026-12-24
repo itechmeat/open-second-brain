@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { CreateNoteError } from "../../../src/core/paths/index.ts";

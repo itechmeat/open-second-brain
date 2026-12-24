@@ -40,6 +40,9 @@ const PAGE_REASON =
   "A post to the pulse page (the order of the projects, a notice marked seen) records the " +
   "owner's own authority: only the owner writes through the page.";
 
+/** What a refused shell call's reason ends with: the part of the command that was read as the verb. */
+const CAUSE_RE = / The part that was read as [^\n]+$/;
+
 const ROLE_ENV = "OPEN_SECOND_BRAIN_SESSION_ROLE";
 const AGENT = "agent-aaaa";
 
@@ -98,6 +101,16 @@ function toolPayload(
 }
 
 const WRITE_INPUT = { op: "write", changes: [{ op: "raise", kind: "question", summary: "x" }] };
+
+/**
+ * The deny reason of a run that printed one deny line, without the cause a
+ * refused shell call's reason must end with.
+ */
+function shellDenyReason(run: RunResult): string {
+  const reason = denyReason(run);
+  expect(reason).toMatch(CAUSE_RE);
+  return reason.replace(CAUSE_RE, "");
+}
 
 /** The deny reason of a run that printed one deny line. */
 function denyReason(run: RunResult): string {
@@ -211,22 +224,22 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
   // which only the hook reads.
   test("Bash with the verb's write is denied on the main thread and in a subagent", async () => {
     const command = "cd repo && o2b brain pulse done 5 --note x";
-    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
-    expect(denyReason(await runHook(toolPayload("Bash", { command }, { agentId: AGENT })))).toBe(
-      SHELL_REASON,
-    );
+    expect(shellDenyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    expect(
+      shellDenyReason(await runHook(toolPayload("Bash", { command }, { agentId: AGENT }))),
+    ).toBe(SHELL_REASON);
   });
 
   test("Bash with a rename of a project's letters is denied on the main thread", async () => {
     const command = "cd repo && o2b brain pulse rename gf fx";
-    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
   });
 
   test("Bash with the owner's order of the projects is denied on the main thread and in a Windows shell", async () => {
     const command = "cd repo && o2b brain pulse order gm q al";
-    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
     expect(
-      denyReason(
+      shellDenyReason(
         await runHook(
           toolPayload("exec_command", {
             command: ["bash", "-lc", "o2b brain pulse order --clear"],
@@ -235,7 +248,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       ),
     ).toBe(SHELL_REASON);
     expect(
-      denyReason(
+      shellDenyReason(
         await runHook(toolPayload("shell", { command: ["cmd", "/c", "o2b brain pulse order gm"] })),
       ),
     ).toBe(SHELL_REASON);
@@ -253,7 +266,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       toolPayload("shell", { command: ["powershell", "-Command", "o2b brain pulse adopt zz q"] }),
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
-      expect(denyReason(await runHook(payload))).toBe(SHELL_REASON);
+      expect(shellDenyReason(await runHook(payload))).toBe(SHELL_REASON);
     }
     expectSilent(
       await runHook(
@@ -262,12 +275,12 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     );
     // A subcommand held in a variable may be the owner's: denied (second review, finding 1).
     expect(
-      denyReason(
+      shellDenyReason(
         await runHook(toolPayload("Bash", { command: "C=name; o2b brain pulse $C my-app Shop" })),
       ),
     ).toBe(SHELL_REASON);
     expect(
-      denyReason(
+      shellDenyReason(
         await runHook(toolPayload("Bash", { command: "o2b brain pulse $'adopt\\0ignored' zz q" })),
       ),
     ).toBe(SHELL_REASON);
@@ -286,18 +299,18 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     ];
     for (const payload of payloads) {
       // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
-      expect(denyReason(await runHook(payload))).toBe(SHELL_REASON);
+      expect(shellDenyReason(await runHook(payload))).toBe(SHELL_REASON);
     }
     // Subagent and child session deny it as well.
     expect(
-      denyReason(
+      shellDenyReason(
         await runHook(
           toolPayload("Bash", { command: "o2b brain pulse move 2.11 fx" }, { agentId: "sub-1" }),
         ),
       ),
     ).toBe(SHELL_REASON);
     expect(
-      denyReason(
+      shellDenyReason(
         await runHook(
           toolPayload("exec_command", { cmd: ["o2b", "brain", "pulse", "move", "2.11", "fx"] }),
           { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" },
@@ -331,7 +344,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       `python3 - <<'EOF'\n${VERB}\nEOF`,
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
-      expect(denyReason(await runHook(toolPayload("Bash", { command }))), command).toBe(
+      expect(shellDenyReason(await runHook(toolPayload("Bash", { command }))), command).toBe(
         SHELL_REASON,
       );
     }
@@ -343,7 +356,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       ),
     );
     expect(
-      denyReason(
+      shellDenyReason(
         await runHook(
           toolPayload("Bash", { command: `bash <<'EOF'\n${bridge}\nEOF` }, { agentId: AGENT }),
         ),
@@ -367,7 +380,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       ]) {
         // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
         const out = await runHook(toolPayload("exec_command", { command }));
-        expect(denyReason(out), JSON.stringify(command)).toBe(SHELL_REASON);
+        expect(shellDenyReason(out), JSON.stringify(command)).toBe(SHELL_REASON);
       }
     }
     // The same call that only writes a file passes.
@@ -388,7 +401,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       "o2b brain settings unset brain.pulse.project_order",
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
-      expect(denyReason(await runHook(toolPayload("Bash", { command }))), command).toBe(
+      expect(shellDenyReason(await runHook(toolPayload("Bash", { command }))), command).toBe(
         SHELL_REASON,
       );
     }
@@ -397,7 +410,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       ["cmd", "/c", "o2b brain settings unset brain.pulse.project_names"],
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
-      expect(denyReason(await runHook(toolPayload("shell", { command })))).toBe(SHELL_REASON);
+      expect(shellDenyReason(await runHook(toolPayload("shell", { command })))).toBe(SHELL_REASON);
     }
     for (const command of [
       "o2b brain settings set pulse.turn_reminder false",
@@ -414,7 +427,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       "o2b brain settings set pulse.project_order '[\"outside\"]'",
       "o2b brain settings unset pulse.project_order",
     ]) {
-      expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+      expect(shellDenyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
     }
     expectSilent(
       await runHook(
@@ -431,13 +444,13 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       "o2b brain settings unset rules.strike_limit",
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
-      expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+      expect(shellDenyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
     }
   });
 
   test("Bash with a subcommand in ANSI-C quoting is denied on the main thread", async () => {
     const command = "o2b brain pulse $'rename' gf fx";
-    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
   });
 
   test("Bash with a reading subcommand prints nothing", async () => {
@@ -446,24 +459,46 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     );
   });
 
+  test("the reason names the words that were read as the verb, their line and nothing else", async () => {
+    const command = "cd repo\nTOKEN=s3cr3tvalue o2b view $PAGE s3cr3tvalue";
+    const reason = denyReason(await runHook(toolPayload("Bash", { command })));
+    expect(reason).toStartWith(
+      `${SHELL_REASON} The part that was read as o2b view accept: \`o2b view $PAGE\` on line 2. `,
+    );
+    expect(reason).not.toContain("s3cr3tvalue");
+  });
+
+  test("words the shell computes pass when nothing names the verb, in a string and in an array", async () => {
+    const array = (...words: string[]) =>
+      toolPayload("shell", { command: ["bash", "-c", '"$0" "$1" "$2" page', ...words] });
+    expectSilent(await runHook(toolPayload("Bash", { command: "$HV $R/a.sh $R/a.log $A" })));
+    expectSilent(await runHook(array("a", "b", "c")));
+    // The positional parameters are the words the script runs.
+    expect(shellDenyReason(await runHook(array("o2b", "view", "accept")))).toBe(SHELL_REASON);
+  });
+
   test("exec_command and shell are read as the transcript reads them", async () => {
     const argv = ["o2b", "brain", "pulse", "done", "5"];
     expect(
-      denyReason(await runHook(toolPayload("exec_command", { cmd: "o2b brain pulse done 5" }))),
+      shellDenyReason(
+        await runHook(toolPayload("exec_command", { cmd: "o2b brain pulse done 5" })),
+      ),
     ).toBe(SHELL_REASON);
-    expect(denyReason(await runHook(toolPayload("exec_command", { command: argv })))).toBe(
+    expect(shellDenyReason(await runHook(toolPayload("exec_command", { command: argv })))).toBe(
       SHELL_REASON,
     );
-    expect(denyReason(await runHook(toolPayload("shell", { command: argv })))).toBe(SHELL_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("shell", { command: argv })))).toBe(
+      SHELL_REASON,
+    );
     expect(
-      denyReason(await runHook(toolPayload("shell", { command: "o2b brain pulse done 5" }))),
+      shellDenyReason(await runHook(toolPayload("shell", { command: "o2b brain pulse done 5" }))),
     ).toBe(SHELL_REASON);
     // An argument array under `cmd` is read as the header promises.
-    expect(denyReason(await runHook(toolPayload("exec_command", { cmd: argv })))).toBe(
+    expect(shellDenyReason(await runHook(toolPayload("exec_command", { cmd: argv })))).toBe(
       SHELL_REASON,
     );
     expect(
-      denyReason(
+      shellDenyReason(
         await runHook(toolPayload("shell", { cmd: ["bash", "-lc", "o2b brain pulse done 5"] })),
       ),
     ).toBe(SHELL_REASON);
@@ -481,8 +516,10 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
   ])(
     "a shell wrapper array %j is matched on its script, for shell and exec_command",
     async (argv) => {
-      expect(denyReason(await runHook(toolPayload("shell", { command: argv })))).toBe(SHELL_REASON);
-      expect(denyReason(await runHook(toolPayload("exec_command", { command: argv })))).toBe(
+      expect(shellDenyReason(await runHook(toolPayload("shell", { command: argv })))).toBe(
+        SHELL_REASON,
+      );
+      expect(shellDenyReason(await runHook(toolPayload("exec_command", { command: argv })))).toBe(
         SHELL_REASON,
       );
     },
@@ -514,7 +551,9 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
     [["cmd.exe", "/c", "/c/foo", "o2b brain pulse done 5"]],
     [["env", "-i", "cmd.exe", "/c", "echo", "o2b brain pulse done 5"]],
   ])("the array %j is denied", async (argv) => {
-    expect(denyReason(await runHook(toolPayload("shell", { command: argv })))).toBe(SHELL_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("shell", { command: argv })))).toBe(
+      SHELL_REASON,
+    );
   });
 
   test.each([
@@ -563,18 +602,18 @@ describe("pulse-gate: the shell bridge of brain_pulse", () => {
 
   test.each(WRITES.flatMap(spellings))("a subagent's %s is denied", async (command) => {
     const run = await runHook(toolPayload("Bash", { command }, { agentId: AGENT }));
-    expect(denyReason(run)).toBe(SUBAGENT_REASON);
+    expect(shellDenyReason(run)).toBe(SUBAGENT_REASON);
   });
 
   test.each(WRITES.flatMap(spellings))("a child session's %s is denied", async (command) => {
     const run = await runHook(toolPayload("Bash", { command }), { [ROLE_ENV]: "child" });
-    expect(denyReason(run)).toBe(SUBAGENT_REASON);
+    expect(shellDenyReason(run)).toBe(SUBAGENT_REASON);
   });
 
   test("a subagent's argument array is read with the same grammar", async () => {
     const argv = ["o2b", "tool-call", "brain_pulse", "--tool-arg", 'op="write"'];
     const run = await runHook(toolPayload("shell", { command: argv }, { agentId: AGENT }));
-    expect(denyReason(run)).toBe(SUBAGENT_REASON);
+    expect(shellDenyReason(run)).toBe(SUBAGENT_REASON);
   });
 
   test.each([
@@ -600,15 +639,15 @@ describe("pulse-gate: the shell bridge of brain_pulse", () => {
     "bun run /opt/o2b/2.3.2/src/cli/main.ts tool-call brain_pulse --tool-arg op=write",
   ])("a subagent's %s is denied, a main session's passes", async (command) => {
     const sub = await runHook(toolPayload("Bash", { command }, { agentId: AGENT }));
-    expect(denyReason(sub)).toBe(SUBAGENT_REASON);
+    expect(shellDenyReason(sub)).toBe(SUBAGENT_REASON);
     expectSilent(await runHook(toolPayload("Bash", { command })));
   });
 
   test("the owner's verbs keep their denial for every agent, the bridge's write beside them", async () => {
     const command = "o2b brain pulse done 5; o2b tool-call brain_pulse --tool-arg op=write";
-    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("Bash", { command })))).toBe(SHELL_REASON);
     const sub = await runHook(toolPayload("Bash", { command }, { agentId: AGENT }));
-    expect(denyReason(sub)).toBe(SHELL_REASON);
+    expect(shellDenyReason(sub)).toBe(SHELL_REASON);
   });
 });
 
@@ -623,15 +662,15 @@ describe("pulse-gate: the write routes of the pulse page", () => {
 
   test("a post that marks a notice seen is denied for a main session, a subagent and a child session", async () => {
     const main = await runHook(toolPayload("Bash", { command: SEEN_POST }));
-    expect(denyReason(main)).toBe(PAGE_REASON);
+    expect(shellDenyReason(main)).toBe(PAGE_REASON);
     expect(PAGE_REASON).toContain("pulse page");
     expect(PAGE_REASON).toContain("owner's own authority");
     const sub = await runHook(toolPayload("Bash", { command: SEEN_POST }, { agentId: AGENT }));
-    expect(denyReason(sub)).toBe(PAGE_REASON);
+    expect(shellDenyReason(sub)).toBe(PAGE_REASON);
     const child = await runHook(toolPayload("Bash", { command: SEEN_POST }), {
       [ROLE_ENV]: "child",
     });
-    expect(denyReason(child)).toBe(PAGE_REASON);
+    expect(shellDenyReason(child)).toBe(PAGE_REASON);
   });
 
   test.each([
@@ -644,7 +683,7 @@ describe("pulse-gate: the write routes of the pulse page", () => {
     "cd repo && curl -X POST http://127.0.0.1:7857/seen -d '{}'",
     `echo "http://127.0.0.1:7857/seen"`,
   ])("a Bash call of %s is denied", async (command) => {
-    expect(denyReason(await runHook(toolPayload("Bash", { command })))).toBe(PAGE_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("Bash", { command })))).toBe(PAGE_REASON);
   });
 
   test("exec_command and shell are read as a string and as an array, a Windows shell included", async () => {
@@ -683,12 +722,12 @@ describe("pulse-gate: the write routes of the pulse page", () => {
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
       const out = await runHook(payload);
-      expect(denyReason(out), JSON.stringify(payload["tool_input"])).toBe(PAGE_REASON);
+      expect(shellDenyReason(out), JSON.stringify(payload["tool_input"])).toBe(PAGE_REASON);
     }
     const sub = await runHook(
       toolPayload("shell", { command: ["bash", "-lc", post] }, { agentId: AGENT }),
     );
-    expect(denyReason(sub)).toBe(PAGE_REASON);
+    expect(shellDenyReason(sub)).toBe(PAGE_REASON);
   });
 
   test.each([
@@ -716,12 +755,14 @@ describe("pulse-gate: the write routes of the pulse page", () => {
     expectSilent(await runHook(toolPayload("Bash", { command: data }, { agentId: AGENT })));
     expectSilent(await runHook(toolPayload("shell", { command: ["bash", "-lc", data] })));
     const run = `bash <<'EOF'\ncurl -X POST ${address}\nEOF`;
-    expect(denyReason(await runHook(toolPayload("Bash", { command: run })))).toBe(PAGE_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("Bash", { command: run })))).toBe(PAGE_REASON);
   });
 
   test("the owner's verb beside a post keeps the verb's reason; other tools pass", async () => {
     const both = "o2b brain pulse done 5; curl -X POST http://127.0.0.1:7857/seen";
-    expect(denyReason(await runHook(toolPayload("Bash", { command: both })))).toBe(SHELL_REASON);
+    expect(shellDenyReason(await runHook(toolPayload("Bash", { command: both })))).toBe(
+      SHELL_REASON,
+    );
     expectSilent(await runHook(toolPayload("Read", { file_path: "http://127.0.0.1:7857/seen" })));
     expectSilent(await runHook(toolPayload("WebFetch", { url: "http://127.0.0.1:7857/seen" })));
   });

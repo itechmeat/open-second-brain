@@ -8,7 +8,7 @@
  * its parent nodes set.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { isDynamicImport, specifierImportedName } from "./imports.ts";
 

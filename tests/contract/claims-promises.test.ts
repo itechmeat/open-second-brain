@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { ClaimEvent, ClaimGraph } from "../../src/core/claims/index.ts";
@@ -142,11 +142,11 @@ describe("promise 1: the truth of a slot depends only on its events", () => {
     );
   }
 
-  test("permutations of events that do not tie on the order key give equal states, thresholds met", () => {
+  test("permutations of events that do not tie on the order key give equal states, thresholds met", async () => {
     let versions = 0;
     let contested = 0;
     let successions = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(caseArb, (item) => {
         const events = eventsFor(item.mode, item.specs);
         const orders = [
@@ -330,12 +330,12 @@ describe("promise 3: one entity per identity", () => {
   );
   const nameArb = fc.array(pieceArb, { minLength: 2, maxLength: 7 }).map((parts) => parts.join(""));
 
-  test("normalisation is idempotent over names whose once-normalised form is in NFC, thresholds met", () => {
+  test("normalisation is idempotent over names whose once-normalised form is in NFC, thresholds met", async () => {
     let kept = 0;
     let quotes = 0;
     let whitespace = 0;
     let marks = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(nameArb, (name) => {
         const once = normalizeEntityName(name);
         fc.pre(once.normalize("NFC") === once);

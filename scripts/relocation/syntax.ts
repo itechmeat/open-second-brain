@@ -6,7 +6,7 @@
  */
 
 import { dirname, join, relative } from "node:path/posix";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import {
   declarationSpecifier,

@@ -5,7 +5,7 @@
  * import that only such a name repeats.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 type Scope = ReadonlySet<string>;
 

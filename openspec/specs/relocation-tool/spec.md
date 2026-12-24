@@ -71,7 +71,7 @@ For each fresh source, `move` SHALL preserve all bytes except R5 edits and relat
 #### Scenario: A generated bundle depends on a moved file
 
 - **WHEN** either endpoint is reachable from `src/openclaw/index.ts`
-- **THEN** each step lists `bunx bun@1.4.4 run build:openclaw` without editing the bundle, `move` and `remove` list manifest regeneration and `move` and `rewrite` list formatting
+- **THEN** each step lists `bunx bun@1.5.0 run build:openclaw` without editing the bundle, `move` and `remove` list manifest regeneration and `move` and `rewrite` list formatting
 
 #### Scenario: A longer path that starts with the old one
 

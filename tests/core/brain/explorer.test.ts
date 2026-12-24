@@ -44,6 +44,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { snapshotHygieneScan } from "../../helpers/upkeep-ports.ts";
@@ -529,6 +530,65 @@ describe("buildLiveServer JSON routes", () => {
       expect((await fetch(new URL("/status.json", server.url))).status).toBe(200);
     } finally {
       await server.close();
+    }
+  });
+
+  /** A live server on `port` with the inputs a test does not look at. */
+  const boot = (port: number) =>
+    buildLiveServer(vault, port, {
+      policy: testRulePolicy,
+      ...hostInputs(),
+      hygieneScan: snapshotHygieneScan,
+      searchOperations: async () => searchOperations,
+      configPath: join(vault, "machine-config.yaml"),
+      doctorPass: () => ({ warnings: [], errors: [] }),
+    });
+
+  test(
+    "a graph route that fails answers without the error or its source",
+    async () => {
+      const reason = "graph read stopped at a private place";
+      const configPath = join(vault, "machine-config.yaml");
+      writeFileSync(configPath, "");
+      const answers = await Promise.all(
+        ["/", "/data.json"].map(async (route) => {
+          const child = Bun.spawn(
+            [
+              process.execPath,
+              join(import.meta.dir, "../../helpers/explorer-route-child.ts"),
+              vault,
+              configPath,
+              route,
+              reason,
+            ],
+            { stdout: "pipe", stderr: "ignore" },
+          );
+          const out = await new Response(child.stdout).text();
+          expect(await child.exited).toBe(0);
+          return JSON.parse(out) as { status: number; body: string };
+        }),
+      );
+      expect(answers.map((answer) => answer.status)).toEqual([500, 500]);
+      for (const { body } of answers) {
+        expect(body).not.toContain(reason);
+        expect(body).not.toContain("explorer");
+      }
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+
+  test("a second server on the same port is refused, never shared", async () => {
+    const first = boot(0);
+    try {
+      let refusal: unknown;
+      try {
+        await boot(first.port).close();
+      } catch (err) {
+        refusal = err;
+      }
+      expect((refusal as NodeJS.ErrnoException | undefined)?.code).toBe("EADDRINUSE");
+    } finally {
+      await first.close();
     }
   });
 

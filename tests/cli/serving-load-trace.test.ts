@@ -184,7 +184,7 @@ function readTrace(trace: string): Set<string> {
 
 /** A finished traced run: its exit code and the modules it loaded. */
 interface Finished {
-  readonly exitCode: number;
+  readonly exitCode: number | null;
   readonly modules: Set<string>;
 }
 
