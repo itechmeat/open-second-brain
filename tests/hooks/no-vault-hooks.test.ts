@@ -249,6 +249,13 @@ describe("hooks with no vault", () => {
       flags: {},
       args: ["--pass"],
     },
+    "session-resume": {
+      payload: () => ({ hook_event_name: "SessionStart", source: "startup" }),
+      flags: {
+        OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED: "true",
+        OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED: "true",
+      },
+    },
     "recall-inject": {
       payload: () => ({ hook_event_name: "UserPromptSubmit", prompt: "what about otters?" }),
       flags: { OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED: "true" },
