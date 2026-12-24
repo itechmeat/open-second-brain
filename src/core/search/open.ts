@@ -213,9 +213,10 @@ export interface SearchIndexGroup
       | "indexCheck"
       | "indexStatus"
       | "indexVault"
+      | "parkedIndexStatus"
       | "reindexVault"
     >,
-    Pick<typeof import("./parked-index.ts"), "describeKeptParkedIndex" | "parkedIndexStatus"> {}
+    Pick<typeof import("./parked-index.ts"), "describeKeptParkedIndex"> {}
 
 /** The refresh of the index after a note write. */
 export interface SearchFreshnessGroup extends Pick<
@@ -875,7 +876,7 @@ export function openSearch(): SearchHandle {
         indexVault: indexer.indexVault,
         reindexVault: indexer.reindexVault,
         describeKeptParkedIndex: parkedIndex.describeKeptParkedIndex,
-        parkedIndexStatus: parkedIndex.parkedIndexStatus,
+        parkedIndexStatus: indexer.parkedIndexStatus,
       };
     },
     async freshness(): Promise<SearchFreshnessGroup> {

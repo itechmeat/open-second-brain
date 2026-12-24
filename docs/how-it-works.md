@@ -1622,9 +1622,15 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   cannot be counted is kept while that count cannot be read, because it
   may be the only copy of stored embeddings a keyword-only rebuild
   cannot compute again - no later rebuild removes it either; a parked
-  index that can be read is kept only while it holds more stored
-  embeddings than the live index, and a verified rebuild removes it once
-  the index that rebuild builds holds as many as it does. `o2b search
+  index that can be read is kept only while no other index that passes
+  its check, live or parked, holds at least as many stored embeddings,
+  and a verified rebuild removes it once one does. The same rule decides
+  when both names are held and the swap needs one of them, before the
+  new index counts; when neither may go, the rebuild is refused before
+  it builds. While both stay, `o2b search status` names the set-aside
+  that frees a name, as the end line of the rebuild does; it scans the
+  indexes for that only when both names are taken and both can be
+  counted. `o2b search
   status` reports a parked index the live index outweighs as one the
   rule does not keep, without promising the next rebuild removes it: a
   keyword-only rebuild builds none, and may keep it again. The step that
@@ -1682,20 +1688,23 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   leaves the record for that writer. A lease loss during a file-set move
   stops the next rename and names any stranded paths; a parked set is not
   restored over an occupied live path. When both `.bak` and `.old` are
-  taken by indexes no verified rebuild may remove (one whose stored
-  embeddings cannot be counted, one richer in them than the live index),
+  taken and neither may go (its stored embeddings cannot be counted, or
+  no other index that passes its check, live or parked, holds as many),
   the rebuild refuses with `INDEX_LOCKED` and removes neither; the
-  message names the unreadable parked file and the `o2b search
-  set-aside` command that moves it aside, after which the next
-  rebuild parks the live index at the freed name. That refusal is
-  decided before the build whenever it can be: the parked names and
-  their readability are known up front, so the operator gets the answer
-  without a full build and no staging index of the full size is written
-  for a build that could not be swapped in. The preflight refuses only
-  what the swap would refuse: a live index that fails its integrity
-  check is left to the swap, which puts the parked `.old` back over it
-  and frees the name it needs, and whether a removal succeeds stays at
-  the swap too. A staging index a late refusal leaves behind is the one
+  message names the unreadable parked files, or both files when both can
+  be read, and the `o2b search set-aside` command that moves one aside,
+  after which the next rebuild parks the live index at the freed name.
+  That refusal is decided before the build, by the plan the swap follows,
+  so the answer comes without a full build and no staging index of the
+  full size is written for a build that could not be swapped in. The
+  plan judges a live index that fails its integrity check by the same
+  rule: a parked index, `.old` or `.bak`, takes its place, which frees
+  the name, only when that one passes its check and holds at least as
+  many stored embeddings. Three things only the swap can know: whether a
+  removal succeeds, whether a search holds a damaged live index open (it
+  is waited for, up to 30 seconds), and whether the live index is moved
+  away during that wait. Then the rebuild is refused at the swap, changes
+  neither parked index, and names the step that helps. A staging index a late refusal leaves behind is the one
   a later resumed rebuild uses. When the check after the swap cannot complete (on
   POSIX a search still holding the renamed file keeps its log beside
   it), the rebuild still succeeds: it says so on stderr and in

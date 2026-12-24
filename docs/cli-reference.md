@@ -2924,8 +2924,9 @@ o2b search reindex            Rebuild the SQLite + FTS5 index from scratch
                               A rebuild that cannot park the live index because both parked names
                               (.bak and .old) are held and neither can be released refuses BEFORE it
                               builds: the answer comes without a full build and no staging index is
-                              written; a live index that fails its integrity check is still replaced
-                              by the parked .old, as before; the refusal names the
+                              written; one of the indexes is released when another one that passes
+                              its check holds at least as many stored embeddings, a live index
+                              that fails its check included; the refusal names the
                               o2b search set-aside command that frees a name
                               A parked index the rebuild keeps is named at the end (path, size,
                               why, and the step that releases it; --json kept_parked_indexes)
@@ -3003,7 +3004,9 @@ o2b search status             Index status; an index on an older schema is upgra
                               in-place upgrade that fails - the failure that stopped it is kept as
                               the cause, while an index another writer holds stays a lock error;
                               parked_indexes lists each parked .bak/.old beside the index with its
-                              size, whether a rebuild keeps it, why, and the step that releases it
+                              size, whether a rebuild keeps it, why, and the step that releases it;
+                              when the next rebuild is refused because neither may go, that step is
+                              the o2b search set-aside command that frees a name
                               since v0.36.0 also reports the active embedding
                               signature (<provider>:<model>:<dimension>) and a refresh-cost estimate
                               Since v1.72.0 the estimate is null and printed as `price unknown` when
