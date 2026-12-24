@@ -134,7 +134,7 @@ On a store the same search costs nothing of its own: it is served from the one r
 Measured on 685 MB with every prefix verified before: the memory hook spends 3.3 s of processor time, most of it on the whole log, of which its readers use two event types. Two changes, both without effect on what a read returns:
 
 1. **A line nobody asked for is not parsed.** The start's log pass names the event types its readers use (`apply-evidence`, `dream`); a reader that asks for another type, or for all, still gets a read of its own. A typed read hands the scan a peek at the line. A line is passed over only when all of this holds: it lies in a prefix this machine verified before and that is unchanged; it begins with the envelope exactly as the store writes it, of kind `log-event`, with the device of its shard and an inline body whose event type is a plain word that was not asked for; no key of the envelope or of the event is repeated after that, and the line holds no unicode escape. Its clock is taken from the envelope and raises the receive floor as if it had been read. Every other line, and with it every compaction, blob body, unknown spelling and unverified line, is parsed as today.
-2. **The receive floor finds its store once per shard.** Today two paths are checked and resolved for every record with a newer clock. The key is computed when the store of a shard is found and used for the rest of that shard, as the engine's own reader does.
+2. **The receive floor finds its store once.** Today two paths are checked and resolved for every record with a newer clock. The resource object remembers the last store it was asked for, its root, state folder and id, and computes the key again only when one of the three differs.
 
 Together they take a third to two fifths off the processor time of the warm memory hook. Left out, with the reason:
 
@@ -177,8 +177,8 @@ Levels as in `docs/verification.md`: *example* is a pair of inputs that differ i
 
 | Part | Level | Sentence | Pair or fault | Check |
 | --- | --- | --- | --- | --- |
-| D9 | law | A typed log read returns the same events, unreadable shards and receive floor whether lines were passed over or all were parsed. | Fault: a peek that ignores a repeated key, and one that does not raise the floor. | `tests/core/store/read/unasked-log-lines.test.ts` |
-| D9 | example | The start reads the log once and its text is that of a start that parses every line. | A log with one dream event among many: one read, equal text. A reader of another type in the pass: a read of its own. | `tests/core/audit/log-read-pass-types.test.ts` |
+| D9 | law | A typed log read returns the same events, unreadable shards and receive floor whether lines were passed over or all were parsed. | Fault: a peek that ignores a repeated key, and one that does not raise the floor. | `tests/core/store/unasked-log-lines.test.ts` |
+| D9 | example | The start reads the log once and its text is that of a start that parses every line. | A log with one dream event among many: one read, equal text. A reader of another type in the pass: a read of its own. | `tests/core/brain/log-days.test.ts`, `tests/hooks/active-inject-log-reads.test.ts` |
 | D8 | law | For every set of day files, of one device or several, the search finds the digest a walk with a fresh listing finds. | Fault: a bound at the newest day already seen, with an older day added by another device. | `tests/core/delivery/latest-digest-listing.test.ts`, "finds what a fresh listing finds" |
 | D8 | example | The log folder is listed once in a search, however many days it walks. | 3 day files: one listing. 60 day files: one listing. | same file, "lists the folder once" |
 | D10 | example | A start with a pass due starts one detached pass and renders nothing itself; the pages are those of a pass run in place. | Pass due: one start, pages byte for byte those of a pass in place. Pass done within the hour: none. | `tests/hooks/view-render-worker.test.ts` |

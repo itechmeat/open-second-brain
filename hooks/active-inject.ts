@@ -76,7 +76,7 @@ import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/delivery/digest-brief.ts";
 import { boardStoreSource } from "../src/core/maintenance/board-store.ts";
-import { TRANSPORT_REACH } from "../src/core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND, TRANSPORT_REACH } from "../src/core/paths/index.ts";
 import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { loadInjectContextFailOpen } from "../src/core/delivery/inject-failopen.ts";
@@ -1239,9 +1239,14 @@ function budgetedSourceCount(meter: InjectionMeter): number {
 
 // The hook trusts what this machine verified of the store before
 // (`verified-prefixes.ts`), and reads the log once: the dream digest
-// notice, the active and the lessons digests share one read of it.
+// notice, the active and the lessons digests share one read of it, which
+// keeps the event types they ask for.
+const START_LOG_EVENTS: ReadonlySet<string> = new Set([
+  BRAIN_LOG_EVENT_KIND.dream,
+  BRAIN_LOG_EVENT_KIND.applyEvidence,
+]);
 trustVerifiedPrefixes();
-withWholeLogReadPass(main).catch(() => {
+withWholeLogReadPass(main, START_LOG_EVENTS).catch(() => {
   // Never crash the runtime; the session start should proceed
   // regardless of any hook misbehaviour.
 });

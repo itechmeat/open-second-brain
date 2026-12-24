@@ -20,6 +20,10 @@ import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { isoDateAt } from "../paths/index.ts";
 
 const DAY_MS = 24 * 3600 * 1000;
+
+/** The log events the list counts. */
+const COUNTED_LOG_EVENTS: ReadonlySet<string> = new Set([BRAIN_LOG_EVENT_KIND.applyEvidence]);
+
 export interface MostAppliedEntry {
   readonly preference: BrainPreference;
   readonly applied_30d: number;
@@ -80,7 +84,10 @@ export function computeMostApplied(
   const earliestDayPrefix = isoDateAt({ nowMs: windowStartMs - DAY_MS });
   // Only the window's days are read (on a store-only machine, only the
   // shards that can hold them); a missing `Brain/log/` lists no date.
-  const log = logDayReader(vault, { from: earliestDayPrefix });
+  const log = logDayReader(vault, {
+    from: earliestDayPrefix,
+    eventTypes: COUNTED_LOG_EVENTS,
+  });
 
   const counts = new Map<string, number>();
   // Shard-aware (Memory Integrity Suite): one discovery pass over every

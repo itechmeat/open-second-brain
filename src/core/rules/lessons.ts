@@ -264,6 +264,9 @@ export function computeLessons(
   return Object.freeze(entries.slice(0, limit).map((e) => Object.freeze(e)));
 }
 
+/** The log events a lesson is scored by. */
+const SCORED_LOG_EVENTS: ReadonlySet<string> = new Set([BRAIN_LOG_EVENT_KIND.applyEvidence]);
+
 /** Walk the log once, accumulating signed apply-evidence per pref. */
 function scoreApplyEvidence(
   vault: string | null,
@@ -274,7 +277,7 @@ function scoreApplyEvidence(
   keepEvent: ((entry: BrainLogEntry) => boolean) | undefined,
 ): void {
   const dirs = brainDirsOf(vault);
-  const log = logDayReader(vault);
+  const log = logDayReader(vault, { eventTypes: SCORED_LOG_EVENTS });
   if (!log.stored && !existsSync(dirs.log)) return;
 
   for (const datePrefix of log.dates) {

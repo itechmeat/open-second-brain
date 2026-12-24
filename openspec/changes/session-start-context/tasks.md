@@ -9,10 +9,10 @@ For every behaviour the check comes first, is run and seen failing, and the code
 
 ## 2. The reads of a large store (design D9)
 
-- [ ] 2.1 `tests/core/store/read/unasked-log-lines.test.ts`: the law over generated logs (ordinary lines, blob bodies, compactions, repeated keys, escapes, foreign devices, unverified tails) with the two seeded faults.
+- [ ] 2.1 `tests/core/store/unasked-log-lines.test.ts`: the law over generated logs (ordinary lines, blob bodies, compactions, repeated keys, escapes, foreign devices, unverified tails) with the two seeded faults.
 - [ ] 2.2 `src/core/store/read/log-events.ts` offers the peek of a typed read; `stream-read.ts`, `reader.ts` and the scan of `core/store-engine` carry it.
-- [ ] 2.3 `tests/core/audit/log-read-pass-types.test.ts`, then the event types of the start's log pass in `log-days.ts` and `hooks/active-inject.ts`.
-- [ ] 2.4 A test that two stores of one process keep receive floors of their own, then the floor key per shard in `reader.ts`.
+- [ ] 2.3 A pass test in `tests/core/brain/log-days.test.ts` and one in `tests/hooks/active-inject-log-reads.test.ts`, then the event types of the start's log pass in `log-days.ts` and `hooks/active-inject.ts`.
+- [ ] 2.4 A test that two stores of one process keep receive floors of their own, then the remembered floor key in `resources.ts` of `core/store-engine`.
 
 ## 3. The view pass beside the start (design D10)
 

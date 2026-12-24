@@ -33,7 +33,12 @@ import type { StoreInspection } from "../store-engine/index.ts";
 import { partitionDir } from "../store-engine/index.ts";
 import { flushVerifiedPrefixes } from "../store/verified-prefixes.ts";
 import type { BrainLogEntry, BrainLogParseWarning } from "../brain/log.ts";
-import { listLogDates, listLogShardFiles, readLogDay } from "../brain/log-jsonl.ts";
+import {
+  listLogDates,
+  listLogShardFiles,
+  readLogDay,
+  type LogShardFile,
+} from "../brain/log-jsonl.ts";
 
 /** One day of the operational log. */
 export interface LogDay {
@@ -90,6 +95,12 @@ let passCache: Map<string, CachedDays> | null = null;
  */
 let passReadsWhole = false;
 
+/**
+ * The event types the open whole-log pass reads the log for, or `null` for
+ * every type. A reader that asks for others gets a read of its own.
+ */
+let passTypes: ReadonlySet<string> | null = null;
+
 /** How the store log was read, for diagnostics: whole-stream reads and cache hits. */
 const stats = { storeReads: 0, cacheHits: 0 };
 
@@ -132,22 +143,41 @@ export function withLogReadPass<T>(fn: () => T): T {
  * chased by every reader after it. An event this process appends is seen
  * by the readers after it, as in any pass.
  *
+ * `eventTypes` names the types the readers of the pass ask for: its one
+ * read keeps those alone and passes over the other lines of a verified
+ * prefix without parsing them (`read/log-events.ts`). A reader inside the
+ * pass that asks for another type, or for every event, gets the whole
+ * answer from a read of its own.
+ *
  * When the outermost pass ends, what the reads in it verified is written
  * to this machine's memory of verified prefixes (`verified-prefixes.ts`,
  * a hook that trusts it), not left to the process exit: a hook the host
  * kills after its pass keeps it.
  */
-export async function withWholeLogReadPass<T>(fn: () => Promise<T>): Promise<T> {
+export async function withWholeLogReadPass<T>(
+  fn: () => Promise<T>,
+  eventTypes?: ReadonlySet<string>,
+): Promise<T> {
   if (passCache !== null) return fn();
   passCache = new Map();
   passReadsWhole = true;
+  passTypes = eventTypes ?? null;
   try {
     return await fn();
   } finally {
     passCache = null;
     passReadsWhole = false;
+    passTypes = null;
     flushVerifiedPrefixes();
   }
+}
+
+/** The event types the open pass reads the log for when a reader asks for `asked`. */
+function typesRead(asked: ReadonlySet<string> | undefined): ReadonlySet<string> | undefined {
+  if (!passReadsWhole) return asked;
+  if (passTypes === null) return undefined;
+  const named = passTypes;
+  return asked !== undefined && [...asked].every((type) => named.has(type)) ? named : asked;
 }
 
 function logFingerprint(store: StoreInspection): string {
@@ -197,8 +227,8 @@ export function storeLogDays(vault: string | null, context: LogDaysContext = {})
   if (source.kind === "legacy") return null;
   const asked = context.eventTypes;
   if (passCache === null || source.store === null) return readDays(readContext, asked);
-  // A pass that reads the whole log serves a typed read from it.
-  const types = passReadsWhole ? undefined : asked;
+  // A pass that reads the whole log serves a typed read from its one read.
+  const types = typesRead(asked);
   // A read of some types is cached apart from the whole read.
   const typesKey = types === undefined ? "*" : [...types].toSorted().join(",");
   // A dream window's view (`read-view.ts`) reads another log than the whole one.
@@ -305,15 +335,19 @@ export function logDayReader(
     (options.to === undefined || date <= options.to);
   if (readSource(readContext).kind === "legacy") {
     const root = legacyVaultOf(vault, "logDayReader");
-    // The date list walks the log folder, so it is read only when asked
-    // for: a reader of one day (`o2b://log/{date}`) never lists them all.
+    // The log folder is listed once, when the dates are asked for, and the
+    // one listing serves every day read after it: a walk over the days of
+    // years would otherwise list the folder once per day. A reader of one
+    // day (`o2b://log/{date}`) never asks for the dates.
+    let shards: ReadonlyArray<LogShardFile> | undefined;
     let dates: ReadonlyArray<string> | undefined;
     return {
       stored: false,
       get dates() {
-        return (dates ??= listLogDates(root).filter(inRange));
+        shards ??= listLogShardFiles(root);
+        return (dates ??= [...new Set(shards.map((f) => f.date))].toSorted().filter(inRange));
       },
-      day: (date) => readLogDay(root, date),
+      day: (date) => readLogDay(root, date, shards),
     };
   }
   const windowed = options.from !== undefined || options.to !== undefined;

@@ -47,7 +47,14 @@ import { COMPACTED_KIND } from "../../store-engine/index.ts";
 import { BLOB_REF_KEY, type StorePartition } from "../../store-engine/index.ts";
 import { legacyFloorStore, legacyStoreResources, noteRootClock } from "../clock-floor.ts";
 import type { StoreRecord } from "../../store-engine/index.ts";
-import { fromCaller, replacedShards, rethrowCaller, scanShard, shardScanGap } from "../reader.ts";
+import {
+  fromCaller,
+  replacedShards,
+  rethrowCaller,
+  scanShard,
+  shardScanGap,
+  type PassOver,
+} from "../reader.ts";
 import type {
   Compaction,
   ReadRecord,
@@ -138,6 +145,12 @@ export interface StreamReadOptions {
   readonly until?: ReadonlyMap<string, number>;
   /** The state folders of the reading machine (default: this process's). */
   readonly dirs?: StateDirs | undefined;
+  /**
+   * The clock of a line `keep` would drop, so the line need not be parsed
+   * (`reader.ts` `PassOver`), or `null`. A reader that names it returns what
+   * it returns without it; a read through `tails` does not ask it.
+   */
+  readonly passOver?: PassOver;
 }
 
 /**
@@ -301,6 +314,7 @@ function scanKeeping(
   checkpoint: (() => void) | undefined,
   dirs: StateDirs | undefined,
   until?: number,
+  passOver?: PassOver,
 ): ShardPass {
   const records: ReadRecord[] = [];
   let anyPending = 0;
@@ -309,6 +323,7 @@ function scanKeeping(
     dirs,
     ...(offset > 0 ? { offset } : {}),
     ...(until !== undefined ? { until } : {}),
+    ...(passOver !== undefined ? { passOver } : {}),
   };
   const scan = scanShard(path, options, (r) => {
     if (checkpoint !== undefined) fromCaller(checkpoint);
@@ -700,6 +715,7 @@ export function readStreamRecords(
               options.checkpoint,
               options.dirs,
               until,
+              options.passOver,
             )
           : readShardWithTails(
               shard.path,

@@ -23,7 +23,11 @@ import { listLogShardFiles, readLogDay, type LogShardFile } from "../../brain/lo
 import type { BrainLogEntry } from "../../brain/log.ts";
 import type { BrainLogEventKind } from "../../brain/types.ts";
 import { LOG_EVENT_KIND } from "../constants.ts";
-import { STORE_PARTITIONS, type StorePartition } from "../../store-engine/index.ts";
+import {
+  STORE_FORMAT_VERSION,
+  STORE_PARTITIONS,
+  type StorePartition,
+} from "../../store-engine/index.ts";
 import { compareRecords, type StoreRecord } from "../../store-engine/index.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
 import { activeStoreReadView } from "./read-view.ts";
@@ -197,6 +201,36 @@ export interface StoreLogReadOptions {
   readonly until?: ReadonlyMap<StorePartition, ReadonlyMap<string, number>>;
 }
 
+/** One inline log event exactly as the store writes it, up to its event type. */
+const LOG_LINE_HEAD_RE = new RegExp(
+  String.raw`^\{"v":${STORE_FORMAT_VERSION},"id":"[0-9A-Z]+","hlc":"([0-9.]+)","device":"([^"\\]+)",` +
+    String.raw`"agent":"[^"\\]*","kind":"${LOG_EVENT_KIND}","scope":(?:null|"[^"\\]*"),` +
+    String.raw`"topic":(?:null|"[^"\\]*"),"sum":"[0-9a-f]+","body":\{"timestamp":"[^"\\]*",` +
+    String.raw`"event_type":"([a-z-]+)","body":`,
+);
+
+/** A key that, named again after the head, would replace what the head says. */
+const RESTATED_KEY_RE = /"(?:hlc|device|kind|body|event_type)"\s*:/;
+
+/**
+ * The clock of a log line whose event type is not among `asked`, or `null`
+ * for a line that has to be parsed. It answers only where the head of the
+ * line decides the record: the line begins as the store writes an inline
+ * log event of `shardDevice`, the event type is a plain word, no key that
+ * could replace one of these is named again after it, and no letter of a
+ * key can hide behind a unicode escape.
+ */
+export function unaskedLogLine(
+  text: string,
+  shardDevice: string | null,
+  asked: ReadonlySet<string>,
+): string | null {
+  const head = LOG_LINE_HEAD_RE.exec(text);
+  if (head === null || head[2] !== shardDevice || asked.has(head[3]!)) return null;
+  if (text.includes("\\u")) return null;
+  return RESTATED_KEY_RE.test(text.slice(head[0].length)) ? null : head[1]!;
+}
+
 function storeLogEvents(
   range: LogDateRange,
   store: Extract<ReturnType<typeof readSource>, { kind: "store" }>["store"],
@@ -241,6 +275,9 @@ function storeLogEvents(
                 ? { until: until.get(partition) ?? new Map<string, number>() }
                 : {}),
               keep,
+              ...(eventTypes !== undefined
+                ? { passOver: (text, device) => unaskedLogLine(text, device, eventTypes) }
+                : {}),
             },
           );
     unreadable.push(...read.unreadable.map((rel) => `${partition}/${rel}`));
