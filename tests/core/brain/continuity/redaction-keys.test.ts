@@ -1,0 +1,90 @@
+/**
+ * A stored activity row hides the value of a field named as a credential,
+ * whatever the value looks like, and keeps the fields the product works with.
+ */
+import { describe, expect, test } from "bun:test";
+import * as fc from "fast-check";
+
+import { safeContinuityPayload } from "../../../../src/core/audit/continuity/redaction.ts";
+import { REDACTION_PLACEHOLDER } from "../../../../src/core/redactor.ts";
+import {
+  credentialName,
+  ordinaryName,
+  REDACTION_RUNS,
+  secretValue,
+  VALUE_CORE,
+} from "../../../helpers/secret-cases.ts";
+
+/** A value of any type that holds the generated secret, or stands for one. */
+const typedSecret = secretValue.chain((text) =>
+  fc.constantFrom<unknown>(text, 4821, true, [text, 1], { nested: { note: text } }),
+);
+
+describe("a stored payload", () => {
+  test("a field with a credential name is hidden for every type of value, at any depth", async () => {
+    await fc.assert(
+      fc.property(
+        credentialName,
+        typedSecret,
+        fc.integer({ min: 0, max: 3 }),
+        (name, value, depth) => {
+          let payload: Record<string, unknown> = { [name]: value };
+          for (let i = 0; i < depth; i += 1) payload = { rows: [payload] };
+          const out = safeContinuityPayload(payload);
+          const text = JSON.stringify(out.payload);
+          expect(text).toContain(`${JSON.stringify(name)}:"${REDACTION_PLACEHOLDER}"`);
+          expect(text).not.toContain(VALUE_CORE);
+          expect(out.redacted).toBe(true);
+        },
+      ),
+      { numRuns: REDACTION_RUNS },
+    );
+  });
+
+  test("a field with any other name and ordinary text is stored unchanged", async () => {
+    await fc.assert(
+      fc.property(
+        ordinaryName,
+        fc.oneof(
+          fc.stringMatching(/^[a-z ]{0,30}$/),
+          fc.integer(),
+          fc.boolean(),
+          fc.constant(null),
+        ),
+        (name, value) => {
+          const payload = { [name]: value, rows: [{ [name]: value }] };
+          const out = safeContinuityPayload(payload);
+          expect(out.payload).toEqual(payload);
+          expect(out.redacted).toBe(false);
+        },
+      ),
+      { numRuns: REDACTION_RUNS },
+    );
+  });
+
+  test("counts and verdicts by page or session keep their references and numbers", () => {
+    const payload = {
+      by_source: { "notes/api-token": 3 },
+      verdicts: { "session-token": "present" },
+    };
+    expect(safeContinuityPayload(payload).payload).toEqual(payload);
+  });
+
+  test("a hidden value still marks the row private, and an absent one stays absent", () => {
+    const out = safeContinuityPayload({ password: "<private>x</private>", token: null });
+    expect(out.payload).toEqual({ password: REDACTION_PLACEHOLDER, token: null });
+    expect(out.private).toBe(true);
+  });
+
+  test("a named pair and the argument after a flag are read as in an export", () => {
+    const text = JSON.stringify(
+      safeContinuityPayload({
+        env: [{ name: "DB_PASSWORD", value: VALUE_CORE }],
+        argv: ["tool", "--password", VALUE_CORE, "--verbose"],
+      }).payload,
+    );
+    expect(text).not.toContain(VALUE_CORE);
+    expect(text).toContain("--verbose");
+    expect(text).toContain("DB_PASSWORD");
+  });
+});
