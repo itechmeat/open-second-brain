@@ -12,6 +12,8 @@ Text that reaches the memory is served by search, copied by sync and written int
 4. A credential that follows a terminal colour code is hidden like any other.
 5. A share link of 1Password, Bitwarden Send, Proton Pass, Keeper or Yopass keeps its address and loses its key.
 6. One-time codes and login links are taken out of received text before it is stored: captured messages, session transcripts and what is made from them, and ingested sources. The source file itself is not changed.
+7. A login cookie is hidden in more names and layouts, and in a tree of values as in its text.
+8. The `--json` envelope of commands without a JSON form of their own uses the common redactor.
 
 ## Capabilities
 
@@ -21,6 +23,6 @@ Text that reaches the memory is served by search, copied by sync and written int
 
 ## Impact
 
-1. Code: `src/core/redactor.ts`, `src/core/audit/continuity/redaction.ts`, `src/core/reliability/audit.ts`, `src/core/sources/ingest/table-note.ts`, `src/core/sources/ingest/extract-source.ts`, `src/core/sources/ingest/ingest.ts`, `src/core/sources/capture/capture-note.ts`, `src/core/brain/sessions/`, `src/core/brain/session-recall.ts`, `src/core/brain/session-lifecycle.ts`, `src/core/brain/recompile.ts`, `src/core/brain/payload-registry.ts`, `src/cli/brain/verbs/handoff.ts`.
+1. Code: `src/core/redactor.ts`, `src/core/audit/continuity/redaction.ts`, `src/core/reliability/audit.ts`, `src/core/sources/ingest/table-note.ts`, `src/core/sources/ingest/extract-source.ts`, `src/core/sources/ingest/ingest.ts`, `src/core/sources/capture/capture-note.ts`, `src/core/brain/sessions/`, `src/core/brain/session-recall.ts`, `src/core/brain/session-lifecycle.ts`, `src/core/brain/payload-registry.ts`, `src/core/delivery/handoff.ts`, `src/cli/json-helpers.ts`.
 2. Built again: `openclaw/index.js` and the catalog index.
-3. No setting, command or tool is added.
+3. No setting, command or tool is added. The placeholder in the `--json` envelope of commands without a JSON form of their own becomes the common one.

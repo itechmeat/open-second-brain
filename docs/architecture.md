@@ -407,13 +407,36 @@ under a name that declares a credential, a Bearer token, a JWT and a login
 cookie. A cookie is read by its place: a `Cookie:` or `Set-Cookie:` header in
 raw text, in JSON or in an HTTP archive, an archive's `cookies` list, and what
 follows `--cookie`, or `-b` behind `curl`. A value with no `name=` in it stays,
-so the name of a cookie file does. With token redaction on (exports to a file,
-the audit trail and the output of `o2b brain secret run`, custom maintenance
+so the name of a cookie file does. A cookie is also read under a name that
+contains the word (`SESSION_COOKIE`, `cookieHeader`, a `cookieJar` list), in a
+header set in bold or in a table, folded over several lines, or copied with the
+name on one line and the value on the next. A tree of values, such as an
+activity row or an export, is read like the text. With token redaction on
+(exports to a file, the audit trail and the output of `o2b brain secret run`, custom maintenance
 tasks) also a bare token: a long run of mixed letters and digits, or one of a
 known shape of OpenAI, Stripe, GitHub, Slack, AWS, Google, GitLab, Doppler,
 Supabase, Cloudflare or a Telegram bot. It is a safety net, not a proof: a
 map of cookie names to values, the lines of a cookie file and a token without a
-known shape can pass.
+known shape can pass, and so can a cookie in XML, in url-encoded text or in the
+printed form of a program's object.
+
+Three more readings hold for all text the redactor sees:
+
+1. A terminal colour code in front of a credential changes nothing.
+2. The fragment of a password share link (1Password, Bitwarden Send, Proton
+   Pass, Keeper, Yopass) is replaced; its address stays.
+3. Token redaction only adds: what is hidden without it is hidden with it.
+
+A table that lists settings (CSV or TSV) has the value of a setting named as a
+credential replaced, in the note and in the archived copy. A stored activity row
+has the whole value of such a field replaced, whatever its type.
+
+Text that comes from outside also loses its one-time codes and login links
+before it is stored: a captured message, a session transcript with the notes,
+facts and recall made from it, and an ingested source with its page and its
+archived copy. A code is recognised by an English sentence that binds it to a
+sign-in, or by the line that binds it to a site; a link by a path that names the
+action and a random value after it. The source file itself is never changed.
 
 Every path that writes vault content to a destination OUTSIDE the vault - the
 export verbs and `o2b export-config` - goes through `src/core/egress/guard.ts`

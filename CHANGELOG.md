@@ -48,6 +48,14 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **Private files stay yours alone.** Snapshot archives, the records and the temporary database of a store migration, the run files of a dream agent and restored secrets are closed to other accounts of the machine. Migration records an earlier release left open are closed at the next run, import or session start. A secret is not copied into a folder that could not be closed first.
 - **The write gate of the pulse board sees a command it could overlook.** Earlier releases could miss a command that is yours alone when certain shell expressions stood in front of it in the same call, so an agent could have run it. Such a command is refused now. A command too long or too deeply nested to be judged in time is refused with that reason, where the time limit of the host could let it through before.
 - **A restore writes through no link that leads out of the vault, and a revoked token stays revoked.** This concerns `o2b state rollback` and the way back from a store migration. The recovery of a stopped skill accept changes a file outside the vault only on the machine that began it.
+- **More secrets are hidden before text is stored.** This holds for new text; pages and rows written earlier stay as they are.
+  - One-time codes and login links are taken out of captured messages, session transcripts and ingested sources, and out of everything made from them. English sentences are recognised. Your source files are not changed.
+  - A table that lists settings is stored with the values of passwords, tokens and keys hidden, in the note and in the archived copy.
+  - Activity rows hide the whole value of a field named as a credential, also a number or a list.
+  - The key in a share link of 1Password, Bitwarden Send, Proton Pass, Keeper or Yopass is hidden; the address stays.
+  - Credentials in coloured terminal output are hidden like any other, and hiding bare tokens no longer leaves the value of a label that looks like a token itself.
+  - Login cookies are recognised in more names and layouts, and in lists of headers and arguments as in plain text.
+  - The `--json` envelope of commands without a JSON form of their own uses the same redaction as the rest. Its placeholder is now `***REDACTED***` instead of `[REDACTED]`.
 
 ### Added
 

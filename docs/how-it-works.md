@@ -2182,14 +2182,20 @@ terminal. One limit of the chunk alignment remains, and it loses no
 content: a single row longer than one group's token budget forms a
 group of its own and can still be split across search chunks.
 
+In a table that lists settings, a row whose name cell names a credential
+has its value replaced. Such a table has a column headed as a value, or
+exactly two columns, the first of them the name. The archived copy of the
+source has the same cells replaced. One-time codes and login links are
+taken out of the page and the archived copy too.
+
 The redactor does not catch everything in a cell. It replaces whole
 columns under a credential-named header, `key=value` and `key: value`
 pairs, JSON entries, Bearer tokens, JWTs, login cookies (a `Cookie:` or
-`Set-Cookie:` header, curl's `-b` and `--cookie`), private regions and URL
-userinfo. It does not redact a bare vendor token (an access key with a
+`Set-Cookie:` header, curl's `-b` and `--cookie`), the keys of password
+share links, private regions and URL userinfo. It does not redact a bare vendor token (an access key with a
 vendor prefix and nothing naming it), a base64 or other high-entropy
 blob, a PEM block inside a quoted multi-line cell, or a credential-like
-value under a header that does not name a credential. Bare tokens are
+value that neither its header nor its row names. Bare tokens are
 left on purpose, because a token pass would also erase order ids, SKUs
 and hashes. Such a value reaches the summary page, full-text search and
 the embeddings, as it already sits in the source file in the vault.

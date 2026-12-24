@@ -122,3 +122,26 @@ The system SHALL remove one-time codes and login links from received text before
 
 - **WHEN** a message says `invoice 482913 is paid`, names an error code, a postal code or a standard, or links to a guide about resetting a password
 - **THEN** the text is stored unchanged
+
+### Requirement: Login cookies in names, layouts and trees
+
+The system SHALL hide a login cookie under a name that holds the word, in a header laid out by a document or a browser, and in a tree of values wherever the text of that tree hides it. Text about cookies that holds no cookie SHALL stay.
+
+#### Scenario: Raw header list
+
+- **WHEN** a stored row or an export holds a list with the header name `Cookie` followed by its value
+- **THEN** the value is hidden and the other headers stay
+
+#### Scenario: Name of a cookie
+
+- **WHEN** a setting names a cookie, as in `SESSION_COOKIE=laravel_session`
+- **THEN** the text stays as it is
+
+### Requirement: One redactor for command output
+
+The system SHALL hide credentials in the `--json` envelope of a command without a JSON form of its own by the common redactor. Identifiers and file names in it SHALL stay.
+
+#### Scenario: Token in the output
+
+- **WHEN** such a command prints a labelled credential or a token with a vendor's prefix
+- **THEN** the envelope holds the placeholder instead
