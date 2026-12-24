@@ -68,6 +68,9 @@ export const STORE_MIGRATION_GROUPS: Readonly<
   workerLog: {
     "./worker-log.ts": ["beginWorkerLogAttempt", "workerLogAttemptHeader"],
   },
+  marker: {
+    "./marker-id.ts": ["idForMissingMarker"],
+  },
   relocation: {
     "./move-into-vault.ts": ["moveStoreIntoVault", "planMoveIntoVault"],
   },
@@ -89,7 +92,7 @@ export const STORE_MIGRATION_GROUPS: Readonly<
   },
   diagnostics: {
     "./auto-probe.ts": ["interruptedSwitch", "ownMigrationRunRead"],
-    "./backup.ts": ["readSyncCopiesArchive", "syncCopiesListPath"],
+    "./backup.ts": ["knownVaultId", "readSyncCopiesArchive", "syncCopiesListPath"],
     "./cohort-here.ts": ["cohortStatusHere", "migrationStoreHere"],
     "./device-evidence.ts": ["legacyDeviceEvidence"],
     "./journal.ts": ["migrationDir"],

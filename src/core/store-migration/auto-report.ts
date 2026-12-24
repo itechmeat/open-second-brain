@@ -404,7 +404,7 @@ function pendingRollbackReport(
   return report(AUTO_MIGRATION_STATE.failed, {
     message: `${text}; finish it with \`${AUTO_MIGRATION_ROLLBACK_COMMAND}\``,
     nextStart:
-      "nothing: the automatic migration never migrates over a rollback, and it is off on this " +
+      "does nothing: the automatic migration never migrates over a rollback, and it is off on this " +
       "machine",
     manualCommand: AUTO_MIGRATION_ROLLBACK_COMMAND,
     settingProblem: f.settingProblem,
@@ -457,7 +457,7 @@ function stoppedGate(nextStart: string, message: string): AutoMigrationReport {
 function notNeeded(): AutoMigrationReport {
   return report(AUTO_MIGRATION_STATE.notNeeded, {
     message: "no legacy brain data on this machine; nothing to migrate",
-    nextStart: "nothing",
+    nextStart: "does nothing",
   });
 }
 
@@ -474,7 +474,7 @@ function failedReport(
     nextStart:
       nextStart ??
       (autoMigrationBackoffActive(failure, f.now)
-        ? `nothing until ${failure.retryAfter}, then it tries again`
+        ? `does nothing until ${failure.retryAfter}, then it tries again`
         : "tries again"),
     manualCommand: failure.manualCommand,
     error: failure.error,
@@ -630,13 +630,16 @@ function waitingReport(
           storeNotArrivedText(waiting.firstMachines, waiting.since),
         )}`
       : waiting.reason !== null
-        ? `the automatic store migration waits: ${printable(waiting.reason)}`
+        ? `the automatic store migration waits: ${printable(waiting.reason.replace(/\.$/, ""))}`
         : waitingForCut(waiting),
-    ...(waiting.reason === null ? { manualCommand: MIGRATE_STORE_COMMAND } : {}),
+    // A wait on another machine's migration names it; the others end by themselves.
+    ...(waiting.reason === null || (waiting.firstMachines.length > 0 && !waiting.awaitsStore)
+      ? { manualCommand: MIGRATE_STORE_COMMAND }
+      : {}),
     nextStart:
       nextStart ??
       (f.storeAbsent && autoMigrationWaitStillFresh(waiting, f.now)
-        ? "nothing until that store arrives by sync, or until " +
+        ? "does nothing until that store arrives by sync, or until " +
           `${new Date(Date.parse(waiting.since) + AUTO_MIGRATION_WAIT_RECHECK_MS).toISOString()}, ` +
           "when it looks at the synced log again"
         : "tries again"),
@@ -655,7 +658,7 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
           "this machine switched to the brain store, but its migration run state does not " +
           "record that the switch finished, so the automatic migration finishes and " +
           "announces nothing more",
-        nextStart: `nothing: run \`${MIGRATE_STORE_COMMAND}\` to finish it by hand`,
+        nextStart: `does nothing: run \`${MIGRATE_STORE_COMMAND}\` to finish it by hand`,
         manualCommand: MIGRATE_STORE_COMMAND,
       });
     case "not-available":
@@ -667,7 +670,7 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
         // vault, so the repair is what to report, not an import to offer.
         return report(AUTO_MIGRATION_STATE.pending, {
           message: `this machine switched to the brain store, but ${f.error ?? "its vault binding cannot be read"}`,
-          nextStart: "nothing: the vault binding is repaired by hand",
+          nextStart: "does nothing: the vault binding is repaired by hand",
           manualCommand: VAULT_BINDING_REPAIR_COMMAND,
         });
       }
@@ -679,13 +682,13 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
             "this machine switched to the brain store, but this vault's legacy tree was never " +
             "imported",
           nextStart:
-            "nothing: the automatic migration runs only on a machine that has not switched",
+            "does nothing: the automatic migration runs only on a machine that has not switched",
           manualCommand: manual,
         });
       }
       return report(AUTO_MIGRATION_STATE.done, {
         message: "this machine switched to the brain store",
-        nextStart: "nothing",
+        nextStart: "does nothing",
       });
     case "disabled":
     case "skipped": {
@@ -698,8 +701,8 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
       if (f.runRolledBack) return noneReport("rolled-back", f, manual);
       const off =
         f.settingProblem !== null
-          ? "nothing: the automatic migration is off on this machine; run it by hand"
-          : "nothing: the automatic migration is off on this machine (auto_store_migration: " +
+          ? "does nothing: the automatic migration is off on this machine; run it by hand"
+          : "does nothing: the automatic migration is off on this machine (auto_store_migration: " +
             "false); run it by hand";
       // A failure recorded before the opt-out stays reported: no start
       // retries it any more, and the manual command is what is left.
@@ -740,7 +743,7 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
           "a migration into the brain store is available on this machine; this machine was " +
           "rolled back to the legacy layout",
         nextStart:
-          "nothing: the automatic migration does not redo a rollback; run the migration by " +
+          "does nothing: the automatic migration does not redo a rollback; run the migration by " +
           "hand when you want the brain store again",
         manualCommand: manual,
       });
@@ -753,7 +756,7 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
           message:
             "this machine switched to the brain store, but its migration run state cannot be " +
             "read right now, so whether its switch finished is not known",
-          nextStart: "nothing until this machine's migration run state can be read",
+          nextStart: "does nothing until this machine's migration run state can be read",
           manualCommand: MIGRATE_STORE_COMMAND,
         });
       }
@@ -762,7 +765,7 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
         message:
           "the automatic store migration waits: this machine's migration run state cannot be " +
           "read right now, so it cannot tell whether a run was rolled back",
-        nextStart: "nothing until this machine's migration run state can be read",
+        nextStart: "does nothing until this machine's migration run state can be read",
         manualCommand: MIGRATE_STORE_COMMAND,
       });
     case "waiting":
@@ -771,7 +774,7 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
         : report(AUTO_MIGRATION_STATE.waiting, {
             automatic: true,
             message: "the automatic store migration waits for a store to arrive by sync",
-            nextStart: "nothing until that store arrives by sync",
+            nextStart: "does nothing until that store arrives by sync",
           });
     case "backoff":
       return f.failure !== null
@@ -794,7 +797,7 @@ function noneReport(why: GateNone, f: ReportFacts, manual: string | null): AutoM
       return report(AUTO_MIGRATION_STATE.running, {
         automatic: true,
         message: what,
-        nextStart: "nothing: it leaves the running migration alone",
+        nextStart: "does nothing: it leaves the running migration alone",
         pid: f.running?.pid ?? null,
         since: f.running?.since ?? null,
       });

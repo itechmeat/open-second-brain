@@ -28,6 +28,7 @@ import {
 } from "../core/store/fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { markerOperation } from "../helpers/store-migration-site.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -35,6 +36,10 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const { bootstrapBrain } = await openInstall().brain();
 
 let env: StoreEnv;
+
+/** `o2b brain init` for `vault`, with what the command hands it. */
+const init = (vault: string) =>
+  bootstrapBrain(vault, { configPath: env.configPath, ...markerOperation(env.configPath) });
 
 function start(options: StoreEnvOptions = {}): void {
   env = makeStoreEnv("o2b-init-store-", { legacyTree: false, ...options });
@@ -133,9 +138,7 @@ describe("o2b brain init on a vault without Brain/ whose store holds records", (
     mkdirSync(join(inVault, "shared", "events", "dev-z"), { recursive: true });
     writeFileSync(join(inVault, "shared", "events", "dev-z", "2026-12.jsonl"), "");
 
-    expect(() => bootstrapBrain(env.vault, { configPath: env.configPath })).toThrow(
-      "holds records and no store.json yet",
-    );
+    expect(() => init(env.vault)).toThrow("holds records and no store.json yet");
     expect(hasTree()).toBe(false);
     // Neither do the two that need a brain in the vault.
     const guard = ["brain", "protect", "--target", "claudecode", "--apply", "--yes"];
@@ -180,7 +183,7 @@ describe("o2b brain init makes its tree as before", () => {
   test("in a vault with no store", () => {
     env.cleanup();
     start({ partitions: [] });
-    bootstrapBrain(env.vault, { configPath: env.configPath });
+    init(env.vault);
     expect(mode()).toBe("legacy");
   });
 
@@ -190,14 +193,14 @@ describe("o2b brain init makes its tree as before", () => {
     expect(doctor).toContain("next: o2b init --vault <path>");
     expect(doctor).not.toContain("o2b brain init");
 
-    bootstrapBrain(env.vault, { configPath: env.configPath });
+    init(env.vault);
     expect(mode()).toBe("legacy");
   });
 
   test("in a vault that has the folder, whatever its store holds", async () => {
     await recordRule("tea");
     mkdirSync(join(env.vault, "Brain"));
-    bootstrapBrain(env.vault, { configPath: env.configPath });
+    init(env.vault);
     expect(existsSync(join(env.vault, "Brain", "_brain.yaml"))).toBe(true);
   });
 
@@ -205,7 +208,7 @@ describe("o2b brain init makes its tree as before", () => {
     await recordRule("tea");
     const other = join(env.parent, "other");
     mkdirSync(other);
-    bootstrapBrain(other, { configPath: env.configPath });
+    init(other);
     expect(existsSync(join(other, "Brain", "_brain.yaml"))).toBe(true);
   });
 });
@@ -241,7 +244,7 @@ describe("what the diagnostics advise", () => {
   test("a tree without its settings file and without a store is promised no migration", async () => {
     env.cleanup();
     start({ partitions: [], dualWrite: false });
-    bootstrapBrain(env.vault, { configPath: env.configPath });
+    init(env.vault);
     await recordRule("tea");
     const promise = "migrates it on its own: the next start";
     expect((await o2b("brain", "doctor")).stdout).toContain(promise);
@@ -264,7 +267,7 @@ describe("what the diagnostics advise", () => {
 test("a lost settings file is restored first, and upgrade says a whole sentence", async () => {
   await recordRule("tea");
   mkdirSync(join(env.vault, "Brain"));
-  bootstrapBrain(env.vault, { configPath: env.configPath });
+  init(env.vault);
   await recordRule("milk");
   rmSync(join(env.vault, "Brain", "_brain.yaml"));
 
@@ -294,7 +297,7 @@ test("the connect command names the shell where the two Windows shells differ", 
 describe("a machine that a Brain/ folder already turned away from its store", () => {
   const shapes: ReadonlyArray<readonly [string, () => void]> = [
     ["an empty folder", () => {}],
-    ["what brain init makes", () => bootstrapBrain(env.vault, { configPath: env.configPath })],
+    ["what brain init makes", () => init(env.vault)],
   ];
   for (const [label, fill] of shapes) {
     test(`${label}: the diagnostics name the way back, and it works`, async () => {

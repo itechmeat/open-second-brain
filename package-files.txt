@@ -920,7 +920,6 @@ src/core/brain/types.ts
 src/core/brain/undated-quantity.ts
 src/core/brain/vault-identity.ts
 src/core/brain/vault-instruction-file.ts
-src/core/brain/vault-seed.ts
 src/core/brain/wikilink.ts
 src/core/brain/yaml-parse.ts
 src/core/claims/atomic-facts.ts
@@ -1963,6 +1962,7 @@ src/core/store-migration/later.ts
 src/core/store-migration/legacy-claims.ts
 src/core/store-migration/legacy-scan.ts
 src/core/store-migration/local-state.ts
+src/core/store-migration/marker-id.ts
 src/core/store-migration/migrate.ts
 src/core/store-migration/migration-host.ts
 src/core/store-migration/migration-records.ts

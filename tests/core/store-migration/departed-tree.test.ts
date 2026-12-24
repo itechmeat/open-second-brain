@@ -20,7 +20,16 @@ import { join } from "node:path";
 import { readVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
+import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
+import { readPartition } from "../../../src/core/store/state-digest.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { storesStateDir } from "../../../src/core/store/store-paths.ts";
+import { MCPServer } from "../../../src/mcp/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { runCli } from "../../helpers/run-cli.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
@@ -81,15 +90,23 @@ function arrive(fill: (brain: string) => void): void {
   expect(storeOnlyMode({ vault: b.vault }).reason).toBe("legacy");
 }
 
+const recordsAt = (root: string): StoreRecord[] =>
+  (["shared", "private"] as const).flatMap((partition) =>
+    readPartition(join(root, partition)).flatMap((shard) => shard.all),
+  );
+
 /** The legacy items the store holds, each as often as it was imported. */
 const importedItems = (m: VaultMachine): string[] =>
-  m
-    .records()
+  recordsAt(m.root())
     .flatMap((r) => {
       const mark = r.body["migrated"] as { readonly key: string } | undefined;
       return mark === undefined || r.body["event_type"] === "snapshot" ? [] : [mark.key];
     })
     .toSorted();
+
+/** Run a command on dev-b, as a new process of that machine. */
+const o2b = (...args: string[]) =>
+  runCli([...args, "--vault", b.vault], { env: { OPEN_SECOND_BRAIN_CONFIG: defaultConfigPath() } });
 
 const index = (brain: string) =>
   writeFileSync(join(brain, "_INDEX.md"), "---\ntitle: Index\ntype: index\n---\n\n# Vault Index\n");
@@ -203,15 +220,125 @@ describe("a later machine after the tree left the vault", () => {
   });
 });
 
+describe("a vault whose marker is gone, and the commands that name the way", () => {
+  /** dev-b with the whole vault but the marker: its `Brain/` was deleted by hand and made again. */
+  const withoutMarker = (): void => {
+    fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel === "Brain/vault-id.json" });
+    writeFileSync(join(b.vault, "Brain", "_brain.yaml"), "schema_version: 1\n");
+    b.use();
+  };
+  test("the doctor names the command, which names brain init, which gives the id back", async () => {
+    withoutMarker();
+    const before = importedItems(b);
+
+    const doctor = (await o2b("brain", "doctor")).stdout;
+    expect(doctor).toContain("run `o2b brain migrate-store`");
+    expect(doctor).not.toContain("o2b brain init");
+    const waiting = await o2b("brain", "migrate-store");
+    expect(waiting.returncode).toBe(1);
+    expect(waiting.stdout).toContain("run `o2b brain init`");
+
+    expect((await o2b("brain", "init")).returncode).toBe(0);
+
+    expect(readVaultIdentity(b.vault)!.vault_id).toBe(vaultId);
+    expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
+    expect(importedItems(b)).toEqual(before);
+    expect((await o2b("brain", "doctor")).stdout).not.toContain("identity marker");
+  });
+
+  test("beside a store outside the vault: brain init makes no second id and names the copy", async () => {
+    withoutMarker();
+    const outside = join(fleet.parent, "outside-store");
+    cpSync(a.vaultStore, outside, { recursive: true });
+    rmSync(b.vaultStore, { recursive: true });
+    process.env[STORE_ROOT_ENV] = outside;
+
+    const waiting = await o2b("brain", "migrate-store");
+    expect(waiting.returncode).toBe(1);
+    expect(waiting.stdout).toContain("copy vault-id.json into its Brain/ folder");
+    const init = await o2b("brain", "init");
+    expect(init.returncode).toBe(1);
+    expect(init.stderr).toContain("already holds this vault's log");
+    expect(existsSync(join(b.vault, "Brain", "vault-id.json"))).toBe(false);
+
+    // The copy the text names is where it says.
+    const named = /\((stores\/[^)]*vault-id\.json)\)/u.exec(waiting.stdout)![1]!;
+    a.use();
+    const copy = join(storesStateDir(), "..", ...named.split("/"));
+    b.use();
+    process.env[STORE_ROOT_ENV] = outside;
+    cpSync(copy, join(b.vault, "Brain", "vault-id.json"));
+    const before = importedItems(b);
+    expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
+    expect(importedItems(b)).toEqual(before);
+  });
+
+  test("the automatic migration says the wait and the command, in its report and at a start", async () => {
+    withoutMarker();
+    const configPath = defaultConfigPath();
+    const run = await runAutoStoreMigration(b.vault, { ...FAST, configPath });
+    expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
+
+    const status = (await o2b("brain", "upgrade", "--dry-run", "--json")).stdout;
+    expect(status).toContain("this vault has no identity marker here");
+    expect(status).toContain("o2b brain migrate-store");
+    const doctor = (await o2b("brain", "doctor")).stdout;
+    expect(doctor).toContain("this vault has no identity marker here");
+    const server = new MCPServer({ vault: b.vault, configPath }, { reach: "local" });
+    const request = { jsonrpc: "2.0", id: 1, method: "tools/call" } as const;
+    const params = { name: "vault_health", arguments: {} };
+    expect(JSON.stringify(await server.handleRequest({ ...request, params }))).toContain(
+      "If it does not end by itself, run `o2b brain migrate-store`.",
+    );
+  });
+});
+
+test("two runs that connect the machine at once leave one switch record", async () => {
+  treeLeaves();
+  arrive(() => {});
+  const store = openStore({ root: b.root(), device: "dev-b" });
+  // The lock of an import that runs in another process.
+  const release = acquireProcessLock(join(store.deviceStateDir, "migration", "transition-import"), {
+    budgetMs: 1000,
+    label: "transition import lock",
+    remedy: "",
+  });
+  const run = runCli(["brain", "migrate-store", "--vault", b.vault], {
+    subprocess: true,
+    env: {
+      OPEN_SECOND_BRAIN_CONFIG: defaultConfigPath(),
+      OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "20000",
+    },
+  });
+  const switches = () =>
+    b.records().filter((r) => r.kind === "device-switched" && r.device === "dev-b");
+  // Long enough for the other run to reach the record, were it not to wait.
+  for (let i = 0; i < 30 && switches().length === 0; i++) await Bun.sleep(100);
+  expect(switches()).toEqual([]);
+  expect(recordFreshInstallSwitch({ vault: b.vault, configPath: defaultConfigPath() })).toBe(
+    "recorded",
+  );
+  release();
+
+  expect((await run).returncode).toBe(0);
+
+  expect(switches()).toHaveLength(1);
+});
+
 test.skipIf(process.platform === "win32")(
   "a Brain link whose target is not there is refused, and nothing is switched",
-  () => {
+  async () => {
     treeLeaves();
     fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel.startsWith("Brain/") });
     b.use();
     symlinkSync(join(fleet.parent, "not-mounted"), join(b.vault, "Brain"));
 
     expect(() => migrateStore(b.vault, FAST)).toThrow("is a link whose target is not there");
+    // Nothing connects or creates a brain in the place of a disk that may come back.
+    const doctor = (await o2b("brain", "doctor")).stdout;
+    expect(doctor).toContain("is a link whose target is not there");
+    expect(doctor).not.toContain("run `o2b init");
+    expect(doctor).not.toContain("run `o2b brain init");
 
     expect(storeOnlyMode({ vault: b.vault }, { persistSwitch: false }).reason).toBe(
       "no-legacy-tree",

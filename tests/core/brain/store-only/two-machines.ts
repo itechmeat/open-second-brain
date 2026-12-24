@@ -10,6 +10,7 @@ import { join, relative } from "node:path";
 
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
+import { markerOperation } from "../../../helpers/store-migration-site.ts";
 import type { StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";
 
@@ -53,7 +54,7 @@ export function twoMachines(e: StoreEnv): [Machine, Machine] {
   // The same store, as the sync tool delivers it before anything is written.
   cpSync(a.storeRoot, b.storeRoot, { recursive: true });
   use(b);
-  bootstrapBrain(b.vault);
+  bootstrapBrain(b.vault, markerOperation());
   switchDevice(b.storeRoot, b.device);
   use(a);
   switchDevice(a.storeRoot, a.device);

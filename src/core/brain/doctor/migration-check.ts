@@ -158,7 +158,7 @@ function headOf(path: string, bytes: number): string {
 function doubleFirstFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
   const store = ctx.policy.migrationStoreHere(ctx.host.migrationSite(ctx.configPath));
   if (store === null) return;
-  const vaultId = readVaultIdentity(ctx.vault)?.vault_id ?? null;
+  const vaultId = ctx.policy.knownVaultId(ctx.vault, store);
   // Only completions still standing (a run a later rollback of its device
   // undid duplicated nothing) and only this vault's: a record names its
   // vault by id, and a vault with no identity marker matches only the
@@ -230,7 +230,7 @@ function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void 
   if (store === null) return;
   const brain = join(ctx.vault, BRAIN_ROOT_REL);
   if (!pathPresent(ctx.vault, brain)) return;
-  const vaultId = readVaultIdentity(ctx.vault)?.vault_id ?? null;
+  const vaultId = ctx.policy.knownVaultId(ctx.vault, store);
   const removedHere = ctx.policy.readRemovalMarker(store, ctx.vault) !== null;
   // A record of another vault's removal must not match a tree with no
   // identity marker (the marker sat in the removed tree): with no id, only

@@ -49,9 +49,17 @@ import {
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { brainConfigPath, brainDirs, brainManualPath } from "../brain/paths.ts";
 import { vaultRelative } from "../path-safety.ts";
-import { vaultIdentityPath, writeVaultIdentity } from "../brain/vault-identity.ts";
-import { legacyLogSeed } from "../brain/vault-seed.ts";
-import { BRAIN_CONFIG_SCHEMA_VERSION, formatPrimaryAgentYamlValue } from "../paths/index.ts";
+import {
+  readVaultIdentity,
+  vaultIdentityPath,
+  writeVaultIdentity,
+} from "../brain/vault-identity.ts";
+import { legacyLogSeed } from "../brain/log-jsonl.ts";
+import {
+  BRAIN_CONFIG_SCHEMA_VERSION,
+  formatPrimaryAgentYamlValue,
+  requirePolicyOperations,
+} from "../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { renderBrainManual } from "../brain/manifest.ts";
 import {
@@ -63,7 +71,8 @@ import {
   type ViewWriterRoleOperations,
 } from "./init-store.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../store/fresh-switch.ts";
-import { storeOnlyMode, unconnectedStoreRoot } from "../store/store-only.ts";
+import { DeadTreeLinkError, storeOnlyMode, unconnectedStoreRoot } from "../store/store-only.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { stampBaseTemplates } from "../vault-adapter/index.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
 import { formatFrontmatter, parseFrontmatter } from "../vault.ts";
@@ -353,6 +362,12 @@ export interface BootstrapBrainOptions {
    * under the same rule as {@link claimViewWriter}.
    */
   readonly claimDreamOwnerOnCreate?: DreamOwnerClaim;
+  /**
+   * The id a vault without its identity marker is known by in the store
+   * beside it (`idForMissingMarker` of the store migration). An init of such
+   * a vault is refused by name without it.
+   */
+  readonly idForMissingMarker?: (vault: string) => string | null;
   /** Overwrite `_brain.yaml` and `_BRAIN.md` if they already exist. */
   readonly force?: boolean;
   /**
@@ -452,6 +467,7 @@ function refuseTreeBesideStore(vault: string, configPath: string): void {
   try {
     root = unconnectedStoreRoot({ vault, configPath });
   } catch (err) {
+    if (err instanceof DeadTreeLinkError) throw err;
     throw new Error(
       `the brain store of ${vault} cannot be read, so it is not known whether the brain of ` +
         `this vault lives there (${err instanceof Error ? err.message : String(err)}); nothing ` +
@@ -465,6 +481,26 @@ function refuseTreeBesideStore(vault: string, configPath: string): void {
       "would hide its records from this machine; nothing was created. Run `o2b init --vault` with " +
       "the path of this vault to connect this machine to the store",
   );
+}
+
+/**
+ * The id the missing identity marker of `vault` must carry, or null when a
+ * new one is right (`idForMissingMarker` of the store migration). Asked only
+ * beside a store; throws when the id cannot be told, and nothing is created.
+ */
+function idOfUnmarked(
+  vault: string,
+  configPath: string,
+  opts: Pick<BootstrapBrainOptions, "idForMissingMarker">,
+): string | null {
+  if (readVaultIdentity(vault) !== null) return null;
+  if (!existsSync(resolveConfiguredStoreRoot(configPath, vault).root)) return null;
+  requirePolicyOperations(
+    opts,
+    ["idForMissingMarker"],
+    "an init of a vault without an identity marker beside a brain store",
+  );
+  return opts.idForMissingMarker!(vault);
 }
 
 /**
@@ -560,6 +596,7 @@ export function bootstrapBrain(
     return { created, overwritten, skipped, guard, legacyTree: false };
   }
   refuseTreeBesideStore(vault, configPath);
+  const knownId = idOfUnmarked(vault, configPath, opts);
 
   // 1. Directories. mkdirSync({ recursive: true }) is idempotent and
   //    does not throw on existing paths, so we do not track create
@@ -587,8 +624,8 @@ export function bootstrapBrain(
   // before itself and took its id from it (`init-store.ts`), so the marker
   // is kept as it is and the two never disagree. A vault with no marker
   // yet mints the id every machine of it derives alike from its legacy
-  // log (`vault-seed.ts`).
-  writeVaultIdentity(vault, { seed: legacyLogSeed(vault) });
+  // log (`log-jsonl.ts`).
+  writeVaultIdentity(vault, { id: knownId, seed: legacyLogSeed(vault) });
   if (!identityExisted) created.push(vaultRelative(identityPath, vault));
 
   // 1c. `<vault>/.gitignore` — the derived-state guard (t_206562ae).

@@ -36,7 +36,7 @@
  * switched use {@link deviceSwitchedHere}, which reads the same marker.
  */
 
-import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
@@ -45,7 +45,9 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import {
   DEVICE_SWITCHED_KIND as MIGRATION_DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
+  migratedVaultIds,
   MIGRATION_STREAM,
+  recordedVaultId,
   sharedSettings,
   switchedDevices,
 } from "./switch-facts.ts";
@@ -511,6 +513,24 @@ function reasonOn({ vault, configPath }: VaultOnMachine): StoreOnlyReason {
   return storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) }).reason;
 }
 
+/** `Brain/` is a link whose target is not there: what the vault holds cannot be told, so nothing may stand in for it. */
+export class DeadTreeLinkError extends Error {
+  override readonly name = "DeadTreeLinkError";
+  constructor(tree: string) {
+    super(
+      `${tree} is a link whose target is not there, so it cannot be told what it holds; ` +
+        "nothing was changed. Connect the disk it leads to, or remove the link, then try again",
+    );
+  }
+}
+
+/** Refuse a vault whose `Brain` is a link that leads nowhere ({@link DeadTreeLinkError}). */
+export function refuseDeadTreeLink(vault: string): void {
+  const tree = join(vault, BRAIN_ROOT_REL);
+  if (lookAtDirectory(tree) !== "absent") return;
+  if (lstatSync(tree, { throwIfNoEntry: false }) !== undefined) throw new DeadTreeLinkError(tree);
+}
+
 /**
  * The store that holds the brain of `vault` on a machine that has not
  * recorded its switch, or `null`: the vault is there and has no `Brain/`,
@@ -520,10 +540,12 @@ function reasonOn({ vault, configPath }: VaultOnMachine): StoreOnlyReason {
  * creates `Brain/` there makes it lose sight of those records.
  *
  * Throws when it cannot be told: `Brain/` cannot be examined
- * ({@link StoreOnlyUndeterminedError}), or the store cannot be read.
+ * ({@link StoreOnlyUndeterminedError}) or is a link that leads nowhere
+ * ({@link DeadTreeLinkError}), or the store cannot be read.
  */
 export function unconnectedStoreRoot(at: VaultOnMachine): string | null {
   if (lookAtDirectory(at.vault) === "absent") return null;
+  refuseDeadTreeLink(at.vault);
   return reasonOn(at) === "no-legacy-tree" ? vaultStoreInUse(at, true) : null;
 }
 
@@ -559,6 +581,37 @@ export function describeStoreSetAside(root: string): string {
     "`o2b brain migrate-store`, which imports what the folder holds and makes this machine use " +
     "the store"
   );
+}
+
+/**
+ * What a vault with a `Brain/` folder and no identity marker finds in its
+ * store: null when no migration is on record there, and the marker alone is
+ * missing. Else `detail` says what to run: a new marker would make the
+ * migrated items look like another vault's, and import them again. `detail`
+ * is null where nothing is to be done, on a switched machine whose store
+ * tells which vault this is.
+ */
+export function unmarkedBesideStore(at: VaultOnMachine): { readonly detail: string | null } | null {
+  try {
+    const reason = reasonOn(at);
+    if (reason !== "legacy" && reason !== "device-switched") return null;
+    const { root } = resolveConfiguredStoreRoot(at.configPath, at.vault);
+    const store = inspectStore(root);
+    if (store === null) return null;
+    const settings = sharedSettings(store);
+    if (migratedVaultIds(settings).size === 0) return null;
+    if (reason === "device-switched" && recordedVaultId(store, at.vault, settings) !== null) {
+      return { detail: null };
+    }
+    return {
+      detail:
+        `the vault carries no identity marker, and the brain store at ${root} records a ` +
+        "migration that gave its vault one; run `o2b brain migrate-store`, which goes on under " +
+        "that vault's id when the store tells it, and says what is missing when it does not",
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**

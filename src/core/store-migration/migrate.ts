@@ -38,12 +38,12 @@
  * twice (`journal.ts`).
  */
 
-import { existsSync, lstatSync, statfsSync } from "node:fs";
+import { existsSync, statfsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { brainConfigPath } from "../brain/paths.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
-import { legacyLogSeed } from "../brain/vault-seed.ts";
+import { legacyLogSeed } from "../brain/log-jsonl.ts";
 import {
   readMigrationGate,
   readMigrationGateState,
@@ -53,7 +53,7 @@ import { BRAIN_ROOT_REL, isPathInsideResolved, lookAtDirectory } from "../fs/ind
 import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
-import { deviceSwitchedHere, recordSwitchMarker } from "../store/store-only.ts";
+import { deviceSwitchedHere, recordSwitchMarker, refuseDeadTreeLink } from "../store/store-only.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { partitionDir } from "../store-engine/index.ts";
 import { stateDirsOf } from "../store/store-paths.ts";
@@ -63,6 +63,8 @@ import {
   archiveUnparseable,
   backupVaultMismatch,
   journalScopeFor,
+  knownVaultId,
+  markerWait,
   backupUsable,
   readMigrationBackup,
   takeMigrationBackups,
@@ -75,7 +77,9 @@ import {
   type BrainSettingsImport,
 } from "./brain-settings.ts";
 import { migrationCatalogue } from "./catalogue.ts";
-import { waitForCut, type CutWait } from "./later.ts";
+import { acquireTransitionImportLock } from "./transition.ts";
+import { waitForFirstMachine } from "./later.ts";
+import { otherDeviceMigrationMarks } from "./auto-probe.ts";
 import {
   carryFreezeToDevice,
   dropDeviceFreeze,
@@ -113,7 +117,9 @@ import {
   ownSwitchLacksCut,
   hasCohortRecord,
   latestOwnSwitch,
-  legacyTreeRemovedRecords,
+  MigrationWaitingError,
+  mustWait,
+  type CutWait,
   standingDoneRecords,
   MIGRATION_DONE_KIND,
   migrationDoneBody,
@@ -154,46 +160,17 @@ import { FALLBACK_AGENT_NAME } from "../store/constants.ts";
 
 export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
+/** What this machine waits for before it may take itself for a first or a later one. */
+function firstMachine(vault: string, store: StoreHandle, options: MigrationOptions): CutWait {
+  return waitForFirstMachine(
+    store,
+    options.waitMs ?? 0,
+    () => otherDeviceMigrationMarks(vault, store.device).marks,
+  );
+}
+
 /** The most passes the final delta pass may take before the run gives up. */
 export const MIGRATION_MAX_PASSES = 20;
-
-/** What the store says of a vault that has no identity marker here. */
-interface MissingMarker {
-  /** The devices whose migration named its vault by a marker; empty when none did. */
-  readonly devices: ReadonlyArray<string>;
-  /** Every vault they named has lost its tree, and the marker with it: sync brings none. */
-  readonly left: boolean;
-  /** The id of this vault when it is known all the same, or null. */
-  readonly id: string | null;
-}
-
-/**
- * The migrations of other devices that named their vault by an identity
- * marker, when `vault` has none; null when it has one.
- *
- * A later machine of that vault waits for the marker to arrive by sync
- * rather than mint a second one: with another id the whole tree would be
- * imported again (`journal-scope.ts`). Once the tree left the vault
- * (`legacy-tree-removed`) the marker is in an archive and never comes. A
- * store that lies in this vault tells the id then: its migrations are this
- * vault's. A store outside may serve another vault, so it tells none.
- */
-function missingMarker(store: StoreHandle, vault: string, at: StatePlace): MissingMarker | null {
-  if (readVaultIdentity(vault) !== null) return null;
-  const named = standingDoneRecords(store).filter(
-    (r) => r.device !== store.device && typeof r.body["vault_id"] === "string",
-  );
-  const ids = new Set(named.map((r) => r.body["vault_id"] as string));
-  const removed = new Set(legacyTreeRemovedRecords(store).map((r) => r.body["vault_id"]));
-  const left = ids.size > 0 && [...ids].every((id) => removed.has(id));
-  const [only] = ids;
-  const own = isPathInsideResolved(store.root, vault, at.dirs.platform);
-  return {
-    devices: [...new Set(named.map((r) => r.device))].toSorted(),
-    left,
-    id: left && own && ids.size === 1 ? only! : null,
-  };
-}
 
 /**
  * An automatic call ({@link MigrationOptions.automatic}) met a device that
@@ -206,30 +183,6 @@ export class MigrationSwitchedError extends Error {
     super(
       `device ${device} switched to the brain store while the automatic migration was ` +
         "starting; a vault configured after the switch is imported by the manual command",
-    );
-  }
-}
-
-/** A later machine whose store does not hold the first machine's whole cut yet. */
-export class MigrationWaitingError extends Error {
-  override readonly name = "MigrationWaitingError";
-  constructor(readonly wait: CutWait) {
-    super(
-      wait.marker === true
-        ? `waiting for the vault identity marker the first migration ` +
-            `(${wait.firstMachines.join(", ")}) gave this vault to arrive by sync; ` +
-            (wait.noTree === true
-              ? `this vault has no ${BRAIN_ROOT_REL}/ folder: if its brain is already in the store, ` +
-                "connect this machine with `o2b init --vault` instead"
-              : (wait.markerLeft === true
-                  ? "the marker left that vault with its legacy tree, so sync does not bring it; "
-                  : "") +
-                "if this is another vault, give it its own marker with `o2b brain init`, " +
-                "then run the migration again")
-        : `waiting for the brain store files of the first migration (${wait.firstMachines.join(", ")}) ` +
-            `to arrive by sync: ${wait.missing.length} shard(s) are missing or short (` +
-            `${wait.missing.slice(0, 5).join(", ")}${wait.missing.length > 5 ? ", ..." : ""}); ` +
-            "run the migration again once they arrive",
     );
   }
 }
@@ -574,31 +527,34 @@ export function switchWithoutRun(
   host: StoreMigrationHost,
 ): boolean {
   const tree = join(vault, BRAIN_ROOT_REL);
-  const absent = lookAtDirectory(tree) === "absent";
-  if (absent && lstatSync(tree, { throwIfNoEntry: false }) !== undefined) {
-    throw new MigrationRefusedError(
-      `${tree} is a link whose target is not there, so what it holds cannot be migrated; ` +
-        "nothing was changed. Connect the disk it leads to, or remove the link, then run the " +
-        "migration again",
-    );
+  try {
+    refuseDeadTreeLink(vault);
+  } catch (error) {
+    throw new MigrationRefusedError((error as Error).message);
   }
+  const absent = lookAtDirectory(tree) === "absent";
   if (readMigrationGateState(options.at.dirs).kind !== "none") return false;
   if (preflight(store, options)?.phase === "in-progress") return false;
   if (!absent && !holdsNothingToMigrate(vault, host)) return false;
+  if (mustWait(firstMachine(vault, store, options))) return false;
   const later = standingDoneRecords(store).length > 0;
-  const missing = later ? missingMarker(store, vault, options.at) : null;
-  if (later) {
-    if (missing?.left !== true) return false;
-    if (waitForCut(store, options.waitMs ?? 0).missing.length > 0) return false;
-  }
+  const marker = markerWait(vault, store);
+  if (marker === null ? later : marker.markerLeft !== true) return false;
   requireDreamOwnerClaim(store, agent, host);
-  settingsRecord(
-    store,
-    agent,
-    DEVICE_SWITCHED_KIND,
-    deviceSwitchedBody(missing?.id ?? null, store.device),
-  );
-  finishSwitch(vault, options.at, store, agent, !later, host);
+  // One of two starts at once records the switch; the other finds it here.
+  const release = acquireTransitionImportLock(migrationDir(store), options.at);
+  try {
+    if (deviceSwitchedHere(store, store.device)) return true;
+    settingsRecord(
+      store,
+      agent,
+      DEVICE_SWITCHED_KIND,
+      deviceSwitchedBody(knownVaultId(vault, store), store.device),
+    );
+    finishSwitch(vault, options.at, store, agent, !later, host);
+  } finally {
+    release();
+  }
   return true;
 }
 
@@ -766,8 +722,8 @@ interface BeforeGate {
   readonly plan: ReturnType<typeof checkMigrationPlan>;
   readonly later: boolean;
   readonly ownDone: string | null;
-  readonly wait: ReturnType<typeof waitForCut> | null;
-  /** The id the vault gets when it has no marker and the store tells it ({@link missingMarker}). */
+  readonly wait: CutWait | null;
+  /** The id of the vault as this machine knows it ({@link knownVaultId}), for the marker it may lack. */
   readonly vaultId: string | null;
 }
 
@@ -793,35 +749,31 @@ function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions
     );
   }
   // A later machine (design D11 "Later machines"): another device already
-  // finished; wait until this copy of the store holds its whole cut. This
-  // device's own completion (a resumed run that recorded it) keeps it first.
+  // finished; wait until this copy of the store holds its whole cut, or, when
+  // only its import marks are here, until its completion is. This device's
+  // own completion (a resumed run that recorded it) keeps it first.
   const ownDone = ownDoneRecord(store);
+  const wait = ownDone === null ? firstMachine(vault, store, options) : null;
+  if (wait !== null && mustWait(wait)) throw new MigrationWaitingError(wait, store.storeId);
   const later = ownDone === null && standingDoneRecords(store).length > 0;
-  let vaultId: string | null = null;
-  const wait = later ? waitForCut(store, options.waitMs ?? 0) : null;
-  if (wait !== null && wait.missing.length > 0) throw new MigrationWaitingError(wait);
-  if (wait !== null) {
-    const missing = missingMarker(store, vault, options.at);
-    // The automatic migration waits as it did: only the operator's command
-    // says that what lies in the vault now is to be migrated.
-    const knownId = options.automatic === true ? null : (missing?.id ?? null);
-    if (missing !== null && missing.devices.length > 0 && knownId === null) {
-      const noTree = lookAtDirectory(join(vault, BRAIN_ROOT_REL)) === "absent";
-      throw new MigrationWaitingError({
-        ...wait,
-        firstMachines: missing.devices,
-        marker: true,
-        ...(noTree ? { noTree } : {}),
-        ...(missing.left ? { markerLeft: true } : {}),
-      });
-    }
-    vaultId = knownId;
+  const marker = markerWait(vault, store);
+  // Sync may still bring the marker while the tree it lies in is there. Once
+  // the tree has left, the known id stands in for it, on the operator's
+  // command alone: only a person says that what lies in the vault now is to
+  // be migrated. Where no migration stands, the known id is enough.
+  const stands =
+    marker?.markerKnown === true &&
+    (!later || (marker.markerLeft === true && options.automatic !== true));
+  if (marker !== null && !stands) {
+    const noTree = lookAtDirectory(join(vault, BRAIN_ROOT_REL)) === "absent";
+    throw new MigrationWaitingError({ ...marker, ...(noTree ? { noTree } : {}) }, store.storeId);
   }
   checkDisk(
     store.deviceStateDir,
     plan.surfaces.reduce((sum, s) => sum + s.bytes, 0),
   );
-  return { previous, plan, later, ownDone, wait, vaultId };
+  const vaultId = knownVaultId(vault, store);
+  return { previous, plan, later, ownDone, wait: later ? wait : null, vaultId };
 }
 
 /**

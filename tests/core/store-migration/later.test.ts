@@ -20,7 +20,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { cutWait } from "../../../src/core/store-migration/later.ts";
+import { cutWait } from "../../../src/core/store-migration/migration-records.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
 import { migrationAvailability } from "../../../src/core/store/migration-availability.ts";

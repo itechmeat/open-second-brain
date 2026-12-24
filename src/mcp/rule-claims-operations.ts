@@ -245,6 +245,7 @@ async function doctorMigrationReads(): Promise<DoctorMigrationPort> {
     describeBytes: migration.describeBytes,
     interruptedSwitch: migration.interruptedSwitch,
     legacyDeviceEvidence: migration.legacyDeviceEvidence,
+    knownVaultId: migration.knownVaultId,
     legacyTreeRemovedRecords: migration.legacyTreeRemovedRecords,
     migrationDir: migration.migrationDir,
     migrationStoreHere: migration.migrationStoreHere,

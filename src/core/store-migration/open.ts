@@ -112,6 +112,12 @@ export interface StoreMigrationLaneRepairGroup extends Pick<
   "repairLaneEntryIds"
 > {}
 
+/** The id of a vault whose identity marker is missing, for the command that writes it. */
+export interface StoreMigrationMarkerGroup extends Pick<
+  typeof import("./marker-id.ts"),
+  "idForMissingMarker"
+> {}
+
 /** The move of a store that stands outside the vault into it. */
 export interface StoreMigrationRelocationGroup extends Pick<
   typeof import("./move-into-vault.ts"),
@@ -146,7 +152,10 @@ export interface StoreMigrationReportGroup extends Pick<
 export interface StoreMigrationDiagnosticsGroup
   extends
     Pick<typeof import("./auto-probe.ts"), "interruptedSwitch" | "ownMigrationRunRead">,
-    Pick<typeof import("./backup.ts"), "readSyncCopiesArchive" | "syncCopiesListPath">,
+    Pick<
+      typeof import("./backup.ts"),
+      "knownVaultId" | "readSyncCopiesArchive" | "syncCopiesListPath"
+    >,
     Pick<typeof import("./cohort-here.ts"), "cohortStatusHere" | "migrationStoreHere">,
     Pick<typeof import("./device-evidence.ts"), "legacyDeviceEvidence">,
     Pick<typeof import("./journal.ts"), "migrationDir">,
@@ -205,6 +214,7 @@ export interface StoreMigrationGroups {
   readonly update: StoreMigrationUpdateGroup;
   readonly transition: StoreMigrationTransitionGroup;
   readonly laneRepair: StoreMigrationLaneRepairGroup;
+  readonly marker: StoreMigrationMarkerGroup;
   readonly relocation: StoreMigrationRelocationGroup;
   readonly state: StoreMigrationStateGroup;
   readonly report: StoreMigrationReportGroup;
@@ -239,6 +249,7 @@ export interface StoreMigrationHandle {
   update(): Promise<StoreMigrationUpdateGroup>;
   transition(): Promise<StoreMigrationTransitionGroup>;
   laneRepair(): Promise<StoreMigrationLaneRepairGroup>;
+  marker(): Promise<StoreMigrationMarkerGroup>;
   relocation(): Promise<StoreMigrationRelocationGroup>;
   state(): Promise<StoreMigrationStateGroup>;
   report(): Promise<StoreMigrationReportGroup>;
@@ -366,6 +377,10 @@ export function openStoreMigration(): StoreMigrationHandle {
         repairLaneEntryIds: laneIdRepair.repairLaneEntryIds,
       };
     },
+    async marker(): Promise<StoreMigrationMarkerGroup> {
+      const markerId = await import("./marker-id.ts");
+      return { idForMissingMarker: markerId.idForMissingMarker };
+    },
     async relocation(): Promise<StoreMigrationRelocationGroup> {
       const moveIntoVault = await import("./move-into-vault.ts");
       return {
@@ -420,6 +435,7 @@ export function openStoreMigration(): StoreMigrationHandle {
       return {
         interruptedSwitch: autoProbe.interruptedSwitch,
         ownMigrationRunRead: autoProbe.ownMigrationRunRead,
+        knownVaultId: backup.knownVaultId,
         readSyncCopiesArchive: backup.readSyncCopiesArchive,
         syncCopiesListPath: backup.syncCopiesListPath,
         cohortStatusHere: cohortHere.cohortStatusHere,

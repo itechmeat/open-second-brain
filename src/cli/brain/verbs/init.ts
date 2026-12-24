@@ -23,6 +23,16 @@ async function storeCreationClaims() {
   return { claimViewWriter, viewWriterRole, claimDreamOwnerOnCreate };
 }
 
+/** What tells the id of a vault whose identity marker is missing, for an init with a vault. */
+async function markerId(config: string) {
+  const [{ openStoreMigration }, { storeMigrationSite }] = await Promise.all([
+    import("../../../core/store-migration/index.ts"),
+    import("../../store-migration-host.ts"),
+  ]);
+  const { idForMissingMarker } = await openStoreMigration().marker();
+  return { idForMissingMarker: (at: string) => idForMissingMarker(at, storeMigrationSite(config)) };
+}
+
 export async function cmdBrainInit(argv: string[]): Promise<number> {
   const { openInstall } = await import("../../../core/install/index.ts");
   const { bootstrapBrain } = await openInstall().brain();
@@ -60,13 +70,13 @@ export async function cmdBrainInit(argv: string[]): Promise<number> {
   }
 
   // Only an init with no vault creates a store, whose view writer and dream owner it claims.
-  const creation = vault === null ? await storeCreationClaims() : {};
+  const operations = vault === null ? await storeCreationClaims() : await markerId(config);
   let result;
   try {
     result = bootstrapBrain(vault, {
       force: Boolean(flags["force"]),
       configPath: config,
-      ...creation,
+      ...operations,
       starter: Boolean(flags["starter"]),
       ...(primaryAgent !== undefined ? { primaryAgent } : {}),
       ...(starterPath !== undefined ? { starterPath } : {}),

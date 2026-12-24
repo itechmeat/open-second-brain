@@ -208,7 +208,7 @@ describe("autoMigrationReport", () => {
     forgetMachineStateCache();
     const r = report();
     expect(r.state).toBe(AUTO_MIGRATION_STATE.done);
-    expect(r.nextStart).toBe("nothing");
+    expect(r.nextStart).toBe("does nothing");
   });
 
   test("not needed: a vault with no legacy data", () => {

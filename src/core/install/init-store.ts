@@ -27,7 +27,7 @@ import {
 import { ulidFromSeed } from "../store/ulid.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
-import { legacyLogSeed } from "../brain/vault-seed.ts";
+import { legacyLogSeed } from "../brain/log-jsonl.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
 import { STORE_PARTITIONS } from "../store-engine/index.ts";
 import { initStore } from "../store/store-init.ts";
@@ -194,7 +194,7 @@ export function ensureBrainStore(options: EnsureBrainStoreOptions): EnsureBrainS
  * however far its sync of the log has come.
  *
  * A vault with a legacy tree and no marker yet has its marker minted here,
- * before the store, from the oldest legacy log line (`vault-seed.ts`; a
+ * before the store, from the oldest legacy log line (`log-jsonl.ts`; a
  * random id when the log has none), and the store id derives from the
  * marker as written. So the marker and the store agree for good: the seed
  * is read once, and a log shard that arrives afterwards and would seed

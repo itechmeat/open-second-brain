@@ -55,7 +55,12 @@ import {
   printable,
   reportableText,
 } from "../store-migration/auto-state.ts";
-import { describeStoreSetAside, isStoreOnly, storeSetAside } from "../store/store-only.ts";
+import {
+  describeStoreSetAside,
+  isStoreOnly,
+  storeSetAside,
+  unmarkedBesideStore,
+} from "../store/store-only.ts";
 import { peekAutoRemovalNotice } from "../store-migration/auto-removal-notice.ts";
 import { refusalReason } from "../store-migration/auto-report.ts";
 import { gatherGate, stoppedGateOf } from "../store-migration/gate-state.ts";
@@ -237,8 +242,16 @@ function collectRuntimeNoticesJudged(
         const aside = existsSync(brainConfigPath(vault))
           ? null
           : storeSetAside({ vault, configPath });
-        const detail = aside === null ? absent.detail : describeStoreSetAside(aside);
-        notices.push(notice("vault_marker_absent", "warning", `${detail} (${absent.path})`));
+        const beside = aside === null ? unmarkedBesideStore({ vault, configPath }) : null;
+        const detail =
+          aside !== null
+            ? describeStoreSetAside(aside)
+            : beside === null
+              ? absent.detail
+              : beside.detail;
+        if (detail !== null) {
+          notices.push(notice("vault_marker_absent", "warning", `${detail} (${absent.path})`));
+        }
       }
     }
   } catch {
@@ -600,7 +613,12 @@ function storeMigrationNotice(
       "store_migration_waiting",
       "info",
       waiting.reason !== null
-        ? `The automatic store migration waits: ${clipped(waiting.reason, at)}.`
+        ? `The automatic store migration waits: ${clipped(waiting.reason.replace(/\.$/, ""), at)}.` +
+            // A wait on another machine's migration may need the operator,
+            // and what to do does not fit here: the command says it whole.
+            (waiting.firstMachines.length > 0
+              ? " If it does not end by itself, run `o2b brain migrate-store`."
+              : "")
         : `The automatic store migration waits for the first migration of ` +
             `${printable(waiting.firstMachines.join(", ")) || "another device"} to arrive by sync.`,
     );

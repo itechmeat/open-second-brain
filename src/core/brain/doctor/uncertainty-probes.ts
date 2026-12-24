@@ -19,7 +19,7 @@ import { verifyLineageLedger } from "../../audit/lineage/verify.ts";
 import { syncConflictOriginalName } from "../ledger-shards.ts";
 import { brainConfigPath, brainDirs } from "../paths.ts";
 import { scanStaleLocks } from "../sync-lockfile.ts";
-import { storeSetAside } from "../../store/store-only.ts";
+import { storeSetAside, unmarkedBesideStore } from "../../store/store-only.ts";
 import { vaultMarkerAbsentNotice } from "../vault-identity.ts";
 import type { DoctorCheck } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
@@ -120,10 +120,13 @@ export const vaultMarkerProbe: DoctorCheck = {
     if (!existsSync(brainConfigPath(vault)) && storeSetAside({ vault, configPath }) !== null) {
       return;
     }
+    const beside = unmarkedBesideStore({ vault, configPath });
+    const message = beside === null ? notice.detail : beside.detail;
+    if (message === null) return;
     pushUncertain(uncertain, {
       code: notice.code,
       ...(notice.path !== undefined ? { path: notice.path } : {}),
-      message: notice.detail,
+      message,
     });
   },
 };

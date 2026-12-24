@@ -126,6 +126,7 @@ import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
 import {
   configuredVaultMissing,
   storeOnlyMode,
+  DeadTreeLinkError,
   unconnectedStoreRoot,
 } from "../../store/store-only.ts";
 import { vaultBindingStatus } from "../../vault-adapter/vault-binding.ts";
@@ -424,6 +425,9 @@ function absentRootFinding(
       unconnectedStoreRoot({ vault, configPath }) ??
       (storeBeside ? resolveConfiguredStoreRoot(configPath).root : null);
   } catch (e) {
+    // The folder may be on a disk that is not mounted: nothing connects or
+    // creates a brain in its place.
+    if (e instanceof DeadTreeLinkError) return { code: STORE_UNREADABLE_CODE, message: e.message };
     return {
       code: STORE_UNREADABLE_CODE,
       message:
@@ -1152,6 +1156,7 @@ const DOCTOR_MIGRATION_MEMBERS = Object.freeze([
   "interruptedSwitch",
   "ownMigrationRunRead",
   "autoMigrationReport",
+  "knownVaultId",
   "readSyncCopiesArchive",
   "syncCopiesListPath",
   "cohortStatusHere",

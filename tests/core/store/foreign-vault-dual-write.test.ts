@@ -17,6 +17,7 @@ import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.t
 import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
+import { markerOperation } from "../../helpers/store-migration-site.ts";
 
 let s: TestStore;
 let parent: string;
@@ -31,8 +32,8 @@ beforeEach(() => {
   foreign = join(parent, "throwaway-vault");
   mkdirSync(bound);
   mkdirSync(foreign);
-  bootstrapBrain(bound);
-  bootstrapBrain(foreign);
+  bootstrapBrain(bound, markerOperation());
+  bootstrapBrain(foreign, markerOperation());
   savedDual = process.env[STORE_DUAL_WRITE_ENV];
   process.env[STORE_DUAL_WRITE_ENV] = "1";
   expect(bindVaultToStore(bound)).not.toBeNull();

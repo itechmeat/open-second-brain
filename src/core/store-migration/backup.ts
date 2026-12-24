@@ -21,6 +21,7 @@
 
 import {
   copyFileSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -46,7 +47,8 @@ import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { secretFolderOf } from "../brain/path-constants.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
-import { readVaultIdentity } from "../brain/vault-identity.ts";
+import { readVaultIdentity, vaultIdFromSeed } from "../brain/vault-identity.ts";
+import { legacyLogSeed } from "../brain/log-jsonl.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
 import { journalScope, sameVault, type JournalScope } from "./journal-scope.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
@@ -55,7 +57,11 @@ import {
   MIGRATION_BACKUP_DIR as BACKUP_DIR,
   MIGRATION_BACKUP_FILES_DIR as FILES_DIR,
 } from "../state/layout.ts";
-import { rawLines, RUN_RECORD_MODE, UNPARSEABLE_FILE } from "./journal.ts";
+import { migrationDir, rawLines, RUN_RECORD_MODE, UNPARSEABLE_FILE } from "./journal.ts";
+import { legacyTreeRemovedRecords, type CutWait } from "./migration-records.ts";
+import { migratedVaultIds, recordedVaultId, sharedSettings } from "../store/switch-facts.ts";
+import { sameVaultPath } from "../state/layout.ts";
+import type { StoreHandle } from "../store/store-open.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
 
 /** A backup that could not be taken or did not verify. */
@@ -109,6 +115,80 @@ function realPathOf(path: string): string {
   } catch {
     return resolve(path);
   }
+}
+
+/**
+ * The id of `vault`, by the one rule every import, record and check of the
+ * migration asks: its identity marker; without one, the id this machine's
+ * migration backup recorded of the vault at this path; without that, the
+ * id a store lying in the vault tells (`recordedVaultId`), or the id the
+ * vault's own legacy log leads to (`log-jsonl.ts`), when a migration on
+ * record names it. Null when none of them knows. The marker leaves with the
+ * legacy tree, and a tree that comes back without it is still the same
+ * vault.
+ */
+export function knownVaultId(vault: string, store: StoreHandle): string | null {
+  const marked = readVaultIdentity(vault)?.vault_id;
+  if (marked !== undefined) return marked;
+  const own = readMigrationBackup(migrationDir(store))?.vault ?? null;
+  if (own !== null && own.vault_id !== null && sameVaultPath(own.path, vault)) return own.vault_id;
+  const elsewhere = migratedElsewhere(own, vault);
+  const settings = sharedSettings(store);
+  const recorded = recordedVaultId(store, vault, settings);
+  if (recorded !== null && recorded !== elsewhere) return recorded;
+  const named = migratedVaultIds(settings);
+  const seed = named.size === 0 ? null : legacyLogSeed(vault);
+  const seeded = seed === null ? null : vaultIdFromSeed(seed);
+  return seeded !== null && seeded !== elsewhere && named.has(seeded) ? seeded : null;
+}
+
+/**
+ * The id of the vault `own` names, when this machine migrated it and still
+ * has it at another path than `vault`: then `vault` is another one, however
+ * alike the two are.
+ */
+export function migratedElsewhere(own: BackupVault | null, vault: string): string | null {
+  return own !== null && !sameVaultPath(own.path, vault) && existsSync(own.path)
+    ? own.vault_id
+    : null;
+}
+
+/**
+ * The wait for the identity marker of `vault`, or null when it has one, when
+ * this machine recorded its id, or when no migration on record names a
+ * vault that could be this one. Without the marker nothing tells a later
+ * machine which imported items are this vault's, and a second marker would
+ * import the whole tree again (`journal-scope.ts`).
+ *
+ * `markerKnown` says that {@link knownVaultId} tells the id all the same,
+ * `markerLeft` that every vault named has lost its tree and the marker with
+ * it.
+ */
+export function markerWait(vault: string, store: StoreHandle): CutWait | null {
+  if (readVaultIdentity(vault) !== null) return null;
+  const own = readMigrationBackup(migrationDir(store))?.vault ?? null;
+  if (own !== null && own.vault_id !== null && sameVaultPath(own.path, vault)) return null;
+  const elsewhere = migratedElsewhere(own, vault);
+  const settings = sharedSettings(store);
+  const ids = new Set<string>();
+  const devices = new Set<string>();
+  for (const r of settings) {
+    for (const id of migratedVaultIds([r])) {
+      if (id === elsewhere) continue;
+      ids.add(id);
+      devices.add(r.device);
+    }
+  }
+  if (ids.size === 0) return null;
+  const removed = new Set(legacyTreeRemovedRecords(store).map((r) => r.body["vault_id"]));
+  return {
+    missing: [],
+    skipped: [],
+    firstMachines: [...devices].toSorted(),
+    marker: true,
+    ...([...ids].every((id) => removed.has(id)) ? { markerLeft: true } : {}),
+    ...(knownVaultId(vault, store) !== null ? { markerKnown: true } : {}),
+  };
 }
 
 /** The identity of `vault` as a backup records it. */

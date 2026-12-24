@@ -22,16 +22,21 @@
 
 import { readMigrationGateState } from "../migration-gate.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
-import { readVaultIdentity } from "../brain/vault-identity.ts";
+import { knownVaultId } from "./backup.ts";
 import { bindVaultToStore, vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
 import { importBrainSettings, type BrainSettingsImport } from "./brain-settings.ts";
 import { clearRollbackRecord, migrationDir, unseenHeldShards } from "./journal.ts";
+import type { StoreHandle } from "../store/store-open.ts";
 import { ROLLBACK_RUN_PREFIX } from "./gate-state.ts";
-import type { CutWait } from "./later.ts";
+import {
+  describeWait,
+  MigrationWaitingError,
+  waitAdvice,
+  type CutWait,
+} from "./migration-records.ts";
 import {
   finishInterruptedSwitch,
   MigrationSwitchedError,
-  MigrationWaitingError,
   runMigration,
   switchWithoutRun,
   type MigrationOptions,
@@ -44,7 +49,7 @@ import {
 } from "./migration-host.ts";
 
 export { MigrationSwitchedError } from "./migrate.ts";
-import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
+import { importLateLegacyWrites, lateImportWait, type TransitionResult } from "./transition.ts";
 import { cohortStatus, legacyEvidenceInput, type DeviceEvidenceDate } from "./cohort-status.ts";
 import { openMigrationStore } from "./open-store.ts";
 import type { StatePlace } from "./place.ts";
@@ -102,7 +107,23 @@ export type MigrateStoreOutcome =
       readonly ok: false;
       readonly device: string;
       readonly wait: CutWait;
+      /** What it waits for, in one sentence. */
+      readonly reason: string;
+      /** What to do when that does not come by itself. */
+      readonly advice: string;
     };
+
+/** The answer of a machine that waits; nothing was written. */
+function waiting(store: StoreHandle, wait: CutWait): MigrateStoreOutcome {
+  return {
+    mode: "waiting",
+    ok: false,
+    device: store.device,
+    wait,
+    reason: describeWait(wait),
+    advice: waitAdvice(wait, store.storeId),
+  };
+}
 
 export function migrateStore(vault: string, options: MigrationOptions): MigrateStoreOutcome {
   // Refused before the store is opened: opening it may already write.
@@ -127,6 +148,10 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // migrated, claim the view writer and open the gate. Another vault
     // configured since is not bound by it: it takes the checks below.
     finishInterruptedSwitch(vault, options.at, store, agent, host);
+    // Before the settings: a vault whose items this import cannot tell apart
+    // from imported ones yet brings nothing at all.
+    const wait = lateImportWait(vault, store);
+    if (wait !== null) return waiting(store, wait);
     const bindingOptions = { configPath: options.at.configPath, dirs: options.at.dirs };
     const alreadyBound = vaultBindingStatus(vault, bindingOptions).state === "match";
     // A vault configured after this machine switched brings its operator
@@ -152,7 +177,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
         host.permissionWarningSink(vault, options.at.configPath),
       );
     }
-    const vaultId = readVaultIdentity(vault)?.vault_id ?? null;
+    const vaultId = knownVaultId(vault, store);
     // The import records the automatic import's watermark at its final
     // pass, so that import starts from a point whose content is in the
     // store (`transition-watermark.ts`).
@@ -219,7 +244,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     return { mode: "migration", ...runMigration(vault, options) };
   } catch (error) {
     if (error instanceof MigrationWaitingError) {
-      return { mode: "waiting", ok: false, device: store.device, wait: error.wait };
+      return waiting(store, error.wait);
     }
     throw error;
   }

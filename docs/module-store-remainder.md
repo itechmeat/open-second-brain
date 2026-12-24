@@ -33,7 +33,6 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/brain/record-origin.ts | portable | * | core/store-engine | file-gone | Project and session a record was written in; reads the project key of the session folder |
 | src/core/brain/sync-lockfile.ts | host | * | core/runtime | file-gone | Lockfile primitive below the host-side locking; reads the wait budget from the environment, probes processes and remembers held locks |
 | src/core/brain/vault-identity.ts | portable | * | core/store-engine | file-gone | Vault identity marker and write guard; reads the freeze, migration and identity facts below it |
-| src/core/brain/vault-seed.ts | portable | * | core/paths | file-gone | The legacy log datum a vault identity is minted from; joins vault identity |
 | src/core/migration-gate.ts | portable | * | core/store-engine | file-gone | Device-local migration gate that every writer of storage reads; the migration takes and releases it; caches the gate file and probes its holder |
 | src/core/reliability/audit.ts | domain | * | core/audit | unit-declared:core/audit | Weekly audit rows; reads the configured device |
 | src/core/reliability/command-bridge.ts | host | * | core/runtime | file-gone | Runs external commands and reads the environment; its move is a separate relocation |

@@ -165,7 +165,7 @@ export interface WriteVaultIdentityOptions {
   /** Clock for `created_at`; injected so a test can pin the stamp. */
   readonly now?: Date;
   /**
-   * What every machine of this vault holds alike (`vault-seed.ts`): the id
+   * What every machine of this vault holds alike (`log-jsonl.ts`): the id
    * a missing marker gets is derived from it, so two machines that mint
    * the marker before they see each other's mint the same id, and a store
    * created from the same datum before the marker existed has the id the

@@ -2308,9 +2308,13 @@ needs no setting: its automatic migration takes the later-machine path.
 
 Run the first migration on one machine, and wait for its completion
 record to sync before migrating the others. A machine that already holds
-another device's `migration-done` takes the later-machine path; two
-machines that migrate before either record has synced both run as the
-first machine, and doctor then reports `migration-done-twice`.
+another device's `migration-done` takes the later-machine path. The
+records another device imported can arrive before its `migration-done`.
+They say that a first machine exists: a machine that finds them waits for
+that record too, and never migrates as the first machine. Only a machine
+that has received nothing at all of the first migration cannot know of
+it: two machines that migrate then both run as the first machine, and
+doctor reports `migration-done-twice`.
 
 <!-- doc-test: scenario=migration machine=desktop exit=0 expect="later machine" -->
 ```sh
@@ -2325,6 +2329,31 @@ nothing, names the missing files and exits 1; run it again later, or add
 is skipped and named. It then imports the legacy items the store does not
 hold yet (this machine may have records the first one never saw), copies
 its own device-local state and records `device-switched`.
+
+A wait can also last because of something sync does not bring. The command
+and doctor say which one it is and what to run:
+
+- **The first migration did not finish.** Its records are here and its
+  `migration-done` is not. Finish it on the machine that began it. If that
+  machine is gone for good, run `o2b store device retire <device-id>`, then
+  run the migration again.
+- **The vault has no identity marker** (`Brain/vault-id.json`). The marker
+  tells which imported records belong to this vault, so nothing is imported
+  without it. When the store lies in the vault, the store tells the id. If
+  the first machine moved its `Brain/` folder out, `o2b brain
+  migrate-store` goes on with that id; if somebody deleted the folder, run
+  `o2b brain init` first, which writes the marker again with the same id.
+- **The marker is missing and the store lies outside the vault.** Such a
+  store may serve another vault, so the id is not guessed. If it is the
+  same vault, copy `vault-id.json` into `Brain/` from another machine of
+  the vault. The first machine also keeps a copy in its state folder, at
+  `stores/<store-id>/migration/backup/files/Brain/vault-id.json`. `o2b
+  brain init` refuses there while the store holds the log of this vault, or
+  while the store has not arrived in full.
+
+The same rule holds on a machine that already works in the store: when an
+old `Brain/` folder comes back without its marker, its lines are imported
+under the id the vault had, or not at all.
 
 ### 4. The transition
 

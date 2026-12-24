@@ -19,13 +19,17 @@
 import { AUTHORITY_FIELD, DEVICE_RETIRE_KIND, type StorePartition } from "../store-engine/index.ts";
 import { returnedAfterRetirement } from "./device-retirement.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
+import { VAULT_ID_FIELD } from "./constants.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "./newest-records.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
 import type { CutEntry } from "./digest-streams.ts";
 import type { ReadableStore } from "./store-handle.ts";
 import { stateDirsOf, type StateDirs } from "./store-paths.ts";
+import { isPathInsideResolved } from "../fs/index.ts";
 
 export const MIGRATION_COHORT_KIND = "migration-cohort";
+/** The first machine to migrate finished; its cut names what it wrote. */
+export const MIGRATION_DONE_KIND = "migration-done";
 export const DEVICE_SWITCHED_KIND = "device-switched";
 /** A rollback took the device back to the legacy layout (task 2.6). */
 export const DEVICE_UNSWITCHED_KIND = "device-unswitched";
@@ -156,6 +160,38 @@ export function legacyDevices(
   const switched = switchedDevices(records);
   for (const device of devices) if (switched.has(device)) devices.delete(device);
   return [...devices].toSorted();
+}
+
+/** The ids of the vaults the migrations in `settings` were of: what a cohort or a completion names. */
+export function migratedVaultIds(settings: Iterable<StoreRecord>): Set<string> {
+  const out = new Set<string>();
+  for (const r of settings) {
+    if (r.kind !== MIGRATION_COHORT_KIND && r.kind !== MIGRATION_DONE_KIND) continue;
+    const id = r.body[VAULT_ID_FIELD];
+    if (isHuman(r) && typeof id === "string") out.add(id);
+  }
+  return out;
+}
+
+/**
+ * The id `store` tells of `vault`, which has no identity marker here, or
+ * null when it tells none. A store that lies in the vault serves that vault
+ * alone, so the one id its migrations name is this vault's. A store outside
+ * may serve another vault, and two ids leave open which one this is.
+ *
+ * The store's part of the one rule for a vault's id: its marker, then what
+ * this machine recorded of it (`store-migration/backup.ts` `knownVaultId`),
+ * then this.
+ */
+export function recordedVaultId(
+  store: ReadableStore,
+  vault: string,
+  settings?: Iterable<StoreRecord>,
+): string | null {
+  if (!isPathInsideResolved(store.root, vault, process.platform)) return null;
+  const ids = migratedVaultIds(settings ?? sharedSettings(store));
+  const [only] = ids;
+  return ids.size === 1 ? only! : null;
 }
 
 /**
