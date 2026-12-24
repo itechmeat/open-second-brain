@@ -2242,7 +2242,7 @@ const HYPHENED_NAMES: ReadonlyArray<readonly [string, string]> = [
  * ANSI-C quoted and unquoted segments the shell joins into one word.
  */
 const ASSIGNED_WORD_RE =
-  /(?<![a-z0-9_-])([a-z_][a-z0-9_]*)\+?=((?:\$?'(?:[^'\\]|\\[^])*'|\$?"(?:[^"\\]|\\[^])*"|'[^']*'|\\[^]|[^\s;&|()<>`'"\\])+)/gi;
+  /(?<![a-z0-9_-])([a-z_][a-z0-9_]*)\+?=((?:\$'(?:[^'\\]|\\[^])*'|\$?"(?:[^"\\]|\\[^])*"|'[^']*'|\\[^]|[^\s;&|()<>`'"\\])+)/gi;
 
 /** The value an assignment word writes out, with each segment's quoting decoded. */
 function assignedValueText(value: string): string {
@@ -2376,9 +2376,16 @@ function readEvidence(text: string): CommandReading {
       for (const one of words!.match(/[a-z_][a-z0-9_]*/g) ?? []) filled.add(one);
   }
   // The flag of a value of several words (`ARGS="b.json --trusted-restore"`).
-  for (const [, to, value] of text.matchAll(ASSIGNED_WORD_RE))
-    if (assignedValueText(value!).includes(TRUSTED_RESTORE_FLAG))
+  // Resumed behind each `=` so a value read inside a quoted text cannot hide
+  // a later assignment.
+  const assigned = new RegExp(ASSIGNED_WORD_RE);
+  for (let found = assigned.exec(text); found !== null; found = assigned.exec(text)) {
+    const [whole, to, value] = found;
+    spend(whole.length);
+    if (quotesRemoved(assignedValueText(value!)).includes(TRUSTED_RESTORE_FLAG))
       valuesOf(to!.toLowerCase()).inside.add(TRUSTED_RESTORE_FLAG);
+    assigned.lastIndex = found.index + whole.length - value!.length;
+  }
   return {
     namesProduct: readings.some(
       (reading) =>
