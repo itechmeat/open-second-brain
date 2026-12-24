@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change index-dates-and-host-config. Update Purpose after archive.
+State that a day or duration outside the calendar sets no time window and stops neither the index nor a dream pass.
 
 ## Requirements
 

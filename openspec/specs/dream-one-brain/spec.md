@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change dream-one-brain. Update Purpose after archive.
+State that a dream entry given a configuration reads and writes the brain that configuration names and no other, and that it reports each outcome as it ended.
 
 ## Requirements
 

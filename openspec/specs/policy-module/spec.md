@@ -55,7 +55,7 @@ The level of the module SHALL be the one rule G2 of the module conventions compu
 
 ### Requirement: The door preserves demand points
 
-The door SHALL expose only the named values and whole-statement types of the design. It SHALL provide synchronous safeguard operations, the protection target names and a synchronous `openPolicy` returning a handle with ten independently loaded operation groups and `close()`. A group SHALL expose only the listed members. Loading the door SHALL perform no policy read or write. Opening a handle or loading a group SHALL resolve no store, writing agent or device.
+The door SHALL expose only the named values and whole-statement types of the design. It SHALL provide synchronous safeguard operations, the protection target names and a synchronous `openPolicy` returning a handle with the independently loaded operation groups pinned in its door test and `close()`. A group SHALL expose only the listed members. Loading the door SHALL perform no policy read or write. Opening a handle or loading a group SHALL resolve no store, writing agent or device.
 
 #### Scenario: Session discovery needs only the operation name
 

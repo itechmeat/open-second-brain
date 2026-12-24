@@ -94,7 +94,7 @@ The claims door and the groups of its handle SHALL hold no name declared outside
 #### Scenario: The claims door inventory
 
 - **WHEN** the claims door inventory test compares the door and the groups with their pinned lists
-- **THEN** the groups hold 142 members and the door 37 inventory types, each declared by the claims file it is pinned to
+- **THEN** the groups that are no read groups hold 143 members and the door 37 inventory types, each declared by the claims file it is pinned to
 - **AND** none of them is `isPreferenceVisible`, `preferenceOwner`, `LIFECYCLE_STATUS_KEY`, `LIFECYCLE_STATUS_KEY_NORMALIZED`, `TOMBSTONED_AT_KEY`, `TOMBSTONE_REASON_KEY`, `isTombstoned`, `readLifecycleState`, `chainVerdict`, `couplingVerdict`, `provenanceLevelOf`, `sortByProvenanceTrust`, `LifecycleState`, `ChainResolution`, `CouplingInput` or `CouplingVerdict`, nor the topic key and its quote folds, the contamination marker predicate, the chain walk names, the provenance level and the validity window
 
 #### Scenario: The forwards that predate this change

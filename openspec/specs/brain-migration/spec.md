@@ -7,38 +7,88 @@ Brain migration moves an existing install whose machine data lives in `<vault>/B
 ## Requirements
 
 ### Requirement: One migration command
-The product SHALL ship one migration command that converts an existing legacy brain (every `Brain/` lane and the per-vault state under `.open-second-brain/`) into the brain store and the human view. The command SHALL be idempotent and resumable: re-running it after an interruption SHALL continue where it stopped and SHALL never duplicate records. After an update, the product SHALL run the migration automatically on a machine that has not migrated and has not opted out; with the opt-out set (`auto_store_migration: false` in the machine config) the upgrade SHALL offer it but SHALL NOT start it. The opt-out SHALL govern only starting a migration: finishing an automatic attempt that already started (a switch that did not finish, or a run killed while it held the migration gate) is not a new migration, asks no consent, and SHALL run whatever the opt-out says. The opt-out SHALL fail closed: on only for `true`, `1`, `yes`, `on`; off for `false`, `0`, `no`, `off` (any case, surrounding space and a trailing inline comment ignored); any other value, or a machine config that cannot be read, SHALL count as off and SHALL be named by the doctor and the status block. When the config key or the environment variable says off, it SHALL be off. A machine that opted out SHALL still see the offer in the doctor, the status block, the session start notice, `o2b update` and the `o2b brain upgrade --dry-run` plan.
+
+The product SHALL ship one migration command that converts an existing legacy brain (every `Brain/` lane and the per-vault state under `.open-second-brain/`) into the brain store and the human view. The command SHALL be idempotent and resumable: re-running it after an interruption SHALL continue where it stopped and SHALL never duplicate records.
 
 #### Scenario: Interrupted migration
 - **WHEN** the migration is killed halfway and run again
 - **THEN** it continues from the last verified item, and the store holds every legacy record exactly once
 
-#### Scenario: Upgrade on a legacy install with the opt-out
-- **WHEN** a user who set `auto_store_migration: false` upgrades to the release on a legacy layout
-- **THEN** status and doctor say a migration is available and name the command, and nothing moves until the user runs it
+### Requirement: The migration starts by itself unless the machine opted out
 
-#### Scenario: An unrecognised opt-out value
-- **WHEN** the machine config holds `auto_store_migration: maybe`, or the environment says `1` while the config says `false`
-- **THEN** nothing moves, and the doctor and the status block name the value they did not recognise (in the first case)
+After an update, the product SHALL run the migration automatically on a machine that has not migrated and has not opted out; with the opt-out set (`auto_store_migration: false` in the machine config) the upgrade SHALL offer it but SHALL NOT start it.
 
 #### Scenario: Upgrade on a legacy install with the default
 - **WHEN** a user upgrades to the release on a legacy layout with no opt-out set
 - **THEN** the update names the migration it is about to run and the next session start (or the update itself) runs it, and the machine reports `done` when it has switched
 
+#### Scenario: Upgrade on a legacy install with the opt-out
+- **WHEN** a user who set `auto_store_migration: false` upgrades to the release on a legacy layout
+- **THEN** status and doctor say a migration is available and name the command, and nothing moves until the user runs it
+
+### Requirement: The opt-out governs only starting a migration
+
+The opt-out SHALL govern only starting a migration: finishing an automatic attempt that already started (a switch that did not finish, or a run killed while it held the migration gate) is not a new migration, asks no consent, and SHALL run whatever the opt-out says.
+
+#### Scenario: An attempt that already started
+
+- **WHEN** a switch of an automatic attempt did not finish and the owner then sets `auto_store_migration: false`
+- **THEN** the next run finishes that attempt without asking
+
+### Requirement: The opt-out fails closed
+
+The opt-out SHALL fail closed: on only for `true`, `1`, `yes`, `on`; off for `false`, `0`, `no`, `off` (any case, surrounding space and a trailing inline comment ignored); any other value, or a machine config that cannot be read, SHALL count as off and SHALL be named by the doctor and the status block. When the config key or the environment variable says off, it SHALL be off.
+
+#### Scenario: An unrecognised opt-out value
+- **WHEN** the machine config holds `auto_store_migration: maybe`, or the environment says `1` while the config says `false`
+- **THEN** nothing moves, and the doctor and the status block name the value they did not recognise (in the first case)
+
+### Requirement: A machine that opted out still sees the offer
+
+A machine that opted out SHALL still see the offer in the doctor, the status block, the session start notice, `o2b update` and the `o2b brain upgrade --dry-run` plan.
+
+#### Scenario: The offer on an opted-out machine
+
+- **WHEN** a machine with a legacy brain and `auto_store_migration: false` runs `o2b update`
+- **THEN** the answer names the migration as an offer, and no migration starts
+
 ### Requirement: Dry run first
-The migration command SHALL support a dry run that writes nothing and reports, per source path, how many items would move, to which stream or view page, and which items it cannot map. A sync tool's conflict copy of a file a mapping reads, and a sync tool's in-flight temp file, SHALL NOT be an unmapped entry; the dry run and the migration report (text and `--json`) SHALL carry a section that says, per surface, how many conflict-copy items would be or were imported as records, how many were identical to their original and added nothing, which copies were kept in the backup and not imported (each named with the file it is a version of), how many were dropped with their original's rule, and how many temp files were ignored. An entry the product does not know, a conflict copy of such an entry included, SHALL stay unmapped and SHALL stop the run. A file the product itself keeps beside a mapped file (the search index store's own database files and their journals, a writer's temp file, a lock) SHALL follow that file's rule and SHALL NOT be an unmapped entry.
+
+The migration command SHALL support a dry run that writes nothing and reports, per source path, how many items would move, to which stream or view page, and which items it cannot map. An entry the product does not know, a conflict copy of such an entry included, SHALL stay unmapped and SHALL stop the run.
 
 #### Scenario: Dry run on a live install
 - **WHEN** the user runs the migration with the dry-run flag
 - **THEN** no file changes anywhere, and the report lists counts per source and every unmapped item
 
+#### Scenario: An unknown file and a copy of it
+- **WHEN** the legacy tree holds a file no mapping covers and a conflict copy of it
+- **THEN** both are unmapped entries and the dry run exits 1
+
+### Requirement: The copies of sync tools are no unmapped entries
+
+A sync tool's conflict copy of a file a mapping reads, and a sync tool's in-flight temp file, SHALL NOT be an unmapped entry.
+
+#### Scenario: A temp file in flight
+
+- **WHEN** the legacy tree holds a sync tool's temp file and a conflict copy of a mapped file
+- **THEN** the dry run lists neither as unmapped
+
+### Requirement: The report accounts for the files of sync tools
+
+The dry run and the migration report (text and `--json`) SHALL carry a section that says, per surface, how many conflict-copy items would be or were imported as records, how many were identical to their original and added nothing, which copies were kept in the backup and not imported (each named with the file it is a version of), how many were dropped with their original's rule, and how many temp files were ignored.
+
 #### Scenario: A vault synced by Syncthing between two machines
 - **WHEN** the legacy tree holds Syncthing conflict copies of log shards, audit week shards, signal pages, the pinned context, the freshen state and a lock, and a `.syncthing.*.tmp` file
 - **THEN** the dry run exits 0, lists none of them as unmapped, and its sync conflict copies section names what each would become
 
-#### Scenario: An unknown file and a copy of it
-- **WHEN** the legacy tree holds a file no mapping covers and a conflict copy of it
-- **THEN** both are unmapped entries and the dry run exits 1
+### Requirement: A file kept beside a mapped file follows its rule
+
+A file the product itself keeps beside a mapped file (the search index store's own database files and their journals, a writer's temp file, a lock) SHALL follow that file's rule and SHALL NOT be an unmapped entry.
+
+#### Scenario: The journal of the search index
+
+- **WHEN** the dry run meets the database of the search index with its journal beside it
+- **THEN** the journal follows the rule of the database and is no unmapped entry
 
 ### Requirement: Sync tool names are recognised in one place
 One function SHALL recognise the conflict copies of the sync tools the product names (the Syncthing `.sync-conflict-<date>-<time>-<device>` marker, the Dropbox and Nextcloud `(... conflicted copy <date> ...)`) and give the name of the file a copy is a version of, and one sibling SHALL recognise their in-flight temp files (`.syncthing.<name>.tmp`, `~syncthing~<name>.tmp`, the Nextcloud `.<name>.~<hex>`). A name that only contains the word conflict SHALL match neither.
@@ -48,11 +98,16 @@ One function SHALL recognise the conflict copies of the sync tools the product n
 - **THEN** it is read as the signal page it is, not as a conflict copy
 
 ### Requirement: A record-shaped conflict copy is imported exactly once
-A conflict copy SHALL take the destination of the file it is a copy of. A JSONL copy's rows SHALL be imported like its original's; a row whose records its original or an earlier copy holds SHALL be stored once, and any other row SHALL be imported under a key built from the copy's own path and line, exactly once while the copy file is unchanged, across a resumed run, a later machine with the same copy and the transition import. A row a person later moves into the original, or a copy rewritten with its rows at other lines, is a new row and SHALL be imported as one. The rollback SHALL restore the copy byte for byte and SHALL NOT write its rows into the original.
+
+A conflict copy SHALL take the destination of the file it is a copy of. A JSONL copy's rows SHALL be imported like its original's; a row whose records its original or an earlier copy holds SHALL be stored once, and any other row SHALL be imported under a key built from the copy's own path and line, exactly once while the copy file is unchanged, across a resumed run, a later machine with the same copy and the transition import.
 
 #### Scenario: A row only the copy holds
 - **WHEN** a Brain log shard and its conflict copy share one row and the copy holds one more
 - **THEN** the store holds the shared row once and the copy's own row once, and a resumed run, a later machine and the transition import add no second record
+
+### Requirement: A changed conflict copy brings new rows and a rollback keeps it whole
+
+A row a person later moves into the original, or a copy rewritten with its rows at other lines, is a new row and SHALL be imported as one. The rollback SHALL restore the copy byte for byte and SHALL NOT write its rows into the original.
 
 #### Scenario: A copy that arrives after the switch
 - **WHEN** sync delivers a conflict copy of a log shard to a machine that already switched
@@ -135,7 +190,8 @@ After the legacy tree leaves the vault, the vault SHALL contain no Open Second B
 - **THEN** a dated copy exists in device-local state and nothing was deleted
 
 ### Requirement: Removal waits for the migration cohort
-The legacy tree SHALL leave the vault only when every device in the durable migration cohort (every device id found in the legacy tree) has switched, been retired by a human record, or been retired by silence, or when the user forces it with a report naming the devices that will stop receiving data. The removal SHALL stay the user's command: nothing SHALL remove the tree automatically. The removal report (text and `--json`) SHALL name the devices that switched and, apart from them, each device retired by silence with its last evidence date, and the `legacy-tree-removed` record SHALL carry the devices retired by silence and the threshold.
+
+The legacy tree SHALL leave the vault only when every device in the durable migration cohort (every device id found in the legacy tree) has switched, been retired by a human record, or been retired by silence, or when the user forces it with a report naming the devices that will stop receiving data. The removal SHALL stay the user's command: nothing SHALL remove the tree automatically.
 
 #### Scenario: All machines switched
 - **WHEN** every roster device has switched and the view target is inside the vault
@@ -152,6 +208,15 @@ The legacy tree SHALL leave the vault only when every device in the durable migr
 #### Scenario: The rule turned off
 - **WHEN** `migration.silent_device_days` is 0
 - **THEN** no device is retired by silence and the cohort has no age limit
+
+### Requirement: The removal report names the devices
+
+The removal report (text and `--json`) SHALL name the devices that switched and, apart from them, each device retired by silence with its last evidence date, and the `legacy-tree-removed` record SHALL carry the devices retired by silence and the threshold.
+
+#### Scenario: A device retired by silence
+
+- **WHEN** the legacy tree is removed while one device of the cohort is retired by silence
+- **THEN** the report names it apart from the switched devices with its last evidence date, and the `legacy-tree-removed` record carries it and the threshold
 
 ### Requirement: Machines migrate independently
 Each machine SHALL switch to the store when the user runs the migration on it. A later machine SHALL wait until its copy of the store holds every record named in the first machine's completion record, then import its own legacy records that the store lacks (matched by checksum), move its own device-local state and record that it switched.
@@ -183,15 +248,20 @@ Doctor SHALL report when a legacy `Brain/` machine directory reappears in the va
 - **THEN** doctor reports the directory, names C as retired by silence and says to update that machine and remove the tree again afterwards
 
 ### Requirement: A silent device counts as retired
-A cohort device that has not switched SHALL count as retired by silence when its last evidence of life is older than the shared setting `migration.silent_device_days` (default 30; 0 turns the rule off). Its last evidence SHALL be the newest of its legacy shard name dates, their row times and the clocks of its store records, or else the earliest cohort record naming it; file modification times SHALL NOT be evidence. For every shard naming scheme the newest row time SHALL date the shard when it is later than the name's period (a day, a month, an ISO week), which SHALL only be a floor; a row time is any top-level ISO 8601 time field of the row (`ts`, `timestamp`, `time`, `at`, any `*_at` or `*At` field) except one that names a time still to come (an expiry, a retry, a schedule).
 
-#### Scenario: A monthly shard whose rows are later than the month
-- **WHEN** a device's only shard is a continuity shard named for the month and its newest row carries `createdAt` four days into that month
-- **THEN** its last evidence is that row time, not the month's first day, wherever the status, the doctor and the dry run show it
+A cohort device that has not switched SHALL count as retired by silence when its last evidence of life is older than the shared setting `migration.silent_device_days` (default 30; 0 turns the rule off). Its last evidence SHALL be the newest of its legacy shard name dates, their row times and the clocks of its store records, or else the earliest cohort record naming it; file modification times SHALL NOT be evidence.
 
 #### Scenario: An id with no dated trace
 - **WHEN** the cohort record names device D and no legacy shard or store record of D carries a date
 - **THEN** D is retired by silence once the threshold has passed since the cohort record, and an id named by no cohort record and with no date is never retired by silence
+
+### Requirement: The newest row time dates a legacy shard
+
+For every shard naming scheme the newest row time SHALL date the shard when it is later than the name's period (a day, a month, an ISO week), which SHALL only be a floor; a row time is any top-level ISO 8601 time field of the row (`ts`, `timestamp`, `time`, `at`, any `*_at` or `*At` field) except one that names a time still to come (an expiry, a retry, a schedule).
+
+#### Scenario: A monthly shard whose rows are later than the month
+- **WHEN** a device's only shard is a continuity shard named for the month and its newest row carries `createdAt` four days into that month
+- **THEN** its last evidence is that row time, not the month's first day, wherever the status, the doctor and the dry run show it
 
 ### Requirement: The age of a device is measured against the evidence
 The age of a device's last evidence SHALL be measured against the newest evidence of any device that is not later than this machine's wall clock, evidence later than the wall clock SHALL be left out of that reference rather than taken as the wall clock, and evidence later than the reference SHALL count as the reference, so a wrong clock is bounded by the dates actually written.
@@ -201,19 +271,28 @@ The age of a device's last evidence SHALL be measured against the newest evidenc
 - **THEN** that device counts as alive now and no other device is retired because of it
 
 ### Requirement: The state of each cohort device is shown and derived
-The retirement by silence SHALL be derived on every read and never recorded: a device that writes again SHALL be pending again at once when what it writes carries a date within the threshold of the reference (a date later than the reference counts as the reference), and a write stamped older than that SHALL leave it retired by silence. Doctor and the store status SHALL list each cohort device as switched, pending with its last evidence date, or retired by silence with the date and the threshold, and once none is pending SHALL say, as advice and not as a warning, that the legacy tree can leave the vault and name the removal command. Every surface that names the devices still on the legacy layout (`o2b brain migrate-store` on a switched machine, text and `--json`, the removal report, doctor, the store status) SHALL take them from that one judgement: a device retired by silence SHALL NEVER be named as still on the legacy layout.
 
-#### Scenario: The transition report on a switched machine
-- **WHEN** `o2b brain migrate-store` runs on a switched machine whose cohort holds a pending device and devices retired by silence
-- **THEN** its line of devices still on the legacy layout and its `legacy_devices` name the pending device only, with its last evidence date, and the devices retired by silence are named apart, as the doctor and the status name them
+The retirement by silence SHALL be derived on every read and never recorded: a device that writes again SHALL be pending again at once when what it writes carries a date within the threshold of the reference (a date later than the reference counts as the reference), and a write stamped older than that SHALL leave it retired by silence.
+
+#### Scenario: A retired device writes again
+- **WHEN** device C, retired by silence, writes a legacy log shard dated today while the tree is still in the vault
+- **THEN** doctor lists C as pending again and the removal without `--force` refuses and names it
+
+### Requirement: Doctor and status list each cohort device
+
+Doctor and the store status SHALL list each cohort device as switched, pending with its last evidence date, or retired by silence with the date and the threshold, and once none is pending SHALL say, as advice and not as a warning, that the legacy tree can leave the vault and name the removal command.
 
 #### Scenario: A stale id stops holding the tree
 - **WHEN** device C last wrote 40 days before the newest evidence of the store and the threshold is 30
 - **THEN** doctor lists C as retired by silence with its last evidence date and the threshold, and says the legacy tree can leave the vault with `o2b brain migrate-store --remove-legacy`
 
-#### Scenario: A retired device writes again
-- **WHEN** device C, retired by silence, writes a legacy log shard dated today while the tree is still in the vault
-- **THEN** doctor lists C as pending again and the removal without `--force` refuses and names it
+### Requirement: One judgement names the devices on the legacy layout
+
+Every surface that names the devices still on the legacy layout (`o2b brain migrate-store` on a switched machine, text and `--json`, the removal report, doctor, the store status) SHALL take them from that one judgement: a device retired by silence SHALL NEVER be named as still on the legacy layout.
+
+#### Scenario: The transition report on a switched machine
+- **WHEN** `o2b brain migrate-store` runs on a switched machine whose cohort holds a pending device and devices retired by silence
+- **THEN** its line of devices still on the legacy layout and its `legacy_devices` name the pending device only, with its last evidence date, and the devices retired by silence are named apart, as the doctor and the status name them
 
 #### Scenario: A device that returns on the new release after the removal
 - **WHEN** device C, retired by silence, updates after the tree left the vault and its local copy of the tree is gone
@@ -238,15 +317,8 @@ The user SHALL be able to roll a machine back to the legacy layout until the leg
 - **THEN** the topics stay in the store, and the rollback report lists them
 
 ### Requirement: The automatic migration runs in its own process
-The automatic migration SHALL NOT run inside the session start hook or the MCP server process. Detection at a start SHALL be a cheap read when nothing is to do; the migration itself SHALL run in a detached worker process that one per-vault, per-machine lock admits, and a slow or hung worker SHALL NOT delay the start. The worker SHALL run under the runtime that runs the start, named by its absolute path, never one looked up on PATH, and SHALL be detached on every platform so it outlives the start's process and its terminal. A worker that cannot be started, or that exits before it confirms the claim it was handed, SHALL be recorded as a failed attempt (with the spawn error, or with its exit and the tail of its error output and the device-local log that holds it) under the retry and cooldown rules, and status, doctor and the session start notice SHALL say so with the manual command; such a worker SHALL NEVER leave a silent "pending".
 
-#### Scenario: A start with no Bun on PATH
-- **WHEN** a session starts under an absolute runtime path while PATH holds no Bun (an ssh session, an agent a macOS GUI started)
-- **THEN** the worker starts under that runtime and runs its attempt to its outcome
-
-#### Scenario: A worker that exits before it starts
-- **WHEN** the worker a start spawned exits before it confirms its claim
-- **THEN** the start that spawned it, when it still runs, or else the next start records a failed attempt naming the worker's process, its exit when seen, its error output and the log; that start starts nothing until the cooldown has run out, and status and doctor name the failure, also before any start recorded it
+The automatic migration SHALL NOT run inside the session start hook or the MCP server process. Detection at a start SHALL be a cheap read when nothing is to do; the migration itself SHALL run in a detached worker process that one per-vault, per-machine lock admits, and a slow or hung worker SHALL NOT delay the start.
 
 #### Scenario: Two starts at once
 - **WHEN** two agents start at once on one machine while a migration is available
@@ -255,14 +327,6 @@ The automatic migration SHALL NOT run inside the session start hook or the MCP s
 #### Scenario: A long or hung worker
 - **WHEN** a worker holds the worker lock and its process is still running, however long
 - **THEN** later starts report a running worker and are not delayed, and no start takes over the claim of a process that is alive; a day after the claim a start, which reads no process identity, starts a worker that judges the holder by its start identity and takes the claim over only when the holder is gone (a later process that reuses its pid), and a worker whose claim was taken over stops before it writes
-
-#### Scenario: A killed worker
-- **WHEN** the worker holding the lock is killed
-- **THEN** the lock is free at once (its recorded process is gone), a manual `o2b brain migrate-store` is not refused by it, and two starts taking it over at once leave exactly one holder
-
-#### Scenario: A worker claim that cannot be read
-- **WHEN** the worker lock file is there and cannot be read (a permission or an I/O error)
-- **THEN** no start and no worker takes it over, however old, and a manual `o2b brain migrate-store` reports the automatic migration as running
 
 #### Scenario: A worker whose claim was taken over while it runs
 - **WHEN** a worker's claim is taken over while that worker still runs (its start identity cannot be told and the claim is older than an hour)
@@ -275,6 +339,30 @@ The automatic migration SHALL NOT run inside the session start hook or the MCP s
 #### Scenario: A read that fails
 - **WHEN** the migration gate, the attempt record, this machine's run state (or the store it is kept in), the vault's legacy tree or the worker claim cannot be read right now
 - **THEN** the read is never taken as absent: a gate that cannot be read holds, a record that cannot be read is reported as a failure, a run state that cannot be read is never migrated over, a legacy tree that cannot be read is not "nothing to migrate", and a claim that cannot be read is never taken over or written under
+
+### Requirement: The migration worker runs under the runtime of the start
+
+The worker of the automatic migration SHALL run under the runtime that runs the start, named by its absolute path, never one looked up on PATH, and SHALL be detached on every platform so it outlives the start's process and its terminal.
+
+#### Scenario: A start with no Bun on PATH
+- **WHEN** a session starts under an absolute runtime path while PATH holds no Bun (an ssh session, an agent a macOS GUI started)
+- **THEN** the worker starts under that runtime and runs its attempt to its outcome
+
+#### Scenario: A killed worker
+- **WHEN** the worker holding the lock is killed
+- **THEN** the lock is free at once (its recorded process is gone), a manual `o2b brain migrate-store` is not refused by it, and two starts taking it over at once leave exactly one holder
+
+### Requirement: A worker that does not start is a failed attempt
+
+A worker that cannot be started, or that exits before it confirms the claim it was handed, SHALL be recorded as a failed attempt (with the spawn error, or with its exit and the tail of its error output and the device-local log that holds it) under the retry and cooldown rules, and status, doctor and the session start notice SHALL say so with the manual command; such a worker SHALL NEVER leave a silent "pending".
+
+#### Scenario: A worker that exits before it starts
+- **WHEN** the worker a start spawned exits before it confirms its claim
+- **THEN** the start that spawned it, when it still runs, or else the next start records a failed attempt naming the worker's process, its exit when seen, its error output and the log; that start starts nothing until the cooldown has run out, and status and doctor name the failure, also before any start recorded it
+
+#### Scenario: A worker claim that cannot be read
+- **WHEN** the worker lock file is there and cannot be read (a permission or an I/O error)
+- **THEN** no start and no worker takes it over, however old, and a manual `o2b brain migrate-store` reports the automatic migration as running
 
 ### Requirement: A start runs no subprocess to judge a running worker
 A start, and the session notices, SHALL judge a held worker lock or migration gate by its process id and its age alone and SHALL start no subprocess to read a process's start identity; the exact identity check SHALL be left to the worker and the manual command.
@@ -292,7 +380,16 @@ A start, and the session notices, SHALL judge a held worker lock or migration ga
 - **THEN** the start does not wait for it and starts no worker
 
 ### Requirement: The automatic migration keeps the migration's safeguards
-The automatic path SHALL initialise the store when none exists yet, exactly as `o2b store init` does, SHALL refuse when the resolved store root lies inside the vault or cannot be created, SHALL stop before creating anything when the dry run lists an unmapped entry or an unparseable item, or when a cheap preflight fails (the device id, a store that holds `shared`, the free disk, the gate held by another migration), SHALL run the migration through the same function the command line uses, and SHALL resume an interrupted run instead of starting a new one.
+
+The automatic path SHALL initialise the store when none exists yet, exactly as `o2b store init` does, SHALL run the migration through the same function the command line uses, and SHALL resume an interrupted run instead of starting a new one.
+
+#### Scenario: Interrupted automatic run
+- **WHEN** a worker is killed during conversion and the machine starts again
+- **THEN** the new worker resumes the interrupted run, and the store holds every legacy record exactly once
+
+### Requirement: The automatic migration stops before it creates anything
+
+The automatic path SHALL refuse when the resolved store root lies inside the vault or cannot be created, and SHALL stop before creating anything when the dry run lists an unmapped entry or an unparseable item, or when a cheap preflight fails (the device id, a store that holds `shared`, the free disk, the gate held by another migration).
 
 #### Scenario: Unparseable legacy item
 - **WHEN** the dry run lists an item it cannot parse
@@ -306,12 +403,9 @@ The automatic path SHALL initialise the store when none exists yet, exactly as `
 - **WHEN** the legacy tree holds a file or folder no mapping covers
 - **THEN** the attempt records the failure with the reason and the dry-run command, and the migration creates nothing (the managed-file upgrade that runs before the dry run may already have changed the managed files)
 
-#### Scenario: Interrupted automatic run
-- **WHEN** a worker is killed during conversion and the machine starts again
-- **THEN** the new worker resumes the interrupted run, and the store holds every legacy record exactly once
-
 ### Requirement: A failed automatic attempt leaves the machine working
-After any failure, throw or kill at any point of an automatic attempt, the machine SHALL be, without a human, either fully on the legacy layout and writable, or brought to fully switched (run done, vault bound, view writer claimed, gate open) by a later start; it SHALL NEVER stay frozen or half switched. The failure SHALL be recorded where the doctor and the status block show it, with the reason, the next automatic attempt and the manual command, and its text SHALL name no home directory. An attempt that cannot write its failure SHALL still hold the next starts off by the record it wrote when it started.
+
+After any failure, throw or kill at any point of an automatic attempt, the machine SHALL be, without a human, either fully on the legacy layout and writable, or brought to fully switched (run done, vault bound, view writer claimed, gate open) by a later start; it SHALL NEVER stay frozen or half switched.
 
 #### Scenario: Failure while the gate is closed
 - **WHEN** the migration fails after the gate closed
@@ -329,14 +423,6 @@ After any failure, throw or kill at any point of an automatic attempt, the machi
 - **WHEN** a migration run's gate of this vault is left by a run that is gone and nothing is left to migrate (sync removed the last legacy item)
 - **THEN** the next start opens the gate, whatever the opt-out and the cooldown say, and the machine stays on the legacy layout, writable; until then the doctor, the status block and the session notice say that content writes are refused and that the next start opens the gate
 
-#### Scenario: Killed after the refusal was recorded
-- **WHEN** an attempt recorded its refusal and was killed before it opened the stopped run's gate
-- **THEN** the next start opens the gate whatever the opt-out says and without waiting out the cooldown, and the cooldown of the refusal still holds the next attempt off
-
-#### Scenario: A run state that cannot be read
-- **WHEN** this machine's migration run state is there and cannot be read, or the store or the device-local folder that keeps it cannot be read
-- **THEN** no automatic attempt migrates (the run could be one the operator rolled back): a stopped migration run's gate of this vault is opened, and the attempt records a wait until the state can be read; a start starts no worker for it and runs the managed-file upgrade itself. On a machine that switched, the switch is not proven finished: nothing is finished, announced or cleared, and an attempt's record stays as it is until the state can be read
-
 #### Scenario: A switched machine whose run state shows no switch
 - **WHEN** this machine switched while its migration run state reads as absent or failed, and an automatic attempt's record is there
 - **THEN** nothing finishes or announces the switch, which no later read can prove finished, and no start starts a worker for it (a stopped migration run's gate of this vault is still opened, once); the doctor and the status block never report the switch done and name `o2b brain migrate-store`, whose run ends the attempt's record
@@ -344,10 +430,6 @@ After any failure, throw or kill at any point of an automatic attempt, the machi
 #### Scenario: A stopped manual run on an opted-out machine
 - **WHEN** a manual migration run of this vault was killed with the gate closed and `auto_store_migration` is `false`
 - **THEN** the next start opens the gate and starts no migration; the run stays `in-progress` for `o2b brain migrate-store --resume`
-
-#### Scenario: A gate holder that cannot be told, past a day
-- **WHEN** the migration gate of this vault was taken more than a day ago and its pid is alive (the run hung, or a later process reuses the pid)
-- **THEN** a start, which reads no process identity, starts a worker whatever the opt-out says; the worker recovers the gate only when the holder's start identity shows it is gone, and leaves it closed when the holder still runs or cannot be told
 
 #### Scenario: A gate the attempt could not open
 - **WHEN** an attempt refuses or waits after a kill, and opening the stopped run's gate fails (the gate lock busy, or the file system refusing the removal)
@@ -400,6 +482,22 @@ After any failure, throw or kill at any point of an automatic attempt, the machi
 #### Scenario: A finished rollback's gate left closed
 - **WHEN** a rollback finished every step and recorded the run rolled back, but could not open its migration gate (another process held the gate lock past its wait), and its process has ended
 - **THEN** the next start opens that gate, whatever the setting, and migrates nothing, so the machine is writable again on the legacy layout; until then status and doctor say the next start opens it and name `o2b brain migrate-store --force-release-gate`, never a migration
+
+### Requirement: A failed automatic attempt is recorded where it is read
+
+The failure SHALL be recorded where the doctor and the status block show it, with the reason, the next automatic attempt and the manual command, and its text SHALL name no home directory. An attempt that cannot write its failure SHALL still hold the next starts off by the record it wrote when it started.
+
+#### Scenario: Killed after the refusal was recorded
+- **WHEN** an attempt recorded its refusal and was killed before it opened the stopped run's gate
+- **THEN** the next start opens the gate whatever the opt-out says and without waiting out the cooldown, and the cooldown of the refusal still holds the next attempt off
+
+#### Scenario: A run state that cannot be read
+- **WHEN** this machine's migration run state is there and cannot be read, or the store or the device-local folder that keeps it cannot be read
+- **THEN** no automatic attempt migrates (the run could be one the operator rolled back): a stopped migration run's gate of this vault is opened, and the attempt records a wait until the state can be read; a start starts no worker for it and runs the managed-file upgrade itself. On a machine that switched, the switch is not proven finished: nothing is finished, announced or cleared, and an attempt's record stays as it is until the state can be read
+
+#### Scenario: A gate holder that cannot be told, past a day
+- **WHEN** the migration gate of this vault was taken more than a day ago and its pid is alive (the run hung, or a later process reuses the pid)
+- **THEN** a start, which reads no process identity, starts a worker whatever the opt-out says; the worker recovers the gate only when the holder's start identity shows it is gone, and leaves it closed when the holder still runs or cannot be told
 
 ### Requirement: Waiting for another device is not a failure
 When this machine migrates after another one and its copy of the store does not yet hold the first machine's whole cut, the automatic path SHALL record a waiting state, SHALL start no cooldown and SHALL write no failure marker, and SHALL try again at a later start until the cut arrives. The waiting state SHALL say what the person does when what it waits for will not arrive.

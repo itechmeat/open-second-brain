@@ -172,7 +172,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: Every search operation is a member of one group
 
-`openSearch()` SHALL return a handle with the method `groups` and one method for each of its 28 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one of the first 26 groups. The groups `migrationReads` and `writerLock` are read groups. `migrationReads` SHALL repeat the bindings `estimateIndexBuild` and `SEARCHABLE_STORE_STREAMS`, and its method SHALL import `index-estimate.ts` and `brain-store/constants.ts` alone. `writerLock` SHALL repeat the binding `isWriterLockHeld`, and its method SHALL import `store/writer-lock.ts` alone. The door SHALL export the types `SearchMigrationReadsGroup` and `SearchWriterLockGroup`. Opening the handle SHALL load no file and hold no state.
+`openSearch()` SHALL return a handle with the method `groups` and one method for each of its 47 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Each of the 233 members of the 44 groups that are no read groups SHALL be in exactly one of them. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -183,6 +183,10 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 - **WHEN** a helper below a command needs members of a group
 - **THEN** its parameter type names those members only, and no caller hands over a whole group
+
+### Requirement: The search handle has read groups for the state move
+
+The groups `migrationReads` and `writerLock` SHALL be read groups. `migrationReads` SHALL repeat the bindings `estimateIndexBuild` and `SEARCHABLE_STORE_STREAMS`, and its method SHALL import `index-estimate.ts` and `brain-store/constants.ts` alone. `writerLock` SHALL repeat the binding `isWriterLockHeld`, and its method SHALL import `store/writer-lock.ts` alone. The door SHALL export the types `SearchMigrationReadsGroup` and `SearchWriterLockGroup`.
 
 #### Scenario: The state move asks for the writer lock
 

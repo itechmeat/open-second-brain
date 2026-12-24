@@ -8,7 +8,7 @@ The board's share of the dream pass: deterministic upkeep that needs no model, m
 
 ### Requirement: The dream finds candidates in this store's sessions
 
-The dream pass SHALL offer session logs on the dream owner's machine that belong to this store (a working directory linked to this store's vault, or a session it already recorded), imported or not, to the launched agent, a bounded number per pass, and SHALL write the candidates of an answer to Inbox only through the verified intake. Dream sessions SHALL be skipped and tool output SHALL be left out of the turns offered. A session the store already recorded SHALL count as recorded when the session lifecycle named its id or when the device-local index of "The transcript path a hook was handed" names it for a session this store recorded; the logs that index names SHALL be enumerated beside the logs under the declared roots.
+The dream pass SHALL offer session logs on the dream owner's machine that belong to this store (a working directory linked to this store's vault, or a session it already recorded), imported or not, to the launched agent, a bounded number per pass, and SHALL write the candidates of an answer to Inbox only through the verified intake. Dream sessions SHALL be skipped and tool output SHALL be left out of the turns offered.
 
 #### Scenario: A new session log
 
@@ -25,6 +25,21 @@ The dream pass SHALL offer session logs on the dream owner's machine that belong
 - **GIVEN** a hook on this machine was handed the transcript path of session `s` under `/srv/claude/projects/p/s.jsonl`, a folder no root names, and a later pass runs
 - **WHEN** the enumeration runs
 - **THEN** the log is found, admitted and offered like a log under a declared root, once, and the summary counts it among the admitted logs
+
+#### Scenario: A path that climbs with `..`
+
+- **GIVEN** an absolute indexed path with `..` segments
+- **WHEN** the enumeration runs
+- **THEN** the file the path reaches is judged by every check above, and only a Claude Code log of the entry's own session outside the vault, the store and the view is offered
+
+#### Scenario: The summary says where candidates come from
+
+- **WHEN** the pass offers two logs of this machine
+- **THEN** the board part of the dream summary says that two logs of this machine were offered for this machine's board, names no log path, and says that other machines' sessions reach their own boards through live capture only
+
+### Requirement: A recorded session counts by either name
+
+A session the store already recorded SHALL count as recorded when the session lifecycle named its id or when the device-local index of "The transcript path a hook was handed" names it for a session this store recorded; the logs that index names SHALL be enumerated beside the logs under the declared roots.
 
 #### Scenario: A log under a root and in the index
 
@@ -48,17 +63,6 @@ The dream pass SHALL offer session logs on the dream owner's machine that belong
 - **GIVEN** index entries name the same file, by the same path or through two spellings of its folder, or name a file a declared root yields through an alias
 - **WHEN** the enumeration runs
 - **THEN** the log is offered once, takes one place of the limit, and an entry whose session id is not the file's offers nothing
-
-#### Scenario: A path that climbs with `..`
-
-- **GIVEN** an absolute indexed path with `..` segments
-- **WHEN** the enumeration runs
-- **THEN** the file the path reaches is judged by every check above, and only a Claude Code log of the entry's own session outside the vault, the store and the view is offered
-
-#### Scenario: The summary says where candidates come from
-
-- **WHEN** the pass offers two logs of this machine
-- **THEN** the board part of the dream summary says that two logs of this machine were offered for this machine's board, names no log path, and says that other machines' sessions reach their own boards through live capture only
 
 ### Requirement: The dream's board work is private
 
@@ -469,7 +473,7 @@ The index SHALL be read as a regular file of its own name of at most one megabyt
 
 ### Requirement: The index leaves with the private partition
 
-The index SHALL be removed by the leave of `private` and by the purge that runs when the private partition is lost without the store, each under the index's lock within a bounded wait, taken also when no file is there yet; only when no file is there and the index's folder refuses the lock's entry to this user (its permissions, a read-only mount) SHALL the index count as removed without the lock, since no writer can publish it into that folder. A removal that fails SHALL refuse the leave as `clear-failed`, the partition still held, never a clean leave with the file in place. The purge SHALL answer as before and try again on its next pass. An indexed path that passes no check SHALL offer nothing and be named nowhere.
+The index SHALL be removed by the leave of `private` and by the purge that runs when the private partition is lost without the store, each under the index's lock within a bounded wait, taken also when no file is there yet; only when no file is there and the index's folder refuses the lock's entry to this user (its permissions, a read-only mount) SHALL the index count as removed without the lock, since no writer can publish it into that folder.
 
 #### Scenario: A log that moved or was deleted
 
@@ -481,16 +485,6 @@ The index SHALL be removed by the leave of `private` and by the purge that runs 
 
 - **WHEN** the private partition is left with `o2b store partition leave private`, or its store marker is gone and a board command, a session start, a dream pass or the leave runs the purge
 - **THEN** the index is removed
-
-#### Scenario: A writer still holds the index's lock at the leave
-
-- **WHEN** the operator leaves `private` and the index's lock stays held past the store's wait
-- **THEN** the leave is refused with `clear-failed`, the index file stays and the partition is still held, and the next leave removes it
-
-#### Scenario: The removal itself fails
-
-- **WHEN** the operator leaves `private` and the removal of the index fails (a sharing violation on Windows, a folder that refuses it)
-- **THEN** the leave is refused with `clear-failed`, the file stays and the partition is still held; the purge leaves the file and answers as before, and a later pass of the purge, or the next leave, removes it
 
 #### Scenario: A read-only index folder with no file
 
@@ -509,6 +503,20 @@ The index SHALL be removed by the leave of `private` and by the purge that runs 
 - **GIVEN** a hook passed its check while the board was held
 - **WHEN** the private partition is lost and left before the hook's write takes the lock
 - **THEN** the write asks the disk under the lock, finds the board no longer held, and the index is not brought back
+
+### Requirement: A removal of the index that fails is not a clean leave
+
+A removal that fails SHALL refuse the leave as `clear-failed`, the partition still held, never a clean leave with the file in place. The purge SHALL answer as before and try again on its next pass. An indexed path that passes no check SHALL offer nothing and be named nowhere.
+
+#### Scenario: A writer still holds the index's lock at the leave
+
+- **WHEN** the operator leaves `private` and the index's lock stays held past the store's wait
+- **THEN** the leave is refused with `clear-failed`, the index file stays and the partition is still held, and the next leave removes it
+
+#### Scenario: The removal itself fails
+
+- **WHEN** the operator leaves `private` and the removal of the index fails (a sharing violation on Windows, a folder that refuses it)
+- **THEN** the leave is refused with `clear-failed`, the file stays and the partition is still held; the purge leaves the file and answers as before, and a later pass of the purge, or the next leave, removes it
 
 #### Scenario: A writer still holds the index's lock at the purge
 
@@ -562,7 +570,7 @@ A hook's write of the index SHALL have one deadline, a quarter of a second from 
 
 ### Requirement: A log keeps the spelling its progress was recorded under
 
-The board's import admission, its scan window (seen logs, open offers, offered sizes) and its offer production (ledger entries, finished and open offers) SHALL match a log to a key recorded under another spelling of the same real path: the key itself first, then every stored key resolved at most once a pass after a first miss. Nothing SHALL be rewritten. An offer made under a kept spelling SHALL hash the file its turns were read from, not the kept spelling: the serve, which reads the kept spelling, then finds a change of that spelling as a changed log.
+The board's import admission, its scan window (seen logs, open offers, offered sizes) and its offer production (ledger entries, finished and open offers) SHALL match a log to a key recorded under another spelling of the same real path: the key itself first, then every stored key resolved at most once a pass after a first miss. Nothing SHALL be rewritten.
 
 #### Scenario: An imported log a sibling folder now spells
 
@@ -580,6 +588,10 @@ The board's import admission, its scan window (seen logs, open offers, offered s
 
 - **WHEN** a log with an open offer is spelled anew by a sibling profile folder and grows
 - **THEN** no second offer is made
+
+### Requirement: An offer hashes the file its turns were read from
+
+An offer made under a kept spelling SHALL hash the file its turns were read from, not the kept spelling: the serve, which reads the kept spelling, then finds a change of that spelling as a changed log.
 
 #### Scenario: A kept spelling retargeted while the offer is made
 

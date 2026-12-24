@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change upkeep-data-guards. Update Purpose after archive.
+State how the upkeep commands refuse a frozen vault, an unreachable source and an incomplete scan, and that they name what they pass over.
 
 ## Requirements
 

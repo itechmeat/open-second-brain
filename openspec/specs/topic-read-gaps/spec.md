@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change topics-lifecycle-and-freeze. Update Purpose after archive.
+State how an answer built from the topics of a store says that a part of the topics could not be read.
 
 ## Requirements
 

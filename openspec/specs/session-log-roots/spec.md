@@ -2,13 +2,13 @@
 
 ## Purpose
 
-TBD - created by archiving change session-log-profiles. Update Purpose after archive.
+State which folders of a machine hold the session logs of its hosts, and under which spelling an imported log is recorded.
 
 ## Requirements
 
 ### Requirement: The Claude Code roots of a machine
 
-The Claude Code session roots of a machine SHALL be, in this order and deduplicated by real path: the `projects` folder of `CLAUDE_CONFIG_DIR` when the environment names a non-empty value; `~/.claude/projects`; the `projects` folder of every sibling folder of the home whose name starts with `.claude-` and whose `projects` is a directory, in name order; then the folders the machine setting `claude_session_roots` names, in the order they were named. An entry whose real path equals one already kept SHALL be dropped and the earlier spelling kept.
+The Claude Code session roots of a machine SHALL be, in this order and deduplicated by real path: the `projects` folder of `CLAUDE_CONFIG_DIR` when the environment names a non-empty value; `~/.claude/projects`; the `projects` folder of every sibling folder of the home whose name starts with `.claude-` and whose `projects` is a directory, in name order; then the folders the machine setting `claude_session_roots` names, in the order they were named.
 
 #### Scenario: Two profiles beside the default
 
@@ -16,17 +16,21 @@ The Claude Code session roots of a machine SHALL be, in this order and deduplica
 - **WHEN** the Claude Code roots are resolved
 - **THEN** they are `~/.claude/projects`, `~/.claude-one/projects` and `~/.claude-two/projects`, in that order, each with the glob `*/*.jsonl` and the Claude adapter
 
-#### Scenario: A sibling that is the default in fact
-
-- **GIVEN** `.claude-linked` is a symbolic link to `.claude`
-- **WHEN** the Claude Code roots are resolved
-- **THEN** one root is kept, spelled `~/.claude/projects`
-
 #### Scenario: The order with every source named
 
 - **GIVEN** `CLAUDE_CONFIG_DIR=/profile/claude`, siblings `.claude-b` and `.claude-a`, and `claude_session_roots` naming `/srv/claude/projects`
 - **WHEN** the Claude Code roots are resolved
 - **THEN** they are `/profile/claude/projects`, `~/.claude/projects`, `~/.claude-a/projects`, `~/.claude-b/projects`, `/srv/claude/projects`, with the ids `claude-code-projects-profile`, `claude-code-projects`, `claude-code-projects-sibling-1`, `claude-code-projects-sibling-2`, `claude-code-projects-extra-1`
+
+### Requirement: A root met twice keeps its first spelling
+
+A Claude Code session root whose real path equals one already kept SHALL be dropped and the earlier spelling kept.
+
+#### Scenario: A sibling that is the default in fact
+
+- **GIVEN** `.claude-linked` is a symbolic link to `.claude`
+- **WHEN** the Claude Code roots are resolved
+- **THEN** one root is kept, spelled `~/.claude/projects`
 
 ### Requirement: A sibling folder is a profile by one test
 
@@ -54,7 +58,7 @@ Every session root SHALL be an absolute path. A relative `CLAUDE_CONFIG_DIR` SHA
 
 ### Requirement: An imported log is recorded under the spelling the sweep reads
 
-Whether an imported log lies inside a declared root SHALL be judged on the real paths of both sides, so a log named through a symbolic link to a root counts as inside it. The ledger entry of a log inside a root SHALL be keyed by the root's spelling joined with the log's name inside the root, which is the key a sweep of that root produces. A log inside no root SHALL be recorded under the path it was given, as before. An entry the ledger already holds for the same file under another spelling SHALL be written with the same entry, so no spelling of the file keeps the hash of bytes imported before.
+Whether an imported log lies inside a declared root SHALL be judged on the real paths of both sides, so a log named through a symbolic link to a root counts as inside it. The ledger entry of a log inside a root SHALL be keyed by the root's spelling joined with the log's name inside the root, which is the key a sweep of that root produces. A log inside no root SHALL be recorded under the path it was given, as before.
 
 #### Scenario: A log imported through a linked profile directory
 
@@ -67,6 +71,15 @@ Whether an imported log lies inside a declared root SHALL be judged on the real 
 - **WHEN** a log copied to a temporary folder is imported
 - **THEN** its path is inside no root and no ledger entry is written for it
 
+#### Scenario: The Windows rules
+
+- **WHEN** a log and a root are spelled with different letter case on Windows
+- **THEN** the containment check judges the log inside the root, as `pathIsInside` does for the vault
+
+### Requirement: Every known spelling of an imported log gets the same entry
+
+An entry the ledger already holds for the same file under another spelling SHALL be written with the same entry, so no spelling of the file keeps the hash of bytes imported before.
+
 #### Scenario: A ledger written under a spelling this release no longer reads
 
 - **GIVEN** a ledger entry recorded by an earlier release under the spelling of a root the operator declared, and the same file found by a root this release adds (a sibling profile folder), whose spelling the sweep now reads
@@ -78,11 +91,6 @@ Whether an imported log lies inside a declared root SHALL be judged on the real 
 - **GIVEN** a log imported while `CLAUDE_CONFIG_DIR` named its profile folder, keyed by that spelling, and a sibling profile folder that links to the same folder
 - **WHEN** the log grows and is imported again with no `CLAUDE_CONFIG_DIR`, under the sibling's spelling
 - **THEN** both entries hold the hash of the bytes imported last, and a sweep with or without `CLAUDE_CONFIG_DIR` reports the log as imported
-
-#### Scenario: The Windows rules
-
-- **WHEN** a log and a root are spelled with different letter case on Windows
-- **THEN** the containment check judges the log inside the root, as `pathIsInside` does for the vault
 
 ### Requirement: The detection head keeps a line of exactly the byte bound, ended by LF or CRLF
 

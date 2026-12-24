@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change upkeep-data-guards. Update Purpose after archive.
+State that a change of named fields or of the text of a page keeps every other byte, and that a change that would lose something is refused.
 
 ## Requirements
 

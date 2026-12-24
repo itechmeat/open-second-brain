@@ -46,7 +46,7 @@ Define how Open Second Brain exposes the decision model as one declared module: 
 
 ### Requirement: The door is the only public entry
 
-`src/core/decision-model/index.ts` SHALL export the value `openDecisionModel` and type names only, each forwarded from the file that declares it. The handle `openDecisionModel()` returns SHALL have the method `groups` and one method for each group pinned in the door test, among them `config` and `rerank`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports, and each member SHALL be the identical binding its file declares. Every value the door exported before SHALL be a member of exactly one group beside `rerank`, the read group that repeats the members the rerank of a search reads. A group SHALL be loaded where an operation runs; the light door itself MAY be imported statically, and a value another module reads while its file loads SHALL NOT come from it. Loading the door SHALL load the door and `src/core/decision-model/open.ts` and no other source file. A file outside the module SHALL reach any other file of the module only through an edge recorded when the module was declared.
+`src/core/decision-model/index.ts` SHALL export the value `openDecisionModel` and type names only, each forwarded from the file that declares it. Loading the door SHALL load the door and `src/core/decision-model/open.ts` and no other source file. A file outside the module SHALL reach any other file of the module only through an edge recorded when the module was declared.
 
 #### Scenario: The inventory is checked
 
@@ -62,6 +62,24 @@ Define how Open Second Brain exposes the decision model as one declared module: 
 
 - **WHEN** the command handler imports `runDecision` from `src/core/decision-model/run.ts` after the declaration
 - **THEN** the gate fails under D1 for that importer and target
+
+### Requirement: Every decision model operation is a member of one group
+
+The handle `openDecisionModel()` returns SHALL have the method `groups` and one method for each group pinned in the door test, among them `config` and `rerank`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports, and each member SHALL be the identical binding its file declares. Every value the door exported before SHALL be a member of exactly one group beside `rerank`, the read group that repeats the members the rerank of a search reads.
+
+#### Scenario: A group is loaded
+
+- **WHEN** a group method of the handle resolves
+- **THEN** its members are the names the door test pins, each identical to the export of its file
+
+### Requirement: A decision model group loads where an operation runs
+
+A group SHALL be loaded where an operation runs; the light door itself MAY be imported statically, and a value another module reads while its file loads SHALL NOT come from it.
+
+#### Scenario: A value read while a file loads
+
+- **WHEN** another module needs a decision model value while its own file loads
+- **THEN** it takes the value from the file that declares it and not from the light door
 
 ### Requirement: Host values arrive from the caller
 

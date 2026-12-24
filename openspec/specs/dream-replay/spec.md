@@ -55,12 +55,21 @@ When days are not covered, a pass SHALL evaluate each of them as its own window,
 
 ### Requirement: The reference is daily runs over the same admission history
 
-The admission window of a record is defined by this specification, not observed: it is the record's event day, unless the record is first seen when that day is already covered, in which case it is the first window still open. For any history, one replay SHALL end in the same promotions, retirements, archive moves, counters, deadlines, ledgers and queued model work as daily passes in which each record becomes visible on that admission window. Changes made by a person are held fixed in this comparison. Run identifiers and real run times MAY differ.
+For any history, one replay SHALL end in the same promotions, retirements, archive moves, counters, deadlines, ledgers and queued model work as daily passes in which each record becomes visible on that admission window. Changes made by a person are held fixed in this comparison. Run identifiers and real run times MAY differ.
 
 #### Scenario: Replay equals daily
 
 - **WHEN** a generated history of several weeks is processed once by daily passes and once by a single replay with the same admission schedule
 - **THEN** the two brains hold the same records apart from run identifiers and run times
+
+### Requirement: The admission window of a record is defined
+
+The admission window of a record SHALL be the one this specification defines, not one that was observed: it is the record's event day, unless the record is first seen when that day is already covered, in which case it is the first window still open.
+
+#### Scenario: A record of a covered day
+
+- **WHEN** a record is first seen after the window of its event day was covered
+- **THEN** its admission window is the first window still open
 
 ### Requirement: A person's changes apply from the first replayed window
 

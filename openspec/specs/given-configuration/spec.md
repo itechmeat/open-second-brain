@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change given-config-path. Update Purpose after archive.
+State that a configuration given to an operation decides the brain and the settings of every step of it, whatever the environment names.
 
 ## Requirements
 

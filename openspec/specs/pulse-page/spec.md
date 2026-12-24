@@ -8,7 +8,7 @@ The compact documents of the pulse board: a device-local JSON snapshot of the fo
 
 ### Requirement: Every machine keeps a snapshot of the board
 
-Every machine on the brain store SHALL keep one JSON snapshot of the folded board in its device-local state directory, outside the vault and the store, never synced. It SHALL carry a schema version (2), the store id, the device, the time it was built, the board language and whether it is seeded, the time of the newest change it reflects, every project with its work lines by session block and its items on the board, each item with its recent changes as `pulse-board` states; the index of every spelling is the file beside it.
+Every machine on the brain store SHALL keep one JSON snapshot of the folded board in its device-local state directory, outside the vault and the store, never synced.
 
 #### Scenario: Snapshot after a raise
 - **WHEN** a snapshot written by 2.2.0 (schema 1) is found at the next rebuild after a raise
@@ -17,6 +17,10 @@ Every machine on the brain store SHALL keep one JSON snapshot of the folded boar
 #### Scenario: Nothing in the vault or the store
 - **WHEN** the snapshot is written
 - **THEN** no file is created in the vault and none under the store root
+
+### Requirement: The snapshot carries what a reader of the board needs
+
+The snapshot of the board SHALL carry a schema version (2), the store id, the device, the time it was built, the board language and whether it is seeded, the time of the newest change it reflects, every project with its work lines by session block and its items on the board, each item with its recent changes as `pulse-board` states; the index of every spelling is the file beside it.
 
 #### Scenario: A snapshot of schema 1
 - **WHEN** a snapshot written by 2.2.0 is found at the next rebuild
@@ -36,7 +40,7 @@ After every board write on a machine the snapshot SHALL be rebuilt from the fold
 
 ### Requirement: A change that arrives by sync is noticed without a daemon
 
-Every board entry point (each `brain_pulse` call, each `o2b brain pulse` run, the session start and prompt hooks, `brain_context`, the view writer's render pass) and the watch loop of `pulse-watch` SHALL first check cheaply whether any `pulse` shard of `shared`, any `settings` shard of `shared` or the page file changed since the snapshot was built or its next time-driven change has come, and only then fold and rebuild it. A rebuild SHALL append no record and report to its caller whether it rebuilt; the renumber records of `pulse-board` are appended by the board write or by the watch check after the rebuild, never by the rebuild.
+Every board entry point (each `brain_pulse` call, each `o2b brain pulse` run, the session start and prompt hooks, `brain_context`, the view writer's render pass) and the watch loop of `pulse-watch` SHALL first check cheaply whether any `pulse` shard of `shared`, any `settings` shard of `shared` or the page file changed since the snapshot was built or its next time-driven change has come, and only then fold and rebuild it.
 
 #### Scenario: A shard arrives by sync
 - **WHEN** a shard of another device's `pulse` stream arrives and the watch loop's next tick runs with no session on the machine
@@ -53,6 +57,15 @@ Every board entry point (each `brain_pulse` call, each `o2b brain pulse` run, th
 #### Scenario: Time passes a retention date
 - **WHEN** a closed item's retention ends and nothing else changes, and an entry point or a tick then runs
 - **THEN** the snapshot is rebuilt without that item
+
+### Requirement: A rebuild of the snapshot appends no record
+
+A rebuild of the snapshot SHALL append no record and report to its caller whether it rebuilt; the renumber records of `pulse-board` are appended by the board write or by the watch check after the rebuild, never by the rebuild.
+
+#### Scenario: A read that rebuilds
+
+- **WHEN** a read rebuilds the snapshot of a board that holds a displaced item
+- **THEN** no record is appended, and the renumber record is written by the next board write or watch check
 
 ### Requirement: A shard of another device is trusted only once its stamp has settled
 
@@ -72,11 +85,35 @@ When a shard of the `pulse` stream of `shared` cannot be read whole, the refresh
 
 ### Requirement: The view writer renders one page of the board
 
-On the machine that holds the view writer role, with a view folder configured, the board SHALL be rendered as `pulse.md` at the root of the view folder after every written snapshot rebuild that changed the board, in every render pass of the human view, which rewrites the page when its bytes differ from the render, and at every tick of the watch loop that found a change, at the loop's start, after wake, at the next stale or retention boundary, on a writer hand-over and when the page file is missing. The role SHALL be read from the `settings` stream of `shared` only. No other machine SHALL write the page. With no view folder, no page SHALL be written. On the machine that serves the web page of `pulse-web` and writes this page, the page SHALL name the address the web page is served at, read from the service's device-local state at render time, in one line of the header, in the board language; the line SHALL never carry the access token, and a wildcard bind SHALL be named as the loopback address of its family; when no service runs or the listener failed, the line SHALL be left out.
+On the machine that holds the view writer role, with a view folder configured, the board SHALL be rendered as `pulse.md` at the root of the view folder. The role SHALL be read from the `settings` stream of `shared` only. No other machine SHALL write the page. With no view folder, no page SHALL be written.
 
 #### Scenario: A change on the view writer
 - **WHEN** an agent on the view writer machine raises an item
 - **THEN** `pulse.md` in the view folder lists it before the call returns
+
+#### Scenario: A change on another machine
+- **WHEN** an item raised on another machine arrives by sync and no board entry point runs on the view writer machine
+- **THEN** `pulse.md` lists it within one interval after the records arrived
+
+#### Scenario: A machine that is not the view writer
+- **WHEN** an agent raises an item on a machine that is not the view writer
+- **THEN** that machine writes no `pulse.md`
+
+### Requirement: The page is rendered again whenever the board or the page changed
+
+The view writer SHALL render the page after every written snapshot rebuild that changed the board, in every render pass of the human view, which rewrites the page when its bytes differ from the render, and at every tick of the watch loop that found a change, at the loop's start, after wake, at the next stale or retention boundary, on a writer hand-over and when the page file is missing.
+
+#### Scenario: A deleted page (A11)
+- **WHEN** the page file is deleted and nothing else changes
+- **THEN** the next tick or entry point writes it again
+
+#### Scenario: A partial sync
+- **WHEN** a shard of the `pulse` stream cannot be read whole during a tick
+- **THEN** the last complete page stays as it is, the loop retries at its next tick, and no conflict copy of the page appears
+
+### Requirement: The page names the address of the web page
+
+On the machine that serves the web page of `pulse-web` and writes the page of the board, the page SHALL name the address the web page is served at, read from the service's device-local state at render time, in one line of the header, in the board language; the line SHALL never carry the access token, and a wildcard bind SHALL be named as the loopback address of its family; when no service runs or the listener failed, the line SHALL be left out.
 
 #### Scenario: The web address on the page
 - **WHEN** the view writer machine also serves the web page at a bound address
@@ -85,22 +122,6 @@ On the machine that holds the view writer role, with a view folder configured, t
 #### Scenario: The web address without the token
 - **WHEN** the view writer machine serves the web page with `pulse_web_token` set, and again with a wildcard bind
 - **THEN** the header names the address without the token, in the second case as the loopback address
-
-#### Scenario: A change on another machine
-- **WHEN** an item raised on another machine arrives by sync and no board entry point runs on the view writer machine
-- **THEN** `pulse.md` lists it within one interval after the records arrived
-
-#### Scenario: A deleted page (A11)
-- **WHEN** the page file is deleted and nothing else changes
-- **THEN** the next tick or entry point writes it again
-
-#### Scenario: A machine that is not the view writer
-- **WHEN** an agent raises an item on a machine that is not the view writer
-- **THEN** that machine writes no `pulse.md`
-
-#### Scenario: A partial sync
-- **WHEN** a shard of the `pulse` stream cannot be read whole during a tick
-- **THEN** the last complete page stays as it is, the loop retries at its next tick, and no conflict copy of the page appears
 
 ### Requirement: The page follows the snapshot on disk
 
@@ -128,7 +149,7 @@ The page SHALL list every project, adopted or new, each with its work lines by s
 
 ### Requirement: Agent text on the page is literal
 
-Every text a record holds (a summary, a work line, the details, an answer, a reason, the project's name) SHALL be written on the page through the pulse renderer, so that ordinary punctuation is written as written, no backslash stands before ordinary punctuation, and a fragment that could form a heading, list, link, image, embed, HTML tag, comment, emphasis or code in Obsidian or CommonMark is written as one code span. Details SHALL be written as literal text line by line, each line under the prefix `> ` (`>` for an empty line). The renderer's own fixed words SHALL never pass through the rule. Other users of the shared escape are untouched.
+Every text a record holds (a summary, a work line, the details, an answer, a reason, the project's name) SHALL be written on the page through the pulse renderer, so that ordinary punctuation is written as written, no backslash stands before ordinary punctuation, and a fragment that could form a heading, list, link, image, embed, HTML tag, comment, emphasis or code in Obsidian or CommonMark is written as one code span.
 
 #### Scenario: A record that never passed the write check
 - **WHEN** a record that arrived by sync holds a summary `Pick ![](https://pulse.example.org/p.png)` and details `<img src="https://pulse.example.org/q.png">`
@@ -142,13 +163,17 @@ Every text a record holds (a summary, a work line, the details, an answer, a rea
 - **WHEN** a record that arrived by sync holds a summary with `[x](http://e)`, `<b>`, `# h`, `- i`, `![[n]]`, `%%c%%`, `<!--c-->` and a run of backticks
 - **THEN** each is on the page inside one code span and visible as text, and a CommonMark render of the page holds no link, heading, list item, tag or comment from it
 
-#### Scenario: Details line by line
-- **WHEN** an item's details hold the lines `## Plan`, `- first` and `<img src="x">`
-- **THEN** the page shows three lines under the item, each starting with `> `, with `##`, `-` and the tag inside code spans, and no heading, list or image forms
-
 #### Scenario: A backtick run
 - **WHEN** a summary holds two backticks around a word
 - **THEN** the run is written inside a code span fenced with three backticks, and the page shows both backticks
+
+### Requirement: Details are written line by line
+
+Details SHALL be written as literal text line by line, each line under the prefix `> ` (`>` for an empty line). The fixed words of the pulse renderer SHALL never pass through the rule that keeps agent text literal. Other users of the shared escape are untouched.
+
+#### Scenario: Details line by line
+- **WHEN** an item's details hold the lines `## Plan`, `- first` and `<img src="x">`
+- **THEN** the page shows three lines under the item, each starting with `> `, with `##`, `-` and the tag inside code spans, and no heading, list or image forms
 
 ### Requirement: The page is protected
 
@@ -204,19 +229,19 @@ An index of every spelling that can name an item (every former spelling, 2.2.0 f
 
 ### Requirement: The page is written in the board language with the layout of the owner
 
-The page SHALL be written in the board language: its title, its counts, every state and kind word, the label of the notices, the group name "Outside projects", the marks ("number is changing", "was", stale, waiting) and the notice line SHALL come from the language tables of `pulse-board`. The page SHALL have this layout: one header line of counts (waiting for the owner, news, blocking work, closed recently) and the time of the last change; the groups in the order of the board (`pulse-board`, "Every reader of the board follows the owner's order"), "Outside projects" shown as one line when empty; inside a group the open items that are not notices in number order, answered items that wait for the agent, one label line with the count of the open notices and every open notice under it, ordered by newest change first, work lines by session block, the three most recently closed items and a count of the rest. An open item line SHALL show token, state, kind, blocked or continuing, the name of the agent that raised it, since when, deadline, stale mark, the meanwhile line when present, and the details folded under the item; it SHALL NOT show a device id or a machine name. An open notice's line SHALL show token, kind, agent and since when, with its details folded under it, and no state word, no waiting word, no deadline and no stale mark. A group with no open notice SHALL have no label line. A closed item SHALL be one line: token, done or withdrawn with the date, kind, summary, the answer; no waiting state, deadline or stale mark; a notice that ended as done SHALL read as seen with the date. Nothing on the page SHALL be ordered by name or by activity.
+The page SHALL be written in the board language: its title, its counts, every state and kind word, the label of the notices, the group name "Outside projects", the marks ("number is changing", "was", stale, waiting) and the notice line SHALL come from the language tables of `pulse-board`.
+
+#### Scenario: A page in the user's language
+- **WHEN** the board language is the user's language and a project holds three open notices
+- **THEN** the header counts them as 3 news in the user's language, the label line reads the label of the notices with 3 in the user's language, and the page holds no English fixed word
+
+### Requirement: The page has a header and groups
+
+The page SHALL have this layout: one header line of counts (waiting for the owner, news, blocking work, closed recently) and the time of the last change; the groups in the order of the board (`pulse-board`, "Every reader of the board follows the owner's order"), "Outside projects" shown as one line when empty.
 
 #### Scenario: Groups in the order of first appearance (A10)
 - **WHEN** four projects are first written in the order C, A, D, B, no order of the projects is set and the board holds an unadopted 2.2.0 group
 - **THEN** the page shows C, A, D, B, the old group under its old label, then "Outside projects"
-
-#### Scenario: A closed item on the page (A9)
-- **WHEN** the board language is the user's language and the page holds a closed item
-- **THEN** the closed item is one line in the user's language that does not say it is waiting and shows no deadline or stale mark
-
-#### Scenario: No machine on an item line
-- **WHEN** an item raised on another machine is shown
-- **THEN** its line names the agent that raised it and holds no device id and no machine name
 
 #### Scenario: Outside projects when empty
 - **WHEN** nothing is outside projects and no order of the projects names it
@@ -226,6 +251,19 @@ The page SHALL be written in the board language: its title, its counts, every st
 - **WHEN** the board holds two open questions, three open notices, one blocked item among the questions and four closed items, with board language `en`
 - **THEN** the header line reads "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently."
 
+### Requirement: The lines inside a group have one order
+
+Inside a group the page SHALL show the open items that are not notices in number order, then answered items that wait for the agent, then the notices, then work lines by session block, then the three most recently closed items and a count of the rest.
+
+#### Scenario: A group with every kind of line
+
+- **WHEN** a project has two open questions, an answered item, a notice, work lines and four closed items
+- **THEN** its group shows the questions by number, the answered item, the notice, the work lines, three closed items and a count of one more
+
+### Requirement: The open notices of a group stand under one label
+
+The page SHALL show in each group one label line with the count of the open notices and every open notice under it, ordered by newest change first. An open notice's line SHALL show token, kind, agent and since when, with its details folded under it, and no state word, no waiting word, no deadline and no stale mark. A group with no open notice SHALL have no label line. Nothing on the page SHALL be ordered by name or by activity.
+
 #### Scenario: The notices of a project under their label
 - **WHEN** a project holds a question `osb3`, an answered approval `osb6` and the notices `osb1`, `osb2` and `osb5`, with board language `en`
 - **THEN** the page lists `osb3`, then `osb6`, then one line "News: 3", then `osb5`, `osb2` and `osb1`, each notice line with its token, the word `notice`, its agent and since when, and no state word
@@ -234,14 +272,6 @@ The page SHALL be written in the board language: its title, its counts, every st
 - **WHEN** a project holds fifteen open notices
 - **THEN** the page lists all fifteen under "News: 15", since nothing on the page opens on request
 
-#### Scenario: A notice the owner ended
-- **WHEN** the owner marked a notice seen on 2026-12-02, with board language `en` and then the user's language
-- **THEN** its closed line starts with its token and reads "seen 2026-12-02", and in the user's language the same word with the date
-
-#### Scenario: A page in the user's language
-- **WHEN** the board language is the user's language and a project holds three open notices
-- **THEN** the header counts them as 3 news in the user's language, the label line reads the label of the notices with 3 in the user's language, and the page holds no English fixed word
-
 #### Scenario: A notice recorded with a deadline
 - **WHEN** a notice that 2.3.1 recorded with a deadline is open
 - **THEN** its line shows no deadline
@@ -249,6 +279,26 @@ The page SHALL be written in the board language: its title, its counts, every st
 #### Scenario: A notice of a silent agent
 - **WHEN** a notice and a question were raised four days ago by an agent that has written nothing in the project since
 - **THEN** the question's line carries the stale mark and the notice's line does not
+
+### Requirement: An open item line shows its state and no machine
+
+An open item line SHALL show token, state, kind, blocked or continuing, the name of the agent that raised it, since when, deadline, stale mark, the meanwhile line when present, and the details folded under the item; it SHALL NOT show a device id or a machine name.
+
+#### Scenario: No machine on an item line
+- **WHEN** an item raised on another machine is shown
+- **THEN** its line names the agent that raised it and holds no device id and no machine name
+
+### Requirement: A closed item is one line
+
+A closed item SHALL be one line: token, done or withdrawn with the date, kind, summary, the answer; no waiting state, deadline or stale mark; a notice that ended as done SHALL read as seen with the date.
+
+#### Scenario: A closed item on the page (A9)
+- **WHEN** the board language is the user's language and the page holds a closed item
+- **THEN** the closed item is one line in the user's language that does not say it is waiting and shows no deadline or stale mark
+
+#### Scenario: A notice the owner ended
+- **WHEN** the owner marked a notice seen on 2026-12-02, with board language `en` and then the user's language
+- **THEN** its closed line starts with its token and reads "seen 2026-12-02", and in the user's language the same word with the date
 
 ### Requirement: A 2.2.0 writer is noticed on the page
 

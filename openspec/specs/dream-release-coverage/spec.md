@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change dream-release-coverage. Update Purpose after archive.
+State when the device that owns the dream may release its role, what the next owner waits for, and that a refused or stopped pass leaves no trace.
 
 ## Requirements
 

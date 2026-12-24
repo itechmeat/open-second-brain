@@ -79,7 +79,7 @@ The preference and signal folds SHALL stay in storage, which folds them itself, 
 
 ### Requirement: The door is the only public entry
 
-`src/core/rules/index.ts` SHALL hold only the opener `openRules` and whole type re-exports, the inventory the requirement "The door holds the opener and the types" of the capability `rules-light-door` states; every value the door exported on the merged base SHALL be a member of exactly one group of the rules handle. A file outside the module SHALL reach any other module file only through an edge recorded at the declaration. Each exception of another declared module that names a module file SHALL be resolved at the declaration by an import of the door, any file it adds at an existing load point being an accepted load the design lists.
+`src/core/rules/index.ts` SHALL hold only the opener `openRules` and whole type re-exports, the inventory the requirement "The door holds the opener and the types" of the capability `rules-light-door` states; every value the door exported on the merged base SHALL be a member of exactly one group of the rules handle. A file outside the module SHALL reach any other module file only through an edge recorded at the declaration.
 
 #### Scenario: The inventory is checked
 
@@ -90,6 +90,10 @@ The preference and signal folds SHALL stay in storage, which folds them itself, 
 
 - **WHEN** a command handler imports `mergePreferences` from `src/core/rules/merge.ts` after the declaration
 - **THEN** the gate fails under D1 for that importer and target
+
+### Requirement: Exceptions of declared modules that name a rule file are resolved by the door
+
+Each exception of another declared module that names a file of the rule lifecycle module SHALL be resolved at the declaration by an import of the door, any file it adds at an existing load point being an accepted load the design lists.
 
 #### Scenario: A declared module named a rule file by exception
 

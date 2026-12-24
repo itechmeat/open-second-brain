@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change topics-lifecycle-and-freeze. Update Purpose after archive.
+State how topic planning follows the lifecycle of the signals it reads: removed, rejected or private input leaves neither its text nor queued work behind.
 
 ## Requirements
 

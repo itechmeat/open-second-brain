@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change view-edit-guards. Update Purpose after archive.
+State who may write a page of the human view whose edits are read back as the owner's, and how an edit is kept when a stopped brain cannot take it.
 
 ## Requirements
 

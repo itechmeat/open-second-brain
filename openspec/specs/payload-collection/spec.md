@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change upkeep-data-guards. Update Purpose after archive.
+State which references keep a stored payload, which vaults and configuration are counted, and that an incomplete count removes nothing and reveals nothing private.
 
 ## Requirements
 

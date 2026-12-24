@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change topics-lifecycle-and-freeze. Update Purpose after archive.
+State what a stopped brain does with content writes: which writes it refuses, how a stop reaches a running pass, and what stays readable while it holds.
 
 ## Requirements
 

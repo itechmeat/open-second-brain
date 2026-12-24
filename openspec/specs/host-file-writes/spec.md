@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change host-file-and-history-guards. Update Purpose after archive.
+State what a write to a file of the host or of another program keeps: its access, its place behind a link, and its text when it cannot be read.
 
 ## Requirements
 

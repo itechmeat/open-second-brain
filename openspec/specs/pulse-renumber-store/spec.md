@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change pulse-renumber-store. Update Purpose after archive.
+State which store a record of the pulse board goes to, and how the board behaves when that store takes no write.
 
 ## Requirements
 

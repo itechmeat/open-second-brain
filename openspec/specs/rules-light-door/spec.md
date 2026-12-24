@@ -9,13 +9,7 @@ operation a member of a group loaded on demand.
 
 ### Requirement: The door holds the opener and the types
 
-`src/core/rules/index.ts` SHALL export the value `openRules` and type names only: the opener types
-`RulesHandle`, `RulesGroups`, `RulesGroupName`, `RulesGroupsOf` and the 23 group interfaces, 74 type
-names of the rule lifecycle door, `RankAdjustExclusion`, `RankAdjustVerdict` and `WriteDispositionPolicy`, each forwarded from the file that declares
-it. The types `MergePointerLookup`, `PageLifecycle` and `RulesBlockId` SHALL be exports of the `core/paths`
-door and the type `MirrorOutcome` an export of `src/core/brain/log.ts`, never of this door. No value the rule
-lifecycle door exported SHALL be an export of the door. Loading the door SHALL load the door and
-`src/core/rules/open.ts` and no other source file.
+`src/core/rules/index.ts` SHALL export the value `openRules` and type names only: the opener types `RulesHandle`, `RulesGroups`, `RulesGroupName`, `RulesGroupsOf`, the 35 group interfaces and the 78 other type names of the pinned inventory, each forwarded from the file that declares it. No value the rule lifecycle door exported SHALL be an export of the door. Loading the door SHALL load the door and `src/core/rules/open.ts` and no other source file.
 
 #### Scenario: The inventory is checked
 
@@ -32,14 +26,41 @@ lifecycle door exported SHALL be an export of the door. Loading the door SHALL l
 - **WHEN** the static closure of the door is computed
 - **THEN** it holds `src/core/rules/index.ts` and `src/core/rules/open.ts`
 
+### Requirement: Lowered type names stay out of the rules door
+
+The types `MergePointerLookup`, `PageLifecycle` and `RulesBlockId` SHALL be exports of the `core/paths` door and the type `MirrorOutcome` an export of `src/core/brain/log.ts`, never of this door.
+
+#### Scenario: A lowered type
+
+- **WHEN** the type inventory of the door is read
+- **THEN** it holds none of `MergePointerLookup`, `PageLifecycle`, `RulesBlockId` and `MirrorOutcome`
+
 ### Requirement: The handle has its pinned groups
 
-The handle `openRules()` returns SHALL have the method `groups` and one method per group, 24 in all: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror`, `prefilter`, `retrieval`, `recordReads`, `pinnedRead` and `preferenceText`, each typed by the group interface of its name. `vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.
+The handle `openRules()` returns SHALL have the method `groups` and one method per group, 35 in all, each typed by the group interface of its name. Twenty of them hold the operations: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror` and `prefilter`.
 
 #### Scenario: The handle is opened
 
 - **WHEN** `openRules()` returns
-- **THEN** its keys are the 24 group names and `groups`, each a function
+- **THEN** its keys are the 35 group names and `groups`, each a function
+
+### Requirement: The rules handle has fifteen read groups
+
+The groups `retrieval`, `recordReads`, `documentDeny`, `editHistory`, `pinnedRead`, `preferenceText`, `personRules`, `dreamPass`, `dreamScan`, `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` SHALL be read groups: each member SHALL repeat the identical binding of a member of another group or of a file the design names, so that a reader loads fewer files.
+
+#### Scenario: The rules about the person alone
+
+- **WHEN** the group `personRules` resolves in a fresh process
+- **THEN** it holds `foldRuleSubjects`, `heldBackFromAboutMe` and `PERSON_FACETS`, identical to those of `subjects`, and the door exports its type
+
+#### Scenario: The retrieval gate alone
+
+- **WHEN** the group `retrieval` resolves in a fresh process
+- **THEN** the only files its method imports are `trust/retrieval-gate.ts` and `trust/retrieval-receipts.ts`, and its shared members are identical to those of `trust` and `facts`
+
+### Requirement: Small rules groups load one file
+
+`vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.
 
 #### Scenario: Groups of one file
 
@@ -48,9 +69,7 @@ The handle `openRules()` returns SHALL have the method `groups` and one method p
 
 ### Requirement: Every rule operation is a member of one group
 
-Each group method SHALL load exactly the files pinned for its group and return their members, each the identical binding its file declares. Each value the rule lifecycle door exported and `storeSignal` of `signal-state.ts` SHALL be a member of exactly one of the first 20 groups, 300 members in all, except the 22 that left the module. Seventeen of these are the page axes, the block markers, `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY`, the note mirror and the session codec that earlier changes moved to kernel doors or to `src/core/brain/log.ts`. Five are the mode vocabulary of the search trust gate, which `src/core/search/trust-gate-mode.ts` declares: `SEARCH_TRUST_GATE_MODE`, `SEARCH_TRUST_GATE_MODE_CONFIG`, `SEARCH_TRUST_GATE_MODE_ENV`, `isSearchTrustGateMode` and `resolveSearchTrustGateLegacyEnabled`. No group SHALL hold any of the 22. `groups` SHALL return the members of the named groups in one object.
-
-The groups `retrieval`, `recordReads` and `preferenceText` are read groups: each member SHALL repeat the identical binding of a member of another group or of a file the design names, so that a reader loads fewer files.
+Each group method SHALL load exactly the files pinned for its group and return their members, each the identical binding its file declares. Each value the rule lifecycle door exported and `storeSignal` of `signal-state.ts` SHALL be a member of exactly one of the 20 groups that are no read groups, 282 members in all, except the 41 that left the module. `groups` SHALL return the members of the named groups in one object.
 
 #### Scenario: A group is loaded
 
@@ -67,21 +86,6 @@ The groups `retrieval`, `recordReads` and `preferenceText` are read groups: each
 - **WHEN** `groups("signals", "gates")` resolves
 - **THEN** it holds the members of both groups, identical to those of each group
 
-#### Scenario: The names that left earlier
-
-- **WHEN** all groups resolve
-- **THEN** none holds one of the 22 names that left before: the page axes, the block markers, `WriteRefusedError`, `OWNER_SCOPE_WRITES_KEY`, the note mirror, the session codec, and `SEARCH_TRUST_GATE_MODE`, `SEARCH_TRUST_GATE_MODE_CONFIG`, `SEARCH_TRUST_GATE_MODE_ENV`, `isSearchTrustGateMode` and `resolveSearchTrustGateLegacyEnabled`, which `src/core/search/trust-gate-mode.ts` declares
-
-#### Scenario: The view page names
-
-- **WHEN** the group `facts` resolves
-- **THEN** it holds 17 members of 11 files, and none of the 19 page names and page path checks of the view, which the `core/paths` door exports
-
-#### Scenario: The rules about the person alone
-
-- **WHEN** the group `personRules` resolves in a fresh process
-- **THEN** it holds `foldRuleSubjects`, `heldBackFromAboutMe` and `PERSON_FACETS`, identical to those of `subjects`, and the door exports its type
-
 #### Scenario: The guard still knows every page
 
 - **WHEN** a note tool names a page of the view inside the vault
@@ -90,17 +94,35 @@ The groups `retrieval`, `recordReads` and `preferenceText` are read groups: each
 #### Scenario: A lowered name
 
 - **WHEN** the groups `facts` and `mirror` resolve
-- **THEN** `facts` holds 36 members of 13 files and `mirror` holds `mirrorSignal` and `resolveSharedNamespace` only
+- **THEN** `facts` holds 17 members of 11 files and `mirror` holds `mirrorSignal` and `resolveSharedNamespace` only
 
 #### Scenario: The write refusal and the owner gate key
 
 - **WHEN** the group `gates` resolves
 - **THEN** it holds 8 members, and neither `WriteRefusedError` nor `OWNER_SCOPE_WRITES_KEY` is among them
 
-#### Scenario: The retrieval gate alone
+### Requirement: Lowered names are members of no rules group
 
-- **WHEN** the group `retrieval` resolves in a fresh process
-- **THEN** the only files its method imports are `trust/retrieval-gate.ts` and `trust/retrieval-receipts.ts`, and its shared members are identical to those of `trust` and `facts`
+No group SHALL hold any of the 41 names that left the module. Seventeen of them are the page axes, the block markers, `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY`, the note mirror and the session codec that earlier changes moved to kernel doors or to `src/core/brain/log.ts`. Nineteen are the page names and page path checks of the view, which the `core/paths` door exports.
+
+#### Scenario: The names that left earlier
+
+- **WHEN** all groups resolve
+- **THEN** none holds one of these names that left before: the page axes, the block markers, `WriteRefusedError`, `OWNER_SCOPE_WRITES_KEY`, the note mirror, the session codec, and `SEARCH_TRUST_GATE_MODE`, `SEARCH_TRUST_GATE_MODE_CONFIG`, `SEARCH_TRUST_GATE_MODE_ENV`, `isSearchTrustGateMode` and `resolveSearchTrustGateLegacyEnabled`, which `src/core/search/trust-gate-mode.ts` declares
+
+#### Scenario: The view page names
+
+- **WHEN** the group `facts` resolves
+- **THEN** it holds 17 members of 11 files, and none of the 19 page names and page path checks of the view, which the `core/paths` door exports
+
+### Requirement: The trust gate vocabulary is no rules member
+
+No group SHALL hold the mode vocabulary of the search trust gate, which `src/core/search/trust-gate-mode.ts` declares: `SEARCH_TRUST_GATE_MODE`, `SEARCH_TRUST_GATE_MODE_CONFIG`, `SEARCH_TRUST_GATE_MODE_ENV`, `isSearchTrustGateMode` and `resolveSearchTrustGateLegacyEnabled`.
+
+#### Scenario: The search trust gate
+
+- **WHEN** all groups of the rules handle resolve
+- **THEN** none holds one of the five names
 
 ### Requirement: Opening the handle loads no file
 
@@ -155,12 +177,12 @@ resolve tracer, and its output and exit code SHALL equal the captured ones.
 #### Scenario: The owned commands
 
 - **WHEN** the CLI commands `brain feedback`, `apply-evidence`, `retention`, `reject`, `merge`, `audit`, `lifecycle`, `expire`, `rules`, `standing-rules`, `extract-signals`, `signal` and `lessons` run against the route fixture
-- **THEN** they load no more than 531, 364, 394, 532, 515, 364, 522, 513, 336, 410, 543, 397 and 515 source files
+- **THEN** they load no more than 423, 313, 339, 425, 411, 313, 413, 407, 284, 360, 410, 342 and 405 source files
 
 #### Scenario: The owned tools
 
 - **WHEN** the MCP tools `brain_feedback`, `brain_apply_evidence`, `brain_expire`, `brain_retention`, `brain_audit`, `brain_extract_signals`, `brain_lifecycle` and `brain_rules` run in a fresh server process
-- **THEN** they load no more than 1659, 1658, 1681, 1657, 1657, 1700, 1663 and 1657 source files
+- **THEN** they load no more than 1041, 1035, 1033, 1025, 1027, 1040, 1034 and 1025 source files
 
 #### Scenario: A route loads more than its pin
 

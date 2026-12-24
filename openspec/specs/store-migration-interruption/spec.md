@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change interrupted-migration-moves. Update Purpose after archive.
+State what an interrupted migration or rollback of the store leaves behind, so that no half copied file is read as an edit and no only copy is deleted.
 
 ## Requirements
 

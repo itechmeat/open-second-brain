@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change state-file-safety. Update Purpose after archive.
+State how the migration, its rollback and the removal of the legacy tree treat their state files: unreadable records, whole copies, secrets, and vaults that share one store.
 
 ## Requirements
 

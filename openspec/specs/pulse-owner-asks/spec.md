@@ -20,7 +20,7 @@ The core of the pulse rule in the server instructions, which stands before a hos
 
 ### Requirement: Each question line of the final message carries a token
 
-The end-of-turn check SHALL read only the final assistant message the Stop payload carries. A question line SHALL be a line outside fenced code (a fence recognised after any indentation and list markers) and quoted lines whose last character, after inline code spans are removed and closing marks (`*`, `_`, quotes, `)`, `]`) are stripped, is `?` or `？`. A question line SHALL count as covered only when it names, as a whole word, the token of an open or answered item of the board whose kind is `question`, `approval` or `action`. The token of a notice SHALL cover no question: a line that names only a notice SHALL count as uncovered, like a line that names no token.
+The end-of-turn check SHALL read only the final assistant message the Stop payload carries. A question line SHALL be a line outside fenced code (a fence recognised after any indentation and list markers) and quoted lines whose last character, after inline code spans are removed and closing marks (`*`, `_`, quotes, `)`, `]`) are stripped, is `?` or `？`.
 
 #### Scenario: Five questions, one token
 - **WHEN** the final message holds five question lines and only one of them names `=osb4`, an open question
@@ -33,6 +33,10 @@ The end-of-turn check SHALL read only the final assistant message the Stop paylo
 #### Scenario: Questions that are not lines of the message to the owner
 - **WHEN** the only `?` endings are inside a fenced block, on a quoted line, inside an inline code span, or in a message to a subagent that is not the final message
 - **THEN** no line counts as a question line
+
+### Requirement: Only the token of an ask covers a question line
+
+A question line SHALL count as covered only when it names, as a whole word, the token of an open or answered item of the board whose kind is `question`, `approval` or `action`. The token of a notice SHALL cover no question: a line that names only a notice SHALL count as uncovered, like a line that names no token.
 
 #### Scenario: A question that names only a notice
 - **WHEN** the board holds the open notice `osb7` and the final message ends with `The release is out. Shall I announce it? =osb7`

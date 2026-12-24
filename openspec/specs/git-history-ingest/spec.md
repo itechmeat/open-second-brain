@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change host-file-and-history-guards. Update Purpose after archive.
+State how an incremental ingest of a git history accounts for every commit: when its watermark moves, what a run reports as left, and how gaps are found again.
 
 ## Requirements
 

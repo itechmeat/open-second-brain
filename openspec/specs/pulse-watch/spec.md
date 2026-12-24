@@ -2,29 +2,37 @@
 
 ## Purpose
 
-TBD - created by archiving change pulse-repair. Update Purpose after archive.
+State how the watch service keeps the snapshot and the page of the pulse board current with no agent session, and how it is installed, started, woken and stopped.
 
 ## Requirements
 
 ### Requirement: A watch command keeps the page current with no session
 
-`o2b brain pulse watch` SHALL run a loop in the foreground that keeps the device-local snapshot and, on the machine that holds the view writer role, the page current without any agent session, tool server or model; the same service SHALL serve the live web page of `pulse-web` on a machine where it is enabled. `o2b brain pulse watch status` SHALL print, as text or as one JSON document with `--json`, whether the installer's unit is on this machine (`installed`, read from the presence of the unit's file), its interval, whether this machine holds the writer role, the time of the last successful check, and the state of the web listener: `web` `off`, `not-running`, `starting`, `listener-failed` or `running`, with the bound address when it runs, and `snapshot` `complete` or `incomplete` when the service runs; while a service runs, these SHALL be read from the service's state file `pulse/watch-state.json` in the board's device-local state, which the service writes at its start and at every check. A service that cannot write its state file SHALL NOT start, and `o2b brain pulse watch` SHALL exit 78 with the reason (a start that fails on its configuration; the systemd unit carries `RestartPreventExitStatus=78` and the launchd agent restarts at most once a minute). On a machine not on the brain store both SHALL refuse with the reason `not-on-store`.
+`o2b brain pulse watch` SHALL run a loop in the foreground that keeps the device-local snapshot and, on the machine that holds the view writer role, the page current without any agent session, tool server or model; the same service SHALL serve the live web page of `pulse-web` on a machine where it is enabled. On a machine not on the brain store the watch command and its `status` SHALL refuse with the reason `not-on-store`.
 
 #### Scenario: The loop in the foreground (A11)
 - **WHEN** every agent session and tool server on the writer machine is stopped and `o2b brain pulse watch` runs
 - **THEN** a write made on another machine appears in the page file, read directly, within one interval after the records arrive
 
+#### Scenario: No store
+- **WHEN** the owner runs `o2b brain pulse watch` on a machine without a store
+- **THEN** the command exits 78, the code of a start that fails on its configuration, which the installer's unit does not restart, and its message says the board needs the brain store
+
+### Requirement: The watch status tells the unit, the role and the web listener
+
+`o2b brain pulse watch status` SHALL print, as text or as one JSON document with `--json`, whether the installer's unit is on this machine (`installed`, read from the presence of the unit's file), its interval, whether this machine holds the writer role and the time of the last successful check.
+
 #### Scenario: Status
 - **WHEN** the owner runs `o2b brain pulse watch status --json`
 - **THEN** standard output is one JSON document with `installed`, `interval_s`, `writer`, `last_check_at`, `web` and, when the web listener runs, `web_address`
 
+### Requirement: The watch status tells the state of the web page
+
+`o2b brain pulse watch status` SHALL print the state of the web listener: `web` `off`, `not-running`, `starting`, `listener-failed` or `running`, with the bound address when it runs, and `snapshot` `complete` or `incomplete` when the service runs; while a service runs, the values of `status` SHALL be read from the service's state file `pulse/watch-state.json` in the board's device-local state, which the service writes at its start and at every check.
+
 #### Scenario: The states of the web page
 - **WHEN** `status` runs with the page off, with no service running, with a service whose listener is about to bind, whose listener failed and whose listener runs
 - **THEN** `web` is `off`, `not-running`, `starting`, `listener-failed` (with `web_message`) and `running` (with `web_address`) in turn, read from the state file while a service runs
-
-#### Scenario: No store
-- **WHEN** the owner runs `o2b brain pulse watch` on a machine without a store
-- **THEN** the command exits 78, the code of a start that fails on its configuration, which the installer's unit does not restart, and its message says the board needs the brain store
 
 #### Scenario: A state file left by a service that no longer runs
 - **WHEN** the process the state file names is gone, or runs with another start identity, or its start identity cannot be read and the file was last written more than three intervals ago (and at least five minutes ago)
@@ -33,6 +41,10 @@ TBD - created by archiving change pulse-repair. Update Purpose after archive.
 #### Scenario: A live service with an old state file
 - **WHEN** the process the state file names is alive with the recorded start identity and the file was last written an hour ago (the machine slept, or a check ran long)
 - **THEN** it is the running service: no start takes its place, and `o2b uninstall --apply-local` finds it
+
+### Requirement: A service without its state file does not start
+
+A service that cannot write its state file SHALL NOT start, and `o2b brain pulse watch` SHALL exit 78 with the reason (a start that fails on its configuration; the systemd unit carries `RestartPreventExitStatus=78` and the launchd agent restarts at most once a minute).
 
 #### Scenario: A claim is never written over
 - **WHEN** a start has claimed the store and another process of an earlier start writes its state
@@ -44,23 +56,35 @@ TBD - created by archiving change pulse-repair. Update Purpose after archive.
 
 ### Requirement: The installer keeps a service while the machine needs one
 
-The installer SHALL set up and keep a systemd user unit on Linux and a launchd agent on macOS that runs the watch loop, while the machine holds the view writer role or the web page is enabled (the machine setting `pulse_web`, on by default), and SHALL remove the unit when neither holds; `o2b install --target <t> --apply` and the upkeep run `o2b update` SHALL keep it, and `o2b uninstall --apply-local` SHALL remove it. The role SHALL be read from the `settings` stream of `shared` only. The unit SHALL start at login, run the installed `o2b` with `brain pulse watch` and restart the loop when it exits. The machine switch `OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO=false` (or `0`, `off`, `no`) SHALL keep the service from starting by itself on a machine: the installer SHALL set up no unit and remove the one it set up, and no session start SHALL start the service there; `o2b brain pulse watch` and `o2b brain pulse open` SHALL still start it on request. On Windows no service SHALL be installed; the command runs in the foreground and the documentation gives the scheduled-task recipe. The service SHALL need no session, no model and no token. Where no unit is on the machine, a session start SHALL start the same service detached without waiting for it when the machine needs it (either reason holds), except in a child session, in a subagent and in an automated run (the environment variable `CI` set to a true value), which SHALL start nothing, and `o2b brain pulse open` SHALL start it when needed and open the browser at the page; no tab SHALL be opened otherwise.
-
-#### Scenario: The writer machine (A11, manual)
-- **WHEN** the installer runs on a machine that holds the writer role
-- **THEN** the unit is installed and enabled, starts at login, and after a restart of the machine the loop runs and rewrites the page at its start
+The installer SHALL set up and keep a systemd user unit on Linux and a launchd agent on macOS that runs the watch loop, while the machine holds the view writer role or the web page is enabled (the machine setting `pulse_web`, on by default), and SHALL remove the unit when neither holds; `o2b install --target <t> --apply` and the upkeep run `o2b update` SHALL keep the unit, and `o2b uninstall --apply-local` SHALL remove it.
 
 #### Scenario: A machine that only serves the web page
 - **WHEN** the installer runs on a machine that holds no writer role and the web page is enabled
 - **THEN** the unit is installed and enabled, and the service serves the web page there
 
-#### Scenario: The role leaves
-- **WHEN** the writer role moves to another machine, the web page is disabled here and the installer's upkeep runs on the former one
-- **THEN** the unit is removed and the machine writes no page
-
 #### Scenario: The role leaves, the web page stays
 - **WHEN** the writer role moves to another machine and the web page is enabled here
 - **THEN** the unit stays, the machine writes no page and keeps serving the web page
+
+#### Scenario: Uninstall
+- **WHEN** `o2b uninstall --apply-local` runs on a machine with the unit
+- **THEN** the unit is removed
+
+#### Scenario: Uninstall with a running service
+- **WHEN** the owner runs `o2b uninstall --apply-local` while a service of this store runs
+- **THEN** the unit is unloaded first, then the service is stopped by the process the state file names, once its identity is confirmed (a signal to end, after ten seconds a kill); a service that still runs keeps the config folder, and the command says so and exits 1; a process that may be the service but whose start identity cannot be confirmed gets no signal, is named for the owner to stop by hand, and keeps the config folder with exit 1 as well
+
+### Requirement: The unit follows the view writer role
+
+The installer SHALL read the view writer role from the `settings` stream of `shared` only.
+
+#### Scenario: The writer machine (A11, manual)
+- **WHEN** the installer runs on a machine that holds the writer role
+- **THEN** the unit is installed and enabled, starts at login, and after a restart of the machine the loop runs and rewrites the page at its start
+
+#### Scenario: The role leaves
+- **WHEN** the writer role moves to another machine, the web page is disabled here and the installer's upkeep runs on the former one
+- **THEN** the unit is removed and the machine writes no page
 
 #### Scenario: The role arrives
 - **WHEN** the writer role moves to this machine and the installer's upkeep runs
@@ -70,6 +94,26 @@ The installer SHALL set up and keep a systemd user unit on Linux and a launchd a
 - **WHEN** the watch loop runs on a machine that is not the view writer
 - **THEN** it keeps the snapshot current, feeds the change trigger, serves the web page when enabled and writes no page
 
+### Requirement: The unit runs the watch loop at login
+
+The unit the installer sets up SHALL start at login, run the installed `o2b` with `brain pulse watch` and restart the loop when it exits. The service SHALL need no session, no model and no token. On Windows no service SHALL be installed; the command runs in the foreground and the documentation gives the scheduled-task recipe.
+
+#### Scenario: The unit's environment
+- **WHEN** the installer run that writes the unit has the store root, the device id, the vault, the view folder or a per-user folder set by an environment variable
+- **THEN** the unit carries those variables as they are set, a leading `~` expanded against the home of the installer run (a value with a control character is left out), the machine config path and `PATH`, and no other variable
+
+### Requirement: A machine switch keeps the service from starting by itself
+
+The machine switch `OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO=false` (or `0`, `off`, `no`) SHALL keep the service from starting by itself on a machine: the installer SHALL set up no unit and remove the one it set up, and no session start SHALL start the service there; `o2b brain pulse watch` and `o2b brain pulse open` SHALL still start it on request.
+
+#### Scenario: The machine switch
+- **WHEN** `OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO` is `false` on the machine and the installer's upkeep runs, or a session starts
+- **THEN** no unit is set up (the one that was set up is removed), no session starts the service, and `o2b brain pulse watch` and `o2b brain pulse open` still start it on request
+
+### Requirement: A session start starts the service where no unit is
+
+Where no unit is on the machine, a session start SHALL start the same service detached without waiting for it when the machine needs it (either reason holds), except in a child session, in a subagent and in an automated run (the environment variable `CI` set to a true value), which SHALL start nothing.
+
 #### Scenario: No unit, a session starts
 - **WHEN** no unit is installed and a session starts on the machine, which writes the Markdown page or serves the web page
 - **THEN** the session start starts the service detached, does not wait for it, and opens no tab
@@ -78,29 +122,30 @@ The installer SHALL set up and keep a systemd user unit on Linux and a launchd a
 - **WHEN** the installer's unit is on the machine and a session starts
 - **THEN** the session start starts no service of its own and opens no tab
 
-#### Scenario: The machine switch
-- **WHEN** `OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO` is `false` on the machine and the installer's upkeep runs, or a session starts
-- **THEN** no unit is set up (the one that was set up is removed), no session starts the service, and `o2b brain pulse watch` and `o2b brain pulse open` still start it on request
+### Requirement: The open command starts the service and opens the page
 
-#### Scenario: Uninstall
-- **WHEN** `o2b uninstall --apply-local` runs on a machine with the unit
-- **THEN** the unit is removed
+`o2b brain pulse open` SHALL start the service when needed and open the browser at the page; no tab SHALL be opened otherwise.
 
-#### Scenario: The unit's environment
-- **WHEN** the installer run that writes the unit has the store root, the device id, the vault, the view folder or a per-user folder set by an environment variable
-- **THEN** the unit carries those variables as they are set, a leading `~` expanded against the home of the installer run (a value with a control character is left out), the machine config path and `PATH`, and no other variable
+#### Scenario: The page is opened by command
 
-#### Scenario: Uninstall with a running service
-- **WHEN** the owner runs `o2b uninstall --apply-local` while a service of this store runs
-- **THEN** the unit is unloaded first, then the service is stopped by the process the state file names, once its identity is confirmed (a signal to end, after ten seconds a kill); a service that still runs keeps the config folder, and the command says so and exits 1; a process that may be the service but whose start identity cannot be confirmed gets no signal, is named for the owner to stop by hand, and keeps the config folder with exit 1 as well
+- **WHEN** no service runs and the owner runs `o2b brain pulse open`
+- **THEN** the service starts and the browser opens at the page, and no other command opened a tab
 
 ### Requirement: The loop checks at an interval and at every boundary
 
-The loop SHALL check, at the interval of the machine configuration key `pulse_watch_interval_s` (a whole number from 5 to 3600, default 60; a value outside replaced by the default and named in the loop's log), whether any `pulse` shard of `shared`, any `settings` shard of `shared` or the page file changed since the snapshot was built, by metadata (membership, size, times, the settle rule of `pulse-page`), and whether the next time-driven change has come. On a change it SHALL re-fold, rebuild the snapshot, rewrite the page on the writer machine and feed the change trigger. It SHALL also check at its start, after wake, at the next stale or retention boundary or session-block expiry, on a writer hand-over and when the page file is missing. A check SHALL append no record but the renumber records due by the rule of `pulse-board` for displaced items, which it SHALL append under the board's write lock and the counter rule, and nothing else.
+The loop SHALL check, at the interval of the machine configuration key `pulse_watch_interval_s` (a whole number from 5 to 3600, default 60; a value outside replaced by the default and named in the loop's log), whether any `pulse` shard of `shared`, any `settings` shard of `shared` or the page file changed since the snapshot was built, by metadata (membership, size, times, the settle rule of `pulse-page`), and whether the next time-driven change has come.
 
 #### Scenario: The interval
 - **WHEN** the loop runs with the default interval and a change's records become complete on the machine
 - **THEN** the page shows the change within 60 seconds
+
+#### Scenario: The configuration cannot be read while the service runs
+- **WHEN** the machine configuration becomes unreadable while the service runs
+- **THEN** the service keeps its last good interval and web settings, names the problem once in its log and again when it clears, and does not stop
+
+### Requirement: The loop checks at its start, after wake and at every boundary
+
+The loop SHALL also check at its start, after wake, at the next stale or retention boundary or session-block expiry, on a writer hand-over and when the page file is missing.
 
 #### Scenario: After wake
 - **WHEN** the machine sleeps past several changes and wakes
@@ -118,6 +163,10 @@ The loop SHALL check, at the interval of the machine configuration key `pulse_wa
 - **WHEN** the service is stopped and started again
 - **THEN** its first check rebuilds what changed meanwhile and the page is current within one check
 
+### Requirement: A check that finds a change rebuilds and appends only what is due
+
+When a check of the loop finds a change it SHALL re-fold, rebuild the snapshot, rewrite the page on the writer machine and feed the change trigger. A check SHALL append no record but the renumber records due by the rule of `pulse-board` for displaced items, which it SHALL append under the board's write lock and the counter rule, and nothing else.
+
 #### Scenario: A collision arrives by sync
 - **WHEN** a check folds a displaced item with no renumber record
 - **THEN** the check appends one `pulse-renumber` for it under the board's write lock, the page shows the item with its new token and the mark "was", and no other record is appended
@@ -126,13 +175,9 @@ The loop SHALL check, at the interval of the machine configuration key `pulse_wa
 - **WHEN** the store's root is absent at every check for ten minutes
 - **THEN** the service stops by itself with exit 78 and does not make its state folder again; a store that comes back sooner is followed again with no restart
 
-#### Scenario: The configuration cannot be read while the service runs
-- **WHEN** the machine configuration becomes unreadable while the service runs
-- **THEN** the service keeps its last good interval and web settings, names the problem once in its log and again when it clears, and does not stop
-
 ### Requirement: A local board write wakes the service
 
-The service SHALL listen on a wake channel beside its interval timer: a named pipe, `pulse/wake` in the board's device-local state, on Linux and macOS, made by the service at its start and removed when it stops, and a named pipe of the system's pipe namespace on Windows. The service SHALL open the channel only after its claim of the store's state file has made this process the one service of the store, so a start that found another service leaves that one's channel alone, and a service that lost its place leaves the new service's channel alone when it stops. A board write or the session-end hook on this machine SHALL write one byte to it after its records are appended, without waiting for a reply and failing nothing when no service listens; a path that holds anything but a pipe SHALL never be written. On a byte the service SHALL run one check at once, so a write made on this machine reaches the page and the web page without waiting for the interval. A change that arrives by sync keeps the interval.
+A board write or the session-end hook on this machine SHALL write one byte to it after its records are appended, without waiting for a reply and failing nothing when no service listens; a path that holds anything but a pipe SHALL never be written. On a byte the service SHALL run one check at once, so a write made on this machine reaches the page and the web page without waiting for the interval. A change that arrives by sync keeps the interval.
 
 #### Scenario: A local write (A17)
 - **WHEN** a board write is made on the machine while the service runs, with an interval of 60 seconds
@@ -145,6 +190,19 @@ The service SHALL listen on a wake channel beside its interval timer: a named pi
 #### Scenario: A synced write
 - **WHEN** a change arrives by sync and no local write is made
 - **THEN** the service notices it at its next interval check, as before
+
+### Requirement: The wake channel is a named pipe
+
+The service SHALL listen on a wake channel beside its interval timer: a named pipe, `pulse/wake` in the board's device-local state, on Linux and macOS, made by the service at its start and removed when it stops, and a named pipe of the system's pipe namespace on Windows.
+
+#### Scenario: The pipe of a service
+
+- **WHEN** the service starts and later stops on Linux
+- **THEN** `pulse/wake` in the board's device-local state is a named pipe while it runs and is gone afterwards
+
+### Requirement: Only the one service of a store opens its wake channel
+
+The service SHALL open the wake channel only after its claim of the store's state file has made this process the one service of the store, so a start that found another service leaves that one's channel alone, and a service that lost its place leaves the new service's channel alone when it stops.
 
 #### Scenario: A second start
 - **WHEN** the service is started again for the same store while the first runs

@@ -8,7 +8,7 @@ Define the shape of the door of `core/claims` in Open Second Brain: an opener an
 
 ### Requirement: The claims door holds the opener and the types
 
-`src/core/claims/index.ts` SHALL export the value `openClaims` and type names only: `ClaimsHandle`, `ClaimsGroups`, `ClaimsGroupName`, `ClaimsGroupsOf`, the 24 group interfaces and the 37 type names of the pinned inventory, each forwarded from the file that declares it. Loading the door SHALL load the door and `src/core/claims/open.ts` and no other source file.
+`src/core/claims/index.ts` SHALL export the value `openClaims` and type names only: `ClaimsHandle`, `ClaimsGroups`, `ClaimsGroupName`, `ClaimsGroupsOf`, the 27 group interfaces and the 37 type names of the pinned inventory, each forwarded from the file that declares it. Loading the door SHALL load the door and `src/core/claims/open.ts` and no other source file.
 
 #### Scenario: The inventory is checked
 
@@ -27,12 +27,12 @@ Define the shape of the door of `core/claims` in Open Second Brain: an opener an
 
 ### Requirement: Every claims operation is a member of one group
 
-The handle `openClaims()` returns SHALL have the method `groups` and one method for each of its 24 groups. Each group method SHALL load exactly the files pinned for its group and return their members, each member the identical binding its file declares. The 142 members SHALL each be in exactly one of the first 23 groups. The group `entityReads` is a read group: it SHALL repeat the bindings a search reads, `listEntities`, `resolvePersonDerivedIndex`, `ENTITY_STATUS_SCOPE`, `entityStatusInScope`, `normalizeEntityName`, `derivePersonNameVariants`, `isPersonCategory` and `personNameComparisonForm`, without loading `entities/page-scope.ts`. `groups` SHALL return the members of the named groups in one object.
+The handle `openClaims()` returns SHALL have the method `groups` and one method for each of its 27 groups. Each group method SHALL load exactly the files pinned for its group and return their members, each member the identical binding its file declares. Each of the 143 members of the 23 groups that are no read groups SHALL be in exactly one of them. `groups` SHALL return the members of the named groups in one object.
 
 #### Scenario: The handle is opened
 
 - **WHEN** `openClaims()` returns
-- **THEN** its keys are `groups` and the group names `schemaPack`, `schemaAdmin`, `deadEnds`, `attributes`, `labels`, `labelSuggest`, `derivedFacts`, `designNotes`, `claimGraph`, `tensions`, `tensionVerdicts`, `ledger`, `truth`, `guards`, `entityNames`, `entityScope`, `entityIndex`, `entityLexicon`, `entities`, `entityMerge`, `extraction`, `decomposition`, `beliefs` and `entityReads`, each a function
+- **THEN** its keys are `groups` and the group names `schemaPack`, `schemaAdmin`, `deadEnds`, `attributes`, `labels`, `labelSuggest`, `derivedFacts`, `designNotes`, `claimGraph`, `tensions`, `tensionVerdicts`, `ledger`, `truth`, `guards`, `entityNames`, `entityScope`, `entityIndex`, `entityLexicon`, `entities`, `entityMerge`, `extraction`, `decomposition`, `beliefs`, `entityReads`, `upkeepScan`, `upkeepReads` and `diagnosticReads`, each a function
 
 #### Scenario: A group is loaded
 
@@ -43,6 +43,15 @@ The handle `openClaims()` returns SHALL have the method `groups` and one method 
 
 - **WHEN** `groups("ledger", "guards")` resolves
 - **THEN** it holds the members of both groups, identical to those of each group
+
+### Requirement: The claims read groups repeat members
+
+The group `entityReads` is a read group: it SHALL repeat the bindings a search reads, `listEntities`, `resolvePersonDerivedIndex`, `ENTITY_STATUS_SCOPE`, `entityStatusInScope`, `normalizeEntityName`, `derivePersonNameVariants`, `isPersonCategory` and `personNameComparisonForm`, without loading `entities/page-scope.ts`.
+
+#### Scenario: A search reads entities
+
+- **WHEN** the group `entityReads` resolves
+- **THEN** its eight members are identical to those the other groups hold, and `entities/page-scope.ts` is not loaded for it
 
 ### Requirement: Kernel facts are not claims members
 
@@ -69,7 +78,7 @@ A name that a kernel door declares SHALL be neither an export of the claims door
 
 ### Requirement: Claims routes load only the groups they read
 
-A handler that loads the claims door SHALL load only the groups whose members it reads, at the point where it needs them, and SHALL pass no bound group on whole. The tension command and tool and `brain_claims`, whose operations share one group (`tensions` and `claimGraph`), MAY load that group before they check the operation name; a `verify` of tensions SHALL load `tensionVerdicts` in its own branch. A composer that answers a port naming every member up front SHALL load the groups of that port. No route and no hook SHALL load more source files than on the base, and outputs, exit codes, registrations, schemas and stored bytes SHALL not change.
+A handler that loads the claims door SHALL load only the groups whose members it reads, at the point where it needs them, and SHALL pass no bound group on whole. The tension command and tool and `brain_claims`, whose operations share one group (`tensions` and `claimGraph`), MAY load that group before they check the operation name; a `verify` of tensions SHALL load `tensionVerdicts` in its own branch. A composer that answers a port naming every member up front SHALL load the groups of that port.
 
 #### Scenario: The owned commands and tools
 
@@ -95,6 +104,10 @@ A handler that loads the claims door SHALL load only the groups whose members it
 
 - **WHEN** `brain_write_session` runs with `submit`
 - **THEN** it loads no more than 1656 source files, the figure on the base
+
+### Requirement: The claims groups add no load and change no output
+
+No route and no hook SHALL load more source files than on the base, and outputs, exit codes, registrations, schemas and stored bytes SHALL not change.
 
 #### Scenario: A memory hook
 

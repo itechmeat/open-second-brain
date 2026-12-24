@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change state-file-safety. Update Purpose after archive.
+State how a snapshot of the brain lists a tree that changes under it: a lock or temporary file that vanishes does not fail the snapshot, and no content is missed.
 
 ## Requirements
 

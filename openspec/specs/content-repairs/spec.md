@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change content-repairs. Update Purpose after archive.
+State how stored content is repaired by declared, reversible rules: what a repair may write, how it is stopped, previewed and undone, and which release may write a kind of record.
 
 ## Requirements
 
@@ -68,19 +68,27 @@ A semantic rule SHALL pre-filter deterministically first and offer the rest to a
 
 ### Requirement: Store requirements name the version that may write a kind
 
-A `store-requirement` record SHALL name a rule, record kinds, the minimum product version that may write them and the release that wrote it. Only a release's repair worker SHALL write one, and only the owner SHALL withdraw one, with one command. A record of another authority or writer, with a version that does not parse, with a minimum version above the release that wrote it, or with names that are not record kinds SHALL be ignored and reported, and SHALL gate nothing. The records a machine needs to stay coherent (the `settings` stream, the undo records, compaction) SHALL never be gated. Of two records for one rule, the last in record order SHALL hold on every machine. A release from this one on that is older than a requirement SHALL keep reading, SHALL NOT append the named kinds, and SHALL tell its user to update; a downgrade SHALL keep the gate. Each device's release SHALL be recorded, and the owner SHALL be told once which device runs an older release.
-
-#### Scenario: A requirement no release wrote
-- **WHEN** the store holds a requirement of agent authority, or one whose minimum version does not parse
-- **THEN** no kind is gated by it, and `o2b brain doctor` reports it as ignored
+A `store-requirement` record SHALL name a rule, record kinds, the minimum product version that may write them and the release that wrote it. Only a release's repair worker SHALL write one, and only the owner SHALL withdraw one, with one command. Of two records for one rule, the last in record order SHALL hold on every machine.
 
 #### Scenario: The owner withdraws a requirement
 - **WHEN** the owner runs `o2b brain repair withdraw <rule>`
 - **THEN** the rule's requirement gates nothing on any machine that synced the withdrawal, and no release publishes it again
 
+### Requirement: A store requirement no release wrote gates nothing
+
+A `store-requirement` record of another authority or writer, with a version that does not parse, with a minimum version above the release that wrote it, or with names that are not record kinds SHALL be ignored and reported, and SHALL gate nothing. The records a machine needs to stay coherent (the `settings` stream, the undo records, compaction) SHALL never be gated.
+
+#### Scenario: A requirement no release wrote
+- **WHEN** the store holds a requirement of agent authority, or one whose minimum version does not parse
+- **THEN** no kind is gated by it, and `o2b brain doctor` reports it as ignored
+
 #### Scenario: A requirement naming a coherence record
 - **WHEN** a requirement names `repair-undo` and a view writer's release
 - **THEN** both are written by every release as before
+
+### Requirement: An older release keeps reading and stops writing the named kinds
+
+A release from this one on that is older than a requirement SHALL keep reading, SHALL NOT append the named kinds, and SHALL tell its user to update; a downgrade SHALL keep the gate. Each device's release SHALL be recorded, and the owner SHALL be told once which device runs an older release.
 
 #### Scenario: A reserved kind
 - **WHEN** the store holds a requirement for a kind with a minimum version above this release

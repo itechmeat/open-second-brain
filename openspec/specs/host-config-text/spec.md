@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change index-dates-and-host-config. Update Purpose after archive.
+State how an install and an uninstall treat a host configuration that a parser other than the host's cannot read.
 
 ## Requirements
 
