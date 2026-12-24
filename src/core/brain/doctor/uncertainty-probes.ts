@@ -129,7 +129,9 @@ export const vaultMarkerProbe: DoctorCheck = {
       return;
     }
     const beside = unmarkedBesideStore({ vault, configPath });
-    const message = beside === null ? notice.detail : beside.detail;
+    // Below local reach only that the marker is missing: nothing of the store.
+    const plain = beside === null || (beside.detail !== null && withholdsPrivate(ctx));
+    const message = plain ? notice.detail : beside.detail;
     if (message === null) return;
     pushUncertain(uncertain, {
       code: notice.code,

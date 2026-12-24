@@ -113,8 +113,8 @@ export interface RuntimeNoticeOptions {
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly env?: Record<string, string | undefined>;
   /**
-   * The caller is below local reach: it is not told that a store holds
-   * records this machine leaves aside, which may rest on private ones alone.
+   * The caller is below local reach: of a missing marker it is told only
+   * that it is missing, nothing of what a store beside the vault holds.
    */
   readonly withholdsPrivate?: boolean;
   /**
@@ -253,7 +253,7 @@ function collectRuntimeNoticesJudged(
         const detail =
           aside !== null
             ? describeStoreSetAside(aside)
-            : beside === null
+            : beside === null || (beside.detail !== null && opts.withholdsPrivate === true)
               ? absent.detail
               : beside.detail;
         if (detail !== null) {
