@@ -521,7 +521,15 @@ export class MCPServer {
     // a read is refused before any gate, note or handler sees it. The table
     // loads here, on the first request of such a token.
     const readOnly = identity?.readOnly === true;
-    if (readOnly) (await import("./token-access.ts")).assertTokenMayCall(tool, args);
+    if (readOnly) {
+      const refusal = (await import("./token-access.ts")).tokenRefusal(tool, args);
+      if (refusal !== null) {
+        throw new MCPError(INVALID_PARAMS, refusal.message, {
+          code: TOOL_ERROR_CODE.tokenReadOnly,
+          ...refusal.data,
+        });
+      }
+    }
     // The first call of a new UTC day checks whether a dream pass is due
     // (change `dream-session-trigger`): a long-lived server, and one whose
     // host never sent `initialize`, still starts the day's pass, and a
@@ -780,7 +788,7 @@ export class MCPServer {
     // gets the sentence that says what it may do instead.
     const note =
       requestIdentity?.readOnly === true
-        ? (await import("./token-access.ts")).READ_TOKEN_NOTE
+        ? (await import("./token-access.ts")).readTokenNote(TOOL_ERROR_CODE.tokenReadOnly)
         : await this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
     const { boardStoreSource } = await openMaintenance().boardStore();
     const instructions = buildInstructions({

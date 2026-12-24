@@ -23,12 +23,10 @@
  * which vault is served.
  *
  * The server loads this module on the first request of such a token, so a
- * server that holds none never does.
+ * server that holds none never does. It loads no other file: the server
+ * turns a refusal into the error of the protocol.
  */
 
-import { INVALID_PARAMS } from "../core/serving/index.ts";
-import { MCPError } from "./protocol.ts";
-import { TOOL_ERROR_CODE } from "./tool-error-codes.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
 
 /**
@@ -166,26 +164,28 @@ export function callAccess(
   return { reads: false, operation: namedOperation(args, [entry.by]) };
 }
 
-function refuse(call: string, data: Readonly<Record<string, string>>): never {
-  throw new MCPError(
-    INVALID_PARAMS,
-    `${call}: refused, the token presented may only read and this call may write`,
-    { code: TOOL_ERROR_CODE.tokenReadOnly, ...data },
-  );
+/** What the refusal of a call says and carries beside its code. */
+export interface TokenRefusal {
+  readonly message: string;
+  readonly data: { readonly tool: string; readonly operation?: string };
 }
 
-/** Refuse a call that is no read, naming the tool and the operation. */
-export function assertTokenMayCall(
+/** The refusal of a call that is no read, naming the tool and the operation, or `null`. */
+export function tokenRefusal(
   tool: Pick<ToolDefinition, "name" | "kind">,
   args: Readonly<Record<string, unknown>>,
-): void {
+): TokenRefusal | null {
   const access = callAccess(tool, args);
-  if (access.reads) return;
-  if (access.operation === null) refuse(tool.name, { tool: tool.name });
-  refuse(`${tool.name} ${access.operation}`, { tool: tool.name, operation: access.operation });
+  if (access.reads) return null;
+  const { operation } = access;
+  const call = operation === null ? tool.name : `${tool.name} ${operation}`;
+  return {
+    message: `${call}: refused, the token presented may only read and this call may write`,
+    data: { tool: tool.name, ...(operation === null ? {} : { operation }) },
+  };
 }
 
-/** What the handshake tells the holder of such a token, after the instructions. */
-export const READ_TOKEN_NOTE =
-  "The token of this connection may only read: a call that writes is refused with " +
-  `${TOOL_ERROR_CODE.tokenReadOnly}, so do not retry it.`;
+/** The sentence of the handshake for the holder of such a token; `code` is the one of the refusal. */
+export const readTokenNote = (code: string): string =>
+  `The token of this connection may only read: a call that writes is refused with ${code}, so do ` +
+  "not retry it.";

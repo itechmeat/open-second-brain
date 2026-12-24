@@ -25,10 +25,12 @@ import {
   type HttpServerHandle,
 } from "../../src/core/serving/index.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
-import { READ_TOKEN_NOTE } from "../../src/mcp/token-access.ts";
+import { readTokenNote } from "../../src/mcp/token-access.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { mcpHarness, type McpHarness } from "../helpers/in-process-mcp.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+
+const READ_NOTE = readTokenNote("token_read_only");
 
 const mkTemp = tempDirs();
 
@@ -191,12 +193,12 @@ describe("a token that may only read", () => {
     const greet = async (key: string): Promise<string> =>
       await (await post(rpc("initialize", HANDSHAKE), key)).text();
     const plain = await greet(writer);
-    expect(plain).not.toContain(READ_TOKEN_NOTE);
+    expect(plain).not.toContain(READ_NOTE);
     const instructions = (text: string): string =>
       (JSON.parse(text) as { result: { instructions: string } }).result.instructions;
     const told = instructions(await greet(reader));
-    expect(told.endsWith(READ_TOKEN_NOTE)).toBe(true);
-    const untold = told.slice(0, -READ_TOKEN_NOTE.length).trimEnd();
+    expect(told.endsWith(READ_NOTE)).toBe(true);
+    const untold = told.slice(0, -READ_NOTE.length).trimEnd();
     expect(untold.replaceAll("@reader", "@writer")).toBe(instructions(plain));
     expect((await greet(ending)).replaceAll("@ending", "@writer")).toBe(plain);
   });

@@ -42,17 +42,7 @@ import {
 import type { CheckResult } from "../core/types.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { CliError, parseFlags, type FlagsSchema } from "./argparse.ts";
-import {
-  holdsControlCharacter,
-  installedO2bCommand,
-  PULSE_WATCH_AUTO_ENV,
-  pulseWatchUnitEnvironment,
-  runtimeDirOf,
-  SYSTEM_UNIT_RUNNER,
-  unitPath,
-  type UnitCommandRunner,
-  xmlText,
-} from "./install/pulse-watch-unit.ts";
+import type { UnitCommandRunner } from "./install/pulse-watch-unit.ts";
 
 const {
   NETWORK_SERVER_PORT,
@@ -70,6 +60,19 @@ const {
   SYSTEMD_STATE_PROPERTIES,
   systemdRunCommand,
 } = await loadNetworkServer();
+
+// Loaded, not imported: that file holds the whole pulse board, and a static
+// import would make this one a second place that carries it.
+const {
+  holdsControlCharacter,
+  installedO2bCommand,
+  PULSE_WATCH_AUTO_ENV,
+  pulseWatchUnitEnvironment,
+  runtimeDirOf,
+  SYSTEM_UNIT_RUNNER,
+  unitPath,
+  xmlText,
+} = await import("./install/pulse-watch-unit.ts");
 
 const API_KEY_ENV = "OPEN_SECOND_BRAIN_MCP_API_KEY";
 const CONFIG_ENV = "OPEN_SECOND_BRAIN_CONFIG";

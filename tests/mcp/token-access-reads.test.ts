@@ -11,13 +11,12 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
-import { DEVICE_ID_ENV } from "../../src/core/config.ts";
-import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { DEVICE_ID_ENV, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import type { RequestIdentity } from "../../src/core/serving/index.ts";
 import { assertVaultNotFrozen } from "../../src/core/store/freeze-gate.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";
-import { READ_CALLS, READ_TOKEN_NOTE } from "../../src/mcp/token-access.ts";
+import { READ_CALLS, readTokenNote } from "../../src/mcp/token-access.ts";
 import { toolOutcome, type McpHarness } from "../helpers/in-process-mcp.ts";
 import {
   READER,
@@ -30,6 +29,8 @@ import {
   type Args,
   type Seeded,
 } from "../helpers/token-access-brain.ts";
+
+const READ_NOTE = readTokenNote("token_read_only");
 
 const seededBrain = seededBrains();
 
@@ -382,7 +383,7 @@ test("the handshake tells a token that may only read so, in one sentence more", 
   };
   const read = await greet(READER);
   const written = await greet(WRITER);
-  expect(String(read["instructions"])).toContain(READ_TOKEN_NOTE);
-  expect(JSON.stringify(written)).not.toContain(READ_TOKEN_NOTE);
+  expect(String(read["instructions"])).toContain(READ_NOTE);
+  expect(JSON.stringify(written)).not.toContain(READ_NOTE);
   expect(String(read["instructions"]).startsWith(String(written["instructions"]))).toBe(true);
 });
