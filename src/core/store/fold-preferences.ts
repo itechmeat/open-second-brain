@@ -323,7 +323,10 @@ function beganTrial(offers: ReadonlyArray<Offer>, rank: number): number {
     if (!says(offer)) continue;
     const deadline = offer.fields["unconfirmed_until"];
     if (typeof deadline !== "string") continue;
-    if (given.size > 0 && !given.has(deadline) && copiedFrom(offer.record) !== null) began = at;
+    if (given.size > 0 && !given.has(deadline) && copiedFrom(offer.record) !== null) {
+      began = at;
+      given.clear();
+    }
     given.add(deadline);
   }
   return began;
