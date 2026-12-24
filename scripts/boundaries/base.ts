@@ -234,7 +234,10 @@ function walk(root: string, components: string[], into: Map<string, string | nul
       if (!SKIPPED_DIRECTORIES.has(entry.name)) walk(root, [...components, entry.name], into);
     } else if (entry.isFile()) {
       const path = [...components, entry.name];
-      into.set(path.join("/"), path[0] === BOUNDARIES_DIR ? readText(join(root, ...path)) : null);
+      into.set(
+        path.join("/"),
+        path[0] === BOUNDARIES_DIR ? readFileSync(join(root, ...path), "utf8") : null,
+      );
     }
   }
 }
