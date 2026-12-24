@@ -107,6 +107,17 @@ describe("a harmless command passes", () => {
   });
 });
 
+test.each([
+  ["a hook", "--preload=/srv/o2b/src/cli/deps-bootstrap.ts /srv/o2b/hooks/pulse-gate.ts"],
+  ["the packages alone", "/srv/o2b/src/cli/deps-bootstrap.ts --ensure-tree"],
+  ["the wait of a hook", "/srv/o2b/src/cli/deps-bootstrap.ts --wait-for-hook pulse-gate"],
+  ["the server of tools", "/srv/o2b/src/cli/deps-bootstrap.ts mcp"],
+  ["a reader of the board", '"${F[@]}" /srv/o2b/src/cli/deps-bootstrap.ts brain pulse list'],
+  ["words passed on", '"${F[@]}" /srv/o2b/src/cli/deps-bootstrap.ts "$@"'],
+])("the second entry file passes when it starts %s", (_name, rest) => {
+  expect(runsPulseWrite(`bun run --no-install --config=/dev/null ${rest}`)).toBe(false);
+});
+
 describe("a command of the owner that is written out is refused", () => {
   const WRITTEN = WRITTEN_FORMS[0]![1];
 
@@ -161,6 +172,29 @@ describe("a command of the owner that is written out is refused", () => {
     [
       "the second entry file below a computed folder",
       'bun --bun run "$ROOT/src/cli/deps-bootstrap.ts" brain pulse done 5',
+    ],
+    [
+      "the second entry file behind the flags the launchers give",
+      "/opt/bun run --no-install --config=/dev/null --env-file=/dev/null " +
+        "--tsconfig-override=/dev/null /srv/o2b/src/cli/deps-bootstrap.ts brain pulse done 5",
+    ],
+    [
+      "the second entry file as a preload of the first",
+      "bun run --no-install --preload=/srv/o2b/src/cli/deps-bootstrap.ts " +
+        "/srv/o2b/src/cli/main.ts brain pulse done 5",
+    ],
+    [
+      "the flags of the runtime in an array",
+      'bun run "${O2B_BUN_FLAGS[@]}" "${ROOT}/src/cli/deps-bootstrap.ts" brain pulse done 5',
+    ],
+    ["the flags of the runtime in a variable", "bun $F --smol src/cli/main.ts brain pulse done 5"],
+    [
+      "the second entry file in its own folder",
+      "cd src/cli && bun ./deps-bootstrap.ts brain pulse done 5",
+    ],
+    [
+      "the second entry file with flags in a Windows shell",
+      'cmd /c "%O2B_BUN% run %O2B_FLAGS% %O2B_ROOT%\\src\\cli\\deps-bootstrap.ts brain pulse done 5"',
     ],
     [
       "the second entry file in a Windows shell",

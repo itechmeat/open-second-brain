@@ -277,6 +277,9 @@ export function summarizeTurn(
 //      for both verbs, and so does that path inside a Windows shell's text.
 //      The path is read with its `.`, `..` and empty segments resolved, and
 //      with or without its extension (`$HERE/../cli/main.ts`, `src/cli/main`).
+//      `deps-bootstrap.ts` counts in any folder, since the name is the
+//      product's own. Words the shell computes in front of the entry file are
+//      the runtime's flags (`bun run "${FLAGS[@]}" src/cli/main.ts`).
 //   8. Here-documents. The default is deny: a body stays visible, its lines
 //      read as segments of their own, exactly as before. The bodies of a
 //      command line are left out, as data, only when all of these hold at
@@ -1529,8 +1532,11 @@ function programOf(word: ShellWord): string {
  */
 type BinaryAlso = "none" | "package" | "entry-file";
 
-/** An entry file of the product by its last three path segments, any case, the extension left to the runtime. */
-const ENTRY_FILE_RE = /(?:^|\/)src\/cli\/(?:main|deps-bootstrap)(?:\.[cm]?[jt]sx?)?$/i;
+/**
+ * An entry file of the product, any case, the extension left to the runtime:
+ * by its last three path segments, or by the name that is the product's own.
+ */
+const ENTRY_FILE_RE = /(?:^|\/)(?:src\/cli\/main|deps-bootstrap)(?:\.[cm]?[jt]sx?)?$/i;
 
 /**
  * A path with either slash as `/`, and its empty, `.` and `..` segments
@@ -1879,6 +1885,14 @@ function commandRunsWrite(scan: CommandScan): VerbMatch | null {
     spend(at - i);
     if (program === "bun" && values[at] === "run")
       at = skipFlags(values, at + 1, RUNTIME_ARG_FLAGS);
+    // Computed words with the entry file behind them hold flags of the runtime.
+    let entry = at;
+    while (words[entry]?.computed && !isEntryFile(words[entry]!)) entry += 1;
+    if (entry > at) {
+      spend(entry - at);
+      entry = skipFlags(values, entry, RUNTIME_ARG_FLAGS);
+      if (words[entry] !== undefined && isEntryFile(words[entry]!)) at = entry;
+    }
     return m.verb(words, at, "entry-file");
   }
   // A shell or eval inside the command string; a shell that reads its
