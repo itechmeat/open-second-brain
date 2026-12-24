@@ -34,3 +34,6 @@
 - [x] 32. Each writer that renders a page again, over a page whose mark cannot be read.
 - [x] 33. A second block of fields and a conflict around the whole file; the warning of the diagnosis; the pages a knowledge pack leaves out.
 - [x] 34. Every tool and every resource the server lists, asked by a remote reader about a private page, one with an unreadable mark, one marked later and an open page that links to them: a name that is nowhere gets the same answer, and a tool or a resource without a case fails the test. A write session on such a page.
+- [x] 35. One lookup of a note by path, name, heading and alias for the writers that judge what a page cites and the readers that judge what it names; each spelling in the writers' table.
+- [x] 36. The two warnings about marks in the diagnosis of a machine with the store alone, and after a brain moved there.
+- [x] 37. A pack of a brain without a private page, compared byte by byte with the text as written; the folder of a hygiene finding; the mark of an exported page.

@@ -5021,12 +5021,16 @@ format characters), when it contains NUL, or when it exceeds the cap.
 - `brain_context_pack` and `brain_anticipatory_context` leave out, below local reach, what the links
   on a readable page name when the caller may not read that page: the link
   and its label give way to `(link withheld)`, for a page that is gone as
-  well, and such a page is no longer listed in `evidence_refs`.
+  well, and such a page is no longer listed in `evidence_refs`. A page is
+  found by its path, its name or an alias. A link into the page itself or to
+  a file that is there, a footnote and a link to a page the caller may read
+  stay as written; inside code only a `[[...]]` that names a page the caller
+  may not read gives way.
   `brain_context_receipts` and the evidence check of
   `brain_context_pack_outcome` judge a stored receipt when it is read: an
   item that names such a page is left out, and with it the hash, the
-  length, the budget and the skip count of the whole pack. A name in plain
-  words, outside a link, stays, and `brain_search` shows a readable page as
+  length, the budget and the skip count of the whole pack. A name written
+  in another way than by a link stays, and `brain_search` shows a readable page as
   it is written.
 - Since v1.95.0 `brain_status` carries a `store` group stating what the
   snapshot can honestly measure about the memory store: the search writer

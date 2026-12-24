@@ -29,6 +29,7 @@ import {
   privateWordsShown,
   putPage,
   REGION,
+  RESTS_ON_CLOSED,
   seedWritersBrain,
 } from "../mcp/private-words-fixture.ts";
 
@@ -54,6 +55,7 @@ const MEETS_PRIVATE: ReadonlyArray<Argv> = [
     ["brain", "entity", "archive", `${word} person`],
     ["brain", "entity", "archive", `${word} person`, "--restore"],
   ]),
+  ["brain", "merge", "pref-hub", RESTS_ON_CLOSED, "--force"],
   ["brain", "capture", `@obligation:weekly call ${REGION} back`],
   ["brain", "capture", `an idea ${REGION} about tea`],
   ["brain", "inbox-drain", "--apply"],
@@ -150,21 +152,22 @@ test.each([...LAYOUTS])("no command shows a private word, pages kept as %s", asy
   const dir = join(parent, "dir");
   mkdirSync(dir);
   const note = newlyShown(env);
+  const home = {
+    OPEN_SECOND_BRAIN_CONFIG: configPath,
+    VAULT_DIR: vault,
+    HOME: join(parent, "home"),
+    XDG_STATE_HOME: join(parent, "state"),
+    LOCALAPPDATA: join(parent, "state"),
+    [STORE_ROOT_ENV]: env.storeRoot,
+    CENSUS_SEALED_VALUE: "census-sealed",
+    OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S: "0",
+  };
   const run = async (argv: Argv, stdin?: string): Promise<string | null> => {
     const result = await runCli(
       argv.map((arg) => arg.replace("{vault}", vault).replace("{dir}", dir)),
       {
         ...(stdin === undefined ? { subprocess: false } : { stdin }),
-        env: {
-          OPEN_SECOND_BRAIN_CONFIG: configPath,
-          VAULT_DIR: vault,
-          HOME: join(parent, "home"),
-          XDG_STATE_HOME: join(parent, "state"),
-          LOCALAPPDATA: join(parent, "state"),
-          [STORE_ROOT_ENV]: env!.storeRoot,
-          CENSUS_SEALED_VALUE: "census-sealed",
-          OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S: "0",
-        },
+        env: home,
       },
     );
     note(`o2b ${argv.join(" ")}`);
@@ -186,6 +189,12 @@ test.each([...LAYOUTS])("no command shows a private word, pages kept as %s", asy
     if (!readLaneText(vault, entity)?.includes(`${word}-new`)) failed.push(`${word}: no new alias`);
   }
   expect(failed.filter((line) => line !== null)).toEqual([]);
+  // The merged rule took over the evidence that is open.
+  const hub = await runCli(["brain", "query", "--preference", "pref-hub", "--json"], {
+    subprocess: false,
+    env: home,
+  });
+  expect(hub.stdout).toContain("[[typed]]");
   for (const [name, row] of Object.entries(CLI_CENSUS)) {
     // The settings of a host are no page.
     if (row.kind !== "writer" || !("argv" in row) || name === "brain protect") continue;

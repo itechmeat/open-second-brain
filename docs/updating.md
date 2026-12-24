@@ -71,7 +71,8 @@ example because the key is quoted or the frontmatter block is not finished, is
 now closed to a reader on another machine as a private page is. Until now it
 was open to such a reader, so look at what those pages hold if you serve your
 brain to others. `o2b brain doctor` on the machine of the brain counts them and
-names the first five (`visibility-unclear`). To open such a page, write the
+names the first five (`visibility-unclear`), also when the memory is in the
+store alone. To open such a page, write the
 mark plainly, for example `visibility: team`, or take it out. To keep it closed,
 nothing is needed: when the product writes the page again, it sets a plain
 `visibility: private` in place of a mark it could not read. On this machine

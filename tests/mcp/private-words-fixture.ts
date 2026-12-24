@@ -29,6 +29,21 @@ const { indexVault, resolveSearchConfig } = await openSearch().groups("index", "
 export const CLOSED = { zzheld: "visibility: private", zzvague: '"visibility": private' } as const;
 export type ClosedWord = keyof typeof CLOSED;
 export const CLOSED_WORDS = Object.keys(CLOSED) as ReadonlyArray<ClosedWord>;
+
+/** Every way a person cites a note: by path, name, label, heading and alias. */
+export const citationsOf = (word: ClosedWord): ReadonlyArray<string> => [
+  `notes/${word}.md`,
+  `[[notes/${word}]]`,
+  word,
+  `[[${word}]]`,
+  `[[${word}.md]]`,
+  `[[${word}|the clinic]]`,
+  `[[${word}#Head]]`,
+  `[[${word}-alias]]`,
+];
+
+/** A private rule that rests on both closed notes, cited every way, and on an open one. */
+export const RESTS_ON_CLOSED = "pref-rests-on-closed";
 export const REGION = "<private>zzregion clinic</private>";
 const PRIVATE_WORD_RE = /zz(?:held|vague|region)/i;
 
@@ -89,7 +104,13 @@ const OPEN_PAGES: Readonly<Record<string, string>> = {
 /** The rules and signals, by the writers that keep them where this machine does. */
 function putRules(env: StoreEnv, layout: Layout): void {
   const ports = { policy: testRulePolicy, platformDirsEnv: processDirsEnv() };
-  const rule = (slug: string, topic: string, principle: string, visibility: string[]): void => {
+  const rule = (
+    slug: string,
+    topic: string,
+    principle: string,
+    visibility: string[],
+    evidence: ReadonlyArray<string> = [],
+  ): void => {
     writePreference(
       env.vault,
       {
@@ -99,7 +120,7 @@ function putRules(env: StoreEnv, layout: Layout): void {
         created_at: DAY,
         unconfirmed_until: "2026-05-08T00:00:00Z",
         status: BRAIN_PREFERENCE_STATUS.confirmed,
-        evidenced_by: [],
+        evidenced_by: evidence,
         confirmed_at: "2026-05-02T00:00:00Z",
         applied_count: 2,
         violated_count: 0,
@@ -136,6 +157,13 @@ function putRules(env: StoreEnv, layout: Layout): void {
   rule("shared", "shared", "Shared Pref", []);
   rule("shared-twin", "shared", "Shared Twin", []);
   rule("hub", "hub", "A hub", []);
+  rule(
+    RESTS_ON_CLOSED.slice("pref-".length),
+    "hub",
+    "A hub kept apart",
+    ["private"],
+    ["[[typed]]", ...CLOSED_WORDS.flatMap(citationsOf)],
+  );
   signal("neutral-probe-signal", "shared", "A neutral probe signal", "2026-05-03", []);
   for (const word of CLOSED_WORDS) {
     rule(word, "shared", `keep the lattice ${word} lit`, ["private"]);

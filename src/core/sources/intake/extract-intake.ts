@@ -114,7 +114,7 @@ import {
 import { readLaneFile, removeLanePage } from "../../store/lane-pages.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
-import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
+import { citationsNamePrivatePage } from "../../store/reference-privacy.ts";
 import {
   assertIntakePlanAtReach,
   requireIntakeReview,
@@ -400,7 +400,7 @@ function citableProvenance(
   { provenance }: Pick<IntakeOptions, "provenance">,
 ): Provenance {
   if (privateWithheld()) return provenance;
-  const open = (ref: string): boolean => !logRefsNamePrivatePage(vault, [ref]);
+  const open = (ref: string): boolean => !citationsNamePrivatePage(vault, [ref]);
   return {
     ...provenance,
     sources: provenance.sources.filter(open),

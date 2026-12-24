@@ -181,6 +181,12 @@ export function findingRefs(vault: string, finding: HygieneFinding): ReadonlyArr
 }
 
 /**
+ * Evidence that is no page: the folder and the shared beginning of the names a
+ * collision is about, both read off the notes the finding lists.
+ */
+const NAMES_NO_PAGE: ReadonlySet<string> = new Set(["directory", "stem"]);
+
+/**
  * The finding without the pages its evidence names that the caller may not
  * read. A page that is gone leaves with them, so what is missing from the
  * evidence does not tell one from the other.
@@ -188,7 +194,7 @@ export function findingRefs(vault: string, finding: HygieneFinding): ReadonlyArr
 function withShownEvidence(finding: HygieneFinding, shown: SourceShown): HygieneFinding {
   const hidden = (value: unknown): boolean => typeof value === "string" && !shown(value);
   const evidence = Object.entries(finding.evidence)
-    .filter(([, value]) => !hidden(value))
+    .filter(([key, value]) => NAMES_NO_PAGE.has(key) || !hidden(value))
     .map(([key, value]) => [
       key,
       Array.isArray(value) ? value.filter((each) => !hidden(each)) : value,

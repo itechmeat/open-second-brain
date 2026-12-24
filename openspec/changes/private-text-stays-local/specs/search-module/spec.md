@@ -141,6 +141,11 @@ A page the product writes about another page SHALL be private when it takes over
 - **WHEN** entities are taken in from a private note on the machine of the brain
 - **THEN** their open pages do not name the note
 
+#### Scenario: A private page cited by another of its names
+
+- **WHEN** a report, an entity or a merged rule cites a private page by its path, its name, a heading or an alias
+- **THEN** the page that cites it is private or leaves the source out, for each of these names alike
+
 #### Scenario: A private capture
 
 - **GIVEN** a capture that is marked private or holds a private region
@@ -183,6 +188,12 @@ A page whose head declares a visibility in a form that cannot be read for certai
 
 - **WHEN** the owner runs the diagnosis on the machine of the brain
 - **THEN** one warning counts the pages closed for this reason and names the first of them
+- **AND** it does so as well when the brain keeps its memory in the store alone
+
+#### Scenario: A closed page in an exported bundle
+
+- **WHEN** a page whose visibility cannot be told is exported for another brain
+- **THEN** its copy carries a plain private mark
 
 ### Requirement: What this machine prepared is judged when a remote reader reads it
 
@@ -200,6 +211,12 @@ A context pack, a prepared context, a receipt, a trigger, a finding and a list o
 - **GIVEN** an open rule page with a link to a private page
 - **WHEN** a remote reader asks for a context pack
 - **THEN** the link and its label are replaced by a fixed text
+
+#### Scenario: A brain without a private page
+
+- **GIVEN** open pages with links by path, name, heading and alias, a footnote, a link to a picture that is there and links inside code
+- **WHEN** a remote reader asks for a context pack
+- **THEN** the text of every page is the text as it was written
 
 ### Requirement: Rerankers and decision models on another machine follow the same page rule
 

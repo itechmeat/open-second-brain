@@ -194,4 +194,21 @@ describe("brain_hygiene builds a finding from the pages the caller may read", ()
       for (const name of localNames) expect(local).toContain(name);
     });
   }
+
+  test("a collision keeps the folder and the shared beginning of the names", async () => {
+    const signal = (id: string): string => notePage(id);
+    pair = privateEntryPair(
+      {
+        "Brain/reports/src-plan-one.md": signal("One."),
+        "Brain/reports/src-plan-one-2.md": signal("Two."),
+      },
+      { "Notes/hidden.md": notePage("Hidden.", { reserved }) },
+    );
+    const args = { mode: "scan", detectors: ["slug-collisions"] };
+    const evidence = (answer: string): unknown =>
+      JSON.parse(answer).findings.map((each: { evidence: unknown }) => each.evidence);
+    const local = evidence(await toolAnswer(pair.withEntry, "brain_hygiene", args, true));
+    expect(local).toMatchObject([{ stem: "src-plan-one", directory: "Brain/reports" }]);
+    expect(evidence(await toolAnswer(pair.withEntry, "brain_hygiene", args, false))).toEqual(local);
+  });
 });

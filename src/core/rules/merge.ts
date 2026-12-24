@@ -34,7 +34,7 @@ import {
   MERGED_FROM_FIELD,
   preferenceEvidenceRecord,
 } from "../store/dual-write-records.ts";
-import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
+import { citationsNamePrivatePage } from "../store/reference-privacy.ts";
 import { storeWrite } from "../store/store-write.ts";
 
 import { regenerateActiveQuiet } from "./active.ts";
@@ -264,7 +264,7 @@ export function mergePreferences(
   const merged_evidenced_by = mergeEvidencedBy(
     keep.evidenced_by,
     keepOpen
-      ? drop.evidenced_by.filter((ref) => !logRefsNamePrivatePage(vault, [ref]))
+      ? drop.evidenced_by.filter((ref) => !citationsNamePrivatePage(vault, [ref]))
       : drop.evidenced_by,
   );
   // Once switched, a shared preference's private uses stay out of the

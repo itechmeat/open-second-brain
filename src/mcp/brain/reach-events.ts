@@ -44,6 +44,8 @@ import {
   readableAtContextReachOrUndefined,
   recordedRefShown,
   recordedSources,
+  type ShownLinks,
+  shownLinks,
   type SourceShown,
   sourceReach,
 } from "./reach-readable.ts";
@@ -71,6 +73,13 @@ export function sourceRefShown(ctx: ServerContext): SourceShown {
     readableAtContextReach(ctx),
     requestRefView(ctx),
     sourceReach(ctx),
+  );
+}
+
+/** The links of the texts a bundle puts together for this caller. See {@link shownLinks}. */
+export function sourceLinksShown(ctx: ServerContext): ShownLinks {
+  return shownLinks(
+    recordedSources(ctx.vault, readableAtContextReach(ctx), requestRefView(ctx), sourceReach(ctx)),
   );
 }
 

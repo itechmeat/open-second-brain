@@ -19,6 +19,7 @@ import type { StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 import { PROBE_ENTRIES, SCOPED_SURFACES } from "../helpers/tool-probe-catalogue.ts";
 import {
+  citationsOf,
   CLOSED_WORDS,
   findingsOf,
   LAYOUTS,
@@ -39,6 +40,9 @@ afterEach(() => {
   env = undefined;
 });
 
+/** A word for each of {@link citationsOf}, since a name of a person holds no digit alone. */
+const CITED_AS = ["Path", "Linked", "Bare", "Named", "File", "Labelled", "Headed", "Aliased"];
+
 /** Calls that meet a closed page on their own; each must succeed. */
 const MEETS_CLOSED: ReadonlyArray<readonly [name: string, args: Args]> = [
   ...CLOSED_WORDS.flatMap((word): Array<readonly [string, Args]> => [
@@ -55,24 +59,29 @@ const MEETS_CLOSED: ReadonlyArray<readonly [name: string, args: Args]> = [
         source: "notes/shared.md",
       },
     ],
-    [
-      "brain_intake_entities",
-      { entities: [{ category: "person", name: "From A Note" }], source: `notes/${word}.md` },
-    ],
+    ...citationsOf(word).flatMap((source, at): Array<readonly [string, Args]> => [
+      [
+        "brain_intake_entities",
+        {
+          entities: [{ category: "person", name: `From ${CITED_AS[at]} ${word.length}` }],
+          source,
+        },
+      ],
+      [
+        "brain_research_report",
+        {
+          title: `Report ${at} ${word}`,
+          sources: [source],
+          findings: [{ statement: `finding ${at}`, sources: [source] }],
+        },
+      ],
+    ]),
     [
       "brain_ingest_source",
       {
         source_path: `notes/${word}.md`,
         summary: `about ${word}`,
         entities: [{ category: "project", name: `From A Source ${word.length}` }],
-      },
-    ],
-    [
-      "brain_research_report",
-      {
-        title: `Report ${word}`,
-        sources: [`notes/${word}.md`],
-        findings: [{ statement: "a finding", sources: [`notes/${word}.md`] }],
       },
     ],
     ["brain_obligation", { operation: "done", slug: `${word}-duty` }],

@@ -1414,6 +1414,14 @@ export interface VaultWalkOptions {
   readonly site?: string;
 }
 
+/** The notes of a vault, asked for by what a link calls them. */
+export interface NoteNames {
+  /** Every note, by its vault-relative path with `/` separators. */
+  readonly paths: () => ReadonlyArray<string>;
+  /** The notes with that name, or with that end of their path, else those with that alias. */
+  readonly named: (name: string) => ReadonlyArray<string>;
+}
+
 export interface ListVaultPagesOptions extends VaultWalkOptions {
   /**
    * How far the caller of this walk reached, minted by the transport
@@ -1693,6 +1701,93 @@ export function listVaultNotePaths(vaultDir: string, opts: VaultWalkOptions = {}
   return out;
 }
 
+/**
+ * The notes of a vault by name and by alias, whatever the case, as a person who
+ * writes `[[name]]` means them. The writers that judge what a page cites and the
+ * readers that judge what a page names share it, so neither knows a spelling the
+ * other does not. A name that several notes have gives all of them. A file owns
+ * its name: an alias is asked only where no note has it.
+ *
+ * The vault is walked when a name is first asked for, and the heads of its notes
+ * are read when a name is first asked for that no file has. One value serves one
+ * operation.
+ */
+export function vaultNoteNames(vault: string): NoteNames {
+  const key = (name: string): string => name.trim().normalize("NFC").toLowerCase();
+  let listed: ReadonlyArray<string> | undefined;
+  let byStem: Map<string, string[]> | undefined;
+  let byAlias: Map<string, string[]> | undefined;
+  const pathKey = new Map<string, string>();
+  const paths = (): ReadonlyArray<string> =>
+    (listed ??= listVaultNotePaths(vault, { skipFiles: [] }));
+  const stems = (): Map<string, string[]> => {
+    if (byStem !== undefined) return byStem;
+    byStem = new Map();
+    for (const rel of paths()) {
+      pathKey.set(rel, `/${key(rel)}`);
+      heldUnder(byStem, key(pathStem(rel)), rel);
+    }
+    return byStem;
+  };
+  const aliases = (): Map<string, string[]> => {
+    if (byAlias !== undefined) return byAlias;
+    byAlias = new Map();
+    for (const rel of paths()) {
+      for (const alias of new Set(noteAliases(join(vault, rel)).map(key))) {
+        heldUnder(byAlias, alias, rel);
+      }
+    }
+    return byAlias;
+  };
+  const byName = (name: string): ReadonlyArray<string> => {
+    const held = stems().get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
+    if (held.length === 0 || !name.includes("/")) return held;
+    const asked = `/${key(name)}.md`;
+    return held.filter((rel) => pathKey.get(rel)!.endsWith(asked));
+  };
+  return {
+    paths,
+    named: (name) => {
+      if (key(name) === "") return [];
+      const held = byName(name);
+      return held.length > 0 ? held : (aliases().get(key(name)) ?? []);
+    },
+  };
+}
+
+function heldUnder(index: Map<string, string[]>, name: string, rel: string): void {
+  const held = index.get(name);
+  if (held === undefined) index.set(name, [rel]);
+  else held.push(rel);
+}
+
+/** The aliases the head of a note declares, one or a list; none when it cannot be read. */
+function noteAliases(path: string): ReadonlyArray<string> {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return [];
+  }
+  const head = text.slice(0, matchFrontmatterBlock(text)?.length ?? 0);
+  if (!head.includes("aliases")) return [];
+  const declared: unknown = parseFrontmatterText(head)[0]["aliases"];
+  return (Array.isArray(declared) ? declared : [declared]).filter(
+    (alias): alias is string => typeof alias === "string",
+  );
+}
+
+/** Every file of the vault, notes included, by its vault-relative path with `/` separators. */
+export function listVaultFilePaths(vaultDir: string): Array<string> {
+  const out: string[] = [];
+  walkBasenames(vaultDir, vaultDir, new Set(DEFAULT_SKIP_DIRS), new Set(), out, {
+    sink: undefined,
+    site: LIST_VAULT_NOTE_PATHS_SITE,
+    anyFile: true,
+  });
+  return out;
+}
+
 const LIST_VAULT_BASENAMES_SITE = "vault.listVaultBasenames";
 const LIST_VAULT_NOTE_PATHS_SITE = "vault.listVaultNotePaths";
 
@@ -1702,7 +1797,7 @@ function walkBasenames(
   skipDirs: Set<string>,
   skipFiles: Set<string>,
   out: string[],
-  notices: WalkNoticeSink,
+  notices: WalkNoticeSink & { readonly anyFile?: boolean },
 ): void {
   let entries;
   try {
@@ -1730,7 +1825,7 @@ function walkBasenames(
       continue;
     }
     if (!entry.isFile()) continue;
-    if (!entry.name.toLowerCase().endsWith(".md")) continue;
+    if (notices.anyFile !== true && !entry.name.toLowerCase().endsWith(".md")) continue;
     if (skipFiles.has(entry.name.toLowerCase())) continue;
     const rel = relative(root, full);
     const parts = rel.split(/[\\/]/);

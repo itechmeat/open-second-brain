@@ -13083,6 +13083,9 @@ function stripBasenameDecoration(body) {
     s = s.slice(0, -".md".length);
   return s;
 }
+function isBrainArtifactId(target) {
+  return BRAIN_ID_RE.test(target);
+}
 function stripBrainIdPrefix(id) {
   return id.trim().replace(BRAIN_ID_PREFIX_RE, "").trim();
 }
@@ -13097,11 +13100,12 @@ function extractId(linkOrId) {
   const target = parseWikilink(stripped) ?? stripped;
   return ID_PREFIX_RE.test(target) ? target : undefined;
 }
-var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_PREFIX_RE, MEDIA_EXTENSIONS, LINK_REASON_RE, ID_PREFIX_RE;
+var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_RE, BRAIN_ID_PREFIX_RE, MEDIA_EXTENSIONS, LINK_REASON_RE, ID_PREFIX_RE;
 var init_wikilink = __esm(() => {
   init_text();
   ANCHORED_WIKILINK_RE = /^\[\[([^\]]+)\]\]/;
   EXACT_WIKILINK_RE = /^\[\[([^\]]+)\]\]$/;
+  BRAIN_ID_RE = /^(pref|ret|sig)-/;
   BRAIN_ID_PREFIX_RE = /^(?:pref-|ret-)/;
   MEDIA_EXTENSIONS = new Set([
     ".png",
@@ -13145,6 +13149,9 @@ function isDir(p) {
 function stem(filename) {
   const dot = filename.lastIndexOf(".");
   return dot > 0 ? filename.slice(0, dot) : filename;
+}
+function pathStem(relPath) {
+  return stem(relPath.slice(relPath.lastIndexOf("/") + 1));
 }
 var init_fs_utils = () => {};
 
@@ -13322,6 +13329,117 @@ function withQuotesReadable(vaultDir, walked, kept, reach) {
   }, (id) => ids.get(id) ?? [], (rel) => rels.has(rel));
   return kept.filter((w) => shown(w, new Set));
 }
+function listVaultNotePaths(vaultDir, opts = {}) {
+  const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
+  const skipFiles = new Set((opts.skipFiles ?? DEFAULT_SKIP_FILES).map((f) => f.toLowerCase()));
+  const out = [];
+  walkBasenames(vaultDir, vaultDir, skipDirs, skipFiles, out, {
+    sink: opts.notices,
+    site: opts.site ?? LIST_VAULT_NOTE_PATHS_SITE
+  });
+  return out;
+}
+function vaultNoteNames(vault) {
+  const key = (name) => name.trim().normalize("NFC").toLowerCase();
+  let listed;
+  let byStem;
+  let byAlias;
+  const pathKey = new Map;
+  const paths = () => listed ??= listVaultNotePaths(vault, { skipFiles: [] });
+  const stems = () => {
+    if (byStem !== undefined)
+      return byStem;
+    byStem = new Map;
+    for (const rel of paths()) {
+      pathKey.set(rel, `/${key(rel)}`);
+      heldUnder(byStem, key(pathStem(rel)), rel);
+    }
+    return byStem;
+  };
+  const aliases = () => {
+    if (byAlias !== undefined)
+      return byAlias;
+    byAlias = new Map;
+    for (const rel of paths()) {
+      for (const alias of new Set(noteAliases(join37(vault, rel)).map(key))) {
+        heldUnder(byAlias, alias, rel);
+      }
+    }
+    return byAlias;
+  };
+  const byName = (name) => {
+    const held = stems().get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
+    if (held.length === 0 || !name.includes("/"))
+      return held;
+    const asked = `/${key(name)}.md`;
+    return held.filter((rel) => pathKey.get(rel).endsWith(asked));
+  };
+  return {
+    paths,
+    named: (name) => {
+      if (key(name) === "")
+        return [];
+      const held = byName(name);
+      return held.length > 0 ? held : aliases().get(key(name)) ?? [];
+    }
+  };
+}
+function heldUnder(index, name, rel) {
+  const held = index.get(name);
+  if (held === undefined)
+    index.set(name, [rel]);
+  else
+    held.push(rel);
+}
+function noteAliases(path) {
+  let text;
+  try {
+    text = readFileSync24(path, "utf8");
+  } catch {
+    return [];
+  }
+  const head = text.slice(0, matchFrontmatterBlock(text)?.length ?? 0);
+  if (!head.includes("aliases"))
+    return [];
+  const declared = parseFrontmatterText(head)[0]["aliases"];
+  return (Array.isArray(declared) ? declared : [declared]).filter((alias) => typeof alias === "string");
+}
+function walkBasenames(root, dir, skipDirs, skipFiles, out, notices) {
+  let entries;
+  try {
+    entries = readdirSync6(dir, { withFileTypes: true });
+  } catch (err) {
+    if (notices.sink !== undefined) {
+      emitDegradationNotice(notices.sink, {
+        code: DEGRADATION_CODE.vaultWalkEntrySkipped,
+        site: notices.site,
+        path: dir,
+        detail: `directory listing failed: ${err instanceof Error ? err.message : String(err)}`
+      });
+    }
+    return;
+  }
+  for (const entry of entries) {
+    const full = join37(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (skipDirs.has(entry.name))
+        continue;
+      walkBasenames(root, full, skipDirs, skipFiles, out, notices);
+      continue;
+    }
+    if (!entry.isFile())
+      continue;
+    if (notices.anyFile !== true && !entry.name.toLowerCase().endsWith(".md"))
+      continue;
+    if (skipFiles.has(entry.name.toLowerCase()))
+      continue;
+    const rel = relative13(root, full);
+    const parts = rel.split(/[\\/]/);
+    if (parts.some((p) => skipDirs.has(p)))
+      continue;
+    out.push(parts.join("/"));
+  }
+}
 function walk(root, dir, skipDirs, skipFiles, out, notices) {
   let entries;
   try {
@@ -13411,7 +13529,7 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, PLEDGE_KEYS, RESTATING_KINDS, DOUBLE_QUOTED_ESCAPES;
+var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, PLEDGE_KEYS, RESTATING_KINDS, LIST_VAULT_NOTE_PATHS_SITE = "vault.listVaultNotePaths", DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
   init_fs();
   init_wikilink();
@@ -15535,7 +15653,7 @@ function logRefsNamePrivatePage(vault, refs, guessed, configPath) {
     return refsNamePrivatePage(vault, refs, guessed, vault === null || judgesFromStore(vault, configPath), undefined, configPath);
   }
   const fromStore = batchFromStore(batch, vault, configPath);
-  return refsNamePrivatePage(vault, refs, guessed, fromStore, batchScope(batch, vault, fromStore, configPath), configPath);
+  return refsNamePrivatePage(vault, refs, guessed, fromStore, batchScope(batch, vault, fromStore, configPath), configPath, batchNotes(batch, vault));
 }
 function privacyContextKey(vault, configPath) {
   return JSON.stringify([vault, configPath]);
@@ -15549,6 +15667,16 @@ function batchFromStore(b, vault, configPath) {
   }
   return fromStore;
 }
+function batchNotes(b, vault) {
+  if (vault === null)
+    return;
+  let notes = b.notes.get(vault);
+  if (notes === undefined) {
+    notes = vaultNoteNames(vault);
+    b.notes.set(vault, notes);
+  }
+  return notes;
+}
 function batchScope(b, vault, fromStore, configPath) {
   if (vault === null)
     return;
@@ -15560,7 +15688,14 @@ function batchScope(b, vault, fromStore, configPath) {
   }
   return scope;
 }
-function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath) {
+function linkedNotes(notes, ref) {
+  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
+  if (body === undefined)
+    return [];
+  const target = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(/\.md$/iu, "");
+  return NO_NOTE_RE.test(target) || isBrainArtifactId(target) ? [] : notes.named(target);
+}
+function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath, notes = vault === null ? undefined : vaultNoteNames(vault)) {
   let guessSpared = guessed === undefined;
   for (const ref of refs) {
     if (ref === undefined || ref === "")
@@ -15601,6 +15736,11 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath)
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
+    if (rel === null || !existsSync10(resolve25(vault, rel))) {
+      const named = notes === undefined ? [] : linkedNotes(notes, ref);
+      if (named.some((path) => isPrivatePageFile(resolve25(vault, path))))
+        return true;
+    }
     if (rel === null)
       continue;
     const abs = resolve25(vault, rel);
@@ -15609,7 +15749,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath)
   }
   return false;
 }
-var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false;
+var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false, NO_NOTE_RE;
 var init_reference_privacy = __esm(() => {
   init_artifact_ref_resolve();
   init_paths();
@@ -15625,6 +15765,7 @@ var init_reference_privacy = __esm(() => {
   init_private_region();
   init_store_privacy();
   PREFERENCE_DIRS = new Set([BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL]);
+  NO_NOTE_RE = /^[a-z][a-z0-9+.-]+:|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
 });
 
 // src/core/vault-adapter/vault-binding.ts
