@@ -44,4 +44,4 @@ Each check is written and seen failing before the code it guards.
 ## 7. Documents and generated files
 
 - [x] 7.1 `docs/mcp.md`, `docs/cli-reference.md`, `docs/features.md`, `docs/brain-store.md`, the module page, the feature catalog, `CHANGELOG.md` under Unreleased.
-- [ ] 7.2 Catalog index, package file list, snapshots, module catalogue, bundle.
+- [x] 7.2 Catalog index, package file list, snapshots, module catalogue, bundle.
