@@ -361,6 +361,8 @@ export interface SampleStorageUsageOptions {
    * absent, the sampler measures as it always did.
    */
   readonly usage?: StorageUsage;
+  /** Take the census and append nothing, for a caller that may only read. */
+  readonly unrecorded?: boolean;
   /** The machine-config file the census resolves the store from. */
   readonly configPath: string;
   /** The platform folders the census resolves the store with. */
@@ -406,6 +408,7 @@ export function sampleStorageUsage(
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
     });
+  if (opts.unrecorded === true) return { usage, runId, appended: false };
   let alreadyRecorded = false;
   try {
     alreadyRecorded = listMetrics(vault, { surface: STORAGE_USAGE_METRIC_SURFACE }).some(

@@ -34,13 +34,13 @@ import type { ScopedRuleIdentity, ScopedRules } from "../../core/rules/index.ts"
 import { projectKeyOf } from "../../core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../../core/brain/scope-identity.ts";
 import { ConfigReadError } from "../../core/paths/index.ts";
-import { resolveDeviceId } from "../../core/config.ts";
+import { readDeviceId, resolveDeviceId } from "../../core/config.ts";
 import type { BrainConfig } from "../../core/brain/types.ts";
 import { openRules } from "../../core/rules/index.ts";
 import type { RegenerateActiveResult } from "../../core/rules/index.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { parseFrontmatter } from "../../core/vault.ts";
+import { parseFrontmatter, parseFrontmatterText } from "../../core/vault.ts";
 import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/fs/index.ts";
@@ -107,7 +107,9 @@ async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<s
  * writes `Brain/active.md` whenever the on-disk body is absent or
  * stale, so the tool classifies `write` (write-mode-dominant,
  * `tool-contract.ts`) and the stdio transport never runs two bootstrap
- * calls beside each other on the concurrent read path.
+ * calls beside each other on the concurrent read path. For a token that
+ * may only read it is one: the digest is rendered in memory and the file,
+ * stale or absent, is left as it is.
  *
  * Behaviour matrix:
  *   - Brain/ absent           → present:false, zero counts, and content
@@ -237,6 +239,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   let counts: BrainContextCounts = EMPTY_CONTEXT_COUNTS;
   let error: string | undefined;
   const policy = await openRulePolicy();
+  const readOnly = ctx.requestIdentity?.readOnly === true;
   try {
     // The SHARED file is regenerated unscoped, always. `active.md` is one
     // file for the whole vault - injected into every agent's SessionStart
@@ -244,10 +247,12 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
     // `o2b://preferences/active` resource - so narrowing the WRITE to this
     // caller would make it thrash and could drop an agent's own memories
     // from its session start (context-integrity-gates, A3).
-    counts = regenerateActive(vault, {
-      policy,
-      configPath: ctx.configPath ?? defaultConfigPath(),
-    }).counts;
+    if (!readOnly) {
+      counts = regenerateActive(vault, {
+        policy,
+        configPath: ctx.configPath ?? defaultConfigPath(),
+      }).counts;
+    }
   } catch (err) {
     error = (err as Error)?.message ?? String(err);
   }
@@ -259,7 +264,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // slot the regenerate failure uses.
   let content = "";
   let generatedAt: string | null = null;
-  if (!error) {
+  if (!error && !readOnly) {
     try {
       content = readFileSync(activePath, "utf8");
       const [meta] = parseFrontmatter(activePath);
@@ -281,7 +286,8 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // counts and most-applied entry alike. A local caller with no enforced
   // owner scope keeps the file's own bytes; any other caller gets the
   // reader render, decided on its reach rather than on what is withheld,
-  // and stamped with the generation already on disk.
+  // and stamped with the generation already on disk. A token that may only
+  // read always gets the render: nothing above brought the file up to date.
   if (!error) {
     const readable = readableAtContextReachOrUndefined(ctx);
     const reader = {
@@ -290,7 +296,21 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
       ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),
     };
-    if (readerNarrowsActive(vault, reader, ctx.configPath ?? defaultConfigPath())) {
+    if (readOnly) {
+      try {
+        const render = renderActiveForReader(
+          vault,
+          { ...reader, unrefreshed: true },
+          ctx.configPath ?? defaultConfigPath(),
+        );
+        content = render.document;
+        counts = render.counts;
+        const stamp = parseFrontmatterText(content)[0]["generated_at"];
+        if (typeof stamp === "string" && stamp.trim().length > 0) generatedAt = stamp;
+      } catch (err) {
+        error = (err as Error)?.message ?? String(err);
+      }
+    } else if (readerNarrowsActive(vault, reader, ctx.configPath ?? defaultConfigPath())) {
       const narrowed = renderActiveForReader(vault, reader, ctx.configPath ?? defaultConfigPath());
       content = narrowed.document;
       counts = narrowed.counts;
@@ -513,7 +533,13 @@ export function readScopedBlock(ctx: ServerContext): ScopedRules | null {
   try {
     const device: HostDeviceInput = (() => {
       try {
-        return { kind: "resolved", deviceId: resolveDeviceId(ctx.configPath ?? undefined) };
+        // A token that may only read mints no id into the configuration:
+        // without one no host file can match, as with the id opted out.
+        const deviceId =
+          ctx.requestIdentity?.readOnly === true
+            ? (readDeviceId(ctx.configPath) ?? "")
+            : resolveDeviceId(ctx.configPath ?? undefined);
+        return { kind: "resolved", deviceId };
       } catch (err) {
         if (err instanceof ConfigReadError) return { kind: "unreadable" };
         throw err;

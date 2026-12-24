@@ -149,6 +149,12 @@ export interface ActiveReaderOptions {
    * be stale, or the choice itself tells it the record exists.
    */
   readonly restricted?: boolean;
+  /**
+   * Nobody brought the file up to date for this reader, who may only read:
+   * the stamp on disk is reused only while the file still says what a
+   * render says now.
+   */
+  readonly unrefreshed?: boolean;
 }
 
 /** A rendered digest that has NOT been written anywhere. */
@@ -320,7 +326,12 @@ export function renderActiveForReader(
   opts: ActiveReaderOptions,
   configPath: string,
 ): ActiveRender {
-  const generatedAt = readGeneratedAt(compiledDigestPath(vault, "active", configPath));
+  const path = compiledDigestPath(vault, "active", configPath);
+  const stale =
+    opts.unrefreshed === true &&
+    readExistingBody(path) !==
+      withPrivateShown(() => renderActive(vault, { policy: opts.policy, configPath })).body.trim();
+  const generatedAt = stale ? null : readGeneratedAt(path);
   return renderActive(vault, {
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),

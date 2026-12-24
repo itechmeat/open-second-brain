@@ -43,56 +43,64 @@ import { withPrivateShown } from "../core/store/caller-reach.ts";
 export const ACTIVE_REL = `${BRAIN_ROOT_REL}/${BRAIN_ACTIVE_FILE}`;
 export const LESSONS_REL = `${BRAIN_ROOT_REL}/${BRAIN_LESSONS_FILE}`;
 
+/**
+ * Make sure the active digest is there to be read.
+ *
+ * On a store-only machine it is rendered on demand into the device-local
+ * cache (D14 item 7). In a vault the file usually exists because dream
+ * regenerates it; on a fresh vault that has never been dreamed it is
+ * generated once so the resource is always meaningful. We do NOT
+ * auto-generate on every read (that would shift expensive work onto a hot
+ * path); only on the first read of a missing file.
+ */
+async function ensureActiveDigest(ctx: ResourceContext): Promise<void> {
+  const { activeDigestPathForRead, regenerateActive } = await openRules().digests();
+  const opts = { configPath: ctx.configPath ?? defaultConfigPath(), policy: ctx.policy };
+  let path: string;
+  try {
+    path = activeDigestPathForRead(ctx.vault, opts);
+  } catch (err) {
+    throw new MCPError(INTERNAL_ERROR, `active digest render failed: ${(err as Error).message}`);
+  }
+  if (existsSync(path)) return;
+  try {
+    regenerateActive(ctx.vault, opts);
+  } catch (err) {
+    throw new MCPError(
+      INTERNAL_ERROR,
+      `active-preferences digest not present and on-demand regeneration failed: ${(err as Error).message}`,
+    );
+  }
+}
+
 export async function readActive(
   ctx: ResourceContext,
   uri: string,
   view: RequestView,
 ): Promise<ResourceContent> {
-  const { activeDigestPathForRead, readActiveForReader, regenerateActive } =
-    await openRules().digests();
-  // On a store-only machine the digest is rendered on demand into the
-  // device-local cache (D14 item 7); a render failure is reported below.
-  let path: string;
-  try {
-    path = activeDigestPathForRead(ctx.vault, {
-      configPath: ctx.configPath ?? defaultConfigPath(),
-      policy: ctx.policy,
-    });
-  } catch (err) {
-    throw new MCPError(INTERNAL_ERROR, `active digest render failed: ${(err as Error).message}`);
+  const { readActiveForReader, renderActiveForReader } = await openRules().digests();
+  const reader = {
+    policy: ctx.policy,
+    ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
+    ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
+    restricted: view.reach !== TRANSPORT_REACH.local,
+  };
+  let text: string;
+  if (ctx.readOnly === true) {
+    // A token that may only read makes no file: the digest is rendered as
+    // it stands now, whether the file is there, stale or absent.
+    text = renderActiveForReader(
+      ctx.vault,
+      { ...reader, unrefreshed: true },
+      ctx.configPath ?? defaultConfigPath(),
+    ).document;
+  } else {
+    await ensureActiveDigest(ctx);
+    // The shared file is served as it is to a local reader with no owner
+    // scope; any other reader gets the in-memory render, stamped with the
+    // generation on disk (see `readActiveForReader`).
+    text = readActiveForReader(ctx.vault, reader, defaultConfigPath());
   }
-  // First read attempt: the file usually exists because dream
-  // regenerates it. On a fresh vault that has never been dreamed, the
-  // file may not exist yet — generate it on demand so the resource is
-  // always meaningful. We do NOT auto-generate on every read (that
-  // would shift expensive work onto a hot path); only on the first
-  // read of a missing file.
-  if (!existsSync(path)) {
-    try {
-      regenerateActive(ctx.vault, {
-        configPath: ctx.configPath ?? defaultConfigPath(),
-        policy: ctx.policy,
-      });
-    } catch (err) {
-      throw new MCPError(
-        INTERNAL_ERROR,
-        `active-preferences digest not present and on-demand regeneration failed: ${(err as Error).message}`,
-      );
-    }
-  }
-  // The shared file is served as it is to a local reader with no owner
-  // scope; any other reader gets the in-memory render, stamped with the
-  // generation on disk (see `readActiveForReader`).
-  const text = readActiveForReader(
-    ctx.vault,
-    {
-      policy: ctx.policy,
-      ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
-      ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
-      restricted: view.reach !== TRANSPORT_REACH.local,
-    },
-    defaultConfigPath(),
-  );
   return {
     uri,
     mimeType: MIME_MARKDOWN,
@@ -104,34 +112,27 @@ export async function readActive(
   };
 }
 
-export async function readLessons(
-  ctx: ResourceContext,
-  uri: string,
-  view: RequestView,
-): Promise<ResourceContent> {
-  const { lessonsDigestPathForRead, regenerateLessons, renderLessonsForReader } =
-    await openRules().digests();
+/**
+ * The path of the lessons digest, made sure to be there: the same
+ * on-demand-on-first-miss policy as {@link ensureActiveDigest}. The shared
+ * file is the machine's own cache, kept on the fold of every partition (the
+ * write rule); a reader below local reach is served its own render, never
+ * this file.
+ */
+async function ensureLessonsDigest(ctx: ResourceContext): Promise<string> {
+  const { lessonsDigestPathForRead, regenerateLessons } = await openRules().digests();
+  const configPath = ctx.configPath ?? defaultConfigPath();
   let path: string;
   try {
-    // The shared digest file is the machine's own cache, kept on the fold
-    // of every partition (the write rule); a reader below local reach is
-    // served its own render below, never this file.
     path = withPrivateShown(() =>
-      lessonsDigestPathForRead(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
-        policy: ctx.policy,
-      }),
+      lessonsDigestPathForRead(ctx.vault, configPath, { policy: ctx.policy }),
     );
   } catch (err) {
     throw new MCPError(INTERNAL_ERROR, `lessons digest render failed: ${(err as Error).message}`);
   }
-  // Same on-demand-on-first-miss policy as readActive: a fresh vault
-  // that has never been dreamed has no lessons.md yet — generate it
-  // once so the resource is always meaningful, but never on every read.
   if (!existsSync(path)) {
     try {
-      withPrivateShown(() =>
-        regenerateLessons(ctx.vault, ctx.configPath ?? defaultConfigPath(), { policy: ctx.policy }),
-      );
+      withPrivateShown(() => regenerateLessons(ctx.vault, configPath, { policy: ctx.policy }));
     } catch (err) {
       throw new MCPError(
         INTERNAL_ERROR,
@@ -139,25 +140,39 @@ export async function readLessons(
       );
     }
   }
+  return path;
+}
+
+export async function readLessons(
+  ctx: ResourceContext,
+  uri: string,
+  view: RequestView,
+): Promise<ResourceContent> {
+  const { renderLessonsForReader } = await openRules().digests();
+  const readOnly = ctx.readOnly === true;
+  const path = readOnly ? null : await ensureLessonsDigest(ctx);
   // A local reader with no owner scope is served the shared file as it
   // is; any other reader gets the digest rendered without the records it
-  // cannot see, scored and stamped at the generation on disk. Either way
+  // cannot see, scored and stamped at the generation on disk, and a token
+  // that may only read always gets the render. Either way
   // the delivered markdown is the lessons corpus quoting stored
   // principles (delivery-trust, lane A): fenced at remote reach, named
   // for the generated file's own absence of stamps.
   const delivery = deliveryFor(ctx, view);
-  const text = view.refs.filtersNothing
-    ? readMarkdown(uri, path).text
-    : renderLessonsForReader(
-        ctx.vault,
-        {
-          policy: ctx.policy,
-          readable: view.refs.visible,
-          ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
-          ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
-        },
-        defaultConfigPath(),
-      ).document;
+  const text =
+    path !== null && view.refs.filtersNothing
+      ? readMarkdown(uri, path).text
+      : renderLessonsForReader(
+          ctx.vault,
+          {
+            policy: ctx.policy,
+            ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
+            ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+            ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+            ...(readOnly ? { unrefreshed: true } : {}),
+          },
+          readOnly ? (ctx.configPath ?? defaultConfigPath()) : defaultConfigPath(),
+        ).document;
   return { uri, mimeType: MIME_MARKDOWN, text: delivery.shape(text, LESSONS_REL) };
 }
 

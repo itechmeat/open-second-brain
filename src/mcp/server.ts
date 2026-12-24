@@ -516,13 +516,20 @@ export class MCPServer {
     onProgress?: ProgressSink,
     identity?: RequestIdentity,
   ): Promise<unknown> {
+    // A token that may only read is judged before anything else: this is the
+    // one place every tool call passes, so a call the table does not declare
+    // a read is refused before any gate, note or handler sees it. The table
+    // loads here, on the first request of such a token.
+    const readOnly = identity?.readOnly === true;
+    if (readOnly) (await import("./token-access.ts")).assertTokenMayCall(tool, args);
     // The first call of a new UTC day checks whether a dream pass is due
     // (change `dream-session-trigger`): a long-lived server, and one whose
     // host never sent `initialize`, still starts the day's pass, and a
     // call after a verb on this machine took the dream owner role looks
     // again. A date comparison and one `stat` of the day record on every
-    // other call; a tool call shows no note.
-    await this.checkDreamDay(false, tool.kind !== "read");
+    // other call; a tool call shows no note. A request that may only read
+    // starts no pass: the next one of another caller does.
+    if (!readOnly) await this.checkDreamDay(false, tool.kind !== "read");
     // Before the unknown-argument gate: a caller naming the visibility
     // boundary is told about the boundary, not offered a typo suggestion
     // for it - and the rule holds for an open schema, which that gate
@@ -531,13 +538,15 @@ export class MCPServer {
     assertKnownArguments(tool, args);
     // A server older than the install, or than the machine's layout,
     // writes nothing (`stale-server.ts`): it would write what its old code
-    // knows, the legacy tree on a switched machine included.
-    if (tool.kind !== "read") this.staleGuard.assertMayWrite(tool.name);
+    // knows, the legacy tree on a switched machine included. A declared
+    // read of a token that may only read writes nothing.
+    if (tool.kind !== "read" && !readOnly) this.staleGuard.assertMayWrite(tool.name);
     // A refusal of the migration gate is recorded wherever it is met, so a
     // handler that wraps it in an error of its own still answers with the
     // structured refusal (`mapFrozen`).
     const gate: MigrationRefusalRecorder = { refused: null };
-    if (!this.routeMetricsEnabled) {
+    // The route metric is a record of the brain, so such a request leaves none.
+    if (!this.routeMetricsEnabled || readOnly) {
       try {
         return await recordMigrationRefusals(gate, async () =>
           tool.handler(this.contextFor(identity, tool.name), args, onProgress),
@@ -607,6 +616,8 @@ export class MCPServer {
       return migrationInProgressRefusal(tool.name, gateRefusal);
     }
     if (!(exc instanceof VaultFrozenError) || this.vault === null) return exc;
+    // The refusal below records an event; a request that may only read leaves none.
+    if (identity?.readOnly === true) return exc;
     // `agentName` is optional on the context - a transport may supply
     // none - so an absent identity is recorded as the named absence
     // rather than as a plausible-looking name nobody claimed.
@@ -765,8 +776,12 @@ export class MCPServer {
     // The dream day check at the session's start (change
     // `dream-session-trigger`): hosts with no session start hook reach the
     // product here. Its note names device and agent names, so it is shown
-    // at local reach only.
-    const dayNote = await this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
+    // at local reach only. A token that may only read starts no pass and
+    // gets the sentence that says what it may do instead.
+    const note =
+      requestIdentity?.readOnly === true
+        ? (await import("./token-access.ts")).READ_TOKEN_NOTE
+        : await this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
     const { boardStoreSource } = await openMaintenance().boardStore();
     const instructions = buildInstructions({
       agent: identity,
@@ -789,7 +804,7 @@ export class MCPServer {
         resources: { listChanged: false, subscribe: false },
       },
       serverInfo: { name: this.serverName, version: SERVER_VERSION },
-      instructions: dayNote === null ? instructions : `${instructions}\n\n${dayNote}`,
+      instructions: note === null ? instructions : `${instructions}\n\n${note}`,
     };
   }
 
@@ -929,6 +944,7 @@ export class MCPServer {
         agentName: this.contextFor(identity).agentName,
         reach: this.reach,
         configPath: this.configPath,
+        ...(identity?.readOnly === true ? { readOnly: true } : {}),
       },
       uri,
     );

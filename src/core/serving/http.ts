@@ -45,7 +45,7 @@ import { ORIGIN_CHANNEL, setOriginChannel } from "../origin-channel.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import { defaultConfigPath, discoverConfig, resolveAgentName } from "../config.ts";
 import { restrictToOwner } from "../runtime/index.ts";
-import { hasAnyMcpToken, resolveMcpToken } from "./token-source.ts";
+import { hasAnyMcpToken, hasLimitedMcpToken, resolveMcpToken } from "./token-source.ts";
 
 export type { RequestIdentity };
 
@@ -145,6 +145,7 @@ export async function startHttp<R extends TransportRuntime>(
   // first token tightens a running server without a restart.
   const tokensRequired =
     opts.tokensRequired ?? resolveMcpTokensRequired(ctx.configPath ?? undefined);
+  if (!tokensRequired) warnUnboundTokenLimit(ctx, opts.stderr ?? process.stderr);
   const port = opts.port ?? 0;
   // A transport fact, set after the caller's runtime options for the same
   // reason `sendNotification` is on stdio: a runtime option must not be
@@ -366,8 +367,7 @@ async function handleHttpRequest(
   // token from an unknown one.
   const auth = authenticateHttpRequest(mcp, apiKey, configTokensRequired, boundHost, stderr, req);
   if (auth.refused) {
-    res.writeHead(401, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Unauthorized\n");
+    refuseUnauthorized(res);
     return;
   }
   if (req.method !== "POST") {
@@ -411,10 +411,21 @@ async function handleHttpRequest(
   }
 
   const jsonReq = request as Record<string, unknown>;
+  // The body arrives at the client's pace, so a token is judged once more
+  // where the call starts: one that ended, was revoked or was narrowed
+  // since the headers were read does not act on what it held then.
+  const current =
+    auth.identity?.via === "token"
+      ? authenticateHttpRequest(mcp, apiKey, configTokensRequired, boundHost, stderr, req)
+      : auth;
+  if (current.refused) {
+    refuseUnauthorized(res);
+    return;
+  }
   // `HttpAuth.identity` is null for an anonymous request; the server's
   // parameter is optional, and the two nulls are the same fact spelled
   // in each module's own grammar.
-  const response = await mcp.handleRequest(jsonReq, auth.identity ?? undefined);
+  const response = await mcp.handleRequest(jsonReq, current.identity ?? undefined);
   if (response === null) {
     res.writeHead(204);
     res.end();
@@ -442,6 +453,12 @@ async function handleHttpRequest(
  */
 function presentedCredential(req: IncomingMessage): string | undefined {
   return bearerToken(req.headers.authorization) ?? firstHeader(req.headers["x-api-key"]);
+}
+
+/** The one answer of every credential that does not authenticate, or is missing. */
+function refuseUnauthorized(res: ServerResponse): void {
+  res.writeHead(401, { "content-type": "text/plain; charset=utf-8" });
+  res.end("Unauthorized\n");
 }
 
 /** The per-request answer of one HTTP request's credential check. */
@@ -554,6 +571,31 @@ function warnTokenStoreUnreadable(stderr: Writable, err: unknown): void {
   );
 }
 
+/**
+ * One line at the start of a server that does not require tokens while one
+ * carries a limit: whoever leaves that token out is not held to it.
+ * A map that cannot be read says nothing here; the first request that
+ * needs it names the failure.
+ */
+function warnUnboundTokenLimit(ctx: TransportServerContext, stderr: Writable): void {
+  let limited = false;
+  try {
+    limited = hasLimitedMcpToken({
+      vault: ctx.vault,
+      configPath: ctx.configPath ?? defaultConfigPath(),
+      protectToOwner: restrictToOwner,
+    });
+  } catch {
+    return;
+  }
+  if (!limited) return;
+  stderr.write(
+    `warning: an agent token carries a limit, but ${MCP_TOKENS_REQUIRED_CONFIG_KEY} is off, so ` +
+      "the limit holds only for a request that presents the token. Set " +
+      `${MCP_TOKENS_REQUIRED_CONFIG_KEY} to true and restart the server.\n`,
+  );
+}
+
 export interface AuthenticateRequestOptions {
   /**
    * The shared operator key, launch-captured. `null` or `""` means none
@@ -562,9 +604,10 @@ export interface AuthenticateRequestOptions {
   apiKey: string | null;
   /**
    * The vault's token map, mtime-cached by the store, so a rotation or
-   * revocation lands on the next request without a restart.
+   * revocation lands on the next request without a restart. A token that
+   * may not write says so in `mayWrite`; left out, it may.
    */
-  resolveToken: (presented: string) => { agent: string } | null;
+  resolveToken: (presented: string) => { agent: string; mayWrite?: boolean } | null;
   /**
    * The process config identity a shared-key match carries. Optional;
    * without it the ambient `resolveAgentName()` answers, which is the
@@ -586,7 +629,13 @@ export function authenticateRequest(
   const presented = presentedCredential(req);
   if (presented === undefined) return null;
   const tokenAgent = opts.resolveToken(presented);
-  if (tokenAgent !== null) return { agent: tokenAgent.agent, via: "token" };
+  if (tokenAgent !== null) {
+    return {
+      agent: tokenAgent.agent,
+      via: "token",
+      ...(tokenAgent.mayWrite === false ? { readOnly: true as const } : {}),
+    };
+  }
   if (opts.apiKey !== null && opts.apiKey !== "" && constantTimeEqual(presented, opts.apiKey)) {
     return { agent: opts.sharedKeyAgent ?? resolveAgentName(), via: "shared-key" };
   }

@@ -22,6 +22,7 @@
 
 import {
   hasAnyAgentTokenAt,
+  hasLimitedAgentTokenAt,
   resolveAgentForTokenAt,
   tokenMapReadPath,
 } from "../brain/secrets/index.ts";
@@ -55,14 +56,24 @@ export function hasAnyMcpToken(context: TokenSourceContext): boolean {
   return path !== null && hasAnyAgentTokenAt(path, context.protectToOwner);
 }
 
+/**
+ * Whether a token that is not revoked carries a limit in the token map the
+ * transport reads: without the credential requirement that limit binds
+ * nobody who leaves the credential out, which a server says at its start.
+ */
+export function hasLimitedMcpToken(context: TokenSourceContext): boolean {
+  const path = tokenSourcePath(context);
+  return path !== null && hasLimitedAgentTokenAt(path, context.protectToOwner);
+}
+
 /** Resolve a presented credential against the token map the transport reads. */
 export function resolveMcpToken(
   context: TokenSourceContext,
   presented: string,
-): { agent: string; name: string } | null {
+): { agent: string; name: string; mayWrite: boolean } | null {
   const path = tokenSourcePath(context);
-  // The clock is supplied here, per request: the grace window of a
-  // rotation is judged at the instant of the request.
+  // The clock is supplied here, per request: the end of a token and the
+  // grace window of a rotation are judged at the instant of the request.
   return path === null
     ? null
     : resolveAgentForTokenAt(path, presented, context.protectToOwner, Date.now);

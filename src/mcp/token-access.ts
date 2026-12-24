@@ -1,0 +1,191 @@
+/**
+ * What a token that may only read may call.
+ *
+ * A tool registered as `read` runs, unless {@link READ_CALLS} names an
+ * argument of it that asks for a record and the call carries it. A tool
+ * registered as anything else writes in at least one of its forms
+ * (`tool-contract.ts` classifies a tool by its strongest form), so such a
+ * call runs only when the table declares this very call a read: the tool
+ * as a whole, or one value of the argument that selects its operation, and
+ * only when the call carries no argument the entry names as writing.
+ * Everything else is refused: a tool or an operation the table does not
+ * know, a selecting argument that is missing or is no string, a writing
+ * tool added later.
+ *
+ * What runs changes no page, no record of the brain store and no
+ * configuration; a handler that keeps a record by itself keeps none when
+ * `requestIdentity.readOnly` is set. `tests/mcp/token-access-reads.test.ts`
+ * and `tests/mcp/token-access-read-tools.test.ts` run every declared call
+ * and every tool registered as `read` against a real brain and compare the
+ * bytes. An operation that may write in some
+ * configuration is left out, and so are the tools a read token never
+ * reaches at all: the one that uses stored secrets and the one that changes
+ * which vault is served.
+ *
+ * The server loads this module on the first request of such a token, so a
+ * server that holds none never does.
+ */
+
+import { INVALID_PARAMS } from "../core/serving/index.ts";
+import { MCPError } from "./protocol.ts";
+import { TOOL_ERROR_CODE } from "./tool-error-codes.ts";
+import type { ToolDefinition } from "./tool-contract.ts";
+
+/**
+ * One declared tool: every call of it reads, or the calls that select a
+ * declared operation. A tool registered as `read` has an entry only for the
+ * arguments it names as writing.
+ */
+export type ReadCallEntry = {
+  /** Arguments that make a call write; a call that carries one is refused, whatever its value. */
+  readonly writing?: ReadonlyArray<string>;
+} & (
+  | { readonly whole: true }
+  | {
+      /** The argument that selects the operation. */
+      readonly by: string;
+      /** Its values that read. */
+      readonly reads: ReadonlyArray<string>;
+      /** The operation the handler runs when the argument is missing. */
+      readonly whenMissing?: string;
+    }
+);
+
+/** Every call of a writing tool that reads, and the arguments that make a reading tool write. */
+export const READ_CALLS: Readonly<Record<string, ReadCallEntry>> = Object.freeze({
+  brain_analytics: {
+    by: "view",
+    reads: ["timeline", "belief_evolution", "concept_synthesis", "dedup"],
+  },
+  brain_bridges: { by: "operation", reads: ["list"] },
+  brain_brief: { by: "view", reads: ["monthly", "today"] },
+  brain_claims: {
+    by: "operation",
+    reads: ["current", "at", "history", "replaced", "contests"],
+    whenMissing: "current",
+  },
+  brain_clusters: { by: "operation", reads: ["list"] },
+  // Renders the digest in memory for such a request (`context-active-tools.ts`).
+  brain_context: { whole: true },
+  brain_context_pack: { whole: true, writing: ["receipt", "telemetry"] },
+  brain_context_pack_outcome: { by: "operation", reads: ["list", "summary"] },
+  brain_dead_ends: { by: "operation", reads: ["list"] },
+  brain_decision: {
+    by: "action",
+    reads: ["show", "list", "compare", "similar", "history", "recall", "list_open", "show_open"],
+  },
+  brain_deep_synthesis: { whole: true, writing: ["triggers"] },
+  brain_generation_reports: { by: "action", reads: ["list", "summary"] },
+  brain_hygiene: { by: "mode", reads: ["archive_get"] },
+  brain_idea_discovery: { whole: true, writing: ["triggers"] },
+  brain_intention: { by: "operation", reads: ["show", "list"] },
+  brain_labels: { by: "operation", reads: ["show"] },
+  brain_lifecycle: { by: "action", reads: ["tip", "curator"] },
+  brain_maintenance: { by: "operation", reads: ["status"] },
+  brain_obligation: { by: "operation", reads: ["list", "show"] },
+  brain_pinned_context: {
+    by: "operation",
+    reads: ["read"],
+    whenMissing: "read",
+    writing: ["operations"],
+  },
+  brain_pledge: { by: "operation", reads: ["list", "show"] },
+  brain_pre_compress_pack: { whole: true, writing: ["receipt", "telemetry"] },
+  brain_procedural_graph: { by: "operation", reads: ["show", "hints"] },
+  brain_procedural_memory: { by: "operation", reads: ["list"] },
+  brain_pulse: { by: "op", reads: ["read"] },
+  brain_query: { whole: true, writing: ["telemetry"] },
+  brain_receipts: { by: "mode", reads: ["scan"], whenMissing: "scan" },
+  brain_recurrence: { by: "operation", reads: ["list", "show"] },
+  brain_rules: { by: "action", reads: ["unclassified"] },
+  brain_scaffold_stub: { by: "action", reads: ["list"] },
+  // Records no use of a result for such a request (`search-tools.ts`).
+  brain_search: { whole: true, writing: ["reinforce"] },
+  brain_session_summary: { by: "operation", reads: ["get", "list"] },
+  brain_settings: { by: "action", reads: ["get", "list"] },
+  brain_skill_proposals: {
+    by: "operation",
+    reads: ["list", "evidence", "usage", "page_candidates"],
+  },
+  brain_tension: { by: "action", reads: ["list", "show"] },
+  brain_tiers: { by: "operation", reads: ["check"] },
+  brain_token_impact: { by: "operation", reads: ["list", "summary"] },
+  brain_topic: { by: "action", reads: ["list", "show", "review"] },
+  brain_trigger: { by: "operation", reads: ["list", "history"] },
+  brain_truth: {
+    by: "operation",
+    reads: ["slots", "conflicts", "aggregate", "collisions", "events"],
+  },
+  brain_tune: { by: "operation", reads: ["status"] },
+  brain_write_session: { by: "op", reads: ["status", "list"] },
+});
+
+/** Whether a call reads, and for a refused one the operation to name. */
+export type CallAccess =
+  | { readonly reads: true }
+  | { readonly reads: false; readonly operation: string | null };
+
+const READS: CallAccess = Object.freeze({ reads: true });
+
+/** The arguments that select an operation in the tools the table does not hold. */
+const SELECTING_ARGUMENTS = Object.freeze(["operation", "action", "op", "mode", "view"]);
+
+/** An operation as a refusal may repeat it: a short plain word, never other text of the caller. */
+const OPERATION_WORD = /^[a-z][a-z0-9_-]{0,63}$/u;
+
+const holds = (args: Readonly<Record<string, unknown>>, name: string): boolean =>
+  Object.hasOwn(args, name) && args[name] !== undefined;
+
+/** `name=value` of the first of `names` the call holds as a plain word, or `null`. */
+function namedOperation(
+  args: Readonly<Record<string, unknown>>,
+  names: ReadonlyArray<string>,
+): string | null {
+  for (const name of names) {
+    const value = holds(args, name) ? args[name] : undefined;
+    if (typeof value === "string" && OPERATION_WORD.test(value)) return `${name}=${value}`;
+  }
+  return null;
+}
+
+/** Whether the call of `tool` with `args` reads. Pure: it looks at nothing but its arguments. */
+export function callAccess(
+  tool: Pick<ToolDefinition, "name" | "kind">,
+  args: Readonly<Record<string, unknown>>,
+): CallAccess {
+  const entry = Object.hasOwn(READ_CALLS, tool.name) ? READ_CALLS[tool.name] : undefined;
+  if (entry === undefined) {
+    if (tool.kind === "read") return READS;
+    return { reads: false, operation: namedOperation(args, SELECTING_ARGUMENTS) };
+  }
+  const writing = entry.writing?.find((name) => holds(args, name));
+  if (writing !== undefined) return { reads: false, operation: writing };
+  if ("whole" in entry) return READS;
+  const selected = holds(args, entry.by) ? args[entry.by] : entry.whenMissing;
+  if (typeof selected === "string" && entry.reads.includes(selected)) return READS;
+  return { reads: false, operation: namedOperation(args, [entry.by]) };
+}
+
+function refuse(call: string, data: Readonly<Record<string, string>>): never {
+  throw new MCPError(
+    INVALID_PARAMS,
+    `${call}: refused, the token presented may only read and this call may write`,
+    { code: TOOL_ERROR_CODE.tokenReadOnly, ...data },
+  );
+}
+
+/** Refuse a call that is no read, naming the tool and the operation. */
+export function assertTokenMayCall(
+  tool: Pick<ToolDefinition, "name" | "kind">,
+  args: Readonly<Record<string, unknown>>,
+): void {
+  const access = callAccess(tool, args);
+  if (access.reads) return;
+  if (access.operation === null) refuse(tool.name, { tool: tool.name });
+  refuse(`${tool.name} ${access.operation}`, { tool: tool.name, operation: access.operation });
+}
+
+/** What the handshake tells the holder of such a token, after the instructions. */
+export const READ_TOKEN_NOTE =
+  "The token of this connection may only read: a call that writes is refused with " +
+  `${TOOL_ERROR_CODE.tokenReadOnly}, so do not retry it.`;

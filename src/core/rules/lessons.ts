@@ -38,6 +38,7 @@ import { dirname } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { keepHeldFieldsInText, parseFrontmatter, readPageToReplace } from "../vault.ts";
 import { readGeneratedAt } from "./active.ts";
+import { withPrivateShown } from "../store/caller-reach.ts";
 import { readerRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { storeRecordRefView } from "./store-record-visibility.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
@@ -406,6 +407,12 @@ export interface LessonsReaderOptions {
    * `private` partition are not counted for it.
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * Nobody brought the file up to date for this reader, who may only read:
+   * the stamp on disk is reused only while the file still says what a
+   * render at that instant says.
+   */
+  readonly unrefreshed?: boolean;
 }
 
 interface RenderLessonsOptions extends LessonsReaderOptions {
@@ -554,15 +561,24 @@ export function regenerateLessons(
  * scored at the `generated_at` instant already on disk, so the narrowed
  * document names and scores the same generation the shared file does.
  * Nothing is written. The file must exist; the caller regenerates it
- * first.
+ * first, unless the reader may only read (`unrefreshed`).
  */
 export function renderLessonsForReader(
   vault: string | null,
   opts: LessonsReaderOptions,
   configPath: string,
 ): LessonsRender {
-  const generatedAt = readGeneratedAt(compiledDigestPath(vault, "lessons", configPath));
-  const stampMs = generatedAt === null ? Number.NaN : Date.parse(generatedAt);
+  const path = compiledDigestPath(vault, "lessons", configPath);
+  let generatedAt = readGeneratedAt(path);
+  let stampMs = generatedAt === null ? Number.NaN : Date.parse(generatedAt);
+  if (opts.unrefreshed === true && generatedAt !== null && !Number.isNaN(stampMs)) {
+    const shared = { now: new Date(stampMs), generatedAt, policy: opts.policy };
+    const current = withPrivateShown(() => renderLessons(vault, shared, configPath)).body.trim();
+    if (readExistingBody(path) !== current) {
+      generatedAt = null;
+      stampMs = Number.NaN;
+    }
+  }
   const now = Number.isNaN(stampMs) ? new Date() : new Date(stampMs);
   return renderLessons(
     vault,
