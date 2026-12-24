@@ -506,8 +506,16 @@ const HELD_BELOW_REACH =
   "brain_append_note; to change the text itself, edit it on the machine that keeps it";
 const HELD_BEHIND_PLACEHOLDER =
   `the new text holds "${PRIVATE_REGION_PLACEHOLDER}" where the page has a part marked private, ` +
-  "so writing it would delete that part; nothing was written. Write the part itself there, or " +
-  "leave the placeholder out to remove the part";
+  "so writing it would delete that part; nothing was written";
+
+/** How a local caller keeps the part, by what the refusing tool can do with one. */
+export const KEEP_PRIVATE_PART = Object.freeze({
+  /** The tool stores a text as it is given, a private part included. */
+  write: "write the part itself there",
+  /** The tool puts the placeholder in place of every private part it is given. */
+  edit: "edit the page itself",
+  pinned: "change the text around it with a `replace` operation or add to it with `append`",
+});
 
 /** How many placeholders stand in `text`. */
 function placeholdersIn(text: string): number {
@@ -521,7 +529,11 @@ function placeholdersIn(text: string): number {
  * can try out what the region says. At local reach only a text that puts the
  * placeholder where the region stood is refused.
  */
-export function privatePartsRefusal(held: string, next: string): string | null {
+export function privatePartsRefusal(
+  held: string,
+  next: string,
+  keep: string = KEEP_PRIVATE_PART.edit,
+): string | null {
   const below = privateWithheld();
   if (!below && !next.includes(PRIVATE_REGION_PLACEHOLDER)) return null;
   const regions = privateRegionTexts(held);
@@ -529,12 +541,12 @@ export function privatePartsRefusal(held: string, next: string): string | null {
   if (below) return HELD_BELOW_REACH;
   const open = placeholdersIn(stripPrivateRegions(held)) - regions.length;
   return placeholdersIn(next) > open && regions.some((region) => !next.includes(region))
-    ? HELD_BEHIND_PLACEHOLDER
+    ? `${HELD_BEHIND_PLACEHOLDER}. To keep the part, ${keep}; to remove it, leave out the part and the placeholder`
     : null;
 }
 
 /** Throw a {@link PrivatePartsHeldError} where {@link privatePartsRefusal} gives a reason. */
-export function assertKeepsPrivateParts(held: string, next: string): void {
-  const reason = privatePartsRefusal(held, next);
+export function assertKeepsPrivateParts(held: string, next: string, keep?: string): void {
+  const reason = privatePartsRefusal(held, next, keep);
   if (reason !== null) throw new PrivatePartsHeldError(reason);
 }

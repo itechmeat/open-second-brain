@@ -42,3 +42,4 @@
 - [x] 40. Each tool that replaces a text, over a page with a private region, for a remote and a local caller; the test over all tools fails when a call takes a region out of a page.
 - [x] 41. Links, a label, a tag, a heading and an anchor inside a region in the same test; each tool there answers at least once or says why not.
 - [x] 42. A region inside a region, an open line that a region repeats, a page of many regions measured by the lines looked at, a source named by a note's name or by an alias with a colon.
+- [x] 43. The refusal with its code from the tools that make a page from a source; the outcome and the rationale of a decision, the title, description and goal of a topic; pinned text changed around a private part on this machine.

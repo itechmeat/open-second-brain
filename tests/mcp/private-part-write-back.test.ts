@@ -142,6 +142,7 @@ describe("below local reach", () => {
     const before = addRegions().map((abs) => [abs, readFileSync(abs, "utf8")] as const);
     const again = await call(remote, name, second);
     expect(again.refused, again.text).toBe(true);
+    expect(again.text).toContain("private_parts_held");
     expect(again.text).toContain("marked private");
     for (const [abs, text] of before.filter(([abs]) => !abs.includes("log"))) {
       expect(readFileSync(abs, "utf8"), abs).toBe(text);
@@ -184,6 +185,31 @@ describe("below local reach", () => {
     });
     expect(late.text).toContain("marked private");
     expect(late.refused).toBe(true);
+  });
+
+  test.each<[string, string, Args]>([
+    ["outcome", "outcome", { action: "outcome", slug: "go", outcome: "It worked" }],
+    ["rationale", "rate", { action: "rate", slug: "go", rating: 4, rationale: "Because" }],
+  ])("the %s of a decision stays when it holds a part", async (field, _, change) => {
+    const first = { action: "record", title: "Go", chosen: "We go" };
+    expect((await call(remote, "brain_decision", first)).refused).toBe(false);
+    const again = { action: "rate", slug: "go", rating: 3, rationale: "open" };
+    expect((await call(remote, "brain_decision", again)).refused).toBe(false);
+    const outcome = { action: "outcome", slug: "go", outcome: "open" };
+    expect((await call(remote, "brain_decision", outcome)).refused).toBe(false);
+    const page = "Brain/decisions/decision-go.md";
+    const marked = read(page).replace(
+      new RegExp(`^${field}: .*$`, "m"),
+      `${field}: "seen <private>${SECRET}</private>"`,
+    );
+    expect(marked).toContain(SECRET);
+    writeFileSync(join(at.vault, page), marked);
+    expectHeld(await call(remote, "brain_decision", change));
+    expect(read(page)).toBe(marked);
+    // The rating alone replaces no text.
+    const rated = await call(remote, "brain_decision", { action: "rate", slug: "go", rating: 5 });
+    expect(rated.refused, rated.text).toBe(false);
+    expect(read(page)).toContain(SECRET);
   });
 
   const QUOTE = "I will send the plan";
@@ -262,6 +288,26 @@ describe("at local reach", () => {
       }),
     );
     expect(read(NOTE)).toBe(HEAD + TRIP);
+  });
+
+  test("the pinned text is changed around the part as the refusal says", async () => {
+    await call(local, "brain_pinned_context", { operation: "write", content: "open" });
+    const page = addRegions().find((abs) => abs.endsWith("pinned.md"))!;
+    const content = `closed\n\n${REGION}`;
+    const held = await call(local, "brain_pinned_context", { operation: "write", content });
+    expectHeld(held);
+    expect(held.text).toContain("`replace`");
+    expect(held.text).toContain("`append`");
+    for (const operation of [
+      { op: "replace", find: "open", replace: "closed" },
+      { op: "append", content: "added" },
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- the second follows the first
+      const done = await call(local, "brain_pinned_context", { operations: [operation] });
+      expect(done.refused, done.text).toBe(false);
+    }
+    const text = readFileSync(page, "utf8");
+    for (const part of ["closed", "added", REGION]) expect(text).toContain(part);
   });
 
   test("the owner changes the part, drops it, and may name the placeholder", async () => {

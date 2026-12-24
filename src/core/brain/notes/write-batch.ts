@@ -81,7 +81,7 @@ import { writeBatchPrivacy } from "./write-batch-privacy.ts";
 import type { NoteBatchPolicy, NoteTargetPolicy } from "./note-walk.ts";
 import type { OperationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
-import { privatePartsRefusal } from "../../store/lane-reach-guard.ts";
+import { KEEP_PRIVATE_PART, privatePartsRefusal } from "../../store/lane-reach-guard.ts";
 import { BRAIN_APPLY_RESULT } from "../types.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
 import {
@@ -976,7 +976,7 @@ function projectUpdateNote(
   );
   if (op.body !== undefined) replaced.push([state.body, op.body]);
   for (const [held, next] of replaced) {
-    const lost = privatePartsRefusal(held, next);
+    const lost = privatePartsRefusal(held, next, KEEP_PRIVATE_PART.write);
     if (lost === null) continue;
     throw new WriteBatchError(
       PRIVATE_PARTS_HELD_CODE,

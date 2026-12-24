@@ -43,7 +43,11 @@ import { PINNED_CLEAR_KIND, PINNED_SET_KIND } from "../store/constants.ts";
 import { pinnedRecord } from "../store/dual-write-records.ts";
 import { authorityFromOrigin, isDualWriteEnabled } from "../store/dual-write.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { LaneEntryWithheldError, assertKeepsPrivateParts } from "../store/lane-reach-guard.ts";
+import {
+  KEEP_PRIVATE_PART,
+  LaneEntryWithheldError,
+  assertKeepsPrivateParts,
+} from "../store/lane-reach-guard.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
 import { configuredStore, readEntitiesOf } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
@@ -273,7 +277,7 @@ function writeUnderConfig(vault: string | null, content: unknown): PinnedContext
   assertPinnedWritableAtReach(vault);
   return withPinnedLock(vault, () => {
     assertPinnedWritableAtReach(vault);
-    assertKeepsPrivateParts(readPinnedContext(vault).content, normalised);
+    assertKeepsPrivateParts(readPinnedContext(vault).content, normalised, KEEP_PRIVATE_PART.pinned);
     return commitPinnedContent(vault, normalised, "write");
   });
 }
@@ -500,7 +504,7 @@ function applyUnderConfig(
       projected = projectPinnedOperation(projected, operation, index);
     });
 
-    if (rewrites) assertKeepsPrivateParts(held, projected);
+    if (rewrites) assertKeepsPrivateParts(held, projected, KEEP_PRIVATE_PART.pinned);
     assertWithinPinnedBudget(projected, "batch");
 
     const path = pinnedLocation(vault);

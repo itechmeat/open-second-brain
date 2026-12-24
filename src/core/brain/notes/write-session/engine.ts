@@ -58,6 +58,7 @@ import {
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
 import {
+  KEEP_PRIVATE_PART,
   assertKeepsPrivateParts,
   assertLaneWriteAtReach,
   LaneEntryWithheldError,
@@ -545,7 +546,7 @@ export function commitArtifact(
     const merged = `${existing}\n\n<!-- o2b:ws-merge ${session.id} -->\n\n${body}`;
     atomicWriteFileSync(absolute, merged);
   } else {
-    assertKeepsPrivateParts(held ?? "", body);
+    assertKeepsPrivateParts(held ?? "", body, KEEP_PRIVATE_PART.write);
     atomicWriteFileSync(absolute, body);
   }
   const done: WriteSessionRecord = Object.freeze({

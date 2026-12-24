@@ -90,9 +90,10 @@ cannot be called back. The page itself stays open, and a search for a word of
 the part still finds it. Run `o2b search index` after you mark a part, so that
 the search follows. An agent on another machine can no longer replace the text
 of a page that holds such a part; it can add to a note, and the rest is changed
-on the machine that keeps the page. If such an agent edited your notes before,
-look for `***PRIVATE***` in them: there it wrote over a part it could not see,
-and `o2b brain writes` shows the write. On this machine you see what you saw.
+on the machine that keeps the page. It can still delete a whole note. If such an
+agent edited your notes before, look for `***PRIVATE***` in them: there it wrote
+over a part it could not see, and `o2b brain writes` shows the write. On this
+machine you see what you saw.
 
 **Signals from private notes.** In a brain that still keeps its memory as files
 under `Brain/`, an `@o2b` marker in a private note now makes a private signal.

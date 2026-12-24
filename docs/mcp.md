@@ -5050,16 +5050,23 @@ format characters), when it contains NUL, or when it exceeds the cap.
   found by the words of its region; text that was marked, changed or taken out
   since follows at the next index run; and a line that stands both inside and
   outside a region can be left out in both places.
-- Below local reach no tool replaces a text that holds a private region:
-  `brain_update_note` and the update of `brain_write_batch` (the body, and a
+- Below local reach these tools do not replace a text that holds a private
+  region: `brain_update_note` and the update of `brain_write_batch` (the body, and a
   frontmatter value that holds one), an `overwrite` of `brain_write_session`,
   a second `brain_intention` `set`, `brain_distill_source`,
-  `brain_research_report` or `brain_ingest_source` for the same page, and
-  `write`, `clear` and `replace` of `brain_pinned_context`. The refusal is
-  `private_parts_held`, or carries the same sentence where a tool has a code of
-  its own, and does not depend on the text that was sent. Appending stays
-  possible. At local reach the same refusal meets a text that has the
-  placeholder where the page has the region.
+  `brain_research_report` or `brain_ingest_source` for the same page, `write`,
+  `clear` and `replace` of `brain_pinned_context`, and `outcome` and `rate` of
+  `brain_decision` for the field they set. `brain_topic` does not replace a
+  title, a description or a goal of a shared topic whose latest version is
+  private. The refusal is `private_parts_held`, or carries the same sentence
+  where a tool has a code of its own, and does not depend on the text that was
+  sent. Appending stays possible. Not covered: `brain_tension` writes its page
+  anew from its own fields, so text added to that page by hand is dropped; a
+  confirmed delete by `brain_note_lifecycle` removes a note as a whole; and
+  `brain_topic` still writes a new version of an item it was shown, also when a
+  later version of that item is private. At local reach the same refusal meets a
+  text that has the placeholder where the page has the region; pinned text is
+  then changed with `replace` and `append`, which leave the region in place.
 - Since v1.95.0 `brain_status` carries a `store` group stating what the
   snapshot can honestly measure about the memory store: the search writer
   lock's three-state read (`held` / `free` / `unknown` - a state the

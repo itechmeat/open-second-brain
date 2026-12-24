@@ -250,7 +250,7 @@ A piece of a page of another vault SHALL be judged by the page in that vault, an
 
 ### Requirement: A private region is not overwritten by a caller that is not shown it
 
-Below local reach a text that holds a private region SHALL NOT be replaced, whatever the new text says, and the refusal SHALL name the reason and what stays possible. Appending to a note SHALL stay possible. At local reach a new text SHALL be refused when it holds the placeholder where the text it replaces has a private region.
+Below local reach a tool that is given a new text for a page or a field SHALL NOT replace one that holds a private region, whatever the new text says, and the refusal SHALL name the reason. Appending to a note SHALL stay possible. A page written anew from its own fields and the removal of a whole note are not covered. At local reach a new text SHALL be refused when it holds the placeholder where the text it replaces has a private region.
 
 #### Scenario: A page sent back
 
@@ -262,6 +262,12 @@ Below local reach a text that holds a private region SHALL NOT be replaced, what
 
 - **WHEN** a caller at local reach writes a text that keeps, changes or leaves out the private region and holds no placeholder in its place
 - **THEN** the text is written
+
+#### Scenario: A topic with a private description
+
+- **GIVEN** a shared topic whose latest description is private
+- **WHEN** a remote caller sends a new description
+- **THEN** the change is refused with a reason and the description stays
 
 ### Requirement: Rerankers and decision models on another machine follow the same page rule
 
