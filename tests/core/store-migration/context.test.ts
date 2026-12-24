@@ -16,7 +16,6 @@ import {
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { processStartIdentity } from "../../../src/core/runtime/index.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { readAutoRemovalState } from "../../../src/core/store-migration/auto-removal-notice.ts";
 import { runAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
@@ -93,10 +92,6 @@ let saved: Record<string, string | undefined>;
 
 beforeEach(() => {
   saved = { ...process.env };
-  // On Windows a process reads its own start from PowerShell, which keeps
-  // files of its own below LOCALAPPDATA and may write them after it
-  // answered. Asked here, once per process, it never sees the decoy.
-  processStartIdentity(process.pid);
   bench = makeMigrationBench("o2b-context-");
   dropUnparseable(bench.vault);
 

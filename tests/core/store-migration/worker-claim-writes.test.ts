@@ -45,6 +45,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { readOwnStartIdentity } from "../../helpers/own-start-identity.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
@@ -59,6 +60,7 @@ let savedAuto: string | undefined;
 function setUp(withStore: boolean): void {
   savedAuto = process.env[AUTO_ENV];
   process.env[AUTO_ENV] = "true";
+  readOwnStartIdentity();
   bench = makeMigrationBench("o2b-claim-writes-", { withStore });
   dropUnparseable(bench.vault);
   forgetMachineStateCache();
