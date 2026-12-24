@@ -51,13 +51,13 @@ Not a boundary, and documented as such: a stdio server, the shared process and t
 
 `RequestIdentity` carries `readOnly: true` for such a token. `invokeToolHandler` asks before the handler and before the outdated-server guard:
 
-1. a `read` tool runs;
+1. a `read` tool runs, unless the call holds an argument the table names as writing for it;
 2. a `write` tool runs only when the table `src/mcp/token-access.ts` declares this very call a read: a tool as a whole, or named values of its selecting argument; and only when no argument the table names as writing is present (`reinforce` of `brain_search`, `operations` of `brain_pinned_context`);
 3. everything else, a tool or an operation the table does not know included, is refused with `token_read_only`, naming the tool and the operation.
 
 The table is loaded with a dynamic import on the first request of a read token, so no other server loads it.
 
-Two declared reads write today as a side effect. With a read token `brain_search` records no use, and `brain_context` renders the digest in memory (`renderActiveForReader`, which exists) instead of refreshing the file. The day check that may start the nightly pass and the latency metric are skipped for such a request. What stays are the caches any read may fill: the search index, parked results, the snapshot of the pulse board and what tools registered as `read` append about themselves.
+Two declared reads write today as a side effect. With a read token `brain_search` records no use, and `brain_context` renders the digest in memory (`renderActiveForReader`, which exists) instead of refreshing the file. The day check that may start the nightly pass and the latency metric are skipped for such a request. A tool registered as `read` that keeps a record about itself keeps none for such a request, and the resources of the digests are rendered in memory. What stays are the caches any read may fill (the search index, parked results, the snapshot of the pulse board, the digests a store-only machine renders into its device-local folder, the list of record files already read) and the ledger of paid model calls, on which the daily limit rests.
 
 Rejected: refusing at the freeze check of the storage for the time of the request. A frozen brain does not answer `brain_context` with its rules, the check misses writes that go another way, and work shared between requests would carry the refusal of one caller to another.
 
@@ -132,6 +132,6 @@ The level of the lifecycle: it adds no lock, claim or record that decides who ru
 
 ## Risks
 
-1. The access table can name a call a read that writes. The example test runs every declared call against a real brain and compares pages, records and configuration byte by byte.
+1. The access table can name a call a read that writes. The example test runs every declared call and every tool registered as `read` against a real brain and compares pages, records and configuration byte by byte.
 2. A transient unit needs a user manager; a machine reached only over ssh without lingering stops it at logout. `start` says so when lingering is off.
 3. The custody model grows. Its time is measured and recorded, and stays within half of the limit of its leg.

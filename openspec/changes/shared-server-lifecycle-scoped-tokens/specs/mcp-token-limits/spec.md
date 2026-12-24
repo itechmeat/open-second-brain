@@ -48,11 +48,23 @@ For a read token a tool or an operation that no declaration knows SHALL be refus
 
 ### Requirement: A reading request changes no content
 
-A call answered for a read token SHALL change no page, no record of the brain store and no configuration. The search SHALL record no use of a result, and the context tool SHALL return the current digest without writing it. Caches that any reader may fill are not content.
+A call answered for a read token SHALL change no page, no record of the brain store and no configuration. The search SHALL record no use of a result, and the context tool SHALL return the current digest without writing it. Caches that any reader may fill are not content. The ledger of paid model calls SHALL be kept, since the daily limit rests on it.
 
 #### Scenario: A stale digest
 - **WHEN** the digest on disk is stale and a read token calls `brain_context`
 - **THEN** the answer holds the current rules and the file on disk keeps its bytes
+
+#### Scenario: A digest that was never written
+- **WHEN** a read token reads the resource of the active rules before their file exists
+- **THEN** the rules are answered and no file is made
+
+### Requirement: Tools registered as reading keep the same promise
+
+For a read token an argument that asks a reading tool for a record SHALL make the call a writing one, and a record that such a tool makes by itself SHALL be left out.
+
+#### Scenario: A reading tool with telemetry on
+- **WHEN** the telemetry of a tool registered as reading is on and a read token calls it
+- **THEN** the call is answered and no record is added
 
 ### Requirement: A limit needs the credential requirement
 

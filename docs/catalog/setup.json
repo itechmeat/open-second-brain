@@ -237,7 +237,11 @@
           "bootstrap"
         ]
       },
-      "docs": ["docs/mcp.md#run-from-the-cli", "docs/cli-reference.md#core"],
+      "docs": [
+        "docs/mcp.md#run-from-the-cli",
+        "docs/mcp.md#limited-tokens",
+        "docs/cli-reference.md#core"
+      ],
       "code": [
         "src/core/brain/secrets/token-store.ts",
         "src/cli/bootstrap/run.ts",
@@ -280,7 +284,7 @@
           "mcp http serve"
         ]
       },
-      "docs": ["docs/mcp.md#run-from-the-cli", "docs/cli-reference.md#core"],
+      "docs": ["docs/mcp.md#the-http-server-in-the-background", "docs/cli-reference.md#core"],
       "code": ["src/cli/mcp-http.ts", "src/core/serving/network-server.ts"],
       "keywords": ["systemd", "launchd", "background service", "restart"]
     },
