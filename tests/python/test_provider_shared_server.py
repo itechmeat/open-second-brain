@@ -91,6 +91,22 @@ class WithoutTheSettingTests(_SharedServerTestCase):
                 self.assertEqual(provider._bridge._vault, "some-vault")
                 self.assertIsNone(provider._remote_agent)
 
+    def test_a_local_child_gets_every_turn_in_one_capture(self):
+        os.environ["VAULT_DIR"] = "v"
+        with (
+            patch.object(McpBrainBridge, "start"),
+            patch.object(McpBrainBridge, "call_tool", return_value={}) as call,
+        ):
+            provider = self.session()
+            for number in range(3):
+                provider.sync_turn(f"{number}" + "x" * 30_000, "answer")
+                provider._drain_captures()
+            provider.initialize("t")
+            provider.shutdown()
+        text = "\n\n".join(f"User: {n}{'x' * 30_000}\nAssistant: answer" for n in range(3))
+        expected = {"session_id": "s", "turn_start": "0", "turn_end": "3", "text": text}
+        call.assert_called_once_with("brain_pre_compact_extract", expected)
+
     def test_a_multiplexed_child_still_inherits_the_key_of_the_gateway(self):
         os.environ[KEY] = "gateway-key"
         with self.profile(VAULT_DIR="v"), patch.object(McpBrainBridge, "start"):
@@ -233,7 +249,7 @@ class WithTheSettingTests(_SharedServerTestCase):
         provider.sync_turn("question", "answer")
         with self.assertLogs(LOGGER, "WARNING"):
             provider.on_pre_compress([])
-        self.assertEqual(provider._buffer, [("question", "answer")])
+        self.assertEqual(provider._buffer, [("question", "answer", "s")])
         self.server.on("tools/call", send_json({}))
         provider.on_session_end([])
         self.assertEqual(provider._buffer, [])

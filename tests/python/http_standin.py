@@ -18,6 +18,16 @@ from typing import Any, NamedTuple
 TOOLS = [{"name": "brain_note", "inputSchema": {}}, {"name": "brain_search", "inputSchema": {}}]
 
 
+class Clock:
+    """Put in place of the ``time`` of a module: it moves when a test moves it."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+
 class Request(NamedTuple):
     target: str
     headers: dict[str, str]

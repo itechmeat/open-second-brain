@@ -260,28 +260,35 @@ counts as no server. The 10 seconds count for each call that tries, and
 `OPEN_SECOND_BRAIN_MCP_TIMEOUT` (120 seconds unless set) limits a call as it
 does for a child. After a call that waited in vain, further calls fail at once
 for 30 seconds instead of waiting again; then the next one tries the server
-again. A failure that cost no time, such as a refused connection, is not
-remembered. So a restart of the server needs no restart of the gateway. While
-the server is away a turn runs without recall. Calls run side by side, so a
-slow one holds up only its own session. A call that may have reached the server
-is never sent a second time.
+again. A refused connection, a failure that cost no time and a call that hung
+while the server answered others are not remembered. So a restart of the server
+needs no restart of the gateway. While the server is away a turn runs without
+recall. Calls run side by side, so a slow one holds up only its own session. A
+call that may have reached the server is never sent a second time.
 
-**What happens to captured turns.** The server reads requests of up to 1 MiB,
-so many turns are sent in several requests, each of whole turns; of a single
-turn that is longer, the first 65,536 characters are sent and the log says so.
-Turns that certainly did not arrive are kept in memory, in order, for the next
+**What happens to captured turns.** The server reads the first 40,000
+characters of a capture, so many turns are sent in several requests, each of
+whole turns within that length. A single turn that is longer is sent alone and
+read whole. A request may have up to 1 MiB: of a turn beyond that, the first
+65,536 characters are sent and the log says so.
+
+Turns that certainly were not stored are kept in memory, in order, for the next
 flush of the session, up to about 8 million characters; beyond that the oldest
-are given up. While the server refuses the key they are kept as well. Turns the
-server refuses for another reason, or whose request broke off so that nobody
-knows whether it was carried out, are given up. The gateway log names the
-number and the reason each time.
+are given up. That covers a server that is away or refuses the key, a frozen
+brain, a running store migration, and a store that took none of the records.
+Turns the server refuses for another reason, of which it stored only a part, or
+whose request broke off so that nobody knows whether it was carried out, are
+given up. The gateway log names the number and the reason each time.
 
-The end of a session has 30 seconds for all its calls together. Turns still
-unsent then are not sent by a later start of the gateway. The provider writes
-every turn it captures to `open-second-brain/session-transcript.jsonl` in the
-Hermes home as well, and they stay there. If the same provider continues with
-another server, key or profile, unsent turns are dropped with a warning and
-never sent there.
+The end of a session has 30 seconds for all its calls together. The server
+needs time for each record, so a long backlog may not fit; what was not sent by
+then is kept as above. Turns still unsent when the gateway stops are not sent by
+a later start. The provider writes every turn it captures to
+`open-second-brain/session-transcript.jsonl` in the Hermes home as well, and
+they stay there. If the same provider goes on with a new session of the same
+profile, unsent turns are sent under the session they were captured in. If it
+goes on with another server, key, agent name or Hermes home, they are dropped
+with a warning and never sent there.
 
 ### A memory call that hangs
 

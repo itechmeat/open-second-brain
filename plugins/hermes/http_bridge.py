@@ -13,7 +13,8 @@ What this transport holds to:
   answer is read up to :data:`MAX_RESPONSE_BYTES`.
 - **A server that is away is not waited for again and again.** After a wait
   without result every call fails at once for :data:`RETRY_PAUSE_SECONDS`, then
-  the next one tries again. A failure that cost no time is not remembered.
+  the next one tries again. Not remembered are a refused connection, a failure
+  that cost no time, and a call that hung while the server answered others.
 - **No queue behind a call.** The server answers requests side by side and
   each has its own connection, so only the handshake is serialised (with the
   lock wait of the stdio bridge). A call that hangs holds up its own caller.
@@ -25,7 +26,7 @@ What this transport holds to:
 - **The key goes to the configured server only.** Plain http to another
   machine is refused without the operator's consent, ``http.client`` follows no
   redirect and reads no proxy setting, certificates are always verified, and no
-  message, log line or ``repr`` carries the key.
+  message, log line or ``repr`` carries the key or the query of the address.
 
 Standard library only.
 """
@@ -44,7 +45,7 @@ import threading
 import time
 from collections.abc import Iterator
 from typing import Any, NamedTuple
-from urllib.parse import urlsplit
+from urllib.parse import unquote_plus, urlsplit
 
 from .bridge import (
     CLIENT_NAME,
@@ -162,6 +163,17 @@ def parse_endpoint(url: str) -> _Endpoint:
     return _Endpoint(parts.scheme, host, port, target, f"{parts.scheme}://{shown}:{port}")
 
 
+def _private_parts(target: str) -> list[str]:
+    """What of a request target a server may echo and no message may show, the
+    longest first: the whole, its path, its query and each value in it."""
+    path, _, query = target.partition("?")
+    values = [pair.partition("=")[2] or pair for pair in query.split("&")]
+    parts = {target, path, query, *values}
+    parts |= {unquote_plus(part) for part in parts}
+    # The usual path is no secret, and a few characters stand in any text.
+    return sorted((p for p in parts if len(p) > 3 and p != "/mcp"), key=len, reverse=True)
+
+
 def describe_url(url: str) -> str:
     """The address as status output may show it: without path, query or key."""
     try:
@@ -219,6 +231,7 @@ class HttpBrainBridge:
         self._state = threading.Lock()
         self._next_id = 0
         self._live: _Live | None = None
+        self._answered = 0
         self._failed_handshakes = 0
         self._last_unavailable = ""
         # Until when calls fail at once, and what the server did last.
@@ -241,19 +254,28 @@ class HttpBrainBridge:
         calls."""
         params = {"name": name, "arguments": args}
         live = self._session(until=until)
-        began = time.monotonic()
+        began, answered = time.monotonic(), self._answered
+        deadline = self._deadline(until)
         try:
             try:
-                result = self._request("tools/call", params, live, self._deadline(until))
+                result = self._request("tools/call", params, live, deadline)
             except _SessionExpiredError:
                 live = self._session(stale=live, until=until)
-                result = self._request("tools/call", params, live, self._deadline(until))
+                answered, deadline = self._answered, self._deadline(until)
+                result = self._request("tools/call", params, live, deadline)
         except BridgeTooLargeError:
             raise  # says nothing about the server
         except BridgeTransportError as exc:
             # The next call shakes hands again: the server may come back as
             # another version, with other tools.
-            self._forget(live, exc, began, until)
+            waited = isinstance(exc, (BridgeTimeoutError, BridgeUnavailableError))
+            with self._state:
+                # Another session may have shaken hands since, or been answered
+                # while this call hung: the server is there.
+                if self._live is live:
+                    self._live = None
+                    if waited and self._answered == answered:
+                        self._pause_after(exc, began, until, deadline)
             if isinstance(exc, (BridgeBusyError, BridgeRefusedError)):
                 raise
             raise type(exc)(f"{exc}; {_MAYBE_DONE}") from exc
@@ -287,17 +309,20 @@ class HttpBrainBridge:
                 # one would make every queued session wait for its own turn.
                 raise BridgeUnavailableError(self._last_unavailable)
             self._refuse_during_pause()
+            with self._state:
+                self._live = None  # the stale one
             began = time.monotonic()
+            deadline = self._deadline(until)
             try:
-                live = self._handshake(until)
+                live = self._handshake(deadline)
             except BridgeError as exc:
                 # Whatever broke, it broke before the call was sent. An error
                 # the server answers with counts too: it may pass.
-                if not self._cut_short(until):
+                if not self._cut_short(exc, until, deadline):
                     self._last_unavailable = str(exc)
                     self._failed_handshakes += 1
-                    with self._state:
-                        self._pause_after(exc, began)
+                with self._state:
+                    self._pause_after(exc, began, until, deadline)
                 raise BridgeUnavailableError(str(exc)) from exc
             with self._state:
                 self._live = live
@@ -315,13 +340,20 @@ class HttpBrainBridge:
             )
 
     @staticmethod
-    def _cut_short(until: float | None) -> bool:
+    def _cut_short(exc: BridgeError, until: float | None, deadline: float | None) -> bool:
         """Whether the limit of the caller ended the wait rather than one of
         this bridge. That says nothing about the server to other sessions."""
-        return until is not None and time.monotonic() >= until
+        return until is not None and deadline == until and isinstance(exc, BridgeTimeoutError)
 
-    def _pause_after(self, exc: BridgeError, began: float) -> None:
+    def _pause_after(
+        self, exc: BridgeError, began: float, until: float | None, deadline: float | None
+    ) -> None:
         """Remember a wait in vain. The caller holds ``_state``."""
+        # A refusal is an answer of the machine, however long it took: Windows
+        # tries a refused connection for two seconds.
+        refused = isinstance(exc.__cause__, ConnectionRefusedError)
+        if refused or self._cut_short(exc, until, deadline):
+            return
         now = time.monotonic()
         if now - began >= QUICK_FAILURE_SECONDS or isinstance(exc, BridgeTimeoutError):
             self._pause_until = now + RETRY_PAUSE_SECONDS
@@ -338,10 +370,9 @@ class HttpBrainBridge:
                 "session was connecting to the server; nothing was sent"
             )
 
-    def _handshake(self, until: float | None = None) -> _Live:
+    def _handshake(self, deadline: float | None) -> _Live:
         # One deadline for the three requests together, so the lock wait, which
         # is derived from one, outlasts the caller ahead.
-        deadline = self._deadline(until)
         self._warn_plaintext()
         opened: list[str] = []
         result = self._request(
@@ -368,18 +399,6 @@ class HttpBrainBridge:
         # do without the others.
         named = (t for t in tools if isinstance(t, dict) and isinstance(t.get("name"), str))
         return live._replace(tools=tuple(named))
-
-    def _forget(
-        self, live: _Live, exc: BridgeError, began: float, until: float | None
-    ) -> None:
-        """End ``live`` after a call failed with ``exc``."""
-        waited = isinstance(exc, (BridgeTimeoutError, BridgeUnavailableError))
-        with self._state:
-            # Another session may have shaken hands since: the server is there.
-            if self._live is live:
-                self._live = None
-                if waited and not self._cut_short(until):
-                    self._pause_after(exc, began)
 
     def _warn_plaintext(self) -> None:
         if self._problem is not None or not self._plaintext:
@@ -414,9 +433,12 @@ class HttpBrainBridge:
         return f"open-second-brain MCP server {label}"
 
     def _clean(self, text: str) -> str:
-        """Text of the server, fit for a message: one line, never the key."""
+        """Text of the server, fit for a message: one line, never the key or
+        what the address holds beyond its host."""
         if self._api_key:
             text = text.replace(self._api_key, "[key]")
+        for private in _private_parts(self._endpoint.target) if self._endpoint else ():
+            text = text.replace(private, "[address]")
         return " ".join("".join(c if c.isprintable() else " " for c in text).split())
 
     def _request(
@@ -434,6 +456,8 @@ class HttpBrainBridge:
         message = self._exchange(frame, live, deadline, opened)
         if message is None:
             raise BridgeTransportError(f"{self._where()} sent no usable answer to {method}")
+        with self._state:
+            self._answered += 1
         if "error" in message:
             error = message["error"]
             text = error.get("message") if isinstance(error, dict) else None
@@ -599,6 +623,8 @@ class _Exchange:
             conn.connect()
         except (OSError, ValueError, http.client.HTTPException) as exc:
             conn.close()
+            if isinstance(exc, TimeoutError) and wait < CONNECT_TIMEOUT_SECONDS:
+                raise  # the deadline ended the wait, not the limit of a connection
             reason = str(exc) or type(exc).__name__
             raise BridgeUnavailableError(
                 f"{self._bridge._where()} cannot be reached ({reason}); nothing was sent"

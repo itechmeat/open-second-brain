@@ -2,12 +2,15 @@
 
 A turn the server confirmed is never sent again, one that certainly did not
 arrive stays in order, and one whose fate is unknown is not repeated. Closing a
-session has one limit for all its calls.
+session has one limit for all its calls. A clock of this file moves by hand
+where a limit is what is tested: the one of a runner may stand still for 16 ms.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import sys
 import time
 import unittest
@@ -19,13 +22,13 @@ for entry in (str(ROOT), str(Path(__file__).resolve().parent)):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
-from http_standin import StandIn, http, send_json, send_raw  # noqa: E402
+from http_standin import Clock, StandIn, http, send_json, send_raw  # noqa: E402
 from test_provider_shared_server import KEY, LOGGER, URL, _SharedServerTestCase  # noqa: E402
 
 from plugins.hermes import http_bridge  # noqa: E402
 from plugins.hermes import provider as provider_module  # noqa: E402
-from plugins.hermes.bridge import McpBrainBridge  # noqa: E402
-from plugins.hermes.http_bridge import DRAIN_MARKER  # noqa: E402
+from plugins.hermes.bridge import BridgeUnavailableError, McpBrainBridge  # noqa: E402
+from plugins.hermes.http_bridge import DRAIN_MARKER, HttpBrainBridge  # noqa: E402
 
 AWAY = send_raw(http("503 Service Unavailable", DRAIN_MARKER.encode()))
 #: How long a test may take on a loaded runner where a wait would take longer.
@@ -55,7 +58,15 @@ class _TurnsTestCase(_SharedServerTestCase):
         ]
 
     def kept(self, provider) -> list[str]:
-        return [question[:3] for question, _answer in provider._buffer]
+        return [turn[0][:3] for turn in provider._buffer]
+
+    def clock(self) -> Clock:
+        clock = Clock()
+        for module in (provider_module, http_bridge):
+            patched = patch.object(module, "time", clock)
+            patched.start()
+            self.addCleanup(patched.stop)
+        return clock
 
 
 class BatchTests(_TurnsTestCase):
@@ -123,6 +134,71 @@ class BatchTests(_TurnsTestCase):
         self.assertEqual(sum(arrived, []), ["one", "two"])
 
 
+class CoreLimitTests(_TurnsTestCase):
+    """The core reads the first 40,000 UTF-16 units of a capture, or as many as
+    ``max_chars`` names, and says nothing about the rest."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.read: list[str] = []
+
+        def core(conn, request):
+            args = request.body["params"]["arguments"]
+            units = args["text"].encode("utf-16-le")[: 2 * args.get("max_chars", 40_000)]
+            text = units.decode("utf-16-le", errors="replace")
+            self.read += re.findall(r"^Decision: (\w+)", text, re.MULTILINE)
+            send_json({})(conn, request)
+
+        self.server.on("tools/call", core)
+
+    def test_the_limit_is_the_one_of_the_core(self):
+        source = ROOT / "src" / "core" / "delivery" / "pre-compact-extract.ts"
+        self.assertIn("const DEFAULT_MAX_CHARS = 40_000;", source.read_text(encoding="utf-8"))
+        self.assertEqual(provider_module._CAPTURE_UNITS, 40_000)
+
+    def test_every_one_of_many_turns_is_read(self):
+        names = [f"d{n}" for n in range(200)]
+        for filling in ("word " * 200, "\U0001f600" * 500):
+            with self.subTest(filling=ascii(filling[0])):
+                self.read.clear()
+                provider = self.session()
+                for name in names:
+                    provider._append_turn((filling, f"yes\nDecision: {name}", "s"), "s")
+                with self.assertNoLogs(LOGGER, "WARNING"):
+                    provider.on_session_end([])
+                self.assertEqual(self.read, names)
+
+    def test_what_stands_between_the_turns_counts_too(self):
+        around = len("User: \nAssistant: answer\n\nUser: \nAssistant: answer")
+        for more, segments in ((0, 1), (1, 2)):
+            with self.subTest(more=more):
+                self.server.requests.clear()
+                provider = self.session()
+                self.capture(provider, "a" * 20_000, "b" * (20_000 - around + more))
+                provider.on_session_end([])
+                sent = [len(segment["text"]) for segment in self.segments()]
+                self.assertEqual(len(sent), segments)
+                self.assertLessEqual(max(sent), 40_000)
+
+    def test_one_turn_beyond_the_limit_is_read_whole(self):
+        provider = self.session()
+        self.capture(provider, "\U0001f600" * 60_000 + "\nDecision: last", "Decision: no label")
+        with self.assertNoLogs(LOGGER, "WARNING"):
+            provider.on_session_end([])
+        self.assertEqual(self.read, ["last"])
+        self.assertEqual([("max_chars" in s) for s in self.segments()], [True, False])
+
+    def test_the_cut_of_a_turn_that_is_too_long_ends_with_that_turn(self):
+        provider = self.session()
+        self.capture(provider, "big" + "x" * 1_100_000, "two" + "x" * 100_000)
+        with self.assertLogs(LOGGER, "WARNING") as logs:
+            provider.on_session_end([])
+        self.assertIn("only its first 65536 characters are sent", logs.output[0])
+        lengths = [len(segment["text"]) for segment in self.segments()]
+        self.assertEqual(lengths, [65_536, 100_003 + len("User: \nAssistant: answer")])
+        self.assertEqual([s["max_chars"] for s in self.segments()], lengths)
+
+
 class FailureTests(_TurnsTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -182,6 +258,75 @@ class FailureTests(_TurnsTestCase):
         self.assertEqual(self.questions(), [["q00"], ["q01"], ["q02"], ["q03"]])
         self.assertEqual(self.kept(provider), [])
 
+    def answer_to_q01(self, answer: dict) -> None:
+        """``answer`` is what the core says to the segment with that turn."""
+
+        def reply(conn, request):
+            said = {"result": {}, **(answer if b"q01" in request.raw else {})}
+            if "error" in said:
+                del said["result"]
+            conn.sendall(http("200 OK", json.dumps({"id": request.body["id"], **said}).encode()))
+
+        self.server.on("tools/call", reply)
+
+    def flush_twice(self, answer: dict) -> tuple[list[str], str]:
+        """What is kept after ``answer`` to one of four segments, and the log.
+        The next flush, which the core takes, has to send what was kept."""
+        self.server.requests.clear()
+        self.server.on("tools/call", send_json({}))
+        provider = self.long_session()
+        self.answer_to_q01(answer)
+        with self.assertLogs(LOGGER, "WARNING") as logs:
+            provider.on_pre_compress([])
+        self.assertEqual(self.questions(), [["q00"], ["q01"], ["q02"], ["q03"]])
+        kept = self.kept(provider)
+        self.server.requests.clear()
+        self.server.on("tools/call", send_json({}))
+        provider.on_session_end([])
+        self.assertEqual(sum(self.questions(), []), kept)
+        return kept, "".join(logs.output)
+
+    @staticmethod
+    def tool_error(code: object) -> dict:
+        said = [{"type": "text", "text": "the tool\nsays why"}]
+        meta = {"open-second-brain/error": {"code": code}}
+        return {"result": {"isError": True, "content": said, "_meta": meta}}
+
+    def test_a_capture_of_which_nothing_was_stored_is_kept(self):
+        errors = {"count": 0, "records": [], "errors": ["the tool says why"]}
+        frozen = {"message": "the tool says why", "data": {"code": "vault_frozen"}}
+        for name, answer in {
+            "errors and no record": {"result": {"structuredContent": errors, "isError": False}},
+            "a frozen brain": {"error": frozen},
+            "no configuration": self.tool_error("config_unreadable"),
+        }.items():
+            with self.subTest(name):
+                kept, log = self.flush_twice(answer)
+                self.assertEqual(kept, ["q01"])
+                self.assertIn("1 captured turn is kept for the next flush: the tool says why", log)
+
+    def test_a_capture_that_may_be_stored_in_part_is_given_up_with_the_reason(self):
+        part = {"count": 1, "records": [{}], "errors": ["the tool says why"]}
+        for name, answer, reason in (
+            ("a part", {"result": {"structuredContent": part}}, "only a part of their records"),
+            ("unknown", self.tool_error("internal_error"), "given up: the tool says why"),
+            ("odd code", self.tool_error(["vault_frozen"]), "given up: the tool says why"),
+            ("no code", {"result": {"isError": True}}, "given up: the tool reports an error"),
+        ):
+            with self.subTest(name):
+                kept, log = self.flush_twice(answer)
+                self.assertEqual(kept, [])
+                self.assertIn("1 captured turn is given up", log)
+                self.assertIn(reason, log)
+
+    def test_the_codes_are_those_of_the_server(self):
+        source = "".join(
+            (ROOT / "src" / "mcp" / name).read_text(encoding="utf-8")
+            for name in ("frozen-refusal.ts", "stale-server.ts", "tool-error-codes.ts")
+        )
+        for code in (*provider_module._PASSING_REFUSALS, "open-second-brain/error"):
+            self.assertIn(f'"{code}"', source)
+
     def test_turns_wait_while_the_key_is_refused(self):
         provider = self.long_session()
         refused = send_raw(http("401 Unauthorized"))
@@ -201,6 +346,18 @@ class FailureTests(_TurnsTestCase):
         ):
             provider.on_pre_compress([])
         self.assertEqual(self.kept(provider), ["q02", "q03"])
+        self.assertIn("2 captured turns are given up", "".join(logs.output))
+
+    def test_the_bound_leaves_no_gap_before_a_newer_turn(self):
+        provider = self.session()
+        self.capture(provider, "old", "big" + "x" * 2000, "new")
+        self.server.on("tools/call", AWAY)
+        with (
+            patch.object(provider_module, "_KEPT_TURNS_CHARS", 1100),
+            self.assertLogs(LOGGER, "WARNING") as logs,
+        ):
+            provider.on_pre_compress([])
+        self.assertEqual(self.kept(provider), ["new"])
         self.assertIn("2 captured turns are given up", "".join(logs.output))
 
     def test_a_refused_call_is_logged_with_its_reason(self):
@@ -254,13 +411,90 @@ class ClosingTests(_TurnsTestCase):
         self.assertEqual(len(self.server.calls("initialize")), 1)
         self.assertEqual(self.kept(provider), ["one"])
 
-    def test_the_limit_is_thirty_seconds_and_new_for_a_session_that_goes_on(self):
+    def test_the_steps_of_a_closing_have_thirty_seconds_together(self):
+        clock = self.clock()
         provider = self.session()
-        self.assertAlmostEqual(provider._close_by() - time.monotonic(), 30.0, delta=2.0)
-        first = provider._close_by()
-        self.assertEqual(provider._close_by(), first)
         self.capture(provider, "one")
-        self.assertGreater(provider._close_by(), first)
+        cost = 0.0
+        limits: list[float] = []
+
+        def away(_bridge, _name, _args, *, until):
+            limits.append(until - clock.now)
+            clock.now += cost
+            raise BridgeUnavailableError("away")
+
+        def step(run, seconds: float) -> float:
+            """The seconds ``run`` had, of which it takes ``seconds``."""
+            nonlocal cost
+            limits.clear()
+            cost = seconds / 2  # the end of a session tries twice
+            with self.assertLogs(LOGGER, "WARNING"):
+                run()
+            return limits[0]
+
+        def end() -> None:
+            provider.on_session_end([])
+
+        with patch.object(HttpBrainBridge, "call_tool", away):
+            self.assertEqual(step(end, 10), 30)
+            clock.now += 25  # not a time the closing took
+            self.assertEqual(step(end, 20), 20)
+            self.assertEqual(step(end, 0), 0)  # used up
+            clock.now += 31
+            self.assertEqual(step(end, 30), 30)  # another closing
+            self.capture(provider, "two")
+            self.assertEqual(step(end, 30), 30)  # the session went on
+            self.assertEqual(step(lambda: provider.initialize("t"), 0), 0)
+            self.assertEqual(step(end, 10), 30)
+            self.assertEqual(step(lambda: provider.initialize("u"), 0), 20)
+
+    def test_a_server_that_is_back_before_the_shutdown_gets_the_turns(self):
+        clock = self.clock()
+        provider = self.session()
+        self.capture(provider, "one")
+        self.server.on("tools/call", AWAY)
+        with self.assertLogs(LOGGER, "WARNING"):
+            provider.on_session_end([])
+        self.server.requests.clear()
+        self.server.on("tools/call", send_json({}))
+        clock.now += 40
+        provider.shutdown()
+        self.assertEqual(self.questions(), [["one"]])
+        self.assertEqual(self.kept(provider), [])
+
+    def test_turns_the_limit_leaves_no_time_for_are_kept(self):
+        clock = self.clock()
+        provider = self.session()
+        names = [f"q{n:02}" for n in range(12)]
+        self.capture(provider, *(name + "x" * 30_000 for name in names))
+        call_tool = HttpBrainBridge.call_tool
+
+        def slow(*args, **kwargs):
+            result = call_tool(*args, **kwargs)
+            clock.now += 4
+            return result
+
+        with (
+            patch.object(HttpBrainBridge, "call_tool", slow),
+            self.assertLogs(LOGGER, "WARNING") as logs,
+        ):
+            provider.on_session_end([])
+        self.assertEqual(sum(self.questions(), []), names[:8])
+        self.assertEqual(self.kept(provider), names[8:])
+        self.assertIn("4 captured turns are kept for the next flush", "".join(logs.output))
+
+    def test_the_flush_before_a_new_session_has_the_limit_too(self):
+        os.environ["OPEN_SECOND_BRAIN_MCP_TIMEOUT"] = "30"
+        provider = self.session()
+        self.capture(provider, "one")
+        self.server.on("tools/call", self.server.hang)
+        began = time.monotonic()
+        with (
+            patch.object(provider_module, "_CLOSE_SECONDS", 1.0),
+            self.assertLogs(LOGGER, "WARNING"),
+        ):
+            provider.initialize("t")
+        self.assertLess(time.monotonic() - began, PROMPT)
 
 
 class OtherServerTests(_TurnsTestCase):
@@ -297,6 +531,25 @@ class OtherServerTests(_TurnsTestCase):
                     self.assertEqual(self.segments(), [])
                     self.assertEqual(self.segments(self.other), [])
 
+    def test_unsent_turns_do_not_follow_to_another_profile_with_the_same_key(self):
+        homes = [str(self.config.parent / name) for name in ("home-a", "home-b")]
+        for agent, home in (("beta", homes[0]), ("alpha", homes[1])):
+            with self.subTest(agent=agent, home=home):
+                os.environ["VAULT_AGENT_NAME"] = "alpha"
+                self.server.on("tools/call", send_json({}))
+                provider = provider_module.OpenSecondBrainMemoryProvider()
+                provider.initialize("s", hermes_home=homes[0])
+                self.capture(provider, "one")
+                self.server.on("tools/call", AWAY)
+                os.environ["VAULT_AGENT_NAME"] = agent
+                with self.assertLogs(LOGGER, "WARNING") as logs:
+                    provider.initialize("t", hermes_home=home)
+                self.assertIn("1 turn was captured for another", "".join(logs.output))
+                self.server.requests.clear()
+                self.server.on("tools/call", send_json({}))
+                provider.on_session_end([])
+                self.assertEqual(self.segments(), [])
+
     def test_unsent_turns_do_not_follow_to_a_local_child(self):
         provider = self.unsent(False)
         del os.environ[URL]
@@ -315,8 +568,11 @@ class OtherServerTests(_TurnsTestCase):
         self.server.requests.clear()
         self.server.on("tools/call", send_json({}))
         provider.initialize("t")
+        self.capture(provider, "two")
         provider.on_session_end([])
-        self.assertEqual(self.questions(), [["one"]])
+        self.assertEqual(self.questions(), [["one"], ["two"]])
+        # Each under the session it was captured in.
+        self.assertEqual([s["session_id"] for s in self.segments()], ["s", "t"])
 
 
 if __name__ == "__main__":
