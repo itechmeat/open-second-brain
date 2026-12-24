@@ -16,6 +16,7 @@ import { join } from "node:path";
 
 import { runsPulseWrite } from "../../hooks/lib/detect.ts";
 import { ownerVerbIn } from "../../src/core/store/constants.ts";
+import { runShellCase } from "../helpers/shell-case.ts";
 
 const O2B = "o2b";
 const IMPORT = `${O2B} brain bank-import`;
@@ -151,13 +152,12 @@ describe("the import with the owner's flag", () => {
     "refused by the program with the words a shell makes of: %s",
     async (command) => {
       const stub = 'o2b() { for word in "$@"; do printf "word:%s\\n" "$word"; done; }';
-      const proc = Bun.spawn(["bash", "--noprofile", "--norc", "-c", lines(stub, command)], {
+      const run = await runShellCase(lines(stub, command), {
+        shell: "bash",
+        shellArgs: ["--noprofile", "--norc"],
         env: { PATH: "/usr/bin:/bin", ...SHELL_VALUES },
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "ignore",
       });
-      const words = (await new Response(proc.stdout).text())
+      const words = run.stdout
         .split("\n")
         .filter((line) => line.startsWith("word:"))
         .map((line) => line.slice("word:".length));
