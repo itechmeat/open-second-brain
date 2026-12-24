@@ -368,12 +368,18 @@ function tokenRotate(argv: string[]): number {
     return storeFailure(e);
   }
   const ended = limitsOf(record).endsAtMs <= Date.now();
+  const graceMinutes = ROTATION_GRACE_MS / 60_000;
+  const sameMap =
+    flags.has("vault") || flags.has("config")
+      ? " (with the --vault and --config of this command)"
+      : "";
   process.stdout.write(
     `token: ${record.name} rotated for agent ${JSON.stringify(record.agent)} - ` +
       (ended
         ? "it has ended, so neither the previous nor the new material works until it gets a new " +
-          `end: o2b mcp token limit --name ${record.name} --expires <value>; `
-        : `the previous material keeps authenticating for ${ROTATION_GRACE_MS / 60_000} minutes ` +
+          `end: o2b mcp token limit --name ${record.name} --expires <value>${sameMap}; the ` +
+          `previous material then works only within ${graceMinutes} minutes of this rotation; `
+        : `the previous material keeps authenticating for ${graceMinutes} minutes ` +
           "while you place the new one, then stops on its own; ") +
       "the new material is shown exactly once, stored only as a hash\n" +
       `  ${tokenMaterial}\n` +
