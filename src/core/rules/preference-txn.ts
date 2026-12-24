@@ -488,8 +488,13 @@ export function noUntrustedReplace(
     // The loader also returns a tombstoned rule, whose status is no trial status.
     const status: string | null = existing?.status ?? null;
     if (status === BRAIN_TOMBSTONE_STATUS) {
-      // First what a trusted restore is refused for too: it is no way out then.
-      noRewind(ctx);
+      // First what a trusted restore is refused for too: it is no way out then. That one
+      // compares a row that names no scope with the scope the store keeps beside it.
+      const inStore = ctx.vault === null || preferencesStoreOnly(ctx.vault, configPath);
+      const restored = inStore
+        ? withStandingScope(input, storePreferenceEntry(input.slug, configPath))
+        : input;
+      noRewind({ ...ctx, input: restored });
       throw new BrainCollisionError(
         BRAIN_COLLISION_KIND.ruleRetiredByOwner,
         `${id} is tombstoned (path=${ctx.path})`,

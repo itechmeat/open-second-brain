@@ -875,6 +875,15 @@ describe.each([
   });
 });
 
+test("a tombstoned rule with a scope the row names none of is the owner's to restore", () => {
+  brain("store");
+  confirm("agent", { scope: "drinks" });
+  const rows = rowsOf().map((row) => ({ ...row, scope: null }));
+  tombstone("store", "agent");
+  expect(restore(rows).failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
+  expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+});
+
 test.each(["files", "store"] as const)(
   "in a brain of %s, a rule a pass retired and that was tombstoned then stays so",
   (kind) => {
