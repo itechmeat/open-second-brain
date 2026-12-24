@@ -19,7 +19,7 @@ import { storeLiesIn } from "../store/switch-facts.ts";
 import { sameVaultPath } from "../state/layout.ts";
 import { migratedMark } from "../store/lane-records.ts";
 import { knownVaultId, migratedElsewhere, readMigrationBackup, storeVaultIds } from "./backup.ts";
-import { migrationDir } from "./journal.ts";
+import { describeUnseen, migrationDir, unseenHeldShards } from "./journal.ts";
 import { describeWait, firstMachineWait, mustWait } from "./migration-records.ts";
 import type { RunPlace } from "./place.ts";
 
@@ -82,7 +82,9 @@ export interface MissingMarkerId {
  *
  * A store lying in the vault holds that vault. A store outside it may serve
  * another one, so there the vault's oldest log line tells: imported under
- * some id, it says that this vault has one.
+ * some id, it says that this vault has one. A store that is not here in full,
+ * or cannot be read in full, may hold what names this vault, so no new id is
+ * given beside it.
  */
 export function idForMissingMarker(vault: string, at: RunPlace): MissingMarkerId | null {
   if (readVaultIdentity(vault) !== null) return null;
@@ -124,10 +126,9 @@ export function idForMissingMarker(vault: string, at: RunPlace): MissingMarkerId
       }
     }
     const item = oldestLogItem(vault);
-    // Nothing of the vault's own to import twice.
-    if (item === null) return null;
     const elsewhere = migratedElsewhere(own, vault);
-    const holding = [...idsHolding(store, at, item)].filter((id) => id !== elsewhere);
+    const holding =
+      item === null ? [] : [...idsHolding(store, at, item)].filter((id) => id !== elsewhere);
     if (holding.length > 0) {
       return refuse(
         `the brain store at ${root} already holds this vault's log under the marker it had ` +
@@ -140,6 +141,13 @@ export function idForMissingMarker(vault: string, at: RunPlace): MissingMarkerId
         `the brain store at ${root} is not here in full, so it cannot be told yet whether it ` +
           `holds this vault: ${describeWait(wait).replace(/\.$/, "")}. If this is the same ` +
           `vault, ${copy}`,
+      );
+    }
+    const unseen = describeUnseen(unseenHeldShards(store));
+    if (unseen !== null) {
+      return refuse(
+        `it cannot be told whether the brain store at ${root} holds this vault: ${unseen}. ` +
+          "Run `o2b brain doctor` to see what is wrong with the store",
       );
     }
     return null;

@@ -183,12 +183,19 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // The import records the automatic import's watermark at its final
     // pass, so that import starts from a point whose content is in the
     // store (`transition-watermark.ts`).
-    const result = importLateLegacyWrites(vault, options.at, store, agent, vaultId, {
-      preferenceText: host.preferenceText,
-      recordWatermark: true,
-      ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
-      ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
-    });
+    let result: TransitionResult;
+    try {
+      result = importLateLegacyWrites(vault, options.at, store, agent, vaultId, {
+        preferenceText: host.preferenceText,
+        recordWatermark: true,
+        ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
+        ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
+      });
+    } catch (error) {
+      // Sync brought the reason to wait after the look above.
+      if (error instanceof MigrationWaitingError) return waiting(store, error.wait);
+      throw error;
+    }
     // Everything of the vault is in the store only when the import settled
     // and held nothing back for a partition this machine lacks, as the
     // migration's verification demands. Only then does a vault configured

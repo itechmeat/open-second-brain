@@ -660,10 +660,15 @@ export function unfinishedMigrations(
   };
   const switched = new Map<string, StoreRecord>();
   const began = new Map<string, StoreRecord>();
+  // A run's cohort is the first record it writes: with it, `began` is exact.
+  const cohorts = new Set<string>();
   for (const r of settings) {
     if (!isHuman(r) || !current(r)) continue;
     if (r.kind === DEVICE_SWITCHED_KIND) keepBy(switched, r, -1);
-    if (r.kind === MIGRATION_COHORT_KIND) keepBy(began, r, -1);
+    if (r.kind === MIGRATION_COHORT_KIND) {
+      keepBy(began, r, -1);
+      cohorts.add(r.device);
+    }
   }
   for (const partition of store.partitions) {
     forEachPartitionRecord(
@@ -686,7 +691,9 @@ export function unfinishedMigrations(
   }
   const ownAt = own === undefined ? undefined : parseHlc(own.hlc)?.physical;
   for (const { device, at } of marks) {
-    if (switched.has(device)) continue;
+    // The mark is of the snapshot, taken before the first record: it never
+    // reverses the order the records gave, or both would wait for ever.
+    if (switched.has(device) || cohorts.has(device)) continue;
     const undone = rolledBack.get(device);
     const undoneAt = undone === undefined ? undefined : parseHlc(undone.hlc)?.physical;
     if (undone !== undefined && (at === null || (undoneAt ?? 0) >= at)) continue;

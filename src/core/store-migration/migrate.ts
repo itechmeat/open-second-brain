@@ -547,30 +547,35 @@ export function switchWithoutRun(
   }
   const holdsSomething = (): boolean =>
     lookAtDirectory(tree) !== "absent" && !holdsNothingToMigrate(vault, host);
+  /** Whether this machine is a later one, or null when the run decides. */
+  const look = (waitMs: number): { readonly later: boolean } | null => {
+    if (readMigrationGateState(options.at.dirs).kind !== "none" || holdsSomething()) return null;
+    if (mustWait(firstMachine(vault, store, { ...options, waitMs }))) return null;
+    const later = standingDoneRecords(store).length > 0;
+    const marker = markerWait(vault, store);
+    // With nothing to import, an id only the marks name holds up nothing.
+    const settled =
+      marker === null ? !later : marker.markerLeft === true || marker.fromMarks === true;
+    return settled ? { later } : null;
+  };
   if (readMigrationGateState(options.at.dirs).kind !== "none") return false;
   if (preflight(store, options)?.phase === "in-progress") return false;
-  if (holdsSomething()) return false;
-  if (mustWait(firstMachine(vault, store, options))) return false;
-  const later = standingDoneRecords(store).length > 0;
-  const marker = markerWait(vault, store);
-  // With nothing to import, an id only the marks name holds up nothing.
-  const settled =
-    marker === null ? !later : marker.markerLeft === true || marker.fromMarks === true;
-  if (!settled) return false;
+  if (look(options.waitMs ?? 0) === null) return false;
   requireDreamOwnerClaim(store, agent, host);
   // One of two starts at once records the switch; the other finds it here.
   const release = acquireTransitionImportLock(migrationDir(store), options.at);
   try {
     if (deviceSwitchedHere(store, store.device)) return true;
-    // Sync may have brought files meanwhile, whose settings only the run imports.
-    if (holdsSomething()) return false;
+    // Sync may have brought files or records meanwhile, or a run closed the gate.
+    const now = look(0);
+    if (now === null) return false;
     settingsRecord(
       store,
       agent,
       DEVICE_SWITCHED_KIND,
       deviceSwitchedBody(knownVaultId(vault, store), store.device),
     );
-    finishSwitch(vault, options.at, store, agent, !later, host);
+    finishSwitch(vault, options.at, store, agent, !now.later, host);
   } finally {
     release();
   }

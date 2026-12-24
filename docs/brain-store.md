@@ -2356,15 +2356,17 @@ and doctor say which one it is and what to run:
   without it. When the store lies in the vault, the store tells the id, by
   its migration records or, before those arrive, by the imported records. If
   the first machine moved its `Brain/` folder out, `o2b brain
-  migrate-store` goes on with that id; if somebody deleted the folder, run
-  `o2b brain init` first, which writes the marker again with the same id.
+  migrate-store` goes on with that id. If this vault has a `Brain/` folder
+  that lacks only the marker, run `o2b brain init` first, which writes the
+  marker again with the same id. If the folder is not there at all, connect
+  this machine with `o2b init --vault <path>` instead.
 - **The marker is missing and the store lies outside the vault.** Such a
   store may serve another vault, so the id is not guessed. If it is the
   same vault, copy `vault-id.json` into `Brain/` from another machine of
   the vault. The first machine also keeps a copy in its state folder, at
   `stores/<store-id>/migration/backup/files/Brain/vault-id.json`. `o2b
   brain init` refuses there while the store holds the log of this vault, or
-  while the store has not arrived in full. If it is another vault, `o2b
+  while the store has not arrived or cannot be read in full. If it is another vault, `o2b
   brain init` gives it a marker of its own, also on a machine that already
   works in the store.
 
