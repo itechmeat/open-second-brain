@@ -136,15 +136,15 @@ test("an identity file that holds no object is named as one with no store id", (
   }
 });
 
-for (const hook of ["active-inject", "view-render"]) {
-  test(`the ${hook} hook of a switched machine survives a newer store and writes nothing`, async () => {
+for (const [hook, ...args] of [["active-inject"], ["view-render"], ["view-render", "--pass"]]) {
+  test(`the ${[hook, ...args].join(" ")} hook of a switched machine survives a newer store and writes nothing`, async () => {
     expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
     a.use();
     setFormat(2);
     const before = tree();
     const legacy = (readdirSync(join(a.vault, "Brain"), { recursive: true }) as string[]).length;
     const run = Bun.spawnSync(
-      [process.execPath, join(import.meta.dir, "../../../hooks", `${hook}.ts`)],
+      [process.execPath, join(import.meta.dir, "../../../hooks", `${hook}.ts`), ...args],
       {
         stdin: Buffer.from(
           JSON.stringify({ session_id: "s-1", hook_event_name: "SessionStart", cwd: a.vault }),

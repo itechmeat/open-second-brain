@@ -16,9 +16,9 @@ For every behaviour the check comes first, is run and seen failing, and the code
 
 ## 3. The view pass beside the start (design D10)
 
-- [ ] 3.1 `tests/hooks/view-render-worker.test.ts`: a pass due starts one process and renders nothing in place, two starts at once start one, none within the hour, equal bytes; the existing hook test follows the new division.
-- [ ] 3.2 The decision in `core/view`, the worker path in `hooks/view-render.ts`, the off variable in `tests/setup.ts`, the census lines of the detached start.
-- [ ] 3.3 The pass drops ledger rows as it reads (`src/core/view/pages.ts`), with a test that the pages are equal.
+- [x] 3.1 `tests/hooks/view-render-worker.test.ts`: a pass due starts one process and renders nothing in place, two starts at once start one, none within the hour, equal bytes; the existing hook test follows the new division.
+- [x] 3.2 The decision in `core/view`, the worker path in `hooks/view-render.ts`, the off variable in `tests/setup.ts`, the census lines of the detached start.
+- [x] 3.3 The pass drops ledger rows as it reads (`src/core/view/pages.ts`), with a test that the pages are equal.
 
 ## 4. One switch for the prompt side (design D6)
 

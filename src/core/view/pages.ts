@@ -37,7 +37,12 @@
 
 import { posix } from "node:path";
 
-import { DAY_MS, LOG_EVENT_KIND, PREFERENCE_EVIDENCE_KIND } from "../store/constants.ts";
+import {
+  DAY_MS,
+  LEDGER_ROW_KIND,
+  LOG_EVENT_KIND,
+  PREFERENCE_EVIDENCE_KIND,
+} from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import {
   foldPreferences,
@@ -165,15 +170,16 @@ const VIEW_EVENT_TYPES: ReadonlySet<unknown> = new Set([
 ]);
 
 /**
- * Whether the render needs `record`: every record but a log event no page
- * shows. A migrated store's log is mostly events of other types (evidence,
- * sessions, injections), and the render's read keeps only these, so it
- * never holds the whole log.
+ * Whether the render needs `record`: every record but a ledger row, which
+ * no page shows, and a log event no page shows. A migrated store's log is
+ * mostly events of other types (evidence, sessions, injections) and its
+ * ledgers hold a row per injection, so the render's read keeps neither.
  */
 export function isViewInput(
   record: StoreRecord,
   topics: Pick<ViewTopicOperations, "isDecisionEvent">,
 ): boolean {
+  if (record.kind === LEDGER_ROW_KIND) return false;
   return (
     record.kind !== LOG_EVENT_KIND ||
     VIEW_EVENT_TYPES.has(record.body["event_type"]) ||

@@ -104,7 +104,7 @@
         "Turns a reworded or deleted rule line of `about-me.md` or `rules.md` into a human change or retirement",
         "Applies a large edit the render refused as truncated, on the owner's command after its counts (`view accept`)",
         "Reads sync-tool conflict copies of a page as edits and removes them",
-        "Re-renders on the view writer at session start at most hourly (`view-render` hook) and after each dream pass",
+        "Re-renders at session start, at most hourly, in a process beside it (`view-render`), and after a dream pass",
         "Keeps replaced page versions as blobs and lists or prints them for 30 days (`view recover <page>`)",
         "Writes generated headings and labels in English; rules, notes and quotes stay as written, in any language"
       ],

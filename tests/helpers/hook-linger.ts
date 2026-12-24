@@ -22,5 +22,7 @@ export function lingerGuardEnv(): Record<string, string> {
     // service of its own either: nothing of it outlives the test
     // (`PULSE_WATCH_AUTO_ENV` in `src/core/pages/pulse/watch-unit.ts`).
     OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO: "false",
+    // Nor the hourly view pass, a detached process of the `view-render` hook.
+    OPEN_SECOND_BRAIN_VIEW_WORKER: "off",
   };
 }

@@ -50,6 +50,7 @@ import {
   type AutoViewTrigger,
 } from "../../src/core/view/auto-render.ts";
 import { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../../src/core/paths/index.ts";
+import { openView } from "../../src/core/view/index.ts";
 import { pulsePageFile, refreshPulsePage } from "../../src/core/view/pulse-page.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
 import { boardCheck, boardNameTaken } from "../../src/core/brain/doctor/board-check.ts";
@@ -276,25 +277,18 @@ describe("the automatic pass of each trigger", () => {
         expect(normalized["view/page-stats.json"]).toEqual({});
         expect(normalized["pulse/spellings.json"]).toContain('"schema":1');
         expect(normalized["seen-shards-<store>"]).toBeTruthy();
-        if (trigger === "session-start") {
-          expect(stateFiles).toContain("view/last-auto-pass.json");
-          expect(state["view/last-auto-pass.json"]).toBe(
-            `${JSON.stringify({ at: AUTO_NOW + 1000 })}\n`,
-          );
-        } else {
-          expect(stateFiles.some((rel) => rel.includes("last-auto-pass"))).toBe(false);
-          if (dreamState === undefined) dreamState = normalized;
-          else expect(normalized).toEqual(dreamState!);
-        }
+        // Whether a session start owes a pass is asked, and recorded,
+        // before the pass (`start-pass.ts`), never by the pass.
+        expect(stateFiles.some((rel) => rel.includes("last-auto-pass"))).toBe(false);
+        if (dreamState === undefined) dreamState = normalized;
+        else expect(normalized).toEqual(dreamState!);
       } finally {
         auto?.cleanup();
         auto = undefined;
       }
     }
     expect(dreamState).toBeDefined();
-    expect(states["dream"]).not.toContain("view/last-auto-pass.json");
-    expect(states["worker"]).not.toContain("view/last-auto-pass.json");
-    expect(states["session-start"]).toContain("view/last-auto-pass.json");
+    expect(Object.keys(states)).toEqual([...TRIGGERS]);
   });
 
   test("autoViewAudit names a rendered pass and an unfinished one", () => {
@@ -425,27 +419,22 @@ describe("the pulse page's header", () => {
 });
 
 describe("a configured folder inside the store", () => {
-  test("(a) a session start inside the hour returns throttled and writes nothing", () => {
+  test("(a) a session start inside the hour owes no pass, and the question writes nothing", async () => {
+    const { claimStartPass } = await openView().start();
+    const owed = (now: number): boolean =>
+      claimStartPass({ host: VIEW_PORTS.host, now: () => now });
     auto = makeAutoViewEnv("o2b-view-char-inside-a-");
     seedWriterStore(auto.root);
     const store = openStore({ root: auto.root, device: "dev-a" });
     settleClaim(store);
-    expect(
-      runAutoViewPass({
-        ...VIEW_PORTS,
-        trigger: "session-start",
-        now: () => AUTO_NOW + 1000,
-      })?.status,
-    ).toBe("rendered");
+    expect(owed(AUTO_NOW + 1000)).toBe(true);
+    expect(snapshotTree(store.deviceStateDir)["view/last-auto-pass.json"]).toBe(
+      `${JSON.stringify({ at: AUTO_NOW + 1000 })}\n`,
+    );
     const beforeRoot = snapshotTree(auto.parent);
     const inside = join(auto.root, "shared", "view");
     rememberSet(VIEW_TARGET_ENV, inside);
-    const result = runAutoViewPass({
-      ...VIEW_PORTS,
-      trigger: "session-start",
-      now: () => AUTO_NOW + 2000,
-    });
-    expect(result).toEqual({ status: "throttled" });
+    expect(owed(AUTO_NOW + 2000)).toBe(false);
     expect(snapshotTree(auto.parent)).toEqual(beforeRoot);
     expect(existsSync(inside)).toBe(false);
   });

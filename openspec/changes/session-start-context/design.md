@@ -165,7 +165,7 @@ The hourly pass of `view-render` reads the whole store before its limit applies 
 | D6 | `src/core/config.ts` | none: every hook named in D6 loads that file today | no new import |
 | D7 | `core/brain/notes` `settlement` | only the new hook and the staging call | the group is loaded only with the setting on |
 | D8, D9 | `core/audit/log-days.ts`, store readers | none | no new import |
-| D10 | `core/view` | none for the pass; the start loads less | the pin of the hook |
+| D10 | `core/view` | none for the pass; the start loads half of what it did | the pin of the hook |
 
 New writes to disk, each with its census line: the interest file and its claim (D7), the detached start (D10). New reader of private pages: none; the handoff lane is read in the shared partition only.
 

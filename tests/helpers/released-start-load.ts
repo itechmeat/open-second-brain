@@ -60,7 +60,7 @@ export const RELEASED_HOOK_LOADS: Readonly<Record<string, ReleasedLoad>> = {
   "gap-agenda": { released: 161 },
   "backlog-nudge": { released: 108 },
   "log-catchup": { released: 167, above: KERNEL_DOORS },
-  "view-render": { released: 430, above: KERNEL_DOORS },
+  "view-render": { released: 430 },
   "stop-log-guardrail": { released: 457 },
   "answer-quote-check": { released: 858 },
   "hygiene-digest": { released: 70, above: KERNEL_DOORS },

@@ -84,8 +84,9 @@ async function runHookEnv(
   payload: unknown,
   cwd: string,
   extra: Record<string, string>,
+  args: ReadonlyArray<string> = [],
 ): Promise<RunResult> {
-  const proc = Bun.spawn(["bun", "run", join(HOOKS, `${name}.ts`)], {
+  const proc = Bun.spawn(["bun", "run", join(HOOKS, `${name}.ts`), ...args], {
     cwd,
     stdin: "pipe",
     stdout: "pipe",
@@ -96,6 +97,8 @@ async function runHookEnv(
       OPEN_SECOND_BRAIN_SEARCH_FRESHEN_INTERVAL_S: "0",
       // No pulse board watch service outlives the test.
       OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO: "false",
+      // Nor a view pass: the pass itself runs below as a process of its own.
+      OPEN_SECOND_BRAIN_VIEW_WORKER: "off",
       ...extra,
     },
   });
@@ -217,7 +220,12 @@ describe("hooks with no vault", () => {
   const HOOK_CASES: Readonly<
     Record<
       string,
-      { payload: (cwd: string) => Record<string, unknown>; flags: Record<string, string> }
+      {
+        payload: (cwd: string) => Record<string, unknown>;
+        flags: Record<string, string>;
+        /** The process a hook starts for its work, run here in the test's own time. */
+        args?: ReadonlyArray<string>;
+      }
     >
   > = {
     "active-inject": {
@@ -239,6 +247,7 @@ describe("hooks with no vault", () => {
     "view-render": {
       payload: () => ({ hook_event_name: "SessionStart", source: "startup" }),
       flags: {},
+      args: ["--pass"],
     },
     "recall-inject": {
       payload: () => ({ hook_event_name: "UserPromptSubmit", prompt: "what about otters?" }),
@@ -347,6 +356,7 @@ describe("hooks with no vault", () => {
         { session_id: "nv-every", cwd, ...hook!.payload(cwd) },
         cwd,
         hook!.flags,
+        hook!.args,
       );
       expect({ hook: name, exit: res.exit, stderr: res.stderr }).toEqual({
         hook: name,

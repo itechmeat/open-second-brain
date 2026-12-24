@@ -240,6 +240,15 @@ if (process.env["OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO"] === undefined) {
   process.env["OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO"] = "false";
 }
 
+// The view-render hook (change session-start-context, design D10) starts
+// the hourly render pass as a detached process at a session start on a
+// machine on the brain store. A test suite must never leave a background
+// pass behind, so it is off here; the tests of the feature turn it on
+// while they run.
+if (process.env["OPEN_SECOND_BRAIN_VIEW_WORKER"] === undefined) {
+  process.env["OPEN_SECOND_BRAIN_VIEW_WORKER"] = "off";
+}
+
 // "Show the board" (change task-board, WP18) starts the platform's opener
 // (a browser, Obsidian) or the configured `board_open_command` on a
 // desktop session. A test suite must never start one, whatever a developer
