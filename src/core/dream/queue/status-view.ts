@@ -239,7 +239,7 @@ function agentNotReached(last: DreamAgentLastRun | null): string {
   if (last?.status === "no-time") {
     return (
       "the last pass had no time left to start the dream agent: raise " +
-      "`safeguard_timeout_dream_seconds`"
+      "`safeguard_timeout_dream_seconds` or `dream_agent_budget_ms`"
     );
   }
   if (last?.status !== "ran") {
@@ -255,7 +255,7 @@ function agentNotReached(last: DreamAgentLastRun | null): string {
   if (last.failed) {
     return (
       `the dream agent's last session ended early and not for lack of time, ${answered}: ` +
-      "`o2b dream status` shows how it ended, `o2b dream agent check` tests it"
+      "`o2b dream owner` shows how it ended, `o2b dream agent check` tests it"
     );
   }
   return `the dream agent's last session ended before it, ${answered}; a later pass answers it`;

@@ -176,7 +176,12 @@ function agentText(uses: string, last: Partial<DreamAgentLastRun> | null): strin
 
 describe("why an item was not reached names what held it", () => {
   test.each([
-    ["no time was left for the agent", { status: "no-time" }, "`safeguard_timeout_dream_seconds`"],
+    [
+      "no time was left for the agent",
+      { status: "no-time" },
+      "`safeguard_timeout_dream_seconds`",
+      "`dream_agent_budget_ms`",
+    ],
     [
       "the agent's session used its time",
       { ended: "timed-out", failed: true },
@@ -185,14 +190,15 @@ describe("why an item was not reached names what held it", () => {
     [
       "the agent's session ended early",
       { ended: "exited 1", failed: true },
+      "`o2b dream owner`",
       "`o2b dream agent check`",
     ],
     ["the agent's session ended before it", {}, "a later pass answers it"],
     ["the agent has not run yet", null, "has not been started for it yet"],
-  ] as const)("%s", async (_title, last, named) => {
+  ] as const)("%s", async (_title, last, ...named) => {
     await ask(f, "topic_route:off", route());
     const text = agentText("topic_route:off", last);
-    expect(text).toContain(named);
+    for (const one of named) expect(text).toContain(one);
     // The time of the decision model, which was never asked, changes nothing here.
     expect(text).not.toContain("dream.model_budget_ms");
   });
