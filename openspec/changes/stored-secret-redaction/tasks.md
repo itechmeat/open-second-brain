@@ -42,4 +42,4 @@ Each check is seen to fail on the code without the change it guards.
 
 - [x] 6.1 `docs/architecture.md`, `docs/how-it-works.md`, `docs/catalog/trust.json` and the generated index
 - [x] 6.2 `CHANGELOG.md` under Unreleased
-- [ ] 6.3 Build `openclaw/index.js` again
+- [x] 6.3 Build `openclaw/index.js` again
