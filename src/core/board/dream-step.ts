@@ -417,6 +417,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
         topics,
         logs: reads.logs ?? [],
         ...(reads.pointed !== undefined ? { pointed: reads.pointed } : {}),
+        ...(reads.scanAfter !== undefined ? { scanAfter: reads.scanAfter } : {}),
       }).warnings,
     );
   });
@@ -433,7 +434,11 @@ export const BOARD_CAPTURE_OFF_LINE =
   "offered for this machine's board";
 
 /** The summary's `board` part of `result`: counts and fixed words only. */
-function boardOutcome(result: BoardDreamStepResult, logsRead: boolean): DreamBoardOutcome {
+function boardOutcome(
+  result: BoardDreamStepResult,
+  reads: BoardDreamReads | undefined,
+): DreamBoardOutcome {
+  const logsRead = reads !== undefined && reads.scan !== "none";
   if (result.captureOff === true) {
     return {
       summary: BOARD_CAPTURE_OFF_LINE,
@@ -445,7 +450,10 @@ function boardOutcome(result: BoardDreamStepResult, logsRead: boolean): DreamBoa
   }
   const logs = logsRead
     ? `${result.offeredLogs} session log(s) of this machine admitted for this machine's board, ` +
-      `${result.withheldLogs} withheld (other workspaces)`
+      `${result.withheldLogs} withheld (other workspaces)` +
+      (reads.scan === "part"
+        ? ", from the part of the logs read in this pass's time; the next pass goes on from there"
+        : "")
     : "session logs of this machine not read in this pass";
   return {
     summary:
@@ -504,7 +512,7 @@ export function withBoardPass(
       });
       return {
         ...summary,
-        board: boardOutcome(result, reads !== undefined && reads.storeId === board.storeId),
+        board: boardOutcome(result, reads?.storeId === board.storeId ? reads : undefined),
       };
     };
     return store !== null ? run() : dream.withDreamPassLock(board, run);
