@@ -1944,7 +1944,6 @@ src/core/store-migration/destinations.ts
 src/core/store-migration/detached-launcher.ts
 src/core/store-migration/device-evidence.ts
 src/core/store-migration/device-silence.ts
-src/core/store-migration/device-state-layout.ts
 src/core/store-migration/dry-run.ts
 src/core/store-migration/exporters.ts
 src/core/store-migration/freeze-carry.ts

@@ -31,7 +31,6 @@
 {"rule":"D1","file":"tests/core/search/brain-store-record-text.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/state/foreign-manifest.test.ts","target":"src/core/store-migration/state-migrate.ts"}
 {"rule":"D1","file":"tests/core/state/inventory-read-only.test.ts","target":"src/core/store-migration/state-migrate.ts"}
-{"rule":"D1","file":"tests/core/state/layout.test.ts","target":"src/core/store-migration/device-state-layout.ts"}
 {"rule":"D1","file":"tests/core/state/layout.test.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/state/machine-state.test.ts","target":"src/core/store-migration/journal.ts"}
 {"rule":"D1","file":"tests/core/state/migrate.test.ts","target":"src/core/store-migration/state-migrate.ts"}
