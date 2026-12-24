@@ -11,6 +11,7 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import type { Trace } from "./trace-tool.ts";
 import {
   Device,
+  type LocatedRecord,
   type PrefObservation,
   observePref,
   prefState,
@@ -513,6 +514,122 @@ function runOwnerWins(trace: Trace): StepCheck[] {
   }
 }
 
+/** The model's deadlines as the times the replay writes. */
+const DEADLINES: Readonly<Record<string, string>> = {
+  "-": "-",
+  D0: "2026-11-09T00:00:00Z",
+  D1: "2026-11-24T00:00:00Z",
+  D2: "2026-12-20T00:00:00Z",
+};
+
+type Entries = ReadonlyArray<LocatedRecord>;
+
+/** The records the replay of `stateAsOne` makes on a device, by the model's name. */
+const stateWrites = (d: Device): Readonly<Record<string, () => Entries>> => {
+  const write = (
+    modelId: string,
+    authority: "human" | "agent",
+    until: string,
+    status?: "unconfirmed",
+  ): Entries =>
+    d.perform(modelId, () =>
+      d.write("rule", "P1", {
+        authority,
+        overwrite: true,
+        topic: "P1",
+        until: DEADLINES[until]!,
+        ...(status !== undefined ? { status } : {}),
+      }),
+    ).records;
+  return {
+    "owner-reject": () => d.perform("H", () => d.retire("rule", "user-rejected", "human")).records,
+    "owner-return": () => write("B", "human", "D0"),
+    trial: () => write("T1", "agent", "D1", "unconfirmed"),
+    "owner-deadline": () => write("D", "human", "D2", "unconfirmed"),
+    // A refresh comes from a machine that has not read the owner's deadline:
+    // it writes the rule again as it knows it.
+    "trial-refresh": () => write("T2", "agent", "D1", "unconfirmed"),
+    "pass-late": () =>
+      d.perform("RL", () => d.retire("rule", "expired-unconfirmed", "agent")).records,
+  };
+};
+
+/** A device that holds the rule as confirmed. */
+function stateDevice(prefix: string, name: string, ids: ReplayIds): Device {
+  const d = new Device(prefix, name, ids);
+  d.activate();
+  d.write("rule", "P1", { authority: "model", topic: "P1" });
+  for (const entry of d.eventRecords()) ids.modelIds.set(entry.record.id, "K");
+  return d;
+}
+
+/**
+ * The state row: which record the status, the reason and the deadline of a
+ * rule are read from. The deadline is compared only while the rule is on
+ * trial, the reason only while it is retired.
+ */
+function runStateAsOne(trace: Trace): StepCheck[] {
+  const ids = replayIds();
+  const dev = stateDevice(`o2b-so-${trace.schedule}-`, "dev-so", ids);
+  const checks: StepCheck[] = [];
+  let owner: Device | null = null;
+  const check = (index: number): void => {
+    const f = factOf(trace, index);
+    const obs = observePref(dev, "rule", ids.modelIds);
+    const decided = f["status"]["rec"] !== "K";
+    checks.push({
+      trace: trace.schedule,
+      step: index,
+      record: index === 0 ? "init" : recordOf(trace, index),
+      actual: {
+        status: obs.status,
+        ...(decided ? { statusAuth: obs.statusAuth, statusWinner: obs.statusWinner } : {}),
+        reason: obs.status === "retired" ? obs.reason : "-",
+        deadline: obs.deadline,
+        deadlineWinner: obs.deadlineWinner,
+      },
+      expected: {
+        status: f["status"]["value"],
+        ...(decided ? { statusAuth: f["status"]["auth"], statusWinner: f["status"]["rec"] } : {}),
+        reason: f["reason"],
+        deadline: DEADLINES[f["deadline"]["value"] as string],
+        deadlineWinner: f["deadline"]["rec"],
+      },
+    });
+  };
+  try {
+    const here = stateWrites(dev);
+    if (trace.initial === "owner-rejected") here["owner-reject"]!();
+    // The owner's return answers the rejection, so where the rejection is
+    // delivered after it both are made on the owner's device, in the order
+    // they happened, and copied in the order of the trace.
+    const order = trace.steps.map((_, index) => recordOf(trace, index + 1));
+    const returned = order.indexOf("owner-return");
+    const made = new Map<string, Entries>();
+    if (returned >= 0 && order.indexOf("owner-reject") > returned) {
+      owner = stateDevice(`o2b-so-h-${trace.schedule}-`, "dev-ho", ids);
+      const there = stateWrites(owner);
+      for (const name of ["owner-reject", "owner-return"]) made.set(name, there[name]!());
+    }
+    check(0);
+    for (const [at, record] of order.entries()) {
+      const copied = made.get(record);
+      if (copied !== undefined) {
+        dev.copyInto(owner!, copied, (entry) => ids.modelIds.get(entry.record.id) ?? record);
+      } else {
+        const act = here[record];
+        if (act === undefined) throw new Error(`stateAsOne replay: unknown record ${record}`);
+        act();
+      }
+      check(at + 1);
+    }
+    return checks;
+  } finally {
+    owner?.cleanup();
+    dev.cleanup();
+  }
+}
+
 export function replayTrace(trace: Trace): StepCheck[] {
   switch (trace.row) {
     case "retireKeeps":
@@ -529,6 +646,8 @@ export function replayTrace(trace: Trace): StepCheck[] {
       return replayStateOnly(trace);
     case "strikeGate":
       return replayStrikeGate(trace);
+    case "stateAsOne":
+      return runStateAsOne(trace);
     default:
       throw new Error(`replay: unknown row ${String(trace.row)}`);
   }

@@ -301,7 +301,8 @@ describe("a command that runs an owner's command stays refused", () => {
   });
 
   // One word of the verb is enough when the command gives it to the variable
-  // in its place; the other words come from outside.
+  // in its place; the other words come from outside. A flag is an operand,
+  // where a word from outside may be any file, so it stays written out.
   test.each(GIVEN_FORMS.map(([name, form]) => [name, form] as const))(
     "one word given by %s, the others from outside",
     (_name, form) => {
@@ -309,7 +310,9 @@ describe("a command that runs an owner's command stays refused", () => {
         for (const at of words.keys()) {
           const command = spelled(
             words,
-            words.map((_, n) => (n === at ? form : () => ({ word: `"$OUT${n}"` }))),
+            words.map((word, n) =>
+              n === at ? form : () => ({ word: word.startsWith("--") ? word : `"$OUT${n}"` }),
+            ),
           );
           expect(runsPulseWrite(command), command).toBe(true);
         }

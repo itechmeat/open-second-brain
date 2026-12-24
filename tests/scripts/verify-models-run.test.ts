@@ -673,7 +673,7 @@ const STORE_MIGRATION_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
 /** The protocol of the rule lifecycle model. */
 const RULE_LIFECYCLE_PROTOCOL = "rule-lifecycle";
 
-/** The 26 rule lifecycle checks (`verification/rule-lifecycle/checks.json`) as the runner reports them. */
+/** The 29 rule lifecycle checks (`verification/rule-lifecycle/checks.json`) as the runner reports them. */
 const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["rule-lifecycle", "retireKeeps", "invariant", "retireKeeps", 3, "PASS", "PASS"],
   ["rule-lifecycle", "retireKeeps-control", "control", "retireKeeps", 3, "FAIL", "FAIL"],
@@ -696,6 +696,9 @@ const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["rule-lifecycle", "strikeGate", "invariant", "strikeGate", 3, "PASS", "PASS"],
   ["rule-lifecycle", "strikeGate-control", "control", "strikeGate", 3, "FAIL", "FAIL"],
   ["rule-lifecycle", "strikeGate-witness", "witness", "strikeGateUnreached", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "stateAsOne", "invariant", "stateAsOne", 3, "PASS", "PASS"],
+  ["rule-lifecycle", "stateAsOne-control", "control", "stateAsOne", 3, "FAIL", "FAIL"],
+  ["rule-lifecycle", "stateAsOne-witness", "witness", "stateAsOneUnreached", 3, "FAIL", "FAIL"],
   ["rule-lifecycle", "retiredStays-create", "witness", "createUnreached", 3, "FAIL", "FAIL"],
   ["rule-lifecycle", "mergeOnce-limitA", "witness", "limitAUnreached", 4, "FAIL", "FAIL"],
   ["rule-lifecycle", "mergeOnce-limitB", "witness", "limitBUnreached", 4, "FAIL", "FAIL"],

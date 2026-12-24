@@ -1,6 +1,6 @@
 # Invariants of the rule lifecycle
 
-The seven definitions of the rule lifecycle model of Open Second Brain, in the
+The eight definitions of the rule lifecycle model of Open Second Brain, in the
 order of the acceptance matrix. Each has one sentence, its sources in
 `source-packet.md`, a pair of hand-worked inputs that differ in one fact with
 both expected results, its status under rule 11 of
@@ -26,6 +26,7 @@ change that declares the module.
 | `chainTip` | A chain walk reports a resolved live tip only for a rule the walking device folds unsuperseded; a dangling successor gives `resolvedAll` false, and a cycle or an exhausted depth gives `cycle` true. | S4, S5 | accepted | `UNKNOWN_TIP` | `chainTipUnreached` |
 | `stateOnly` | A state record carries no words, never makes a rule exist or brings back one a removal ended, and loses to the record it comes from wherever both are read. | S2, S4 | accepted | `STATE_AFTER_SOURCE` | `stateOnlyUnreached` |
 | `strikeGate` | An agent's rule about the person whose words the owner did not write is refused exactly when its strike identity holds at least the limit of strikes stamped from 30 days before to one day after the write, both ends included, and the write carries no sentence of the owner. | S2, S3, S4 | accepted | `NO_STRIKE_WINDOW` | `strikeGateUnreached` |
+| `stateAsOne` | The state of a rule is read as one thing: the owner's rejection decides the status until the owner's return, and from it on only the records written since; a retired rule reads with the reason of the record that retired it; a rule on trial has the deadline of its own trial, never the one of an earlier life, whatever authority holds that one, and the deadline the owner sets during the trial stays when a device that has not read it writes the trial again. | S2 | accepted | `EACH_FIELD_ALONE` | `stateAsOneUnreached` |
 
 The accepted limits have their own witnesses: `mergeOnce-limitA` for
 concurrent merges of one pair on two devices, `mergeOnce-limitB` for late
@@ -80,6 +81,13 @@ retired has the witness `retiredStays-create`.
    from 30 days before to one day after the write. Left: the write is refused
    with `person_rule_gated` and the gate's remedy, and no strike is added.
    Right: the write is accepted.
+8. `stateAsOne`. Left: a rule the owner rejected and brought back is put on
+   trial by an agent with the deadline D1; the owner's return holds the older
+   deadline D0 at the owner's authority. Right: the same records, and then the
+   owner's deadline D2 stamped **after** the trial. S2 gives a trial the
+   deadline of the record that made the rule unconfirmed unless the register
+   was won since the trial began. Left: the rule reads D1 from the trial's
+   record. Right: it reads D2 from the owner's record.
 
 ## Additional cases
 
@@ -106,3 +114,9 @@ retired has the witness `retiredStays-create`.
    classification are never refused or counted; a feedback write whose
    supplied agent name differs from its strike identity is counted against the
    identity; the other agent's strikes are not counted.
+5. `stateAsOne`: the owner's return after the owner's rejection is confirmed, in
+   both delivery orders of the two; a pass that retires the rule after it leaves
+   a whole retirement with the reason `expired-unconfirmed`, although the return
+   holds the reason register as cleared, and the rejection delivered after both
+   changes nothing. A refresh by a machine that has not read the owner's
+   deadline does not replace it.
