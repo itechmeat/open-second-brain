@@ -404,31 +404,39 @@ test("two runs that connect the machine at once leave one switch record", async 
   expect(switches()).toHaveLength(1);
 });
 
-test("a vault folder that is not there is refused, and its memory is migrated once it is back", async () => {
-  // Memory in files that this machine never migrated, on a disk that is not mounted.
-  treeLeaves();
-  arrive((brain) => {
-    mkdirSync(join(brain, "log"));
-    writeFileSync(join(b.vault, ...OWN_LOG.split("/")), `${OWN_ROW}\n`);
-  });
-  const own = join(fleet.parent, "own-store");
-  cpSync(b.vaultStore, own, { recursive: true });
-  process.env[STORE_ROOT_ENV] = own;
-  const away = join(fleet.parent, "unmounted");
-  renameSync(b.vault, away);
+test.each(["in the vault", "outside the vault"])(
+  "a vault folder that is not there is refused, and its memory is migrated once it is back (store %s)",
+  async (place) => {
+    // Memory in files that this machine never migrated, on a disk that is not mounted.
+    treeLeaves();
+    arrive((brain) => {
+      mkdirSync(join(brain, "log"));
+      writeFileSync(join(b.vault, ...OWN_LOG.split("/")), `${OWN_ROW}\n`);
+    });
+    const outside = join(fleet.parent, "own-store");
+    if (place === "outside the vault") {
+      cpSync(b.vaultStore, outside, { recursive: true });
+      process.env[STORE_ROOT_ENV] = outside;
+    }
+    const away = join(fleet.parent, "unmounted");
+    renameSync(b.vault, away);
 
-  const refused = await o2b("brain", "migrate-store");
+    const refused = await o2b("brain", "migrate-store");
 
-  expect(refused.returncode).toBe(1);
-  expect(refused.stderr).toContain(`the vault folder ${b.vault} is not there`);
-  expect(existsSync(b.vault)).toBe(false);
-  expect(recordsAt(own).filter((r) => r.device === "dev-b")).toEqual([]);
+    expect(refused.returncode).toBe(1);
+    expect(refused.stderr).toContain(`the vault folder ${b.vault} is not there`);
+    expect(refused.stderr).not.toContain("o2b store init");
+    expect(existsSync(b.vault)).toBe(false);
 
-  renameSync(away, b.vault);
-  delete process.env[STORE_ROOT_ENV];
-  expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
-  expect(JSON.stringify(b.records())).toContain("written on dev-b");
-});
+    renameSync(away, b.vault);
+    for (const root of [b.vaultStore, ...(existsSync(outside) ? [outside] : [])]) {
+      expect(recordsAt(root).filter((r) => r.device === "dev-b")).toEqual([]);
+    }
+    delete process.env[STORE_ROOT_ENV];
+    expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
+    expect(JSON.stringify(b.records())).toContain("written on dev-b");
+  },
+);
 
 test.skipIf(process.platform === "win32")(
   "a Brain link whose target is not there is refused, and nothing is switched",

@@ -490,6 +490,19 @@ function finishSwitch(
   return claim.claimed ? store.device : claim.writer;
 }
 
+/**
+ * Refuse a vault whose folder is not there. It may be on a disk that is not
+ * mounted, with memory this machine has not migrated, and a store that lies
+ * in it is gone with it.
+ */
+export function refuseMissingVault(vault: string): void {
+  if (lookAtDirectory(vault) !== "absent") return;
+  throw new MigrationRefusedError(
+    `the vault folder ${vault} is not there, so it cannot be told what it holds; nothing was ` +
+      "changed. Mount or restore it, or point the machine config at the vault, then try again",
+  );
+}
+
 /** Whether `Brain/` holds no file, or only pages the release generates again. */
 function holdsNothingToMigrate(vault: string, host: StoreMigrationHost): boolean {
   // Its settings are to be migrated, and no brain is read twice to say so.
@@ -516,9 +529,8 @@ function holdsNothingToMigrate(vault: string, host: StoreMigrationHost): boolean
  * every such vault has left and the whole cut is here; a run of this machine
  * to resume; and a migration gate that is not free.
  *
- * Refused: a vault folder, or the target of a `Brain` link, that is not
- * there. It may be on a disk that is not mounted, with memory this machine
- * has not migrated.
+ * Refused: a `Brain` link whose target is not there. The folder may be on a
+ * disk that is not mounted, with memory this machine has not migrated.
  */
 export function switchWithoutRun(
   vault: string,
@@ -527,12 +539,6 @@ export function switchWithoutRun(
   agent: string,
   host: StoreMigrationHost,
 ): boolean {
-  if (lookAtDirectory(vault) === "absent") {
-    throw new MigrationRefusedError(
-      `the vault folder ${vault} is not there, so it cannot be told what it holds; nothing was ` +
-        "changed. Mount or restore it, or point the machine config at the vault, then try again",
-    );
-  }
   const tree = join(vault, BRAIN_ROOT_REL);
   try {
     refuseDeadTreeLink(vault);
