@@ -37,3 +37,4 @@
 - [x] 35. One lookup of a note by path, name, heading and alias for the writers that judge what a page cites and the readers that judge what it names; each spelling in the writers' table.
 - [x] 36. The two warnings about marks in the diagnosis of a machine with the store alone, and after a brain moved there.
 - [x] 37. A pack of a brain without a private page, compared byte by byte with the text as written; the folder of a hygiene finding; the mark of an exported page.
+- [x] 38. Private regions of open pages in every answer to a remote reader, whole and cut by a search window, with an open page of every lane in the test over all tools and resources.

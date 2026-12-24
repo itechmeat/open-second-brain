@@ -83,6 +83,12 @@ figures count it, a write to its name is refused, and an open page that links to
 it is shown as you wrote it. Where a name alone tells too much, keep it off open
 pages and choose another file name.
 
+**Private parts of open pages.** The text between `<private>` and `</private>`
+is no longer shown to a reader on another machine; until now it was. Look at
+what such parts hold if you serve your brain to others: what was read before
+cannot be called back. The page itself stays open, and a search for a word of
+the part still finds it. On this machine nothing changes.
+
 **Signals from private notes.** In a brain that still keeps its memory as files
 under `Brain/`, an `@o2b` marker in a private note now makes a private signal.
 Signals, rules and skill drafts that an earlier release made of such markers

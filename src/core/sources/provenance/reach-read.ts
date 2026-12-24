@@ -450,7 +450,12 @@ export function pageTextForRemote(
   return { refusal: null, text };
 }
 
-function pageTextAt(vault: string | null, path: string, cache: FrontmatterCache): string | null {
+/** The whole text of a page, from the store or its file; `null` when it cannot be read. */
+export function pageTextAt(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+): string | null {
   const stored = storedMemoryPageText(cache, vault, path);
   if (stored !== null) return stored;
   if (vault === null) return null;

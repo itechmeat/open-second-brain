@@ -34,6 +34,13 @@ export const MARK_KINDS = Object.keys(MARKS) as ReadonlyArray<MarkKind>;
 /** The name of a page that is nowhere, as long as the others. */
 export const ABSENT = "zzmissingmarkzz";
 
+/** The name of an open page of every lane that holds private regions, one of them longer than a chunk. */
+export const REGION_PAGE = "zzregionpagezz";
+/** What only the regions hold: beside a tag, and twice on each line far from both tags. */
+export const REGION_WORDS = ["zzneartagzz", "zzdeepinsidezz", "zzhushedzz"] as const;
+/** What the page says between its regions, and after them. */
+export const AFTER_REGION = "zzafterregionzz";
+
 /** Words every note holds, so a search and a topic meet all of them. */
 export const WORDS = "lattice widgets";
 
@@ -154,7 +161,27 @@ function markPages(vault: string, kind: MarkKind): void {
   }
 }
 
-export async function seedRemoteReaderVault(root: string): Promise<RemoteReaderVault> {
+/** Text with a short region inside a line, a long one, and words of the page around both. */
+function regionText(): string {
+  const [near, deep, hushed] = REGION_WORDS;
+  const line = `${deep} ${hushed} ${WORDS} and more words to fill it.`;
+  return [
+    `${WORDS} <private>${near} lattice</private> ${AFTER_REGION}`,
+    "",
+    `<private>${near} lattice`,
+    ...Array.from({ length: 120 }, (_, n) => `Line ${n} ${line}`),
+    "the end</private>",
+    "",
+    `${AFTER_REGION} ${WORDS}.`,
+    "",
+  ].join("\n");
+}
+
+/** The vault described above; with `regions`, an open page of every lane holds private regions too. */
+export async function seedRemoteReaderVault(
+  root: string,
+  { regions = false }: { readonly regions?: boolean } = {},
+): Promise<RemoteReaderVault> {
   const vault = join(root, "vault");
   const configPath = join(root, "config.yaml");
   for (const sub of ["preferences", "retired", "inbox", "log"]) {
@@ -208,8 +235,9 @@ export async function seedRemoteReaderVault(root: string): Promise<RemoteReaderV
     force_confirmed: true,
   });
 
-  for (const kind of MARK_KINDS) {
-    const name = MARKS[kind];
+  const pages: string[] = MARK_KINDS.map((kind) => MARKS[kind]);
+  if (regions) pages.push(REGION_PAGE);
+  for (const name of pages) {
     note(
       name,
       `---\nsubject: ${name}\n---\n\n# ${name}\n\n${WORDS} [[shared]] [[pref-shared]] [[missing-${name}]]\n`,
@@ -255,6 +283,10 @@ export async function seedRemoteReaderVault(root: string): Promise<RemoteReaderV
   for (const abs of markdownFiles(join(vault, "Brain"))) {
     if (!abs.endsWith("-old.md")) continue;
     writeFileSync(abs, readFileSync(abs, "utf8").replace(/^(id: .*)-old$/mu, "$1-renamed"));
+  }
+  for (const abs of markdownFiles(vault)) {
+    if (!abs.slice(vault.length).includes(REGION_PAGE)) continue;
+    writeFileSync(abs, `${readFileSync(abs, "utf8")}\n${regionText()}`);
   }
   await reindex();
   const pack = await local("brain_context_pack", {

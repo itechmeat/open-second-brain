@@ -34,6 +34,8 @@ import {
   storedTextTreatment,
 } from "../../core/sources/provenance/page-origin.ts";
 import { shapeStoredTextForDelivery } from "../../core/answers/delivery-shaping.ts";
+import { withoutPrivateParts } from "../../core/redactor.ts";
+import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
@@ -113,7 +115,10 @@ export function refWithheld(ctx: ServerContext): ((ref: string) => boolean) | un
  * read per distinct page however many serializers name it - and
  * delivered through the K1 shaper: fenced unless the page proves
  * operator-authorship, fail-closed to fenced on every absence, with the
- * fence's origin attribute naming the derived provenance.
+ * fence's origin attribute naming the derived provenance. What the page
+ * holds in a private region is taken out first: a body is often a slice
+ * of its page, and only the page tells whether the slice starts or ends
+ * inside a region.
  *
  * The fence lives inside the field the text was read from, so no output
  * schema changes; a reference the request's view withholds never
@@ -137,6 +142,12 @@ export function deliveryView(
   // folds rebuild answers, any other page reads as absent and is fenced.
   // Reading `ctx.vault` there would refuse the whole store-backed answer.
   const vault = contextVault(ctx);
+  const pages = new Map<string, string>();
+  const pageOf = (rel: string): string => {
+    let page = pages.get(rel);
+    if (page === undefined) pages.set(rel, (page = pageTextAt(vault, rel, cache) ?? ""));
+    return page;
+  };
   return {
     reach,
     shape(text: string, rel: string): string {
@@ -144,7 +155,7 @@ export function deliveryView(
       // Windows separators a caller's spelling carries so the probe
       // names the same page on every host.
       const origin = pageOriginForDelivery(vault, posixRel(rel), cache);
-      return shapeStoredTextForDelivery(text, {
+      return shapeStoredTextForDelivery(withoutPrivateParts(text, pageOf(posixRel(rel))), {
         treatment: storedTextTreatment(origin),
         origin: deliveryOriginLabel(origin),
       }).text;

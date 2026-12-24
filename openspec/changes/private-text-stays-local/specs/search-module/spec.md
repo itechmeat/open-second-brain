@@ -218,6 +218,21 @@ A context pack, a prepared context, a receipt, a trigger, a finding and a list o
 - **WHEN** a remote reader asks for a context pack
 - **THEN** the text of every page is the text as it was written
 
+### Requirement: A private region of an open page is not shown to a remote reader
+
+The text of a private region on a page a remote reader may read SHALL give way to a fixed placeholder in every tool result, resource body and refusal. Where an answer holds a piece cut from the page, the page SHALL decide which part of the piece is private. The answer to a reader on the same machine SHALL NOT change.
+
+#### Scenario: A search row inside a region
+
+- **GIVEN** an open page with a private region longer than one search chunk
+- **WHEN** a remote reader searches for a word that stands in the middle of the region
+- **THEN** the row holds the placeholder and no other word of the region
+
+#### Scenario: A region inside a line
+
+- **WHEN** a remote reader asks for a record with a private region between open words
+- **THEN** the open words are shown and the region is replaced by the placeholder
+
 ### Requirement: Rerankers and decision models on another machine follow the same page rule
 
 A reranker, a rerank probe and a decision model on another machine SHALL NOT be sent text of a page whose visibility cannot be told, or of a page that may not be sent because of what it repeats. One entry on another machine SHALL make the whole provider chain count as such. A model on this machine SHALL be sent what it was sent before. A private record that only a model on this machine may get SHALL NOT be sent to one that a proxy stands before.

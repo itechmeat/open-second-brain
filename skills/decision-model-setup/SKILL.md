@@ -184,10 +184,10 @@ loopback `laya` or `openjev` server, which needs none.
 - **Shadow sends data.** Every request in `shadow` or `enforce` carries
   vault text (candidates, turns or notes) to the processor `check` names.
 - **Private pages never leave.** Pages with `visibility: private` and
-  `<private>` regions are never sent. Everything else is masked, clipped
+  text inside a `private` tag are never sent. Everything else is masked, clipped
   and passed through the shared secret redaction, but names, e-mail
   addresses or paths inside a non-private note are sent as they are;
-  mark such text `<private>` if it must stay on the machine.
+  put such text inside a `private` tag if it must stay on the machine.
 - **Retention depends on the processor.** The model vendor offers zero
   retention only by enterprise arrangement; gateways add their own
   logging and retention terms. Point the user to the processor's terms:

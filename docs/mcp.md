@@ -5030,8 +5030,13 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `brain_context_pack_outcome` judge a stored receipt when it is read: an
   item that names such a page is left out, and with it the hash, the
   length, the budget and the skip count of the whole pack. A name written
-  in another way than by a link stays, and `brain_search` shows a readable page as
-  it is written.
+  in another way than by a link stays, and `brain_search` shows the links of a
+  readable page as they are written.
+- The text of a `<private>...</private>` region of a readable page gives way,
+  below local reach, to `***PRIVATE***` in every tool result, resource body and
+  refusal. A search row, a card or a chunk that starts or ends inside a region
+  is judged by the page it was cut from. A page is still found by the words of
+  its region, and text taken out of a page is found until the next index run.
 - Since v1.95.0 `brain_status` carries a `store` group stating what the
   snapshot can honestly measure about the memory store: the search writer
   lock's three-state read (`held` / `free` / `unknown` - a state the

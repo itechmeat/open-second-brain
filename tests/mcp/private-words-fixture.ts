@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 
 import { matchFrontmatterBlock, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts";
-import { stripPrivateRegions } from "../../src/core/redactor.ts";
+import { withoutPrivateParts } from "../../src/core/redactor.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import { isPathReadableAtReach } from "../../src/core/sources/provenance/reach-read.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
@@ -226,10 +226,13 @@ function filesBelow(dir: string): string[] {
     );
 }
 
-/** What a page says to a reader elsewhere: its head, and its text without the private regions. */
+/**
+ * What a page says to a reader elsewhere: its head, and its text as an answer
+ * gives it. That no answer gives more is what `remote-reader-census.test.ts` holds.
+ */
 function shownText(text: string): string {
   const head = matchFrontmatterBlock(text)?.length ?? 0;
-  return `${text.slice(0, head)}${stripPrivateRegions(text.slice(head))}`;
+  return `${text.slice(0, head)}${withoutPrivateParts(text.slice(head))}`;
 }
 
 const privateLine = (text: string): string | undefined =>

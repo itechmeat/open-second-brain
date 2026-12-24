@@ -1858,6 +1858,49 @@ export function carriesPrivateText(text: string, regions: ReadonlyArray<string>)
   return false;
 }
 
+/** What a window puts where it cut a text off. */
+const CUT_MARK_RE = /^\s*(?:…|\.{3})|(?:…|\.{3})\s*$/gu;
+/** A slice up to a close tag whose region began before it. */
+const TO_ORPHAN_CLOSE_RE = /^[\s\S]*<\/private\s*>/i;
+
+/**
+ * `text` for a reader who may not see private regions: each gives way to the
+ * placeholder. With `page`, the whole text `text` was cut from, so does the part
+ * of a region a cut left without its tags: by its place in the page where the
+ * slice stands there as it is, else line by line, where a line that also occurs
+ * inside a region goes too.
+ */
+export function withoutPrivateParts(text: string, page = ""): string {
+  const spans = privateRegionSpans(page);
+  const bare = text.replace(CUT_MARK_RE, "");
+  const at = spans.length === 0 || bare === "" ? -1 : page.indexOf(bare);
+  if (at >= 0) {
+    let out = "";
+    let cursor = at;
+    const end = at + bare.length;
+    for (const span of spans) {
+      if (span.end <= at || span.start >= end) continue;
+      out += page.slice(cursor, Math.max(cursor, span.start)) + PRIVATE_REGION_PLACEHOLDER;
+      cursor = Math.min(end, span.end);
+    }
+    return cursor === at ? text : text.replace(bare, () => out + page.slice(cursor, end));
+  }
+  const kept = stripPrivateRegions(text).replace(TO_ORPHAN_CLOSE_RE, PRIVATE_REGION_PLACEHOLDER);
+  // A card is cut from the page with every run of white space made one space.
+  const flat = (part: string): string => part.replace(/\s+/g, " ").trim();
+  const regions = spans.map((span) => flat(page.slice(span.start, span.end)));
+  const lines = kept
+    .split("\n")
+    .map((line) =>
+      carriesPrivateText(flat(line.replace(CUT_MARK_RE, "")), regions)
+        ? PRIVATE_REGION_PLACEHOLDER
+        : line,
+    );
+  return lines
+    .filter((line, n) => line !== PRIVATE_REGION_PLACEHOLDER || line !== lines[n - 1])
+    .join("\n");
+}
+
 export interface RedactRawOutputOptions {
   /**
    * Maximum input length before the truncation guard fires. Defaults to

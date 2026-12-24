@@ -24,8 +24,11 @@ import {
 } from "./remote-reader-answers.ts";
 import {
   ABSENT,
+  AFTER_REGION,
   MARKS,
   MARK_KINDS,
+  REGION_PAGE,
+  REGION_WORDS,
   callTool,
   request,
   seedRemoteReaderVault,
@@ -107,8 +110,11 @@ const ORDERED = Object.entries(REMOTE_READER_ANSWERS).toSorted(
   ([a], [b]) => Number(WRITERS.has(a)) - Number(WRITERS.has(b)),
 );
 
-const readUri = async (reach: TransportReach, uri: string): Promise<string> =>
-  JSON.stringify(await request(at, reach, "resources/read", { uri }));
+const readUri = async (
+  of: RemoteReaderVault,
+  reach: TransportReach,
+  uri: string,
+): Promise<string> => JSON.stringify(await request(of, reach, "resources/read", { uri }));
 
 test("every tool the server lists has an answer, and no answer outlives its tool", () => {
   expect(Object.keys(REMOTE_READER_ANSWERS).toSorted()).toEqual(
@@ -154,19 +160,19 @@ test("the answer to a new connection names no marked page", async () => {
 });
 
 /** Every call of the tables that lists. */
-function fixedCalls(): FixedCall[] {
+function fixedCalls(of = at): FixedCall[] {
   const calls: FixedCall[] = [];
   for (const { lists } of Object.values(REMOTE_RESOURCE_ANSWERS)) {
     for (const uri of lists ?? []) {
-      calls.push({ label: uri, ask: (reach) => readUri(reach, uri), meets: MARK_KINDS });
+      calls.push({ label: uri, ask: (reach) => readUri(of, reach, uri), meets: MARK_KINDS });
     }
   }
   for (const [name, answer] of ORDERED) {
     for (const list of answer.lists ?? []) {
-      const args = typeof list === "function" ? list(at) : list;
+      const args = typeof list === "function" ? list(of) : list;
       calls.push({
         label: `${name} ${JSON.stringify(args)}`,
-        ask: (reach) => callTool(at, reach, name, args),
+        ask: (reach) => callTool(of, reach, name, args),
         meets: meetsOf(answer),
       });
     }
@@ -175,11 +181,11 @@ function fixedCalls(): FixedCall[] {
 }
 
 /** Every call of the tables that names one page. */
-function namedCalls(): NamedCall[] {
+function namedCalls(of = at): NamedCall[] {
   const calls: NamedCall[] = [];
   for (const { pages } of Object.values(REMOTE_RESOURCE_ANSWERS)) {
     for (const uriOf of pages ?? []) {
-      const ask: AskFor = (reach, page) => readUri(reach, uriOf(page));
+      const ask: AskFor = (reach, page) => readUri(of, reach, uriOf(page));
       calls.push({ label: uriOf("NAME"), ask, meets: MARK_KINDS });
     }
   }
@@ -187,7 +193,7 @@ function namedCalls(): NamedCall[] {
     for (const argsFor of answer.pages ?? []) {
       calls.push({
         label: `${name} ${JSON.stringify(argsFor("NAME"))}`,
-        ask: (reach, page) => callTool(at, reach, name, argsFor(page)),
+        ask: (reach, page) => callTool(of, reach, name, argsFor(page)),
         meets: meetsOf(answer),
       });
     }
@@ -202,7 +208,7 @@ test(
     for (const { label, ask } of fixedCalls()) found.push(...(await leaks(label, ask)));
     for (const [address, answer] of Object.entries(REMOTE_RESOURCE_ANSWERS)) {
       if (answer.never === undefined) continue;
-      found.push(...(await leaks(address, (reach) => readUri(reach, address))));
+      found.push(...(await leaks(address, (reach) => readUri(at, reach, address))));
     }
     expect(found).toEqual([]);
   },
@@ -252,6 +258,57 @@ test(
       }
     }
     expect(found).toEqual([]);
+  },
+  SWEEP_TIMEOUT_MS,
+);
+
+/** The searches that cut a window out of a page around the word they look for. */
+const windowsOn = (word: string): ReadonlyArray<readonly [string, Record<string, unknown>]> => [
+  ["brain_search", { query: word, limit: 20 }],
+  ["brain_search", { query: word, limit: 20, disclosure: "cards" }],
+  ["brain_search", { query: word, limit: 20, evidence_pack: true, explain: true }],
+  ["brain_deep_synthesis", { topic: word }],
+  ["brain_unlinked_mentions", { id: "pref-shared" }],
+];
+
+/** The words of a region an answer holds, without those the caller asked with. */
+const regionWordsIn = (answer: string, asked = ""): string[] =>
+  REGION_WORDS.filter((word) => !asked.includes(word) && answer.includes(word));
+
+test(
+  "what stands in a private region of an open page reaches no remote reader",
+  async () => {
+    const own = await seedRemoteReaderVault(makeTemp("o2b-remote-reader-"), { regions: true });
+    const { local, remote } = TRANSPORT_REACH;
+    const found: string[] = [];
+    let around = 0;
+    const look = (label: string, answer: string, asked?: string): void => {
+      found.push(...regionWordsIn(answer, asked).map((word) => `${label} shows ${word}`));
+      if (answer.includes(AFTER_REGION)) around += 1;
+    };
+    // First of all, while the index still holds what the pages do: the calls below write.
+    for (const word of REGION_WORDS) {
+      for (const [name, args] of windowsOn(word)) {
+        look(`${name} ${word}`, await callTool(own, remote, name, args), word);
+      }
+      const shown = await callTool(own, local, "brain_search", { query: word, limit: 20 });
+      expect(regionWordsIn(shown, word), word).not.toEqual([]);
+    }
+    for (let chunk = 1; chunk <= 60; chunk += 1) {
+      const args = { chunk_id: chunk };
+      look(`chunk ${chunk}`, await callTool(own, remote, "brain_search_expand", args));
+    }
+    for (const { label, ask } of fixedCalls(own)) look(label, await ask(remote));
+    for (const { label, ask } of namedCalls(own)) look(label, await ask(remote, REGION_PAGE));
+    for (const { name, calls } of PROBE_ENTRIES) {
+      for (const { args } of calls) {
+        const given = typeof args === "function" ? args(own.vault) : args;
+        look(`${name} ${JSON.stringify(given)}`, await callTool(own, remote, name, given));
+      }
+    }
+    expect(found).toEqual([]);
+    // The rest of the page does arrive, or nothing was looked at.
+    expect(around).toBeGreaterThan(10);
   },
   SWEEP_TIMEOUT_MS,
 );
