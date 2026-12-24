@@ -848,8 +848,13 @@ function readoutOf(host: McpHttpHost, manager: Manager): NetworkServerReadout {
     service: manager.state(),
     record: readNetworkServerRecord(host.dirs),
     installed: OPEN_SECOND_BRAIN_VERSION,
+    started: existsSync(networkServerFiles(host.dirs, host.names).start),
   });
 }
+
+/** What is known of a server that runs without a record of itself. */
+const silentServer = (readout: NetworkServerReadout): string =>
+  `background network server: pid ${readout.pid} runs and has not said that it listens`;
 
 function status(argv: string[], host: McpHttpHost): number {
   const { flags } = parseFlags(argv, { json: { type: "boolean" } });
@@ -861,6 +866,12 @@ function status(argv: string[], host: McpHttpHost): number {
     return 0;
   }
   const { installed_version: installed } = readout;
+  if (readout.running && readout.url === null) {
+    host.out(silentServer(readout));
+    host.out("end it with: o2b mcp http stop");
+    host.out(`installed version ${installed}`);
+    return 0;
+  }
   if (readout.running) {
     host.out(`background network server runs: pid ${readout.pid}, ${readout.url}`);
     host.out(`started ${readout.started_at}`);
@@ -990,7 +1001,7 @@ export async function cmdMcpHttp(
 // The doctor and the removal
 // ---------------------------------------------------------------------------
 
-/** The `network_mcp` check of a machine with a record. Starts and stops nothing. */
+/** The `network_mcp` check of a machine with a record or a start. Starts and stops nothing. */
 export function checkNetworkMcp(host: McpHttpHost = thisMcpHttpHost()): CheckResult {
   const name = "network_mcp";
   const manager = managerOf(host);
@@ -1001,6 +1012,9 @@ export function checkNetworkMcp(host: McpHttpHost = thisMcpHttpHost()): CheckRes
   if (!readout.running) {
     const ended = readout.last_end === null ? "" : `; the last one ended: ${readout.last_end}`;
     return { name, ok: true, message: `no background network server runs${ended}` };
+  }
+  if (readout.url === null) {
+    return { name, ok: false, message: silentServer(readout), fix: "o2b mcp http stop" };
   }
   const message =
     `background network server pid ${readout.pid}, ${readout.url}, running version ` +

@@ -55,6 +55,8 @@ describe("the record of the network server", () => {
     const folder = join("/state", "open-second-brain", "mcp-http");
     expect(files.folder).toBe(folder);
     expect(files.record).toBe(join(folder, "server.json"));
+    // The doctor looks for this name before it loads the module.
+    expect(files.start).toBe(join(folder, "start.json"));
   });
 
   test("what is written is read back", () => {
@@ -201,6 +203,25 @@ describe("running is what the service manager says", () => {
     expect(at(runs, { ...RECORD, pid: 4243 })).toEqual(nothing);
     expect(at(runs, null)).toEqual(nothing);
     expect(at(none, RECORD)).toEqual(nothing);
+  });
+
+  test("a started service with a process and no record of it runs, without an address or a version", () => {
+    const at = (service: typeof runs, record: NetworkServerRecord | null) =>
+      networkServerReadout({ service, record, installed: "2.7.0", started: true });
+    const silent = {
+      running: true,
+      pid: 4242,
+      url: null,
+      started_at: null,
+      running_version: null,
+      installed_version: "2.7.0",
+      restart_needed: false,
+      last_end: null,
+    };
+    expect(at(runs, null)).toEqual(silent);
+    expect(at(runs, { ...RECORD, pid: 4243 })).toEqual(silent);
+    expect(at(runs, RECORD)).toMatchObject({ running: true, running_version: "2.6.4" });
+    expect(at(none, RECORD)).toMatchObject({ running: false, pid: null });
   });
 
   test("after a crash it says how the last one ended", () => {

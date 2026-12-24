@@ -24,7 +24,7 @@ import {
   sharedSocketDir,
 } from "../core/serving/index.ts";
 import { accessSync, constants, existsSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { type PlatformDirsEnv, stateRootDir } from "../core/paths/index.ts";
 import type { CheckResult } from "../core/types.ts";
@@ -178,11 +178,14 @@ export async function checkSharedMcp(
 
 /**
  * The check of the network server in the background (`network_mcp`), on a
- * machine that has a record of one. Without a record there is nothing to
- * check, and nothing about that server is loaded.
+ * machine that has a record of one, or the definition of its last start
+ * (`start.json` beside the record): that server may run without a record.
+ * Without either there is nothing to check, and nothing about that server
+ * is loaded.
  */
 export async function networkMcpResults(dirs: PlatformDirsEnv): Promise<CheckResult[]> {
-  if (!existsSync(join(stateRootDir(dirs), ...NETWORK_SERVER_RECORD))) return [];
+  const record = join(stateRootDir(dirs), ...NETWORK_SERVER_RECORD);
+  if (!existsSync(record) && !existsSync(join(dirname(record), "start.json"))) return [];
   const { checkNetworkMcp } = await import("./mcp-http.ts");
   return [checkNetworkMcp()];
 }

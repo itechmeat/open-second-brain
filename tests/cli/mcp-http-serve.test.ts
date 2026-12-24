@@ -14,6 +14,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -326,6 +327,12 @@ describe("a machine without a background server", () => {
 
     const state = join(home, "state", "open-second-brain", "mcp-http");
     mkdirSync(state, { recursive: true });
+    // The definition of a start alone: the server may run without a record.
+    writeFileSync(join(state, "start.json"), "{}");
+    const started = trace("doctor");
+    expect(loaded(started.files)).toEqual(own);
+    expect(started.stdout).toContain("network_mcp");
+    rmSync(join(state, "start.json"));
     writeFileSync(join(state, "server.json"), "{}");
     const doctor = trace("doctor");
     expect(loaded(doctor.files)).toEqual(own);

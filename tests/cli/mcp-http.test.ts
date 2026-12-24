@@ -455,6 +455,61 @@ for (const platform of PLATFORMS) {
       expect(said()).toContain("restart needed: o2b mcp http restart");
     });
 
+    test("a server that never said it listens is shown as running, to status and the doctor", async () => {
+      machine.manager.onStart = () => undefined;
+      machine.manager.refusesStop = true;
+      expect(await http("start")).toBe(1);
+      const silent = {
+        running: true,
+        pid: 1001,
+        url: null,
+        started_at: null,
+        running_version: null,
+        installed_version: version,
+        restart_needed: false,
+        last_end: null,
+      };
+      const statusJson = async (): Promise<unknown> => {
+        machine.out.length = 0;
+        expect(await http("status", "--json")).toBe(0);
+        return JSON.parse(machine.out.join(""));
+      };
+      expect(await statusJson()).toEqual(silent);
+      // A record of another process, left by an earlier run, changes nothing.
+      machine.record({ pid: process.pid });
+      expect(await statusJson()).toEqual(silent);
+      machine.out.length = 0;
+      expect(await http("status")).toBe(0);
+      const text = machine.out.join("\n");
+      expect(text).toContain("pid 1001 runs");
+      expect(text).toContain("has not said that it listens");
+      expect(text).toContain("o2b mcp http stop");
+      expect(text).not.toContain("no background network server runs");
+      expect(text).not.toContain("null");
+      const calls = machine.manager.stops.length;
+      expect(checkNetworkMcp(machine.host)).toEqual({
+        name: "network_mcp",
+        ok: false,
+        message: expect.stringMatching(/pid 1001 runs.*has not said that it listens/),
+        fix: "o2b mcp http stop",
+      });
+      expect(machine.manager.stops).toHaveLength(calls);
+    });
+
+    test("after a failed restart nothing runs, and status and the doctor say so", async () => {
+      expect(await http("start")).toBe(0);
+      machine.manager.onStart = (_started, manager) => manager.end({ code: 1 });
+      expect(await http("restart")).toBe(1);
+      expect(existsSync(join(machine.state, "start.json"))).toBe(true);
+      machine.out.length = 0;
+      expect(await http("status", "--json")).toBe(0);
+      expect(JSON.parse(machine.out.join(""))).toMatchObject({ running: false, pid: null });
+      expect(checkNetworkMcp(machine.host)).toMatchObject({
+        ok: true,
+        message: expect.stringContaining("no background network server runs"),
+      });
+    });
+
     test("status after a crash says how the server ended, not that it runs", async () => {
       expect(await http("start")).toBe(0);
       machine.manager.end({ signal: 9 });

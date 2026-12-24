@@ -267,20 +267,28 @@ export interface NetworkServerReadout {
   readonly last_end: string | null;
 }
 
-/** The record counts only while it names the main process the manager names. */
+/**
+ * The record counts only while it names the main process the manager names.
+ * Without one that counts, a service that was `started` (its definition is
+ * there) and has a process runs all the same: the server has not said that
+ * it listens, so its address and version are not known.
+ */
 export function networkServerReadout(input: {
   readonly service: NetworkServiceState;
   readonly record: NetworkServerRecord | null;
   readonly installed: string;
+  readonly started?: boolean;
 }): NetworkServerReadout {
   const { service, installed } = input;
   const record =
     service.running && service.pid !== null && input.record?.pid === service.pid
       ? input.record
       : null;
+  const silent = record === null && input.started === true && service.running;
+  const pid = record?.pid ?? (silent ? service.pid : null);
   return {
-    running: record !== null,
-    pid: record?.pid ?? null,
+    running: pid !== null,
+    pid,
     url: record?.url ?? null,
     started_at: record?.started_at ?? null,
     running_version: record?.version ?? null,
