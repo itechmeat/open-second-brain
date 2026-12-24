@@ -9,7 +9,7 @@
  * sync would carry to the next.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openInstall } from "../../src/core/install/index.ts";
@@ -168,9 +168,15 @@ describe("o2b brain init on a vault without Brain/ whose store holds records", (
     expect(remote).not.toContain("holds records and no store.json yet");
   });
 
-  test("settings that arrived before the store's identity file may be another device's switch", () => {
+  test.each([
+    ["the store's identity file", false],
+    ["the identity file of their partition", true],
+  ])("settings that arrived before %s may be another device's switch", (_label, otherIsHere) => {
     const inVault = join(env.vault, ".open-second-brain-store");
     delete process.env[STORE_ROOT_ENV];
+    if (otherIsHere) {
+      cpSync(join(env.storeRoot, "private"), join(inVault, "private"), { recursive: true });
+    }
     const settings = join(inVault, "shared", "settings", "dev-z");
     mkdirSync(settings, { recursive: true });
     writeFileSync(join(settings, "2026-12.jsonl"), "");

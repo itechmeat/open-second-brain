@@ -58,7 +58,12 @@ import { streamRefs } from "./digest-streams.ts";
 import { listShards } from "./shard-list.ts";
 import { inspectStore } from "./store-inspect.ts";
 import type { ReadableStore } from "./store-handle.ts";
-import { partitionDir, STORE_PARTITIONS, type StoreInspection } from "../store-engine/index.ts";
+import {
+  partitionDir,
+  STORE_PARTITIONS,
+  type StorePartition,
+  type StoreInspection,
+} from "../store-engine/index.ts";
 import {
   resolveConfiguredStoreRoot,
   stateDirsOf,
@@ -462,9 +467,13 @@ function holdsBrainRecords(root: string): boolean {
   return holdsShards(root, (stream) => stream !== MIGRATION_STREAM);
 }
 
-/** Whether a partition folder of the store at `root` has a shard of a stream that `counts`. */
-function holdsShards(root: string, counts: (stream: string) => boolean): boolean {
-  return STORE_PARTITIONS.some((partition) => {
+/** Whether a folder of `partitions` in the store at `root` has a shard of a stream that `counts`. */
+function holdsShards(
+  root: string,
+  counts: (stream: string) => boolean,
+  partitions: ReadonlyArray<StorePartition> = STORE_PARTITIONS,
+): boolean {
+  return partitions.some((partition) => {
     const dir = partitionDir(root, partition);
     return streamRefs(dir).some((ref) => counts(ref.stream) && listShards(dir, ref).length > 0);
   });
@@ -506,11 +515,11 @@ function vaultStoreInUse(
   const store = inspectStore(root);
   if (!holdsBrainRecords(root)) {
     if (!orSwitched) return null;
-    if (store === null) {
-      // Its settings may be the switch of another device, which cannot be read yet.
-      if (holdsShards(root, () => true)) throw stillArriving(root);
-      return null;
-    }
+    // Settings without the identity file of their partition cannot be read
+    // yet, and may be the switch of another device.
+    const unread = STORE_PARTITIONS.filter((p) => store?.partitions.has(p) !== true);
+    if (holdsShards(root, () => true, unread)) throw stillArriving(root);
+    if (store === null) return null;
     return switchedDevices(sharedSettings(store)).size > 0 ? root : null;
   }
   if (store === null) throw stillArriving(root);
