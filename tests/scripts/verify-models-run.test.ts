@@ -960,7 +960,7 @@ describe("the real sample", () => {
 describe("pins of the tools", () => {
   const EXACT = /^\d+\.\d+\.\d+$/;
   function pinProblems(manifest: { devDependencies?: Record<string, string> }): string[] {
-    const wanted = { "@informalsystems/quint": "0.35.0", "fast-check": "4.11.1" };
+    const wanted = { "@informalsystems/quint": "0.35.0", "fast-check": "5.0.1" };
     return Object.entries(wanted).flatMap(([name, version]) => {
       const pin = manifest.devDependencies?.[name];
       return pin !== undefined && EXACT.test(pin) && pin === version ? [] : [name];
@@ -994,7 +994,7 @@ describe("pins of the tools", () => {
       devDependencies: { ...manifest.devDependencies, "@informalsystems/quint": "^0.35.0" },
     };
     expect(pinProblems(ranged)).toEqual(["@informalsystems/quint"]);
-    const stale = { devDependencies: { ...manifest.devDependencies, "fast-check": "4.10.0" } };
+    const stale = { devDependencies: { ...manifest.devDependencies, "fast-check": "4.11.1" } };
     expect(pinProblems(stale)).toEqual(["fast-check"]);
   });
 

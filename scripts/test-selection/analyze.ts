@@ -8,7 +8,7 @@
  * owner, so a later pass can tell which operations a test can reach.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { collectImports } from "../boundaries/imports.ts";
 import { CHILD_PROCESS_SPECIFIERS } from "../boundaries/process-uses.ts";

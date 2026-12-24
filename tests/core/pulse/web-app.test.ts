@@ -71,10 +71,15 @@ function serve(options: { token?: string | null; hosts?: string[]; app?: PulseWe
   };
 }
 
-/** The headers of an answer but the two that differ between two answers. */
+/**
+ * The headers of an answer but the runtime's own that differ between two
+ * answers. Bun 1.5 names `connection` on the answer to a HEAD only.
+ */
 const steadyHeaders = (res: Response): Record<string, string> =>
   Object.fromEntries(
-    [...res.headers.entries()].filter(([name]) => !["date", "content-length"].includes(name)),
+    [...res.headers.entries()].filter(
+      ([name]) => !["connection", "date", "content-length"].includes(name),
+    ),
   );
 
 type Get = (path: string, init?: RequestInit) => Promise<Response>;
@@ -140,7 +145,9 @@ describe("the manifest", () => {
     const res = await get(PULSE_WEB_MANIFEST_ROUTE);
     expect(res.status).toBe(200);
     const headers = Object.fromEntries(
-      [...res.headers.entries()].filter(([name]) => !["date", "content-length"].includes(name)),
+      [...res.headers.entries()].filter(
+        ([name]) => !["connection", "date", "content-length"].includes(name),
+      ),
     );
     expect(headers).toEqual({
       "content-security-policy": SHELL.csp,

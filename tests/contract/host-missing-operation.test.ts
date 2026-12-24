@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "b
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openMaintenance } from "../../src/core/maintenance/index.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";

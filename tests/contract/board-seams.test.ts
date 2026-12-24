@@ -8,7 +8,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { moduleListing } from "../../scripts/boundaries/measure-module.ts";
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";

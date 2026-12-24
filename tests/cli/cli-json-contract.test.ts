@@ -9,10 +9,10 @@ import { redactSecrets } from "../../src/cli/json-helpers.ts";
 import { redactRawOutput } from "../../src/core/redactor.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
 pinHome("o2b-cli-json-home-");
-
-setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** A signal id: the shape every `_evidenced_by` wikilink points through. */
 const SIGNAL_ID = "sig-2026-08-16-secret-leak";

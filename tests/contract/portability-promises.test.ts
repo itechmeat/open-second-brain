@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { openPortability } from "../../src/core/brain/portability/index.ts";
@@ -218,7 +218,7 @@ const installed = (p: Place) =>
     .map((pack) => ({ name: pack.name, paths: pack.entries.map((e) => e.path).toSorted() }));
 
 describe("promise 2: an export does not depend on listing order", () => {
-  test("two vaults that receive the same content in different orders export the same bytes", () => {
+  test("two vaults that receive the same content in different orders export the same bytes", async () => {
     const name = fc.stringMatching(/^[a-z]{3,8}$/);
     const content = fc.uniqueArray(
       fc.record({ kind: fc.constantFrom("page", "rule"), name, text: name }),
@@ -233,7 +233,7 @@ describe("promise 2: an export does not depend on listing order", () => {
         okfBundle(p),
         portability.selectKnowledgePack(p.vault, ["tag:demo"], { policy }),
       ]);
-    fc.assert(
+    await fc.assert(
       fc.property(
         content.chain((items) =>
           fc.tuple(
@@ -269,12 +269,12 @@ describe("promise 2: an export does not depend on listing order", () => {
 });
 
 describe("promise 3: round trips preserve content", () => {
-  test("expand of compress returns its input", () => {
+  test("expand of compress returns its input", async () => {
     const piece = fc.oneof(
       fc.string(),
       fc.constantFrom("\u00a7", "`a  b`", "```\n x   y\n```\n", "\n\n\n\n", "          ", "\t"),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(piece, { maxLength: 12 }), (pieces) => {
         const text = pieces.join("");
         expect(expand(compress(text))).toBe(text);

@@ -6,7 +6,7 @@
  * same declaration.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import {
   declarationSpecifier,

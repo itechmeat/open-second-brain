@@ -8,7 +8,7 @@
  */
 import { realpathSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 const TSCONFIG = join(import.meta.dir, "..", "..", "tsconfig.json");
 const SOURCE = join(import.meta.dir, "..", "..", "src");

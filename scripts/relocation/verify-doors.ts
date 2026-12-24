@@ -21,7 +21,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { fileCycles } from "../boundaries/cycles.ts";
 import { buildGraph } from "../boundaries/graph.ts";

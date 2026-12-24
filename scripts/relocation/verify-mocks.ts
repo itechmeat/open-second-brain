@@ -5,7 +5,7 @@
  * comes under one it did not meet before.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { fileOf, parsed, type Side } from "./verify-names.ts";
 

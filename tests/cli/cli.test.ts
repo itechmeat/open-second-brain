@@ -21,12 +21,12 @@ import { FAKE_GITHUB_SECRET } from "../helpers/fake-credentials.ts";
 import { makeTestStore } from "../helpers/test-store.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
 // The doctor's `cli_launcher` check reads the bin folder of the home HOME names.
 pinHome("o2b-cli-test-home-");
 
 const GITHUB_REF = "$secret:GITHUB_TOKEN";
-
-setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let tmp: string;
 

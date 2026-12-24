@@ -144,8 +144,8 @@ export interface SharedServerOptions {
   readonly setTimer?: (fn: () => void, ms: number) => { cancel(): void };
   /**
    * Serve each accepted connection as a plain descriptor (`./fd-channel.ts`)
-   * rather than through the runtime's socket layer, which wakes the process
-   * every second while any connection is open. Default `true`; `false`
+   * rather than through the runtime's socket layer, which before Bun 1.5
+   * wakes the process every second while any connection is open. Default `true`; `false`
    * keeps every connection on the runtime's socket (tests of that path).
    */
   readonly takeOver?: boolean;

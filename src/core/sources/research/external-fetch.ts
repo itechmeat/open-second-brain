@@ -297,6 +297,12 @@ export async function keyedFetch(
       redact(`response payload was not valid: ${messageOf(err)}`),
     );
   }
+  // An empty body is no answer. The runtime parses one as JSON `null`, and a
+  // compressed body cut off early can arrive as an empty text without an
+  // error; either would read as "nothing found" and stay in the cache.
+  if (value === null || (typeof value === "string" && value.trim() === "")) {
+    throw new ExternalFetchError("payload", "response payload was empty");
+  }
 
   if (config.cache !== undefined) config.cache.set(cacheKey, value);
   return value;

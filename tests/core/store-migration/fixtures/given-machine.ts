@@ -17,6 +17,7 @@ import type {
   MigrationSite,
   StoreMigrationHost,
 } from "../../../../src/core/store-migration/index.ts";
+import { readOwnStartIdentity } from "../../../helpers/own-start-identity.ts";
 import { MIGRATION_HOST } from "../../../helpers/store-migration-operations.ts";
 
 export interface GivenMachine {
@@ -28,8 +29,13 @@ export interface GivenMachine {
   switched(): boolean;
 }
 
-/** Folders below `root`, as one platform's environment names them. */
+/**
+ * Folders below `root`, as one platform's environment names them. The
+ * caller may name them in the environment of the process and watch them, so
+ * the start of the process is read before (`own-start-identity.ts`).
+ */
 export function foldersBelow(root: string): Record<string, string> {
+  readOwnStartIdentity();
   const env = {
     HOME: join(root, "home"),
     USERPROFILE: join(root, "home"),

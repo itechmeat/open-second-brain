@@ -3,7 +3,7 @@
  * Every step works in memory; the caller replays the recorded writes.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { isTypeOnlyClause, specifierImportedName } from "../boundaries/imports.ts";
 import { DECLARATION_FILE, SOURCE_PREFIX, unitKind, unitOf } from "../boundaries/units.ts";

@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { readCatalogue, CATALOGUE_PATH } from "../boundaries/catalogue.ts";
 import { buildGraph } from "../boundaries/graph.ts";

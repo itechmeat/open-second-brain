@@ -253,7 +253,7 @@ export const FOLLOW_UP = {
   format: "bun run fmt",
   catalog: "bun run catalog:build",
   mirrors: "bun run sync-plugin-mirrors",
-  openclaw: "bunx bun@1.4.4 run build:openclaw",
+  openclaw: "bunx bun@1.5.0 run build:openclaw",
   boundaries: "bun run boundaries:update -- --base origin/main",
   boundariesCheck: "bun run boundaries:check -- --base origin/main",
   catalogue: "bun run boundaries:catalogue",

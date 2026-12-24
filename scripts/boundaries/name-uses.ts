@@ -12,7 +12,7 @@
  * counts as a use of the import. Types are not read, they load nothing.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { isDynamicImport } from "./imports.ts";
 

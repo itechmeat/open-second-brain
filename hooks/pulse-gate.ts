@@ -123,7 +123,12 @@
  * way it may expand where the verb's words stand (a word its literal
  * start allows, no word, several words after the binary written out, and for a
  * program word each launcher, runner, runtime or shell with its own
- * flags), a word split at an unquoted `$IFS` read as its fields too, a
+ * flags; a word whose written part no spelling allows, such as
+ * `$DIR/run.sh` for the binary, is none, and a row of words that are all
+ * computed counts only when the command names the verb, gives one of the
+ * words its place, or cannot be read with certainty: item 3 of the header
+ * of hooks/lib/detect.ts), a word
+ * split at an unquoted `$IFS` read as its fields too, a
  * shell or `eval` inside the
  * command string, to a depth of three, and a here-string that feeds a
  * shell its script (`bash <<< '...'`), also one inside the command string
@@ -141,7 +146,10 @@
  * command in one variable or produced with them by one expansion (`$C`
  * holding the whole verb), a computed program that is a Windows shell, a
  * runtime or launcher started through a name the matcher does not list,
- * and a shell that reads its script from a pipe or a redirected file
+ * a verb whose every word is computed while the command gives none of them
+ * (`"$O" "$V" "$S"` with values from the environment, a file, an earlier
+ * command or another program), a computed program that ends in the name of
+ * another file (`$D/run.sh`), and a shell that reads its script from a pipe or a redirected file
  * (an echo piped into it, a script file fed to its standard input).
  *
  * Here-documents: the body of one that a plain file writer consumes is data
@@ -183,12 +191,18 @@
  *   - SILENT BY DEFAULT: every pass prints nothing, so the call proceeds
  *     through the normal permission flow; an explicit allow would
  *     pre-approve calls this hook has no say over.
+ *   - THE ANSWER NAMES ITS CAUSE: a refused shell call is answered with the
+ *     words that were read as the verb and their line, so that a false
+ *     alarm shows. Words of the verb are repeated, and the name of a
+ *     variable that is a whole word; any other computed word is written
+ *     `<computed word>`, since the text of a command may hold a secret.
  *   - THE DENY CHANNEL: `hookSpecificOutput.permissionDecision: "deny"` on
  *     stdout, the one deny channel that survives the fail-soft
  *     `scripts/o2b-hook` dispatcher.
  *   - CHEAP: it reads the payload and one environment variable, and no
  *     store, vault or file; the hosts' declared timeout is the outer
- *     bound, so no self-watchdog is armed.
+ *     bound, so no self-watchdog is armed. The matcher's work is bounded
+ *     well inside it, and a command past that bound is refused.
  *   - FAIL-OPEN: a payload that cannot be read or has another shape
  *     prints nothing. What the hook cannot see (the accepted misses above,
  *     a host that does not run the hook) falls back to the rule in the
@@ -202,9 +216,9 @@
  */
 
 import {
-  runsPulsePagePost,
-  runsPulseToolWrite,
-  runsPulseWrite,
+  pulsePagePostCause,
+  pulseToolWriteCause,
+  pulseWriteCause,
   shellScriptOf,
 } from "./lib/detect.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
@@ -271,7 +285,8 @@ function shellCommandOf(toolName: string, input: Record<string, unknown>): strin
  * What an argument array holds beside the script its shell runs (the
  * shell's own words and the script's positional parameters), joined by
  * spaces; empty for a string under either key and for an array that is
- * read as its words already. Item 5 reads these words as text too.
+ * read as its words already. Item 5 reads these words as text too, and
+ * item 3 looks in them for a word that names the verb.
  */
 function wordsBesideScript(toolName: string, input: Record<string, unknown>): string {
   if (toolName === "Bash" || typeof input.cmd === "string" || typeof input.command === "string")
@@ -306,15 +321,20 @@ async function denyReason(
   }
   const command = shellCommandOf(toolName, input);
   if (command === null) return null;
-  if (runsPulseWrite(command)) return SHELL_WRITE_REASON;
+  const beside = wordsBesideScript(toolName, input);
+  const write = pulseWriteCause(command, beside);
+  if (write !== null) return `${SHELL_WRITE_REASON} ${write}`;
   // A post to the page carries the owner's authority as the verb does
   // (change pulse-notices, design D8): denied for every agent.
-  if (runsPulsePagePost(command) || runsPulsePagePost(wordsBesideScript(toolName, input)))
-    return PAGE_POST_REASON;
+  const post = pulsePagePostCause(command) ?? pulsePagePostCause(beside);
+  if (post !== null) return `${PAGE_POST_REASON} ${post}`;
   // The shell bridge writes as the tool does (change
   // stale-session-after-update, design D7.3): denied where the tool's own
   // write is.
-  return runsPulseToolWrite(command) && (await isDelegated(agentId)) ? SUBAGENT_WRITE_REASON : null;
+  const bridge = pulseToolWriteCause(command);
+  return bridge !== null && (await isDelegated(agentId))
+    ? `${SUBAGENT_WRITE_REASON} ${bridge}`
+    : null;
 }
 
 function emitDeny(reason: string): void {

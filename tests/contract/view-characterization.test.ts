@@ -68,6 +68,9 @@ import { deviceHookAuditDir } from "../../hooks/lib/device-audit-dir.ts";
 import { PULSE_VIEW_OPERATIONS, VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 import { renderPulsePage } from "../helpers/pulse-page.ts";
 
+// Set before the first hook, which keeps the limit it was registered under: `beforeAll` seeds a store.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
 const mkTemp = tempDirs();
 const TEMPLATE_DIR = mkTemp("o2b-view-char-template-");
 const TEMPLATE_STORE = join(TEMPLATE_DIR, "store");
@@ -540,6 +543,3 @@ describe("a configured folder inside the store", () => {
     expect(out).toEqual({ issues: [], uncertain: [] });
   });
 });
-
-// The suite's process-spawn budget for any helper that spawns; no test here spawns.
-setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

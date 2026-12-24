@@ -57,7 +57,7 @@ The local gate, run before a change is called done:
 
 ```sh
 bun run test
-bunx tsc --noEmit -p .
+bun run typecheck
 bun run lint
 bun run fmt:check
 bun run check:paths
@@ -65,5 +65,11 @@ bun run sync-plugin-mirrors:check
 bun run scripts/sync-version.ts --check
 ```
 
+Two versions of TypeScript stand side by side. `typescript` 7 is the native
+program that checks the types; it has no JavaScript compiler API. The scripts
+and tests that parse source files import that API from `typescript-api`, an
+alias of TypeScript 6, the last line that has it. Both packages bring a
+program named `tsc`, so the `typecheck` script names its file.
+
 When `src/` code that the OpenClaw bundle includes changes, rebuild it with
-`bunx bun@1.4.4 run build:openclaw` (the Bun version CI pins) and commit `openclaw/index.js`.
+`bunx bun@1.5.0 run build:openclaw` (the Bun version CI pins) and commit `openclaw/index.js`.

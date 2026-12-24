@@ -94,8 +94,11 @@ function serve(over: Partial<PulseWebServeOptions> = {}) {
   return { listener, revision, origin, get, boardCalls: () => boardCalls };
 }
 
-/** Transport headers the runtime adds to every answer. */
-const TRANSPORT = new Set(["date", "content-length", "transfer-encoding"]);
+/**
+ * Transport headers the runtime adds by itself. Bun 1.5 names `connection`
+ * on the answer to a HEAD and not on the one to a GET.
+ */
+const TRANSPORT = new Set(["connection", "date", "content-length", "transfer-encoding"]);
 
 /** A response's headers, names lower-cased, without the runtime's transport headers. */
 function headersOf(res: Response): Record<string, string> {

@@ -5,6 +5,10 @@
  * `await Bun.stdin.text()` did not keep the event loop alive, so a CLI
  * entry awaiting it exited 0 with nothing read. Only a real child process
  * with a real pipe reproduces that, so this spawns one, on every platform.
+ *
+ * A pipe hands its bytes over in pieces of any length, so a piece may end
+ * inside a character. The readers of standard input decode across the
+ * pieces: a writer that pauses inside each character proves it.
  */
 
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -15,7 +19,10 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-const STDIN_MODULE = resolve(join(import.meta.dir, "..", "..", "src", "cli", "stdin.ts"));
+const SRC = resolve(join(import.meta.dir, "..", "..", "src"));
+const STDIN_MODULE = join(SRC, "cli", "stdin.ts");
+const PROMPT_MODULE = join(SRC, "cli", "brain", "rollback-prompt.ts");
+const HOOK_STDIN_MODULE = resolve(join(SRC, "..", "hooks", "lib", "stdin.ts"));
 
 /** A child that awaits `readStdinText` through a promise chain, like the CLI entry. */
 const CHILD = `
@@ -57,6 +64,69 @@ function run(input: string | Buffer, child: string = CHILD) {
     windowsHide: true,
   });
 }
+
+/** Characters of two, three and four bytes. */
+const WIDE = "a\u00e9\u20ac\u{1f600}z";
+
+/**
+ * Hand `body` to a child that prints what `expression` read, one byte at a
+ * time with a pause after each, so the reader takes every byte by itself.
+ */
+async function readInPieces(module: string, expression: string, body: string): Promise<string> {
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "-e",
+      `import * as m from ${JSON.stringify(module)};
+process.stdout.write("ready\\n");
+process.stdout.write(JSON.stringify(await ${expression}));
+process.exit(0);`,
+    ],
+    { stdin: "pipe", stdout: "pipe", stderr: "inherit", windowsHide: true },
+  );
+  const reader = child.stdout.getReader();
+  const decoder = new TextDecoder();
+  // The child has loaded its reader: nothing written now waits in the pipe.
+  let out = decoder.decode((await reader.read()).value, { stream: true });
+  for (const byte of Buffer.from(body, "utf8")) {
+    child.stdin.write(Uint8Array.of(byte));
+    // Each byte goes out before the next one is written.
+    // oxlint-disable-next-line no-await-in-loop
+    await child.stdin.flush();
+    // oxlint-disable-next-line no-await-in-loop
+    await Bun.sleep(15);
+  }
+  await child.stdin.end();
+  for (;;) {
+    // oxlint-disable-next-line no-await-in-loop
+    const { done, value } = await reader.read();
+    if (done) break;
+    out += decoder.decode(value, { stream: true });
+  }
+  expect(await child.exited).toBe(0);
+  return JSON.parse(out.slice("ready\n".length)) as string;
+}
+
+describe("a character cut between two pieces of standard input", () => {
+  test("arrives whole in the text of a command", async () => {
+    expect(await readInPieces(STDIN_MODULE, "m.readStdinText()", WIDE)).toBe(WIDE);
+  });
+
+  test("arrives whole in the answer to a prompt", async () => {
+    expect(await readInPieces(PROMPT_MODULE, "m.readSingleLine()", `${WIDE}\n`)).toBe(WIDE);
+  });
+
+  test("arrives whole in an answer that ends without a line break", async () => {
+    expect(await readInPieces(PROMPT_MODULE, "m.readSingleLine()", WIDE)).toBe(WIDE);
+  });
+
+  test("arrives whole in the payload of a hook", async () => {
+    const payload = JSON.stringify({ prompt: WIDE });
+    expect(await readInPieces(HOOK_STDIN_MODULE, "m.readHookInput()", payload)).toEqual({
+      prompt: WIDE,
+    } as never);
+  });
+});
 
 describe("readStdinText", () => {
   test("returns the whole piped body, not an empty string", () => {

@@ -40,7 +40,7 @@
  * platform.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 export const READS_TREE = 1;
 export const READS_HOST = 2;

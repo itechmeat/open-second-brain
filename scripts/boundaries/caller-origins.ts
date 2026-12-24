@@ -14,7 +14,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import type { BaseSnapshot } from "./base.ts";
 import type { ListRead } from "./caller-list-read.ts";
