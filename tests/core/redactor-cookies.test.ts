@@ -95,6 +95,31 @@ describe("a login cookie is hidden", () => {
       `["curl","-b","sid=v1","${URL_END}"]`,
       `["curl","-b","${HIDDEN}","${URL_END}"]`,
     ],
+    [
+      "-b after a host, the value of an option before it",
+      `curl -X post localhost -b sid=v1`,
+      `curl -X post localhost -b ${HIDDEN}`,
+    ],
+    [
+      "-b of a curl behind another command",
+      `cd here && curl localhost -b sid=v1`,
+      `cd here && curl localhost -b ${HIDDEN}`,
+    ],
+    [
+      "-b after a header with separators in it",
+      `curl -A 'x (X11; Linux y)' -b sid=v1`,
+      `curl -A 'x (X11; Linux y)' -b ${HIDDEN}`,
+    ],
+    [
+      "a cookie of plain words with a further pair",
+      "got Cookie: theme=dark; sid=v1 from it",
+      `got Cookie: "${HIDDEN}"`,
+    ],
+    [
+      "a cookie entry of mixed text",
+      '{"cookies":[{"name":"a","value":"Basic dXNlcjpv1"}]}',
+      `{"cookies":[{"name":"a","value":"${HIDDEN}"}]}`,
+    ],
     ["source code", 'document.cookie = "sid=v1";', `document.cookie = "${HIDDEN}";`],
   ];
   for (const [name, text, expected] of ROWS) {
@@ -131,6 +156,12 @@ describe("what is no cookie stays", () => {
     "wget --load-cookies jar=1.txt",
     "docker build -b key=value .",
     "curl x\ngit checkout -b topic=1",
+    "curl -O x.tar && tar -b size=20",
+    "use curl or docker run -b a=b",
+    "we dropped curl for tar -b size=20",
+    "Our cookie: theme=dark setting is stored",
+    '{"note":"Our cookie: theme=dark setting is stored","n":1}',
+    'cookies: [{name: "oat", value: "12 g"}, {name: "rye", value: "two cups"}]',
     "A cookie recipe: 2 cups of flour; bake = 12 min",
     "cookies: 24, sugar=200g",
     "Cookie: the browser sends name=value pairs",
@@ -155,7 +186,7 @@ describe("redactStructured hides a cookie by its place", () => {
         { name: "Accept", value: "a=b" },
       ],
       cookies: [{ name: "sid", value: "v1", path: "/" }],
-      recipe: { cookie: "oat", cookies: ["chip=1"] },
+      recipe: { cookie: "oat", cookies: ["chip=1", { name: "oat", value: "12 g" }] },
     };
     const result = redactStructured(input);
     expect(result.value).toEqual({
@@ -166,7 +197,7 @@ describe("redactStructured hides a cookie by its place", () => {
         { name: "Accept", value: "a=b" },
       ],
       cookies: [{ name: "sid", value: HIDDEN, path: "/" }],
-      recipe: { cookie: "oat", cookies: ["chip=1"] },
+      recipe: { cookie: "oat", cookies: ["chip=1", { name: "oat", value: "12 g" }] },
     });
     expect(result.redacted).toBe(true);
     expect(redactStructured(result.value).redacted).toBe(false);
@@ -179,6 +210,7 @@ const GITLAB = "pat oas dt rt rtr cbt jsrt ptt ft imt agent wt soat ffct hcat".s
 const DOPPLER = "ct pt st sa said scim audit".split(" ");
 const VENDOR: ReadonlyArray<readonly [string, string]> = [
   ...GITLAB.map((kind) => [`GitLab ${kind}`, `gl${kind}-${body(20)}`] as const),
+  ["GitLab pat, short as before", `gl${"pat"}-${body(6)}`],
   ["GitLab, routable", `gl${"pat"}-${body(27)}.01.${"0k1c2d3e4"}`],
   ...DOPPLER.map((kind) => [`Doppler ${kind}`, `dp.${kind}.${body(43)}`] as const),
   ["Doppler, with a configuration", `dp.st.${"dev_eu"}.${body(40)}`],
@@ -209,6 +241,7 @@ describe("the token shapes of more vendors", () => {
     "glad-handed glft- dp.st.dev",
     "12345:a-long-file-name-with-many-words-in-it",
     "cfut_short",
+    "glimt-abcdef gldt-model-name glcbt-foo-bar-baz",
   ]) {
     test(`${text} stays`, () => {
       expect(redactRawOutput(text, { redactTokens: true })).toBe(text);
