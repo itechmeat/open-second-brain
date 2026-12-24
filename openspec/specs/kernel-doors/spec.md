@@ -213,3 +213,322 @@ The refusal vocabulary of a write, the key of the owner write gate and the check
 
 - **WHEN** a write a permissions document denies raises its refusal in `src/core/rules/write-disposition.ts`
 - **THEN** a tool that imports `WriteRefusedError` from the `core/paths` door recognises it by `instanceof`
+
+### Requirement: The kernel doors hold the policy facts the rule lifecycle reads
+
+The doors of `core/paths` and `core/text` SHALL export, from kernel files with no import outside the kernel, the pure policy facts that `core/rules` reads by value. Each policy file that declared one of these names SHALL keep exporting it by name from the kernel door, so its importers keep the same binding.
+
+#### Scenario: The kernel inventories are checked
+
+- **WHEN** the inventories of the `core/paths` and `core/text` doors are compared with their pinned lists
+- **THEN** `core/paths` adds the standing and scoped rule caps, the recoverability vocabulary and `classifyRecoverability`, the destructive blast radius default, the guardrail, most-applied, session and lessons defaults with their bounds, `resolveSessions`, the lessons promotion scopes key and origin, the write approval keys, the review lanes, the vault map setting, path and parser, `BrainConfigError`, `BrainSettingsUnreadableError`, `resolvePermission` and `canonicalPermissionTarget` with their types, and `core/text` adds `WRITE_REFUSAL_NEXT_COMMAND` and `readLabels`, the one reader of a note's labels that the claims and decision model doors re-export by name
+
+#### Scenario: A lowered fact imports a policy file
+
+- **WHEN** a kernel file that holds a lowered fact imports a file outside the kernel
+- **THEN** the boundary gate reports the edge
+
+### Requirement: The kernel doors hold the claims facts the rule writers read
+
+The doors of `core/text` and `core/paths` SHALL export, from existing kernel files with no import outside the kernel, the pure claims facts that the rule writers and their readers use by value, in addition to the names their inventories held before. Each moved binding SHALL keep its signature and semantics. No other door SHALL forward these names.
+
+#### Scenario: The added rows of the kernel inventories
+
+- **WHEN** the inventories of the `core/text` and `core/paths` doors are compared with their pinned lists in `tests/contract/kernel-doors.test.ts`
+- **THEN** besides the names they held before, they include the rows of the following table
+- **AND** a class listed as a value also supplies its type
+
+| Module | Values | Types |
+| --- | --- | --- |
+| `core/text` | `topicKey`, `normalizeEntityShape`, `foldQuoteVariants`, `foldQuoteVariantsByClass`, `QUOTE_VARIANT_FOLD_TARGET`, `QUOTE_VARIANT_FOLD_TARGET_DOUBLE`, `ENTITY_CONTAMINATION_FRONTMATTER_KEY`, `hasEntityContaminationMarker`, `PROVENANCE_LEVELS`, `asProvenanceLevel`, `provenanceTrustRank`, `provenanceLevelOf`, `sortByProvenanceTrust` | `ProvenanceLevel` |
+| `core/paths` | `VALID_FROM_KEY`, `VALID_UNTIL_KEY`, `boundaryToMs`, `isValidAt`, `BRAIN_TOMBSTONE_STATUS`, `LIFECYCLE_STATUS_KEY`, `LIFECYCLE_STATUS_KEY_NORMALIZED`, `TOMBSTONED_AT_KEY`, `TOMBSTONE_REASON_KEY`, `isTombstoned`, `readLifecycleState`, `SUPERSEDED_BY_KEY`, `MAX_CHAIN_DEPTH`, `readScalar`, `normalizeChainLink`, `resolveChainTip`, `chainVerdict`, `couplingVerdict`, `isPreferenceVisible`, `preferenceOwner` | `ValidityBounds`, `LifecycleState`, `ChainLookup`, `ChainLookupEntry`, `ResolveChainTipResult`, `ChainResolution`, `CouplingInput`, `CouplingVerdict`, `PreferenceOwnerField` |
+
+#### Scenario: A lowered fact imports outside the kernel
+
+- **WHEN** a kernel file that holds a lowered claims fact imports a file outside the kernel
+- **THEN** the boundary gate reports the edge
+
+#### Scenario: A claims importer of a lowered fact
+
+- **WHEN** a module reads `preferenceOwner`, `isTombstoned` or `sortByProvenanceTrust`
+- **THEN** it imports the name from the `core/paths` or `core/text` door, and the claims door does not export it
+
+### Requirement: The paths contract states the preconditions of its lowered predicates
+
+The contract page of `core/paths` SHALL state the caller preconditions of `chainVerdict` and `isPreferenceVisible`, which check nothing beyond their arguments: `chainVerdict` trusts a resolution walked over a chain lookup built only from the pages the caller may read at its reach, and `isPreferenceVisible` takes a requested scope already normalized by `normalizeAgentScope` and decides ownership only, after the caller has refused a preference file it may not read.
+
+#### Scenario: A reader of the paths contract
+
+- **WHEN** a caller reads `docs/modules/core/paths.md` before calling `chainVerdict` or `isPreferenceVisible`
+- **THEN** the page names the reach-filtered chain lookup, the normalized scope and the readability check the caller must supply
+
+### Requirement: The text door owns the wiki-link format vocabulary
+
+The `core/text` door SHALL export the value `WIKI_LINK_FORMATS`, the frozen choices `preserve`, `full` and `short` in that order, the value `isWikiLinkFormat`, which accepts exactly those choices, and the type `WikiLinkFormat` by a whole `export type` statement, each as the original binding defined in `src/core/text/plain-text.ts`. No file of the link graph SHALL define or forward these names, and the configuration reader and the links command SHALL take them from the text door.
+
+#### Scenario: The vocabulary through the text door
+
+- **WHEN** a consumer imports `WIKI_LINK_FORMATS`, `isWikiLinkFormat` and the type `WikiLinkFormat` from `src/core/text/index.ts`
+- **THEN** the choices are the frozen `preserve`, `full` and `short`, `isWikiLinkFormat` accepts each of them and refuses any other string, and the inventory pinned by `tests/contract/kernel-doors.test.ts` holds the three names
+
+#### Scenario: The link graph does not own the vocabulary
+
+- **WHEN** the module `src/core/brain/link-graph/format-wikilink.ts` is loaded
+- **THEN** it exports neither `WIKI_LINK_FORMATS` nor `isWikiLinkFormat`, and a named import of either or of the type `WikiLinkFormat` fails to type-check
+
+### Requirement: The paths door owns two facts shared across modules
+
+The `core/paths` door SHALL export `MINED_KEY_MAX_LENGTH`, the length limit of a mined mention key, and `VAULT_ADAPTER_REQUIRED_CODE`, the code of the refusal of a machine with no vault, each as the original binding of a file of that module. The tool contract, the vault adapter and the session readers SHALL take them from the paths door or forward that binding.
+
+#### Scenario: The two names through the paths door
+
+- **WHEN** a consumer imports both names from `src/core/paths/index.ts`
+- **THEN** they are the values the mining lane, the vault adapter and the tool contract use, and the inventory pinned by `tests/contract/kernel-doors.test.ts` holds them
+
+### Requirement: The text door holds the knowledge pack stamp read
+
+The `core/text` door SHALL export `KNOWLEDGE_PACK_FIELD`, `parseKnowledgePackStamp` and the type `KnowledgePackStamp` from the existing kernel file of the session stamp, with the bodies, signatures and semantics they had in the rules module. No other module's door SHALL export them.
+
+#### Scenario: The stamp names are in the text inventory
+
+- **WHEN** the pinned inventory of the `core/text` door in the kernel door test is compared with the door
+- **THEN** it holds `KNOWLEDGE_PACK_FIELD` and `parseKnowledgePackStamp` as values and `KnowledgePackStamp` as a whole-statement type
+
+#### Scenario: The stamp read keeps its parse
+
+- **WHEN** a frontmatter value `name@digest12` and a value of another shape are parsed through the text door
+- **THEN** the first gives the name and the twelve-character digest and the second gives `null`, as the search filters and the preference reader read them before
+
+### Requirement: The text door holds the session codec
+
+The `core/text` door SHALL export `CODEC_VERSION`, `CODEC_ESC`, `CODEC_ESC_LITERAL`, `compress` and `expand` from the existing kernel file of the plain-text form, with the bodies, signatures and semantics they had in the rules module. No other module's door SHALL export them.
+
+#### Scenario: The codec names are in the text inventory
+
+- **WHEN** the pinned inventory of the `core/text` door in the kernel door test is compared with the door
+- **THEN** it holds `CODEC_VERSION`, `CODEC_ESC`, `CODEC_ESC_LITERAL`, `compress` and `expand` as values
+
+#### Scenario: The codec keeps its bytes
+
+- **WHEN** the sample of the portability format test is compressed through the text door, and text with long whitespace runs, code spans and the codec's marker character is compressed and expanded again
+- **THEN** the compressed sample equals its recorded codec form, and the expanded text equals the input
+
+### Requirement: The text door holds the prompt injection detector
+
+The `core/text` door SHALL export `maskPromptInjection`, `CONTEXT_GUARD_PLACEHOLDER` and the types `ContextGuardSource`, `ContextSafetyReason` and `ContextSafetyReasonCode` from the existing kernel file of the untrusted-source fence. The context guard of the policy module SHALL compose this detector, with its output and reasons unchanged.
+
+#### Scenario: The detector names are in the text inventory
+
+- **WHEN** the pinned inventory of the `core/text` door in the kernel door test is compared with the door
+- **THEN** it holds `maskPromptInjection` and `CONTEXT_GUARD_PLACEHOLDER` as values and the three types as whole-statement types
+
+#### Scenario: One detector for both readers
+
+- **WHEN** a text with a prompt injection pattern passes through the context guard of the policy module and through the preview of a knowledge pack
+- **THEN** both replace the whole text with `CONTEXT_GUARD_PLACEHOLDER` and give the reasons they gave before
+
+### Requirement: The paths door holds the read side of the vault pointer
+
+The `core/paths` door SHALL export `resolvePointerVault`, `resolveActiveProfileVault`, `readProfilesRegistry`, `profilesPath` and the type `ProfilesRegistry` from the existing kernel file of the vault pointer, with the refusals and answers they had in the portability module. `src/core/config.ts` and the writers of the registry SHALL take them from that door.
+
+#### Scenario: The pointer names are in the paths inventory
+
+- **WHEN** the pinned inventory of the `core/paths` door in the kernel door test is compared with the door
+- **THEN** it holds the four functions as values and `ProfilesRegistry` as a whole-statement type
+
+#### Scenario: The vault of a configuration
+
+- **WHEN** the configuration resolves a vault through a project pointer or an active profile
+- **THEN** the vault, the warnings and the refusals equal those of the base, and no file of `core/brain/portability` is loaded
+
+### Requirement: The paths door holds the local origin and the shipped trial window
+
+The `core/paths` door SHALL export `LOCAL_ORIGIN` and `UNCONFIRMED_WINDOW_DAYS_DEFAULT` from the existing kernel file of the policy vocabulary. The shipped defaults of the policy module SHALL read the window from there.
+
+#### Scenario: The two names are in the paths inventory
+
+- **WHEN** the pinned inventory of the `core/paths` door in the kernel door test is compared with the door
+- **THEN** it holds `LOCAL_ORIGIN` and `UNCONFIRMED_WINDOW_DAYS_DEFAULT` as values
+
+#### Scenario: One default window
+
+- **WHEN** the shipped brain configuration is compared with `UNCONFIRMED_WINDOW_DAYS_DEFAULT`
+- **THEN** its `unconfirmed_window_days` equals that value, 14
+
+### Requirement: The paths door holds the refusal of a missing operation
+
+The `core/paths` door SHALL export the class `MissingOperationError`, a subclass of `TypeError` declared in `src/core/paths/platform-dirs.ts`. `requirePolicyOperations` SHALL raise it, with the messages it has now, for a missing value and for a missing member. The door SHALL export `requireOperationFacts`, which raises it for a constant member that is undefined.
+
+#### Scenario: Callers that test for a TypeError
+
+- **WHEN** a note write with a missing policy member is refused
+- **THEN** the error is an instance of `TypeError` and of `MissingOperationError`, and its message is unchanged
+
+#### Scenario: A missing constant
+
+- **WHEN** `requireOperationFacts` reads a value without `ENTITY_STATUS_SCOPE`
+- **THEN** it raises `MissingOperationError` naming that member and the consumer
+
+### Requirement: The paths door holds the names of a dream session
+
+The `core/paths` door SHALL export the marker of a dream session, the functions that read it and the names of the session's server, each the binding of a file the module has already. Their values SHALL not change.
+
+#### Scenario: The names
+
+- **WHEN** the test of the kernel doors reads the `core/paths` door
+- **THEN** it holds `DREAM_RUN_ENV`, `DREAM_TOKEN_ENV`, `DREAM_SESSION_WORD`, `insideDreamSession`, `dreamSessionLine`, `dreamSessionRunOf`, `beginsWithDreamSessionLine`, `DREAM_WORK_TAKE`, `DREAM_WORK_ANSWER`, `DREAM_WORK_FINISH`, `DREAM_EXECUTOR_TOOLS` and `DREAM_EXECUTOR_SERVER_NAME`
+
+#### Scenario: A transcript is captured
+
+- **WHEN** the sessions module asks whether a transcript belongs to a dream session
+- **THEN** it reads the marker from the `core/paths` door, and its declaration names no file of `core/dream`
+
+### Requirement: The paths door holds the vocabulary of a daily pass
+
+The `core/paths` door SHALL export the names of the owner files, the steps, the gates, the two refusal codes and the two rollup thresholds of a daily pass, each the binding of a file the module has already. Their values SHALL not change.
+
+#### Scenario: The names
+
+- **WHEN** the test of the kernel doors reads the `core/paths` door
+- **THEN** it holds `DREAM_OWNER_STATE_DIR`, `DREAM_PASS_LOCK`, `DREAM_STEP`, `DREAM_STEP_RUNNABLE`, `DREAM_GATE`, `DREAM_GATE_NAMES`, `DREAM_NOT_OWNER_CODE`, `DREAM_REPLAY_BEHIND_CODE`, `DEFAULT_FACT_ROLLUP_THRESHOLD` and `DEFAULT_ROLLUP_IDENTITY_THRESHOLD`
+
+#### Scenario: A name is read while a table is built
+
+- **WHEN** the tool schemas, the usage lines or the configuration template load
+- **THEN** no file of `core/dream` is loaded for one of these names
+
+### Requirement: The text door describes a JSON value
+
+The `core/text` door SHALL export `describe`, the description of a JSON value that the policy module and the daily pass print. Its results SHALL not change.
+
+#### Scenario: A refused setting
+
+- **WHEN** a setting has a value of the wrong type
+- **THEN** the message describes that value in the words it had before
+
+### Requirement: The paths door holds the settings of the task board
+
+The `core/paths` door SHALL export the table of the board's settings, the default number of days a card waits in Inbox, and the type of a table row, each the binding of a file the module has already. Their values SHALL not change.
+
+#### Scenario: The names
+
+- **WHEN** the test of the kernel doors reads the `core/paths` door
+- **THEN** it holds `BOARD_SETTINGS`, `BOARD_INBOX_EXPIRY_DAYS_DEFAULT` and the type `BoardSetting`
+
+#### Scenario: The settings registry is built
+
+- **WHEN** the setting names of the policy module and the settings tool load
+- **THEN** each reads the table from the `core/paths` door, and no file of `core/board` is loaded for it
+
+### Requirement: The paths door reads the head of a transcript
+
+The `core/paths` door SHALL export the two readers of a transcript's first lines, which keep the present bounds of bytes and lines and the present refusal of a file that is not regular.
+
+#### Scenario: A transcript is detected
+
+- **WHEN** the sessions module detects the runtime of a transcript
+- **THEN** it reads the head through the `core/paths` door, and its declaration names no file of `core/board` for that read
+
+#### Scenario: A path that is no regular file
+
+- **WHEN** the path names a pipe, a folder or a link the readers refuse today
+- **THEN** each reader gives the answer it gave before
+
+### Requirement: The paths door parses the further roots of transcripts
+
+The `core/paths` door SHALL export the key of the further roots of Claude Code transcripts and the two functions that parse it from a machine configuration and an environment the caller read. Their answers, with the lines that name an ignored value, SHALL not change.
+
+#### Scenario: The sessions module asks for the roots
+
+- **WHEN** the scanners of the sessions module read the setting
+- **THEN** they import the parser from the `core/paths` door, and the declaration of the module names no file of `core/board`
+
+#### Scenario: A configuration that cannot be read
+
+- **WHEN** the reader of the configuration throws
+- **THEN** the answer holds the roots of the environment and one fixed line that repeats nothing of the file
+
+### Requirement: The files door compares real paths
+
+The `core/fs` door SHALL export `inVault`, `realPathOf`, `realPathKeyLookup` and `realPathResolver`, each declared in a file the module has already. Their answers SHALL not change, for a path that exists, for one that does not and for one that leaves the vault through a link.
+
+#### Scenario: A link that leaves the vault
+
+- **WHEN** `inVault` is asked about a path inside the vault whose real path lies outside
+- **THEN** it answers as the guard of the rules module did on the base
+
+#### Scenario: One declaration
+
+- **WHEN** the rules module, the host facts and the task board use one of the four functions
+- **THEN** each holds the identical binding
+
+### Requirement: The paths door holds the page names and page path checks of the view
+
+The `core/paths` door SHALL export the names of the pages and folders the human view writes, the name of its folder of device-local state, and the checks of a page path that were declared in `src/core/rules/gates/view-names.ts` and `src/core/rules/gates/view-paths.ts`. They SHALL be declared in `src/core/paths/view-target.ts`, so the door loads no file more. The two former files SHALL be gone, with no forwarding file.
+
+#### Scenario: The same values
+
+- **WHEN** the test compares each exported name with the value it had in its former file
+- **THEN** all are equal, and each check gives the same answer for its table of page paths
+
+#### Scenario: The door grows no file
+
+- **WHEN** the load of a hook that uses only the `core/paths` door is measured
+- **THEN** its total equals the base
+
+#### Scenario: A link in a page path
+
+- **WHEN** a folder on the way to a page is a symbolic link that leaves the view folder
+- **THEN** `pageFileInside` returns `null`, as before
+
+### Requirement: The paths door holds the shared names of maintenance and diagnostics
+
+The `core/paths` door SHALL export the detector ids, the lane limits and task names, the caps of the journal and of the dead weight list, the lint kind, the nine check codes, the storage defaults, the supported configuration versions and the storage capacity error with its codes. They SHALL be declared in files the door loads already. The files that declared them before SHALL be gone or import them, with no forwarding file.
+
+#### Scenario: The same values
+
+- **WHEN** the test compares each exported name with the value it had in its former file
+- **THEN** all are equal, and the error class keeps its name and codes
+
+#### Scenario: The door grows no file
+
+- **WHEN** `o2b --version` and a hook that never opens upkeep, the render of the view, are traced
+- **THEN** neither total is above the base
+
+#### Scenario: A name declared twice
+
+- **WHEN** a unit declares one of the names again
+- **THEN** the inventory test of the door fails and names it
+
+### Requirement: The paths door holds the install vocabulary
+
+The `core/paths` door SHALL export the bounds of the hook time limit, the tool profile names with their default, the default install settings, the version of the vault configuration schema and the formatter of the primary agent line. They SHALL lie in files the door loads already, and the policy module SHALL use the same bindings.
+
+#### Scenario: No file is added
+
+- **WHEN** the door is loaded before and after the change
+- **THEN** it loads the same number of files
+
+#### Scenario: One value
+
+- **WHEN** the default install settings are read from policy and from the door
+- **THEN** both are the same object
+
+#### Scenario: An unsafe agent name
+
+- **WHEN** a primary agent with a line break is formatted
+- **THEN** it is refused with the same error as before
+
+### Requirement: The paths door holds the checks of a secret reference
+
+The `core/paths` door SHALL export the pure functions that recognise a secret reference, its name in the store and an invalid body, and the two errors of a closed secret store. No export SHALL read the store or an environment variable. Secret custody SHALL raise the same error classes.
+
+#### Scenario: One class
+
+- **WHEN** custody refuses because the store is locked
+- **THEN** the error is an instance of the class of the `core/paths` door
+
+#### Scenario: A reference is only recognised
+
+- **WHEN** a value that refers to a stored secret is parsed
+- **THEN** the name is returned and no file is read
