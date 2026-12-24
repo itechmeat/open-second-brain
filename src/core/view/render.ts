@@ -1003,7 +1003,9 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
     };
     try {
       return renderView(ctx, options.target);
-    } catch (err) {
+    } catch (caught) {
+      // A refusal outlives the time that ran out after it: it may name the file of an edit.
+      const err = caught instanceof ViewOutOfTimeError ? (ctx.stopped ?? caught) : caught;
       // The pass ends in an error, which then carries what the user reads once.
       if (err instanceof Error && ctx.notices.length > 0) {
         err.message = [err.message, ...ctx.notices].join(". ");
@@ -1036,9 +1038,10 @@ function renderView(ctx: PageContext, target: string | null): ViewPassReport {
     prepareDefaultFolder(defaultFolder);
   }
   const pages = target === null ? [] : renderPages(ctx, target);
-  // The board family never throws: a family that failed as a whole is one
-  // refused line, and the pages' stats and heartbeat are as without it
-  // (review of WP15 and WP16, finding 2).
+  // The board family throws for no failure of its own, only for a pass that
+  // ends (out of time): a family that failed as a whole is one refused line,
+  // and the pages' stats and heartbeat are as without it (review of WP15 and
+  // WP16, finding 2).
   const family = target === null ? null : renderBoardFamily(ctx, target);
   const reports = family === null ? pages : [...pages, ...family.reports];
   // The pulse board's page: no page model (an edit of it is never
