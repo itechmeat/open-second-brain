@@ -83,15 +83,15 @@ Two faults on this path are repaired with it: `o2b brain handoff <file>` stores 
 
 The hook reads a bounded tail of this device's log. Eligibility comes first and the choice after it: among the events of this project with a `writer_session` that is not the starting one, it takes the session with the newest event.
 
-- A handoff or digest of that session replaces the snapshot.
+- A handoff or digest of that session replaces the snapshot, a private one too, of which the block then says nothing.
 - With a recorded end, the snapshot is shown at once. Without one, only when the session has been silent for `RESUME_SILENCE_MS` = 30 minutes, and it says `last seen <time>, no end recorded; it may still be running`, with the name of the agent. It never says that a session crashed.
 - It shows the newest five events that have a text, oldest first, each one line of at most 160 characters with its time and kind.
-- Events of the private partition are never read. Events without a stamp belong to no session and are not shown.
+- Events of the private partition are never read. Of its handoffs and digests the hook takes the session and the time alone, after everything it may show is read and only when there are events a snapshot could show; what it could not read of them leaves no snapshot and costs nothing else. Events without a stamp belong to no session and are not shown.
 - Where the reads cannot tell whether the session left a record (the tail of the digests or handoffs begins after the session's first known event, a shard cannot be read, the time ran out), there is no snapshot.
 
 Sessions of a host that does not name its session to the tool server leave no stamp and so no snapshot; `OPEN_SECOND_BRAIN_SESSION_ID` gives them one.
 
-**Bounded tails.** `readStreamRecords` gains `tailBytes`: a shard is read from the first line start in its last `tailBytes` bytes, and the read names the shards it did not read whole. Such a read never goes through the engine's whole-stream path, feeds no list of seen shards and trusts no verified prefix. The hook reads the shards of the present and the previous month: 4 MiB each of this device's log, 4 MiB each of the events that hold handoffs, and 8 MiB each of the continuity ledger that holds the digests; records older than 30 days do not count. A digest further back is not found by the start; the commands and tools find it as before. On a brain without a store, the hook reads the day files of the last seven days and the newest handoff pages by name.
+**Bounded tails.** `readStreamRecords` gains `tailBytes`: a shard is read from the first line start in its last `tailBytes` bytes, and the read names the shards it did not read whole. Such a read never goes through the engine's whole-stream path, feeds no list of seen shards and trusts no verified prefix. It says of each such shard from which clock on it was read. A handoff is shown only when its version was written where every shard was read, because a newer version or the removal another device wrote may stand before; with an unreadable shard no handoff is shown. The hook reads the shards of the present and the previous month: 4 MiB each of this device's log, 4 MiB each of the events that hold handoffs, and 8 MiB each of the continuity ledger that holds the digests; records older than 30 days do not count. A digest further back is not found by the start; the commands and tools find it as before. On a brain without a store, the hook reads the day files of the last seven days and the newest handoff pages by name.
 
 ### D6. One switch for the prompt side
 
@@ -169,7 +169,7 @@ The hourly pass of `view-render` reads the whole store before its limit applies 
 | D8, D9 | `core/audit/log-days.ts`, store readers | none | no new import |
 | D10 | `core/view` | none for the pass; the start loads half of what it did | the pin of the hook |
 
-New writes to disk, each with its census line: the interest file and its claim (D7), the detached start (D10). New reader of private pages: none; the handoff lane is read in the shared partition only.
+New writes to disk, each with its census line: the interest file and its claim (D7), the detached start (D10). New reader of private pages: the hook's own reads take the session and the time of a private handoff or digest, never its text, so that the notes of that session are not shown in its place; everything shown comes from the shared partition.
 
 Rebuilt: the Codex mirrors, the feature catalogue, the plugin surface snapshot, the package list, the boundary records, the OpenClaw bundle where a bundled file changed, the vendored Hermes schemas if a tool text changed. The store golden changes only where its scenario writes a handoff, a digest or a note from a repository.
 

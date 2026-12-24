@@ -848,7 +848,8 @@ The project is the one every record is filed under: the project link of
 the folder, else the repository. A folder that has neither gets no block,
 and records that name no project, or another repository of the same name,
 are left out. Handoffs and digests marked private, and everything in the
-private partition, are never shown. Notes and decisions join a session by
+private partition, are never shown; a session that left only such a record
+is not shown by its notes either. Notes and decisions join a session by
 the stamp of the session that wrote them, so those of a host that names no
 session to its MCP server are not shown (`OPEN_SECOND_BRAIN_SESSION_ID`
 gives them one).

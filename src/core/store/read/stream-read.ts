@@ -108,11 +108,18 @@ export interface StreamRead {
    */
   readonly pendingKinds: ReadonlyMap<string, number>;
   /**
-   * Only for a read with `tailBytes`: the partition-relative paths of the
-   * shards of which it read the end alone. What stands before is unknown to
-   * the caller, not absent.
+   * Only for a read with `tailBytes`: the shards of which it read the end
+   * alone. What stands before is unknown to the caller, not absent.
    */
-  readonly cut?: ReadonlyArray<string>;
+  readonly cut?: ReadonlyArray<CutShard>;
+}
+
+/** A shard read from inside it. */
+export interface CutShard {
+  /** Its partition-relative path. */
+  readonly rel: string;
+  /** The clock of the first record read of it, kept or not; `null` when it gave none. */
+  readonly begins: string | null;
 }
 
 export interface StreamReadOptions {
@@ -753,7 +760,7 @@ export function readStreamRecords(
   let skippedPending = false;
   const pendingKinds = new Map<string, number>();
   const seenBlobs = new Set<string>();
-  const cut: string[] = [];
+  const cut: CutShard[] = [];
   for (const shard of shards) {
     if (options.device !== undefined && shard.device !== options.device) continue;
     if (options.month !== undefined && !options.month(monthOf(shard.rel))) continue;
@@ -763,14 +770,19 @@ export function readStreamRecords(
     let read: ShardPass;
     try {
       const span = tailBytes === undefined ? null : tailStart(shard.path, partitionRoot, tailBytes);
-      if (span !== null && span.start > 0) cut.push(shard.rel);
+      let begins: string | null = null;
+      const { keep } = options;
+      const noted = (record: StoreRecord): boolean => {
+        begins ??= record.hlc;
+        return keep?.(record) ?? true;
+      };
       read =
         options.tails === undefined || until !== undefined
           ? scanKeeping(
               shard.path,
               partitionRoot,
               span?.start ?? 0,
-              options.keep,
+              span === null ? keep : noted,
               options.checkpoint,
               options.dirs,
               span?.size ?? until,
@@ -785,6 +797,7 @@ export function readStreamRecords(
               options.checkpoint,
               options.dirs,
             );
+      if (span !== null && span.start > 0) cut.push({ rel: shard.rel, begins });
     } catch (err) {
       rethrowCaller(err);
       options.tails?.delete(shard.rel);

@@ -36,7 +36,7 @@ A session that starts or is cleared in a folder that belongs to a project SHALL 
 
 ### Requirement: The last session that left no handoff or digest
 
-When the newest session of the project on this device left neither a handoff nor a digest, the block SHALL hold a read-only snapshot of its newest log events instead: at most five, each one line of at most 160 characters with its time. The snapshot SHALL be rendered from the events as they were recorded, with no call of a model. It SHALL hold only events that name that session, and none from the private partition.
+When the newest session of the project on this device left neither a handoff nor a digest, the block SHALL hold a read-only snapshot of its newest log events instead: at most five, each one line of at most 160 characters with its time. The snapshot SHALL be rendered from the events as they were recorded, with no call of a model. It SHALL hold only events that name that session, and none from the private partition. A handoff or digest marked private SHALL replace the snapshot of its session as any other does, and the block SHALL say nothing of it.
 
 #### Scenario: A session killed in its work
 - **WHEN** a session writes ten notes, ends without a recorded end, handoff or digest, and another session of the project starts an hour later
@@ -45,6 +45,10 @@ When the newest session of the project on this device left neither a handoff nor
 #### Scenario: A handoff covers the session
 - **WHEN** the same session wrote a handoff before it was killed
 - **THEN** the block holds the handoff and no snapshot
+
+#### Scenario: A private handoff covers the session
+- **WHEN** the session left a handoff marked private and notes that are not
+- **THEN** the block holds neither the handoff nor those notes
 
 #### Scenario: Notes of two sessions
 - **WHEN** two earlier sessions of the project wrote notes in turn
@@ -68,7 +72,7 @@ A session whose end was not recorded SHALL be shown only after 30 minutes withou
 
 ### Requirement: The block is bounded in time and fails silently
 
-The hook SHALL read only the newest part of the log and of the digests, SHALL stop adding sections once its time is used up, and SHALL end without output and with exit code 0 on any failure. It SHALL be on by default and SHALL be turned off by `project_resume_enabled: "false"` or its environment variable. It SHALL deliver nothing to a child session or an automated run. Handoffs and digests marked private SHALL NOT be shown.
+The hook SHALL read only the newest part of the log and of the digests, SHALL stop adding sections once its time is used up, and SHALL end without output and with exit code 0 on any failure. It SHALL be on by default and SHALL be turned off by `project_resume_enabled: "false"` or its environment variable. It SHALL deliver nothing to a child session or an automated run. Handoffs and digests marked private SHALL NOT be shown, and neither SHALL a handoff that was removed, or whose removal the hook could not have read.
 
 #### Scenario: Turned off
 - **WHEN** `project_resume_enabled` is false and settled writes are not reported

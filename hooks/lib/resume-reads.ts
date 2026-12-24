@@ -5,11 +5,12 @@
  * alone, so a start costs the same on a small brain and a large one.
  *
  * On a store the last bytes of each shard of the present and the previous
- * month are read, of the shared partition only: a record that names a
- * private page lives in the private one and is not opened. On a vault
- * without one, the pages and ledger files the store replaces are read,
- * bounded the same way. A page marked private is handed on as such, without
- * its text being shown: that its session left it still counts.
+ * month are read. What is shown comes from the shared partition alone. Of
+ * the handoffs and digests of the private one only their session and time
+ * are taken, and only when there are events a snapshot could show: that a
+ * session left a private record still counts. On a vault without a store,
+ * the pages and ledger files the store replaces are read, bounded the same
+ * way; a page marked private is handed on as such.
  *
  * Every part may be cut short by the deadline or an unreadable file. What
  * was not read is then unknown, and `recordsSince` says from when on the
@@ -39,9 +40,8 @@ import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
 import {
   parseHlc,
-  partitionDir,
   prepareRecords,
-  shardRelPath,
+  type StorePartition,
   type StoreRecord,
   type StreamRef,
 } from "../../src/core/store-engine/index.ts";
@@ -99,12 +99,13 @@ export function readResumeFacts(input: ResumeReadInput): ResumeReads {
   const handoffs = part(read.handoffs);
   const events = part(read.events);
   const digests = part(read.digests);
+  // Last, so that it takes no time from what is shown.
+  const hidden = events.values.length === 0 ? NOTHING_HIDDEN : part(read.hidden);
   return {
-    records: [...handoffs.values, ...digests.values],
-    recordsSince:
-      handoffs.since === null || digests.since === null
-        ? null
-        : later(handoffs.since, digests.since),
+    records: [...handoffs.values, ...digests.values, ...hidden.values],
+    recordsSince: [handoffs.since, digests.since, hidden.since].reduce((a, b) =>
+      a === null || b === null ? null : later(a, b),
+    ),
     // Without the whole tail a session's end may be missing from it.
     events: events.since === null ? [] : events.values,
   };
@@ -126,7 +127,11 @@ interface Parts {
   readonly handoffs: () => Part<ResumeRecord>;
   readonly events: () => Part<ResumeEvent>;
   readonly digests: () => Part<ResumeRecord>;
+  /** The private records the other parts do not read, by their session and time alone. */
+  readonly hidden: () => Part<ResumeRecord>;
 }
+
+const NOTHING_HIDDEN: Part<ResumeRecord> = { values: [], since: new Date(0).toISOString() };
 
 function checkpointOf(input: ResumeReadInput): () => void {
   return () => {
@@ -147,45 +152,59 @@ const HANDOFF_LANE = "handoffs";
 function storeParts(input: ResumeReadInput, root: string): Parts {
   const { device, now, parse } = input;
   const read = (
+    partition: StorePartition,
     ref: StreamRef,
     tailBytes: number,
     keep: (record: StoreRecord) => boolean,
     only?: string,
   ): Part<StoreRecord> => {
     const wanted = months(now);
-    // When each shard's tail begins: a shard read in part is whole from there.
-    const begins = new Map<string, string>();
-    const found = readStreamRecords(root, "shared", ref, {
+    const found = readStreamRecords(root, partition, ref, {
       tailBytes,
       month: (month) => wanted.includes(month),
       checkpoint: checkpointOf(input),
-      keep: (record) => {
-        const at = new Date(parseHlc(record.hlc)!.physical).toISOString();
-        const rel = shardRelPath(ref, record.device, at.slice(0, 7));
-        if (!begins.has(rel)) begins.set(rel, at);
-        return keep(record);
-      },
+      keep,
       ...(only !== undefined ? { device: only } : {}),
     });
     let since: string | null = `${wanted[0]!}-01T00:00:00.000Z`;
     if (found.unreadable.length > 0) since = null;
-    for (const rel of found.cut ?? []) {
-      const begin = begins.get(rel);
-      since = since === null || begin === undefined ? null : later(since, begin);
+    // A shard read in part is whole from its first record read.
+    for (const { begins } of found.cut ?? []) {
+      since = since === null || begins === null ? null : later(since, timeOf(begins));
     }
     return { values: found.records, since };
   };
+  const handoffsOf = (partition: StorePartition): Part<ResumeRecord> => {
+    const { values, since } = read(
+      partition,
+      { stream: "events" },
+      RESUME_EVENTS_TAIL_BYTES,
+      (record) => LANE_KINDS.has(record.kind) && record.body["lane"] === HANDOFF_LANE,
+    );
+    // A newer version of a page, or its removal, may stand in what was not
+    // read. It is newer than the version found, so one found where every
+    // shard is whole is the present one.
+    return { values: since === null ? [] : foldHandoffs(values, since, parse), since };
+  };
+  const digestsOf = (partition: StorePartition): Part<ResumeRecord> => {
+    const rows = read(
+      partition,
+      { stream: "ledgers", ledger: "continuity" },
+      RESUME_LEDGER_TAIL_BYTES,
+      (record) =>
+        record.kind === LEDGER_ROW_KIND &&
+        (record.body["row"] as { kind?: unknown } | undefined)?.kind === DIGEST_KIND,
+    );
+    return {
+      values: rows.values.flatMap((record) => parse.digestRecord(record.body["row"]) ?? []),
+      since: rows.since,
+    };
+  };
   return {
-    handoffs: () => {
-      const entries = read(
-        { stream: "events" },
-        RESUME_EVENTS_TAIL_BYTES,
-        (record) => LANE_KINDS.has(record.kind) && record.body["lane"] === HANDOFF_LANE,
-      );
-      return { values: foldHandoffs(entries.values, parse), since: entries.since };
-    },
+    handoffs: () => handoffsOf("shared"),
     events: () => {
       const events = read(
+        "shared",
         { stream: "log" },
         RESUME_EVENTS_TAIL_BYTES,
         (record) =>
@@ -200,25 +219,43 @@ function storeParts(input: ResumeReadInput, root: string): Parts {
         since: events.since,
       };
     },
-    digests: () => {
-      const rows = read(
-        { stream: "ledgers", ledger: "continuity" },
-        RESUME_LEDGER_TAIL_BYTES,
-        (record) =>
-          record.kind === LEDGER_ROW_KIND &&
-          (record.body["row"] as { kind?: unknown } | undefined)?.kind === DIGEST_KIND,
-      );
+    digests: () => digestsOf("shared"),
+    hidden: () => {
+      const parts = [handoffsOf("private"), digestsOf("private")] as const;
+      const [a, b] = [parts[0].since, parts[1].since];
       return {
-        values: rows.values.flatMap((record) => parse.digestRecord(record.body["row"]) ?? []),
-        since: rows.since,
+        values: parts.flatMap(({ values }) => values).map(markOf),
+        since: a === null || b === null ? null : later(a, b),
       };
     },
   };
 }
 
-/** The present version of each handoff page the records tell of, a removed one left out. */
+/** The time of a record's clock, ISO-8601. */
+function timeOf(hlc: string): string {
+  return new Date(parseHlc(hlc)!.physical).toISOString();
+}
+
+/** What is told of a private record: that its session left one, and when. */
+function markOf({ kind, at, session, project }: ResumeRecord): ResumeRecord {
+  return {
+    kind,
+    at,
+    session,
+    project,
+    private: true,
+    agent: null,
+    workspace: null,
+    request: null,
+    nextSteps: [],
+    files: [],
+  };
+}
+
+/** The present version of each handoff page written since `since`, a removed one left out. */
 function foldHandoffs(
   records: ReadonlyArray<StoreRecord>,
+  since: string,
   parse: ResumeReadInput["parse"],
 ): ResumeRecord[] {
   const pages = new RegisterSet<StoreRecord>();
@@ -234,7 +271,7 @@ function foldHandoffs(
   }
   return pages.keys().flatMap((entry) => {
     const page = pages.get(entry)?.value;
-    if (page === null || page === undefined) return [];
+    if (page === null || page === undefined || timeOf(page.hlc) < since) return [];
     const { fields, text } = page.body;
     if (typeof fields !== "object" || fields === null || typeof text !== "string") return [];
     return handoffOf(fields as FrontmatterMap, text, parse) ?? [];
@@ -305,18 +342,20 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
         .toSorted()
         .toReversed();
       const read = names.slice(0, VAULT_HANDOFF_PAGES);
+      let whole = true;
       const values = read.flatMap((name) => {
         checkpoint();
         const text = readOwnRegularFile(join(dir, name), PAGE_MAX_BYTES, { whole: true });
         // A page that cannot be read may be the one its session left.
-        if (text === null) throw new Error(`${name} cannot be read`);
+        whole &&= text !== null;
+        if (text === null) return [];
         const [fields, body] = parseFrontmatterTextWithNotices(text);
         return handoffOf(fields, body, parse) ?? [];
       });
       // A page is named by its day: those of the last day read may be cut.
       const last = names.length > read.length ? read.at(-1)!.slice(0, 10) : null;
       const since = last === null ? 0 : Date.parse(last) + DAY_MS;
-      return { values, since: new Date(since).toISOString() };
+      return { values, since: whole ? new Date(since).toISOString() : null };
     },
     events: () => {
       const from = new Date(now.getTime() - (VAULT_LOG_DAYS - 1) * DAY_MS).toISOString();
@@ -326,7 +365,11 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
       );
       const values = [...new Set(shards.map((file) => file.date))].toSorted().flatMap((date) => {
         checkpoint();
-        return readLogDay(vault, date, shards).entries.flatMap((entry) => {
+        const day = readLogDay(vault, date, shards);
+        // Line 0 stands for a file that could not be read at all.
+        const unread = day.warnings.find(({ lineNumber }) => lineNumber === 0);
+        if (unread !== undefined) throw new Error(unread.message);
+        return day.entries.flatMap((entry) => {
           if (namesPrivateDecision(vault, entry.body)) return [];
           return (
             eventOf(entry.timestamp, entry.eventType, { agent: entry.agent, ...entry.body }) ?? []
@@ -359,6 +402,8 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
       }
       return { values, since };
     },
+    // The pages and ledger files read above hold the private ones as well.
+    hidden: () => NOTHING_HIDDEN,
   };
 }
 

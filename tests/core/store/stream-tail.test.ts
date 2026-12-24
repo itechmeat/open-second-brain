@@ -12,12 +12,13 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import * as fc from "fast-check";
 
-import { bodyChecksum, partitionDir } from "../../../src/core/store-engine/index.ts";
+import { bodyChecksum, parseHlc, partitionDir } from "../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -59,7 +60,8 @@ const shardPath = (of: StoreEnv, month = "2026-11"): string =>
 
 function tail(of: StoreEnv, tailBytes: number) {
   const read = readStreamRecords(of.storeRoot, "shared", EVENTS, { tailBytes });
-  return { texts: read.records.map((r) => r.body["text"]), cut: read.cut, bad: read.unreadable };
+  const cut = read.cut?.map(({ rel, begins }) => ({ rel, from: parseHlc(begins ?? "")?.physical }));
+  return { texts: read.records.map((r) => r.body["text"]), cut, bad: read.unreadable };
 }
 
 /** The texts of the whole lines that start inside the last `bytes` bytes of `lines`. */
@@ -149,14 +151,15 @@ describe("the end of a stream", () => {
     expect(run.failed).toBe(true);
   });
 
-  test("names the shards it did not read whole, and no other", () => {
-    env = storeWith(["one", "two"], OCT);
+  test("names the shards it did not read whole and where the read of each begins, and no other", () => {
+    env = storeWith(["one"], OCT);
+    append(env, ["two"], OCT + 60_000);
     append(env, ["six"], NOV);
     // The three lines are of one length.
     const whole = linesOf(env)[0]!.length + 1;
     expect(tail(env, whole)).toEqual({
       texts: ["two", "six"],
-      cut: [shardRel("2026-10")],
+      cut: [{ rel: shardRel("2026-10"), from: OCT + 60_000 }],
       bad: [],
     });
     expect(tail(env, 1 << 20)).toEqual({ texts: ["one", "two", "six"], cut: [], bad: [] });
@@ -164,7 +167,19 @@ describe("the end of a stream", () => {
 
   test("a line longer than the bound gives nothing and is named", () => {
     env = storeWith(["short", "x".repeat(5000)]);
-    expect(tail(env, 1000)).toEqual({ texts: [], cut: [shardRel("2026-11")], bad: [] });
+    expect(tail(env, 1000)).toEqual({
+      texts: [],
+      cut: [{ rel: shardRel("2026-11"), from: undefined }],
+      bad: [],
+    });
+  });
+
+  test("a compacted shard is named by its own file, with where the read of it begins", () => {
+    env = storeWith(["one", "two"]);
+    const rel = `events/${DEVICE}/2026-11.c1.jsonl`;
+    const bytes = linesOf(env)[1]!.length + 1;
+    renameSync(shardPath(env), join(partitionDir(env.storeRoot, "shared"), ...rel.split("/")));
+    expect(tail(env, bytes)).toEqual({ texts: ["two"], cut: [{ rel, from: NOV }], bad: [] });
   });
 
   test("a line still being written is left out, as in a whole read", () => {

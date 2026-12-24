@@ -266,6 +266,30 @@ for (const over of ["store", "vault"] as const) {
       expect(await start()).toContain("Request: the digest of the gate");
     });
 
+    test("a private handoff and a private digest replace the snapshot too, and say nothing", async () => {
+      await tenNotes(60);
+      const path = await handoff(59, "a hidden plan");
+      const [fields, body] = parseLanePage(env.vault, path);
+      const hide = { overwrite: true } as const;
+      writeLanePage(env.vault, path, { ...fields, visibility: "private" }, body, hide);
+      const afterHandoff = (await start()) ?? "";
+      expect(afterHandoff).toContain("Newest commits:");
+      expect(afterHandoff).not.toMatch(/step |hidden|handoff/);
+
+      const other = "session-other";
+      await note(50, "a note of another session", other);
+      expect(await start()).toContain("a note of another session");
+      appendSessionSummary(env.vault, {
+        sessionId: other,
+        request: "a digest with a <private>hidden part</private>",
+        project: "app-one",
+        createdAt: ago(49).toISOString(),
+      });
+      const afterDigest = (await start()) ?? "";
+      expect(afterDigest).toContain("Newest commits:");
+      expect(afterDigest).not.toMatch(/a note of|hidden|digest/);
+    });
+
     test("a session that wrote five minutes ago is not shown", async () => {
       await tenNotes(5);
       expect(await start()).not.toContain("step ");
