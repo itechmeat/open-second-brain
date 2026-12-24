@@ -305,18 +305,36 @@ function holderOf(offers: ReadonlyArray<Offer>, name: string): Offer | undefined
  * Where the trial the rule is in began: the first record that made it
  * unconfirmed after the last one that said something else, among those of
  * `rank` or above, which decide its status. Later writes of the same status
- * only repeat it. A state copy begins one of its own: it stands where the
- * pages read, whose records may not show what ended the trial before, and
- * its deadline was the rule's when it was copied.
+ * only repeat it. A state copy that names both the status and a deadline
+ * other than one an earlier unconfirmed record already gave begins a trial
+ * of its own: it stands where the pages read, whose records may not show
+ * what ended the trial before.
  */
 function beganTrial(offers: ReadonlyArray<Offer>, rank: number): number {
   const says = (offer: Offer): boolean => offer.rank >= rank && "status" in offer.fields;
   const other = offers.findLastIndex((o) => says(o) && o.fields["status"] !== UNCONFIRMED);
+  const first = offers.findIndex((offer, at) => at > other && says(offer));
+  if (first < 0) return offers.length;
   const copy = offers.findLastIndex(
-    (o) =>
-      says(o) && typeof o.fields["unconfirmed_until"] === "string" && copiedFrom(o.record) !== null,
+    (o, at) =>
+      at > other &&
+      says(o) &&
+      o.fields["status"] === UNCONFIRMED &&
+      typeof o.fields["unconfirmed_until"] === "string" &&
+      copiedFrom(o.record) !== null,
   );
-  return copy > other ? copy : offers.findIndex((offer, at) => at > other && says(offer));
+  if (copy <= first) return first;
+  const deadline = offers[copy]!.fields["unconfirmed_until"];
+  const earlier = offers
+    .slice(first, copy)
+    .some(
+      (o) =>
+        says(o) &&
+        o.fields["status"] === UNCONFIRMED &&
+        typeof o.fields["unconfirmed_until"] === "string" &&
+        o.fields["unconfirmed_until"] !== deadline,
+    );
+  return earlier ? copy : first;
 }
 
 /**
