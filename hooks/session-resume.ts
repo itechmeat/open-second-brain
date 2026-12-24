@@ -34,6 +34,7 @@ import {
 } from "../src/core/config.ts";
 import { automatedRun } from "./lib/automated-run.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
+import type { HookPayloadBase } from "./lib/stdin.ts";
 
 /** How long the hook may read, in milliseconds. */
 const RESUME_BUDGET_MS = 1200;
@@ -65,7 +66,7 @@ async function main(): Promise<void> {
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
   try {
     const payload = asHookPayload(await readHookInput());
-    if (payload.hook_event_name !== "SessionStart") return;
+    if (payload.hook_event_name !== "SessionStart" || payload.source === "compact") return;
     const cwd = typeof payload.cwd === "string" && payload.cwd !== "" ? payload.cwd : null;
     const fresh = NEW_SESSION.has(String(payload.source ?? "startup"));
     const block =
@@ -73,9 +74,7 @@ async function main(): Promise<void> {
         ? await projectBlock(cwd, payload.session_id, deadline).catch(() => null)
         : null;
     // Last before the output: what this start takes, no other start says.
-    const report = settled
-      ? await (await import("./lib/settled-writes.ts")).takeSettledWrites(payload)
-      : null;
+    const report = settled ? await settledWrites(payload).catch(() => null) : null;
     const text = [report?.text, block].filter((part) => typeof part === "string").join("\n");
     if (text === "") return;
     const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
@@ -85,6 +84,10 @@ async function main(): Promise<void> {
   } finally {
     disarm();
   }
+}
+
+async function settledWrites(payload: HookPayloadBase) {
+  return (await import("./lib/settled-writes.ts")).takeSettledWrites(payload);
 }
 
 /** Whether the host took all of `output`. */
@@ -135,9 +138,13 @@ async function projectBlock(
   const checkout = fs.repositoryRoot(cwd)?.checkout ?? null;
   const inRepository = checkout !== null && !refusedFolder(checkout, vault, {});
   const gitUntil = Math.min(deadline, Date.now() + GIT_BUDGET_MS);
-  const left = (): { readonly timeoutMs: number } => ({
-    timeoutMs: Math.max(0, gitUntil - Date.now()),
+  const until = (end: number): { readonly timeoutMs: number } => ({
+    timeoutMs: Math.max(0, end - Date.now()),
   });
+  const left = () => until(gitUntil);
+  // What a record is compared with is asked once the reads are done, out of
+  // what they left of the budget.
+  const late = () => until(Math.min(deadline, Date.now() + GIT_BUDGET_MS));
   const identity = inRepository ? history.readGitWorkspaceIdentity(cwd, left()) : null;
   // A project linked below the top of the checkout may have neighbours in it:
   // only commits that touch its own folder are its own.
@@ -175,8 +182,8 @@ async function projectBlock(
       branch: identity?.branch ?? null,
       commits,
       root: inRepository ? checkout : null,
-      branches: () => history.readLocalBranches(cwd, left()),
-      holdsCommit: (id) => history.holdsCommit(cwd, id, left()),
+      branches: () => history.readLocalBranches(cwd, late()),
+      holdsCommit: (id) => history.holdsCommit(cwd, id, late()),
       gone: (path) => !existsSync(path),
     },
     ...reads,

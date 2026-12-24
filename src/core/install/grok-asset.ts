@@ -113,7 +113,8 @@ const HOOK_SPEC: ReadonlyArray<{ event: string; groups: ReadonlyArray<HookGroupS
           "session-capture",
           // Where the project of the folder stands (session-start-context):
           // the plugin narrows it to new and resumed sessions, and the hook
-          // itself says nothing after a compaction. Read-only, fail-open.
+          // itself says nothing after a compaction. Fail-open; it writes
+          // only where the owner asks for the reports of settled writes.
           "session-resume",
         ],
       },

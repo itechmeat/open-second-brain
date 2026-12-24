@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
 import { appendSessionSummary } from "../../src/core/brain/session-summary.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
@@ -202,6 +202,45 @@ for (const over of ["store", "vault"] as const) {
       expect(second).toContain("subject of two");
       expect(second).not.toContain("of one");
     });
+
+    test("a project linked inside a repository is told only of the commits to its own folder", async () => {
+      for (const name of ["alpha", "beta"]) {
+        mkdirSync(join(app, name));
+        writeFileSync(join(app, name, VAULT_POINTER_FILE), JSON.stringify({ vault: env.vault }));
+        git(app, "add", "-A");
+        git(app, "commit", "-q", "-m", `subject of ${name}`);
+      }
+      const [alpha, whole] = await Promise.all([start(join(app, "alpha")), start(app)]);
+      expect(alpha).toContain("Project alpha, branch main.");
+      expect(alpha).toContain("subject of alpha");
+      expect(alpha).not.toContain("subject of beta");
+      expect(whole).toContain("subject of alpha");
+      expect(whole).toContain("subject of beta");
+    });
+
+    // The stand-in for git is a shell script.
+    test.skipIf(process.platform === "win32")(
+      "a slow list of commits costs that list, and not what is asked once the records are read",
+      async () => {
+        git(app, "branch", "other");
+        git(app, "checkout", "-q", "other");
+        await handoff(120, "the gate");
+        git(app, "checkout", "-q", "main");
+        const bin = join(env.parent, "bin");
+        mkdirSync(bin);
+        const real = Bun.which("git")!;
+        writeFileSync(
+          join(bin, "git"),
+          `#!/bin/sh\nfor a in "$@"; do [ "$a" = log ] && exec sleep 30; done\nexec "${real}" "$@"\n`,
+          { mode: 0o755 },
+        );
+        const block = await start(app, {
+          env: { PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}` },
+        });
+        expect(block).toContain("Recorded on branch other; this checkout is on main.");
+        expect(block).not.toContain("Newest commits:");
+      },
+    );
 
     test("a session killed in its work is shown by its newest five notes, and by its handoff once it has one", async () => {
       await tenNotes(60);

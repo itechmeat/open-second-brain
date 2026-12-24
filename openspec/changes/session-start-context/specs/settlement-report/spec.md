@@ -30,6 +30,10 @@ With `write_approval.report_settled` on, an agent whose note or source page was 
 - **WHEN** a start names no transcript
 - **THEN** it reports nothing, and a later start of the agent does
 
+#### Scenario: The decision ledger cannot be read
+- **WHEN** a start finds an open interest and the ledger of the verdicts cannot be read
+- **THEN** the project block is delivered as without the report, and the interest stays
+
 ### Requirement: One settlement is reported once
 
 Two sessions of the agent that start at the same moment SHALL report a settlement once between them. A start that is stopped before it wrote the report SHALL NOT lose it: a later start reports it. A start stopped after it wrote the report and before it recorded that MAY lead to a second report.

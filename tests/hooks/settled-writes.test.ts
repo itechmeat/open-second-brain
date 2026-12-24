@@ -6,7 +6,7 @@
  * Over a store and over a vault; off by default.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { openNotes } from "../../src/core/brain/notes/index.ts";
@@ -18,6 +18,7 @@ import {
 import { storesStateDir } from "../../src/core/store/store-paths.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { checkout } from "../helpers/checkout-fixture.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
@@ -101,6 +102,7 @@ for (const over of ["store", "vault"] as const) {
     async function start(
       extra: {
         readonly source?: string;
+        readonly cwd?: string;
         readonly env?: Record<string, string>;
         readonly transcript?: string | null;
       } = {},
@@ -113,7 +115,7 @@ for (const over of ["store", "vault"] as const) {
             hook_event_name: "SessionStart",
             source: extra.source ?? "startup",
             session_id: "session-now",
-            cwd: home,
+            cwd: extra.cwd ?? home,
             transcript_path: extra.transcript,
           }),
         ),
@@ -171,6 +173,36 @@ for (const over of ["store", "vault"] as const) {
       expect(said).not.toContain("of nobody");
     });
 
+    test("a start after a compaction takes nothing", async () => {
+      askForReports();
+      apply(await stage("Notes/Plan.md"));
+      expect(await start({ source: "compact" })).toBeNull();
+      expect(await start()).toContain('note "Notes/Plan.md"');
+    });
+
+    test("a decision ledger that cannot be read costs the report and not the project block", async () => {
+      askForReports();
+      apply(await stage("Notes/Plan.md"));
+      const app = checkout(join(env.parent, "home", "app-one"), null, "main");
+      const month = new Date().toISOString().slice(0, 7);
+      const shard =
+        over === "store"
+          ? join(env.storeRoot, "shared", "ledgers", "permissions", "dev-x", `${month}.jsonl`)
+          : join(env.vault, "Brain", "logs", "decisions");
+      if (over === "store") {
+        mkdirSync(dirname(shard), { recursive: true });
+        writeFileSync(shard, 'not json\n{"v":1}\n');
+      } else {
+        rmSync(shard, { recursive: true });
+        writeFileSync(shard, "in the way\n");
+      }
+      const said = await start({ cwd: app });
+      expect(said).toContain("Project app-one, branch main.");
+      expect(said).not.toContain("Settled");
+      rmSync(shard);
+      expect(interestFiles(folder())).toHaveLength(1);
+    });
+
     test("another agent, a child session and a deferred prompt memory say nothing and take nothing", async () => {
       askForReports();
       apply(await stage("Notes/Plan.md"));
@@ -207,9 +239,9 @@ for (const over of ["store", "vault"] as const) {
           transcript: join(env.parent, "home", ".claude", "projects", "p", "1.jsonl"),
         }),
       ];
-      expect(heard.map((text) => text?.match(/Notes\/\w+\.md/g) ?? [])).toEqual([
-        [],
-        ...hosts.map(({ note }) => [note]),
+      expect(heard.map((text) => text?.match(/Notes\/\w+\.md/g)?.join() ?? "nothing")).toEqual([
+        "nothing",
+        ...hosts.map(({ note }) => note),
       ]);
     });
 

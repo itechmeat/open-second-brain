@@ -30,7 +30,7 @@ The hook of its own takes nothing from the rules, cannot delay or break them, an
 
 It is silent and exits 0 when: `project_resume_enabled` is off (environment `OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED`, default on) and nothing settled; the prompt memory is deferred (D6); the session is a child session or an automated run; the folder belongs to no project; or anything fails. The switches are read before any other module is loaded.
 
-The project block has a hard cap of `RESUME_BLOCK_MAX_CHARS` = 1200 characters, fence included, and is built from sections that each fit whole or are cut at a line. The hook has a time limit of `RESUME_BUDGET_MS` = 1200: a read that does not finish inside it is dropped with its section.
+The project block has a hard cap of `RESUME_BLOCK_MAX_CHARS` = 1200 characters, fence included, and is built from sections that each fit whole or are cut at a line. The project block has a time limit of `RESUME_BUDGET_MS` = 1200: a read that does not finish inside it is dropped with its section. Git gets at most 500 ms of it at the start, and once the other reads are done at most 500 ms of what they left for each question a record raises. The settled writes are looked up after the block, outside its limit, so a slow disk does not cost the report for good; what they read is the agent's own small folder and the decision ledger from the month of the oldest open interest on, and a failure there costs the report alone.
 
 ### D2. The home of the code
 
@@ -45,7 +45,7 @@ In this order, each only when known:
 3. Instead of 2, when the newest session of this project left neither: the snapshot of that session (D5). No older record follows it.
 4. The newest commit subjects of the checkout, at most five, each `<short id> <date> <subject>` with the subject cut at 72 characters.
 
-Of the records of the project, the newest one written on the present branch is taken; only without one the newest of any branch. A record that names no project is not shown. Commits are read from the checkout the session is in and stored nowhere, so those of another project cannot appear. Every value passes the one-line neutralizer, and a commit subject counts as foreign text like any other.
+Of the records of the project, the newest one written on the present branch is taken; only without one the newest of any branch. A record that names no project is not shown. Commits are read from the checkout the session is in and stored nowhere. A project linked to a folder below the top of the checkout is told only of the commits that touch that folder, so those of a sibling in the same repository do not appear; a session of the project that is the whole repository sees the commits of the checkout, those of folders linked inside it included. Every value passes the one-line neutralizer, and a commit subject counts as foreign text like any other.
 
 ### D4. The state of the checkout in digests and handoffs
 
@@ -112,7 +112,7 @@ A host that filters the environment of its tool server has to pass the variable 
 The resolution row of the decision ledger, which every settling writes last, carries the id of its entry in its existing field `correlation_id`. At the start the hook, with at least one interest file present:
 
 1. puts back a claim older than `SETTLEMENT_CLAIM_MS` = 60 s: the host ends a hook long before;
-2. reads the resolution rows once, and takes for each interest the first row with its id at or after its time and before the next staging of the same id; no row, no word: the interest stays, and is dropped after 90 days;
+2. reads the resolution rows once, from the shards of the month of the oldest open interest and later, and takes for each interest the first row with its id at or after its time and before the next staging of the same id; no row, no word: the interest stays, and is dropped after 90 days;
 3. claims the interest by renaming its file to a name that holds the time and a random part of its own; the loser of the rename reports nothing;
 4. prints `Settled: note "<target>", staged <date>, was rejected: <reason>`, at most three lines and a count of the rest, which stay registered;
 5. deletes the claim once the text is written to standard output.
