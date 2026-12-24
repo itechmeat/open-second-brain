@@ -516,6 +516,12 @@ rest of the pass still run.
    time on the agent's answers, and the log goes on in a later pass; when it
    comes in every pass, raise `safeguard_timeout_dream_seconds`.
 
+   Logs never offered before are read first. So when a new log too long for
+   its time comes every day, older long logs can wait without a warning. A log
+   that gives no turn at all takes half of the search time in each pass and is
+   named by the same warning. In both cases raise the limit; move away a log
+   that cannot be read at all.
+
    A relayed quote is checked only by a pass that looked at every log of the
    machine, because a log not looked at could hold the quote. On a machine
    with so many logs that every pass ends its search early, relayed quotes

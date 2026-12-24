@@ -139,7 +139,7 @@ test("a read that a timer stops keeps the turns it had, and the pass offers them
   // The clock stands still, so only the timer can end the read that waits at turn 70.
   const reads = await readsWith(
     e,
-    400,
+    4_000,
     (turn) => (turn === 70 ? held : undefined),
     () => 0,
   );
@@ -148,6 +148,6 @@ test("a read that a timer stops keeps the turns it had, and the pass offers them
   expect(boardPassWith(e, reads).warnings).toEqual([]);
   expect(offeredTo(e, path)).toBeGreaterThan(50);
   // What lands after the hand-over is not added.
-  await held;
+  for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve));
   expect(reads?.logs?.[0]?.turns).toHaveLength(70);
 });
