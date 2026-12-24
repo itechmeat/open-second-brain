@@ -100,10 +100,11 @@
         "Buffers each turn on a background thread and a JSONL transcript; flushes at compaction, session end, shutdown",
         "Stores built-in memory writes (`add`, `replace` on `memory` or `user`) as `host_memory_write` records",
         "On a multiplexed gateway reads vault, agent, timezone, config path and timeout from the bound profile only",
+        "With `OPEN_SECOND_BRAIN_MCP_URL` uses a shared `o2b mcp --transport http` server instead of its own child",
         "Re-renders mirrored host memory writes as unconfirmed rules (`brain continuity promote`, dry run by default)"
       ],
       "limits": [
-        "Reports itself unavailable until a vault path is configured",
+        "Reports itself unavailable until a vault path or a shared server is configured",
         "Hermes filters out `remove` memory writes before the hook, so deletions are not mirrored",
         "A failed bridge call injects nothing for that turn; there is no second recall lane"
       ],
@@ -122,7 +123,8 @@
         "agent memory backend",
         "context prefetch",
         "memory hooks",
-        "turn capture"
+        "turn capture",
+        "shared server"
       ]
     },
     {

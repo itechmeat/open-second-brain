@@ -1522,6 +1522,13 @@ class ProviderLifecycleTests(unittest.TestCase):
 
 
 class SharedProviderBridgeTests(unittest.TestCase):
+    def setUp(self):
+        # A deployment's environment may point the provider at a shared server;
+        # these tests pin the local child.
+        pin = patch.dict(os.environ, {"OPEN_SECOND_BRAIN_MCP_URL": ""})
+        pin.start()
+        self.addCleanup(pin.stop)
+
     def tearDown(self):
         _reset_shared_bridges_for_tests()
 
@@ -2044,6 +2051,12 @@ class BridgeStderrDiagnosticTests(unittest.TestCase):
 
 class ProviderChildEnvironmentTests(unittest.TestCase):
     """The overlay the provider computes has to reach the bridge it builds."""
+
+    def setUp(self):
+        # See SharedProviderBridgeTests.setUp.
+        pin = patch.dict(os.environ, {"OPEN_SECOND_BRAIN_MCP_URL": ""})
+        pin.start()
+        self.addCleanup(pin.stop)
 
     def tearDown(self):
         _reset_shared_bridges_for_tests()
