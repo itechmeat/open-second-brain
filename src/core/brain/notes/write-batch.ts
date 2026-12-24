@@ -82,6 +82,7 @@ import type { OperationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { BRAIN_APPLY_RESULT } from "../types.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
+import type { StagedWritePort } from "./pending/settlement.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,
@@ -359,6 +360,8 @@ export interface ApplyWriteBatchOptions {
    * note is a target (the CLI, which reads the vault directly).
    */
   readonly readable?: (rel: string) => boolean;
+  /** Hears of each create the review gate staged (`pending/settlement.ts`). */
+  readonly onStaged?: StagedWritePort | undefined;
 }
 
 /**
@@ -746,6 +749,7 @@ function projectCreateNote(
             policy: opts.policy,
             storePrivate: privacy,
             warn: opts.warn,
+            onStaged: opts.onStaged,
           },
           memo,
         );

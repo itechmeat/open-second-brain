@@ -1,8 +1,10 @@
 # Mapping of the settlement report model to the code
 
 The code is the group `settlement` of the door of `core/brain/notes`
-(`src/core/brain/notes/pending/settlement.ts`) and its caller
-`hooks/session-resume.ts`.
+(`src/core/brain/notes/pending/settlement.ts`) and its callers
+`hooks/lib/settled-writes.ts` and `hooks/session-resume.ts`. `look`, `claim`,
+`finish` and `recover` are the parts of `settledWriteReport`, which hands the
+caller each state in turn; the interleavings test drives those same steps.
 
 | Action | Call |
 | --- | --- |

@@ -81,6 +81,12 @@ export interface NotesPendingGroup extends Pick<
   | "stageForReview"
 > {}
 
+/** The settlement operation group. */
+export interface NotesSettlementGroup extends Pick<
+  typeof import("./pending/settlement.ts"),
+  "interestFolder" | "recordPendingInterest" | "settledWriteReport"
+> {}
+
 /** The history operation group. */
 export interface NotesHistoryGroup
   extends
@@ -166,6 +172,7 @@ export interface NotesGroups {
   readonly session: NotesSessionGroup;
   readonly artifacts: NotesArtifactsGroup;
   readonly pending: NotesPendingGroup;
+  readonly settlement: NotesSettlementGroup;
   readonly history: NotesHistoryGroup;
   readonly advisories: NotesAdvisoriesGroup;
   readonly markers: NotesMarkersGroup;
@@ -199,6 +206,7 @@ export interface NotesHandle {
   session(): Promise<NotesSessionGroup>;
   artifacts(): Promise<NotesArtifactsGroup>;
   pending(): Promise<NotesPendingGroup>;
+  settlement(): Promise<NotesSettlementGroup>;
   history(): Promise<NotesHistoryGroup>;
   advisories(): Promise<NotesAdvisoriesGroup>;
   markers(): Promise<NotesMarkersGroup>;
@@ -295,6 +303,14 @@ export function openNotes(): NotesHandle {
         listPendingPages: pendingLanes.listPendingPages,
         rejectPendingLane: pendingLanes.rejectPendingLane,
         stageForReview: pendingLanes.stageForReview,
+      };
+    },
+    async settlement(): Promise<NotesSettlementGroup> {
+      const settlement = await import("./pending/settlement.ts");
+      return {
+        interestFolder: settlement.interestFolder,
+        recordPendingInterest: settlement.recordPendingInterest,
+        settledWriteReport: settlement.settledWriteReport,
       };
     },
     async history(): Promise<NotesHistoryGroup> {

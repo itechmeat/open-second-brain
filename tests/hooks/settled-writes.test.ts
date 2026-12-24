@@ -1,0 +1,224 @@
+/**
+ * The report of a settled staged write from end to end (change
+ * session-start-context, design D7): an agent stages through the tool
+ * server, the operator settles at the review door, and the `session-resume`
+ * hook of that agent's next session start says what became of the write.
+ * Over a store and over a vault; off by default.
+ */
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+import { openNotes } from "../../src/core/brain/notes/index.ts";
+import { REVIEW_LANE, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { storesStateDir } from "../../src/core/store/store-paths.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
+import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
+import { lingerGuardEnv } from "../helpers/hook-linger.ts";
+import { homeEnv } from "../helpers/platform.ts";
+import { testRulePolicy as policy, testViewGuard } from "../helpers/rule-policy.ts";
+import { interestFiles, settlement } from "../helpers/settled-reports.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 4);
+
+const HOOK = resolve(import.meta.dir, "..", "..", "hooks", "session-resume.ts");
+const AGENT = "agent-one";
+const APPROVAL = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_ENABLED";
+
+const { applyPendingLane, rejectPendingLane } = await openNotes().pending();
+
+const savedApproval = process.env[APPROVAL];
+
+for (const over of ["store", "vault"] as const) {
+  describe(`a staged write over a ${over}`, () => {
+    let env: StoreEnv;
+    let server: MCPServer;
+
+    beforeEach(() => {
+      env = makeStoreEnv("o2b-settled-writes-", {
+        legacyTree: over === "vault",
+        dualWrite: false,
+        ...(over === "vault" ? { partitions: [] } : {}),
+      });
+      mkdirSync(join(env.parent, "home"), { recursive: true });
+      appendFileSync(env.configPath, `agent_name: ${AGENT}\n`);
+      process.env[APPROVAL] = "true";
+      server = new MCPServer(
+        { vault: env.vault, configPath: env.configPath },
+        { reach: TRANSPORT_REACH.local },
+      );
+    });
+    afterEach(() => {
+      env.cleanup();
+      if (savedApproval === undefined) delete process.env[APPROVAL];
+      else process.env[APPROVAL] = savedApproval;
+    });
+
+    /** The owner asks for the reports. */
+    function askForReports(): void {
+      appendFileSync(env.configPath, 'write_approval.report_settled: "true"\n');
+    }
+
+    const folder = (agent = AGENT): string =>
+      settlement.interestFolder(storesStateDir(), env.vault, agent);
+
+    async function tool(
+      name: string,
+      args: Record<string, unknown>,
+    ): Promise<Record<string, unknown>> {
+      const answer = (await server.callTool(name, args)) as Record<string, unknown>;
+      return (answer["structuredContent"] ?? answer) as Record<string, unknown>;
+    }
+
+    /** Stage a note as the agent; its pending id. */
+    async function stage(path: string, content = "awaiting review\n"): Promise<string> {
+      const answer = await tool("brain_create_note", { path, content });
+      expect(answer["outcome"]).toBe("staged");
+      return String(answer["pending_id"]);
+    }
+
+    const apply = (id: string): unknown =>
+      applyPendingLane(env.vault, id, SNAPSHOT_GATE, { policy, viewGuard: testViewGuard() });
+    const reject = (id: string, reason: string): unknown =>
+      rejectPendingLane(env.vault, id, reason, SNAPSHOT_GATE, { policy });
+
+    /** What a session start of `agent` says of settled writes, or `null`. */
+    async function start(
+      extra: { readonly source?: string; readonly env?: Record<string, string> } = {},
+    ): Promise<string | null> {
+      const home = join(env.parent, "home");
+      const proc = Bun.spawn([process.execPath, "run", HOOK], {
+        cwd: home,
+        stdin: Buffer.from(
+          JSON.stringify({
+            hook_event_name: "SessionStart",
+            source: extra.source ?? "startup",
+            session_id: "session-now",
+            cwd: home,
+          }),
+        ),
+        stdout: "pipe",
+        stderr: "pipe",
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          ...homeEnv(home),
+          TMPDIR: env.parent,
+          TEMP: env.parent,
+          TMP: env.parent,
+          XDG_STATE_HOME: join(env.parent, "state"),
+          LOCALAPPDATA: join(env.parent, "state"),
+          OPEN_SECOND_BRAIN_CONFIG: env.configPath,
+          OPEN_SECOND_BRAIN_STORE_ROOT: env.storeRoot,
+          OPEN_SECOND_BRAIN_PROJECT_RESUME_BUDGET_MS: "20000",
+          ...lingerGuardEnv(),
+          ...extra.env,
+        },
+      });
+      const [stdout, stderr] = await Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+      ]);
+      expect([await proc.exited, stderr]).toEqual([0, ""]);
+      if (stdout === "") return null;
+      return (JSON.parse(stdout) as { hookSpecificOutput: { additionalContext: string } })
+        .hookSpecificOutput.additionalContext;
+    }
+
+    test("the agent hears once that its note was applied, and nothing while it waits", async () => {
+      askForReports();
+      const id = await stage("Notes/Plan.md");
+      expect(interestFiles(folder())).toHaveLength(1);
+      expect(await start()).toBeNull();
+      apply(id);
+      const said = (await start()) ?? "";
+      expect(said).toStartWith('<untrusted_source origin="settled-writes">\n');
+      expect(said).toMatch(
+        /Settled: note "Notes\/Plan\.md", staged \d{4}-\d{2}-\d{2}, was applied\./,
+      );
+      expect(await start()).toBeNull();
+      expect(interestFiles(folder())).toEqual([]);
+    });
+
+    test("a rejection names its reason, on a resumed session too and with the project block turned off", async () => {
+      askForReports();
+      reject(await stage("Notes/Draft.md"), "duplicates the plan <private>of nobody</private>");
+      const said = await start({
+        source: "resume",
+        env: { OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED: "false" },
+      });
+      expect(said).toContain('note "Notes/Draft.md"');
+      expect(said).toContain("was rejected: duplicates the plan");
+      expect(said).not.toContain("of nobody");
+    });
+
+    test("another agent, a child session and a deferred prompt memory say nothing and take nothing", async () => {
+      askForReports();
+      apply(await stage("Notes/Plan.md"));
+      const others: Record<string, string>[] = [
+        { VAULT_AGENT_NAME: "agent-two" },
+        { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" },
+        { OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred" },
+        { OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED: "false" },
+      ];
+      const silent = await Promise.all(others.map((variables) => start({ env: variables })));
+      expect(silent).toEqual([null, null, null, null]);
+      expect(await start()).toContain('note "Notes/Plan.md"');
+    });
+
+    test("without the setting no interest is written and the next start says nothing", async () => {
+      apply(await stage("Notes/Plan.md"));
+      expect(interestFiles(folder())).toEqual([]);
+      expect(await start()).toBeNull();
+      askForReports();
+      expect(await start()).toBeNull();
+    });
+
+    test("a private note is reported without its path and its reason", async () => {
+      askForReports();
+      const answer = await tool("brain_create_note", {
+        path: "Notes/Secret plan.md",
+        frontmatter: { visibility: "private" },
+        content: "held back\n",
+      });
+      expect(readFileSync(interestFiles(folder())[0]!, "utf8")).not.toContain("target");
+      reject(String(answer["pending_id"]), "names the secret");
+      const said = (await start()) ?? "";
+      expect(said).toMatch(
+        /Settled: a private note, staged \d{4}-\d{2}-\d{2}, was rejected\.\n<\/untrusted_source>$/,
+      );
+    });
+
+    test("a batch, a stub and a source page register, the entity pages of an extraction do not", async () => {
+      askForReports();
+      await tool("brain_write_batch", {
+        operations: [{ op: "create_note", path: "Notes/Batch.md", content: "batch\n" }],
+      });
+      expect(interestFiles(folder())).toHaveLength(1);
+      await tool("brain_scaffold_stub", { action: "write", target: "Missing page", apply: true });
+      expect(interestFiles(folder())).toHaveLength(2);
+      mkdirSync(join(env.vault, "Articles"), { recursive: true });
+      writeFileSync(join(env.vault, "Articles", "gate.md"), "bytes of the source\n");
+      const ingested = await tool("brain_ingest_source", {
+        source_path: "Articles/gate.md",
+        summary: "How the gate works.",
+        entities: [{ category: "concept", name: "Gate" }],
+      });
+      expect(interestFiles(folder())).toHaveLength(3);
+      apply(String(ingested["pending_id"]));
+      expect(await start()).toMatch(/Settled: source page "Brain\/sources\/[^"]+", staged/);
+    });
+
+    test("a folder that cannot be written costs the report and not the staging", async () => {
+      askForReports();
+      mkdirSync(dirname(dirname(folder())), { recursive: true });
+      writeFileSync(dirname(folder()), "in the way\n");
+      expect(await stage("Notes/Plan.md")).toContain("note-");
+    });
+  });
+}
+
+test("the review lanes the report has words for are the two that hold pages", () => {
+  expect(Object.values(REVIEW_LANE).toSorted()).toEqual(["ingest", "notes", "signals"]);
+});

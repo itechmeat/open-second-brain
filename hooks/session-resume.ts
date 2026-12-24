@@ -2,8 +2,8 @@
 /**
  * SessionStart hook: where the project of this folder stands (change
  * session-start-context, design D1). On by default; `project_resume_enabled`
- * turned off, a child session, an automated run and a deferred prompt memory
- * leave it silent.
+ * turns the block off, and a child session, an automated run and a deferred
+ * prompt memory leave the hook silent.
  *
  * A session that starts or is cleared gets one fenced block of at most 1200
  * characters: the project and branch, the newest handoff or digest of
@@ -14,16 +14,23 @@
  * `core/project-history`; this file reads: git first, then the newest part
  * of the log, the handoffs and the digests (`lib/resume-reads.ts`).
  *
+ * With `write_approval.report_settled` on, every start but one after a
+ * compaction also says, before the block, what became of the writes this
+ * agent staged for review (design D7, `lib/settled-writes.ts`). Taking such a
+ * report is the one thing the hook writes: it moves and deletes the small
+ * files the staging left in this device's state folder.
+ *
  * The hook has a budget of its own. A read that is not finished inside it is
  * dropped with its section, so a slow disk costs the block and never the
- * start. Fail-open: it writes nothing, and it exits 0 without output on any
- * failure. The switches are read before any other module is loaded.
+ * start. Fail-open: it exits 0 without output on any failure. The switches
+ * are read before any other module is loaded.
  */
 
 import {
   promptMemoryDeferred,
   readDeviceId,
   resolveProjectResumeEnabled,
+  resolveWriteApprovalReportSettled,
 } from "../src/core/config.ts";
 import { automatedRun } from "./lib/automated-run.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
@@ -46,7 +53,9 @@ function budgetMs(): number {
 
 async function main(): Promise<void> {
   armHookLockWait();
-  if (!resolveProjectResumeEnabled() || promptMemoryDeferred()) return;
+  const project = resolveProjectResumeEnabled();
+  const settled = resolveWriteApprovalReportSettled();
+  if ((!project && !settled) || promptMemoryDeferred()) return;
   if (process.env["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child") return;
   if (automatedRun(process.env)) return;
 
@@ -57,19 +66,32 @@ async function main(): Promise<void> {
   try {
     const payload = asHookPayload(await readHookInput());
     if (payload.hook_event_name !== "SessionStart") return;
-    if (!NEW_SESSION.has(String(payload.source ?? "startup"))) return;
     const cwd = typeof payload.cwd === "string" && payload.cwd !== "" ? payload.cwd : null;
-    if (cwd === null) return;
-    const block = await projectBlock(cwd, payload.session_id, deadline);
-    if (block === null) return;
+    const fresh = NEW_SESSION.has(String(payload.source ?? "startup"));
+    const block =
+      project && fresh && cwd !== null
+        ? await projectBlock(cwd, payload.session_id, deadline).catch(() => null)
+        : null;
+    // Last before the output: what this start takes, no other start says.
+    const report = settled
+      ? await (await import("./lib/settled-writes.ts")).takeSettledWrites()
+      : null;
+    const text = [report?.text, block].filter((part) => typeof part === "string").join("\n");
+    if (text === "") return;
     const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
-    const additionalContext = fitHostContextFor(payload, block);
-    process.stdout.write(
-      `${JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } })}\n`,
-    );
+    const additionalContext = fitHostContextFor(payload, text);
+    const output = `${JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } })}\n`;
+    if (await written(output)) report?.told();
   } finally {
     disarm();
   }
+}
+
+/** Whether the host took all of `output`. */
+function written(output: string): Promise<boolean> {
+  return new Promise((done) => {
+    process.stdout.write(output, (err) => done(err === undefined || err === null));
+  });
 }
 
 /** The block for a session of id `hostSessionId` that starts in `cwd`. */

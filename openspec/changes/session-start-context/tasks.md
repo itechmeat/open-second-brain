@@ -51,8 +51,8 @@ For every behaviour the check comes first, is run and seen failing, and the code
 ## 9. A report when a staged write settles (design D7)
 
 - [x] 9.1 The model `verification/settlement-report/` and its checks.
-- [ ] 9.2 `tests/verification/settlement-report/interleavings.test.ts` with the seeded fault of every sentence; example tests of the setting, private entries, reused ids, bulk staging, the 90 days and the limit of three.
-- [ ] 9.3 The group `settlement`, `onStaged` in `stageForReview`, `correlation_id` in the resolution row, `write_approval.report_settled`, the report in the hook.
+- [x] 9.2 `tests/verification/settlement-report/interleavings.test.ts` with the seeded fault of every sentence; example tests of the setting, private entries, reused ids, bulk staging, the 90 days and the limit of three.
+- [x] 9.3 The group `settlement`, `onStaged` in `stageForReview`, `correlation_id` in the resolution row, `write_approval.report_settled`, the report in the hook.
 
 ## 10. Documents, generated files, figures
 

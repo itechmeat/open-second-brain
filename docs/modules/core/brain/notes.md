@@ -8,7 +8,7 @@ No name a kernel door declares is an export of this door or a member of a group.
 
 ## State
 
-The module keeps the notes of a vault, the write ledger with the replaced bytes apart from it, the staged lanes that wait for approval, and the write sessions with their personas. The signals, records and log events written, and the memory pages projected from them, belong to the modules called. It holds no value between calls. Its bundled templates, the operating manual and four view definitions under `src/core/brain/notes/templates/`, are read by path from outside the module: the manual by `src/core/brain/manifest.ts` and the view definitions by `src/core/vault-adapter/bases.ts`.
+The module keeps the notes of a vault, the write ledger with the replaced bytes apart from it, the staged lanes that wait for approval, and the write sessions with their personas. The `settlement` group keeps one small file per staged write whose agent is to hear of the verdict, in a folder of this device its caller names, and takes each such file at most once per report. The signals, records and log events written, and the memory pages projected from them, belong to the modules called. It holds no value between calls. Its bundled templates, the operating manual and four view definitions under `src/core/brain/notes/templates/`, are read by path from outside the module: the manual by `src/core/brain/manifest.ts` and the view definitions by `src/core/vault-adapter/bases.ts`.
 
 ## Promises
 

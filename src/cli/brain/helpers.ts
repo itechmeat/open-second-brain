@@ -36,6 +36,7 @@ import {
   machinePlace,
   resolveMaintenanceCustomTasksSwitch,
   resolveMaintenanceEmbeddings,
+  resolveWriteApprovalReportSettled,
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecondAt } from "../../core/paths/index.ts";
@@ -72,6 +73,7 @@ import type {
   NotesRecordReadsGroup,
   NotesRetargetGroup,
   NotesWalkGroup,
+  StagedWritePort,
 } from "../../core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdown.ts";
 import type { IntakeReviewPort } from "../../core/sources/intake/intake-reach.ts";
@@ -361,6 +363,22 @@ async function noteGateOperations() {
 /** The vault scope, write binding and gate operations a note write reads. */
 export async function noteWriteOperations() {
   return { ...(await policyGroups("scope", "binding")), ...(await noteGateOperations()) };
+}
+
+/**
+ * What a command that may stage a write hands over so that its agent hears
+ * of the verdict at a later session start: the port that notes the interest,
+ * or nothing while the owner has not asked (`write_approval.report_settled`).
+ */
+export async function stagedWriteInterest(
+  vault: string,
+  configPath: string,
+): Promise<{ readonly onStaged?: StagedWritePort }> {
+  if (!resolveWriteApprovalReportSettled(configPath)) return {};
+  const { storesStateDir } = await import("../../core/store/store-paths.ts");
+  const notes = await (await import("../../core/brain/notes/index.ts")).openNotes().settlement();
+  const folder = notes.interestFolder(storesStateDir(), vault, resolveAgentName(configPath));
+  return { onStaged: (write) => notes.recordPendingInterest(folder, write) };
 }
 
 /** The vault map readers a walk over the note roots reads. */

@@ -49,6 +49,10 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 ### Added
 
 - **Several Hermes profiles can share one brain over the network.** Set `OPEN_SECOND_BRAIN_MCP_URL` to the address of a running `o2b mcp --transport http` server, and `OPEN_SECOND_BRAIN_MCP_API_KEY` to its key or to a token minted for the agent. The Hermes memory provider then uses that server and starts no `o2b mcp` child; the vault is the one of the server. On a gateway with several profiles both are read from the `.env` of each profile, and notes, rules and evidence carry the agent name of the profile. A plain http address of another machine is refused unless `OPEN_SECOND_BRAIN_MCP_ALLOW_INSECURE_HTTP=true` accepts it. Without the address nothing changes. Contributed by Christian Boettger in #477. See "One shared brain server" in `install/hermes.md`.
+- **A session start says where the project stands.** A session that starts, or is cleared, in a folder of a project gets one block of at most 1200 characters: the project and branch, the newest handoff or digest of that project with its request and next steps, what differs between the checkout it was written in and the present one, and the five newest commit subjects. A session that left neither is shown by its last five notes and decisions. Private records are never shown. It is on by default; `project_resume_enabled: "false"` turns it off. See "Where the project stands" in `docs/how-it-works.md`.
+- **A handoff and a session digest record the checkout they were written in.** They carry the project, the repository and branch as short hashes, the commit and the device. No branch name, host, owner or path is stored, and no answer of a tool changes. Notes, decisions and session ends name the session that wrote them, by a stamp and not by its id.
+- **An agent can be told what became of a write that waited for review.** With `write_approval.report_settled: "true"` (default off) its next session start on the same device says that the note or source page was applied, or rejected and why. A private one is reported without its path and its reason. See "What became of a staged write" in `docs/how-it-works.md`.
+- **One variable keeps memory out of the prompts of a process.** With `OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` no hook puts memory into a prompt and the MCP server answers the handshake without instructions. The tools stay as they are, the rule files you wrote are still delivered, and what was held back is shown by the next session without the variable. It is meant for evaluations and jobs with a fixed prompt.
 
 ### Fixed
 
@@ -115,6 +119,9 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **A page of the live explorer that fails to load no longer shows source code.** With Bun older than 1.5 the browser got an error page with file names and lines.
 - **A damaged board snapshot no longer stops the pulse refresh.** It counts as no snapshot, and the next refresh writes a fresh one.
 - **A git history longer than one run is read whole.** `o2b brain git ingest` passed over commits when more had arrived than one run reads (1000 by default). It now says how many are left, `remaining_commits` in the JSON, and the next run reads them. An ordinary run also finds the commits an earlier version passed over.
+- **The pages of a large brain are written again after a session start.** The hourly pass ran inside the time limit of the start and was stopped each time before it wrote a page when the store was large. It now runs beside the start, and of two sessions that start together one runs it. `OPEN_SECOND_BRAIN_VIEW_WORKER=off` starts none.
+- **A handoff written by `o2b brain handoff` belongs to its session.** The name of the log file was stored as the session id. A digest written by the command or the tool without a project now takes the project of the folder, as a checkpoint does.
+- **The checkout a program is asked about is the one of its folder.** A command started by git, such as a git hook, could read the repository named in its environment instead.
 
 ### Changed
 
@@ -144,6 +151,7 @@ This release repairs many ways in which an edit, a file or a setting could be lo
   | `src/core/brain/permissions` | `src/core/brain/policy/permissions` |
 
   Many of the single files that lay directly in `src/core/brain` moved too, most of them to `src/core/rules`, `src/core/delivery`, `src/core/dream`, `src/core/claims` and `src/core/audit`.
+- **A session start reads less of a large store.** It passes over the log lines no part of the start asks for without parsing them, and the search for the last dream digest lists the log folder once. What it says stays the same.
 
 ## [2.6.4] - 2026-12-12
 

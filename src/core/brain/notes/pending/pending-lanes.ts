@@ -74,12 +74,13 @@ import {
   removeLanePage,
   writeLaneText,
 } from "../../../store/lane-pages.ts";
-import { lanePagesInStore } from "../../../store/lane-entry-store.ts";
 import {
   assertStagedTargetsAtReach as stagedTargetsAtReach,
   type StagedEntryReads,
 } from "./staged-reach.ts";
 import { signalRawShape } from "../../../store/dual-write-records.ts";
+import { laneTextLandsPrivate, lanePagesInStore } from "../../../store/lane-entry-store.ts";
+import type { StagedWritePort } from "./settlement.ts";
 import { spellingsOf } from "../../../short-name.ts";
 
 export { PENDING_STAGE_CONFLICT_CODE, PendingStageConflictError } from "../../../paths/index.ts";
@@ -315,12 +316,16 @@ export interface StageForReviewResult {
  * by the lane's deterministic pending id. A target already held by an
  * open entry refuses with {@link PendingStageConflictError} - the queue
  * never silently replaces one proposal with another.
+ *
+ * `onStaged` hears of the staged write, for a caller whose owner wants the
+ * agent told what became of it (`settlement.ts`).
  */
 export function stageForReview(
   vault: string,
   lane: ReviewLane,
   publishTarget: string,
   render: () => string,
+  onStaged?: StagedWritePort,
 ): StageForReviewResult {
   if (lane === REVIEW_LANE.signals) {
     throw new PendingTargetPathError(
@@ -338,7 +343,8 @@ export function stageForReview(
     lane === REVIEW_LANE.notes
       ? encodePendingTargetPath(stripMarkdownSuffix(publishTarget))
       : basename(publishTarget).replace(/\.md$/i, "");
-  const date = new Date().toISOString().slice(0, "YYYY-MM-DD".length);
+  const at = new Date();
+  const date = at.toISOString().slice(0, "YYYY-MM-DD".length);
   const prefix = lane === REVIEW_LANE.notes ? "note-" : "ing-";
   const pendingId = `${prefix}${date}-${suffix}`;
   if (!PENDING_LANE_ID_RE.test(pendingId)) {
@@ -375,7 +381,15 @@ export function stageForReview(
   }
   // A staged note or ingest page is a pending-lane page: a store record
   // on a store-only machine (task 2.10 WP6).
-  writeLaneText(vault, stagedPath, render());
+  const text = render();
+  writeLaneText(vault, stagedPath, text);
+  onStaged?.({
+    lane,
+    id: pendingId,
+    target: publishTarget,
+    private: laneTextLandsPrivate(vault, stagedPath, text),
+    at,
+  });
   return { pendingId, path: stagedPath };
 }
 
@@ -751,6 +765,7 @@ function recordResolutionRow(
     verdict,
     source: REVIEW_DOOR_SOURCE,
     reason,
+    correlation_id: id,
   });
   if (!appended.logged) {
     writeNotesWarning(

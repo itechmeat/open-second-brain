@@ -863,6 +863,30 @@ is on by default; `project_resume_enabled: "false"` in the machine config
 child session (`OPEN_SECOND_BRAIN_SESSION_ROLE=child`), an automated run
 (`CI`) and a process with deferred prompt memory get no block.
 
+### What became of a staged write
+
+A note or source page an agent writes can wait for the operator's review
+(`write_approval`, a permissions document). With
+`write_approval.report_settled: "true"` in the machine config (environment
+`OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED`, default off) the agent
+hears of the verdict: its next session start on the same device, a resumed
+one too, begins with a line such as
+`Settled: note "Notes/Plan.md", staged 2026-06-10, was rejected: too long`.
+A start reports the three oldest and the number of the rest, which later
+starts report. While a write waits, nothing is said about it.
+
+Staging then leaves one small file in this device's state folder
+(`stores/pending-interest/`), and the start that reports the write deletes
+it once the line is written. Of two sessions that start together one
+reports. A start that is stopped in between leaves the report to a later
+one, a minute later at the earliest, so a report can come twice and none is
+lost. A write that is private is
+reported without its path and its reason. Pages staged in bulk while a
+source is taken apart are not reported, and an entry nobody settles in 90
+days is forgotten. The reports use the switches of the hook above, except
+`project_resume_enabled`: a child session, an automated run and deferred
+prompt memory get none, and take none.
+
 ## CLI / MCP surface
 
 The same operations are reachable through two channels. Read columns

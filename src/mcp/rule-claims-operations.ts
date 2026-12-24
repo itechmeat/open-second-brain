@@ -32,6 +32,7 @@ import type {
   NotesRecordReadsGroup,
   NotesRetargetGroup,
   NotesWalkGroup,
+  StagedWritePort,
 } from "../core/brain/notes/index.ts";
 import type { DigestTopicReview } from "../core/delivery/digest-types.ts";
 import type { MarkerGrammarPort } from "../core/brain/text/neutralize-markdown.ts";
@@ -54,7 +55,9 @@ import {
   machinePlace,
   resolveMaintenanceCustomTasksSwitch,
   resolveMaintenanceEmbeddings,
+  resolveAgentName,
   resolveVault,
+  resolveWriteApprovalReportSettled,
 } from "../core/config.ts";
 import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
@@ -141,6 +144,25 @@ async function noteGateOperations() {
 /** The vault scope, write binding and gate operations a note write reads. */
 export async function noteWriteOperations() {
   return { ...(await policyGroups("scope", "binding")), ...(await noteGateOperations()) };
+}
+
+/**
+ * What a tool that may stage a write hands over so that its agent hears of
+ * the verdict at a later session start: the port that notes the interest, or
+ * nothing while the owner has not asked (`write_approval.report_settled`).
+ */
+export async function stagedWriteInterest(ctx: {
+  readonly vault: string;
+  readonly configPath?: string | null;
+  readonly requestIdentity?: { readonly agent: string };
+}): Promise<{ readonly onStaged?: StagedWritePort }> {
+  const configPath = ctx.configPath ?? undefined;
+  if (!resolveWriteApprovalReportSettled(configPath)) return {};
+  const { storesStateDir } = await import("../core/store/store-paths.ts");
+  const notes = await (await import("../core/brain/notes/index.ts")).openNotes().settlement();
+  const agent = ctx.requestIdentity?.agent ?? resolveAgentName(configPath);
+  const folder = notes.interestFolder(storesStateDir(), ctx.vault, agent);
+  return { onStaged: (write) => notes.recordPendingInterest(folder, write) };
 }
 
 /** The vault map readers a walk over the note roots reads. */

@@ -120,7 +120,8 @@
         "Publishes an entry unchanged to its target by exclusive create (`pending apply`); `--dry-run` writes nothing",
         "Moves a rejected entry into `Brain/retired/` with the given reason (`pending reject --reason`)",
         "Keeps staged documents out of the search index, so recall cannot surface an unreviewed write",
-        "Once switched, records signals as `signal-state` and note or ingest entries as `lane-entry` store records"
+        "Once switched, records signals as `signal-state` and note or ingest entries as `lane-entry` store records",
+        "Tells the agent at its next start what became of its write while `write_approval.report_settled` is on"
       ],
       "limits": [
         "Off by default; once a permissions document exists, its `ask` and `deny` decide and the keys are ignored",
@@ -130,9 +131,13 @@
       "surfaces": {
         "cli": ["brain pending list", "brain pending apply", "brain pending reject"]
       },
-      "docs": ["docs/cli-reference.md#write-path-integrity-and-store-safety-since-v1320"],
+      "docs": [
+        "docs/cli-reference.md#write-path-integrity-and-store-safety-since-v1320",
+        "docs/how-it-works.md#what-became-of-a-staged-write"
+      ],
       "code": [
         "src/core/brain/notes/pending/pending-lanes.ts",
+        "src/core/brain/notes/pending/settlement.ts",
         "src/core/brain/policy/write-gate.ts"
       ],
       "keywords": [

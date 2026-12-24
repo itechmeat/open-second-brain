@@ -2650,3 +2650,16 @@ export function resolveProjectResumeEnabled(configPath?: string): boolean {
   );
   return raw !== "false" && raw !== "0";
 }
+
+/**
+ * Whether a session start tells an agent what became of the writes it staged
+ * for review (`write_approval.report_settled`). Off unless the setting or
+ * the environment says `"true"`: it is the owner who asks for the reports.
+ */
+export function resolveWriteApprovalReportSettled(configPath?: string): boolean {
+  return resolveConfigFlag(
+    "OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED",
+    "write_approval.report_settled",
+    configPath,
+  );
+}
