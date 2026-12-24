@@ -1703,10 +1703,13 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   many stored embeddings. Three things only the swap can know: whether a
   removal succeeds, whether a search holds a damaged live index open (it
   is waited for, up to 30 seconds), and whether the live index is moved
-  away during that wait. Then the rebuild is refused at the swap, changes
-  neither parked index, and names the step that helps. A staging index a
-  late refusal leaves behind is not used again: the next rebuild starts
-  afresh, with `search_resume_reindex` too. When the check after the swap cannot complete (on
+  away during that wait. Then the rebuild is refused at the swap and names
+  the step that helps. It changes neither parked index, unless the removal
+  of one fails part way: that one can then be left without its log, and so
+  without its newest entries. A removal starts only while another index
+  that passed its check holds at least as many stored embeddings. A staging
+  index a late refusal leaves behind is not used again: the next rebuild
+  starts afresh, with `search_resume_reindex` too. When the check after the swap cannot complete (on
   POSIX a search still holding the renamed file keeps its log beside
   it), the rebuild still succeeds: it says so on stderr and in
   `swap_unverified` of `o2b search reindex --json`, names where the
