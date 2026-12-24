@@ -168,37 +168,13 @@ What stays process-wide on a multiplexed gateway:
 - Other variables the `o2b mcp` child reads - the search settings,
   `OPEN_SECOND_BRAIN_MCP_API_KEY`, embedding provider keys and the
   `TELEGRAM_*` settings - are still inherited from the gateway process
-  environment.
+  environment. For a profile that uses a shared server the key is read from
+  the profile instead (see "One shared brain server" below).
 - A gateway that serves a routed profile home without multiplexing
   reads the process environment, as Hermes's own memory providers do.
 - `OPEN_SECOND_BRAIN_MCP_LOCK_WAIT` (see "A memory call that hangs"
   below) is read from the gateway process environment: the queue it
   bounds belongs to the gateway, not to a profile.
-
-### One shared brain server
-
-By default the provider starts its own `o2b mcp` child and talks to it over
-stdio. Set `OPEN_SECOND_BRAIN_MCP_URL` in the gateway process environment -
-on a multiplexed gateway a value in a profile's `.env` is not read for this
-one, because the gateway, not the profile, owns the server - and the
-provider sends the same MCP calls to that one server over HTTP and starts
-no child. This is how a fleet of Hermes profiles on several machines can
-share one brain: one vault, one process writing it, no copy to keep in
-step. The variable is read from the process environment, never the profile
-scope, and a gateway that serves one routed profile home without
-multiplexing reads it there as well.
-
-The server authenticates these calls with the key it was started with; set
-the same value where the gateway runs, as `OPEN_SECOND_BRAIN_MCP_API_KEY`
-or `O2B_MCP_KEY`. The MCP calls carry no identity field. Under key auth
-the server writes with the identity its own config carries - its agent
-name, its timezone - so every profile writing through one shared server
-writes under that server's identity. A server started with a minted agent
-token carries that token's identity instead: mint one per profile and set
-it where the profile runs when profiles must write under their own names.
-A server that is down fails a memory call the way an unreachable child
-does. Unset the variable and the provider goes back to starting its own
-child.
 
 One install pitfall: Hermes looks for a memory provider in its own
 bundled `plugins/memory/open-second-brain/` before
@@ -218,6 +194,74 @@ for the host-side status. A shared clone was reported as a workaround in
 [issue #308](https://github.com/itechmeat/open-second-brain/issues/308), but
 has not been validated on every Hermes version or platform. Updating a shared
 clone affects every profile that uses it.
+
+### One shared brain server
+
+By default the provider starts its own `o2b mcp` child. It can use a server
+that already runs instead, so that several Hermes profiles, on one machine or
+on several, work with one brain: one vault, one process that writes it, no
+copies to keep in step.
+
+On the machine that holds the vault, start the server with a key and as the
+Hermes harness, which applies the standing rules written for Hermes:
+
+```bash
+OPEN_SECOND_BRAIN_MCP_API_KEY=<key> o2b mcp --transport http --port 8765 --harness hermes --vault /path/to/vault
+```
+
+Where the gateway runs, set:
+
+| Variable | Setting |
+|---|---|
+| `OPEN_SECOND_BRAIN_MCP_URL` | address of the server, for example `http://127.0.0.1:8765/mcp` |
+| `OPEN_SECOND_BRAIN_MCP_API_KEY` | the key of the server, or a token minted for one agent |
+
+On a multiplexed gateway they belong in the `.env` of each profile, like the
+variables in the table above, and the gateway process environment is not used
+for them. Otherwise they are read from the process environment. Remove
+`OPEN_SECOND_BRAIN_MCP_URL` and the provider starts its own child again.
+
+**What the server decides.** The vault, the timezone and the search settings
+are those of the server. A vault set for the profile is not used, and none is
+needed. `hermes open-second-brain status` and `hermes memory status` name the
+server in its place.
+
+**Whose name a write carries.** With the shared key, the provider sends the
+agent name of the profile (`VAULT_AGENT_NAME` or `agent_name`) with
+`brain_feedback`, `brain_apply_evidence`, `brain_note` and `brain_board`. A
+profile without a name writes under the name of the server. Turn captures and
+mirrored Hermes memory writes carry no name of the profile. To have the server
+enforce the name, mint a token per agent on its machine and give each profile
+its own as the key:
+
+```bash
+o2b mcp token mint --agent <agent-name>
+```
+
+The token must be minted for the agent name the profile has: the server refuses
+a write that names another agent.
+
+**From another machine.** `o2b mcp` speaks plain http. Reach it through an SSH
+tunnel, which makes it a loopback address, or through a TLS proxy with an
+`https://` address. A proxy in front of a server bound to loopback has to pass
+a loopback `Host` header on, or the server answers 403. A plain http address of
+another machine is refused, because the key and the memory would cross the
+network unencrypted. On a network you trust, such as a VPN, set
+`OPEN_SECOND_BRAIN_MCP_ALLOW_INSECURE_HTTP=true` in the same place as the
+address to accept it; the gateway log then says so once. A server bound with `--host` to an address other than loopback treats every
+caller as remote: private pages are left out and the task board is refused.
+Certificates are always verified (name a private certificate authority with
+`SSL_CERT_FILE`), redirects are not followed, and proxy variables such as
+`HTTPS_PROXY` are not used.
+
+**When the server is away.** A connection that is not made within 10 seconds
+counts as no server. The turn runs without recall, captured turns are kept for
+the next flush of the session, and every later memory call tries the server
+again, so a restart of the server needs no restart of the gateway.
+`OPEN_SECOND_BRAIN_MCP_TIMEOUT` limits a call as it does for a child. A call
+that may have reached the server is never sent a second time. Calls run side by
+side, so a slow one holds up only its own session. The server reads requests of
+up to 1 MiB; a longer one is refused with a named error before it is sent.
 
 ### A memory call that hangs
 
