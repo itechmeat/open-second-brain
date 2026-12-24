@@ -117,7 +117,7 @@ export class CallerOrigins {
   private readonly undeclared: TargetFinder;
   /**
    * The modules of the base whose declaration this change takes back. A change
-   * that also declares a module moves or joins modules, and takes none back.
+   * that also declares a module moves modules, and takes none back.
    */
   private readonly takenBack: ReadonlySet<string>;
   /** The base as if those modules had not been declared. */
