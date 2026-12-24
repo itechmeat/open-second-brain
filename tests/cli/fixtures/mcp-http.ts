@@ -399,7 +399,7 @@ export function fakeMachine(
     handedOut: () =>
       [
         JSON.stringify(manager.calls),
-        ...["server.json", `${NAMES.label}.plist`]
+        ...["server.json", "start.json", `${NAMES.label}.plist`]
           .map((name) => join(state, name))
           .filter((path) => existsSync(path))
           .map((path) => readFileSync(path, "utf8")),

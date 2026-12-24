@@ -7,7 +7,7 @@
  * which process runs and ends it. The record only adds what a manager does
  * not know, the address and the version, and is believed while it names
  * the process the manager names. Everything here is pure apart from
- * {@link readNetworkServerRecord}; the commands are `src/cli/mcp-http.ts`.
+ * {@link readNetworkServerRecord} and {@link readNetworkServerStart}; the commands are `src/cli/mcp-http.ts`.
  */
 
 import { readFileSync } from "node:fs";
@@ -49,24 +49,36 @@ export const NETWORK_SERVER_STOP_GRACE_MS = 5_000;
 /** The exit code of a server that drained after SIGTERM. */
 const TERMINATED_EXIT = 143;
 
-/** What the server writes about itself once it listens. Holds no secret. */
-export interface NetworkServerRecord {
+/** What a server is started with: its arguments, its folder and the variables handed to it. */
+export interface NetworkServerDefinition {
+  readonly arguments: ReadonlyArray<string>;
+  readonly folder: string;
+  readonly environment: Readonly<Record<string, string>>;
+}
+
+/**
+ * What the server writes about itself once it listens, with the definition
+ * `restart` starts it from again. Holds no secret.
+ */
+export interface NetworkServerRecord extends NetworkServerDefinition {
   readonly pid: number;
   /** The version the server itself runs. */
   readonly version: string;
   readonly url: string;
   /** An ISO instant. */
   readonly started_at: string;
-  /** What `restart` starts it with: the arguments, the folder and the location variables. */
-  readonly arguments: ReadonlyArray<string>;
-  readonly folder: string;
-  readonly environment: Readonly<Record<string, string>>;
 }
 
 /** The files of the server on `dirs`' machine. */
 export interface NetworkServerFiles {
   readonly folder: string;
   readonly record: string;
+  /**
+   * The definition of the last start, written before the manager is asked:
+   * an uninstall finds a server that never recorded itself by it, and a
+   * restart what to start after one that failed.
+   */
+  readonly start: string;
   /** macOS only: the agent's definition and its log. */
   readonly definition: string;
   readonly log: string;
@@ -82,6 +94,7 @@ export function networkServerFiles(
   return {
     folder,
     record,
+    start: join(folder, "start.json"),
     definition: join(folder, `${names.label}.plist`),
     log: join(folder, "server.log"),
   };
@@ -92,33 +105,31 @@ export function networkServerUrl(host: string, port: number): string {
   return `http://${host.includes(":") ? `[${host}]` : host}:${port}/`;
 }
 
-/** The text of the record's file. */
-export function networkServerRecordText(record: NetworkServerRecord): string {
+/** The text of the record's file, or of the definition's. */
+export function networkServerRecordText(
+  record: NetworkServerRecord | NetworkServerDefinition,
+): string {
   return `${JSON.stringify(record, null, 2)}\n`;
 }
 
 const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
 
-/** The record `text` holds, or `null` when it holds none. */
-export function parseNetworkServerRecord(text: string): NetworkServerRecord | null {
+/** The object `text` holds, or `null` when it holds none. */
+function parseObject(text: string): Record<string, unknown> | null {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
     return null;
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const {
-    pid,
-    version,
-    url,
-    started_at,
-    arguments: args,
-    folder,
-    environment,
-  } = value as Record<string, unknown>;
-  if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return null;
-  if (!isText(version) || !isText(url) || !isText(started_at) || !isText(folder)) return null;
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function definitionOf(value: Record<string, unknown>): NetworkServerDefinition | null {
+  const { arguments: args, folder, environment } = value;
+  if (!isText(folder)) return null;
   if (!Array.isArray(args) || !args.every((word): word is string => typeof word === "string")) {
     return null;
   }
@@ -130,13 +141,34 @@ export function parseNetworkServerRecord(text: string): NetworkServerRecord | nu
     if (typeof set !== "string") return null;
     variables[name] = set;
   }
-  return { pid, version, url, started_at, arguments: args, folder, environment: variables };
+  return { arguments: args, folder, environment: variables };
+}
+
+/** The record `text` holds, or `null` when it holds none. */
+export function parseNetworkServerRecord(text: string): NetworkServerRecord | null {
+  const value = parseObject(text);
+  if (value === null) return null;
+  const { pid, version, url, started_at } = value;
+  if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return null;
+  if (!isText(version) || !isText(url) || !isText(started_at)) return null;
+  const definition = definitionOf(value);
+  return definition === null ? null : { pid, version, url, started_at, ...definition };
 }
 
 /** The record on `dirs`' machine; `null` when there is none that can be read. */
 export function readNetworkServerRecord(dirs: PlatformDirsEnv): NetworkServerRecord | null {
   try {
     return parseNetworkServerRecord(readFileSync(networkServerFiles(dirs).record, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** The definition of the last start on `dirs`' machine; `null` when there is none that can be read. */
+export function readNetworkServerStart(dirs: PlatformDirsEnv): NetworkServerDefinition | null {
+  try {
+    const value = parseObject(readFileSync(networkServerFiles(dirs).start, "utf8"));
+    return value === null ? null : definitionOf(value);
   } catch {
     return null;
   }

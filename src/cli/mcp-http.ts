@@ -32,8 +32,8 @@ import {
   type HttpServerHandle,
   loadNetworkServer,
   type McpLaunch,
+  type NetworkServerDefinition,
   type NetworkServerReadout,
-  type NetworkServerRecord,
   type NetworkServiceNames,
   type NetworkServiceStart,
   type NetworkServiceState,
@@ -57,6 +57,7 @@ const {
   parseSystemdState,
   parseUnitProcesses,
   readNetworkServerRecord,
+  readNetworkServerStart,
   resolveDrainDeadlineMs,
   scopeCommand,
   SYSTEMD_STATE_PROPERTIES,
@@ -425,16 +426,21 @@ function writeOwnerOnly(path: string, text: string): void {
   atomicWriteText(path, text, { mode: 0o600 });
 }
 
-/** Remove the server's files, the log only when `log` says so. */
-function removeFiles(host: McpHttpHost, log: boolean): void {
+/** Remove the server's files but those of `keep`. */
+function removeFiles(host: McpHttpHost, ...keep: ReadonlyArray<"log" | "start">): void {
   const files = networkServerFiles(host.dirs, host.names);
-  for (const file of [files.record, files.definition, ...(log ? [files.log] : [])]) {
+  for (const file of [
+    files.record,
+    files.definition,
+    ...(keep.includes("start") ? [] : [files.start]),
+    ...(keep.includes("log") ? [] : [files.log]),
+  ]) {
     rmSync(file, { force: true });
   }
   try {
     rmdirSync(files.folder);
   } catch {
-    // not there, or the log is kept
+    // not there, or a file is kept
   }
 }
 
@@ -524,8 +530,43 @@ function drainDeadlineMs(env: Readonly<Record<string, string | undefined>>): num
   }
 }
 
-/** What a server is started with, as `start` reads it and the record keeps it. */
-type Definition = Pick<NetworkServerRecord, "arguments" | "folder" | "environment">;
+/**
+ * Whether the server of `args` would be refused: the exit code, its reason
+ * written. What the foreground server refuses is refused before anything
+ * starts or stops.
+ */
+async function refusedLaunch(
+  host: McpHttpHost,
+  ops: McpHttpOps,
+  args: ReadonlyArray<string>,
+): Promise<number | null> {
+  const launch = await ops.resolveMcpLaunch(["--transport", "http", ...args], (text) =>
+    host.err(text.trimEnd()),
+  );
+  if (typeof launch === "number") return launch;
+  if (launch.kind !== "serve") {
+    throw new CliError("--tool-profile names no profile the background server can serve");
+  }
+  return null;
+}
+
+/** Run `work` where the server of `definition` runs: in its folder, with its variables alone. */
+async function asServer<T>(
+  host: McpHttpHost,
+  definition: NetworkServerDefinition,
+  work: () => Promise<T>,
+): Promise<T> {
+  const shell = process.env;
+  const folder = process.cwd();
+  try {
+    process.chdir(definition.folder);
+    process.env = { ...definition.environment, HOME: host.dirs.home };
+    return await work();
+  } finally {
+    process.env = shell;
+    process.chdir(folder);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // The verbs
@@ -574,17 +615,26 @@ async function lastLineOf(
   return state.ended ?? "it wrote nothing";
 }
 
-/** Start the server of `definition` and wait until it listens or ended. */
+/**
+ * Start the server of `definition` and wait until it listens or ended. A
+ * start that fails with nothing left running removes its files; `again`,
+ * the start of a restart, keeps the definition for the next one.
+ */
 async function bringUp(
   host: McpHttpHost,
   manager: Manager,
-  definition: Definition,
+  definition: NetworkServerDefinition,
   command: string,
+  again: boolean,
 ): Promise<number> {
   const before = manager.state();
   if (before.running) return await refuseSecond(host, manager);
   if (before.loaded) manager.clear();
   const drainMs = drainDeadlineMs(definition.environment);
+  const files = networkServerFiles(host.dirs, host.names);
+  const forget = (): void => removeFiles(host, "log", ...(again ? (["start"] as const) : []));
+  ensureFolder(files.folder);
+  writeOwnerOnly(files.start, networkServerRecordText(definition));
   const refusal = manager.start({
     command,
     arguments: ["mcp", "http", "serve", ...definition.arguments],
@@ -600,6 +650,7 @@ async function bringUp(
   });
   if (refusal !== null) {
     if (manager.state().running) return await refuseSecond(host, manager);
+    forget();
     host.err(`o2b mcp http: the service manager did not start the server: ${refusal}`);
     return 1;
   }
@@ -618,13 +669,21 @@ async function bringUp(
   const said = await lastLineOf(host, manager, state);
   if (state.running) {
     // Alive, but it said nobody where it listens: it is not left behind.
-    await end(host, manager, drainMs);
+    const { gone, said: why } = await end(host, manager, drainMs);
+    if (!gone) {
+      host.err(
+        `o2b mcp http: the server did not say that it listens and could not be stopped (${why}): ` +
+          `pid ${state.pid ?? "unknown"} still runs; end it with \`o2b mcp http stop\`; the last ` +
+          `line it wrote: ${said}`,
+      );
+      return 1;
+    }
     host.err(`o2b mcp http: the server did not say that it listens and was stopped: ${said}`);
   } else {
     host.err(`o2b mcp http: the server ended before it listened: ${said}`);
   }
   manager.clear();
-  removeFiles(host, false);
+  forget();
   return 1;
 }
 
@@ -661,14 +720,8 @@ async function start(argv: string[], ops: McpHttpOps, host: McpHttpHost): Promis
   };
   const manager = answeringManager(host);
   if (manager === null) return 2;
-  // What the foreground server refuses is refused here, before anything starts.
-  const launch = await ops.resolveMcpLaunch(["--transport", "http", ...args], (text) =>
-    host.err(text.trimEnd()),
-  );
-  if (typeof launch === "number") return launch;
-  if (launch.kind !== "serve") {
-    throw new CliError("--tool-profile names no profile the background server can serve");
-  }
+  const refused = await refusedLaunch(host, ops, args);
+  if (refused !== null) return refused;
   const command = await host.installedCommand();
   if ("refused" in command) {
     host.err(`o2b mcp http: ${command.refused}`);
@@ -679,6 +732,7 @@ async function start(argv: string[], ops: McpHttpOps, host: McpHttpHost): Promis
     manager,
     { arguments: args, folder: host.folder, environment },
     command.path,
+    false,
   );
 }
 
@@ -715,7 +769,7 @@ async function takeDown(
     return false;
   }
   manager.clear();
-  removeFiles(host, false);
+  removeFiles(host, "log");
   host.out(`background network server stopped (${who})${said === null ? "" : `: ${said}`}`);
   return true;
 }
@@ -729,16 +783,18 @@ async function stop(host: McpHttpHost): Promise<number> {
     `no background network server runs${state.ended === null ? "" : `; the last one ended: ${state.ended}`}`,
   );
   if (state.loaded) manager.clear();
-  removeFiles(host, false);
+  removeFiles(host, "log");
   return 1;
 }
 
-async function restart(host: McpHttpHost): Promise<number> {
+async function restart(ops: McpHttpOps, host: McpHttpHost): Promise<number> {
   const manager = answeringManager(host);
   if (manager === null) return 2;
   const state = manager.state();
   const record = readNetworkServerRecord(host.dirs);
-  if (record === null || (state.running && record.pid !== state.pid)) {
+  // Without a record nothing ran since the last start failed; its definition is kept.
+  const definition = record ?? (state.running ? null : readNetworkServerStart(host.dirs));
+  if (definition === null || (state.running && record?.pid !== state.pid)) {
     host.err(
       "o2b mcp http: there is no record of what the background network server was started with; " +
         (state.running ? "stop it with `o2b mcp http stop`, then use" : "use") +
@@ -747,28 +803,39 @@ async function restart(host: McpHttpHost): Promise<number> {
     return 2;
   }
   // Everything the start needs is known before the running server goes.
-  const args = serverArguments(record.arguments);
+  const args = serverArguments(definition.arguments);
   const command = await host.installedCommand();
   if ("refused" in command) {
     host.err(`o2b mcp http: ${command.refused}; nothing was changed`);
     return 2;
   }
-  if (!existsSync(record.folder)) {
+  if (!existsSync(definition.folder)) {
     host.err(
-      `o2b mcp http: the folder the server was started in is gone (${record.folder}); nothing ` +
+      `o2b mcp http: the folder the server was started in is gone (${definition.folder}); nothing ` +
         "was changed; stop it and use `o2b mcp http start`",
     );
     return 2;
+  }
+  const refused = await asServer(host, definition, () => refusedLaunch(host, ops, args));
+  if (refused !== null) {
+    host.err("o2b mcp http: the server would not start again; nothing was changed");
+    return refused;
   }
   if (state.running && !(await takeDown(host, manager, state))) return 1;
   const code = await bringUp(
     host,
     manager,
-    { arguments: args, folder: record.folder, environment: record.environment },
+    { arguments: args, folder: definition.folder, environment: definition.environment },
     command.path,
+    true,
   );
   if (code !== 0) {
-    host.err(`it was started with: o2b mcp http start ${args.join(" ")} (in ${record.folder})`);
+    host.err(
+      `it was started with: o2b mcp http start ${args.join(" ")} (in ${definition.folder})` +
+        (manager.state().running
+          ? ""
+          : "; `o2b mcp http restart` tries it again with the same settings"),
+    );
   }
   return code;
 }
@@ -908,7 +975,7 @@ export async function cmdMcpHttp(
     case "restart": {
       const { positional } = parseFlags(rest, {});
       if (positional.length > 0) throw new CliError(`o2b mcp http ${verb} takes no argument`);
-      return verb === "stop" ? await stop(host) : await restart(host);
+      return verb === "stop" ? await stop(host) : await restart(ops, host);
     }
     default:
       host.err(USAGE);
@@ -943,7 +1010,9 @@ export function checkNetworkMcp(host: McpHttpHost = thisMcpHttpHost()): CheckRes
 /** The files of the server that are there. */
 function presentFiles(host: McpHttpHost): string[] {
   const files = networkServerFiles(host.dirs, host.names);
-  return [files.record, files.definition, files.log].filter((file) => existsSync(file));
+  return [files.record, files.start, files.definition, files.log].filter((file) =>
+    existsSync(file),
+  );
 }
 
 /** What `o2b uninstall --apply-local` would do with the background server. */
@@ -990,7 +1059,7 @@ export async function removeNetworkServer(
       manager.clear();
     }
   }
-  removeFiles(host, true);
+  removeFiles(host);
   say("background network server: its record, definition and log are removed");
   return { lines, stillRuns: false };
 }

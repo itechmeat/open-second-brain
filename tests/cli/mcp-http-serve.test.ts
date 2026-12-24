@@ -165,6 +165,7 @@ describe.skipIf(IS_WINDOWS)("a real background server", () => {
     expect(record.version).toBe(OPEN_SECOND_BRAIN_VERSION);
     expect(record.arguments).toEqual(["--port=0"]);
     expect(record.folder).toBe(machine.host.folder);
+    expect(record.environment["PATH"]).toStartWith("/opt/bun/bin:");
     expect(statSync(machine.recordPath).mode & 0o777).toBe(0o600);
     expect(machine.out.join("\n")).toContain(`pid ${record.pid}, ${record.url}`);
     const port = Number(new URL(record.url).port);

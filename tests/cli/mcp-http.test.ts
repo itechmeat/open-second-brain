@@ -147,6 +147,33 @@ for (const platform of PLATFORMS) {
       expect(existsSync(machine.state)).toBe(false);
     });
 
+    test("a server that cannot be stopped is never called stopped, and uninstall finds it", async () => {
+      machine.manager.onStart = () => undefined;
+      machine.manager.refusesStop = true;
+      machine.manager.log = "still loading";
+      expect(await http("start")).toBe(1);
+      expect(said()).not.toContain("was stopped");
+      expect(said()).toContain("pid 1001 still runs");
+      expect(said()).toContain("`o2b mcp http stop`");
+      expect(machine.manager.pid).toBe(1001);
+      // The state folder is what an uninstall looks for before it asks the manager.
+      expect(existsSync(machine.state)).toBe(true);
+      const kept = await removeNetworkServer(machine.host);
+      expect(kept.stillRuns).toBe(true);
+      expect(kept.lines.join("\n")).toContain("pid 1001");
+      machine.manager.refusesStop = false;
+      expect((await removeNetworkServer(machine.host)).stillRuns).toBe(false);
+      expect(machine.manager.pid).toBeNull();
+      expect(existsSync(machine.state)).toBe(false);
+    });
+
+    test("a start the manager refuses leaves no file", async () => {
+      machine.manager.refusesStart = "no more units";
+      expect(await http("start")).toBe(1);
+      expect(said()).toContain("no more units");
+      expect(existsSync(machine.state)).toBe(false);
+    });
+
     test("a record that names another living process is not taken for the server's", async () => {
       machine.manager.onStart = listens(() => machine, { pid: process.pid });
       machine.manager.log = "still loading";
@@ -328,6 +355,79 @@ for (const platform of PLATFORMS) {
       expect(await http("restart")).toBe(2);
       expect(machine.manager.stops).toEqual([]);
       expect(machine.manager.pid).toBe(1001);
+    });
+
+    test("a restart whose start is refused in advance leaves the running server alone", async () => {
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
+        version,
+        env: { OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE: "full" },
+      });
+      machine.manager.onStart = listens(() => machine);
+      expect(await http("start")).toBe(0);
+      const record = JSON.parse(readFileSync(machine.recordPath, "utf8")) as {
+        environment: Record<string, string>;
+      };
+      const before = process.env;
+      const folder = process.cwd();
+      // The variables it was started with decide, not those of this shell.
+      machine.record({
+        environment: { ...record.environment, OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE: "nope" },
+      });
+      expect(await http("restart")).toBe(2);
+      expect(said()).toContain('unknown tool profile "nope"');
+      // So does the configuration it was started with.
+      machine.record({ environment: { OPEN_SECOND_BRAIN_CONFIG: machine.host.configPath } });
+      writeFileSync(machine.host.configPath, "mcp_tool_profile: not-there\n");
+      expect(await http("restart")).toBe(2);
+      expect(said()).toContain('unknown tool profile "not-there"');
+      expect(machine.manager.stops).toEqual([]);
+      expect(machine.manager.pid).toBe(1001);
+      expect(process.env).toBe(before);
+      expect(process.cwd()).toBe(folder);
+    });
+
+    test("a failed restart keeps what the server was started with for the next one", async () => {
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
+        version,
+        env: { OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED: "true" },
+      });
+      const started: unknown[] = [];
+      const record = listens(() => machine);
+      machine.manager.onStart = (service, manager) => {
+        started.push(service);
+        record(service, manager);
+      };
+      expect(await http("start", "--port", "7900")).toBe(0);
+      machine.manager.onStart = (_service, manager) => {
+        manager.log = "address in use";
+        manager.end({ code: 1 });
+      };
+      const shell = {
+        ...machine.host,
+        dirs: { ...machine.host.dirs, env: { XDG_STATE_HOME: join(machine.root, "state") } },
+      };
+      expect(await cmdMcpHttp(["restart"], ops, shell)).toBe(1);
+      expect(said()).toContain("address in use");
+      expect(said()).toContain("`o2b mcp http restart`");
+      machine.manager.refusesStart = "not now";
+      expect(await cmdMcpHttp(["restart"], ops, shell)).toBe(1);
+      machine.manager.refusesStart = null;
+      machine.out.length = 0;
+      expect(await cmdMcpHttp(["status", "--json"], ops, shell)).toBe(0);
+      expect(JSON.parse(machine.out.join(""))).toMatchObject({ running: false, pid: null });
+      machine.manager.onStart = (service, manager) => {
+        started.push(service);
+        record(service, manager);
+      };
+      expect(await cmdMcpHttp(["restart"], ops, shell)).toBe(0);
+      expect(started).toHaveLength(2);
+      expect(started[1]).toEqual(started[0]);
+      expect(started[1]).toMatchObject({
+        arguments: ["mcp", "http", "serve", "--port=7900"],
+        environment: { OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED: "true" },
+      });
+      expect(await cmdMcpHttp(["stop"], ops, shell)).toBe(0);
+      expect(existsSync(machine.state)).toBe(false);
     });
 
     test("status shows the running server and both versions", async () => {
