@@ -152,7 +152,7 @@
         "Prints `{{role}}` tokens (inbox, projects, areas) resolved to folders from `vault_map.document` (`vault map`)",
         "Reads user notes for inline scans only under `notes.read_paths`, which is empty by default",
         "Lists pages by title substring over a fixed-skip walk that ignores the scope rules (`second_brain_query`)",
-        "Writes `Brain/_INDEX.md`, a `[[title]]` wikilink and path per page of the fixed-skip walk (`index`)"
+        "Writes `Brain/_INDEX.md`, a wikilink and path per page, only where the vault has a `Brain/` folder (`index`)"
       ],
       "limits": [
         "The scope, include and read-path keys are operator-only: `brain_settings` refuses them to agents",

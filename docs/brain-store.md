@@ -2592,6 +2592,15 @@ follows old instructions), doctor reports `legacy-tree-reappeared` with the
 writer when a file names it. Stop the writer and move the folder out of the
 vault.
 
+A machine that has not switched reads any `Brain/` folder in its vault as
+file memory. Earlier releases made that folder when `o2b index` ran on a
+vault without it, so the machine left its records in the store aside. The
+command now writes nothing there and says so. If a machine went through
+it, `o2b brain doctor` reports `migration-available` and names the way back:
+`o2b brain migrate-store` switches the machine to the store again, where its
+records still are, and imports what was written to the files meanwhile. The
+index file itself is not deleted.
+
 The `legacy-tree-removed` record names the devices retired by silence when
 the tree left, so the doctor on every machine can say why it left. A
 machine whose tree had already left by sync, running the removal to clear
