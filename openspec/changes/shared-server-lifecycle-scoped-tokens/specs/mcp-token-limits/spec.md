@@ -96,12 +96,12 @@ The command line SHALL refuse to set a limit while `mcp_tokens_required` is off,
 
 ### Requirement: An older version never ignores a limit
 
-A map that holds a limit SHALL be written in a version of the format that a version without limits refuses. A map without one SHALL keep the version it has. A rollback of the store migration SHALL not widen a token: the limits of the device's map SHALL hold in the map of the vault.
+A map that holds a limit SHALL be written in a version of the format that a version without limits refuses. A map without one SHALL keep the version it has. A rollback of the store migration run by a release that knows limits SHALL not widen a token: the limits of the device's map SHALL hold in the map of the vault. A release without limits that runs the rollback itself carries revocations over and no limits; the documentation SHALL say so.
 
 #### Scenario: The first limit
 - **WHEN** the first limit is set in a map of version 1
 - **THEN** the map is written as version 2, and as version 1 again once no record carries one
 
 #### Scenario: A rollback
-- **WHEN** a token was limited after the migration and the vault's own map was changed meanwhile
+- **WHEN** a token was limited after the migration, the vault's own map was changed meanwhile, and a release that knows limits runs the rollback
 - **THEN** the map in use after the rollback holds the limit

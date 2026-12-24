@@ -34,7 +34,7 @@ None. The custody of tokens is described by the change `secret-custody-door`, wh
 
 1. Code: `src/core/brain/secrets/` (the token record, its reader and writers), `src/core/serving/` (the identity of a request, the record of the network server), `src/core/runtime/device-config.ts` (a rollback keeps the limits), `src/mcp/` (the refusal by name, the reading form of the search and the context tool, the handshake), `src/cli/` (the commands, the service definition, the doctor), `native/forward/o2b-forward.c`.
 2. Verification: the custody model gains the limits of a token first; its kept traces are derived again.
-3. Files on the machine: a token map that holds a limit is written in version 2 of its format, which an older version refuses as a whole. A background network server keeps a small record of itself in the device-local state folder of Open Second Brain, on macOS its service definition and its log too.
+3. Files on the machine: a token map that holds a limit is written in version 2 of its format, which an older version refuses as a whole. A background network server keeps a small record of itself and of its start in the device-local state folder of Open Second Brain, on macOS its service definition and its log too.
 4. Who switches nothing on sees no change: a token without a limit behaves as before, its map keeps version 1, no server starts by itself, and the shared process stays off by default.
 
 ## Left out

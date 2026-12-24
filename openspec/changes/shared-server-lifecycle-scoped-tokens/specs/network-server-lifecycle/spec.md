@@ -20,7 +20,7 @@ How the owner runs the HTTP server of Open Second Brain in the background, and w
 
 ### Requirement: One background server at a time
 
-A `start` while the background server runs SHALL exit non-zero, name its process id and address, and start nothing.
+A `start` while the background server runs SHALL exit non-zero, name its process id and address, and start nothing. A server that did not say that it listens and could not be stopped SHALL be named with its process id, never be called stopped, and be found by the removal of the product.
 
 #### Scenario: A second start
 - **WHEN** the server runs on port 7900 and `o2b mcp http start --port 7901` runs
@@ -28,7 +28,7 @@ A `start` while the background server runs SHALL exit non-zero, name its process
 
 ### Requirement: The background server keeps the rules of the foreground server
 
-`start` SHALL refuse what the foreground server refuses, a bind outside loopback without a token included, before it starts anything. It SHALL refuse a shared key by name. The server SHALL NOT receive a variable that names a session or an agent.
+`start` SHALL refuse what the foreground server refuses, a bind outside loopback without a token included, before it starts anything. It SHALL refuse a shared key by name. The server SHALL NOT receive a variable that names a session or an agent. A handed-on variable that holds a control character SHALL be refused by name.
 
 #### Scenario: A shared key
 - **WHEN** `o2b mcp http start --api-key k` runs
@@ -56,7 +56,7 @@ The removal of Open Second Brain from the machine by the owner's command SHALL s
 
 ### Requirement: Stop drains before it forces
 
-`o2b mcp http stop` SHALL let requests in flight finish up to the drain deadline, force the end only after it, and return once the server is gone. With no server running it SHALL say so. `restart` SHALL stop the server the same way and run it with the arguments it was started with.
+`o2b mcp http stop` SHALL let requests in flight finish up to the drain deadline, force the end only after it, and return once the server is gone. With no server running it SHALL say so. `restart` SHALL stop the server the same way and run it with the arguments, folder and variables it was started with. It SHALL refuse a start that the installed command, the folder, the arguments or the configuration rule out before it stops the running server, and a restart that fails later SHALL keep those settings for the next one. Work the server started detached SHALL go on after its end.
 
 #### Scenario: A request in flight
 - **WHEN** a request runs while `stop` is called

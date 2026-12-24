@@ -27,8 +27,8 @@ Each check is written and seen failing before the code it guards.
 ## 4. The network server in the background
 
 - [x] 4.1 `tests/core/serving/network-server.test.ts` and `tests/cli/mcp-http.test.ts` with a recorded service manager: start, second start, taken port, no manager, shared key, stop, restart, crash, a foreign process id, logs.
-- [x] 4.2 `src/core/serving/network-server.ts`: the record, the state rule, the transient unit and the agent definition.
-- [x] 4.3 `src/cli/mcp-http.ts`, the route in `src/cli/dispatch.ts`, the command registration, the census lines.
+- [x] 4.2 `src/core/serving/network-server.ts`: the record, the state rule and the transient unit.
+- [x] 4.3 `src/cli/mcp-http.ts` with the agent definition of macOS, the route in `src/cli/dispatch.ts`, the command registration, the census lines.
 - [x] 4.4 One run under a real systemd user manager with a name and folders of its own.
 
 ## 5. The version of the running server

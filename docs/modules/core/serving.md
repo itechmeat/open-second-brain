@@ -6,7 +6,7 @@ The promises are held by the tests each one names.
 
 ## State
 
-A running transport keeps its open requests, its sessions and its drain state for its own lifetime. The shared process keeps, for each installed version and configuration, one lock file, one log file and one socket in a folder private to the owner. The HTTP server in the background keeps one record of itself in the state folder of the product, with its process, version, address and what it was started with, and no secret (`network-server.ts`); the service manager of the user owns the process. The token map belongs to `core/brain/secrets` and is read again for each request. One value lives for the process: whether the C library that locks a file is present on this system (`shared/libc.ts`); it depends on no vault.
+A running transport keeps its open requests, its sessions and its drain state for its own lifetime. The shared process keeps, for each installed version and configuration, one lock file, one log file and one socket in a folder private to the owner. The HTTP server in the background keeps one record of itself in the state folder of the product, with its process, version, address and what it was started with, and beside it the definition of the last start, neither with a secret (`network-server.ts`); the service manager of the user owns the process. The token map belongs to `core/brain/secrets` and is read again for each request. One value lives for the process: whether the C library that locks a file is present on this system (`shared/libc.ts`); it depends on no vault.
 
 ## Promises
 

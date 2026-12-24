@@ -1202,10 +1202,11 @@ revoked one.
 **Read access.** Every tool call passes one check before anything else sees
 it:
 
-- A tool that only reads runs, unless the call asks it for a record (the
-  arguments `receipt` and `telemetry` of `brain_context_pack` and
-  `brain_pre_compress_pack`, `telemetry` of `brain_query`). A tool that can
-  also write runs only for the operations that are declared as reading. Everything else is refused, and a
+- A tool that only reads runs, unless the call names an argument that asks it
+  for a record, whatever its value, `false` included (`receipt` and
+  `telemetry` of `brain_context_pack` and `brain_pre_compress_pack`,
+  `telemetry` of `brain_query`). A tool that can also write runs only for the
+  operations that are declared as reading. Everything else is refused, and a
   tool or an operation the check does not know counts as writing.
 - The refusal carries the code `token_read_only` and names the tool and,
   where the call names one, the operation. A retry gets the same answer
@@ -1213,9 +1214,11 @@ it:
 - A call that runs changes no page, no record and no setting; caches that any
   reader fills, such as the search index, may still fill. It leaves no usage
   record either, and it never starts the nightly pass. Resources are answered
-  too, and a digest that has no file yet is rendered without making one. The one
-  exception is the count of paid calls to a decision model, because the
-  daily spending limit rests on it.
+  too, and a digest that has no file yet is rendered without making one. While
+  the configuration of the machine holds no installation secret, `vault_path`
+  says so instead of naming the vault, until a call that may write makes one.
+  The one exception is the count of paid calls to a decision model, because
+  the daily spending limit rests on it.
 - Some calls that mostly read are refused because they may write as well,
   among them `brain_doctor`, `brain_board`, `brain_dream` and the views
   `morning`, `daily`, `weekly`, `digest` and `operator` of `brain_brief`.
@@ -1261,16 +1264,23 @@ foreground command, `o2b mcp --transport http --port <port>`.
   `--config`, `--repo`, `--scope`, `--writer-only`, `--tool-profile`,
   `--allow-tool`, `--disable-tool` and `--max-tools`. It waits until the
   server listens and prints its process id and address. When the server ends
-  before that, `start` prints the last line it wrote and exits 1. While one
-  runs, a second `start` starts nothing, names the running server and exits
-  1.
+  before that, `start` prints the last line it wrote and exits 1. A server
+  that neither listens nor can be stopped is named with its process id, and
+  `o2b mcp http stop` ends it. While one runs, a second `start` starts
+  nothing, names the running server and exits 1.
 - **`stop`** asks the server to end and waits. Requests in flight finish, up
   to the drain deadline (see [Shutdown and
   draining](#shutdown-and-draining-since-v1500)); five seconds after it the
-  end is forced. It exits 1 when none ran.
+  end is forced. Work the server started in the background, such as a reindex
+  or the nightly pass, goes on, as it does after a server in a terminal. It
+  exits 1 when none ran.
 - **`restart`** stops the server and starts the `o2b` command installed now,
-  with the arguments, folder and location variables of the first start. When
-  the new start cannot be made, the running server is left alone.
+  with the arguments, folder and variables of the first start. What can be
+  known in advance is checked first: the installed command, the folder, the
+  arguments and the configuration. When one of them refuses the new start, the
+  running server is left alone. A start that fails later, on a taken port for
+  example, leaves no server; the settings are kept, and the next `restart`
+  uses them.
 - **`status`** shows the process id, the address, the running and the
   installed version, and `restart needed` when the two differ. After a crash
   it says how the server ended. `--json` prints the same as one object. It
@@ -1286,10 +1296,12 @@ ends with your last login session unless lingering is on
 **It holds no secret.** `--api-key` and `OPEN_SECOND_BRAIN_MCP_API_KEY` are
 refused, because the key would lie in the definition of the service. Clients
 use tokens (`o2b mcp token mint`). The environment of your shell is not
-handed on, apart from the variables that say where things lie,
+handed on, apart from the variables that say where things lie, `PATH`,
 `O2B_MCP_DRAIN_MS`, `OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED` and
-`OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE`. Put every other setting into the
-configuration file. The environment of the service manager itself still
+`OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE`. `start` refuses one of them that holds a
+control character. Of `PATH` the absolute folders are used, after the folder
+of the runtime and before the system's, so the server finds the programs your
+shell finds. Put every other setting into the configuration file. The environment of the service manager itself still
 reaches the server.
 
 **An update.** A server that runs keeps its version until you restart it. The
@@ -1298,10 +1310,11 @@ inside a plugin or package runner cache is refused, since an update empties
 it (`o2b install-cli` installs one that stays).
 
 **What it leaves.** `~/.local/state/open-second-brain/mcp-http/` (below
-`XDG_STATE_HOME` when that is set) holds `server.json` while the server runs,
-and on macOS the definition of the agent and `server.log`. `stop` removes the
-first two. `o2b uninstall --apply-local` stops the server and removes the
-folder. On Linux the log is in the user journal, which keeps its own time.
+`XDG_STATE_HOME` when that is set) holds `server.json` and `start.json` (what
+the server was started with) while the server runs, and on macOS the
+definition of the agent and `server.log`. `stop` removes all but the log.
+After a failed `restart`, `start.json` stays for the next one.
+`o2b uninstall --apply-local` stops the server and removes the folder. On Linux the log is in the user journal, which keeps its own time.
 
 ## Shutdown and draining (since v1.50.0)
 

@@ -289,15 +289,14 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     label: "network server's record, service definition and log",
     location: WINDOWS
       ? "none on Windows: `o2b mcp http` runs on Linux and macOS"
-      : "${XDG_STATE_HOME:-~/.local/state}/open-second-brain/mcp-http/ (server.json; on macOS also " +
+      : "${XDG_STATE_HOME:-~/.local/state}/open-second-brain/mcp-http/ (server.json, start.json; on macOS also " +
         "the service definition and server.log)",
     carries_memory: false,
     created_by: "`o2b mcp http start`",
-    removed_by:
-      "`o2b mcp http stop` (the record and the definition), `o2b uninstall --apply-local` (all of it)",
+    removed_by: "`o2b mcp http stop` (all but the log), `o2b uninstall --apply-local` (all of it)",
     note:
       "What the server started in the background says about itself: process, version, address, and " +
-      "the arguments, folder and location variables it was started with. No key, token or " +
+      "the arguments, folder, location variables and PATH it was started with. No key, token or " +
       "passphrase, and no vault text. On Linux its log is in the user journal instead.",
     sources: ["src/core/serving/network-server.ts", "src/cli/mcp-http.ts"],
   },

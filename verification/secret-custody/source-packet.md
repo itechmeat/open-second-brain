@@ -66,7 +66,8 @@ Document: `openspec/changes/secret-custody-door/design.md`, heading "Contract an
 The public types and results the model reads, as declarations only:
 `SecretContext` and `SecretInvocation` from the custody context, `RunWithSecretResult`
 with its `exitCode`, `stdout` and `stderr`, `SecretMetadata` with name, environment
-variable and allowlist, `McpTokenRecord` with status, hash, prefix and rotation fields,
+variable and allowlist, `McpTokenRecord` with status, hash, prefix and rotation fields
+and the optional `access` and `expires_at`, `McpTokenLimitChange` with an access and an end,
 and the errors `SecretStoreLockedError`, `SecretStoreKeyfileMissingError`,
 `SecretExecDeniedError`, `McpTokenStoreError` and `EnvelopeRefusalCode`.
 
