@@ -137,6 +137,8 @@ export function detectedSessionAdapter(
 export interface SessionTurnsRead {
   readonly adapter: string;
   readonly turns: ReadonlyArray<SourceTurn>;
+  /** The read was stopped (`part.stop`): turns may follow the ones here. */
+  readonly cut?: true;
 }
 
 /**
@@ -145,8 +147,9 @@ export interface SessionTurnsRead {
  * adapter does, or the file cannot be read or parsed. A host that lacks
  * the detection is refused by its name: it is no unreadable transcript.
  * With `part.until` nothing after that turn is read; with `part.stop` the
- * read ends as `null` at the first turn it answers `true` at (a read of a
- * file already in memory lets no timer run, so a bound on it is asked here).
+ * read ends before the first turn it answers `true` at and gives the turns
+ * before it, marked `cut` (a read of a file already in memory lets no timer
+ * run, so a bound on it is asked here).
  */
 export async function readSessionTurns(
   path: string,
@@ -159,7 +162,7 @@ export async function readSessionTurns(
     if (adapter === null) return null;
     const turns: SourceTurn[] = [];
     for await (const turn of adapter.iterate(path)) {
-      if (part.stop?.() === true) return null;
+      if (part.stop?.() === true) return { adapter: adapter.id, turns, cut: true };
       turns.push({
         index: turns.length,
         role: turn.role,

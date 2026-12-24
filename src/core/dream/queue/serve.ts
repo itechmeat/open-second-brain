@@ -80,6 +80,8 @@ export async function serveReadyWork(
     readonly share?: DreamWorkShare;
     /** Whether the taker has room for an item with the payload it is handed (as {@link TakeRoom}). */
     readonly room?: ServeRoom;
+    /** Offer the item whose last lease is oldest first, the fair order on a tie: each gets its turn. */
+    readonly inTurn?: boolean;
   },
 ): Promise<ServedWork> {
   const context = dreamWorkContext(queue, input.now);
@@ -99,6 +101,10 @@ export async function serveReadyWork(
       input.filter(item),
     input.share ?? { run: "" },
   );
+  if (input.inTurn === true) {
+    const leased = (id: string): number => state.items.get(id)!.leased_seq ?? -1;
+    order.sort((a, b) => leased(a) - leased(b));
+  }
   for (const id of order) {
     if (handed.length >= input.want) break;
     const item = state.items.get(id)!;
@@ -206,6 +212,8 @@ export async function serveTake(
     readonly share?: DreamWorkShare;
     /** Whether the take's answer has room for an item, so no log is read for one it cannot hold. */
     readonly room?: ServeRoom;
+    /** Offer the item whose last lease is oldest first (see {@link serveReadyWork}). */
+    readonly inTurn?: boolean;
   },
 ): Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>> {
   const work = await serveReadyWork(queue, {
@@ -214,6 +222,7 @@ export async function serveTake(
     now: input.now,
     ...(input.share !== undefined ? { share: input.share } : {}),
     ...(input.room !== undefined ? { room: input.room } : {}),
+    ...(input.inTurn !== undefined ? { inTurn: input.inTurn } : {}),
   });
   for (let i = 0; i < work.failed; i += 1) input.failed();
   closeStaleWork(queue, work.stale);

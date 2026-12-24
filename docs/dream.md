@@ -395,8 +395,15 @@ cannot open, and other hosts cut it. So the answer of a take is at most
 3. An item that would need more than eight parts has its longest texts
    shortened in the middle, with the number of characters left out written at
    that place.
-4. A large item that came back from an earlier session without an answer is
-   handed out after everything else that is ready, so it holds up nothing.
+4. A large item that came back without an answer gives way to everything else
+   that is ready. A session hands out one of them all the same, once half of
+   its time or of its items is used, so they are reached also where small work
+   fills every session. The one handed out longest ago comes first, so each
+   gets its turn. A session that ends before that half, and one of a single
+   item (`dream_agent_items` of 1), hands one out only when nothing else is
+   ready.
+5. When the lease of an item ends between two of its parts, the session goes
+   on with other work, and the item is handed out again from its first part.
 
 The three tools also declare `anthropic/maxResultSizeChars`, which Claude Code
 reads. Nothing depends on it: a host that does not know it gets the same
@@ -497,6 +504,19 @@ rest of the pass still run.
    to finding new logs. When it ends early, what was read is used, the board
    part says that only a part of the logs was read, and the next pass goes on
    from there.
+
+   One new log takes at most half of the time that is left when its turn
+   comes, so a long one keeps none of the logs after it waiting. The first
+   log of a pass is offered as far as it was read, and the following passes
+   offer the rest. When a pass does not reach the next turn of that log at
+   all, it says so in the warning `board-log-not-reached`: raise
+   `safeguard_timeout_dream_seconds`.
+
+   A relayed quote is checked only by a pass that looked at every log of the
+   machine, because a log not looked at could hold the quote. On a machine
+   with so many logs that every pass ends its search early, relayed quotes
+   stay unchecked, and no card gets a `quote-missing` mark, until
+   `safeguard_timeout_dream_seconds` leaves time for all of them.
 
    Which logs of Claude Code are looked at: a log's format is decided
    from its head, the first twenty complete lines of the file within one

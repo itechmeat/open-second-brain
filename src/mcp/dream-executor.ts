@@ -215,6 +215,17 @@ export function answerBytes(value: unknown): number {
 
 /** What an answer holds around its items: braces, the field name, commas. */
 const TAKE_FRAME_BYTES = 200;
+/** Whether items of `size` bytes are more than one answer holds. */
+const isLarge = (size: number): boolean => size > TAKE_ANSWER_MAX_BYTES - TAKE_FRAME_BYTES;
+
+/** The room of one take's answer, and how many items it took so far. */
+interface SizedRoom {
+  readonly of: (
+    item: DreamWorkItem,
+    payload: Readonly<Record<string, unknown>>,
+  ) => "take" | "later" | "stop";
+  readonly taken: () => number;
+}
 /** What a part holds beside its piece of the item: the item's id, the counts and the note. */
 const PART_FRAME_BYTES = 1_000;
 /** What the mark of a cut entry takes. */
@@ -454,13 +465,26 @@ export class DreamExecutorServer {
   /** What the serve of the take being handled built, by item id (`handleAsync`, `serve.ts`). */
   #served: ReadonlyMap<string, Readonly<Record<string, unknown>>> | null = null;
   /** The parts of the item being handed out that no take answered yet. */
-  #parts: { readonly id: string; readonly left: Array<Record<string, unknown>> } | null = null;
+  #parts: {
+    readonly id: string;
+    readonly lease_token: string;
+    readonly left: Array<Record<string, unknown>>;
+  } | null = null;
   /**
    * Items larger than one answer that were handed out before and came back
-   * unanswered, met in this session: they wait until nothing else is ready,
-   * so one that ends every session it is handed to holds up no other.
+   * unanswered, met in this session: they give way to everything else that
+   * is ready, so one that ends every session it is handed to holds up no
+   * other, until the turn one of them has in each session ({@link #turnDue}).
    */
   readonly #later = new Set<string>();
+  /** Such an item whose turn it is in the take being handled, or `null`. */
+  #turn: string | null = null;
+  /** Whether the session's turn for such an item is past: one was handed out, or none waits. */
+  #turned = false;
+  /** Whether the take being handled leaves one item of the budget to such an item. */
+  #reserved = false;
+  /** Such items that could not be leased when their turn came (closed since, or not readable now). */
+  readonly #missed = new Set<string>();
 
   constructor(store: StoreHandle, run: string, token: string, options: DreamExecutorOptions) {
     this.#store = store;
@@ -547,28 +571,102 @@ export class DreamExecutorServer {
   /** {@link handle} for the stdio server: a take first serves what it may hand (`serve.ts`). */
   async handleAsync(message: unknown): Promise<Record<string, unknown> | null> {
     const check = this.#dream.isTakeCall(message) ? this.check() : null;
-    // The next part of an item under way needs no walk of the queue.
-    if (check?.ok === true && this.#parts === null) {
-      const admits = this.#dream.runAdmits(check.record, this.#store.device);
-      const walk = async (last: boolean): Promise<boolean> => {
-        const room = this.#room(last);
-        this.#served = await this.#dream.serveTake(this.#queue(check.record), {
-          admits: (item) => admits(item) && this.#later.has(item.id) === last,
-          want: check.record.batch,
-          now: this.#now(),
-          failed: () => this.#logIfLive(DREAM_WORK_TAKE, this.#dream.DREAM_WORK_SERVE_FAILED),
-          share: { run: this.#run, ...runShare(check.record) },
-          room: room.of,
-        });
-        return room.taken() > 0;
-      };
-      if (!(await walk(false)) && this.#later.size > 0) await walk(true);
-    }
+    if (check?.ok !== true) return this.handle(message);
     try {
-      return this.handle(message);
+      for (;;) {
+        const missed = this.#missed.size;
+        // The next part of an item under way needs no walk of the queue.
+        // oxlint-disable-next-line no-await-in-loop -- again only when the item whose turn it was is gone
+        if (!this.#partUnderWay()) await this.#serve(check.record);
+        const answer = this.handle(message);
+        if (this.#missed.size === missed) return answer;
+      }
     } finally {
       this.#served = null;
+      this.#turn = null;
+      this.#reserved = false;
     }
+  }
+
+  /** Whether an item's next part is to be handed out: its lease is still live and this session's. */
+  #partUnderWay(): boolean {
+    const under = this.#parts;
+    if (under === null) return false;
+    const held = this.#workOnce()().items.get(under.id)?.lease;
+    if (held?.lease_token === under.lease_token && held.run === this.#run) return true;
+    this.#parts = null;
+    return false;
+  }
+
+  /**
+   * Walk the queue for a take: what it may hand out with the payload its
+   * serve builds now. A large item that came back is walked for only in its
+   * turn, and when nothing else is ready.
+   */
+  async #serve(record: DreamRunRecord): Promise<void> {
+    const admits = this.#dream.runAdmits(record, this.#store.device);
+    const walk = async (
+      admit: (item: DreamWorkItem) => boolean,
+      room: SizedRoom["of"],
+      large: boolean,
+    ): Promise<void> => {
+      this.#served = await this.#dream.serveTake(this.#queue(record), {
+        admits: (item) => admits(item) && admit(item),
+        want: large ? 1 : record.batch,
+        now: this.#now(),
+        failed: () => this.#logIfLive(DREAM_WORK_TAKE, this.#dream.DREAM_WORK_SERVE_FAILED),
+        share: { run: this.#run, ...runShare(record) },
+        room,
+        inTurn: large,
+      });
+    };
+    const walkLarge = (admit: (item: DreamWorkItem) => boolean): Promise<void> =>
+      walk(
+        (item) => item.generation > 0 && !this.#missed.has(item.id) && admit(item),
+        (item, payload) => {
+          if (!isLarge(this.#size(item, payload))) return "later";
+          this.#turn = item.id;
+          return "take";
+        },
+        true,
+      );
+    this.#turn = null;
+    this.#reserved = false;
+    const taken = this.#taken();
+    if (this.#turnDue(record, taken)) {
+      await walkLarge(() => true);
+      if (this.#turn === null) this.#turned = true;
+      else if (taken > 0) return;
+      // The first take of a session hands out something else where there is any.
+      this.#reserved = this.#turn !== null;
+      this.#turn = null;
+    }
+    const room = this.#room();
+    await walk((item) => !this.#later.has(item.id), room.of, false);
+    if (room.taken() === 0) await walkLarge((item) => this.#later.has(item.id));
+  }
+
+  /** How many items the run has taken. */
+  #taken(): number {
+    return this.#dream
+      .readDreamRunCalls(this.#store.deviceStateDir, this.#run)
+      .filter((c) => c.tool === DREAM_WORK_TAKE && c.outcome === "item").length;
+  }
+
+  /**
+   * Whether the session owes a large item that came back its turn: once half
+   * of its items or of its time is used, and before a take could use up the
+   * items. What else is ready keeps the first half, so an item that ends
+   * every session it is handed to stops no other work.
+   */
+  #turnDue(record: DreamRunRecord, taken: number): boolean {
+    if (this.#turned || record.item_budget < 2) return false;
+    const { items, timeMs } = runShare(record);
+    return (
+      taken * 2 >= items ||
+      taken + record.batch >= items ||
+      (timeMs > 0 && this.#now() - Date.parse(record.created_at) >= timeMs / 2)
+    );
   }
 
   /** Dispatch one JSON-RPC message; `null` for a notification. */
@@ -678,35 +776,34 @@ export class DreamExecutorServer {
     };
   }
 
+  /** The bytes `item` takes in an answer with `payload`, its comma included. */
+  #size(item: DreamWorkItem, payload: Readonly<Record<string, unknown>>): number {
+    const { operation, evidence, answer_schema } = item.body;
+    const generation = item.generation + 1;
+    return (
+      answerBytes(
+        this.#entry({ id: item.id, generation, operation, evidence, answer_schema }, payload),
+      ) + 1
+    );
+  }
+
   /**
    * The room of one take's answer: items in the take's order while they fit
-   * together; one larger than a whole answer alone, in its turn, or among
-   * the last (`last`) when an earlier session gave it back.
+   * together; one larger than a whole answer alone, in its place, or passed
+   * over when it was handed out before and came back.
    */
-  #room(last: boolean): {
-    readonly of: (
-      item: DreamWorkItem,
-      payload: Readonly<Record<string, unknown>>,
-    ) => "take" | "later" | "stop";
-    readonly taken: () => number;
-  } {
-    const most = TAKE_ANSWER_MAX_BYTES - TAKE_FRAME_BYTES;
+  #room(): SizedRoom {
     let used = 0;
     let taken = 0;
     return {
       taken: () => taken,
       of: (item, payload) => {
-        const { operation, evidence, answer_schema } = item.body;
-        const generation = item.generation + 1;
-        const size =
-          answerBytes(
-            this.#entry({ id: item.id, generation, operation, evidence, answer_schema }, payload),
-          ) + 1;
-        if (size > most && item.generation > 0 && !last) {
+        const size = this.#size(item, payload);
+        if (isLarge(size) && item.generation > 0) {
           this.#later.add(item.id);
           return "later";
         }
-        if (taken > 0 && used + size > most) return "stop";
+        if (taken > 0 && isLarge(used + size)) return "stop";
         used += size;
         taken += 1;
         return "take";
@@ -717,10 +814,9 @@ export class DreamExecutorServer {
   /** The next part of the item under way, or `null` when none is (or its lease is gone). */
   #nextPart(record: DreamRunRecord, leases: Map<string, DreamRunLease>): ToolResult | null {
     const under = this.#parts;
-    if (under === null) return null;
+    if (under === null || !this.#partUnderWay()) return null;
     const lease = leases.get(under.id);
-    const held = this.#workOnce()().items.get(under.id)?.lease;
-    if (lease === undefined || held?.lease_token !== lease.lease_token || held.run !== this.#run) {
+    if (lease?.lease_token !== under.lease_token) {
       this.#parts = null;
       return null;
     }
@@ -746,9 +842,7 @@ export class DreamExecutorServer {
   ): ToolResult {
     const next = this.#nextPart(record, leases);
     if (next !== null) return next;
-    let taken = this.#dream
-      .readDreamRunCalls(this.#store.deviceStateDir, this.#run)
-      .filter((c) => c.tool === DREAM_WORK_TAKE && c.outcome === "item").length;
+    const taken = this.#taken();
     const max = args["max"];
     const want =
       record.batch <= 1
@@ -758,31 +852,30 @@ export class DreamExecutorServer {
           : record.batch;
     // An item of an operation that serves is handed only with what its serve built now.
     const admits = this.#dream.runAdmits(record, this.#store.device);
-    let last = false;
+    // The large item whose turn it is, alone; else what the walk left it out of.
+    const turn = this.#turn;
     const filter = (item: DreamWorkItem): boolean =>
       admits(item) &&
-      this.#later.has(item.id) === last &&
+      (turn === null ? !this.#later.has(item.id) : item.id === turn) &&
       (this.#dream.dreamWorkServe(item.body.operation) === null || !!this.#served?.has(item.id));
     const items: Array<Record<string, unknown>> = [];
     let reason: string | null = null;
     const keep = (item: TakenItem): void => {
       this.#log(DREAM_WORK_TAKE, "item");
-      taken += 1;
       const lease = { generation: item.generation, lease_token: item.lease_token };
       const entry = this.#entry(item, this.#served?.get(item.id) ?? item.payload);
       // Larger than an answer: it was taken alone, and the next takes hand out its other parts.
-      const [first, ...left] =
-        answerBytes(entry) + 1 > TAKE_ANSWER_MAX_BYTES - TAKE_FRAME_BYTES
-          ? takeParts(entry)
-          : [entry];
-      if (left.length > 0) this.#parts = { id: item.id, left };
+      const [first, ...left] = isLarge(answerBytes(entry) + 1) ? takeParts(entry) : [entry];
+      if (left.length > 0) {
+        this.#parts = { id: item.id, lease_token: item.lease_token, left };
+      }
       leases.set(item.id, left.length > 0 ? { ...lease, parts_left: left.length } : lease);
       items.push(first!);
     };
     const takeNow = (): void => {
-      const sized = this.#room(last);
-      const room = (item: DreamWorkItem): ReturnType<typeof sized.of> =>
-        sized.of(item, this.#served?.get(item.id) ?? item.body.payload);
+      const sized = this.#room();
+      const room = (item: DreamWorkItem): ReturnType<SizedRoom["of"]> =>
+        turn !== null ? "take" : sized.of(item, this.#served?.get(item.id) ?? item.body.payload);
       if (record.batch <= 1) {
         const got = this.#dream.takeWork(this.#queue(record), {
           run: this.#run,
@@ -797,7 +890,7 @@ export class DreamExecutorServer {
       // The batch under one queue entry: each item taken as one take takes it.
       const got = this.#dream.takeWorkBatch(this.#queue(record), {
         run: this.#run,
-        max: Math.min(want, record.item_budget - taken),
+        max: Math.min(want, record.item_budget - taken - (this.#reserved ? 1 : 0)),
         filter,
         share: runShare(record),
         room,
@@ -809,9 +902,11 @@ export class DreamExecutorServer {
       reason = "item-budget";
     } else {
       takeNow();
-      if (items.length === 0 && this.#later.size > 0) {
-        last = true;
-        takeNow();
+      if (turn !== null && items.length > 0) this.#turned = true;
+      // Closed since the walk, or not readable now: the caller walks again without it.
+      if (turn !== null && items.length === 0 && reason !== "busy") {
+        this.#missed.add(turn);
+        return result({});
       }
     }
     if (items.length === 0) this.#log(DREAM_WORK_TAKE, reason ?? "empty");

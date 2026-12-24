@@ -33,6 +33,9 @@ import { writeSource } from "./projection.ts";
 import { testDreamExecutor, testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
+/** A run of the dream agent, for tests that open its session themselves. */
+export { createDreamRun };
+
 export const CANDIDATES = "board-candidates";
 export const SAME = "board-same";
 export const ROUTE = "board-route";

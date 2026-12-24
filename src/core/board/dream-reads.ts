@@ -35,8 +35,11 @@
  * time: an answer an agent already gave is applied however many logs the
  * machine holds, and one there was no time for stays accepted and moves up
  * as those before it are applied. Then the enumeration and the turns of its
- * logs, each log read as soon as it is hashed; a scan cut by its time hands
- * over what it has, with the place the next pass goes on from. Last, the
+ * logs, each log read as soon as it is hashed, in at most half of the time
+ * left then: a long one is handed over as far as it was read (`cut`), so it
+ * keeps none of the logs after it waiting and is offered range by range; a
+ * scan cut by its time hands over what it has, with the place the next pass
+ * goes on from. Last, the
  * waiting items' logs. The clock is asked between two logs and between two
  * turns: reading a file that is in memory lets no timer run. The timers are
  * for a read that hangs (a stalled file system).
@@ -109,9 +112,16 @@ const APPLIED_SHARE = 3 / 4;
 /** The share of what is then left in which the logs are judged; the rest hashes and reads the admitted ones. */
 const JUDGE_SHARE = 1 / 2;
 
-/** The most the reads may take with `leftMs` left of the pass (`null`: no deadline): half of it. */
+/** The longest a timer of the process waits; one set for longer fires at once. */
+const MAX_TIMER_MS = 2_147_483_647;
+
+/**
+ * The most the reads may take with `leftMs` left of the pass (`null`: no deadline): half of it,
+ * and never more than a timer can hold.
+ */
 export function boardDreamReadsBoundMs(leftMs: number | null): number {
-  return leftMs === null ? BOARD_DREAM_READS_UNBOUNDED_MS : Math.max(0, Math.floor(leftMs / 2));
+  if (leftMs === null) return BOARD_DREAM_READS_UNBOUNDED_MS;
+  return Math.min(MAX_TIMER_MS, Math.max(0, Math.floor(leftMs / 2)));
 }
 
 /** The session ids of the relayed quotes of this device's open cards, most recently changed card first. */
@@ -296,6 +306,8 @@ async function readLogs(
   );
   const judgeEnd = time.left() * (1 - JUDGE_SHARE);
   let turnsCut = false;
+  // The first log read has the largest share of the time, each after it half of what is left then.
+  let largest: "first" | "later" = "first";
   const found = await enumerateSessionLogs({
     vault,
     store,
@@ -319,13 +331,20 @@ async function readLogs(
     each: async (log) => {
       // At the path its bytes were read at (the real path the index's checks
       // judged, for an indexed log a root also finds), never its spelling again.
-      // One that hangs is left after half of the time that remains, for the logs after it.
+      // It has half of the time that remains, and the logs after it the rest: a long one is
+      // left at the turn it reached, one that hangs by the timer.
+      const rest = Math.max(0, time.left() / 2);
       const read = await within(
-        readSessionTurns(log.readPath ?? log.path, boardHost.sessions, { stop: over }),
-        time.left() / 2,
+        readSessionTurns(log.readPath ?? log.path, boardHost.sessions, {
+          stop: () => so.closed || time.left() <= rest,
+        }),
+        rest,
       );
-      if (read === undefined || over()) turnsCut ||= !read;
-      if (!read || so.closed) return;
+      const share = largest;
+      largest = "later";
+      if (read === null || so.closed) return;
+      const cut = read === undefined || read.cut === true;
+      turnsCut ||= cut;
       so.logs.push({
         path: log.path,
         ...(log.readPath !== undefined ? { readPath: log.readPath } : {}),
@@ -334,7 +353,8 @@ async function readLogs(
         runtime: log.runtime,
         project: log.project,
         projectVia: log.projectVia,
-        turns: read.turns,
+        turns: read?.turns ?? [],
+        ...(cut ? { cut: share } : {}),
       });
     },
   });
@@ -356,7 +376,7 @@ async function readLogs(
     for (const path of paths) {
       // oxlint-disable-next-line no-await-in-loop -- one log at a time, bounded by the per-pass limit
       const read = await readSessionTurns(path, boardHost.sessions, { stop: over });
-      if (read === null) whole = false;
+      if (read === null || read.cut === true) whole = false;
       else logs.push({ adapter: read.adapter, turns: read.turns });
     }
     // Cut by the time: not judged at all this pass.

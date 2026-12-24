@@ -24,6 +24,8 @@ import { agentCapture } from "./capture.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { boardRecords } from "./projection.ts";
 
+/** The module of the reads before a pass, for a test of a caller that watches what it hands them. */
+export * as dreamReads from "../../../../src/core/board/dream-reads.ts";
 /** The owner role on a store handle, for tests that hold the store themselves. */
 export { assertDreamOwnerOn, lookAtDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 export {

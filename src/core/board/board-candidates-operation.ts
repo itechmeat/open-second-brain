@@ -183,7 +183,7 @@ export async function readPointedLog(
     until: to,
     ...(stop !== undefined ? { stop } : {}),
   });
-  if (read === null) return null;
+  if (read === null || read.cut === true) return null;
   if (!read.turns.some((t) => t.index === to)) return { changed: true, unreached: true };
   const turns = read.turns.filter((t) => t.index >= from);
   return { size, hash: prefix.hash, adapter: read.adapter, turns };
@@ -239,6 +239,9 @@ const TERMINAL_INTAKE_REASONS: ReadonlySet<string> = new Set([
 /** The warning of a pass whose ledger could not be written. */
 export const BOARD_SCAN_LEDGER_UNWRITTEN = "board-scan-ledger-unwritten";
 
+/** The warning of a pass that reached no new turn of the log it gave the most time to. */
+export const BOARD_LOG_NOT_REACHED = "board-log-not-reached";
+
 /** One admitted log as read before the pass: what its offer is built from. */
 export interface BoardOfferLog {
   readonly path: string;
@@ -252,6 +255,13 @@ export interface BoardOfferLog {
   readonly project: string | null;
   readonly projectVia: ProjectVia | null;
   readonly turns: ReadonlyArray<SourceTurn>;
+  /**
+   * The read of its turns was cut by its share of the time, so more may
+   * follow: `first` for the log the pass gave the largest share, whose turns
+   * are offered as far as they were read; `later` for one after it, offered
+   * only when what was read fills an offer. Absent: read whole.
+   */
+  readonly cut?: "first" | "later";
 }
 
 /** The `board-candidates` items of this device's log `path` in `fold`. */
@@ -383,7 +393,21 @@ export function offerSessionLogs(input: {
         continue;
       }
       const range = offerRange(log, entry);
-      if (range === null) continue;
+      if (range === null) {
+        if (log.cut === "first") {
+          warnings.push({
+            code: BOARD_LOG_NOT_REACHED,
+            message:
+              "a session log of this machine is too long, or too slow to read, for the time the " +
+              "pass had for it: its next turns were not reached and are not offered. Raise " +
+              "safeguard_timeout_dream_seconds",
+          });
+        }
+        continue;
+      }
+      // Whether the range ends where the read did, not where an offer is full or the log ends.
+      const cutShort = log.cut !== undefined && range.to === log.turns.at(-1)?.index;
+      if (cutShort && log.cut === "later") continue;
       const made = produceBoardItem(store, {
         vault,
         place,
@@ -414,7 +438,7 @@ export function offerSessionLogs(input: {
               outstanding: { item: made.id, from: range.from, to: range.to, hash: made.inputHash },
             };
       // The log's size when the range reaches its last turn: every turn of it offered (ruling 5).
-      if (range.to === log.turns.at(-1)?.index && log.size !== undefined) {
+      if (!cutShort && range.to === log.turns.at(-1)?.index && log.size !== undefined) {
         offered[key] = log.size;
       } else {
         delete offered[key];

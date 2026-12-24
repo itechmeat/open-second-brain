@@ -31,9 +31,18 @@ An item that does not fit one answer SHALL be handed out in numbered parts, one 
 - **WHEN** passes run after the update
 - **THEN** the items are handed out in parts and answered, without a command
 
+### Requirement: A lease that ends between two parts ends no session
+
+When the lease of an item ends between two of its parts, the next take SHALL hand out other ready work, and the item SHALL be handed out again from its first part.
+
+#### Scenario: The lease ends between two parts
+
+- **WHEN** a session took the first part of an item and its lease ends before the next take
+- **THEN** that take hands out another ready item, and the first one comes again in the same session
+
 ### Requirement: A large item holds up nothing
 
-A large item that was handed out before without an answer SHALL come after everything else that is ready. The parts of an item SHALL count as one item of the item budget. An item that would need more than eight parts SHALL have its longest texts shortened at a marked place that says how much is left out.
+A large item that was handed out before without an answer SHALL give way to everything else that is ready until half of the session's time or items is used, and the first take of a session SHALL hand out other work where there is any. The parts of an item SHALL count as one item of the item budget. An item that would need more than eight parts SHALL have its longest texts shortened at a marked place that says how much is left out.
 
 #### Scenario: A large item that was never answered
 
@@ -45,6 +54,16 @@ A large item that was handed out before without an answer SHALL come after every
 
 - **WHEN** an item holds a text far above what eight parts carry
 - **THEN** it is handed out in the parts allowed, with the beginning and the end of the text and a mark with the number of characters left out between them
+
+### Requirement: Large items that came back take turns
+
+Once half of the time or of the items of a session is used, a session of two items or more SHALL hand out one large item that came back, also while other work is ready. Among such items the one leased longest ago SHALL come first.
+
+#### Scenario: Small work fills every session
+
+- **GIVEN** two large items that came back, and more small items than a session holds
+- **WHEN** several sessions run
+- **THEN** each hands out one of the large items, and the two take turns
 
 ### Requirement: Work that was not reached names its cause
 

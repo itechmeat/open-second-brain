@@ -60,7 +60,7 @@ export interface BoardSessionLogs {
   readonly whole: boolean;
 }
 
-/** One admitted log read whole before the pass. */
+/** One admitted log read before the pass, whole or (`cut`) as far as its share of the time allowed. */
 export interface DreamBoardOfferLog {
   readonly path: string;
   readonly readPath?: string;
@@ -70,6 +70,8 @@ export interface DreamBoardOfferLog {
   readonly project: string | null;
   readonly projectVia: DreamBoardProjectVia | null;
   readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
+  /** The turns end where the read was cut: of the log that had the largest share, or of one after it. */
+  readonly cut?: "first" | "later";
 }
 
 /** One pointed log, as its board item's apply reads it. */
