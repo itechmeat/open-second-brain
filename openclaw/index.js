@@ -7304,6 +7304,7 @@ import { dirname as dirname14, resolve as resolve11 } from "node:path";
 class Resources {
   #state = {
     floors: new Map,
+    lastFloor: null,
     persistent: new Map,
     once: new Map,
     stats: { trustedLines: 0, verifiedLines: 0, prefixHashes: 0, remembered: 0 },
@@ -7344,6 +7345,16 @@ function floorKey(store) {
 ${store.storeId}
 ${resolve11(store.storesStateDir)}`;
 }
+function rememberedFloorKey(state, store) {
+  const { root, storesStateDir, storeId } = store;
+  const last = state.lastFloor;
+  if (last !== null && last.root === root && last.storesStateDir === storesStateDir && last.storeId === storeId) {
+    return last.key;
+  }
+  const key = floorKey(store);
+  state.lastFloor = { root, storesStateDir, storeId, key };
+  return key;
+}
 function assertClock(clock) {
   const c = clock;
   if (typeof c !== "object" || c === null || !Number.isSafeInteger(c.physical) || !Number.isSafeInteger(c.counter) || c.physical < 0 || c.counter < 0) {
@@ -7360,7 +7371,7 @@ function storeFloorKey(store) {
 }
 function noteObservedClock(resources, store, clock) {
   const state = resourceState(resources);
-  const key = floorKey(store);
+  const key = rememberedFloorKey(state, store);
   assertClock(clock);
   raiseFloor(state, key, clock);
 }
@@ -8713,6 +8724,13 @@ function scanFile(path, options, onRecord) {
           const text = Buffer.concat(carry).toString("utf8");
           const trusted = trust !== null && lineEnd <= trust.confirmedUntil();
           trust?.count(trusted);
+          if (trusted && options.passOver?.(text, shardDevice) === true) {
+            carry = [];
+            carried = 0;
+            consumed = lineEnd;
+            cursor = end + 1;
+            continue;
+          }
           const outcome = readLine(text, consumed, lineEnd - consumed, lineEnd === size, shardDevice, options.partitionRoot, trusted);
           if (outcome.kind === "hold") {
             held = true;
@@ -8851,7 +8869,8 @@ function pathScanOptions(path, options) {
     ...options?.until !== undefined ? { until: options.until } : {},
     ...options?.partitionRoot !== undefined ? { partitionRoot: options.partitionRoot } : {},
     ...options?.storesStateDir !== undefined ? { storesStateDir: options.storesStateDir } : {},
-    ...scanTrust !== undefined ? { trust: scanTrust } : {}
+    ...scanTrust !== undefined ? { trust: scanTrust } : {},
+    ...options?.passOver !== undefined ? { passOver: options.passOver } : {}
   };
 }
 function scanShardFile(path, options, onRecord) {
@@ -9909,14 +9928,14 @@ function fileOptions(options) {
     ...trust !== undefined ? { trust } : {}
   };
 }
-function receiving({ partitionRoot, dirs }, onRecord) {
+function receiver({ partitionRoot, dirs }) {
   if (partitionRoot === undefined)
-    return onRecord;
+    return () => {};
   const root = dirname20(nativeStorePath(partitionRoot));
   let store = null;
   let newest = null;
-  return (record) => {
-    const clock = parseHlc(record.record.hlc);
+  return (hlc) => {
+    const clock = parseHlc(hlc);
     const newer = clock !== null && (newest === null || compareHlc(clock, newest) > 0);
     if (newer) {
       newest = clock;
@@ -9928,7 +9947,6 @@ function receiving({ partitionRoot, dirs }, onRecord) {
         noteObservedClock(legacyStoreResources(), store, newest);
     } else if (newer && store !== null)
       noteObservedClock(legacyStoreResources(), store, clock);
-    onRecord(record);
   };
 }
 
@@ -9966,7 +9984,23 @@ function readShard2(path, options = {}) {
   };
 }
 function scanShard2(path, options, onRecord) {
-  return scanShardFile(nativeStorePath(path), fileOptions(options), receiving(options, onRecord));
+  const receive = receiver(options);
+  const { passOver } = options;
+  return scanShardFile(nativeStorePath(path), {
+    ...fileOptions(options),
+    ...passOver !== undefined ? {
+      passOver: (text, shardDevice) => {
+        const hlc = passOver(text, shardDevice);
+        if (hlc === null)
+          return false;
+        receive(hlc);
+        return true;
+      }
+    } : {}
+  }, (record) => {
+    receive(record.record.hlc);
+    onRecord(record);
+  });
 }
 function shardScanGap(scan) {
   return gapText(scan.pending, scan.diagnostics);
@@ -10664,7 +10698,7 @@ var init_own_appends = __esm(() => {
 
 // src/core/store/read/stream-read.ts
 import { createHash as createHash9 } from "node:crypto";
-import { closeSync as closeSync14, lstatSync as lstatSync10, readSync as readSync7 } from "node:fs";
+import { closeSync as closeSync14, fstatSync as fstatSync13, lstatSync as lstatSync10, readSync as readSync7 } from "node:fs";
 import { join as join28 } from "node:path";
 function hashRange(path, partitionRoot, hash, from, to) {
   let fd;
@@ -10706,14 +10740,15 @@ function sameStamp2(a, b) {
 function appendStampOf(stat) {
   return { size: Number(stat.size), mtimeNs: stat.mtimeNs, ctimeNs: stat.ctimeNs };
 }
-function scanKeeping2(path, partitionRoot, offset, keep, checkpoint, dirs, until) {
+function scanKeeping2(path, partitionRoot, offset, keep, checkpoint, dirs, until, passOver) {
   const records = [];
   let anyPending = 0;
   const options = {
     partitionRoot,
     dirs,
     ...offset > 0 ? { offset } : {},
-    ...until !== undefined ? { until } : {}
+    ...until !== undefined ? { until } : {},
+    ...passOver !== undefined ? { passOver } : {}
   };
   const scan = scanShard2(path, options, (r) => {
     if (checkpoint !== undefined)
@@ -10805,6 +10840,30 @@ function readShardWithTails(path, rel, partitionRoot, tails, keep, checkpoint, d
     compactions: pass.compactions
   });
   return pass;
+}
+function tailStart(path, partitionRoot, tailBytes) {
+  const fd = openRegularFileForRead2(path, partitionRoot);
+  if (fd === null)
+    return null;
+  try {
+    const size = fstatSync13(fd).size;
+    const bound = size - tailBytes;
+    if (bound <= 0)
+      return { start: 0, size };
+    const chunk = Buffer.alloc(TAIL_CHUNK_BYTES);
+    for (let position = bound - 1;position < size; ) {
+      const n = readSync7(fd, chunk, 0, Math.min(chunk.length, size - position), position);
+      if (n === 0)
+        break;
+      const at = chunk.subarray(0, n).indexOf(NEWLINE3);
+      if (at >= 0)
+        return { start: position + at + 1, size };
+      position += n;
+    }
+    return { start: size, size };
+  } finally {
+    closeSync14(fd);
+  }
 }
 function monthOf3(rel) {
   const name = rel.slice(rel.lastIndexOf("/") + 1);
@@ -10937,7 +10996,8 @@ function readStreamRecordsEngineAdapter(root, partition, ref, options) {
   };
 }
 function readStreamRecords2(root, partition, ref, options = {}) {
-  if (options.tails === undefined) {
+  const { tailBytes } = options;
+  if (options.tails === undefined && tailBytes === undefined) {
     const delegated = readStreamRecordsEngineAdapter(root, partition, ref, options);
     if (delegated !== null)
       return delegated;
@@ -10962,6 +11022,7 @@ function readStreamRecords2(root, partition, ref, options = {}) {
   let skippedPending = false;
   const pendingKinds = new Map;
   const seenBlobs = new Set;
+  const cut = [];
   for (const shard of shards) {
     if (options.device !== undefined && shard.device !== options.device)
       continue;
@@ -10973,7 +11034,10 @@ function readStreamRecords2(root, partition, ref, options = {}) {
     options.checkpoint?.();
     let read;
     try {
-      read = options.tails === undefined || until !== undefined ? scanKeeping2(shard.path, partitionRoot, 0, options.keep, options.checkpoint, options.dirs, until) : readShardWithTails(shard.path, shard.rel, partitionRoot, options.tails, options.keep, options.checkpoint, options.dirs);
+      const span = tailBytes === undefined ? null : tailStart(shard.path, partitionRoot, tailBytes);
+      if (span !== null && span.start > 0)
+        cut.push(shard.rel);
+      read = options.tails === undefined || until !== undefined ? scanKeeping2(shard.path, partitionRoot, span?.start ?? 0, options.keep, options.checkpoint, options.dirs, span?.size ?? until, options.passOver) : readShardWithTails(shard.path, shard.rel, partitionRoot, options.tails, options.keep, options.checkpoint, options.dirs);
     } catch (err) {
       rethrowCaller(err);
       options.tails?.delete(shard.rel);
@@ -11001,6 +11065,9 @@ function readStreamRecords2(root, partition, ref, options = {}) {
       }
     }
   }
+  if (tailBytes !== undefined) {
+    return { records, unreadable, skippedPending, pendingBlobs, pendingKinds, cut };
+  }
   if (options.tails !== undefined && options.device === undefined && options.month === undefined && options.until === undefined) {
     const listed = new Set(shards.map((shard) => shard.rel));
     for (const rel of options.tails.keys())
@@ -11020,7 +11087,7 @@ function readStreamRecords2(root, partition, ref, options = {}) {
     pendingKinds
   };
 }
-var PREFIX_CHUNK_BYTES;
+var TAIL_CHUNK_BYTES, NEWLINE3 = 10, PREFIX_CHUNK_BYTES;
 var init_stream_read = __esm(() => {
   init_fs();
   init_fs();
@@ -11038,6 +11105,7 @@ var init_stream_read = __esm(() => {
   init_store_paths();
   init_store_engine();
   init_verified_prefixes();
+  TAIL_CHUNK_BYTES = 1 << 16;
   PREFIX_CHUNK_BYTES = 1 << 20;
 });
 
@@ -17613,7 +17681,7 @@ import { join as join52 } from "node:path";
 import {
   closeSync as closeSync21,
   constants as constants8,
-  fstatSync as fstatSync13,
+  fstatSync as fstatSync14,
   lstatSync as lstatSync14,
   opendirSync,
   openSync as openSync17,
@@ -17743,7 +17811,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     return null;
   }
   try {
-    const opened = fstatSync13(fd);
+    const opened = fstatSync14(fd);
     if (!opened.isFile())
       return null;
     if (posix13 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
