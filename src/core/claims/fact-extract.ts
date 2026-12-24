@@ -41,7 +41,7 @@ import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
 import { sanitiseTextField, stripPrivateRegions } from "../redactor.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
-import { buildEntityIndex } from "./entities/index-builder.ts";
+import { buildEntityIndex, mayNameEntity } from "./entities/index-builder.ts";
 import {
   MIN_ANCHOR_FORM_LENGTH,
   entityMatchForms,
@@ -680,7 +680,14 @@ export function routeExtractedFacts(
       withheld++;
       continue;
     }
-    const anchors = unionAnchors(input.linkDerivedEntityIds, entityAnchors(anchorables, fact.text));
+    // The signal is open, so the name of a private entity stays off it.
+    const anchors = unionAnchors(
+      input.linkDerivedEntityIds,
+      entityAnchors(anchorables, fact.text),
+    ).filter((id) => {
+      const entity = entityIndex.entities.find((each) => each.id === id);
+      return entity === undefined || mayNameEntity(vault, null, entity);
+    });
     const topic = `fact-${fact.family}`;
     try {
       const result = input.host.writeSignal(

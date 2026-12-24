@@ -52,7 +52,14 @@ describe("the parsed fields", () => {
 
   test("name nothing the page does not say", () => {
     expect([Object.keys(fields), JSON.stringify(fields)]).toEqual([["title"], '{"title":"Held"}']);
-    expect(formatFrontmatter(fields, "text")).toBe("---\ntitle: Held\n---\n\ntext\n");
+  });
+
+  test("are written again with a plain reservation, once", () => {
+    const page = "---\ntitle: Held\nvisibility: [private]\n---\n\ntext\n";
+    expect(formatFrontmatter(fields, "text")).toBe(page);
+    expect(formatFrontmatter({ ...fields, visibility: "private" }, "")).toBe(
+      "---\ntitle: Held\nvisibility: private\n---\n",
+    );
   });
 });
 

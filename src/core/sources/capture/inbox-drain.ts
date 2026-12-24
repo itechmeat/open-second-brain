@@ -46,6 +46,7 @@ import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
+import { privateRegionSpans } from "../../redactor.ts";
 import { laneEntryInPrivate, readLanePageToReplace } from "../../store/lane-pages.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import {
@@ -232,15 +233,15 @@ function classify(
 }
 
 /**
- * Whether the staged capture is private: its page says so, or the store holds
- * it in the private partition. Read through the lane, because on a store-only
+ * Whether the staged capture is private: its page says so, its text holds a
+ * private region, or the store holds it in the private partition. Read through the lane, because on a store-only
  * machine no capture is a file.
  */
 function captureIsPrivate(vault: string, note: CaptureNote): boolean {
   const path = join(vault, note.path);
-  return (
-    laneEntryInPrivate(vault, path) || isPrivateFrontmatter(readLanePageToReplace(vault, path)[0])
-  );
+  if (laneEntryInPrivate(vault, path)) return true;
+  const [meta, body] = readLanePageToReplace(vault, path);
+  return isPrivateFrontmatter(meta) || privateRegionSpans(body).length > 0;
 }
 
 function planObligation(

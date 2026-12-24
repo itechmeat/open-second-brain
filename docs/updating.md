@@ -70,11 +70,12 @@ for a decision model on this machine and private records. Details:
 example because the key is quoted or the frontmatter block is not finished, is
 now closed to a reader on another machine as a private page is. Until now it
 was open to such a reader, so look at what those pages hold if you serve your
-brain to others. With a remote embedding provider, `o2b search status` counts
-them as pages with a visibility that cannot be read. To open such a page, write
-the mark plainly, for example `visibility: team`, or take it out; to keep it
-closed, nothing is needed, and a plain `visibility: private` makes it certain.
-On this machine nothing changes.
+brain to others. `o2b brain doctor` on the machine of the brain counts them and
+names the first five (`visibility-unclear`). To open such a page, write the
+mark plainly, for example `visibility: team`, or take it out. To keep it closed,
+nothing is needed: when the product writes the page again, it sets a plain
+`visibility: private` in place of a mark it could not read. On this machine
+nothing changes.
 
 **Signals from private notes.** In a brain that still keeps its memory as files
 under `Brain/`, an `@o2b` marker in a private note now makes a private signal.
@@ -103,6 +104,9 @@ changes by itself and what is left to you:
 - `Brain/entities/` and `Brain/handoffs/`: add the mark where an entity took
   over the text of a private one, or a handoff lists a private note. In
   `Brain/entities/`, a "Sources" list can name a private note as well.
+- `Brain/inbox/` and `Brain/processed/`: the `entities:` line of a signal taken
+  from a conversation can name a private entity. Take the id out or add the mark.
+- `Brain/reports/`: add the mark to a report that cites a private page.
 - `Brain/obligations/`, `captured/` and `Brain/sources/`: earlier releases filed
   a private capture as an open page when `o2b brain inbox-drain --apply` ran.
   Add the mark to such a page. From now on a private capture stays in the inbox.

@@ -19,8 +19,8 @@ import type { FrontmatterMap } from "../../text/index.ts";
 import { brainRelOf } from "../../store/lane-entry-store.ts";
 import {
   LaneEntryChangedError,
-  parseLanePage,
   readLaneBase,
+  readLanePageToReplace,
   withLaneLock,
 } from "../../store/lane-pages.ts";
 import type { LaneEntrySnapshot } from "../../store/lane-entry-store.ts";
@@ -66,7 +66,7 @@ export function writeLockedEntity(
     if (entity === null || entity.id !== target.id) {
       throw new LaneEntryChangedError(brainRelOf(vault, target.path), "changed");
     }
-    const [meta, body] = parseLanePage(vault, target.path);
+    const [meta, body] = readLanePageToReplace(vault, target.path);
     const draft: EntityDraft = {
       entity,
       fields: entityFields(entity, updatedAt),

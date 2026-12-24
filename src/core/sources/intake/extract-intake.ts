@@ -95,7 +95,7 @@ import {
   normalizeEntityName,
   InvalidEntityLabelError,
 } from "../../claims/entities/canonical.ts";
-import { relateEntities, upsertEntity } from "../../claims/entities/registry.ts";
+import { relateEntitiesUnasked, upsertEntity } from "../../claims/entities/registry.ts";
 import { renderProvenanceSection, type Provenance } from "../provenance/provenance.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
@@ -391,15 +391,15 @@ function remotelyReadable(vault: string): (rel: string) => boolean {
 /**
  * What a new entity page cites: `provenance` without the private pages. An
  * entity page does not inherit the visibility of the note it came from, so
- * the name of a private note stays off it. A caller with a narrower reach
+ * the name of a private note stays off it. A caller below local reach
  * typed the name without being shown the note: it stays, as the name of an
  * absent note does, or the page would tell the two apart.
  */
 function citableProvenance(
   vault: string,
-  { provenance, readable }: Pick<IntakeOptions, "provenance" | "readable">,
+  { provenance }: Pick<IntakeOptions, "provenance">,
 ): Provenance {
-  if (readable !== undefined) return provenance;
+  if (privateWithheld()) return provenance;
   const open = (ref: string): boolean => !logRefsNamePrivatePage(vault, [ref]);
   return {
     ...provenance,
@@ -641,7 +641,7 @@ export function intakeExtraction(
       deferredRelations.push(rel);
       continue;
     }
-    relateEntities(vault, {
+    const related = relateEntitiesUnasked(vault, {
       from: {
         query: rel.from,
         ...(rel.fromCategory !== undefined ? { category: rel.fromCategory } : {}),
@@ -654,7 +654,9 @@ export function intakeExtraction(
       // operator's records that happen to carry those names.
       ...(untrustedOrigin ? { untrustedOrigin } : {}),
     });
-    relationsApplied += 1;
+    // An edge that would name a private entity on an open page is left out.
+    if (related === null) relationsSkipped += 1;
+    else relationsApplied += 1;
   }
 
   // Disposition contract, stage arm: AFTER the relations, so the staged bytes

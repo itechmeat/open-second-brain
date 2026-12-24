@@ -52,8 +52,14 @@ import { distillSource } from "../../../src/core/sources/distill/distill-source.
 import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
 import { isPathReadableAtReach } from "../../../src/core/sources/provenance/reach-read.ts";
 import { writeResearchReport } from "../../../src/core/sources/research/research.ts";
-import { readLanePage, writeLanePage } from "../../../src/core/store/lane-pages.ts";
+import {
+  parseLanePage,
+  readLanePage,
+  writeLanePage,
+  writeLaneText,
+} from "../../../src/core/store/lane-pages.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../src/core/vault.ts";
+import { openClaims } from "../../../src/core/claims/index.ts";
 import { openDream } from "../../../src/core/dream/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -65,6 +71,7 @@ import { makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 // The executor group registers the rollup work it hands out.
 const { dreamWorkOperation } = await openDream().groups("queue", "executor");
 
+const { archiveEntity, relateEntities, upsertEntity } = await openClaims().groups("entities");
 const { importVaultGraph } = await openPortability().groups("graph");
 const { writeBridgeProposals, computeHallways, writeHallwaysProposals } =
   await openLinkGraph().groups("bridges", "hallways");
@@ -101,6 +108,13 @@ interface Writer {
   /** The writer keeps its pages as files in every mode. */
   readonly filesOnly?: true;
 }
+
+const ENTITY = { platformDirsEnv: processDirsEnv(), category: "people", agent: "t" };
+const entityWriter = (name: string, change: (vault: string) => unknown): Writer => ({
+  name,
+  create: (vault) => upsertEntity(vault, { ...ENTITY, name: "Zed", now: NOW }).entity.path,
+  change,
+});
 
 /** Create and change are the same call at two instants. */
 const again = (name: string, write: (vault: string, now: Date) => string): Writer => ({
@@ -312,6 +326,25 @@ const WRITERS: ReadonlyArray<Writer> = [
   }),
 ];
 
+/** An entity keeps its reservation and the keys nobody knows; its tags are the registry's. */
+const ENTITY_WRITERS: ReadonlyArray<Writer> = [
+  entityWriter("an entity that is set", (vault) =>
+    upsertEntity(vault, { ...ENTITY, name: "Zed", aliases: ["zz"], now: LATER }),
+  ),
+  entityWriter("an entity that is related", (vault) => {
+    upsertEntity(vault, { ...ENTITY, name: "Other", now: NOW });
+    relateEntities(vault, {
+      from: { query: "Zed" },
+      relation: "related",
+      to: { query: "Other" },
+      now: LATER,
+    });
+  }),
+  entityWriter("an entity that is archived", (vault) =>
+    archiveEntity(vault, { query: "Zed" }, { now: LATER }),
+  ),
+];
+
 function hold(vault: string, path: string, filesOnly: boolean): void {
   if (filesOnly) {
     const [meta, body] = parseFrontmatter(path);
@@ -348,6 +381,25 @@ describe.each(["legacy", "store"] as const)("a rewritten page (%s)", (mode) => {
     },
   );
 });
+
+test.each([...WRITERS, ...ENTITY_WRITERS])(
+  "$name keeps a page closed whose mark it cannot read",
+  (writer) => {
+    lane = makeLaneEnv("legacy");
+    const { vault } = lane;
+    const path = writer.create(vault);
+    hold(vault, path, writer.filesOnly === true);
+    const plain = readFileSync(path, "utf8");
+    const marked = plain.replace(/^visibility: .*$/m, () => '"visibility": private');
+    expect(marked).not.toBe(plain);
+    writeFileSync(path, marked);
+    writer.change(vault, path);
+
+    expect(readFileSync(path, "utf8")).not.toBe(marked);
+    const rel = relative(vault, path);
+    expect(isPathReadableAtReach(vault, rel, TRANSPORT_REACH.remote, new Map())).toBe(false);
+  },
+);
 
 /** What `write` leaves of the page at `path` when the page cannot be read meanwhile. */
 function afterUnreadable(path: string, write: () => unknown): { text: string; refused: boolean } {
@@ -526,3 +578,19 @@ test("the foresight page of the day keeps what a person added", async () => {
     house_key: HELD.house_key,
   });
 });
+
+test.each(["legacy", "store"] as const)(
+  "a page whose visibility cannot be read is still closed when its parsed fields are written (%s)",
+  (mode) => {
+    lane = makeLaneEnv(mode, "o2b-unclear-rewrite-");
+    const { vault } = lane;
+    const path = join(vault, "Brain", "gaps", "one.md");
+    writeLaneText(vault, path, '---\ntitle: One\n"visibility": private\n---\n\ntext\n');
+    const [fields, body] = parseLanePage(vault, path);
+    writeLanePage(vault, path, { ...fields, status: "closed" }, body, { overwrite: true });
+    expect(parseLanePage(vault, path)[0]["status"]).toBe("closed");
+    expect(
+      isPathReadableAtReach(vault, "Brain/gaps/one.md", TRANSPORT_REACH.remote, new Map()),
+    ).toBe(false);
+  },
+);

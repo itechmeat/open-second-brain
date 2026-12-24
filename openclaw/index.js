@@ -878,6 +878,8 @@ function visibilityIsUnclear(meta) {
   return meta[UNCLEAR_VISIBILITY] === true;
 }
 function declaresVisibilityUnclearly(raw, block = matchFrontmatterBlock(raw)) {
+  if (block !== null && secondHead(raw, block.length).length > 0)
+    return true;
   const head = block === null ? unreadHead(raw) : block.block;
   if (head === "" || !RESERVING_WORD_RE.test(head.replace(UNSEEN_RE, "")))
     return false;
@@ -913,6 +915,9 @@ function declaresVisibilityUnclearly(raw, block = matchFrontmatterBlock(raw)) {
 }
 function unreadHead(raw) {
   const text = raw.replace(LEADING_UNSEEN_RE, "");
+  if (CONFLICT_OPENS_RE.test(text))
+    return conflictHeads(text).join(`
+`);
   if (!HEAD_OPENS_RE.test(text))
     return headAfterPreamble(text).join(`
 `);
@@ -924,9 +929,30 @@ function headAfterPreamble(text) {
   const preamble = PREAMBLE_RE.exec(text);
   if (preamble === null || !HEAD_OPENS_RE.test(text.slice(preamble[0].length)))
     return [];
-  const lines = text.slice(preamble[0].length).split(LINE_END_RE).slice(1);
-  const end = lines.findIndex((line) => HEAD_ENDS_RE.test(line));
-  const head = lines.slice(0, Math.max(end, 0));
+  return closedHead(text.slice(preamble[0].length).split(LINE_END_RE).slice(1));
+}
+function secondHead(raw, from) {
+  SECOND_HEAD_RE.lastIndex = from;
+  if (!SECOND_HEAD_RE.test(raw))
+    return [];
+  return closedHead(raw.slice(from).trimStart().split(LINE_END_RE).slice(1));
+}
+function conflictHeads(text) {
+  const lines = text.split(LINE_END_RE);
+  return lines.flatMap((line, at) => {
+    if (!CONFLICT_MARKER_RE.test(line))
+      return [];
+    const opens = lines[at + 1] ?? "";
+    return HEAD_OPENS_RE.test(opens) ? closedHead(lines, at + 2) : [];
+  });
+}
+function closedHead(lines, from = 0) {
+  let end = from;
+  while (end < lines.length && !HEAD_ENDS_RE.test(lines[end]))
+    end++;
+  if (end >= lines.length)
+    return [];
+  const head = lines.slice(from, end);
   if (!head.every((line) => HEAD_LINE_RE.test(line)))
     return [];
   const listsPlainValues = plainListsOf(head);
@@ -972,7 +998,7 @@ function plainListsOf(lines) {
     return known.plain;
   };
 }
-var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, UNCLEAR_VISIBILITY, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, INDIRECT_KEY_RE, RESERVING_WORD_RE, STRUCTURED_VALUE_RE, BETWEEN_WORDS_RE, HEAD_OPENS_RE, HEAD_ENDS_RE, OPENING_FENCES_RE, HEAD_END_LINE_RE, PREAMBLE_RE, HEAD_LINE_RE, LINE_END_RE, UNSEEN_RE, LEADING_UNSEEN_RE;
+var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, UNCLEAR_VISIBILITY, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, INDIRECT_KEY_RE, RESERVING_WORD_RE, STRUCTURED_VALUE_RE, BETWEEN_WORDS_RE, HEAD_OPENS_RE, HEAD_ENDS_RE, OPENING_FENCES_RE, HEAD_END_LINE_RE, PREAMBLE_RE, HEAD_LINE_RE, LINE_END_RE, SECOND_HEAD_RE, CONFLICT_OPENS_RE, CONFLICT_MARKER_RE, UNSEEN_RE, LEADING_UNSEEN_RE;
 var init_privacy_markers = __esm(() => {
   init_frontmatter_block();
   init_visibility();
@@ -1003,6 +1029,9 @@ var init_privacy_markers = __esm(() => {
   PREAMBLE_RE = /^(?:\s+|[%#][^\r\n]*|<!--[^]*?-->)+/;
   HEAD_LINE_RE = /^(?:\s*$|\s|#|-\s|[^\s:=]+\s*[:=](?:\s|$))/;
   LINE_END_RE = /\r\n?|\n/;
+  SECOND_HEAD_RE = /\s*(?:---|\+\+\+)/y;
+  CONFLICT_OPENS_RE = /^<{7}(?:\s|$)/;
+  CONFLICT_MARKER_RE = /^(?:<{7}|\|{7}|={7})(?:\s|$)/;
   UNSEEN_RE = /\p{Default_Ignorable_Code_Point}/gu;
   LEADING_UNSEEN_RE = /^[\s\p{Default_Ignorable_Code_Point}]+/u;
 });

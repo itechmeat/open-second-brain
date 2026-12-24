@@ -63,9 +63,11 @@ import {
   conflictClaimants,
   ENTITY_CONFLICT_KIND,
   findEntityConflict,
+  mayNameEntity,
   parseEntityFile,
   type EntityIndex,
 } from "./index-builder.ts";
+export { mayNameEntity } from "./index-builder.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { writeLockedEntity } from "./locked-write.ts";
 import {
@@ -972,14 +974,20 @@ function missingEndpoint(index: EntityIndex, ref: EntityRef, untrustedOrigin: bo
 }
 
 /**
- * Whether the product may write the name of entity `named` on the page of
- * `page` by its own choice: not when it is private and that page is open. An
- * edge a person asks for by name ({@link relateEntities}) is theirs to write.
+ * {@link relateEntities} for an edge the product or an agent chose: `null`,
+ * and nothing written, when it would name a private entity on an open page
+ * ({@link mayNameEntity}).
  */
-export function mayNameEntity(vault: string, page: BrainEntity, named: BrainEntity): boolean {
-  const isPrivate = ({ path }: BrainEntity): boolean =>
-    laneEntryInPrivate(vault, path) || isPrivateFrontmatter(parseLanePage(vault, path)[0]);
-  return !isPrivate(named) || isPrivate(page);
+export function relateEntitiesUnasked(
+  vault: string,
+  input: RelateEntitiesInput,
+): BrainEntity | null {
+  const index = buildEntityIndex(vault);
+  const untrusted = input.untrustedOrigin === true;
+  const from = resolveWriteTarget(index, input.from, untrusted);
+  const to = resolveWriteTarget(index, input.to, untrusted);
+  if (from !== null && to !== null && !mayNameEntity(vault, from, to)) return null;
+  return relateEntities(vault, input);
 }
 
 export function relateEntities(vault: string, input: RelateEntitiesInput): BrainEntity {

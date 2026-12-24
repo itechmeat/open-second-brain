@@ -230,6 +230,11 @@ const PREAMBLE_RE = /^(?:\s+|[%#][^\r\n]*|<!--[^]*?-->)+/;
 /** A line only a head has, once text stands ahead of the fence: a key, a list item, a deeper line, a comment. */
 const HEAD_LINE_RE = /^(?:\s*$|\s|#|-\s|[^\s:=]+\s*[:=](?:\s|$))/;
 const LINE_END_RE = /\r\n?|\n/;
+/** A fence right after the head that was read, empty lines between them or not. */
+const SECOND_HEAD_RE = /\s*(?:---|\+\+\+)/y;
+const CONFLICT_OPENS_RE = /^<{7}(?:\s|$)/;
+/** The line ahead of each side of a merge conflict. */
+const CONFLICT_MARKER_RE = /^(?:<{7}|\|{7}|={7})(?:\s|$)/;
 /** Characters that are not seen and split a word all the same, the marks of writing direction among them. */
 const UNSEEN_RE = /\p{Default_Ignorable_Code_Point}/gu;
 const LEADING_UNSEEN_RE = /^[\s\p{Default_Ignorable_Code_Point}]+/u;
@@ -243,6 +248,7 @@ export function declaresVisibilityUnclearly(
   raw: string,
   block: ReturnType<typeof matchFrontmatterBlock> = matchFrontmatterBlock(raw),
 ): boolean {
+  if (block !== null && secondHead(raw, block.length).length > 0) return true;
   const head = block === null ? unreadHead(raw) : block.block;
   // Every page that is parsed is asked, and most name none of the keys.
   if (head === "" || !RESERVING_WORD_RE.test(head.replace(UNSEEN_RE, ""))) return false;
@@ -277,6 +283,7 @@ export function declaresVisibilityUnclearly(
 /** The head the reader did not take for one, up to the fence that ends it if there is one. */
 function unreadHead(raw: string): string {
   const text = raw.replace(LEADING_UNSEEN_RE, "");
+  if (CONFLICT_OPENS_RE.test(text)) return conflictHeads(text).join("\n");
   if (!HEAD_OPENS_RE.test(text)) return headAfterPreamble(text).join("\n");
   // The fences at the top, more than one of them and empty lines between, are no part of it.
   const head = text.replace(OPENING_FENCES_RE, "");
@@ -293,9 +300,41 @@ function unreadHead(raw: string): string {
 function headAfterPreamble(text: string): string[] {
   const preamble = PREAMBLE_RE.exec(text);
   if (preamble === null || !HEAD_OPENS_RE.test(text.slice(preamble[0].length))) return [];
-  const lines = text.slice(preamble[0].length).split(LINE_END_RE).slice(1);
-  const end = lines.findIndex((line) => HEAD_ENDS_RE.test(line));
-  const head = lines.slice(0, Math.max(end, 0));
+  return closedHead(text.slice(preamble[0].length).split(LINE_END_RE).slice(1));
+}
+
+/**
+ * The reserving lines of a head that stands right after the one the reader
+ * took: a template or an import put its own in front of it.
+ */
+function secondHead(raw: string, from: number): string[] {
+  SECOND_HEAD_RE.lastIndex = from;
+  if (!SECOND_HEAD_RE.test(raw)) return [];
+  return closedHead(raw.slice(from).trimStart().split(LINE_END_RE).slice(1));
+}
+
+/**
+ * The reserving lines of the heads in a file whose markers of a merge conflict
+ * stand around all of it: each side opens with a head of its own.
+ */
+function conflictHeads(text: string): string[] {
+  const lines = text.split(LINE_END_RE);
+  return lines.flatMap((line, at) => {
+    if (!CONFLICT_MARKER_RE.test(line)) return [];
+    const opens = lines[at + 1] ?? "";
+    return HEAD_OPENS_RE.test(opens) ? closedHead(lines, at + 2) : [];
+  });
+}
+
+/**
+ * The reserving lines of the head whose first line is at `from`, when a fence
+ * ends it and each line could stand in one.
+ */
+function closedHead(lines: ReadonlyArray<string>, from = 0): string[] {
+  let end = from;
+  while (end < lines.length && !HEAD_ENDS_RE.test(lines[end]!)) end++;
+  if (end >= lines.length) return [];
+  const head = lines.slice(from, end);
   if (!head.every((line) => HEAD_LINE_RE.test(line))) return [];
   const listsPlainValues = plainListsOf(head);
   return head.filter((line, at) => {

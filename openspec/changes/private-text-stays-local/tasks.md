@@ -29,3 +29,7 @@
 - [x] 27. The files two commands load, held at what they loaded before the change.
 - [x] 28. What this machine prepares and a remote reader reads later: both packs with the links of an open page, receipts, outcomes, claims, triggers, findings, the list of missing links and the agent queries, each with a private page, an unclear one and one made private after the record was written.
 - [x] 29. A page that repeats a digest, a list, a log, a store record or a file outside the vault, for a model on this machine.
+- [x] 30. Every tool of the server that writes, run over a brain with a private page, an unclear one and a private region in each lane, with the pages as files and in the store alone: no private word on an open page or in the shared part. The tools come from the registry of the server.
+- [x] 31. The same for the commands, from the census of commands that write; the ones that are not run are named with a reason.
+- [x] 32. Each writer that renders a page again, over a page whose mark cannot be read.
+- [x] 33. A second block of fields and a conflict around the whole file; the warning of the diagnosis; the pages a knowledge pack leaves out.

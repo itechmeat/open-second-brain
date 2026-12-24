@@ -31,6 +31,19 @@ export const UNCLEAR_HEADS: ReadonlyArray<readonly [string, string]> = [
   ["a fence with a comment", "--- # head\nvisibility: private\n---\nunclearmark\n"],
   ["a head after an empty pair", "---\n---\nvisibility: private\n\nunclearmark\n"],
   ["old line ends", "---\rvisibility: private\r---\runclearmark\r"],
+  ["a second head", "---\ntitle: T\n---\n---\nvisibility: private\n---\nunclearmark\n"],
+  [
+    "a second head after an empty line",
+    "---\ntitle: T\n---\n\n---\naccess: secret\n---\nunclearmark\n",
+  ],
+  [
+    "a conflict around the whole page",
+    "<<<<<<< a\n---\nvisibility: private\n---\nunclearmark\n=======\n---\ntitle: T\n---\n>>>>>>> b\n",
+  ],
+  [
+    "a conflict whose other side is marked",
+    "<<<<<<< a\n---\ntitle: T\n---\nunclearmark\n=======\n---\nvisibility: private\n---\n>>>>>>> b\n",
+  ],
   ["a head in TOML", '+++\nvisibility = "private"\n+++\nunclearmark\n'],
 ];
 
@@ -45,6 +58,22 @@ export const PLAIN_HEADS: ReadonlyArray<readonly [string, string]> = [
     "# Title\n---\nplainmark was said of it:\naccess: secret\n---\n",
   ],
   ["a rule, text and a list of hours", "---\nplainmark\n- Access: from 9\n- access: write\n"],
+  [
+    "a rule after the head and text with such a word",
+    "---\ntitle: T\n---\n---\nplainmark was said of it:\naccess: secret\n---\n",
+  ],
+  [
+    "a rule after the head that no other one closes",
+    "---\ntitle: T\n---\n---\naccess: secret\nplainmark: x\n",
+  ],
+  [
+    "a second head that says nothing of it",
+    "---\ntitle: T\n---\n---\nsubtitle: U\n---\nplainmark\n",
+  ],
+  [
+    "a conflict around a page that says nothing of it",
+    "<<<<<<< a\n---\ntitle: T\n---\nplainmark\n=======\n---\ntitle: U\n---\naccess: secret\n>>>>>>> b\n",
+  ],
   ["a list of hours in a head", "---\n- Access: from 9\n---\nplainmark\n"],
   ["a rule on top and the word further down", "---\n\nplainmark\n\n---\naccess: secret\n"],
 ];

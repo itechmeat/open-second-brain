@@ -49,7 +49,7 @@ beforeEach(() => {
   bootstrapBrain(vault, { configPath });
   ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null };
   mkdirSync(join(vault, "Notes"), { recursive: true });
-  writeFileSync(join(vault, WITHHELD_SOURCE), "---\nvisibility: private\n---\nbody\n");
+  writeFileSync(join(vault, WITHHELD_SOURCE), "body\n");
 });
 
 afterEach(() => {
@@ -69,13 +69,17 @@ async function hygieneLineAt(reach: TransportReach): Promise<string | undefined>
   return res.problems.find((problem) => problem.code === "hygiene-findings")?.detail;
 }
 
-/** Write a report citing only `source`, and return its path. */
+/**
+ * Write a report citing only `source`, and return its path. The withheld source
+ * is marked afterwards: a report that cites a private page is private itself.
+ */
 async function reportCiting(title: string, source: string): Promise<string> {
   const res = (await research(ctx, {
     title,
     sources: [source],
     findings: [{ statement: "A point", sources: [source] }],
   })) as Record<string, unknown>;
+  writeFileSync(join(vault, WITHHELD_SOURCE), "---\nvisibility: private\n---\nbody\n");
   return res["report_path"] as string;
 }
 

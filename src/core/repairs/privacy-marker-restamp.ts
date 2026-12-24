@@ -62,7 +62,7 @@ import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../paths/index.ts";
-import { hasPrivacyDenyMarker } from "../paths/index.ts";
+import { hasPrivacyDenyMarker, visibilityIsUnclear } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { heldInStore, insideBrain } from "../store/lane-entry-store.ts";
@@ -117,6 +117,12 @@ export interface PrivacyMarkerRestampOptions {
    * token unioned into `visibility:`. Default false - a pure preview.
    */
   readonly apply?: boolean;
+  /**
+   * Told the vault-relative path of each page the scan met that is closed
+   * because its visibility cannot be read ({@link visibilityIsUnclear}). The
+   * restamp leaves such a page alone: what its owner meant is theirs to say.
+   */
+  readonly onUnclear?: (path: string) => void;
 }
 
 /**
@@ -307,6 +313,7 @@ export function planPrivacyMarkerRestamp(
   let scanned = 0;
 
   for (const page of restampPages(vault)) {
+    if (visibilityIsUnclear(page.metadata)) opts.onUnclear?.(vaultRelative(page.path, vault));
     if (!hasPrivacyDenyMarker(page.metadata)) continue;
     scanned++;
     const declared = declaredTokens(page.metadata);

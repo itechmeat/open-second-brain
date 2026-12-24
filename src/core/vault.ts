@@ -408,10 +408,14 @@ export class FrontmatterKeyError extends Error {
  * back as frontmatter, and the empty pair is the only spelling that
  * keeps the body where the body belongs (and {@link matchFrontmatterBlock}
  * now reads that pair back as the empty block it is).
+ *
+ * Fields that were read from a page whose reservation the parser could not
+ * read ({@link visibilityIsUnclear}) are written with a plain one: what the
+ * parser dropped is not in the map, and a page printed from it would be open.
  */
 export function formatFrontmatter(metadata: FrontmatterMap, body: string): string {
   const lines: string[] = ["---"];
-  for (const [key, value] of Object.entries(metadata)) {
+  for (const [key, value] of Object.entries(withReservation(metadata))) {
     if (!isFrontmatterKey(key)) throw new FrontmatterKeyError(key);
     lines.push(`${key}: ${formatYamlValue(value)}`);
   }
@@ -487,7 +491,9 @@ export function parseReservedFrontmatter(text: string): readonly [FrontmatterMap
  */
 function withReservation(fields: FrontmatterMap): FrontmatterMap {
   if (!visibilityIsUnclear(fields)) return fields;
-  return { ...fields, visibility: [...pageVisibility(fields), REMOTE_DENY_VISIBILITY_TOKEN] };
+  const declared = pageVisibility(fields);
+  if (declared.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return fields;
+  return { ...fields, visibility: [...declared, REMOTE_DENY_VISIBILITY_TOKEN] };
 }
 
 /**

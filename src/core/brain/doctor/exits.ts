@@ -389,6 +389,15 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "reviewed",
   },
   {
+    // The second finding of the privacy-marker check: pages closed to a
+    // remote reader because their visibility cannot be read.
+    code: "visibility-unclear",
+    reason:
+      "the page is closed because the product cannot tell what its author meant, so no command " +
+      "can settle it: either the line that names the visibility is written plainly or it goes, " +
+      "and which of the two is right is known only to the author",
+  },
+  {
     // The delivery-trust wave's unknown-provenance count (t_1af24938). The fence already
     // does the safe thing at every read; the warning exists so the widening stays
     // observable, and resolving it is a per-page editorial decision.

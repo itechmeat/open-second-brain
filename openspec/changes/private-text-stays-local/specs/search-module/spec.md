@@ -126,8 +126,24 @@ A page the product writes about another page SHALL be private when it takes over
 - **WHEN** an open copy of a private page is to be retired
 - **THEN** the command refuses it before any link is changed
 
+#### Scenario: A relation an agent adds
+
+- **WHEN** an agent takes in an open entity with a relation to a private one
+- **THEN** the relation is not written, and the answer does not count it as applied
+
+#### Scenario: A conversation that names a private entity
+
+- **WHEN** a fact is taken from the conversation
+- **THEN** its open signal does not name the entity
+
+#### Scenario: The source of a new entity
+
+- **WHEN** entities are taken in from a private note on the machine of the brain
+- **THEN** their open pages do not name the note
+
 #### Scenario: A private capture
 
+- **GIVEN** a capture that is marked private or holds a private region
 - **WHEN** the inbox is drained
 - **THEN** the capture stays in the inbox and the report names the reason
 
@@ -144,13 +160,24 @@ A page whose head declares a visibility in a form that cannot be read for certai
 
 - **GIVEN** a page with `"visibility": private`
 - **WHEN** a remote reader searches, lists the pages, or asks for it by its name
-- **THEN** the answers are those of a brain without the page
+- **THEN** no answer holds its name or its text, and asked for by name it is answered as a page that is not there
+- **AND** the answers are the ones a private page in its place would give
 - **AND** a reader on the same machine gets the page
 
 #### Scenario: The page is written again
 
 - **WHEN** a repair or a retirement writes such a page again
 - **THEN** the new page is marked private
+
+#### Scenario: A second block of fields
+
+- **WHEN** the mark stands in a block of fields right after the first one, or in a file whose conflict markers stand around all of it
+- **THEN** the page is closed
+
+#### Scenario: The owner looks for closed pages
+
+- **WHEN** the owner runs the diagnosis on the machine of the brain
+- **THEN** one warning counts the pages closed for this reason and names the first of them
 
 ### Requirement: What this machine prepared is judged when a remote reader reads it
 

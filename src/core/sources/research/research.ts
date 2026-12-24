@@ -67,10 +67,11 @@ import {
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
+import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
 import { assertCreateMatchAtReach } from "../../store/lane-reach-guard.ts";
 import { laneLockTarget } from "../../store/lane-fold-cache.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
-import type { OwnerProtection } from "../../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, type OwnerProtection } from "../../paths/index.ts";
 
 export { BRAVE_API_KEY_ENV, BRAVE_PROVIDER_NAME, TAVILY_API_KEY_ENV, TAVILY_PROVIDER_NAME };
 export type { ProviderSearchResult, ResearchProvider };
@@ -296,6 +297,17 @@ export function reportSlotLockTarget(vault: string, date: string): string {
 }
 
 /**
+ * Whether a report names a private page among its sources, which makes the
+ * report private. A caller below local reach is not told that the page is
+ * there: its report stays as one that cites a page that is not.
+ */
+function citesPrivatePage(vault: string, input: ResearchReportInput): boolean {
+  if (privateWithheld()) return false;
+  const cited = [...input.sources, ...input.findings.flatMap((f) => f.sources)];
+  return logRefsNamePrivatePage(vault, cited.map(asWikilink));
+}
+
+/**
  * Write a dated, cited research report. Validates the citation contract first
  * (throwing {@link ResearchValidationError} with no write on failure), then
  * writes the report page idempotently on the date+title path.
@@ -350,6 +362,7 @@ export function writeResearchReport(
     // here, at creation. The shared exports leave such pages out by
     // default and name the omission.
     [CONTENT_CLASS_FIELD]: CONTENT_CLASS.promptDerived,
+    ...(citesPrivatePage(vault, input) ? { visibility: REMOTE_DENY_VISIBILITY_TOKEN } : {}),
     created_at: stamp,
     updated_at: stamp,
     tags: ["brain", "brain/report"],
