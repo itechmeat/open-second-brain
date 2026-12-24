@@ -32,6 +32,12 @@ updates:
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
+      # The types follow the Bun version the workflows pin (bun-version in
+      # ci.yml and release.yml), so a new minor is taken by hand together
+      # with that pin: newer types accept calls the pinned runtime lacks.
+      - dependency-name: "@types/bun"
+        update-types:
+          - version-update:semver-minor
     commit-message:
       prefix: chore
       include: scope
