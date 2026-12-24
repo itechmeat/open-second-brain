@@ -68,10 +68,12 @@ function firstLine(err: unknown): string {
 /** The output of `git <args>` in the vault; throws when git exits non-zero. */
 function git(vault: string, args: ReadonlyArray<string>): string {
   const call = gitFolderCall(resolve(vault), args, process.env);
+  // It points `git config` at another file, and `git status` does not read it.
+  const { GIT_CONFIG: _, ...env } = call.env;
   const stdio: StdioOptions = ["ignore", "pipe", "ignore"];
   return execFileSync("git", call.args, {
     encoding: "utf8",
-    env: call.env,
+    env,
     stdio,
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -107,7 +109,10 @@ function withoutRepositoryFilters(vault: string): string[] {
     const list = ["config", "--includes", "--show-scope", "-z", "--name-only", "--list"];
     listed = git(vault, list).split("\0");
   } catch (err) {
-    throw new VaultDirtyError(`${NOT_A_WORKTREE_MESSAGE} (git config failed: ${firstLine(err)})`);
+    throw new VaultDirtyError(
+      "git did not list the settings of the repository with their scope, which takes git 2.26 or " +
+        `later; name pages explicitly with --paths instead (${firstLine(err)})`,
+    );
   }
   // Scope and key in turn.
   for (let at = 0; at + 1 < listed.length; at += 2) {

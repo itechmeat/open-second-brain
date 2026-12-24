@@ -186,6 +186,20 @@ describe("a repository whose configuration names programs", () => {
     }
   });
 
+  test("a file the environment names for git config hides no filter", () => {
+    const before = process.env["GIT_CONFIG"];
+    process.env["GIT_CONFIG"] = join(repo, "..", "another-config");
+    writeFileSync(process.env["GIT_CONFIG"], "");
+    try {
+      touchNote("two\n");
+      expect(listDirtyMarkdownPaths(repo)).toEqual(["note.md"]);
+      expect(programsRun()).toEqual([]);
+    } finally {
+      if (before === undefined) delete process.env["GIT_CONFIG"];
+      else process.env["GIT_CONFIG"] = before;
+    }
+  });
+
   test("a filter only the whole configuration names is turned off", () => {
     const included = join(repo, "..", "included");
     writeFileSync(included, `[filter "own"]\n\tclean = ${program("included-filter")}\n`);
