@@ -1,0 +1,9 @@
+[mcp_servers.open-second-brain]
+command = "o2b"
+args = ["mcp", "--vault", "/srv/brain", "--host-target", "codex"]
+env = { VAULT_AGENT_NAME = "codex-tester" }
+
+[mcp_servers.open-second-brain-writer]
+command = "o2b"
+args = ["mcp", "--writer-only", "--vault", "/srv/brain", "--host-target", "codex"]
+env = { VAULT_AGENT_NAME = "codex-tester" }

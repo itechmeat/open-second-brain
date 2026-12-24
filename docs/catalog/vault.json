@@ -184,7 +184,7 @@
       "status": "stable",
       "capabilities": [
         "Keeps named vault profiles in `profiles.json` beside the config, one of them active",
-        "Resolves the vault from `VAULT_DIR`, the nearest `.o2b-vault.json` pointer, the active profile, or the config",
+        "Resolves the vault from `VAULT_DIR`, the nearest pointer linked here, the active profile, or the config",
         "Links a project directory to its vault by a pointer file and a `projects.json` registry (`brain project link`)",
         "Lists, checks and removes project links from the registry without scanning the filesystem (`brain project`)",
         "Attaches other vaults as read-only recall sources, kept per owning vault (`brain source add|list|remove`)",

@@ -274,6 +274,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "shared managed-block writer over a caller-named instruction file; it builds no vault path and its only writers that can touch a vault, the installer's instruction block and the lessons verb, assert the vault identity before the write or removal.",
   "src/core/integrity/digest.ts":
     "never writes. It opens a file read-only and reads it in chunks to compute its SHA-256 digest.",
+  "src/core/maintenance/dependency-tree.ts":
+    "installs the missing packages of this checkout inside the checkout, a claim file and a staging folder included; no vault is reached.",
   "src/core/maintenance/ensure-current.ts":
     "prepares the automatic migration worker log folder in the device-local folder of all stores outside every vault; the worker log writes stay device-local.",
   "src/core/maintenance/o2b-command.ts":
@@ -556,6 +558,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/install/rules-block.ts":
     "helper writes caller-named rule files; its vault callers assert vault identity, which asks the gate",
   "src/core/integrity/digest.ts": "never writes; its open is read-only",
+  "src/core/maintenance/dependency-tree.ts": "writes only the checkout's own packages, no vault",
   "src/core/maintenance/ensure-current.ts":
     "writes only device-local automatic migration state outside the vault",
   "src/core/maintenance/o2b-command.ts":

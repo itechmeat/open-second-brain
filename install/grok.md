@@ -6,15 +6,26 @@ integration in one pass, writing to grok's own primary config locations:
 - **MCP servers** - registers `open-second-brain` and `open-second-brain-writer`
   in `${GROK_HOME:-$HOME/.grok}/config.toml` under `[mcp_servers.*]` (grok's
   highest-priority MCP source), each with an absolute command
-  (`bun run <repo>/src/cli/main.ts mcp …`). User-authored `[mcp_servers.*]`
-  and other config sections are preserved.
+  (`bun run <flags> <repo>/src/cli/deps-bootstrap.ts mcp ...`, the entry that
+  first installs missing packages; the flags keep the files of
+  the project folder from steering it). User-authored `[mcp_servers.*]` and
+  other config sections are preserved.
 - **Lifecycle hooks** - writes `${GROK_HOME:-$HOME/.grok}/hooks/open-second-brain.json`
   (grok's native, always-trusted hooks dir), again with absolute `bun` commands.
+
+A command you change by hand in either file, or a hook you add to ours, is
+kept: `o2b install` and `o2b update` then name the file, leave it as it is and
+exit 4, and `--force` writes our form again. The other file is still brought
+up to date. While kept commands lack the flags above, `o2b doctor` reports it.
+Grok works with one brain at a time. When you registered it for another brain
+since, `o2b update` leaves it there and names the `o2b install --target grok`
+command for that brain, and the one that moves Grok back to this brain.
+A hook of your own is safest in a file of its own beside ours.
 
 Why an absolute command rather than a bare `o2b`: verified against live grok
 0.2.45 (the session debug log), grok spawns MCP servers and hook scripts with a
 restricted PATH that excludes `~/.local/bin`, so a bare `o2b` fails to spawn and
-no tools load. The absolute `bun run …/main.ts` form is what grok actually
+no tools load. The absolute `bun run` form is what grok actually
 launches and handshakes in a session (71 + 5 tools registered, hooks dispatched).
 
 ## Install

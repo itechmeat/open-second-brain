@@ -415,6 +415,22 @@ def _path_with_dir_prepended(
     return env
 
 
+def _bun_start_flags(root: Path) -> tuple[str, ...]:
+    """The flags a direct ``bun run`` of the checkout at ``root`` carries.
+
+    Bun reads ``.env*``, ``bunfig.toml``, ``tsconfig.json`` and ``.npmrc``
+    from the folder it starts in, here the gateway's, before the server runs.
+    An empty file stands in for each, as in ``scripts/_bun-precheck.sh``.
+    """
+    none = str(root / "scripts" / "_empty-settings") if os.name == "nt" else "/dev/null"
+    return (
+        "--no-install",
+        f"--config={none}",
+        f"--env-file={none}",
+        f"--tsconfig-override={none}",
+    )
+
+
 def _find_executable(name: str, search_dirs: Iterable[Path] | None = None) -> str | None:
     """Resolve ``name`` to an absolute executable path.
 
@@ -794,9 +810,12 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         # Resolve via repo-local TypeScript entry point + bun.
         root = cls._repo_root()
         if root and bun:
-            entry = Path(root) / "src" / "cli" / "main.ts"
+            # The entry that installs the packages of a checkout without them
+            # before it runs the command line, as the o2b launcher does: Bun
+            # fetches none on its own under these flags.
+            entry = Path(root) / "src" / "cli" / "deps-bootstrap.ts"
             if entry.is_file():
-                return (bun, "run", str(entry), "mcp")
+                return (bun, "run", *_bun_start_flags(Path(root)), str(entry), "mcp")
 
         # Last resort: hope o2b is reachable (e.g. npm global install on
         # Windows created an o2b.cmd shim, or the user's shell can run it).

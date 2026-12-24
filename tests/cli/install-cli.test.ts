@@ -218,6 +218,7 @@ describePosix("the session start keeps the launcher (healCliSymlinks)", () => {
     expect(r.outcomes.map(([n, m]) => [n, m])).toEqual([
       ["o2b", "moved"],
       ["o2b-hook", "skipped"],
+      ["o2b-mcp", "skipped"],
       ["vault-log", "skipped"],
     ]);
     expect(readlinkSync(join(machine.bin, "o2b"))).toBe(join(machine.launcherDir, "o2b"));
@@ -479,7 +480,7 @@ describePosix("uninstallCli with a launcher", () => {
     expect(result.errors).toEqual([]);
     expect(
       result.outcomes.filter(([n, m]) => n !== "launcher" && m.startsWith("removed:")).length,
-    ).toBe(3);
+    ).toBe(CLI_NAMES.length);
     expect(existsSync(join(machine.bin, "o2b"))).toBe(false);
     expect(existsSync(machine.launcherDir)).toBe(false);
     expect(existsSync(foreign)).toBe(true);

@@ -30,7 +30,7 @@ import {
 } from "../../board/fixtures/session-logs.ts";
 import { MARKER } from "../../board/fixtures/capture-health.ts";
 import { enumerateSessionLogs } from "../../../../src/core/board/session-logs.ts";
-import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../../helpers/link-project.ts";
 import { gitSandbox, type GitSandbox } from "../../brain/git/fixtures/layouts.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { captureSessionLifecycleEvent } from "../../../../src/core/brain/session-lifecycle.ts";
@@ -202,7 +202,7 @@ describe("the head reaches the consumer", () => {
     const home = join(e.parent, "home");
     mkdirSync(home, { recursive: true });
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const path = claudeMetadataLog(home, "s-meta", cafe, 1);
     const found = await enumerateSessionLogs({
       ...BOARD_FOLD,
@@ -533,7 +533,7 @@ describe("the head reader keeps the former first-line reader's cases", () => {
     const home = join(e.parent, "home");
     mkdirSync(home, { recursive: true });
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const path = writeLog(
       join(home, ".claude", "projects", "-p", "s-deep.jsonl"),
       [

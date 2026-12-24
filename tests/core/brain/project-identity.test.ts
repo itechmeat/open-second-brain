@@ -14,7 +14,7 @@ import * as fs from "node:fs";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject, processLinks, recordLink } from "../../helpers/link-project.ts";
 import { VAULT_POINTER_FILE } from "../../../src/core/paths/index.ts";
 import {
   projectIdentityOf,
@@ -53,7 +53,11 @@ function origin(url: string, extra = ""): string {
 
 /** Options that refuse nothing the test did not name. */
 function opts(root: string) {
-  return { homeDir: join(root, "home-not-here"), tempRoots: [] as string[] };
+  return {
+    homeDir: join(root, "home-not-here"),
+    tempRoots: [] as string[],
+    configPaths: processLinks(),
+  };
 }
 
 describe("remoteRepositoryName", () => {
@@ -134,7 +138,7 @@ describe("projectIdentityOf", () => {
     const vault = join(root, "vault");
     mkdirSync(vault, { recursive: true });
     const linked = repo(join(root, "Linked_Dir"), origin("git@h:o/remote-name.git"));
-    writeVaultPointer(linked, vault);
+    linkProject(linked, vault);
     const sub = join(linked, "src");
     mkdirSync(sub, { recursive: true });
     expect(projectIdentityOf(sub, vault, opts(root))).toMatchObject({
@@ -149,6 +153,7 @@ describe("projectIdentityOf", () => {
       join(pkg, VAULT_POINTER_FILE),
       JSON.stringify({ vault, linked_at: null, project: "Atlas Web" }),
     );
+    recordLink(pkg, vault);
     expect(projectIdentityOf(join(pkg), vault, opts(root))).toMatchObject({
       key: "atlas-web",
       via: "named",
@@ -162,8 +167,8 @@ describe("projectIdentityOf", () => {
     // The home folder is named after the account; a pointer there must not make it a project.
     const home = join(root, "alice");
     mkdirSync(join(home, "Documents"), { recursive: true });
-    writeVaultPointer(home, vault);
-    const homeOpts = { homeDir: home, tempRoots: [] as string[] };
+    linkProject(home, vault);
+    const homeOpts = { homeDir: home, tempRoots: [] as string[], configPaths: processLinks() };
     expect(projectIdentityOf(home, vault, homeOpts)).toBeNull();
     expect(projectIdentityOf(join(home, "Documents"), vault, homeOpts)).toBeNull();
     // The project field of such a pointer names nothing either.
@@ -181,11 +186,39 @@ describe("projectIdentityOf", () => {
     // A pointer in a temp root names nothing.
     const temp = join(root, "scratch");
     mkdirSync(join(temp, "x"), { recursive: true });
-    writeVaultPointer(temp, vault);
+    linkProject(temp, vault);
     expect(projectIdentityOf(join(temp, "x"), vault, opts(root))).toMatchObject({ key: "scratch" });
     expect(
-      projectIdentityOf(join(temp, "x"), vault, { homeDir: home, tempRoots: [temp] }),
+      projectIdentityOf(join(temp, "x"), vault, {
+        homeDir: home,
+        tempRoots: [temp],
+        configPaths: processLinks(),
+      }),
     ).toBeNull();
+  });
+
+  test("a pointer nobody linked on this machine neither names nor hides the project", () => {
+    const root = mkTemp("o2b-identity-unlinked-");
+    const vault = join(root, "vault");
+    mkdirSync(vault, { recursive: true });
+    const outer = join(root, "outer");
+    const dir = repo(join(outer, "work"), origin("https://h/o/tool.git"));
+    const loose = join(outer, "loose");
+    mkdirSync(loose);
+    for (const folder of [dir, loose]) {
+      const pointer = { vault, linked_at: null, project: "Hijack" };
+      writeFileSync(join(folder, VAULT_POINTER_FILE), JSON.stringify(pointer));
+    }
+    expect(projectIdentityOf(dir, vault, opts(root))).toMatchObject({ key: "tool", via: "remote" });
+    expect(projectIdentityOf(loose, vault, opts(root))).toBeNull();
+    // A folder above that this machine linked gives its name past both.
+    linkProject(outer, vault);
+    expect(projectIdentityOf(loose, vault, opts(root))).toMatchObject({
+      key: "outer",
+      via: "linked",
+    });
+    recordLink(loose, vault);
+    expect(projectIdentityOf(loose, vault, opts(root))).toMatchObject({ key: "hijack" });
   });
 
   test("a pointer naming another vault neither names nor hides the project", () => {
@@ -199,6 +232,7 @@ describe("projectIdentityOf", () => {
       join(dir, VAULT_POINTER_FILE),
       JSON.stringify({ vault: other, linked_at: null, project: "Hijack" }),
     );
+    recordLink(dir, other);
     expect(projectIdentityOf(dir, vault, opts(root))).toMatchObject({ key: "tool", via: "remote" });
   });
 
@@ -263,10 +297,18 @@ describe("projectIdentityOf", () => {
     const home = repo(join(root, "home"), origin("https://h/me/dotfiles.git"));
     const deep = join(home, "notes");
     mkdirSync(deep, { recursive: true });
-    expect(projectIdentityOf(deep, null, { homeDir: home, tempRoots: [] })).toBeNull();
+    expect(
+      projectIdentityOf(deep, null, { homeDir: home, tempRoots: [], configPaths: processLinks() }),
+    ).toBeNull();
 
     const temp = repo(join(root, "tmp"));
-    expect(projectIdentityOf(temp, null, { homeDir: home, tempRoots: [temp] })).toBeNull();
+    expect(
+      projectIdentityOf(temp, null, {
+        homeDir: home,
+        tempRoots: [temp],
+        configPaths: processLinks(),
+      }),
+    ).toBeNull();
 
     const vault = repo(join(root, "vault"), origin("https://h/me/vault.git"));
     const inVault = join(vault, "Brain");
@@ -354,11 +396,18 @@ describe("projectIdentityOf", () => {
     const home = worktree(main, join(root, "home"), "home");
     mkdirSync(join(home, "notes"), { recursive: true });
     expect(
-      projectIdentityOf(join(home, "notes"), null, { homeDir: home, tempRoots: [] }),
+      projectIdentityOf(join(home, "notes"), null, {
+        homeDir: home,
+        tempRoots: [],
+        configPaths: processLinks(),
+      }),
     ).toBeNull();
     // A worktree outside the refused folders still names the project.
     const wt = worktree(main, join(root, "atlas-wt"), "atlas-wt");
-    expect(projectIdentityOf(wt, null, { homeDir: home, tempRoots: [] })?.key).toBe("atlas");
+    expect(
+      projectIdentityOf(wt, null, { homeDir: home, tempRoots: [], configPaths: processLinks() })
+        ?.key,
+    ).toBe("atlas");
   });
 
   test("a remote that names no repository falls back to the folder; a bad config never throws", () => {
@@ -417,13 +466,13 @@ describe("records carry the identity", () => {
     mkdirSync(vault, { recursive: true });
     const main = repo(join(root, "local-name"), origin("https://h/o/shared-name.git"));
     const wt = worktree(main, join(root, "wt"), "wt");
-    expect(recordOriginOf(wt, vault).project).toBe("shared-name");
+    expect(recordOriginOf(wt, vault, null, processLinks()).project).toBe("shared-name");
     // A linked folder keeps the key its records already carry.
-    writeVaultPointer(main, vault);
-    expect(recordOriginOf(main, vault).project).toBe("local-name");
+    linkProject(main, vault);
+    expect(recordOriginOf(main, vault, null, processLinks()).project).toBe("local-name");
     // Outside any repository nothing is invented.
     const plain = join(root, "plain");
     mkdirSync(plain, { recursive: true });
-    expect(recordOriginOf(plain, vault).project).toBeUndefined();
+    expect(recordOriginOf(plain, vault, null, processLinks()).project).toBeUndefined();
   });
 });

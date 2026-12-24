@@ -41,7 +41,12 @@ import { FACT_ROUTE_HOST, writeSignal } from "../rules/signal.ts";
 import { isoDate, isoSecond } from "../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
-import { discoverConfig, resolveSessionHandoff, VIEW_TARGET_HOST } from "../config.ts";
+import {
+  callerLinkConfigPaths,
+  discoverConfig,
+  resolveSessionHandoff,
+  VIEW_TARGET_HOST,
+} from "../config.ts";
 import type { HandoffNoteResult } from "../delivery/handoff.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
 import { readSessionDetectHead } from "../paths/index.ts";
@@ -1183,7 +1188,7 @@ function writeSignalFor(
       ...(signal.raw ? { raw: signal.raw } : {}),
       // The host's facts: the session's working directory and its id
       // (`record-origin.ts`); a payload without them stamps neither.
-      origin: recordOriginOf(payload.cwd, vault, payload.sessionId),
+      origin: recordOriginOf(payload.cwd, vault, payload.sessionId, callerLinkConfigPaths()),
     },
     { platformDirsEnv, readDeviceId, warn, policy },
   );

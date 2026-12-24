@@ -204,6 +204,56 @@ never shared between machines.
 
 Machine-local config may contain absolute paths. It must not contain secrets.
 
+A setting comes from the environment of the process or from this file, never
+from the settings files of the folder a command, a hook or a tool server
+starts in. An agent host starts them in the project it has open, and Bun by
+itself would read that folder's `.env` files, `bunfig.toml`, `tsconfig.json`
+and `.npmrc`. Every start of our own code therefore hands Bun an empty file
+in place of each and turns its automatic install off:
+
+```text
+bun run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <entry>
+```
+
+On Windows the empty file is `scripts\_empty-settings`. To load variables
+from a file on purpose, export them in the shell, or set
+`BUN_OPTIONS="--env-file=<file>"` for the command (Bun 1.2.15 or newer).
+
+Two gaps remain, and each has a step that closes it:
+
+- Bun up to 1.2.18 accepts the `tsconfig.json` flag without effect; from
+  1.2.19 on it works. Update Bun.
+- Bun itself starts `o2b`, `o2b-mcp` and `o2b-hook` of an install from the
+  npm registry (`bin/*.js`): that first process still reads the folder's
+  files before it starts the real one with the flags. `o2b install-cli`
+  links launchers that carry the flags into `~/.local/bin`
+  (`%USERPROFILE%\.local\bin` on Windows). They are used when that folder
+  stands before the one of npm or Bun on `PATH`.
+
+Host registrations written by `o2b install` carry the flags from the start.
+One of an earlier release, written for Grok Build or by an install from
+the npm registry, gets them with `o2b update`, and `o2b doctor` names it
+until then (`host_registrations`). A file the user changed by hand is kept;
+while its commands lack the flags, `o2b doctor` counts it as a fault and
+names the `--force` command that writes it again. Grok Build or Codex that
+was registered for another brain since, one with a record of its own, stays
+with that brain: `o2b update` names it and the `o2b install` command that
+updates it there, and so does `o2b doctor` while its commands lack the flags.
+
+On Linux and macOS, Bun 1.2.19 to 1.4.2 prints one line on standard error
+at every start with these flags, `Internal error: directory mismatch for
+directory "/dev/null"`. It changes nothing; Bun 1.4.3 no longer prints it.
+
+The folder can still choose among the brains of this machine, but only when
+its user linked it here: a `.o2b-vault.json` is followed when the
+`projects.json` beside the configuration file holds the same link, which
+`o2b brain project link` records. Any other pointer counts as absent, also
+for the name of the project. That includes one that git carried into a
+second clone or into a worktree outside the linked folder. The person is
+told once, with the command that links it, on a terminal or
+through the message Claude Code and Codex show to their user and not to the
+model.
+
 ### Vault-portable config
 
 Vault-portable config lives at `<vault>/Brain/_brain.yaml` and travels
@@ -380,6 +430,19 @@ Open Second Brain must not store:
 - connection strings containing secrets.
 
 If secret-like content appears in input, tools should redact it as `***REDACTED***` before writing.
+
+The redactor (`src/core/redactor.ts`) reads in two levels. Always: a value
+under a name that declares a credential, a Bearer token, a JWT and a login
+cookie. A cookie is read by its place: a `Cookie:` or `Set-Cookie:` header in
+raw text, in JSON or in an HTTP archive, an archive's `cookies` list, and what
+follows `--cookie`, or `-b` behind `curl`. A value with no `name=` in it stays,
+so the name of a cookie file does. With token redaction on (exports to a file,
+the audit trail and the output of `o2b brain secret run`, custom maintenance
+tasks) also a bare token: a long run of mixed letters and digits, or one of a
+known shape of OpenAI, Stripe, GitHub, Slack, AWS, Google, GitLab, Doppler,
+Supabase, Cloudflare or a Telegram bot. It is a safety net, not a proof: a
+map of cookie names to values, the lines of a cookie file and a token without a
+known shape can pass.
 
 Every path that writes vault content to a destination OUTSIDE the vault - the
 export verbs and `o2b export-config` - goes through `src/core/egress/guard.ts`

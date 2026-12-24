@@ -7,7 +7,7 @@
 import { recordOriginOf, type RecordOrigin } from "../../core/brain/record-origin.ts";
 import { isAbsolute, relative, resolve } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
-import { resolveTimezone, defaultConfigPath } from "../../core/config.ts";
+import { callerLinkConfigPaths, resolveTimezone, defaultConfigPath } from "../../core/config.ts";
 import type { RecallTelemetryOptions } from "../../core/search/index.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { isoSecond, PrivatePartsHeldError } from "../../core/paths/index.ts";
@@ -380,5 +380,5 @@ export function vaultRelativeSafe(vault: string, target: string): string {
 export function contextRecordOrigin(ctx: ServerContext, session?: string | null): RecordOrigin {
   const workspaceDir =
     contextReach(ctx) === TRANSPORT_REACH.local ? (ctx.ruleScope?.workspaceDir ?? null) : null;
-  return recordOriginOf(workspaceDir, contextVault(ctx), session);
+  return recordOriginOf(workspaceDir, contextVault(ctx), session, callerLinkConfigPaths());
 }
