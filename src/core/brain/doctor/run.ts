@@ -119,7 +119,7 @@ import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
-import { readableBelowLocal, storeCheck } from "./store-check.ts";
+import { readableBelowLocal, storeCheck, storeOpenFailureDetail } from "./store-check.ts";
 import { requireStoreSideReads, runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
 import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
@@ -416,6 +416,7 @@ function absentRootFinding(
   configPath: string | undefined,
   brain: string,
   storeBeside: boolean,
+  caller: Pick<RunDoctorOptions, "reach" | "withholdsPrivate">,
 ): { readonly code: string; readonly message: string } {
   const absent = `no Brain layer at ${brain}`;
   const otherwise = "if this is the intended vault, otherwise the resolved vault root is wrong";
@@ -432,7 +433,7 @@ function absentRootFinding(
       code: STORE_UNREADABLE_CODE,
       message:
         `${absent}, and it cannot be told whether the brain of this vault lives in its brain ` +
-        `store: ${e instanceof Error ? e.message : String(e)}`,
+        `store: ${storeOpenFailureDetail(e, null, caller)}`,
     };
   }
   return store === null
@@ -602,6 +603,7 @@ function runDoctorPass(
       opts.configPath,
       dirs.brain,
       storeShape === "unbound-store",
+      opts,
     );
     return Object.freeze({
       warnings: Object.freeze([

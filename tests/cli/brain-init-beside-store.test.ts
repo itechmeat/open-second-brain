@@ -65,9 +65,9 @@ const findsRule = async (topic: string) =>
   (await o2b("brain", "query", "--topic", topic)).stdout.includes(`pref-${topic}`);
 
 /** The answer of one MCP tool of this machine, as text. */
-async function askTool(name: string): Promise<string> {
+async function askTool(name: string, reach: "local" | "remote" = "local"): Promise<string> {
   const machine = { vault: env.vault, configPath: env.configPath };
-  const server = new MCPServer(machine, { reach: "local" });
+  const server = new MCPServer(machine, { reach });
   const request = { jsonrpc: "2.0", id: 1, method: "tools/call" } as const;
   return JSON.stringify(
     await server.handleRequest({ ...request, params: { name, arguments: {} } }),
@@ -161,6 +161,11 @@ describe("o2b brain init on a vault without Brain/ whose store holds records", (
     expect(doctor).toContain("store-unreadable");
     expect(doctor).toContain("holds records and no store.json yet; let sync finish");
     expect(doctor).not.toContain("o2b brain init");
+    // Below local reach the cause, which names a folder of this machine, stays here.
+    const remote = await askTool("brain_doctor", "remote");
+    expect(remote).toContain("store-unreadable");
+    expect(remote).toContain("on this machine for the cause and the remedy");
+    expect(remote).not.toContain("holds records and no store.json yet");
   });
 
   test("settings that arrived before the store's identity file may be another device's switch", () => {
