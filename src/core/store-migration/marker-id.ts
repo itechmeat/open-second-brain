@@ -14,13 +14,14 @@ import { partitionDir } from "../store-engine/index.ts";
 import { deviceStateDirFor } from "../store/store-paths.ts";
 import { inspectStore } from "../store/store-inspect.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { forEachPartitionRecord } from "../store/state-digest.ts";
+import { DIGEST_STREAM, forEachPartitionRecord } from "../store/state-digest.ts";
+import { refuseArrivingShards } from "../store/store-only.ts";
 import { storeLiesIn } from "../store/switch-facts.ts";
 import { sameVaultPath } from "../state/layout.ts";
 import { migratedMark } from "../store/lane-records.ts";
 import { knownVaultId, migratedElsewhere, readMigrationBackup, storeVaultIds } from "./backup.ts";
-import { describeUnseen, migrationDir, unseenHeldShards } from "./journal.ts";
-import { describeWait, firstMachineWait, mustWait } from "./migration-records.ts";
+import { describeUnseen, migrationDir, type UnseenShards } from "./journal.ts";
+import { type CutWait, describeWait, firstMachineWait, mustWait } from "./migration-records.ts";
 import type { RunPlace } from "./place.ts";
 
 /** No id can be given to the marker; nothing was created. */
@@ -42,28 +43,51 @@ function oldestLogItem(vault: string): { readonly key: string; readonly sum: str
   }
 }
 
-/** The vault ids under which the store holds records made from `item`. */
+/**
+ * The vault ids under which the store holds records made from `item`, and
+ * the shards that could not be read in full and may hold more. A line this
+ * machine quarantined is not one of them: a person gave it up on the
+ * doctor's word, and it would refuse every other vault for good.
+ */
 function idsHolding(
   store: StoreHandle,
   at: RunPlace,
-  item: { readonly key: string; readonly sum: string },
-): Set<string> {
-  const out = new Set<string>();
+  item: { readonly key: string; readonly sum: string } | null,
+): { readonly ids: Set<string>; readonly unseen: UnseenShards } {
+  const ids = new Set<string>();
+  const unreadable: string[] = [];
+  const partial: string[] = [];
   for (const partition of store.partitions) {
     forEachPartitionRecord(
       partitionDir(store.root, partition),
-      { dirs: at.dirs, onUnreadable: () => {} },
+      {
+        dirs: at.dirs,
+        onUnreadable: ({ rel, incomplete }) => {
+          if (rel.split("/")[0] === DIGEST_STREAM) return;
+          (incomplete === true ? partial : unreadable).push(`${partition}/${rel}`);
+        },
+      },
       {
         record: (_shard, record) => {
           const mark = migratedMark(record);
           const id = mark?.vault?.vault_id;
-          if (typeof id !== "string") return;
-          if (mark!.key === item.key && mark!.sum === item.sum) out.add(id);
+          if (item === null || typeof id !== "string") return;
+          if (mark!.key === item.key && mark!.sum === item.sum) ids.add(id);
         },
       },
     );
   }
-  return out;
+  return { ids, unseen: { unreadable, partial } };
+}
+
+/** What to do about `wait` when the vault is not the one it concerns. */
+function ifAnotherVault(wait: CutWait): string {
+  if (wait.unfinished !== true) return "If it is another vault, try again once sync has finished";
+  return (
+    `If it is another vault, finish the migration on ${wait.firstMachines.join(", ")} first, or, ` +
+    "for a device that will never sync again, run `o2b store device retire <device-id>`, then " +
+    "try again"
+  );
 }
 
 /** The id a missing marker takes, and where it comes from. */
@@ -101,7 +125,10 @@ export function idForMissingMarker(vault: string, at: RunPlace): MissingMarkerId
     "has it, then try again";
   try {
     const inspection = inspectStore(root, at.dirs);
-    if (inspection === null) return null;
+    if (inspection === null) {
+      refuseArrivingShards(root, new Set());
+      return null;
+    }
     const store: StoreHandle = {
       ...inspection,
       device: at.recordedDevice() ?? "",
@@ -125,10 +152,10 @@ export function idForMissingMarker(vault: string, at: RunPlace): MissingMarkerId
         );
       }
     }
-    const item = oldestLogItem(vault);
+    refuseArrivingShards(store.root, store.partitions);
     const elsewhere = migratedElsewhere(own, vault);
-    const holding =
-      item === null ? [] : [...idsHolding(store, at, item)].filter((id) => id !== elsewhere);
+    const found = idsHolding(store, at, oldestLogItem(vault));
+    const holding = [...found.ids].filter((id) => id !== elsewhere);
     if (holding.length > 0) {
       return refuse(
         `the brain store at ${root} already holds this vault's log under the marker it had ` +
@@ -140,10 +167,10 @@ export function idForMissingMarker(vault: string, at: RunPlace): MissingMarkerId
       return refuse(
         `the brain store at ${root} is not here in full, so it cannot be told yet whether it ` +
           `holds this vault: ${describeWait(wait).replace(/\.$/, "")}. If this is the same ` +
-          `vault, ${copy}`,
+          `vault, ${copy}. ${ifAnotherVault(wait)}`,
       );
     }
-    const unseen = describeUnseen(unseenHeldShards(store));
+    const unseen = describeUnseen(found.unseen);
     if (unseen !== null) {
       return refuse(
         `it cannot be told whether the brain store at ${root} holds this vault: ${unseen}. ` +

@@ -2365,10 +2365,12 @@ and doctor say which one it is and what to run:
   same vault, copy `vault-id.json` into `Brain/` from another machine of
   the vault. The first machine also keeps a copy in its state folder, at
   `stores/<store-id>/migration/backup/files/Brain/vault-id.json`. `o2b
-  brain init` refuses there while the store holds the log of this vault, or
-  while the store has not arrived or cannot be read in full. If it is another vault, `o2b
-  brain init` gives it a marker of its own, also on a machine that already
-  works in the store.
+  brain init` refuses there while the store holds the log of this vault,
+  has arrived only in part, or cannot be read in full. If it is another
+  vault, `o2b brain init` gives it a marker of its own, also on a machine
+  that already works in the store. Where a migration that never finished
+  holds that up, finish it on its machine, or run `o2b store device retire
+  <device-id>` for a machine that will never sync again.
 
 `o2b brain init` prints the id it took and where it found it. When that is
 not the vault you mean, a store of another vault lies in this one: move that

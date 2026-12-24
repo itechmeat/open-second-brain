@@ -115,7 +115,7 @@ import {
 import {
   cohortBody,
   ownSwitchLacksCut,
-  hasCohortRecord,
+  cohortRecordDue,
   latestOwnSwitch,
   MigrationWaitingError,
   mustWait,
@@ -1010,7 +1010,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // skills/ folder, never into the store (design D14, task 2.10).
     const skills = backupStep(() => placeVaultFiles(vault, catalogue));
     options.hooks?.afterBackup?.();
-    if (!hasCohortRecord(store)) {
+    if (cohortRecordDue(store, later)) {
       settingsRecord(store, agent, MIGRATION_COHORT_KIND, cohortBody(vaultId, cohort));
     }
 

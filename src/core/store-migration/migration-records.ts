@@ -185,9 +185,38 @@ export function legacyTreeRemovedRecords(store: StoreHandle): StoreRecord[] {
   return sharedSettings(store).filter((r) => r.kind === LEGACY_TREE_REMOVED_KIND && isHuman(r));
 }
 
-/** Whether any device recorded the migration cohort (it is recorded once). */
-export function hasCohortRecord(store: StoreHandle): boolean {
-  return sharedSettings(store).some((r) => r.kind === MIGRATION_COHORT_KIND && isHuman(r));
+/**
+ * Whether this run is to record the migration cohort. A `later` machine
+ * leaves it to the first one. Any other run records its own, once, also
+ * where the store holds the cohort of a device that rolled back or was
+ * retired: {@link unfinishedMigrations} orders two runs by it. Not a run
+ * that an earlier release stopped after it had imported: its cohort would
+ * be newer than what it wrote, and say that it began later than it did.
+ */
+export function cohortRecordDue(store: StoreHandle, later: boolean): boolean {
+  const settings = sharedSettings(store).filter(isHuman);
+  const cohorts = settings.filter((r) => r.kind === MIGRATION_COHORT_KIND);
+  if (cohorts.length === 0) return true;
+  if (later) return false;
+  const undone = new Map<string, StoreRecord>();
+  for (const r of settings) if (r.kind === DEVICE_UNSWITCHED_KIND) keepBy(undone, r, 1);
+  const last = undone.get(store.device);
+  const ofThisRun = (r: StoreRecord): boolean =>
+    r.device === store.device && (last === undefined || compareRecords(r, last) > 0);
+  if (cohorts.some(ofThisRun)) return false;
+  let imported = false;
+  for (const partition of store.partitions) {
+    forEachPartitionRecord(
+      partitionDir(store.root, partition),
+      { dirs: stateDirsOf(store), onUnreadable: () => {} },
+      {
+        record: (_shard, r) => {
+          imported ||= ofThisRun(r) && migratedMark(r) !== null;
+        },
+      },
+    );
+  }
+  return !imported;
 }
 
 /** Every device a human `migration-cohort` record names. */
@@ -660,7 +689,8 @@ export function unfinishedMigrations(
   };
   const switched = new Map<string, StoreRecord>();
   const began = new Map<string, StoreRecord>();
-  // A run's cohort is the first record it writes: with it, `began` is exact.
+  // A run's cohort is the first record it writes ({@link cohortRecordDue}):
+  // with it, `began` is exact.
   const cohorts = new Set<string>();
   for (const r of settings) {
     if (!isHuman(r) || !current(r)) continue;

@@ -1680,7 +1680,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterReMigrate: {
       shards: "<id>",
-      shardDigest: "750be381435ba7eec90c521977e97108e273a8d71713211c293805d20150e5c7",
+      shardDigest: "ca1914503f29e29f1c2cd3034133a7bad820a16d5e2339dcc3dceaa33e20d214",
       treeDigest: "4c26aa424126b83a56c20e42f41d7782b05552c75abcb3673772b33e500b3793",
     },
     removalReport: {
@@ -1728,7 +1728,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRemoval: {
       shards: "<id>",
-      shardDigest: "4c276acf7f2cac1e5c0f5b58904917cd6db0671bd9adfe9bdf10eccf47c08a30",
+      shardDigest: "b1534126a76583ddb9c660dacb820d775d6cbe24b301efc9ac81759784a09e9b",
       treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     },
   },

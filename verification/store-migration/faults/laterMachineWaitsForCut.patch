@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/migration-records.ts
 +++ b/src/core/store-migration/migration-records.ts
-@@ -580,7 +580,7 @@
+@@ -609,7 +609,7 @@
      const shards = shardsOf(partition);
      for (const entry of cut) {
        const held = shards.get(entry.shard);

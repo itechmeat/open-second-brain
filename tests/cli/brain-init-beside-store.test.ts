@@ -9,7 +9,7 @@
  * sync would carry to the next.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openInstall } from "../../src/core/install/index.ts";
@@ -17,6 +17,11 @@ import { readDeviceId } from "../../src/core/config.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import {
+  MIGRATION_COHORT_KIND,
+  MIGRATION_DONE_KIND,
+  MIGRATION_STREAM,
+} from "../../src/core/store/switch-facts.ts";
 import { connectStoreCommand } from "../../src/core/shell-quote.ts";
 import { storeOnlyMode } from "../../src/core/store/store-only.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
@@ -306,7 +311,7 @@ test("a lost settings file is restored first, and upgrade says a whole sentence"
 });
 
 /** What tells that a store holds records this machine leaves aside. */
-const TOLD = /store-set-aside|holds records/u;
+const TOLD = /store-set-aside|holds records|records a migration/u;
 
 test("a caller below local reach is not told that a store was set aside", async () => {
   await recordRule("tea");
@@ -323,6 +328,78 @@ test("a caller below local reach is not told that a store was set aside", async 
   expect(await asked("local")).toEqual(surfaces);
   expect(await asked("remote")).toEqual([]);
   expect(await askTool("brain_status", "remote")).toContain("`_brain.yaml` is missing");
+});
+
+/** A settings record of dev-z, as its migration writes it. */
+const recordOfDevZ = (kind: string, body: Record<string, unknown>) =>
+  appendRecord(openStore({ root: env.storeRoot, device: "dev-z" }), {
+    partition: "shared",
+    stream: MIGRATION_STREAM,
+    kind,
+    agent: "tester",
+    body: { authority: "human", vault_id: "0".repeat(32), ...body },
+  });
+
+test("nor that the store beside a folder without a marker records a migration", async () => {
+  recordOfDevZ(MIGRATION_DONE_KIND, { device: "dev-z", cuts: {}, imported: 3 });
+  mkdirSync(join(env.vault, "Brain"));
+  for (const name of ["brain_doctor", "vault_health"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one tool at a time
+    expect(await askTool(name)).toContain("records a migration");
+    // oxlint-disable-next-line no-await-in-loop -- one tool at a time
+    const remote = await askTool(name, "remote");
+    expect(remote).not.toMatch(TOLD);
+    expect(remote).toContain("marker");
+  }
+});
+
+describe("o2b brain init of another vault beside a store with a gap", () => {
+  const initOther = () => {
+    const other = join(env.parent, "other");
+    mkdirSync(other, { recursive: true });
+    return runCli(["brain", "init", "--vault", other], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: env.configPath },
+    });
+  };
+  const store = (...args: string[]) =>
+    runCli(["store", ...args], { env: { OPEN_SECOND_BRAIN_CONFIG: env.configPath } });
+
+  test("an unfinished migration: the refusal names both ways out, and retiring works", async () => {
+    recordOfDevZ(MIGRATION_COHORT_KIND, { devices: ["dev-z"] });
+
+    const refused = await initOther();
+    expect(refused.returncode).toBe(1);
+    expect(refused.stderr).toContain("If it is another vault, finish the migration on dev-z");
+    expect(refused.stderr).toContain("o2b store device retire <device-id>");
+
+    expect((await store("device", "retire", "dev-z")).returncode).toBe(0);
+    expect((await initOther()).returncode).toBe(0);
+  });
+
+  test("a record whose body is lost holds it up until its line is set aside", async () => {
+    const old = Date.now() - 12 * 86_400_000;
+    appendRecord(
+      openStore({ root: env.storeRoot, device: "dev-z" }),
+      {
+        partition: "shared",
+        stream: "events",
+        kind: "note",
+        agent: "tester",
+        body: { text: "x".repeat(400_000) },
+      },
+      { now: () => old },
+    );
+    rmSync(join(env.storeRoot, "shared", "blobs"), { recursive: true });
+    const [shard] = readdirSync(join(env.storeRoot, "shared", "events", "dev-z"));
+
+    const refused = await initOther();
+    expect(refused.returncode).toBe(1);
+    expect(refused.stderr).toContain("cannot be read in full");
+
+    const line = [`shared/events/dev-z/${shard}`, "--offset", "0"];
+    expect((await store("shard", "quarantine", ...line)).returncode).toBe(0);
+    expect((await initOther()).returncode).toBe(0);
+  });
 });
 
 test("nor where the folder holds only what brain init writes", async () => {

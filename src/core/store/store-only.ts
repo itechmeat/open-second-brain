@@ -482,6 +482,16 @@ function holdsShards(
 const stillArriving = (root: string): Error =>
   new Error(`${root} holds records and no store.json yet; let sync finish`);
 
+/**
+ * Throws when a partition of the store at `root` other than those `held`
+ * has shards: they arrived before its identity file, and nobody can read
+ * them yet. An empty or absent root holds nothing.
+ */
+export function refuseArrivingShards(root: string, held: ReadonlySet<StorePartition>): void {
+  const unread = STORE_PARTITIONS.filter((p) => !held.has(p));
+  if (holdsShards(root, () => true, unread)) throw stillArriving(root);
+}
+
 /** Whether `a` and `b` are one folder, with the links on their way followed. */
 function sameFolder(a: string, b: string): boolean {
   return (

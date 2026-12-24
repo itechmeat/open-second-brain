@@ -107,6 +107,11 @@ export type MigrateStoreOutcome =
       readonly mode: "waiting";
       readonly ok: false;
       readonly device: string;
+      /**
+       * This run connected the machine to the store, or imported the vault's
+       * settings, before it had to wait: no memory was imported.
+       */
+      readonly began?: true;
       readonly wait: CutWait;
       /** What it waits for, in one sentence. */
       readonly reason: string;
@@ -114,12 +119,13 @@ export type MigrateStoreOutcome =
       readonly advice: string;
     };
 
-/** The answer of a machine that waits; nothing was written. */
-function waiting(store: StoreHandle, wait: CutWait): MigrateStoreOutcome {
+/** The answer of a machine that waits; nothing was written, unless the run `began`. */
+function waiting(store: StoreHandle, wait: CutWait, began = false): MigrateStoreOutcome {
   return {
     mode: "waiting",
     ok: false,
     device: store.device,
+    ...(began ? { began } : {}),
     wait,
     reason: describeWait(wait),
     advice: waitAdvice(wait, store.storeId),
@@ -153,7 +159,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // Before the settings: a vault whose items this import cannot tell apart
     // from imported ones yet brings nothing at all.
     const wait = lateImportWait(vault, store);
-    if (wait !== null) return waiting(store, wait);
+    if (wait !== null) return waiting(store, wait, connected);
     const bindingOptions = { configPath: options.at.configPath, dirs: options.at.dirs };
     const alreadyBound = vaultBindingStatus(vault, bindingOptions).state === "match";
     // A vault configured after this machine switched brings its operator
@@ -193,7 +199,9 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
       });
     } catch (error) {
       // Sync brought the reason to wait after the look above.
-      if (error instanceof MigrationWaitingError) return waiting(store, error.wait);
+      if (error instanceof MigrationWaitingError) {
+        return waiting(store, error.wait, connected || settings !== null);
+      }
       throw error;
     }
     // Everything of the vault is in the store only when the import settled
