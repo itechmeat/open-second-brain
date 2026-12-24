@@ -90,6 +90,7 @@ const HOST: Shape = {
   env: "function",
   homeDir: "function",
   tempRoots: "function",
+  linkConfigPaths: "function",
   agentName: "function",
   deviceId: "function",
   config: "function",
@@ -178,7 +179,13 @@ const REFRESH = [
   "host.pulseCommandWindowMs",
   "host.pulseCommandDefaultsMs",
 ];
-const PLACE = ["homeDir", "tempRoots", "repositoryRoot", "repositoryRootNameBefore"];
+const PLACE = [
+  "homeDir",
+  "tempRoots",
+  "linkConfigPaths",
+  "repositoryRoot",
+  "repositoryRootNameBefore",
+];
 const inHost = (members: ReadonlyArray<string>): string[] => members.map((m) => `host.${m}`);
 const COMMAND_SETTINGS = [
   "pulseCommand",
@@ -432,7 +439,7 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
   },
   pulseFolderKeyOf: {
     shape: HOST,
-    members: ["repositoryRootNameBefore"],
+    members: ["linkConfigPaths", "repositoryRootNameBefore"],
     run: (host) => pulseFolderKeyOf(null, null, host),
   },
   askVerdictRequest: {

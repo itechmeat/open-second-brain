@@ -238,6 +238,12 @@ export const BRAIN_RESTORE_STAGING_PREFIX = ".restore-staging-";
  */
 export const DERIVED_STORE_DIR = ".open-second-brain";
 
+/** The record of what `o2b install` wrote for each host, in that folder (`install/manifest.ts`). */
+export const INSTALL_MANIFEST_FILE = "install.lock.json";
+
+/** That record, relative to the vault or its machine state. */
+export const INSTALL_MANIFEST_REL = posix.join(DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
+
 /** The claim a reader takes before it starts a background run of the index; the child releases it (`search/freshen.ts`). */
 export const FRESHEN_CLAIM_FILE = "freshen.claim";
 

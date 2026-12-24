@@ -23,7 +23,7 @@ import {
 } from "../../../../src/core/dream/queue/queue.ts";
 import * as dreamSession from "../../../../src/core/paths/index.ts";
 import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
-import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../../helpers/link-project.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
@@ -54,7 +54,7 @@ export function opsEnv(prefix: string, options: { readonly own?: boolean } = {})
   if (options.own !== false) ownDream(d.e);
   const linked = join(d.e.parent, "linked");
   mkdirSync(linked, { recursive: true });
-  writeVaultPointer(linked, d.e.vault);
+  linkProject(linked, d.e.vault);
   return { d, linked, store: d.store };
 }
 

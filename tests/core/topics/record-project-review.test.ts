@@ -19,7 +19,7 @@ import { dreamAnswered } from "../../helpers/closed-answers.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { readTopicPlanOutcome } from "../../helpers/topic-plan-outcome.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
@@ -77,7 +77,7 @@ test("projects named in any script keep their own key from the record to the top
   for (const p of PROJECTS) {
     const dir = join(fleet.parent, "work", p.dir);
     mkdirSync(dir, { recursive: true });
-    writeVaultPointer(dir, a.vault);
+    linkProject(dir, a.vault);
     dirs.set(p.key, dir);
     // Two sessions (two agents) of five related records each project.
     const one = serverIn(a, dir);
@@ -150,7 +150,7 @@ test("a caller below local reach gets no project stamped, a local one does", asy
   const a = made.machine;
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
-  writeVaultPointer(dir, a.vault);
+  linkProject(dir, a.vault);
   await callTool(serverIn(a, dir, TRANSPORT_REACH.remote), "brain_note", {
     text: "Remote caller note",
     agent: "agent-far",

@@ -16,7 +16,7 @@ import {
   enumerateSessionLogs,
   SESSION_LOGS_PER_PASS,
 } from "../../../src/core/board/session-logs.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { claudeLog } from "./fixtures/session-logs.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
@@ -35,7 +35,7 @@ function setup(prefix: string) {
   const linked = join(e.parent, "linked");
   mkdirSync(home, { recursive: true });
   mkdirSync(linked, { recursive: true });
-  writeVaultPointer(linked, e.vault);
+  linkProject(linked, e.vault);
   return { e, home, linked, store: configuredBoardStore(OWN_STORE)!, host: { home, env: {} } };
 }
 

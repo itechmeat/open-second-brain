@@ -29,7 +29,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 
 import { projectKeyOf } from "../../src/core/brain/project-identity.ts";
-import { discoverConfig } from "../../src/core/config.ts";
+import { callerLinkConfigPaths, discoverConfig } from "../../src/core/config.ts";
 import {
   decisionThresholdsPathFor,
   resolveDecisionModelConfig,
@@ -161,8 +161,8 @@ async function buildBoard(
       reach: TRANSPORT_REACH.local,
       // The home folder as the board's tool and verb read it (`boardHomeDir`), never a project.
       homeDir: process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
-      // The one member the resolver reads: the whole host record would load the session adapters.
-      boardHost: { repositoryLayout: readGitRepositoryLayout },
+      // The two members the resolver reads: the whole host record would load the session adapters.
+      boardHost: { environment: () => process.env, repositoryLayout: readGitRepositoryLayout },
       timeoutMs: probeMs,
       // The key an earlier release gave is looked up in the read the block makes anyway.
       ...(board
@@ -239,7 +239,9 @@ async function buildHeads(
   try {
     // The store of the config the decision settings below come from.
     // A session in no project shows no heads: the topics are not read.
-    const project = projectKeyOf(options.workspaceDir, options.vault);
+    const project = projectKeyOf(options.workspaceDir, options.vault, {
+      configPaths: callerLinkConfigPaths(),
+    });
     if (project === null) return { block: "", dropped: 0 };
     const store = configuredStore(options.configPath);
     if (store === null) return { block: "", dropped: 0 };

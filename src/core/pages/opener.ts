@@ -36,8 +36,12 @@ import { delimiter, extname, isAbsolute, join, resolve, win32 } from "node:path"
 
 import type { BoardOpenCommand, OpenerProgram, OpenResult } from "../board/index.ts";
 import { BOARD_OPEN_TARGET } from "../board/index.ts";
+import { bunStartFlags } from "../paths/index.ts";
 
 export type { OpenerProgram, OpenResult };
+
+/** The checkout or package this file runs from. */
+const REPO_ROOT = resolve(import.meta.dirname, "..", "..", "..");
 
 /** How long the launcher waits for the program to exit (design D11.4). */
 export const OPENER_DEADLINE_MS = 10_000;
@@ -194,9 +198,8 @@ export function openTarget(
   ];
   try {
     const run = Bun.spawnSync({
-      cmd: [options.runtimePath, "-e", OPENER_LAUNCHER],
-      // The launcher runs in the root folder, where no project configuration
-      // of the runtime is read; the target is an absolute path or a link.
+      cmd: [options.runtimePath, ...bunStartFlags(REPO_ROOT, platform), "-e", OPENER_LAUNCHER],
+      // The launcher runs in the root folder; the target is an absolute path or a link.
       cwd: platform === "win32" ? resolve("\\") : "/",
       env: {
         ...env,

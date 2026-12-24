@@ -11,7 +11,7 @@ import { chmodSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lowestTopicBar } from "../../helpers/topic-bar.ts";
@@ -40,7 +40,7 @@ async function topicWithDecision(chosen: string): Promise<{ a: Machine; topic: s
   lowestTopicBar(a.store());
   const dir = join(fleet.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
-  writeVaultPointer(dir, a.vault);
+  linkProject(dir, a.vault);
   const one = serverIn(a, dir);
   const two = serverIn(a, dir);
   await callTool(one, "brain_note", { text: `${SUBJECT} 0`, agent: "agent-one" });

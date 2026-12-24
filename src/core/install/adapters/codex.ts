@@ -57,7 +57,14 @@ import { dirname, join } from "node:path";
 import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { codexHome as resolveCodexHome } from "../../runtime/index.ts";
 import { INSTALL_TARGET_ID } from "../../paths/index.ts";
-import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
+import {
+  hasMcpServers,
+  mcpServerTables,
+  ownServerTables,
+  removeMcpServers,
+  serverTablesVault,
+  upsertMcpServers,
+} from "../grok-config.ts";
 import type { GrokMcpEntry } from "../grok-config.ts";
 import {
   handshakeNote,
@@ -67,7 +74,16 @@ import {
   HOST_PROBE_RESULT,
 } from "../host-probe.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { assertManifestWritable, readManifest, recordEntry, removeEntry } from "../manifest.ts";
+import {
+  assertManifestWritable,
+  editedByHand,
+  otherBrain,
+  readManifest,
+  recordEntry,
+  removeEntry,
+  writingEntries,
+  writtenHash,
+} from "../manifest.ts";
 import {
   expectedPayloadFromEnv,
   payloadForHost,
@@ -85,6 +101,7 @@ import {
   type ManifestEntry,
   type McpPayload,
   type McpServerEntry,
+  type OtherBrain,
   type UninstallResult,
   type VerifyResult,
   type SessionPathsResult,
@@ -267,6 +284,30 @@ function undeclared(toml: string): string {
 
 // ---------- Apply helpers ----------
 
+/** The name the hash of our tables is kept under, in the mode that writes the file itself. */
+const TABLES = "config.toml";
+
+/** Our two tables as this build writes them. */
+function tablesFor(payload: McpPayload): string {
+  return mcpServerTables(upsertMcpServers("", codexMcpServers(payload)), SERVER_NAMES);
+}
+
+/**
+ * Whether the tables this build wrote were changed by hand since. Tables
+ * the Codex CLI wrote are not judged: their layout is its own.
+ */
+function tablesEdited(env: InstallEnv, payload: McpPayload): boolean {
+  const present = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
+  if (present === "") return false;
+  const entries = writingEntries(env.vault, TARGET, serverTablesVault(present));
+  // The last one is of the brain the tables name, where that is another one.
+  const wrote = entries.at(-1);
+  if (wrote === undefined || wrote.operation === "subprocess") return false;
+  const ours = () => ownServerTables(present, SERVER_NAMES);
+  const part = { name: TABLES, present, next: tablesFor(payload), ours };
+  return editedByHand(part, entries);
+}
+
 /** `codex mcp add <name> [--env K=V ...] -- <command> <args...>`. */
 function addArgs(name: string, entry: McpServerEntry): string[] {
   const args = ["mcp", "add", name];
@@ -411,6 +452,15 @@ export const codexAdapter: InstallAdapter = {
   apply(_plan: InstallPlan, rawPayload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
     const payload = codexPayload(rawPayload, env);
+    if (!opts.force && tablesEdited(env, payload)) {
+      throw new InstallError(
+        `${TARGET}: our tables in ${configPath(env)} were changed by hand after the last ` +
+          "install. Refusing to overwrite.",
+        TARGET,
+        "user-modified-block",
+        "re-run with --force to overwrite",
+      );
+    }
     let viaCli: boolean;
     if (activeRunner.available()) {
       viaCli = opts.dryRun ? true : applyViaCli(env, payload, opts.stderr);
@@ -426,7 +476,12 @@ export const codexAdapter: InstallAdapter = {
       operation: viaCli ? "subprocess" : "managed-block",
       config_path: configPath(env),
       owned_keys: [...SERVER_NAMES],
-      ...(viaCli ? {} : { fallback_file: configPath(env) }),
+      ...(viaCli
+        ? {}
+        : {
+            fallback_file: configPath(env),
+            written: { [TABLES]: writtenHash(tablesFor(payload)) },
+          }),
     };
     if (!opts.dryRun) recordEntry(env, manifest);
     return { target: TARGET, manifest, steps_executed: opts.dryRun ? 0 : 1 };
@@ -485,6 +540,11 @@ export const codexAdapter: InstallAdapter = {
     // that is still registered. grok already guards this; codex did not.
     if (!opts.dryRun && !failed) removeEntry(env.vault, TARGET);
     return { target: TARGET, removed_keys, removed_paths, skipped };
+  },
+
+  otherBrain(env: InstallEnv): OtherBrain | undefined {
+    const tables = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
+    return otherBrain(env.vault, TARGET, serverTablesVault(tables));
   },
 
   verify(env: InstallEnv): VerifyResult {

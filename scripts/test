@@ -4,6 +4,9 @@ set -euo pipefail
 SELF=$(realpath -- "${BASH_SOURCE[0]}")
 SCRIPT_DIR=$(cd -- "$(dirname -- "$SELF")" && pwd)
 
+# The suite needs the development packages as well.
+# shellcheck disable=SC2034  # read by _bun-precheck.sh
+O2B_PRECHECK_DEVELOPMENT=1
 # shellcheck source=./_bun-precheck.sh
 . "$SCRIPT_DIR/_bun-precheck.sh"
 

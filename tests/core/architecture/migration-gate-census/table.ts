@@ -1051,6 +1051,9 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
   "automatic store migration worker log": { kind: "outside", reason: "deviceState" },
   "lost automatic migration worker record": { kind: "outside", reason: "deviceState" },
   "dependency bootstrap of a self-spawn": { kind: "outside", reason: "checkout" },
+  // A hook of a checkout without its packages starts the install in a
+  // process of its own, so a host that ends the hook does not end it.
+  "install of the packages a hook waits for": { kind: "outside", reason: "checkout" },
   // The dream agent's session (change dream-launched-agent): it writes only
   // through the dream-executor server, which writes the store's queue.
   "dream agent session": { kind: "outside", reason: "store" },
@@ -1120,6 +1123,12 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
       "dependency bootstrap of a self-spawn",
       "freshen-on-read search index",
     ],
+  },
+  // The hook launchers reach it when the checkout's packages are missing:
+  // the detached option of the one child it starts.
+  "src/core/maintenance/dependency-tree.ts": {
+    calls: 1,
+    starts: ["install of the packages a hook waits for"],
   },
   // The day check starts the dream worker (change dream-session-trigger)
   // through the host detached-launch port.

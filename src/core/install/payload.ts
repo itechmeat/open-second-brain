@@ -12,7 +12,7 @@ import type { McpPayload, McpServerEntry } from "./types.ts";
 import type { InstallOrigin } from "./origin.ts";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { configPathFromEnv, type ConfigPathEnv } from "../paths/index.ts";
+import { bunStartFlags, configPathFromEnv, type ConfigPathEnv } from "../paths/index.ts";
 
 export class PayloadError extends Error {
   constructor(message: string) {
@@ -64,6 +64,9 @@ const COMMAND = "o2b";
  * included). An absolute launcher path was the alternative, but cmd's
  * quote stripping (`cmd /c "<path with a space>" ... "<vault>"`) breaks it
  * for any profile or vault path with a space in it.
+ *
+ * A registry install runs Bun itself on the packaged script, with
+ * `bunStartFlags`: the files of the project the host opened do not steer it.
  */
 export function launcherCommand(
   originOrPlatform: InstallOrigin | string = process.platform,
@@ -77,7 +80,7 @@ export function launcherCommand(
   if (origin?.kind === "registry") {
     return {
       command: process.execPath,
-      prefix: ["run", join(origin.root, "bin", "o2b.js")],
+      prefix: ["run", ...bunStartFlags(origin.root, platform), join(origin.root, "bin", "o2b.js")],
     };
   }
   if (platform === "win32") return { command: "cmd", prefix: ["/d", "/c", COMMAND] };
@@ -147,6 +150,17 @@ export function buildPayload(cfg: PayloadConfig, platform: string = process.plat
 }
 
 /**
+ * Where the script stands in the arguments `run [flags] <script> ...` of a
+ * registered command: the first word after `run` that is no flag. Every flag
+ * is one word (`--config=<path>`); an entry an earlier release wrote has none.
+ */
+export function runScriptIndex(args: ReadonlyArray<string>): number {
+  let at = 1;
+  while (args[at]?.startsWith("-") === true) at += 1;
+  return at;
+}
+
+/**
  * The arguments `o2b` itself receives from a payload entry, with the
  * Windows launcher words (`cmd /d /c o2b`) taken off the front.
  *
@@ -162,14 +176,15 @@ export function cliArgs(entry: McpServerEntry): ReadonlyArray<string> {
   const hasPrefix =
     entry.command === win.command && win.prefix.every((word, i) => entry.args[i] === word);
   if (hasPrefix) return entry.args.slice(win.prefix.length);
-  const launcher = entry.args[1];
+  const at = runScriptIndex(entry.args);
+  const launcher = entry.args[at];
   if (
     entry.command === process.execPath &&
     entry.args[0] === "run" &&
     typeof launcher === "string" &&
     /(?:^|[\\/])bin[\\/]o2b\.js$/.test(launcher)
   ) {
-    return entry.args.slice(2);
+    return entry.args.slice(at + 1);
   }
   return entry.args;
 }

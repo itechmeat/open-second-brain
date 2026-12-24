@@ -10,31 +10,52 @@
  * and plugin-provided hooks are not discovered in-session. So this adapter:
  *
  *   - writes the two Open Second Brain servers into `~/.grok/config.toml`
- *     with an absolute command (`bun run <repo>/src/cli/main.ts mcp …`);
+ *     with an absolute command (`bun run <repo>/src/cli/deps-bootstrap.ts mcp …`);
  *   - writes the lifecycle hooks into `~/.grok/hooks/open-second-brain.json`
  *     with absolute bun commands.
  *
  * Both are grok-native sources (not Claude-compat). `GROK_HOME` overrides the
  * `~/.grok` base dir.
  *
+ * What was changed in either by hand since the install stays, and is named,
+ * until the user asks for `--force` (`../manifest.ts`). The other file is
+ * written all the same.
+ *
  * A `config.toml` is not checked before our tables are added. The built-in
  * TOML parser refuses files grok loads (a 64-bit integer; a date on the
  * oldest supported Bun), so its refusal is no proof that the file is broken.
  */
 
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { UnsupportedPlatformError } from "../../paths/index.ts";
 import type { InstallTargetId } from "../../paths/index.ts";
-import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers } from "../grok-asset.ts";
-import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
+import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers, ownHooks } from "../grok-asset.ts";
+import {
+  hasMcpServers,
+  mcpServerTables,
+  ownServerTables,
+  removeMcpServers,
+  serverTablesVault,
+  upsertMcpServers,
+} from "../grok-config.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { assertManifestWritable, readManifest, recordEntry, removeEntry } from "../manifest.ts";
+import {
+  assertManifestWritable,
+  editedByHand,
+  otherBrain,
+  readManifest,
+  recordEntry,
+  removeEntry,
+  writingEntries,
+  writtenHash,
+} from "../manifest.ts";
 import { expectedPayloadFromEnv, payloadForHost } from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
 import { installSettingsSource, resolveInstallHookTimeoutSeconds } from "../settings.ts";
+import { InstallError } from "../types.ts";
 import type {
   ApplyOpts,
   ApplyResult,
@@ -43,6 +64,7 @@ import type {
   InstallPlan,
   ManifestEntry,
   McpPayload,
+  OtherBrain,
   UninstallResult,
   VerifyResult,
   SessionPathsResult,
@@ -73,6 +95,11 @@ function readFileOrEmpty(path: string): string {
   } catch {
     return "";
   }
+}
+
+/** The brain our tables in `toml` name. */
+function namedVault(toml: string): string | undefined {
+  return serverTablesVault(mcpServerTables(toml, SERVER_NAMES));
 }
 
 interface DesiredState {
@@ -109,6 +136,58 @@ function desired(rawPayload: McpPayload, env: InstallEnv): DesiredState {
     hooksContent: grokHooksJson(payload, hookTimeoutSeconds(env)),
     currentHooks,
   };
+}
+
+/** The names the hashes of our two texts are kept under. */
+const TABLES = "config.toml";
+const HOOKS = "hooks";
+
+/** How much later than the install the write of the hooks file itself may have happened. */
+const WRITE_ALLOWANCE_MS = 60_000;
+
+/** Which of our two texts were changed or taken out by hand since they were written. */
+function editedParts(
+  state: DesiredState,
+  env: InstallEnv,
+  entries: ReadonlyArray<ManifestEntry>,
+): ReadonlySet<string> {
+  const tables = mcpServerTables(state.currentToml, SERVER_NAMES);
+  // Nothing of ours is recorded or left: the install begins anew.
+  if (entries.length === 0 || (tables === "" && state.currentHooks === "")) return new Set();
+  const changedLater = () =>
+    statSync(hooksPath(env)).mtimeMs >
+    Math.max(...entries.map((entry) => Date.parse(entry.applied_at))) + WRITE_ALLOWANCE_MS;
+  const parts = [
+    {
+      name: TABLES,
+      present: tables,
+      next: mcpServerTables(state.nextToml, SERVER_NAMES),
+      ours: () => ownServerTables(tables, SERVER_NAMES),
+    },
+    {
+      name: HOOKS,
+      present: state.currentHooks,
+      next: state.hooksContent,
+      ours: () => ownHooks(state.currentHooks, state.hooksContent, changedLater),
+    },
+  ];
+  return new Set(parts.filter((part) => editedByHand(part, entries)).map((part) => part.name));
+}
+
+/** The refusal that names each kept file; the other one is up to date by then. */
+function keptError(edited: ReadonlySet<string>, env: InstallEnv): InstallError {
+  const files = [
+    ...(edited.has(TABLES) ? [configPath(env)] : []),
+    ...(edited.has(HOOKS) ? [hooksPath(env)] : []),
+  ];
+  return new InstallError(
+    `${TARGET}: ${files.join(" and ")} was changed or removed by hand after the last install. ` +
+      "Refusing to overwrite.",
+    TARGET,
+    "user-modified-block",
+    `keep hooks of your own in another file of ${dirname(hooksPath(env))}, and re-run with ` +
+      "--force to write ours again",
+  );
 }
 
 /** mcp = in sync when our tables are present verbatim; hooks = file matches. */
@@ -182,6 +261,39 @@ export const grokAdapter = {
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
     const state = desired(payload, env);
+    const entries = writingEntries(env.vault, TARGET, namedVault(state.currentToml));
+    const edited = opts.force ? new Set<string>() : editedParts(state, env, entries);
+    const written = {
+      [TABLES]: writtenHash(mcpServerTables(state.nextToml, SERVER_NAMES)),
+      [HOOKS]: writtenHash(state.hooksContent),
+    };
+
+    let steps = 0;
+    if (!opts.dryRun && !edited.has(TABLES) && state.nextToml !== state.currentToml) {
+      const cfg = configPath(env);
+      if (!existsSync(dirname(cfg))) mkdirSync(dirname(cfg), { recursive: true });
+      atomicWriteFileSync(cfg, state.nextToml, HOST_FILE_WRITE);
+      steps += 1;
+    }
+    if (!opts.dryRun && !edited.has(HOOKS) && state.hooksContent !== state.currentHooks) {
+      const hp = hooksPath(env);
+      if (!existsSync(dirname(hp))) mkdirSync(dirname(hp), { recursive: true });
+      // The product's own file, not the host's: uninstall deletes it whole.
+      atomicWriteFileSync(hp, state.hooksContent);
+      steps += 1;
+    }
+    if (edited.size > 0) {
+      // Without a record of its own the brain goes on from the one that wrote the text.
+      const [before] = entries;
+      const fresh = Object.entries(written).filter(([name]) => !edited.has(name));
+      if (!opts.dryRun && before && fresh.some(([name, hash]) => before.written?.[name] !== hash)) {
+        // The rest of the entry stays: the kept text is judged by the install that wrote it.
+        const hashes = { ...before.written, ...Object.fromEntries(fresh) };
+        recordEntry(env, { ...before, written: hashes });
+      }
+      throw keptError(edited, env);
+    }
+
     const entry: ManifestEntry = {
       target: TARGET,
       applied_at: env.now.toISOString(),
@@ -189,26 +301,9 @@ export const grokAdapter = {
       config_path: configPath(env),
       owned_keys: [...SERVER_NAMES],
       owned_paths: [hooksPath(env)],
+      written,
     };
-    if (opts.dryRun) {
-      return { target: TARGET, manifest: entry, steps_executed: 0 };
-    }
-
-    let steps = 0;
-    if (state.nextToml !== state.currentToml) {
-      const cfg = configPath(env);
-      if (!existsSync(dirname(cfg))) mkdirSync(dirname(cfg), { recursive: true });
-      atomicWriteFileSync(cfg, state.nextToml, HOST_FILE_WRITE);
-      steps += 1;
-    }
-    if (state.hooksContent !== state.currentHooks) {
-      const hp = hooksPath(env);
-      if (!existsSync(dirname(hp))) mkdirSync(dirname(hp), { recursive: true });
-      // The product's own file, not the host's: uninstall deletes it whole.
-      atomicWriteFileSync(hp, state.hooksContent);
-      steps += 1;
-    }
-    recordEntry(env, entry);
+    if (!opts.dryRun) recordEntry(env, entry);
     return { target: TARGET, manifest: entry, steps_executed: steps };
   },
 
@@ -225,6 +320,10 @@ export const grokAdapter = {
       return { target: TARGET, status: "drift", details, fix_hint: FIX_HINT };
     }
     return { target: TARGET, status: "ok", details: [], fix_hint: null };
+  },
+
+  otherBrain(env: InstallEnv): OtherBrain | undefined {
+    return otherBrain(env.vault, TARGET, namedVault(readFileOrEmpty(configPath(env))));
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {

@@ -35,8 +35,9 @@ O2B_SCRIPT="$(find "${CODEX_HOME:-$HOME/.codex}/.tmp/marketplaces" -path '*open-
 
 The clone arrives without `node_modules`, and the launcher heals that
 itself: the first time it runs, it notices the missing dependency tree and
-executes `bun install --frozen-lockfile` inside the clone once, announced
-by a one-line notice on stderr. Every later run finds the tree present and
+installs the packages of the lock file once, announced by a one-line
+notice on stderr. A hook or a tool server that starts meanwhile waits for
+the same installation. Every later run finds the tree present and
 boots straight into the CLI. If that install cannot run - no network, or a
 clone the launcher cannot write - the launcher exits nonzero and names the
 manual command instead of dying with a module-not-found trace. Running
