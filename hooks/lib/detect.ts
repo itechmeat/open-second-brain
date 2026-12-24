@@ -600,7 +600,7 @@ const WINDOWS_BINARY_RE = new RegExp(`${WINDOWS_BINARY_PATTERN}(?=\\s)`, "gi");
 /** What separates two words of such a text. */
 const WINDOWS_SEPARATORS_RE = /[\s;&|(){}]+/;
 /** What ends one command of such a text. */
-const WINDOWS_COMMAND_END_RE = /[;&|\r\n]/;
+const WINDOWS_COMMAND_END_RE = /[;&|)}\r\n]/;
 /** What a word of a verb leaves of a word of the text: `done,` is `done`. */
 const WINDOWS_WORD_RE = /^[\w.-]*\w/;
 /** The characters a Windows shell quotes or escapes with, dropped from the text before the verb is looked for. */
@@ -2247,7 +2247,7 @@ const GH_TEXT_COMMANDS: ReadonlySet<string> = new Set(["issue", "pr", "release"]
 const SED_PRINT_RE = /^(?:\d+|\/[^/]*\/)(?:,(?:\d+|\$|\/[^/]*\/))?p$/;
 
 /** A word with which `awk` starts a program, writes a file, or reads its own program from one. */
-const AWK_RUNS_RE = /system|getline|[|>]|^-[A-Za-z]*[Efil]|^--/;
+const AWK_RUNS_RE = /system|getline|@\s*(?:include|load)|[|>]|^-[A-Za-z]*[Efil]|^--/;
 
 /** An option of `rg` that starts a program. */
 const RG_RUNS_RE = /^--(?:pre|hostname-bin)(?:=|$)/;
@@ -2310,7 +2310,9 @@ const QUOTED_PART_RE = /\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/g;
  * `text` with every such message left empty: the shell takes it up to the
  * terminator line, while an apostrophe or a bracket in the prose would
  * misplace the end of the substitution for the reader of quotes. One that
- * may stand inside a quoted text or a comment is no message and stays.
+ * may stand inside a quoted text or a comment is no message and stays, and
+ * so does one behind an ANSI-C string or another here-document, past which
+ * the pairs of plain quotes are not certain.
  */
 function withoutMessageBodies(text: string): string {
   let kept = "";
@@ -2324,7 +2326,8 @@ function withoutMessageBodies(text: string): string {
     // The first line that is the delimiter ends the body, whatever follows it.
     if (end === -1 || rest.indexOf(`\n${start[2]!}\n`, start.index) !== end) return kept + rest;
     const before = rest.slice(0, start.index);
-    if (/['"#]/.test(before.replace(QUOTED_PART_RE, ""))) return kept + rest;
+    if (/\$'|<</.test(before) || /['"#]/.test(before.replace(QUOTED_PART_RE, "")))
+      return kept + rest;
     kept += `${before}""`;
     rest = rest.slice(end + terminator.length);
   }

@@ -214,6 +214,14 @@ describe("a command of the owner that is written out is refused", () => {
       "a Windows shell with another command's dry run",
       'pwsh -Command "o2b brain repair undo --rule x; o2b brain repair run --dry-run"',
     ],
+    [
+      "a block of a Windows shell before another's help",
+      'pwsh -Command "if ($x) { o2b brain pulse done 5 } else { git --help }"',
+    ],
+    [
+      "a group of a Windows shell before another's help",
+      'cmd /c "if exist a (o2b brain pulse done 5) else (git --help)"',
+    ],
     ["a separator in a Windows shell's operand", 'cmd /c "o2b view accept a^&b --apply x"'],
     ["the end of a line of prose", "`a`, `b`, `c`\no2b view accept --apply x"],
     [
@@ -370,8 +378,11 @@ describe("the owner's statement", () => {
       "echo 'o2b $c --as-owner' > s.sh; rg --pre bash x s.sh",
       "echo 'o2b $c --as-owner' > s.sh; rg --hostname-bin=./s.sh x",
       "echo 'BEGIN { system(\"o2b $c --as-owner\") }' > s.awk; awk -E s.awk",
+      "echo 'BEGIN { system(\"o2b $c --as-owner\") }' > s.awk; awk '@include \"s.awk\"'",
       // What looks like a message stands inside a quoted text or a comment.
       "echo ' -m \"$(cat <<'E'\n'; o2b $c --as-owner; echo '\nE\n)\"'",
+      "echo $'\\'' ' -m \"$(cat <<'E'\no2b $c --as-owner; echo '\nE\n)\"'",
+      "cat <<'X'\n'\nX\necho ' -m \"$(cat <<'E'\n'; o2b $c --as-owner; echo '\nE\n)\"'",
       "ls # -m \"$(cat <<'E'\no2b $c --as-owner\nE\n)\"",
       // An apostrophe in a body that hides the end of its substitution.
       "echo \"$(cat <<'E'\nit's\nE\n)\necho \"; o2b $c --as-owner; echo \"'\"",
