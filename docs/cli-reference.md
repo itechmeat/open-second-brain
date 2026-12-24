@@ -2942,11 +2942,15 @@ o2b search reindex            Rebuild the SQLite + FTS5 index from scratch
                               id; set by the detached post-upgrade rebuild, whose streams are all
                               ignored, and whose parent mints the id so the two rows pair without a
                               machine-local pid
+                              --unrecorded marks such a run started by a request that may only read:
+                              the same rebuild, with no metric row and no device id made for one
 o2b search index              Incrementally update the index; --embeddings computes vectors, --progress watches it
                               --force-cost bypasses the embedding cost gate (since v0.36.0)
                               --freshen <token> [--freshen-state <dir>] is the background run freshen on
                               read starts (since v1.76.0): lowered priority, no output, outcome in
                               <dir>/freshen-state.json; meeting another index writer is a skip
+                              --unrecorded marks a run a request that may only read started: the
+                              same run, with no metric row and no device id made for one
 o2b search vector-backfill    Run the vector phase ALONE for indexed chunks that have no vector -
                               no vault walk, no re-chunking, no frontmatter pass (since v1.43.0).
                               Dry-run by DEFAULT: it counts the pending chunks, reports the

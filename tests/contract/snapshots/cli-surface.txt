@@ -1476,6 +1476,7 @@ search index
   flag --progress boolean
   flag --freshen string
   flag --freshen-state string
+  flag --unrecorded boolean
   flag --json boolean inherited
 search reindex
   summary Rebuild the search index
@@ -1491,6 +1492,7 @@ search reindex
   flag --interval string
   flag --format string
   flag --self-heal string
+  flag --unrecorded boolean
   flag --json boolean inherited
 search watch
   summary Watch the vault and incrementally sync the index on .md edits
