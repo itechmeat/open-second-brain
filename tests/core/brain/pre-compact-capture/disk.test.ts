@@ -1,91 +1,39 @@
 /**
  * What one capture asks of the disk, and what stays when the disk is full.
  *
- * Every `node:fs` call is passed through a forwarding mock, the idiom of
- * `tests/core/brain/log-append-io.test.ts`. The cost tests count the calls,
- * never the time: a capture reads the log once and writes its records
- * together, so neither its reads of the log, each as long as the log is, nor
- * its writes follow the number of its lines. The disk-full tests let a write
- * of the continuity file land a part of its bytes, cut inside a line, and
- * then fail.
+ * The cost tests count calls, never the time: a capture reads the log once
+ * and writes its records together, so neither its reads of the log, each as
+ * long as the log is, nor its writes follow the number of its lines. The
+ * disk-full tests let a write of the continuity file land a part of its
+ * bytes, cut inside a line, and then fail.
  */
-import * as fsNamespace from "node:fs";
-import { readFileSync } from "node:fs";
-import { join, sep } from "node:path";
+import { afterEach, describe, expect, test } from "bun:test";
 
-import { afterEach, describe, expect, mock, test } from "bun:test";
-
-const real = { ...fsNamespace };
-/** The calls of one capture by function name, while counting. */
-let calls: Map<string, number> | null = null;
-/** The reads of continuity files among them. */
-let logReads = 0;
-/** Whether the next write of a continuity file stops half way. */
-let diskFull = false;
-/** The open descriptors of continuity files. */
-const ledgerFds = new Set<number>();
-
-const isLedger = (path: unknown): boolean =>
-  typeof path === "string" && path.includes(`${sep}continuity${sep}`) && path.endsWith(".jsonl");
-/** Past the middle by a few bytes: lines of one length end exactly in the middle. */
-const cutAt = (length: number): number => Math.floor(length / 2) + 7;
-const noSpace = (): Error =>
-  Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" });
-
-const forwarded = Object.fromEntries(
-  Object.entries(real).map(([name, value]) => {
-    if (!name.endsWith("Sync") || typeof value !== "function") return [name, value];
-    const call = value as (...args: unknown[]) => unknown;
-    const forward = (...args: unknown[]): unknown => {
-      calls?.set(name, (calls.get(name) ?? 0) + 1);
-      if (
-        (name === "readFileSync" && isLedger(args[0])) ||
-        (name === "readSync" && ledgerFds.has(args[0] as number))
-      ) {
-        logReads += 1;
-      }
-      if (diskFull && name === "writeFileSync" && isLedger(args[0])) {
-        const text = String(args[1]);
-        call(args[0], text.slice(0, cutAt(text.length)), args[2]);
-        diskFull = false;
-        throw noSpace();
-      }
-      if (diskFull && name === "writeSync" && ledgerFds.has(args[0] as number)) {
-        const bytes = args[1] as Buffer;
-        call(args[0], bytes, 0, cutAt(bytes.length));
-        diskFull = false;
-        throw noSpace();
-      }
-      const answer = call(...args);
-      if (name === "openSync" && isLedger(args[0])) ledgerFds.add(answer as number);
-      if (name === "closeSync") ledgerFds.delete(args[0] as number);
-      return answer;
-    };
-    return [name, Object.assign(forward, value)];
-  }),
-);
-mock.module("node:fs", () => ({ ...forwarded, default: forwarded }));
+import { disk, real, resetDisk } from "./fs-mock.ts";
 
 const { extractPreCompactRecords } =
   await import("../../../../src/core/delivery/pre-compact-extract.ts");
-const { appendContinuityRecords, continuityLogPath, listContinuityRecords } =
-  await import("../../../../src/core/audit/continuity/store.ts");
+const {
+  appendContinuityRecord,
+  appendContinuityRecords,
+  continuityLogPath,
+  listContinuityRecords,
+} = await import("../../../../src/core/audit/continuity/store.ts");
 const { makeStoreEnv } = await import("../../store/fixtures/store-env.ts");
 const { switchDevice } = await import("../store-only/fixtures.ts");
 
 let env: ReturnType<typeof makeStoreEnv> | undefined;
 afterEach(() => {
-  calls = null;
-  diskFull = false;
+  resetDisk();
   env?.cleanup();
   env = undefined;
 });
 
-const LAYOUTS = ["vault", "store"] as const;
+const LAYOUTS = ["vault", "store", "both"] as const;
 
 function machine(layout: (typeof LAYOUTS)[number]): string {
   env?.cleanup();
-  env = makeStoreEnv("o2b-capture-disk-", { dualWrite: false });
+  env = makeStoreEnv("o2b-capture-disk-", { dualWrite: layout === "both" });
   if (layout === "store") switchDevice(env.storeRoot);
   return env.vault;
 }
@@ -113,11 +61,11 @@ function callsOf(layout: (typeof LAYOUTS)[number], stored: number, lines: number
   );
   // The first capture opens the store and settles what a process reads once.
   capture(vault, "warm", 1);
-  calls = new Map();
-  logReads = 0;
+  disk.calls = new Map();
+  disk.logReads = 0;
   const result = capture(vault, "counted", lines);
-  const made = { calls, logReads };
-  calls = null;
+  const made = { calls: disk.calls, logReads: disk.logReads };
+  disk.calls = null;
   expect(result.errors).toEqual([]);
   expect(result.records).toHaveLength(lines);
   return made;
@@ -144,9 +92,9 @@ describe.each(LAYOUTS)("a disk that fills up during a capture, layout %s", (layo
   test("whole lines stay and are answered, the others say why, and a later capture adds them", () => {
     const vault = machine(layout);
     capture(vault, "before", 1);
-    diskFull = true;
+    disk.full = () => {};
     const cut = capture(vault, "full", 10);
-    expect(diskFull).toBe(false);
+    expect(disk.full).toBeNull();
 
     expect(cut.records.length).toBeGreaterThan(0);
     expect(cut.errors.length).toBeGreaterThan(0);
@@ -165,12 +113,62 @@ describe.each(LAYOUTS)("a disk that fills up during a capture, layout %s", (layo
   });
 });
 
-test("a full disk leaves no part of a line in the month file", () => {
-  const vault = machine("vault");
-  capture(vault, "before", 1);
-  diskFull = true;
-  capture(vault, "full", 10);
-  const text = readFileSync(join(continuityLogPath(vault, "2026-05")), "utf8");
-  expect(text.endsWith("\n")).toBe(true);
-  for (const line of text.trimEnd().split("\n")) expect(() => JSON.parse(line)).not.toThrow();
+describe("a month file whose append stops half way", () => {
+  const record = (n: number) => ({
+    kind: "recall_telemetry" as const,
+    createdAt: "2026-05-20T17:00:00.000Z",
+    payload: { n },
+  });
+  const contents = (path: string): string => real.readFileSync(path, "utf8");
+
+  test.each([
+    ["a capture", (vault: string): void => void capture(vault, "full", 10)],
+    [
+      "a batch",
+      (vault: string): void => void appendContinuityRecords(vault, [record(1), record(2)]),
+    ],
+    ["one record", (vault: string): void => void appendContinuityRecord(vault, record(1))],
+  ] as const)("keeps whole lines only: %s", (_name, write) => {
+    const vault = machine("vault");
+    capture(vault, "before", 1);
+    const path = continuityLogPath(vault, "2026-05");
+    const before = contents(path);
+    disk.full = () => {};
+    try {
+      write(vault);
+    } catch (error) {
+      expect(String(error)).toContain("ENOSPC");
+    }
+    expect(disk.full).toBeNull();
+    const after = contents(path);
+    expect(after.startsWith(before)).toBe(true);
+    expect(after.endsWith("\n")).toBe(true);
+    for (const line of after.trimEnd().split("\n")) expect(() => JSON.parse(line)).not.toThrow();
+  });
+
+  test("a file put in its place meanwhile is not cut", () => {
+    const vault = machine("vault");
+    capture(vault, "before", 1);
+    const path = continuityLogPath(vault, "2026-05");
+    // Longer than the old file, with a line that spans every place a cut could fall.
+    const other = `${JSON.stringify({ other: "x".repeat(50_000) })}\n{"open":`;
+    disk.full = () => {
+      real.writeFileSync(`${path}.new`, other);
+      real.renameSync(`${path}.new`, path);
+    };
+    const result = capture(vault, "full", 10);
+    expect(disk.full).toBeNull();
+    expect(result.errors).toHaveLength(10);
+    expect(contents(path)).toBe(other);
+  });
+
+  test("a file that became shorter meanwhile is not made longer", () => {
+    const vault = machine("vault");
+    capture(vault, "before", 1);
+    const path = continuityLogPath(vault, "2026-05");
+    disk.full = () => real.truncateSync(path, 3);
+    capture(vault, "full", 10);
+    expect(disk.full).toBeNull();
+    expect(real.statSync(path).size).toBe(3);
+  });
 });

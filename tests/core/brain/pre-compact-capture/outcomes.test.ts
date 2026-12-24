@@ -6,10 +6,12 @@
  * double a record.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  appendContinuityRecord,
+  appendContinuityRecords,
   continuityLogPath,
   listContinuityRecords,
 } from "../../../../src/core/audit/continuity/store.ts";
@@ -277,15 +279,31 @@ describe("a month file another writer left or holds", () => {
     expect(capture(vault, "User: one\nUser: two").records).toHaveLength(2);
   });
 
-  test("a line a stopped writer left open takes no record with it", () => {
-    const { vault } = machine("vault");
-    capture(vault, "User: one");
-    appendFileSync(continuityLogPath(vault, "2026-05"), '{"schema":"cut in the mid');
-    capture(vault, "User: two\nUser: three");
-    expect(listContinuityRecords(vault).map((record) => record.payload["text"])).toEqual([
-      "one",
-      "two",
-      "three",
-    ]);
+  const telemetry = (n: number) => ({
+    kind: "recall_telemetry" as const,
+    createdAt: CREATED_AT,
+    payload: { n },
   });
+  test.each([
+    ["a capture", 2, (vault: string): void => void capture(vault, "User: two\nUser: three")],
+    [
+      "a batch",
+      2,
+      (vault: string): void => void appendContinuityRecords(vault, [telemetry(1), telemetry(2)]),
+    ],
+    ["one record", 1, (vault: string): void => void appendContinuityRecord(vault, telemetry(1))],
+  ] as const)(
+    "a line a stopped writer left open takes no record of %s with it",
+    (_n, more, write) => {
+      const { vault } = machine("vault");
+      capture(vault, "User: one");
+      const path = continuityLogPath(vault, "2026-05");
+      appendFileSync(path, '{"schema":"cut in the mid');
+      write(vault);
+      expect(listContinuityRecords(vault)).toHaveLength(1 + more);
+      // Closed once: the next append finds a whole line and adds no empty one.
+      write(vault);
+      expect(readFileSync(path, "utf8")).not.toContain("\n\n");
+    },
+  );
 });

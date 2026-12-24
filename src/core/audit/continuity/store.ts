@@ -2,13 +2,13 @@ import { legacyVaultOf } from "../../brain/no-vault.ts";
 import { createHash } from "node:crypto";
 import {
   closeSync,
+  fstatSync,
+  ftruncateSync,
   mkdirSync,
   openSync,
   readFileSync,
   readSync,
-  statSync,
-  truncateSync,
-  writeFileSync,
+  writeSync,
 } from "node:fs";
 import { join } from "node:path";
 
@@ -275,8 +275,7 @@ export function appendContinuityRecords(
         mkdirSync(join(vault, CONTINUITY_REL), { recursive: true });
         const handle = acquireLockSync(path);
         try {
-          const payload = records.map((record) => `${JSON.stringify(record)}\n`).join("");
-          writeFileSync(path, lineBreakFor(path) + payload, { encoding: "utf8", flag: "a" });
+          appendText(path, linesOf(records));
         } finally {
           handle.release();
         }
@@ -322,17 +321,7 @@ export function appendContinuityRecordsApart(
   const refused = new Map<ContinuityRecord, unknown>();
   if (records.length === 0) return refused;
   if (vault === null || isStoreOnly({ vault })) {
-    let operations: ReadonlyArray<ReadonlyArray<ApartRow>> = [];
-    // Judged inside a store write that appends nothing, so a record that
-    // cannot be judged is refused in the words of the write it would stop.
-    storeWrite(
-      () => {
-        operations = storeOperations(vault, records);
-        return [];
-      },
-      { vault },
-    );
-    for (const rows of operations) storeApart(vault, rows, refused);
+    appendToStoreApart(vault, records, refused);
     return refused;
   }
   assertVaultIdentityForWrite(vault);
@@ -343,14 +332,17 @@ export function appendContinuityRecordsApart(
     if (group === undefined) shards.set(path, [record]);
     else group.push(record);
   }
+  const switched = new Set<ContinuityRecord>();
   for (const [path, group] of shards) {
     try {
-      appendShardLines(path, group);
+      if (appendShardLines(vault, path, group)) continue;
+      for (const record of group) switched.add(record);
+      appendToStoreApart(vault, group, refused);
     } catch (error) {
       for (const record of notInLog(vault, group)) refused.set(record, error);
     }
   }
-  const written = records.filter((record) => !refused.has(record));
+  const written = records.filter((record) => !refused.has(record) && !switched.has(record));
   if (written.length > 0 && isDualWriteEnabled()) {
     try {
       for (const rows of storeOperations(vault, written)) {
@@ -370,21 +362,53 @@ export function appendContinuityRecordsApart(
   return refused;
 }
 
-/** Append `records` to the shard at `path` in one write; a write that stops half way leaves whole lines only. */
-function appendShardLines(path: string, records: ReadonlyArray<ContinuityRecord>): void {
+/**
+ * Append `records` to the shard at `path` in one write. The wait for its
+ * lock is long enough for the brain to be frozen, or for a migration to
+ * start or end, so both are looked at again once the lock is held. Answers
+ * `false`, with nothing written, when the vault writes to the store by now.
+ */
+function appendShardLines(
+  vault: string,
+  path: string,
+  records: ReadonlyArray<ContinuityRecord>,
+): boolean {
   const handle = waitForShard(path);
   try {
-    const before = statSync(path, { throwIfNoEntry: false })?.size ?? 0;
-    const payload = records.map((record) => `${JSON.stringify(record)}\n`).join("");
     try {
-      writeFileSync(path, lineBreakFor(path) + payload, { encoding: "utf8", flag: "a" });
+      assertVaultIdentityForWrite(vault);
     } catch (error) {
-      cutTornLine(path, before);
+      // A gate that stays behind on a switched machine refuses nothing there.
+      if (isStoreOnly({ vault })) return false;
       throw error;
     }
+    // Asked after the gate: a migration that ended in between has switched
+    // the machine, and one that still runs was refused above.
+    if (isStoreOnly({ vault })) return false;
+    appendText(path, linesOf(records));
+    return true;
   } finally {
     handle.release();
   }
+}
+
+/** Append `records` to the store, adding the ones it did not take to `refused`. */
+function appendToStoreApart(
+  vault: string | null,
+  records: ReadonlyArray<ContinuityRecord>,
+  refused: Map<ContinuityRecord, unknown>,
+): void {
+  let operations: ReadonlyArray<ReadonlyArray<ApartRow>> = [];
+  // Judged inside a store write that appends nothing, so a record that
+  // cannot be judged is refused in the words of the write it would stop.
+  storeWrite(
+    () => {
+      operations = storeOperations(vault, records);
+      return [];
+    },
+    { vault },
+  );
+  for (const rows of operations) storeApart(vault, rows, refused);
 }
 
 /** The lock of the shard at `path`, waited for briefly; the refusal is the one of a single attempt. */
@@ -399,30 +423,74 @@ function waitForShard(path: string): ReturnType<typeof acquireLockSync> {
   }
 }
 
-/** Cut the part of a line a failed append left at the end of `path`, which was `before` bytes long. */
-function cutTornLine(path: string, before: number): void {
-  try {
-    const added = readFileSync(path).subarray(before);
-    const whole = added.lastIndexOf(NEWLINE) + 1;
-    if (whole < added.length) truncateSync(path, before + whole);
-  } catch {
-    // The failed write is the error to tell. A part that stays is no
-    // record to a reader, and the next append closes it.
-  }
+function linesOf(records: ReadonlyArray<ContinuityRecord>): string {
+  return records.map((record) => `${JSON.stringify(record)}\n`).join("");
 }
 
-/** The line break that closes a last line a stopped writer left open in `path`, else nothing. */
-function lineBreakFor(path: string): string {
-  const size = statSync(path, { throwIfNoEntry: false })?.size ?? 0;
-  if (size === 0) return "";
-  const last = Buffer.alloc(1);
-  const fd = openSync(path, "r");
+/**
+ * Append `text`, whole lines, to the shard at `path`; the caller holds its
+ * lock. A last line a stopped writer left open is closed first, so the new
+ * lines are not glued to it. An append that fails part way leaves whole
+ * lines only.
+ */
+function appendText(path: string, text: string): void {
+  const fd = openSync(path, "a+");
   try {
-    readSync(fd, last, 0, 1, size - 1);
+    const before = fstatSync(fd).size;
+    const bytes = Buffer.from(endsOpen(fd, before) ? `\n${text}` : text, "utf8");
+    try {
+      let written = 0;
+      while (written < bytes.length) {
+        written += writeSync(fd, bytes, written, bytes.length - written);
+      }
+    } catch (error) {
+      cutTornLine(path, fd, before);
+      throw error;
+    }
   } finally {
     closeSync(fd);
   }
-  return last[0] === NEWLINE ? "" : "\n";
+}
+
+/** Whether the last line of the file behind `fd`, `size` bytes long, has no line break. */
+function endsOpen(fd: number, size: number): boolean {
+  if (size === 0) return false;
+  const last = Buffer.alloc(1);
+  readSync(fd, last, 0, 1, size - 1);
+  return last[0] !== NEWLINE;
+}
+
+/**
+ * Cut the part of a line a failed append left after the first `before`
+ * bytes of the file behind `appended`. Windows lets a descriptor opened for
+ * appending do nothing else, so the cut takes one of its own: it reads and
+ * cuts through that one, only when `path` still names the same file, and
+ * only to a size below the one the file has.
+ */
+function cutTornLine(path: string, appended: number, before: number): void {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, "r+");
+    const own = fstatSync(appended, { bigint: true });
+    const named = fstatSync(fd, { bigint: true });
+    if (named.dev !== own.dev || named.ino !== own.ino) return;
+    const size = Number(named.size);
+    if (size <= before) return;
+    const added = Buffer.alloc(size - before);
+    let read = 0;
+    while (read < added.length) {
+      const n = readSync(fd, added, read, added.length - read, before + read);
+      if (n === 0) return;
+      read += n;
+    }
+    const whole = added.lastIndexOf(NEWLINE) + 1;
+    if (whole < added.length && fstatSync(fd).size === size) ftruncateSync(fd, before + whole);
+  } catch {
+    // The failed write is the error to tell. A part that stays is no
+    // record to a reader, and the next append closes it.
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
 }
 
 /** The `records` the log does not hold after a failed write; all of them when it cannot be read. */
@@ -643,10 +711,7 @@ function appendRecord(vault: string | null, record: ContinuityRecord): Continuit
       mkdirSync(join(root, CONTINUITY_REL), { recursive: true });
       const handle = acquireLockSync(path);
       try {
-        writeFileSync(path, `${lineBreakFor(path)}${JSON.stringify(record)}\n`, {
-          encoding: "utf8",
-          flag: "a",
-        });
+        appendText(path, linesOf([record]));
       } finally {
         handle.release();
       }

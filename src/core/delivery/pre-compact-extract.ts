@@ -40,7 +40,8 @@ import {
   listContinuityRecords,
 } from "../audit/continuity/store.ts";
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
-import { withLocalLock } from "../store/local-lock.ts";
+import { LOCK_WAIT_INTERACTIVE_MS } from "../brain/sync-lockfile.ts";
+import { storeLockWaitMs, withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
 
 export interface PreCompactExtractInput {
@@ -145,15 +146,20 @@ export function extractPreCompactRecords(
  * Run `capture` while no other capture of this machine runs, so two that
  * carry the same lines cannot both miss them in the log. A lock that cannot
  * be taken (its holder died a moment ago, a state folder that takes no
- * file) does not cost the session its records: the capture runs without it.
+ * file) does not cost the session its records: the capture runs without it,
+ * after a wait of a second at most, since a shared server waits with it.
  */
 function withCaptureLock<T>(capture: () => T): T {
   let entered = false;
   try {
-    return withLocalLock(join(storesStateDir(), CAPTURE_LOCK), () => {
-      entered = true;
-      return capture();
-    });
+    return withLocalLock(
+      join(storesStateDir(), CAPTURE_LOCK),
+      () => {
+        entered = true;
+        return capture();
+      },
+      Math.min(LOCK_WAIT_INTERACTIVE_MS, storeLockWaitMs()),
+    );
   } catch (error) {
     if (entered) throw error;
     return capture();
