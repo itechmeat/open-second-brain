@@ -5,7 +5,7 @@
  * when OPEN_SECOND_BRAIN_SHARED_SERVER=on and the binary for the platform
  * exists. It connects the session's stdin and stdout to the shared process's
  * Unix socket and copies bytes both ways; it holds no MCP state but the
- * session's `initialize` request, which it replays after a reconnect.
+ * session's handshake lines, which it replays to the next server after a loss.
  *
  *   o2b-forward <code-root> <bun> mcp [argv...]
  *   o2b-forward --print-socket <code-root> <bun> mcp [argv...]
@@ -31,17 +31,25 @@
  *    failure before the first byte of stdin is read, replaces this program
  *    with `<bun> run <root>/src/cli/main.ts mcp [argv...]`, the path a
  *    session took before the shared process existed.
- * 4. Copies bytes both ways with poll(). When the socket ends while stdin is
- *    open (the shared process crashed or was drained), it connects again
- *    (starting a process if needed), sends the hello and the cached
- *    `initialize` and `notifications/initialized` lines, drops the answer to
- *    that `initialize`, and goes on. Lines pass whole in both directions, so
- *    a break never leaves half a line: every request the session sent and
- *    the server had not answered at the break is answered here with a
- *    JSON-RPC error naming the break, before the reconnect. If no process
- *    can be reached it starts the Bun server of its own as a child and
- *    replays the same lines to it.
- * 5. Ends when stdin ends: it half-closes the socket, copies what is still
+ * 4. Copies whole lines both ways with poll(). When the socket ends while
+ *    stdin is open (the shared process crashed or was drained), every request
+ *    it had taken and not answered is answered here with a JSON-RPC error,
+ *    once. The error does not say that nothing was done, since the process may
+ *    have done it, or may still be doing it, and the request is never sent
+ *    again from here. A line the process took no byte of goes to the next
+ *    server.
+ *    After each of the first RECONNECTS losses it connects again (starting a
+ *    process if needed), sends the hello and the cached `initialize` and
+ *    `notifications/initialized` lines, drops the answer to that `initialize`,
+ *    and goes on.
+ * 5. After the next loss, and when no shared process can be reached or one
+ *    welcomes the session and does not answer the replayed `initialize`, it
+ *    starts the Bun server of its own as a child, says so in one line on
+ *    stderr, replays the same lines to it and stays with it: it never goes
+ *    back to a shared process. That child is the command of step 3, the
+ *    ordinary server of a session: it takes no lock, socket or module of the
+ *    shared process. Its end ends the session with exit code 1.
+ * 6. Ends when stdin ends: it half-closes the socket, copies what is still
  *    coming to stdout, and exits when the socket ends.
  *
  * Standard C and POSIX only; no library beyond the C library.
@@ -57,6 +65,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -73,6 +82,10 @@ extern char **environ;
    src/core/serving/shared/protocol.ts; a test holds the two equal). */
 #define HELLO_MAX_BYTES (1024 * 1024)
 #define HELLO_REPLY_MS 10000
+/* How long a shared process may take to answer the replayed `initialize`. */
+#define REPLAY_REPLY_MS 30000
+/* The losses of the shared process after which a session connects to it again;
+   after the next one it goes on with a server of its own (reconnect). */
 #define RECONNECTS 3
 
 /*
@@ -498,6 +511,8 @@ static int build_hello(buf_t *out) {
 
 /* What a wait for a line ends with besides 0 and -1: the peer hung up first. */
 #define PEER_CLOSED (-2)
+/* What a replay ends with besides those: the host ended the session meanwhile. */
+#define HOST_GONE (-3)
 
 /* Whether the error of a read or a write says that the peer is gone. */
 static int peer_gone(int err) { return err == EPIPE || err == ECONNRESET || err == ENOTCONN; }
@@ -732,16 +747,25 @@ static void note_incoming(const char *line, size_t len) {
   if (scan_frame(line, len, &f) == 0 && f.id && !f.method) pending_remove(f.id, f.id_len);
 }
 
+/* What the session reads for a request in flight at a loss. Neither text says
+   that nothing was done: the lost server may have done it, or still do it. */
+static const char LOST_SHARED[] =
+    "the shared MCP server stopped while this request ran; the session continues on a new "
+    "server. The request may have been carried out, in full or in part: check its effect "
+    "before you send it again";
+static const char LOST_OWN[] =
+    "the MCP server of this session stopped while this request ran, and the session ends. The "
+    "request may have been carried out, in full or in part: check its effect before you send it "
+    "again in a new session";
+
 /* Answer every request in flight with an error: the server that held it is gone. */
-static int answer_pending(void) {
+static int answer_pending(const char *message) {
   int rc = 0;
   for (size_t i = 0; i < g_pending_len; i++) {
     buf_t b = {0};
     if (buf_str(&b, "{\"jsonrpc\":\"2.0\",\"id\":") == 0 && buf_str(&b, g_pending[i]) == 0 &&
-        buf_str(&b,
-                ",\"error\":{\"code\":-32603,\"message\":\"the shared MCP server stopped while "
-                "this request ran; the session continues on a new server, and the request was "
-                "not completed: send it again\"}}\n") == 0) {
+        buf_str(&b, ",\"error\":{\"code\":-32603,\"message\":") == 0 &&
+        buf_json(&b, message) == 0 && buf_str(&b, "}}\n") == 0) {
       if (write_all(1, b.data, b.len) != 0) rc = -1;
     }
     free(b.data);
@@ -765,7 +789,7 @@ static void watch_stdin(const char *data, size_t n) {
     size_t len = (size_t)(nl - start) + 1;
     frame_t f;
     if (scan_frame(start, len - 1, &f) == 0) {
-      if (!g_init.len && method_is(&f, "initialize")) buf_add(&g_init, start, len);
+      if (!g_init.len && f.id && method_is(&f, "initialize")) buf_add(&g_init, start, len);
       else if (!g_inited.len && method_is(&f, "notifications/initialized"))
         buf_add(&g_inited, start, len);
     }
@@ -778,6 +802,9 @@ static void watch_stdin(const char *data, size_t n) {
 }
 
 static int from_server(const char *data, size_t n);
+
+/* The server of this session's own, once it was started: the session stays with it. */
+static pid_t g_own;
 
 /* Start the Bun server of its own as a child on a socket pair; the pair's end, or -1. */
 static int spawn_own_child(void) {
@@ -798,65 +825,126 @@ static int spawn_own_child(void) {
   }
   close(sv[1]);
   set_cloexec(sv[0]);
+  g_own = pid;
   return sv[0];
 }
 
+/* Wait a moment for the child whose socket ended; one that lingers is left to init. */
+static void reap_own(void) {
+  for (int i = 0; i < 100 && waitpid(g_own, NULL, WNOHANG) == 0; i++) sleep_ms(10);
+}
+
 /*
- * Send the session's cached handshake to the new upstream `s` and drop its
- * answer (bytes after it stay in `rest`): 0, PEER_CLOSED when the peer hung up
- * meanwhile, or -1.
+ * Set while the answer to a replayed `initialize` is awaited: from_server drops
+ * that one line, which the session read when it opened.
  */
-static int replay(int s, buf_t *rest) {
-  if (!g_init.len) return 0;
+static int g_replaying;
+
+/* Bytes of each direction since its last whole line, and whole lines no server took. */
+static buf_t g_up, g_down;
+
+/* Whether the host closed our stdin and left nothing in it, nor in `g_up`. */
+static int host_gone(void) {
+  int unread = 0;
+  return g_up.len == 0 && ioctl(0, FIONREAD, &unread) == 0 && unread == 0;
+}
+
+/*
+ * Send the session's cached handshake to the shared process `s` and wait for
+ * its answer, which from_server drops (`rest` came after the welcome): 0,
+ * PEER_CLOSED when the peer hung up meanwhile, HOST_GONE when the host ended
+ * the session meanwhile, or -1 when it stayed silent or broke.
+ */
+static int replay(int s, const buf_t *rest) {
+  g_replaying = g_init.len > 0;
   errno = 0;
   if (write_all(s, g_init.data, g_init.len) != 0) return peer_gone(errno) ? PEER_CLOSED : -1;
-  /* The answer to the replayed initialize is the first line back. */
-  buf_t line = *rest;
-  *rest = (buf_t){0};
-  int rc = read_line(s, &line, rest, 30000);
-  free(line.data);
-  if (rc != 0) return rc;
-  errno = 0;
-  if (g_inited.len && write_all(s, g_inited.data, g_inited.len) != 0) {
-    return peer_gone(errno) ? PEER_CLOSED : -1;
+  if (rest->len && from_server(rest->data, rest->len) != 0) return HOST_GONE;
+  long deadline = now_ms() + REPLAY_REPLY_MS;
+  char chunk[65536];
+  /* Stdin is asked for its end alone, its lines wait for the new server. */
+  struct pollfd p[2] = {{s, POLLIN, 0}, {0, 0, 0}};
+  while (g_replaying) {
+    long left = deadline - now_ms();
+    if (left <= 0) return -1;
+    int r = poll(p, 2, (int)left);
+    if (r < 0 && errno == EINTR) continue;
+    if (r <= 0) return -1;
+    if (p[1].revents) {
+      if ((p[1].revents & POLLHUP) && host_gone()) return HOST_GONE;
+      p[1].fd = -1; /* closed with lines left to serve: not asked again */
+    }
+    if (!p[0].revents) continue;
+    ssize_t n = read(s, chunk, sizeof chunk);
+    if (n < 0 && errno == EINTR) continue;
+    if (n == 0 || (n < 0 && peer_gone(errno))) return PEER_CLOSED;
+    if (n < 0) return -1;
+    if (from_server(chunk, (size_t)n) != 0) return HOST_GONE;
   }
+  errno = 0;
+  if (write_all(s, g_inited.data, g_inited.len) != 0) return peer_gone(errno) ? PEER_CLOSED : -1;
   return 0;
 }
 
 /*
- * After a break: a new upstream with the handshake replayed and its answer
- * dropped; -1 when none could be made. A shared process that hangs up between
- * its welcome and that answer is one that is ending, as in open_shared: the
- * next one is asked within the start budget, and after it a server of the
- * session's own.
+ * Go on with a server of this session's own, for good: its socket, or -1. The
+ * handshake is sent and not waited for. from_server drops its answer whenever
+ * it comes, and the end of the child, a failed start included, shows on the
+ * socket, so a slow start never ends the session.
  */
-static int reconnect(void) {
-  /* A server of this session's own that ended is reaped here. */
-  while (waitpid(-1, NULL, WNOHANG) > 0) {
+static int go_own(const char *why) {
+  char line[640];
+  snprintf(line, sizeof line, "%s; continuing with a server of this session's own", why);
+  note(line);
+  int s = spawn_own_child();
+  if (s < 0) return -1;
+  g_replaying = g_init.len > 0;
+  if (write_all(s, g_init.data, g_init.len) != 0 ||
+      write_all(s, g_inited.data, g_inited.len) != 0) {
+    shutdown(s, SHUT_WR); /* the read side shows the end */
   }
+  return s;
+}
+
+/*
+ * After the loss number `losses` of the shared process: a new upstream with the
+ * handshake replayed; -1 when none could be made, HOST_GONE when the session
+ * ended meanwhile. Up to RECONNECTS losses it is a shared process again. One
+ * that hangs up between its welcome and its answer to the handshake is one that
+ * is ending, as in open_shared: the next one is asked within the start budget.
+ * In every other case it is a server of the session's own.
+ */
+static int reconnect(int losses) {
+  if (losses > RECONNECTS) return go_own("the shared server was lost too often");
   long deadline = now_ms() + start_budget_ms();
-  for (int again = 0;; again = 1) {
+  for (;;) {
     buf_t rest = {0};
     char why[512];
-    int s = again && now_ms() >= deadline ? -1 : open_shared(&rest, why, sizeof why);
-    int own = s < 0;
-    if (own) {
-      note("the shared server cannot be reached; continuing with a server of this session's own");
-      s = spawn_own_child();
-      if (s < 0) return -1;
-    }
-    int rc = replay(s, &rest);
-    if (rc == 0 && rest.len && from_server(rest.data, rest.len) != 0) rc = -1;
+    int s = open_shared(&rest, why, sizeof why);
+    int rc = s < 0 ? -1 : replay(s, &rest);
     free(rest.data);
-    if (rc == 0) return s;
+    if (s >= 0 && rc == 0) return s;
+    g_replaying = 0;
+    g_down.len = 0;
+    if (s < 0) return go_own("the shared server cannot be reached");
     close(s);
-    if (own || rc != PEER_CLOSED) return -1;
+    if (rc == HOST_GONE) return rc;
+    if (rc != PEER_CLOSED) return go_own("the shared server does not answer the handshake");
     sleep_ms(20);
+    if (now_ms() >= deadline) return go_own("the shared server cannot be reached");
   }
 }
 
-/* Bytes of each direction since its last whole line. */
-static buf_t g_up, g_down;
+/*
+ * Whether a line of the server is an answer (an id, no method). The first one
+ * after a replay is that of the `initialize`: every server answers it before
+ * what follows, and ids are not compared, since a server may write one another
+ * way than the session did.
+ */
+static int is_answer(const char *line, size_t len) {
+  frame_t f;
+  return scan_frame(line, len, &f) == 0 && f.id && !f.method;
+}
 
 /* Take what came from the server: write its whole lines to the session, noting answers. */
 static int from_server(const char *data, size_t n) {
@@ -864,46 +952,77 @@ static int from_server(const char *data, size_t n) {
   char *start = g_down.data;
   char *end = g_down.data + g_down.len;
   char *nl;
-  char *done = start;
-  while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
-    note_incoming(start, (size_t)(nl - start));
-    start = nl + 1;
-    done = start;
-  }
+  char *done = start; /* written to the session, or dropped, up to here */
   int rc = 0;
-  if (done > g_down.data) rc = write_all(1, g_down.data, (size_t)(done - g_down.data));
-  size_t left = (size_t)(end - done);
-  memmove(g_down.data, done, left);
+  while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
+    if (g_replaying && is_answer(start, (size_t)(nl - start))) {
+      g_replaying = 0;
+      if (start > done) rc = write_all(1, done, (size_t)(start - done));
+      done = nl + 1;
+      if (rc != 0) break;
+    } else {
+      note_incoming(start, (size_t)(nl - start));
+    }
+    start = nl + 1;
+  }
+  if (rc == 0 && start > done) rc = write_all(1, done, (size_t)(start - done));
+  size_t left = (size_t)(end - start);
+  memmove(g_down.data, start, left);
   g_down.len = left;
   return rc;
 }
 
-/* Take what came from the session: send its whole lines to the server, noting requests. */
+/*
+ * Take what came from the session: send its whole lines to the server, noting
+ * requests. When the server is gone (-1), the lines it took no byte of stay in
+ * `g_up` for the next one; a line it took a part of counts as sent, so none is
+ * ever sent twice.
+ */
 static int from_session(int s, const char *data, size_t n) {
   if (buf_add(&g_up, data, n)) return -1;
-  char *start = g_up.data;
-  char *end = g_up.data + g_up.len;
-  char *nl;
-  char *done = start;
-  while ((nl = memchr(start, '\n', (size_t)(end - start))) != NULL) {
-    size_t len = (size_t)(nl - start) + 1;
-    watch_stdin(start, len);
-    note_outgoing(start, len - 1);
-    start = nl + 1;
-    done = start;
-  }
+  size_t whole = g_up.len;
+  while (whole > 0 && g_up.data[whole - 1] != '\n') whole--;
+  size_t sent = 0;
   int rc = 0;
-  if (done > g_up.data) rc = write_all(s, g_up.data, (size_t)(done - g_up.data));
-  size_t left = (size_t)(end - done);
-  memmove(g_up.data, done, left);
-  g_up.len = left;
+  while (sent < whole) {
+    ssize_t w = write(s, g_up.data + sent, whole - sent);
+    if (w < 0 && errno == EINTR) continue;
+    if (w < 0) {
+      rc = -1;
+      break;
+    }
+    sent += (size_t)w;
+  }
+  size_t start = 0;
+  while (start < sent) {
+    size_t len = (size_t)((char *)memchr(g_up.data + start, '\n', whole - start) -
+                          (g_up.data + start)) + 1;
+    watch_stdin(g_up.data + start, len);
+    note_outgoing(g_up.data + start, len - 1);
+    start += len;
+  }
+  memmove(g_up.data, g_up.data + start, g_up.len - start);
+  g_up.len -= start;
   return rc;
+}
+
+/* Count what is left in `g_up` as sent, when no other server will take it: its requests are
+   in flight. */
+static void note_rest(void) {
+  size_t start = 0;
+  while (start < g_up.len) {
+    char *nl = memchr(g_up.data + start, '\n', g_up.len - start);
+    size_t len = nl ? (size_t)(nl - (g_up.data + start)) : g_up.len - start;
+    note_outgoing(g_up.data + start, len);
+    start += len + 1;
+  }
+  g_up.len = 0;
 }
 
 static int copy_loop(int s) {
   char chunk[65536];
   int stdin_open = 1;
-  int reconnects = 0;
+  int losses = 0;
   for (;;) {
     struct pollfd p[2] = {{stdin_open ? 0 : -1, POLLIN, 0}, {s, POLLIN, 0}};
     int r = poll(p, 2, -1);
@@ -918,15 +1037,27 @@ static int copy_loop(int s) {
         if (from_server(chunk, (size_t)n) != 0) return 0; /* the host stopped reading */
       } else {
         close(s);
+        if (g_own) reap_own();
         /* Half a line from the server is half an answer: dropped, its request answered below. */
         g_down.len = 0;
-        if (!stdin_open && g_pending_len == 0) return 0; /* the session's end */
-        if (answer_pending() != 0) return 0;
-        if (!stdin_open) return 0;
-        if (++reconnects > RECONNECTS || (s = reconnect()) < 0) {
-          note("lost the shared server; ending this session");
+        g_replaying = 0;
+        if (g_own || !stdin_open) note_rest();
+        if (answer_pending(g_own ? LOST_OWN : LOST_SHARED) != 0) return 0;
+        if (!stdin_open) return 0; /* the session's end */
+        if (g_own) {
+          note("the server of this session's own ended; ending this session");
           return 1;
         }
+        s = reconnect(++losses);
+        if (s == HOST_GONE) return 0;
+        if (s < 0) {
+          note_rest();
+          answer_pending(LOST_OWN);
+          note("the server of this session's own cannot be started; ending this session");
+          return 1;
+        }
+        /* The lines the lost server took nothing of. */
+        if (from_session(s, "", 0) != 0) shutdown(s, SHUT_WR);
         continue;
       }
     }
@@ -940,7 +1071,7 @@ static int copy_loop(int s) {
         }
       } else {
         stdin_open = 0;
-        if (g_up.len && write_all(s, g_up.data, g_up.len) == 0) g_up.len = 0;
+        if (g_up.len && write_all(s, g_up.data, g_up.len) == 0) note_rest();
         shutdown(s, SHUT_WR);
       }
     }
