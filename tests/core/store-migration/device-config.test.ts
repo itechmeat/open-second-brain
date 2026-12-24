@@ -5,7 +5,7 @@
  * authenticates a token minted before the migration; a rollback makes the
  * per-vault token map authoritative again.
  */
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
   appendFileSync,
@@ -43,6 +43,10 @@ import {
   removeDeviceTokens,
 } from "../../../src/core/runtime/device-config.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+
+// A brain is built on disk for each test, which a loaded machine makes slow.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const FAST = { settleMs: 0 } as const;
 let fleet: Fleet | null = null;

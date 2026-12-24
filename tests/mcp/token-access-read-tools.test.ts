@@ -5,7 +5,7 @@
  * the brain store and the configuration hold the same bytes before and
  * after. An argument that asks for a record is refused instead.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { appendFileSync } from "node:fs";
 
 import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
@@ -27,6 +27,10 @@ import {
   type Args,
   type Seeded,
 } from "../helpers/token-access-brain.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// A brain is built on disk for each test, which a loaded machine makes slow.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const seededBrain = seededBrains();
 

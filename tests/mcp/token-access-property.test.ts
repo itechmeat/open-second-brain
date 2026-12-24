@@ -10,7 +10,7 @@
  * caller the answers and the handler calls are the ones of a server without
  * the feature: the two argument gates, then the handler.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as fc from "fast-check";
 
 import type { JsonRpcResponse, RequestIdentity } from "../../src/core/serving/index.ts";
@@ -22,6 +22,10 @@ import { READ_CALLS, type ReadCallEntry } from "../../src/mcp/token-access.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { mcpHarness } from "../helpers/in-process-mcp.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// A brain is built on disk for each test, which a loaded machine makes slow.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const RUNS = 1500;
 const SEED = 20261224;

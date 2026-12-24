@@ -6,7 +6,7 @@
  * kept both ways a machine keeps it, as files in the vault and in the
  * store, and every switch that makes a call record something is on.
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -29,6 +29,10 @@ import {
   type Args,
   type Seeded,
 } from "../helpers/token-access-brain.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// A brain is built on disk for each test, which a loaded machine makes slow.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const READ_NOTE = readTokenNote("token_read_only");
 

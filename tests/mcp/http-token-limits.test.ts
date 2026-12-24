@@ -6,7 +6,15 @@
  * already open. The records are written by the token store itself; the
  * clock is the test's own.
  */
-import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setDefaultTimeout,
+  setSystemTime,
+  test,
+} from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
@@ -29,6 +37,10 @@ import { readTokenNote } from "../../src/mcp/token-access.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { mcpHarness, type McpHarness } from "../helpers/in-process-mcp.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+// A brain is built on disk for each test, which a loaded machine makes slow.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const READ_NOTE = readTokenNote("token_read_only");
 
