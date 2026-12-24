@@ -243,6 +243,20 @@ describe("a host that works with another brain", () => {
     expect(drifted()).toEqual([]);
   });
 
+  test("its commands without the flags are named between single quotes too", () => {
+    install(theirs());
+    const old = released("v2.6.4.grok.toml")
+      .replaceAll('"/srv/brain"', JSON.stringify(second))
+      .replace(/^args = (.*)$/gm, (_, list: string) => {
+        const args = JSON.parse(list) as string[];
+        return `args = [${args.map((arg) => `'${arg}'`).join(", ")}]`;
+      });
+    expect(old).toContain(`'${second}'`);
+    put(grokConfig(), old, NOW);
+    expect(update("grok")).toMatchObject({ status: "error", brain: second });
+    expect(drifted()).toMatchObject([{ unprotected: true, brain: second }]);
+  });
+
   test("an install keeps an edit made while the other brain had the host", () => {
     install(theirs());
     const edited = edit(grokConfig(), "env = { ", PROXY);
@@ -318,6 +332,8 @@ describe("a hooks file of 2.6.4 whose time says nothing", () => {
     ["a program with a full path in front", "/usr/bin/env A=1 /opt/bun/bin/bun run "],
     ["a program in front of a path in the home folder", "/usr/bin/nice ~/.bun/bin/bun run "],
     ["a program in front of a path with a variable", "/usr/bin/nice $HOME/.bun/bin/bun run "],
+    ["the same between quotes", '/usr/bin/nice \\"$HOME\\"/.bun/bin/bun run '],
+    ["the same as Windows writes it", "C:/tools/nice.exe %USERPROFILE%/.bun/bin/bun.exe run "],
     ["a flag of Bun", "/opt/bun/bin/bun run --smol "],
   ])("%s stays", (_name, start) => {
     oldGrok("v2.6.4");

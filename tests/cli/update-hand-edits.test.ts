@@ -35,6 +35,7 @@ beforeEach(() => {
     XDG_CONFIG_HOME: join(home, "xdg"),
     XDG_STATE_HOME: join(home, "state"),
     GROK_HOME: join(home, ".grok"),
+    CODEX_HOME: join(home, ".codex"),
     VAULT_DIR: "",
   };
 });

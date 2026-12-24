@@ -122,7 +122,7 @@ export interface DriftedRegistration {
 
 /** From `run` to the file of ours it starts, in a hook command and in a list of arguments. */
 const START_RE =
-  /["\s]run(?=["\s])((?:(?!["\s]run["\s])[\s\S]){0,4000}?)[\\/](?:src[\\/]+cli[\\/]+(?:main|deps-bootstrap)\.ts|bin[\\/]+o2b\.js|hooks[\\/]+[a-z-]+\.ts)["\s]/g;
+  /["'\s]run(?=["'\s])((?:(?!["'\s]run["'\s])[\s\S]){0,4000}?)[\\/](?:src[\\/]+cli[\\/]+(?:main|deps-bootstrap)\.ts|bin[\\/]+o2b\.js|hooks[\\/]+[a-z-]+\.ts)["'\s]/g;
 
 /** Whether a file of the registration starts Bun on a file of ours without the start flags. */
 function startsWithoutFlags(entry: ManifestEntry | undefined): boolean {
