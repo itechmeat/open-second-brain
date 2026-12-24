@@ -38,7 +38,7 @@ The modules: rules, policy, decision model, pulse, upkeep, secrets, claims, view
 ## 4. Acceptance
 
 - [x] 4.1 The comparison with `loads-before.json` has no finding, and neither has the comparison of the sets with `accepted-loads.json`.
-- [ ] 4.2 One command, one tool and one hook that moved are started, and the files they really load are counted on both trees. The number is not higher than before the rewrite. Done for the hooks: 76 cases on both trees, 13 lower, 63 the same, none higher. Commands and tools were started on this tree alone and stay within the figures the tests recorded before.
+- [ ] 4.2 One command, one tool and one hook that moved are started, and the files they really load are counted on both trees. The number is not higher than before the rewrite. Done for the hooks: 74 of 76 cases on both trees, 12 lower, 62 the same, none higher. The two cases of the recall hook with the injection on rarely end under the frozen clock of the count, on either tree, and are not counted. Commands and tools were started on this tree alone and stay within the figures the tests recorded before.
 - [x] 4.3 The snapshots of the command surface, the tool surface and the stored data are unchanged.
 - [ ] 4.4 Answers of the changed commands and tools are the same bytes as on the base, taken on one scratch store on each side. Not done: only the hooks were compared so. For commands and tools the existing tests are the evidence.
 - [x] 4.5 The report shows fewer inner edges for each caller that had room, and none without a reason. The pull request names the numbers before and after.
