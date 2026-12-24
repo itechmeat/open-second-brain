@@ -266,7 +266,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
     env:
       NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
-      NPM_VERSION: 11.14.1
+      NPM_VERSION: 11.21.3
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -29,7 +29,7 @@ test("registry publish workflow keeps verification and identity boundaries", () 
     publish.indexOf("Pack checked tarball"),
   );
   expect(publish).toContain("npm@$NPM_VERSION");
-  expect(publish).toContain("NPM_VERSION: 11.14.1");
+  expect(publish).toContain("NPM_VERSION: 11.21.3");
   expect(publish).toContain("group: registry-publish-open-second-brain");
   expect(publish).toContain("cancel-in-progress: false");
   expect(publish).toContain(

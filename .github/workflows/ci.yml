@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 env:
-  NPM_VERSION: 11.14.1
+  NPM_VERSION: 11.21.3
 
 # A newer head of one pull request cancels the run of the older one. Every
 # other run (each push to main, the schedule, a dispatch) has a group of
