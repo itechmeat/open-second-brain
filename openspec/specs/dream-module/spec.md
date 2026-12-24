@@ -41,12 +41,12 @@ The directory `src/core/dream/` SHALL be the declared module `core/dream`, with 
 
 ### Requirement: Every value is a member of a group
 
-`openDream()` SHALL return a handle with the method `groups` and one method for each of its 19 groups: `pass`, `operations`, `scan`, `step`, `staged`, `owner`, `creation`, `run`, `dayLook`, `dayDue`, `dayStatus`, `forget`, `queue`, `queueStatus`, `replayStatus`, `agent`, `diagnostics`, `executor` and `executors`.
+`openDream()` SHALL return a handle with the method `groups` and one method for each group pinned in its door test.
 
 #### Scenario: The handle is opened
 
 - **WHEN** a fresh process opens the door and calls no group
-- **THEN** the handle holds one method for each named group, and no file of a group is loaded
+- **THEN** the handle holds one method for each pinned group, and no file of a group is loaded
 
 ### Requirement: A group loads its pinned files
 

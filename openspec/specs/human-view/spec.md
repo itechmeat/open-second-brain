@@ -30,8 +30,8 @@ The owner's words set the page's purpose: "about-me must hold exclusively about-
 
 #### Scenario: A personal project
 
-- **WHEN** a confirmed rule about the person names a personal project as a part of the owner's life
-- **THEN** `about-me.md` may show it
+- **WHEN** an agent records a rule about the person, of the facet `personal-project`, that names a project the store knows
+- **THEN** the rule is accepted and shown when the owner's own sentence in `raw` names that project, and refused when it does not
 
 ### Requirement: About me shows confirmed rules about the person only
 
@@ -84,11 +84,11 @@ A rule recorded as about the person SHALL be refused at write time when it names
 
 ### Requirement: The check reads a rule's words as they are meant
 
-The check of a rule about the person SHALL read the rule's words with invisible characters dropped and a link or path broken by a line closed up, and SHALL find a project written with any separators between its words; it SHALL NOT refuse a date, plain words in backticks, an identity rule's one site or profile link, or a two-letter word that is not written as the project writes it.
+The check of a rule about the person SHALL read the rule's words with invisible characters dropped and a link, or an absolute or home path, broken by a line closed up, and SHALL find a project written with any separators between its words; it SHALL NOT refuse a date, plain words in backticks, an identity rule's one site or profile link, or a two-letter word that is not written as the project writes it.
 
 #### Scenario: A date and a broken path
 
-- **WHEN** one rule about the person holds a date and another a path broken by a line
+- **WHEN** one rule about the person holds a date and another an absolute path broken by a line after a slash
 - **THEN** the first is accepted and the second is refused
 
 ### Requirement: The checks of a rule name nothing private
@@ -102,12 +102,21 @@ At a reach that withholds the private partition the checks SHALL read shared dat
 
 ### Requirement: A later check holds a rule back
 
-A later check SHALL hold back a rule about the person that names a project learned since: it leaves `about-me.md` at the next render, is listed on `rules.md` with the reason, and counts a strike. The owner's own classification, the owner's words (a rule's wording, `raw`, a rewording of a held-back rule, which ends the hold) and a removed rule SHALL never be checked, held back or counted, and nothing SHALL be deleted or retired by these checks.
+A later check SHALL hold back a rule about the person that names a project learned since: it leaves `about-me.md` at the next render, is listed on `rules.md` with the reason, and counts a strike.
 
 #### Scenario: A project learned later
 
 - **WHEN** the store learns a project that a rule about the person names
 - **THEN** the rule leaves `about-me.md` at the next render, stands on `rules.md` with the reason, and is neither deleted nor retired
+
+### Requirement: The owner's words are never checked
+
+No check of a rule about the person, at write time or later, SHALL check, hold back or count the owner's own classification, the owner's words (a rule's wording, `raw`, a rewording of a held-back rule, which ends the hold) or a removed rule. Nothing SHALL be deleted or retired by these checks.
+
+#### Scenario: The owner classifies a rule that names a project
+
+- **WHEN** the owner records a rule whose words name a known project as one about the person, and the later check runs
+- **THEN** the write is accepted, the rule is not held back and no strike is counted
 
 ### Requirement: Strikes ask for the owner's own sentence
 

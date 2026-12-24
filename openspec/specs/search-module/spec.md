@@ -172,7 +172,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: Every search operation is a member of one group
 
-`openSearch()` SHALL return a handle with the method `groups` and one method for each of its 47 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Each of the 233 members of the 44 groups that are no read groups SHALL be in exactly one of them. Opening the handle SHALL load no file and hold no state.
+`openSearch()` SHALL return a handle with the method `groups` and one method for each group pinned in its door test. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Each member of the groups that are no read groups SHALL be in exactly one of them. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -186,7 +186,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: The search handle has read groups for the state move
 
-The groups `migrationReads` and `writerLock` SHALL be read groups. `migrationReads` SHALL repeat the bindings `estimateIndexBuild` and `SEARCHABLE_STORE_STREAMS`, and its method SHALL import `index-estimate.ts` and `brain-store/constants.ts` alone. `writerLock` SHALL repeat the binding `isWriterLockHeld`, and its method SHALL import `store/writer-lock.ts` alone. The door SHALL export the types `SearchMigrationReadsGroup` and `SearchWriterLockGroup`.
+The groups `migrationReads` and `writerLock` SHALL be read groups, as `diagnostics` is. `migrationReads` SHALL repeat the bindings `estimateIndexBuild` and `SEARCHABLE_STORE_STREAMS`, and its method SHALL import `index-estimate.ts` and `brain-store/constants.ts` alone. `writerLock` SHALL repeat the binding `isWriterLockHeld`, and its method SHALL import `store/writer-lock.ts` alone. The door SHALL export the types `SearchMigrationReadsGroup` and `SearchWriterLockGroup`.
 
 #### Scenario: The state move asks for the writer lock
 
@@ -384,7 +384,7 @@ The functions that locate the search index SHALL be declared in `src/core/store/
 
 ### Requirement: The search handle has a group for diagnostics
 
-The search handle SHALL have the further group `diagnostics`, which holds the configuration reader, the sunset surveys, the rerank registry, the chunk and vector counts, the exclusion of held chunks, the summary of the recall telemetry, the entity extraction, the freshness reader and the endpoint check. It SHALL load only files a pass of the doctor loads on the base. Every member the handle had before SHALL stay in its group.
+The search handle SHALL have the read group `diagnostics`, which holds the configuration reader, the sunset surveys, the rerank registry, the chunk and vector counts, the exclusion of held chunks, the summary of the recall telemetry, the entity extraction, the freshness reader and the endpoint check. It SHALL load only files a pass of the doctor loads on the base. Every member the handle had before SHALL stay in its group.
 
 #### Scenario: A pass of the doctor
 

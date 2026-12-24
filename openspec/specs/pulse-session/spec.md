@@ -20,7 +20,7 @@ On a machine on the brain store, the session start context of a session SHALL ca
 
 ### Requirement: A project without board content adds no pulse block
 
-A project without items and work lines of other sessions, and a session with no project, SHALL add no pulse block to the session start context, not even a header.
+A project without open or answered items and without work lines of other sessions, and a session with no project, SHALL add no pulse block to the session start context, not even a header.
 
 #### Scenario: A project with no items
 - **WHEN** a session starts in project `beta`, whose project holds only closed items
@@ -340,7 +340,7 @@ On a host with hooks, the session-end event of a main session on the brain store
 
 ### Requirement: The end of a subagent or a child session is not recorded
 
-The session-end event of a subagent (an `agent_id` in the payload) or of a child session (`OPEN_SECOND_BRAIN_SESSION_ROLE` `child`) SHALL append no end record.
+The session-end event of a subagent (an `agent_id` in the payload) or of a child session (`OPEN_SECOND_BRAIN_SESSION_ROLE` `child`) SHALL append nothing.
 
 #### Scenario: A subagent ends
 - **WHEN** the session-end event carries an `agent_id`

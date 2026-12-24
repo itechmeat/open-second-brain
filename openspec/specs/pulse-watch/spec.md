@@ -76,7 +76,7 @@ The installer SHALL set up and keep a systemd user unit on Linux and a launchd a
 
 ### Requirement: The unit follows the view writer role
 
-The installer SHALL read the view writer role from the `settings` stream of `shared` only.
+The view writer role SHALL be read from the `settings` stream of `shared` only.
 
 #### Scenario: The writer machine (A11, manual)
 - **WHEN** the installer runs on a machine that holds the writer role
@@ -177,7 +177,7 @@ When a check of the loop finds a change it SHALL re-fold, rebuild the snapshot, 
 
 ### Requirement: A local board write wakes the service
 
-A board write or the session-end hook on this machine SHALL write one byte to it after its records are appended, without waiting for a reply and failing nothing when no service listens; a path that holds anything but a pipe SHALL never be written. On a byte the service SHALL run one check at once, so a write made on this machine reaches the page and the web page without waiting for the interval. A change that arrives by sync keeps the interval.
+A board write or the session-end hook on this machine SHALL write one byte to the wake channel of the service after its records are appended, without waiting for a reply and failing nothing when no service listens; a path that holds anything but a pipe SHALL never be written. On a byte the service SHALL run one check at once, so a write made on this machine reaches the page and the web page without waiting for the interval. A change that arrives by sync keeps the interval.
 
 #### Scenario: A local write (A17)
 - **WHEN** a board write is made on the machine while the service runs, with an interval of 60 seconds

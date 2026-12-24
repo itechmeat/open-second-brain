@@ -55,7 +55,7 @@ Once a brain has an owner, every path that can change the brain through dream SH
 
 ### Requirement: Another device is refused before anything is written
 
-On any device but the owner's the operations that need the role SHALL refuse with a named error that states the owner and how to transfer, before any model is asked and before any record or file is written.
+Once a brain has an owner, on any device but the owner's the operations that need the role SHALL refuse with a named error that states the owner and how to transfer, before any model is asked and before any record or file is written.
 
 #### Scenario: A live pass on another device
 

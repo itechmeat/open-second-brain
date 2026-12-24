@@ -215,7 +215,7 @@ A topic SHALL belong to a project scope or to the personal scope. Agents SHALL s
 
 ### Requirement: A project's identity
 
-One rule SHALL name the project of a working folder for every reader and writer that needs one: the records a session writes, topic scopes, project hubs, the session start, the scoped rules, the pulse board and the task board. It SHALL be the first that applies: the nearest `.o2b-vault.json` that names the serving vault and is not in a refused folder; else the git repository the folder is in; else by the repository's main folder; else no project.
+One rule SHALL name the project of a working folder for every reader and writer that needs one: the records a session writes, topic scopes, project hubs, the session start, the scoped rules, the pulse board and the task board. It SHALL be the first that applies: the nearest `.o2b-vault.json` that names the serving vault and is not in a refused folder; else the git repository the folder is in, by its remote's name, else by the name of its main folder; else no project.
 
 #### Scenario: A repository with no remote
 
@@ -267,7 +267,7 @@ Only the project's key SHALL be stored or shown: never a path, a host, an owner,
 
 ### Requirement: An upgrade keeps the groups of the boards
 
-Upgrading SHALL rename, split or move no group of the pulse board or the task board: where the key the release before this rule gave a folder outside a pointer (its repository's main folder name, by that release's own naming rules) differs from the key above and the pulse board holds a project of it, or the task board a card of it, that surface SHALL keep naming the folder by it; the key by the rule of a project's identity SHALL name only a project that surface holds no group of yet.
+Upgrading SHALL rename, split or move no group of the pulse board or the task board: where the key the release before this rule gave a folder outside a pointer (its repository's main folder name, by that release's own naming rules) differs from the key the rule of a project's identity gives and the pulse board holds a project of it, or the task board a card of it, that surface SHALL keep naming the folder by it; the key of that rule SHALL name only a project that surface holds no group of yet.
 
 #### Scenario: An upgrade keeps the groups
 - **WHEN** a store written by the release before holds pulse items and cards of a clone `checkout-a` whose remote names `atlas`, and an agent works there and in its worktree after the upgrade

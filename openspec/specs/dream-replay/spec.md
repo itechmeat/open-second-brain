@@ -55,7 +55,7 @@ When days are not covered, a pass SHALL evaluate each of them as its own window,
 
 ### Requirement: The reference is daily runs over the same admission history
 
-For any history, one replay SHALL end in the same promotions, retirements, archive moves, counters, deadlines, ledgers and queued model work as daily passes in which each record becomes visible on that admission window. Changes made by a person are held fixed in this comparison. Run identifiers and real run times MAY differ.
+For any history, one replay SHALL end in the same promotions, retirements, archive moves, counters, deadlines, ledgers and queued model work as daily passes in which each record becomes visible on its admission window, as "The admission window of a record is defined" states. Changes made by a person are held fixed in this comparison. Run identifiers and real run times MAY differ.
 
 #### Scenario: Replay equals daily
 

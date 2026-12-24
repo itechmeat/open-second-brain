@@ -106,7 +106,7 @@ An item SHALL have one kind of `question`, `approval`, `action` or `notice`, a s
 
 ### Requirement: Item texts are bounded
 
-Characters SHALL be counted as Unicode code points, and a line break is `\n`, `\r`, U+2028, U+2029, U+0085, a vertical tab or a form feed, one rule for every one-line field: such a field SHALL be refused when it holds one at a write, and a record that holds one SHALL be shown with the break collapsed. An item text outside its limit SHALL be refused with reason `invalid` naming the field: `summary` 1 to 400, no line break; `details` 1 to 1500, plain text (`null` in an edit clears it); `meanwhile` 1 to 200, no line break; `deadline` a calendar date `YYYY-MM-DD`; `change_text` 1 to 200; `key``key` 1 to 64 lower-case letters, digits and hyphens, starting with a letter or digit; `owner_language` a language tag.
+Characters SHALL be counted as Unicode code points, and a line break is `\n`, `\r`, U+2028, U+2029, U+0085, a vertical tab or a form feed, one rule for every one-line field: such a field SHALL be refused when it holds one at a write, and a record that holds one SHALL be shown with the break collapsed. An item text outside its limit SHALL be refused with reason `invalid` naming the field: `summary` 1 to 400, no line break; `details` 1 to 1500, plain text (`null` in an edit clears it); `meanwhile` 1 to 200, no line break; `deadline` a calendar date `YYYY-MM-DD`; `change_text` 1 to 140; `key` 1 to 64 lower-case letters, digits and hyphens, starting with a letter or digit; `owner_language` a language tag.
 
 #### Scenario: A date that does not exist
 - **WHEN** an agent raises an item with `deadline` `2026-02-30`
@@ -643,11 +643,15 @@ A call of the right shape SHALL be refused as a whole, in this order, for `child
 
 ### Requirement: A write answers with the group's compact board
 
-A successful write SHALL answer `status` `ok`, the board language, the project, `lines` (`recorded`, `already_recorded`, or `null` without `lines`), one result per change (`index`, `action`, `token` as shown or `null` for `checkpoint`, `outcome`), the project's work lines by session block, its open and answered items in compact form in the page's order (summaries cut to 120 characters; at most 15, with a count of the rest), the replies not yet picked up (owner answers cut to 400 characters) and the open items per agent. The answer SHALL name the board language and tell the agent to write owner-facing text in it.
+A successful write SHALL answer `status` `ok`, the board language, the project, `lines` (`recorded`, `already_recorded`, or `null` without `lines`), one result per change (`index`, `action`, `token` as shown or `null` for `checkpoint`, `outcome`, and for a change of an item the board holds the item's `kind` and `state` after the change), the project's work lines by session block, its open and answered items in compact form in the page's order (summaries cut to 120 characters; at most 15, with a count of the rest), the replies not yet picked up (owner answers cut to 400 characters) and the open items per agent. The answer SHALL name the board language and tell the agent to write owner-facing text in it.
 
 #### Scenario: Replies reach the agent in the next response
 - **WHEN** the owner answered item `osb5` through the verb and the agent of its project then writes anything
 - **THEN** the response lists item `osb5` under `replies` with the owner's text
+
+#### Scenario: The kind and the state in a result
+- **WHEN** an agent closes the question `osb5`
+- **THEN** the result of that change has `action` `close`, `token` `osb5`, `kind` `question` and `state` `closed`
 
 #### Scenario: Many items
 - **WHEN** the project holds 22 open items
@@ -943,7 +947,7 @@ Each item of the board's JSON SHALL carry `diff`, a list of at most ten entries,
 
 ### Requirement: An agent writes a text for every change of an item
 
-Every change an agent makes to an item SHALL carry `change_text` in the same tool call: one short sentence in the board language, at most 200 code points, one line, that the owner reads as a notification, what changed and for what, the thing named in words. The field description SHALL say so and forbid identifiers, tokens, paths, code, links, own abbreviations and references to earlier messages. A change of an item without `change_text` SHALL fail as invalid parameters naming `change_text`.
+Every change an agent makes to an item SHALL carry `change_text` in the same tool call: one short sentence in the board language, at most 140 code points, one line, that the owner reads as a notification, what changed and for what, the thing named in words. The field description SHALL say so and forbid identifiers, tokens, paths, code, links, own abbreviations and references to earlier messages. A change of an item without `change_text` SHALL fail as invalid parameters naming `change_text`.
 
 #### Scenario: A raise without a text (A22)
 - **WHEN** an agent raises an item with no `change_text`
@@ -955,7 +959,7 @@ Every change an agent makes to an item SHALL carry `change_text` in the same too
 
 ### Requirement: A change text is refused by an exact rule
 
-A `change_text` SHALL be refused `invalid` naming `change_text` when, after both ends are trimmed, it is empty, longer than 200 code points, holds a line break, a square bracket, a backtick, an address (`://`) or, case-insensitively and as a substring, a phrase that refers to an earlier reading from the board language's row of the table in the design's D15 (a row for English and one for the user's language; a language with no row uses `en`). The same rule SHALL hold on every machine.
+A `change_text` SHALL be refused `invalid` naming `change_text` when, after both ends are trimmed, it is empty, longer than 140 code points, holds a line break, a square bracket, a backtick, an address (`://`) or, case-insensitively and as a substring, a phrase that refers to an earlier reading from the board language's row of the table in the design's D15 (a row for English and one for the user's language; a language with no row uses `en`). The same rule SHALL hold on every machine.
 
 #### Scenario: A text in square brackets (A22)
 - **WHEN** an agent edits an item with the text `[note] moved`
@@ -970,7 +974,7 @@ A `change_text` SHALL be refused `invalid` naming `change_text` when, after both
 - **THEN** the call is refused `invalid` naming `change_text`
 
 #### Scenario: A text of two lines or too long
-- **WHEN** an agent edits an item with a text of two lines, or one of 201 code points
+- **WHEN** an agent edits an item with a text of two lines, or one of 141 code points
 - **THEN** the call is refused `invalid` naming `change_text`
 
 #### Scenario: Every phrase of the table
@@ -2187,7 +2191,7 @@ The tokens a change text may not hold SHALL be the token of every item on the bo
 
 ### Requirement: A change text is at most 140 code points on a new write
 
-A change text, an item's and the sentence of a write of work lines alike, SHALL be refused `invalid` naming its property when it holds more than 140 code points after both ends are trimmed, with a message that names the limit. A text a record already holds, of up to 200 code points as releases before 2.5.0 stored it, SHALL still fold and be shown. This takes the place of the limit of 200 that change pulse-repair states.
+A change text, an item's and the sentence of a write of work lines alike, SHALL be refused `invalid` naming its property when it holds more than 140 code points after both ends are trimmed, with a message that names the limit. A text a record already holds, of up to 200 code points as releases before 2.5.0 stored it, SHALL still fold and be shown.
 
 #### Scenario: At the limit and one over
 - **WHEN** a change text holds 140 code points, and then one of 141

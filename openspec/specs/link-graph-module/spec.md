@@ -27,7 +27,7 @@ Define how Open Second Brain exposes the link graph, scopes its state and preser
 
 ### Requirement: The door is the only public entry
 
-`src/core/brain/link-graph/index.ts` SHALL export exactly one value, the opener `openLinkGraph`, and types by whole type exports. The handle `openLinkGraph()` returns SHALL have the method `groups` and one method for each of its 16 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. The 48 members SHALL each be in exactly one group.
+`src/core/brain/link-graph/index.ts` SHALL export exactly one value, the opener `openLinkGraph`, and types by whole type exports. The handle `openLinkGraph()` returns SHALL have the method `groups` and one method for each group pinned in its door test. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Each member SHALL be in exactly one group.
 
 #### Scenario: The inventory is checked
 

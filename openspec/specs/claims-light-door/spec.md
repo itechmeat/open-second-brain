@@ -27,12 +27,12 @@ Define the shape of the door of `core/claims` in Open Second Brain: an opener an
 
 ### Requirement: Every claims operation is a member of one group
 
-The handle `openClaims()` returns SHALL have the method `groups` and one method for each of its 27 groups. Each group method SHALL load exactly the files pinned for its group and return their members, each member the identical binding its file declares. Each of the 143 members of the 23 groups that are no read groups SHALL be in exactly one of them. `groups` SHALL return the members of the named groups in one object.
+The handle `openClaims()` returns SHALL have the method `groups` and one method for each group pinned in its door test. Each group method SHALL load exactly the files pinned for its group and return their members, each member the identical binding its file declares. Each member of the groups that are no read groups SHALL be in exactly one of them. `groups` SHALL return the members of the named groups in one object.
 
 #### Scenario: The handle is opened
 
 - **WHEN** `openClaims()` returns
-- **THEN** its keys are `groups` and the group names `schemaPack`, `schemaAdmin`, `deadEnds`, `attributes`, `labels`, `labelSuggest`, `derivedFacts`, `designNotes`, `claimGraph`, `tensions`, `tensionVerdicts`, `ledger`, `truth`, `guards`, `entityNames`, `entityScope`, `entityIndex`, `entityLexicon`, `entities`, `entityMerge`, `extraction`, `decomposition`, `beliefs`, `entityReads`, `upkeepScan`, `upkeepReads` and `diagnosticReads`, each a function
+- **THEN** its keys are `groups` and the names of the pinned groups, each a function
 
 #### Scenario: A group is loaded
 
@@ -46,7 +46,7 @@ The handle `openClaims()` returns SHALL have the method `groups` and one method 
 
 ### Requirement: The claims read groups repeat members
 
-The group `entityReads` is a read group: it SHALL repeat the bindings a search reads, `listEntities`, `resolvePersonDerivedIndex`, `ENTITY_STATUS_SCOPE`, `entityStatusInScope`, `normalizeEntityName`, `derivePersonNameVariants`, `isPersonCategory` and `personNameComparisonForm`, without loading `entities/page-scope.ts`.
+The groups `entityReads`, `upkeepScan`, `upkeepReads` and `diagnosticReads` SHALL be read groups, whose members repeat bindings of the other groups. `entityReads` SHALL repeat the bindings a search reads, `listEntities`, `resolvePersonDerivedIndex`, `ENTITY_STATUS_SCOPE`, `entityStatusInScope`, `normalizeEntityName`, `derivePersonNameVariants`, `isPersonCategory` and `personNameComparisonForm`, without loading `entities/page-scope.ts`.
 
 #### Scenario: A search reads entities
 

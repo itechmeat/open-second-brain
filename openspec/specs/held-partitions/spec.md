@@ -149,7 +149,7 @@ Leaving SHALL clear this machine's device-local state of the partition: its reco
 
 ### Requirement: Leaving the private partition clears the board's state of it
 
-Leaving `private` SHALL also clear the board's device-local state that belongs to that partition: the HTML page, the quiet notice's day state and the index of transcript paths a hook was handed (`board/session-paths.json`), the last under its own lock; A removal of that index that fails SHALL refuse the leave (`clear-failed`) with the partition still held, never a clean leave with the file in place.
+Leaving `private` SHALL also clear the board's device-local state that belongs to that partition: the HTML page, the quiet notice's day state and the index of transcript paths a hook was handed (`board/session-paths.json`), the last under its own lock. A removal of that index that fails SHALL refuse the leave (`clear-failed`) with the partition still held, never a clean leave with the file in place.
 
 #### Scenario: The transcript paths are cleared
 

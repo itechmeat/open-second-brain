@@ -88,7 +88,7 @@ The door SHALL export the value `openPortability` and types, and nothing else, t
 
 ### Requirement: A group loads its own files
 
-The groups SHALL be `preferences`, `bank`, `graph`, `knowledgePack`, `okf`, `sources`, `pointer`, `profiles`, `origins` and `recallSources`. A group method SHALL load exactly the files pinned for its group, by literal dynamic imports, and return their members, each the identical binding its file declares. `groups` SHALL return the members of the named groups in one object.
+The handle SHALL have one method for each group pinned in its door test. A group method SHALL load exactly the files pinned for its group, by literal dynamic imports, and return their members, each the identical binding its file declares. `groups` SHALL return the members of the named groups in one object.
 
 #### Scenario: Opening the handle
 

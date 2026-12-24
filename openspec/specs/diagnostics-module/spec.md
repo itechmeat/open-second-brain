@@ -27,7 +27,7 @@ The directory `src/core/brain/doctor/` SHALL be the declared module `core/brain/
 
 ### Requirement: The door holds the opener and the types
 
-The door `src/core/brain/doctor/index.ts` SHALL export the value `openDoctor` and type names only. The handle SHALL have the method `groups` and one method for each of the 6 groups of the design. Each group method SHALL load its files by literal relative dynamic imports and return the bindings those files declare.
+The door `src/core/brain/doctor/index.ts` SHALL export the value `openDoctor` and type names only. The handle SHALL have the method `groups` and one method for each group pinned in its door test. Each group method SHALL load its files by literal relative dynamic imports and return the bindings those files declare.
 
 #### Scenario: The door is imported
 

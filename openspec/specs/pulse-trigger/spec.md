@@ -36,11 +36,11 @@ The time limit and the batching window SHALL be read only from the keys `pulse_c
 
 ### Requirement: The command receives one JSON document per batch
 
-The command SHALL run through the platform shell with one JSON document on standard input: `schema` 2, `event` `pulse-changed`, the store id, the device, the board language, `changes` (`op`, `token`, `previous_token`, `item`, `project`, `summary`, `waiting`, `state`, `origin`, `at`, `id`, `text`), `line_changes` (`project`, `session`, `now`, `recent`, `next`, `text`), `previous_change_at`, `seconds_since_previous`, the snapshot's path and `counts`. A token SHALL be the item's spelling as the page shows it (`osb4`, `q1`, or a 2.2.0 number for an item raised under 2.2.0). `origin` SHALL be that of the record whose `id` the change carries: `local` (this machine's record), `sync` (another device's) or `time` (no record). `id` SHALL be the identifier of the record that made the change, the same on every machine and for ever, and `text` the sentence the snapshot holds for that change (the agent's `change_text` or a fixed sentence), rendered in the board language of the rebuild that built the document; a payload queued before a change of the board language SHALL keep the language it was built in. A `stale` change, which has no record, SHALL carry `id` `null` and the fixed sentence of the stale mark. The fields `number` and `previous_number` of schema 1 SHALL be gone, and the changelog SHALL name the change for an operator's `pulse_command`. The `text` of a line change SHALL be as "A line change carries the sentence of its write" states.
+The command SHALL run through the platform shell with one JSON document on standard input: `schema` 2, `event` `pulse-changed`, the store id, the device, `language`, `changes`, `line_changes`, `project_changes`, `previous_change_at`, `seconds_since_previous`, the snapshot's path and `counts`. The fields `number` and `previous_number` of schema 1 SHALL be gone, and the changelog SHALL name the change for an operator's `pulse_command`.
 
 #### Scenario: One raise
 - **WHEN** an agent raises item `osb14`, a blocked question in project `osb`, on a machine with a command, with the change text `Need your choice between the two schemas`
-- **THEN** the command's standard input is one JSON document with `schema` 2 and one change with `op` `raised`, `token` `osb14`, `project` `osb`, `kind` `question`, `waiting` `blocked`, `origin` `local`, `id` the raise record's identifier, `at` its time and `text` `Need your choice between the two schemas`
+- **THEN** the command's standard input is one JSON document with `schema` 2 and one change with `op` `raised`, `token` `osb14`, `project` `osb`, `project_spoken_name` `osb`, `kind` `question`, `actor` `agent`, `waiting` `blocked`, `origin` `local`, `id` the raise record's identifier, `at` its time and `text` `Need your choice between the two schemas`
 
 #### Scenario: The payload alone is enough (A22)
 - **WHEN** a handler keeps no state of its own and receives the document of an edit
@@ -58,45 +58,133 @@ The command SHALL run through the platform shell with one JSON document on stand
 - **WHEN** the previous board change was at 10:00:00 UTC and a batch starts with a change at 10:05:30 UTC
 - **THEN** `previous_change_at` is the 10:00:00 instant and `seconds_since_previous` is 330
 
+### Requirement: An item change has fixed fields
+
+Each entry of `changes` SHALL carry `op`, `token`, `previous_token`, `item`, `kind`, `project`, `project_name`, `project_spoken_name`, `actor`, `summary`, `waiting`, `state`, `origin`, `at`, `id`, `text`, `sentence_key`, `sentence_values`, `spoken_text`, `spoken`, `spoken_summary`, `language`, `details`, `changed`, `answer` and `reason`. A token SHALL be the item's spelling as the page shows it (`osb4`, `q1`, or a 2.2.0 number for an item raised under 2.2.0).
+
+#### Scenario: Every field is present
+- **WHEN** an agent raises an item with a summary and a change text only
+- **THEN** its change carries every field of the list, and those with no value are `null`
+
+### Requirement: A line change has fixed fields
+
+Each entry of `line_changes` SHALL carry `project`, `project_name`, `project_spoken_name`, `session`, `now`, `recent`, `next`, `text`, `spoken_text`, `spoken`, `language`, `origin` and `at`. `spoken` SHALL be `spoken_text`, else `text`. The `text` of a line change SHALL be as "A line change carries the sentence of its write" states.
+
+#### Scenario: A line change of another device
+- **WHEN** a sync brings new work lines of a session of project `osb` with a change text and no spoken text
+- **THEN** the line change carries every field of the list, `origin` `sync`, `spoken_text` `null` and `spoken` its `text`
+
+### Requirement: A change names its record and its sentence
+
+`origin` SHALL be that of the record whose `id` the change carries: `local` (this machine's record), `sync` (another device's) or `time` (no record). `id` SHALL be the identifier of that record, the same on every machine and for ever, and `null` when no record made the change. `text` SHALL be the sentence the snapshot holds for the change: the agent's `change_text` or a fixed sentence in English.
+
+#### Scenario: One record seen on two machines
+- **WHEN** an agent edits an item and the record reaches a second machine by sync, both with a command
+- **THEN** both changes carry the same `id` and `text`, one with `origin` `local` and the other with `sync`
+
+### Requirement: A change names its project for the ear
+
+`project_spoken_name` SHALL be the label the page shows for the project of the change, and never `null`: the display name when one is set, else the group's own name, for a 2.2.0 group its key, and the name of "Outside projects" for that group.
+
+#### Scenario: A project with and without a display name
+- **WHEN** one change is of project `alpha`, which has no display name, and another of project `my-app`, named `My App`
+- **THEN** their `project_spoken_name` is `alpha` and `My App`
+
+### Requirement: A change names who made it
+
+`actor` SHALL be `owner` when a record of the owner's authority made the change, `product` when no record made it, and `agent` otherwise. A rename made through the agent's tool and an automatic renumber keep the authority their records carry, and their `actor` SHALL follow it.
+
+#### Scenario: Three makers
+- **WHEN** an agent relays the owner's answer to one item, the owner closes another from a terminal, and an agent's silence is reported
+- **THEN** the `actor` of the three changes is `agent`, `owner` and `product`
+
+### Requirement: A change carries the writer's spoken sentence
+
+`spoken_text` SHALL be the short sentence for the ear the writing agent gave, and `null` when the record holds none, as a record of an earlier release. A mark of a notice seen SHALL be known by the marker `via` `seen` of its record and never by its sentence; its change SHALL carry `spoken` and `spoken_summary` `null`, with `text` unchanged.
+
+#### Scenario: The owner marks a notice seen
+- **WHEN** the owner marks a notice seen on the page
+- **THEN** its `closed` change carries `text` `Marked as seen by the owner on the page.` with `spoken` and `spoken_summary` `null`
+
+### Requirement: A change carries the details of its item
+
+`details` SHALL hold the item's details exactly as the snapshot item holds them, uncut, and `null` when it holds none. Every other field of the item SHALL stay whole as well.
+
+#### Scenario: Long details
+- **WHEN** an agent raises an item with details of 1500 characters in several lines
+- **THEN** the change carries them character for character
+
+### Requirement: An edit names the fields it changed
+
+`changed` SHALL hold, on an `edited` change only, the names of the item fields whose value differs between the previous and the current snapshot item, in the order `kind`, `summary`, `details`, `waiting`, `meanwhile`, `deadline`. It SHALL be `null` on every other op, on an item the previous snapshot did not hold, and when no such field differs: there `null` means that the change is not known or that nothing editable differs.
+
+#### Scenario: Two fields edited
+- **WHEN** an agent edits the deadline and the summary of an item in one change
+- **THEN** the `edited` change carries `changed` `["summary", "deadline"]`
+
+### Requirement: A change carries the answer and the reason of its own record
+
+`answer` SHALL be the answer text the record of an `answered` change holds, or of a `closed` or `withdrawn` change that ends with an answer. `reason` SHALL be the reason the record of a `reopened` change holds. Both SHALL be read from the record the change's `id` names and SHALL be `null` on every other op and where that record carries none, so a later change of the item does not leak into an earlier one.
+
+#### Scenario: An answer and a later edit
+- **WHEN** an item is answered, and is edited after the document of the answer was sent
+- **THEN** the `answered` change carries the answer, and the `edited` change carries `answer` and `reason` `null`
+
+### Requirement: A queued change gets the fields its release did not write
+
+A queued change of a release before a field existed SHALL be delivered with the field filled by the same rules. `actor`, `answer` and `reason` SHALL come from the record's entry in the snapshot, found by its `id`; without that entry `actor` SHALL be `product` for a change without `id`, else `agent`, and the other two `null`. `details` SHALL come from the snapshot item while the item is on the board, else be `null`, and `changed` SHALL be `null`.
+
+#### Scenario: A queue without the fields
+- **WHEN** a queue an earlier release left holds the owner's answer to an item still on the board and an edit of an item that left it, both without these fields
+- **THEN** the answer is delivered with `actor` `owner`, its `answer` and the item's `details`, and the edit with `actor` `agent` and `details`, `changed`, `answer` and `reason` `null`
+
 ### Requirement: Each item change has one op
 
-A rebuild SHALL report at most one change per item it held at the previous snapshot, with the first `op` that holds of `reopened`, `closed` or `withdrawn`, `answered`, `renumbered` or `renamed`, `adopted`, `edited` and `stale`, and at most one line change per session block whose lines differ. A change's `id`, `at` and `text` SHALL be those of the item's entry of that op, the newest such. An item this machine did not hold at the previous snapshot (new to it, or back after its retention) SHALL be one change with its newest entry, that entry's op, id, time and text, `raised` only when the newest entry is the raise. A token whose number and letters both changed between two rebuilds SHALL be two changes, `renumbered` then `renamed`, each with its own record and its own pair of tokens. An item that leaves the board SHALL be one `archived` change that carries the archive record's own id, time and text when a record took it off, and `id` `null`, the instant it took effect and the fixed sentence when a retention or a checkpoint did. Nothing else SHALL be a change: an item that stops being stale, an older round's answers, a newer update time alone.
+A rebuild SHALL report at most one change per item, with one `op` of `raised`, `reopened`, `closed`, `withdrawn`, `answered`, `edited`, `moved` and `renumbered`, chosen as "A silent op never hides a spoken one" states, and at most one line change per session block whose lines differ. The change's `id`, `at` and `text` SHALL be those of the chosen record. Nothing else SHALL be a change of an item: an item that leaves the board or stops being stale, an older round's answers, a newer update time alone.
 
 #### Scenario: Answered and renumbered in one rebuild
 - **WHEN** one rebuild finds item `osb5` renumbered from `osb4` and answered by the owner
 - **THEN** the command receives one change for it, with `op` `answered`, `token` `osb5` and `previous_token` `osb4`
 
-#### Scenario: Letters renamed
-- **WHEN** project `gf` is renamed to `fx`
-- **THEN** each of its items is one change with `op` `renamed`, `token` `fx<n>` and `previous_token` `gf<n>`
+#### Scenario: The origin of a change
+- **WHEN** an item raised on another device is answered on this machine and a rebuild runs
+- **THEN** the `answered` change carries `origin` `local`, and the `raised` change of the same item on another machine carries `origin` `sync`
 
-#### Scenario: Renumbered and renamed between two rebuilds
-- **WHEN** one rebuild finds item `gf4` both renumbered and renamed, now `fx5`
-- **THEN** the command receives two changes for it, `renumbered` from `gf4` to `gf5` and `renamed` from `gf5` to `fx5`, each with the id, time and text of its own record
+#### Scenario: A fixed sentence is English
+- **WHEN** a renumber record, which stores no sentence, is folded on a machine whose last board write stated another language than English
+- **THEN** the `renumbered` change of the payload and the item's entry in the snapshot hold the English sentence
+
+### Requirement: An item new to this machine is one change
+
+An item this machine did not hold at the previous snapshot, new to it or back after its retention, SHALL be one change with the op, id, time and text of its newest own entry that is neither a renumber nor a move, `raised` only when that entry is the raise. An item first seen already closed or withdrawn SHALL make no change.
 
 #### Scenario: An item new to this machine
 - **WHEN** a synced shard brings an item this machine did not hold, raised and edited on the other machine
 - **THEN** the command receives one change for it with the newest entry's op `edited`, its id, its time and its text, `previous_token` `null` and `origin` `sync`
 
-#### Scenario: The origin of a change
-- **WHEN** an item raised on another device is answered on this machine and a rebuild runs
-- **THEN** the `answered` change carries `origin` `local`, and the `raised` change of the same item on another machine carries `origin` `sync`
+### Requirement: Letters, adoptions and silences are no change of an item
+
+A rename of a project's letters, an adoption of a 2.2.0 group and an agent's silence SHALL each be one entry of `project_changes` (`letters_changed`, `group_adopted`, `agent_stale`) and no change of any item. No change of an item SHALL have the `op` `renamed`, `adopted`, `stale` or `archived`.
+
+#### Scenario: Letters renamed
+- **WHEN** project `gf` with several items is renamed to `fx`
+- **THEN** the command receives one `letters_changed` with `previous_letters` `gf` and `letters` `fx`, and `changes` is empty
+
+#### Scenario: Renumbered and renamed between two rebuilds
+- **WHEN** one rebuild finds item `gf4` both renumbered and its project's letters renamed, now `fx5`
+- **THEN** the command receives one `renumbered` change with `token` `fx5`, `previous_token` `gf4` and the id of the renumber record, and one `letters_changed` with the id of the rename record
 
 #### Scenario: An archive record
-- **WHEN** a board write appends an archive record for an item and a rebuild runs
-- **THEN** the `archived` change carries that record's id, time and text, and when the retention of an item ends with no record the change carries `id` `null` and the fixed sentence
-
-#### Scenario: A fixed sentence in the board language
-- **WHEN** a renumber record, which stores no sentence, is folded on a machine with the user's language as the board language
-- **THEN** the `renumbered` change of the payload and the item's entry in the snapshot hold the sentence in the user's language; a payload queued before a change of the board language is delivered in the language it was built in
+- **WHEN** an archive record takes an item off the board, or its retention ends with no record, and a rebuild runs
+- **THEN** no change is made for it
 
 #### Scenario: An item turns stale
 - **WHEN** an open item's author wrote its last board record in the project at 09:00 three days ago and a board entry point or a watch tick runs after 09:00 today
-- **THEN** the command receives one change with `op` `stale`, `origin` `time` and `at` the 09:00 instant of today
+- **THEN** the command receives one `agent_stale` in `project_changes` with `id` `null`, `origin` `time`, `actor` `product` and `at` the 09:00 instant of today, and `changes` is empty
 
 ### Requirement: Change times are the times the changes took effect
 
-`at` SHALL be the clock of the record that made the change or, for a change no record made, the instant it took effect (a retention end, a stale time). `seconds_since_previous` SHALL be the whole seconds from `previous_change_at` to the earliest `at` of the batch, never below 0, and `null` when there is no previous change.
+`at` SHALL be the clock of the record that made the change or, for a change no record made, the instant it took effect (the start of an agent's silence). `seconds_since_previous` SHALL be the whole seconds from `previous_change_at` to the earliest `at` of the batch, never below 0, and `null` when there is no previous change.
 
 #### Scenario: A synced record from a clock that runs behind
 - **WHEN** a local change at 10:05 was sent, and a record another device stamped 09:50 then arrives by sync
@@ -104,7 +192,7 @@ A rebuild SHALL report at most one change per item it held at the previous snaps
 
 #### Scenario: An item leaves by its retention date
 - **WHEN** a closed item kept until 2026-12-01 is folded on 2026-12-02 with nothing else changed
-- **THEN** the command receives one change with `op` `archived`, `origin` `time` and `at` the end of 2026-12-01 UTC
+- **THEN** the command receives no document, and the instant is no change time
 
 ### Requirement: The first snapshot on a machine is a baseline
 
@@ -278,13 +366,13 @@ Each change of `changes` and each line change of `line_changes` SHALL carry `pro
 - **WHEN** the display name `My App` is set for the project of key `my-app`, an item of it is answered and a session of it writes its lines
 - **THEN** the `answered` change carries `project` `my-app` and `project_name` `My App`, and the line change carries the same pair
 
-#### Scenario: An archive with no record
-- **WHEN** the retention of an item of the named project `my-app` ends with no record
-- **THEN** the `archived` change carries `id` `null`, the fixed sentence, `project` `my-app` and `project_name` `My App`, and nothing else of it differs from the change without a name
+#### Scenario: A change with no record
+- **WHEN** the open items of an agent in the named project `my-app` turn stale
+- **THEN** the `agent_stale` project change carries `id` `null`, `project` `my-app` and `project_name` `My App`
 
 #### Scenario: Changes of an adoption by the owner
 - **WHEN** the owner binds the 2.2.0 group `zz` to `my-app`, named `My App`, with `adopt`
-- **THEN** every change the rebuild reports for the items of `zz` carries `project` `my-app` and `project_name` `My App`, and the changes reported are those the diff reports for any adoption
+- **THEN** the rebuild reports one `group_adopted` project change with `group` `zz`, `project` `my-app` and `project_name` `My App`, and no change of an item of `zz`
 
 #### Scenario: Named in the changelog
 - **WHEN** the release notes of 2.3.1 are read
@@ -300,18 +388,18 @@ A change or a line change of a queue release 2.3.0 wrote (schema 2, no `project_
 
 ### Requirement: A notice is never reported stale
 
-The change command's document SHALL carry no change with `op` `stale` for a notice, however long the agent that raised it is silent, and the `stale` count of its `counts` SHALL count no notice. Every other change of a notice SHALL be reported as before, with its `kind`: its raise, an edit, the owner's answer, and the close the owner's mark writes, whose `text` is the fixed sentence of that mark.
+The change command's document SHALL carry no `agent_stale` for an agent whose only open items in a project are notices, however long the agent is silent, and the `stale` count of its `counts` SHALL count no notice. Every other change of a notice SHALL be reported as before, with its `kind`: its raise, an edit, the owner's answer, and the close the owner's mark writes, whose `text` is the fixed sentence of that mark.
 
 #### Scenario: A silent agent
 - **WHEN** an agent raised a notice and a blocked question three days ago at 09:00, wrote no board record in the project since, and a board entry point runs after 09:00 today on a machine with a command
-- **THEN** the command receives one change with `op` `stale` for the question and none for the notice, and the document's `counts.stale` is 1
+- **THEN** the command receives one `agent_stale` project change, no change of either item, and the document's `counts.stale` is 1
 
 #### Scenario: A notice raised
 - **WHEN** an agent raises a notice with the change text `The import fix is merged`
 - **THEN** the command receives one change with `op` `raised`, `kind` `notice` and that text
 
 #### Scenario: A notice marked seen
-- **WHEN** the owner marks that notice seen on the page, with board language `en`
+- **WHEN** the owner marks that notice seen on the page
 - **THEN** the command receives one change with `op` `closed` and the text `Marked as seen by the owner on the page.`
 
 #### Scenario: A snapshot an earlier release built

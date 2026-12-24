@@ -106,7 +106,7 @@ An operation MAY give its items a life: a time since the subject was first asked
 
 ### Requirement: A question that still stands is asked again
 
-A question that still stands after the queue closed its asking for another reason SHALL be asked again, at most five times, and the items that come after it SHALL follow its new asking (asked again themselves when the queue closed theirs). A standing verdict about a subject SHALL be the one settled last, by the store's clock, whatever the queue's order of the items.
+A question that still stands after the queue closed its asking for a reason other than the end of its life SHALL be asked again, at most five times, and the items that come after it SHALL follow its new asking (asked again themselves when the queue closed theirs). A standing verdict about a subject SHALL be the one settled last, by the store's clock, whatever the queue's order of the items.
 
 #### Scenario: A routing question asked again
 

@@ -41,7 +41,7 @@ Each entry of `exceptions` SHALL state the condition rule M1 gives for its targe
 
 ### Requirement: The door holds the opener and the types
 
-The door `src/core/view/index.ts` SHALL export the value `openView` and type names only. The handle SHALL have the method `groups` and one method for each of the groups `pass`, `auto`, `dreamStep`, `writer`, `recover`, `accept` and `topicPage`. Each group method SHALL load its files by literal relative dynamic imports and return members that are the identical bindings their files declare.
+The door `src/core/view/index.ts` SHALL export the value `openView` and type names only. The handle SHALL have the method `groups` and one method for each group pinned in its door test. Each group method SHALL load its files by literal relative dynamic imports and return members that are the identical bindings their files declare.
 
 #### Scenario: The door is imported
 

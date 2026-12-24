@@ -27,12 +27,12 @@ The directory `src/core/brain/sessions/` SHALL be the declared module `core/brai
 
 ### Requirement: The door exports what other code uses
 
-The door SHALL export by explicit name exactly the 17 values and 7 types of the inventory in the design: the names that outside source files which may ever use the door imported from the unit before it was declared. Each export SHALL be the original binding. Types SHALL be exported by whole `export type` statements. Names that only tests use, or only importers the plan keeps from the door, SHALL stay private.
+The door SHALL export by explicit name exactly the values and types pinned in its door test: the names that outside source files which may ever use the door imported from the unit before it was declared. Each export SHALL be the original binding. Types SHALL be exported by whole `export type` statements. Names that only tests use, or only importers the plan keeps from the door, SHALL stay private.
 
 #### Scenario: Public inventory
 
 - **WHEN** a consumer imports the door
-- **THEN** its value names and type names equal the inventory in the design, and nothing else is exported
+- **THEN** its value names and type names equal the inventory the door test pins, and nothing else is exported
 
 #### Scenario: A name only kept-out importers use
 

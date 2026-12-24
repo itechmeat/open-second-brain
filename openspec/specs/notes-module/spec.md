@@ -100,7 +100,7 @@ No importer SHALL import a shim of a notes file, tests and files of declared mod
 
 ### Requirement: Every notes operation other code uses is a member of one group
 
-The handle `openNotes()` returns SHALL have the method `groups` and one method for each of its 19 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. The 75 members SHALL each be in exactly one group.
+The handle `openNotes()` returns SHALL have the method `groups` and one method for each group pinned in its door test. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Each member SHALL be in exactly one group.
 
 #### Scenario: Which names are members
 

@@ -37,14 +37,14 @@ The types `MergePointerLookup`, `PageLifecycle` and `RulesBlockId` SHALL be expo
 
 ### Requirement: The handle has its pinned groups
 
-The handle `openRules()` returns SHALL have the method `groups` and one method per group, 35 in all, each typed by the group interface of its name. Twenty of them hold the operations: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror` and `prefilter`.
+The handle `openRules()` returns SHALL have the method `groups` and one method for each group pinned in its door test, each typed by the group interface of its name. These hold the operations: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror` and `prefilter`.
 
 #### Scenario: The handle is opened
 
 - **WHEN** `openRules()` returns
-- **THEN** its keys are the 35 group names and `groups`, each a function
+- **THEN** its keys are the names of the pinned groups and `groups`, each a function
 
-### Requirement: The rules handle has fifteen read groups
+### Requirement: The rules handle has read groups
 
 The groups `retrieval`, `recordReads`, `documentDeny`, `editHistory`, `pinnedRead`, `preferenceText`, `personRules`, `dreamPass`, `dreamScan`, `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` SHALL be read groups: each member SHALL repeat the identical binding of a member of another group or of a file the design names, so that a reader loads fewer files.
 
@@ -69,7 +69,7 @@ The groups `retrieval`, `recordReads`, `documentDeny`, `editHistory`, `pinnedRea
 
 ### Requirement: Every rule operation is a member of one group
 
-Each group method SHALL load exactly the files pinned for its group and return their members, each the identical binding its file declares. Each value the rule lifecycle door exported and `storeSignal` of `signal-state.ts` SHALL be a member of exactly one of the 20 groups that are no read groups, 282 members in all, except the 41 that left the module. `groups` SHALL return the members of the named groups in one object.
+Each group method SHALL load exactly the files pinned for its group and return their members, each the identical binding its file declares. Each value the rule lifecycle door exported and `storeSignal` of `signal-state.ts` SHALL be a member of exactly one of the groups that are no read groups, except the names that left the module. `groups` SHALL return the members of the named groups in one object.
 
 #### Scenario: A group is loaded
 

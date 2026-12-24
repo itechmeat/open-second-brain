@@ -340,6 +340,10 @@ The automatic migration SHALL NOT run inside the session start hook or the MCP s
 - **WHEN** the migration gate, the attempt record, this machine's run state (or the store it is kept in), the vault's legacy tree or the worker claim cannot be read right now
 - **THEN** the read is never taken as absent: a gate that cannot be read holds, a record that cannot be read is reported as a failure, a run state that cannot be read is never migrated over, a legacy tree that cannot be read is not "nothing to migrate", and a claim that cannot be read is never taken over or written under
 
+#### Scenario: A killed worker
+- **WHEN** the worker holding the lock is killed
+- **THEN** the lock is free at once (its recorded process is gone), a manual `o2b brain migrate-store` is not refused by it, and two starts taking it over at once leave exactly one holder
+
 ### Requirement: The migration worker runs under the runtime of the start
 
 The worker of the automatic migration SHALL run under the runtime that runs the start, named by its absolute path, never one looked up on PATH, and SHALL be detached on every platform so it outlives the start's process and its terminal.
@@ -347,10 +351,6 @@ The worker of the automatic migration SHALL run under the runtime that runs the 
 #### Scenario: A start with no Bun on PATH
 - **WHEN** a session starts under an absolute runtime path while PATH holds no Bun (an ssh session, an agent a macOS GUI started)
 - **THEN** the worker starts under that runtime and runs its attempt to its outcome
-
-#### Scenario: A killed worker
-- **WHEN** the worker holding the lock is killed
-- **THEN** the lock is free at once (its recorded process is gone), a manual `o2b brain migrate-store` is not refused by it, and two starts taking it over at once leave exactly one holder
 
 ### Requirement: A worker that does not start is a failed attempt
 

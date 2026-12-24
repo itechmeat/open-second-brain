@@ -475,12 +475,6 @@ The index SHALL be read as a regular file of its own name of at most one megabyt
 
 The index SHALL be removed by the leave of `private` and by the purge that runs when the private partition is lost without the store, each under the index's lock within a bounded wait, taken also when no file is there yet; only when no file is there and the index's folder refuses the lock's entry to this user (its permissions, a read-only mount) SHALL the index count as removed without the lock, since no writer can publish it into that folder.
 
-#### Scenario: A log that moved or was deleted
-
-- **GIVEN** the index names a path that is no longer a regular file
-- **WHEN** the enumeration runs
-- **THEN** no log is offered from it and `unreadable` does not name it
-
 #### Scenario: The file leaves with the private partition
 
 - **WHEN** the private partition is left with `o2b store partition leave private`, or its store marker is gone and a board command, a session start, a dream pass or the leave runs the purge
@@ -522,6 +516,12 @@ A removal that fails SHALL refuse the leave as `clear-failed`, the partition sti
 
 - **WHEN** the purge runs and the index's lock is held
 - **THEN** the purge removes the page as before, leaves the index file, and the next pass removes it
+
+#### Scenario: A log that moved or was deleted
+
+- **GIVEN** the index names a path that is no longer a regular file
+- **WHEN** the enumeration runs
+- **THEN** no log is offered from it and `unreadable` does not name it
 
 ### Requirement: An indexed session this store recorded
 

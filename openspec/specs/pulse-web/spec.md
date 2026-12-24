@@ -104,6 +104,10 @@ With an access token set, every route SHALL also be served under the prefix `/<t
 - **WHEN** `pulse_web_token` is set and a start asks `GET /health` with no prefix and no header
 - **THEN** it is served, and a request to any other route the same way is `401`
 
+#### Scenario: A token on loopback
+- **WHEN** `pulse_web_token` is set and the bind is loopback
+- **THEN** a request without the token is `401` and one with it is served
+
 ### Requirement: The page is one packaged document that inserts record text as text only
 
 The page SHALL be one packaged HTML document with fixed inline style and script, no external font, script or request, which fetches `/board.json` and builds the page with DOM methods. Every string that comes from a record SHALL be inserted as text and never as markup, into a script, into an attribute that loads a resource or that runs code, or as an address. Without script the document SHALL say where the Markdown page is.
@@ -319,10 +323,6 @@ The `Origin` check SHALL still apply to a top-level navigation that skips the `S
 
 A bind to an address that is not loopback SHALL be a machine setting (`pulse_web_bind`, one address) and SHALL require an access token (`pulse_web_token`); without one the service SHALL refuse the listener and keep the loop and the Markdown page working.
 
-#### Scenario: A wildcard bind (A20)
-- **WHEN** `pulse_web_bind` is `0.0.0.0` with a token set, and a request carries the `Host` `localhost` at the bound port
-- **THEN** the request is served, `status` and the Markdown page name `127.0.0.1` at that port, and neither line holds the token
-
 #### Scenario: A non-loopback bind without a token (A20)
 - **WHEN** `pulse_web_bind` names an address that is not loopback and `pulse_web_token` is unset
 - **THEN** the listener is refused, `status` prints `web` `listener-failed` naming `pulse_web_token`, and the Markdown page keeps working
@@ -331,9 +331,9 @@ A bind to an address that is not loopback SHALL be a machine setting (`pulse_web
 
 A wildcard bind SHALL be shown as the loopback address of its family in every address the product names (`status`, `open`, the session block, the Markdown page), and none of those address lines SHALL ever carry the access token.
 
-#### Scenario: A token on loopback
-- **WHEN** `pulse_web_token` is set and the bind is loopback
-- **THEN** a request without the token is `401` and one with it is served
+#### Scenario: A wildcard bind (A20)
+- **WHEN** `pulse_web_bind` is `0.0.0.0` with a token set, and a request carries the `Host` `localhost` at the bound port
+- **THEN** the request is served, `status` and the Markdown page name `127.0.0.1` at that port, and neither line holds the token
 
 ### Requirement: The page works behind a proxy
 
@@ -354,7 +354,7 @@ Nothing in the repository SHALL name a real host, domain, address or machine of 
 
 ### Requirement: Every answer carries the protective headers
 
-Every answer SHALL carry exactly these headers: the content security policy of the page, `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Resource-Policy: same-origin`; `Cache-Control` and `Content-Type` as stated for the route; `Content-Language: en` on `/`; and `X-Accel-Buffering: no` on `/events`.
+Every answer SHALL carry exactly these headers: the content security policy of the page, `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Resource-Policy: same-origin`; `Cache-Control` and `Content-Type` as stated for the route; `Content-Language: en` on `/`; `X-Accel-Buffering: no` on `/events`; and, on the files of the installable page, `ETag`.
 
 #### Scenario: The headers of the page
 - **WHEN** `/` is fetched
@@ -417,7 +417,7 @@ The fixed words of the web page SHALL be English whatever the board language; re
 
 ### Requirement: The page has the approved layout and the poster's character
 
-The page SHALL follow the approved layout: per project, what needs the owner first, then the open notices in a block of their own, then now, recent and next of the session blocks, then the closed tail; the token SHALL be a button that copies `=<token>` to the clipboard, disabled while the item is marked "number is changing".
+The look of the page SHALL be as `src/core/pulse/web/shell.html` builds it and `tests/core/pulse/web-look.test.ts` pins it. The page SHALL follow the approved layout: per project, what needs the owner first, then the open notices in a block of their own, then now, recent and next of the session blocks, then the closed tail; the token SHALL be a button that copies `=<token>` to the clipboard, disabled while the item is marked "number is changing".
 
 #### Scenario: The layout per project
 - **WHEN** a project holds open asks, open notices, session blocks and closed items
@@ -429,7 +429,7 @@ The page SHALL follow the approved layout: per project, what needs the owner fir
 
 ### Requirement: The page has a header bar and one card per project
 
-The look of the page SHALL be as `src/core/pulse/web/shell.html` builds it and `tests/core/pulse/web-look.test.ts` pins it: a dark header bar with the brand (a strong large title of at least 2rem), the four counts to its right (waiting for you, news, blocking work, closed recently), the stream state and the notification button at the right edge, one row from 56rem and restacked in three rows below for a phone; a paper background; one card per project with its letters as a badge.
+The page SHALL have a dark header bar with the brand (a strong large title of at least 2rem), the four counts to its right (waiting for you, news, blocking work, closed recently), the stream state and the notification button at the right edge, one row from 56rem and restacked in three rows below for a phone; a paper background; one card per project with its letters as a badge.
 
 #### Scenario: The header on a wide screen and on a phone
 
