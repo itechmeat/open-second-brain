@@ -330,6 +330,8 @@ describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
         const holds = () => fake.taken[0]!.lines.at(-1)?.includes("held") === true;
         expect(await waitFor(holds, 10_000)).toBe(true);
         const ended = session.end();
+        // The end of the input reaches the server first; only then is this loss the end.
+        expect(await waitFor(() => fake.taken[0]!.conn.readableEnded, 10_000)).toBe(true);
         fake.taken[0]!.conn.destroy();
         const error = (await session.answer("held"))["error"] as Frame;
         expect(String(error["message"])).toContain("the session ends");
