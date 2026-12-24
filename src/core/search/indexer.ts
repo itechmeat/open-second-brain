@@ -16,7 +16,7 @@
  */
 
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname } from "node:path";
 import { Database } from "bun:sqlite";
 
 import {
@@ -147,7 +147,11 @@ import {
 import { purgeStoreRecords } from "./brain-store/ingest.ts";
 import { STORE_INDEX_GENERATION_KEY } from "./brain-store/constants.ts";
 import { STORE_RECORD_PATH_PREFIX } from "../sources/provenance/store-record-path.ts";
-import { type FrontmatterCache, pageTextForRemote } from "../sources/provenance/reach-read.ts";
+import {
+  cacheForRecheck,
+  type FrontmatterCache,
+  pageTextForRemote,
+} from "../sources/provenance/reach-read.ts";
 import {
   carriesPrivateText,
   PRIVATE_REGION_PLACEHOLDER,
@@ -189,7 +193,7 @@ import {
 } from "./types.ts";
 import { SearchError } from "./search-error.ts";
 import type { ValidityWindow } from "./validity.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH } from "../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { closeDatabase } from "../sqlite-close.ts";
 import { renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
@@ -1213,7 +1217,9 @@ function censusChunkWindow(
  */
 async function formatChunkWindowMeasured(
   census: Extract<ChunkWindowCensus, { verdict: "over-window" | "estimate-undecided" }>,
+  withTotal: boolean,
 ): Promise<string> {
+  const total = withTotal ? ` of ${census.chunksMeasured}` : "";
   const { requireNextStep } = await import("../answers/next-step.ts");
   const step = requireNextStep(chunkWindowDiagnosticCode(census));
   const levers =
@@ -1221,7 +1227,7 @@ async function formatChunkWindowMeasured(
     `${CHUNK_SIZE_CONFIG_KEY}, or exclude the page from embedding. Then run: ${step.nextCommand}`;
   if (census.verdict === "estimate-undecided") {
     return (
-      `${census.chunksUndecided} of ${census.chunksMeasured} indexed chunk(s) cannot be ` +
+      `${census.chunksUndecided}${total} indexed chunk(s) cannot be ` +
       `placed inside the ${census.windowTokens}-token input window declared for ` +
       `${census.model}: the census cannot bound a token window with character counts - the ` +
       `average-rate estimate reads high on ordinary prose, and non-Latin scripts and dense ` +
@@ -1235,7 +1241,7 @@ async function formatChunkWindowMeasured(
       ? ""
       : ` A further ${census.chunksUndecided} chunk(s) the census cannot place either way.`;
   return (
-    `${census.chunksOverWindow} of ${census.chunksMeasured} indexed chunk(s) cannot fit the ` +
+    `${census.chunksOverWindow}${total} indexed chunk(s) cannot fit the ` +
     `${census.windowTokens}-token input window declared for ${census.model} even at a ` +
     `conservative estimate; chunks proved over the window are held back from embedding ` +
     `rather than sent and truncated, and \`o2b search status\` names the held ones in its ` +
@@ -1444,6 +1450,8 @@ interface OutboundCensus {
   readonly changed: number;
   /** The page and its hash behind each pending chunk. */
   readonly pageOf: ReadonlyMap<number, { readonly path: string; readonly hash: string }>;
+  /** What the pages were read through. */
+  readonly cache: FrontmatterCache;
 }
 
 function outboundCensus(
@@ -1451,6 +1459,7 @@ function outboundCensus(
   config: Pick<ResolvedSearchConfig, "vault">,
   scope: PendingVectorScope | undefined,
   hold: ChunkHoldExclusion | undefined,
+  firstOwedOnly = false,
 ): OutboundCensus {
   const cache: FrontmatterCache = new Map();
   const verdicts = new Map<string, PageForProvider>();
@@ -1461,6 +1470,7 @@ function outboundCensus(
   let chunks = 0;
   let changed = 0;
   for (const row of reads.pages(scope, hold)) {
+    if (firstOwedOnly && pending.length + changed > 0) break;
     let page = verdicts.get(row.path);
     if (page === undefined) {
       page = judgePage(config.vault, row.path, measuredVisibility(row.visibility), cache);
@@ -1488,7 +1498,8 @@ function outboundCensus(
     if (row.path.startsWith(STORE_RECORD_PATH_PREFIX)) records.add(row.path);
     else reasons.set(row.path, reason!);
   }
-  return { pending, withheld: embeddingWithheldOf(reasons, records.size, chunks), changed, pageOf };
+  const withheld = embeddingWithheldOf(reasons, records.size, chunks);
+  return { pending, withheld, changed, pageOf, cache };
 }
 
 function storeReads(store: Store): PendingReads {
@@ -1496,6 +1507,16 @@ function storeReads(store: Store): PendingReads {
     pages: (scope, hold) => store.findPendingChunkPages(scope, hold),
     content: (chunkId) => store.chunkContent(chunkId),
   };
+}
+
+/** What stays out of embedding when that is all that waits, else `null`; reads up to the first page owed. */
+function withheldWhenNothingIsOwed(
+  store: Store,
+  config: ResolvedSearchConfig,
+): EmbeddingWithheld | null {
+  const hold = chunkHoldExclusion(config) ?? undefined;
+  const census = outboundCensus(storeReads(store), config, undefined, hold, true);
+  return census.pending.length + census.changed > 0 ? null : census.withheld;
 }
 
 /** Options of {@link planEmbeddingSpend}. */
@@ -1810,7 +1831,8 @@ function unchangedSinceCensus(
   config: Pick<ResolvedSearchConfig, "vault">,
 ): PendingCensusEntry[] {
   if (outbound === null) return batch;
-  const cache: FrontmatterCache = new Map();
+  const paths = new Set(batch.flatMap((chunk) => outbound.pageOf.get(chunk.chunkId)?.path ?? []));
+  const cache = cacheForRecheck(outbound.cache, config.vault, paths);
   const hashes = new Map<string, string | null>();
   return batch.filter((chunk) => {
     const page = outbound.pageOf.get(chunk.chunkId);
@@ -2959,7 +2981,24 @@ function restoreLiveFromBak(bakPath: string, dbPath: string, lease: WriterLease)
  */
 export const HELD_CHUNK_REPORT_CAP = 20;
 
-export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexStatusSnapshot> {
+/** What a caller of {@link indexStatus} may ask it to leave out. */
+export interface IndexStatusOptions {
+  /** `false`: no warning names the chunk total, for a caller that is not told it. */
+  readonly chunkTotal?: boolean;
+  /**
+   * How far the pages that wait for a vector are read when the provider is on
+   * another machine. `full` (the default) reads each of them, for the refresh
+   * estimate and the count of what stays. `owed` stops at the first one that
+   * may be sent, and names the count only when there is none. `none` reads no
+   * page and names neither.
+   */
+  readonly pendingPages?: "full" | "owed" | "none";
+}
+
+export async function indexStatus(
+  config: ResolvedSearchConfig,
+  opts: IndexStatusOptions = {},
+): Promise<IndexStatusSnapshot> {
   let store: Store;
   try {
     store = await Store.open(config, { mode: "read" });
@@ -3088,7 +3127,7 @@ export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexSt
       chunkWindow !== null &&
       (chunkWindow.verdict === "over-window" || chunkWindow.verdict === "estimate-undecided")
     ) {
-      warnings.push(await formatChunkWindowMeasured(chunkWindow));
+      warnings.push(await formatChunkWindowMeasured(chunkWindow, opts.chunkTotal !== false));
     }
 
     // What the index holds back right now (chunk skip-and-hold, F2), read
@@ -3131,9 +3170,15 @@ export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexSt
       refreshPriceSource = quote.source;
       if (config.semantic.provider !== "disabled" && embeddingTextLeavesMachine(config.semantic)) {
         // What stays on this machine is no refresh the index owes.
-        const plan = planEmbeddingSpend(store, config);
-        embeddingWithheld = plan.withheld;
-        estimatedRefreshCostUsd = plan.pending.length === 0 ? 0 : plan.estimatedUsd;
+        const depth = opts.pendingPages ?? "full";
+        if (depth === "full") {
+          const plan = planEmbeddingSpend(store, config);
+          embeddingWithheld = plan.withheld;
+          estimatedRefreshCostUsd = plan.pending.length === 0 ? 0 : plan.estimatedUsd;
+        } else {
+          estimatedRefreshCostUsd = null;
+          if (depth === "owed") embeddingWithheld = withheldWhenNothingIsOwed(store, config);
+        }
       } else if (quote.usdPerMtok !== null && quote.usdPerMtok > 0) {
         estimatedRefreshCostUsd = planEmbeddingSpend(store, config).estimatedUsd;
       } else if (

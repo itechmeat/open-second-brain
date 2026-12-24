@@ -22,6 +22,44 @@ Text of the vault or the store SHALL be sent to an embedding provider on another
 - **WHEN** an open page with a private region is embedded
 - **THEN** the provider receives the page without the text of the region
 
+#### Scenario: A region longer than one chunk
+
+- **GIVEN** an open page whose private region is split over several chunks
+- **WHEN** the page is embedded
+- **THEN** no part of the region is sent
+
+#### Scenario: A tag that is one of the words
+
+- **GIVEN** an open page with the tag `access` or the alias `Sensitivity`
+- **WHEN** the vault is indexed
+- **THEN** the page is sent like any open page
+
+### Requirement: A page that repeats another page follows it
+
+A tension, a pledge, a distillation and an ingest summary SHALL be sent to another machine only when each page they repeat may be sent and holds no private region. A remote reader SHALL be shown one only when that reader may read the page it repeats. A distillation or a summary whose source is no page of the vault SHALL be judged by its own mark. The tension detector SHALL NOT read private regions.
+
+#### Scenario: The note became private later
+
+- **GIVEN** a pledge that was read from an open page
+- **WHEN** the page is marked private
+- **THEN** a remote reader does not see the pledge, and no text of it is sent
+
+#### Scenario: A tension of an earlier release
+
+- **GIVEN** a tension page with a sentence of a private region
+- **WHEN** the vault is indexed while the note still has a private region
+- **THEN** nothing of the tension page is sent
+
+### Requirement: Rerankers and decision models on another machine follow the same page rule
+
+A reranker, a rerank probe and a decision model on another machine SHALL NOT be sent text of a page whose visibility cannot be told, or of a page that may not be sent because of what it repeats. One entry on another machine SHALL make the whole provider chain count as such. A model on this machine SHALL be sent what it was sent before.
+
+#### Scenario: A page with a quoted key
+
+- **GIVEN** a page whose visibility cannot be told
+- **WHEN** results are reranked, notes recalled, labels suggested, or duplicates, entity names or tensions judged with a hosted model
+- **THEN** the request holds nothing of the page
+
 ### Requirement: The address used decides whether a provider is on this machine
 
 A provider SHALL count as on this machine only when it computes in the process, or when the host of its address is `localhost`, `127.0.0.1` or `::1` and no proxy of the environment applies to that host. Such a provider SHALL get every page. A request SHALL NOT follow a redirect.
@@ -48,7 +86,7 @@ A page that becomes private SHALL keep the vectors of its unchanged parts, and n
 
 ### Requirement: Text left out on purpose is counted and is no backlog
 
-The index run, the status, the check, the backfill and the doctor SHALL state how many pages and store records stay out and why, without a name, to a caller on this machine. Such text SHALL NOT be counted as pending, SHALL NOT be priced and SHALL NOT lead to advice to compute embeddings or to an answer that calls the index unfinished. Text of a page that changed after it was indexed SHALL NOT be sent and SHALL stay counted as pending. A remote caller SHALL NOT be told the count.
+The index run, the status, the check, the backfill and the doctor SHALL state how many pages and store records stay out and why, without a name, to a caller on this machine. Such text SHALL NOT be counted as pending, SHALL NOT be priced and SHALL NOT lead to advice to compute embeddings or to an answer that calls the index unfinished. Text of a page that changed after it was indexed SHALL NOT be sent and SHALL stay counted as pending.
 
 #### Scenario: Only private pages have no vector
 
@@ -59,6 +97,15 @@ The index run, the status, the check, the backfill and the doctor SHALL state ho
 
 - **WHEN** a backfill meets a page whose text is no longer the text that was indexed
 - **THEN** it sends nothing of the page and names the index run that will embed it
+
+### Requirement: A remote caller is not told how much text is left out
+
+A remote caller SHALL NOT be told the count of the text left out, nor totals of chunks and vectors from which it can be worked out.
+
+#### Scenario: The status of a remote caller
+
+- **WHEN** a remote caller asks for the status of an index with private pages
+- **THEN** the answer holds neither the count nor the totals of chunks and vectors
 
 ### Requirement: A page left out is not ranked lower for its missing vector
 

@@ -311,6 +311,8 @@ export const BRAIN_CONFIG_FILE = "_brain.yaml";
 export const BRAIN_MANUAL_FILE = "_BRAIN.md";
 export const BRAIN_ACTIVE_FILE = "active.md";
 export const BRAIN_LESSONS_FILE = "lessons.md";
+/** The digest `o2b brain profile` writes for readers that open one file. */
+export const BRAIN_PROFILE_FILE = "profile.md";
 /**
  * The compiled digest pages, vault-relative. Each is generated from records
  * (preferences, retired preferences, dead-ends) that may reserve themselves
@@ -319,11 +321,13 @@ export const BRAIN_LESSONS_FILE = "lessons.md";
  * (`isPathReadableAtReach`) therefore withholds these pages at remote reach;
  * their dedicated readers (`brain_context`, `brain_pre_compress_pack`, and
  * the `o2b://preferences/active` and `o2b://lessons` resources) render the
- * digest per reader instead.
+ * digest per reader instead. The profile has no such reader: it is a file for
+ * this machine.
  */
 export const BRAIN_COMPILED_DIGEST_RELS: ReadonlyArray<string> = Object.freeze([
   posix.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE),
   posix.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE),
+  posix.join(BRAIN_ROOT_REL, BRAIN_PROFILE_FILE),
 ]);
 /**
  * Operator-authored standing rules injected at the head of every session
@@ -425,7 +429,9 @@ export function isCompiledDigestRel(relPath: string): boolean {
   const tail = brainRootSegments(relPath);
   if (tail === null || tail.length !== 1) return false;
   const name = foldSegment(tail[0]!);
-  return [BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE].some((file) => foldSegment(file) === name);
+  return [BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE, BRAIN_PROFILE_FILE].some(
+    (file) => foldSegment(file) === name,
+  );
 }
 
 /**

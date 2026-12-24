@@ -13,6 +13,8 @@
  * opt-out for a single endpoint.
  */
 
+import { isLoopbackAddress } from "../paths/index.ts";
+
 /** Milliseconds per second, used to convert `Retry-After` delta-seconds. */
 const MS_PER_SECOND = 1000;
 
@@ -25,12 +27,6 @@ export class EgressEndpointError extends Error {
     this.name = "EgressEndpointError";
     this.code = code;
   }
-}
-
-/** Hosts a plain-`http://` provider endpoint is still accepted on. */
-function isLoopbackHost(hostname: string): boolean {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  return h === "localhost" || h === "127.0.0.1" || h === "::1";
 }
 
 /**
@@ -68,7 +64,7 @@ export function assertHttpEgressEndpoint(
     throw new EgressEndpointError("INVALID_INPUT", `${configKey} is not a URL: ${rawUrl}`);
   }
   const httpsOk = url.protocol === "https:";
-  const loopbackHttpOk = url.protocol === "http:" && isLoopbackHost(url.hostname);
+  const loopbackHttpOk = url.protocol === "http:" && isLoopbackAddress(url.hostname);
   if (httpsOk || loopbackHttpOk) return rawUrl;
   if (url.protocol === "http:" && optOut?.allowInsecureHttp === true) {
     warnInsecureHttpOnce(rawUrl, configKey, optOut.key);

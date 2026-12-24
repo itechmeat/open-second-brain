@@ -92,7 +92,8 @@ instead. Every run that uses it prints one stderr warning per endpoint.
 **Tell the user what the provider will get.** An endpoint on another
 machine, one in the local network included, is sent the text of the pages
 that are not private. Private pages, pages whose visibility cannot be
-told, logs, store records and `<private>` regions are not sent; search
+told, pages that repeat one of these (a tension, a pledge, a distillation),
+logs, store records and `<private>` regions are not sent; search
 finds them by words only. To have them found by meaning too, the provider
 has to be on this machine (`localhost`, `127.0.0.1`, `::1`, or
 `embedding_provider: local`). Text sent before cannot be called back.

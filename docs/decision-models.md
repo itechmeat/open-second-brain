@@ -459,7 +459,11 @@ Only while the feature is active and a use is in `shadow` or `enforce`:
 
 - **Private pages never leave.** A candidate whose page carries the reserved
   `visibility: private` token, or whose visibility cannot be resolved, is not
-  put into the request.
+  put into the request. For a hosted model that includes a page whose
+  visibility cannot be told and a page that repeats a private one, as listed
+  under [Private text and
+  embeddings](cli-reference.md#private-text-and-embeddings). A skill whose
+  own file is marked that way is not offered to a hosted model.
 - **`<private>` regions never leave.** They are stripped from every text. A
   rerank candidate is a search chunk, and a long region can be split across
   chunks, so a chunk may hold private text without either tag. The page's own
@@ -489,7 +493,8 @@ Only while the feature is active and a use is in `shadow` or `enforce`:
   <https://openrouter.ai/docs/guides/privacy/provider-logging>; Vercel AI
   Gateway <https://vercel.com/docs/ai-gateway/security-and-compliance/zdr>;
   OpenCode Zen <https://opencode.ai/legal/privacy-policy>. A self-hosted
-  server on loopback keeps every request on the machine.
+  server on loopback keeps every request on the machine, unless a proxy
+  variable applies to it; it then counts as hosted for the page rule above.
 - **Shadow mode sends data.** A use in `shadow` sends exactly what it would
   send in `enforce`; only the returned result differs.
 - **Non-English vaults.** Hosted decision models are strongest in English,

@@ -140,7 +140,6 @@ const ALLOWLIST: Readonly<Record<string, string>> = Object.freeze({
   "src/core/rules/preference.ts": TEXT,
   "src/core/surface/procedural-graph.ts": LANE,
   "src/core/surface/procedural-memory.ts": LANE,
-  "src/core/brain/temporal/profile-doc.ts": LANE,
   "src/core/brain/recompile.ts": LABEL,
   "src/core/brain/temporal/report-snapshot.ts": LANE,
   "src/core/dream/rollup-ladder.ts": LABEL,

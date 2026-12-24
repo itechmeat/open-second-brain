@@ -182,7 +182,7 @@ function unrecordedMessage(reason: string): string {
 
 function backlogMessage(
   pending: number,
-  chunks: number,
+  chunks: number | null,
   stale: number,
   lastIndexedAt: string | null,
   now: Date,
@@ -190,7 +190,7 @@ function backlogMessage(
   const remedies: string[] = [];
   if (pending > 0) {
     remedies.push(
-      `${pending} of ${chunks} indexed chunk(s) have no vector; ` +
+      `${pending}${chunks === null ? "" : ` of ${chunks}`} indexed chunk(s) have no vector; ` +
         "run `o2b search vector-backfill` to compute them",
     );
   }
@@ -320,8 +320,10 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
         return;
       }
       const { pending, chunks, withheld } = snap.census;
-      // How many pages are private is told to a local caller only.
-      if (withheld !== undefined && ctx.withholdsPrivate !== true) {
+      // How many pages are private is told to a local caller only, and so is
+      // the chunk total, from which it could be worked out.
+      const local = ctx.withholdsPrivate !== true;
+      if (withheld !== undefined && local) {
         out.uncertain.push({
           code: EMBEDDING_TEXT_WITHHELD_CODE,
           message: `${withheld.detail}. This is as intended, and nothing is left to run.`,
@@ -332,7 +334,7 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
         severity: "warning",
         code: EMBEDDINGS_BACKLOG_CODE,
         path: dbPath,
-        message: backlogMessage(pending, chunks, stale, snap.lastIndexedAt, ctx.now),
+        message: backlogMessage(pending, local ? chunks : null, stale, snap.lastIndexedAt, ctx.now),
       } satisfies DoctorIssue);
     },
   };

@@ -57,3 +57,37 @@ test("the status block counts the pages left out for a local caller only", async
   expect(remote["exists"]).not.toBe(false);
   expect("embedding_withheld" in remote).toBe(false);
 });
+
+test("no number of a remote status block tells how many chunks stay out", async () => {
+  const config = resolveSearchConfig({
+    searchOperations,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: tmp.vault,
+    configPath,
+  });
+  const remote = async () =>
+    await buildSearchStatusBlock({ vault: tmp.vault, configPath, reach: "remote" } as never);
+  writeMd(tmp.vault, "notes/open.md", "An open page.\n");
+  await indexVault(config);
+  const without = Object.keys(await remote());
+  writeMd(tmp.vault, "notes/locked.md", `---\nvisibility: private\n---\n${"word ".repeat(9000)}`);
+  await indexVault(config);
+
+  const local = await buildSearchStatusBlock({
+    vault: tmp.vault,
+    configPath,
+    reach: "local",
+  } as never);
+  const total = local["chunks"] as number;
+  expect(total).toBeGreaterThan(3);
+  expect(local["embeddings"]).toBe(0);
+  expect(local["chunk_window_undeclared"]).toMatchObject({ chunks_measured: total });
+  const block = await remote();
+  // The same fields whether or not something stays out, so none is a hint.
+  expect(Object.keys(block)).toEqual(without);
+  expect("chunks" in block).toBe(false);
+  expect("embeddings" in block).toBe(false);
+  expect(block["chunk_window_undeclared"]).not.toHaveProperty("chunks_measured");
+  expect(block).toMatchObject({ documents: 2, stale_embeddings: 0 });
+});

@@ -147,6 +147,15 @@ describe("text kept from a provider on another machine", () => {
   test("is not told to a caller on another machine", () => {
     expect(run(kept, NOW, null, { withholdsPrivate: true }).uncertain).toEqual([]);
   });
+
+  test("cannot be worked out there from a backlog either", () => {
+    const census = { verdict: "measured", pending: 2, chunks: 41 } as const;
+    const message = (caller: { withholdsPrivate?: boolean }): string =>
+      run(() => snapshot({ census }), NOW, null, caller).issues[0]!.message;
+    expect(message({})).toContain("2 of 41 indexed chunk(s) have no vector");
+    expect(message({ withholdsPrivate: true })).toContain("2 indexed chunk(s) have no vector");
+    expect(message({ withholdsPrivate: true })).not.toContain("41");
+  });
 });
 
 function backlog(result: RunResult): ReadonlyArray<DoctorIssue> {

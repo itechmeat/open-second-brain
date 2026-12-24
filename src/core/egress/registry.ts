@@ -278,7 +278,8 @@ export const EGRESS_SITES = Object.freeze({
       "chunk that may leave the machine is POSTed to whichever endpoint the operator " +
       "configured, and nothing scans it for secrets. An endpoint on another machine gets " +
       "no text of a private page, of a page whose visibility cannot be told, of the logs, " +
-      "digests and store records, or of a `<private>` region: the indexer leaves those out " +
+      "digests and store records, of a `<private>` region, or of a page that repeats one of " +
+      "these: the indexer leaves those out " +
       "before it asks for a vector. A loopback endpoint gets every chunk. It is declared unscanned rather than wired to the " +
       "guard because redaction here would corrupt the thing being built - a vector " +
       "computed over a placeholder is a vector for the placeholder, so the chunk would " +

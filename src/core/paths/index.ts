@@ -204,6 +204,8 @@ export type {
   SkillRewriteMode,
 } from "./config-values.ts";
 export {
+  endpointLeavesMachine,
+  isLoopbackAddress,
   isTransportReach,
   MAINTENANCE_LANE_REACH,
   resolvedTransportReach,

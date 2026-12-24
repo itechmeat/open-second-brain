@@ -1425,8 +1425,9 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   unless `--force-cost`.
 - **Private text stays here.** A provider on another machine gets what a
   remote reader may read: no private page, no page whose visibility
-  cannot be told, no log, digest or store record, and no `<private>`
-  region. The rule stands at the one place that sends page text and asks
+  cannot be told, no log, digest or store record, no `<private>` region,
+  and no page that repeats one of these, such as a tension or a pledge. A
+  reranker and a decision model on another machine follow it too. The rule stands at the one place that sends page text and asks
   the page itself, again right before each batch. Such chunks are not
   pending, are not priced and are reported as a count. In a hybrid search
   they take the semantic share from their own keyword score, so a missing

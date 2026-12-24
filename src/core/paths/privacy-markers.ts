@@ -148,27 +148,41 @@ export function remoteDenyVisibilityTokens(meta: FrontmatterMap): ReadonlyArray<
 
 /** The keys under which a page can reserve itself. */
 const RESERVING_KEYS: ReadonlyArray<string> = Object.freeze(["visibility", ...PRIVACY_MARKER_KEYS]);
+const RESERVING_WORDS = RESERVING_KEYS.join("|");
 /**
  * A line that declares one of {@link RESERVING_KEYS}, in the spellings a
  * writer may use and the frontmatter reader drops without a word: quoted, an
- * item of a list, an explicit key of YAML, an assignment of TOML.
+ * item of a list, an explicit key of YAML, a key with a tag or an anchor, an
+ * assignment of TOML.
  */
 const DECLARED_KEY_RE = new RegExp(
-  `^([-?]\\s+)?(["']?)(${RESERVING_KEYS.join("|")})\\2(?:\\s*([:=])\\s*(.*))?$`,
+  `^([-?]\\s+)?((?:[!&]\\S*\\s+)*)(["']?)(${RESERVING_WORDS})\\3(?:\\s*([:=])\\s*([^]*))?$`,
   "i",
 );
 /** The same keys inside a map written on one line, `{visibility: private}`. */
-const MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_KEYS.join("|")})\\b["']?\\s*:`, "i");
+const MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_WORDS})\\b["']?\\s*:`, "i");
+/**
+ * A key whose words stand elsewhere in the head: an alias, a merge of another
+ * map, or a quoted key that spells a letter as an escape.
+ */
+const INDIRECT_KEY_RE = /^(?:[-?]\s+)?(?:\*\S+\s*:|(["']?)<<\1\s*:|"(?=[^"]*\\[xuU])[^"]*"\s*:)/;
+/** A head without one of these declares none of the keys, directly or not. */
+const RESERVING_WORD_RE = new RegExp(`\\b(?:${RESERVING_WORDS})\\b|\\\\[xuU]`, "i");
 /** Values of YAML the frontmatter reader takes for plain words: a map, a block, an alias, a tag, an escape. */
 const STRUCTURED_VALUE_RE = /^[{|>&*!]|^\[[^\]]*$|\s#|\\/;
 /** Everything between the words of a value. */
 const BETWEEN_WORDS_RE = /[^\p{L}\p{N}]+/u;
-/** The first line that is not empty opens a head, of YAML or of TOML. */
-const HEAD_OPENS_RE = /^\s*(?:---|\+\+\+)/;
+/** The fence of a head, of YAML or of TOML. */
+const HEAD_OPENS_RE = /^(?:---|\+\+\+)/;
 const HEAD_ENDS_RE = /^(?:---|\+\+\+|\.\.\.)/;
+/** What a file may hold ahead of its head: a directive, a comment, a comment of HTML. */
+const PREAMBLE_RE = /^(?:\s+|[%#][^\r\n]*|<!--[^]*?-->)+/;
+/** A line only a head has, once text stands ahead of the fence: a key, a list item, a deeper line, a comment. */
+const HEAD_LINE_RE = /^(?:\s*$|\s|#|-\s|[^\s:=]+\s*[:=](?:\s|$))/;
 const LINE_END_RE = /\r\n?|\n/;
-/** Characters that are not seen and split a word all the same. */
-const UNSEEN_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
+/** Characters that are not seen and split a word all the same, the marks of writing direction among them. */
+const UNSEEN_RE = /\p{Default_Ignorable_Code_Point}/gu;
+const LEADING_UNSEEN_RE = /^[\s\p{Default_Ignorable_Code_Point}]+/u;
 
 /**
  * Whether the head of a page declares its visibility in a form this version
@@ -177,23 +191,24 @@ const UNSEEN_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
  */
 export function declaresVisibilityUnclearly(raw: string): boolean {
   const block = matchFrontmatterBlock(raw);
-  if (block === null && !HEAD_OPENS_RE.test(raw)) return false;
-  const lines = block === null ? unreadHead(raw) : block.block.split(LINE_END_RE);
-  const seen = new Set<string>();
+  const written = block === null ? unreadHead(raw) : block.block.split(LINE_END_RE);
+  const lines = written.map((line) => line.replace(UNSEEN_RE, ""));
+  if (!lines.some((line) => RESERVING_WORD_RE.test(line))) return false;
   for (const [at, line] of lines.entries()) {
-    const text = line.trim().replace(UNSEEN_RE, "");
-    if (MAPPED_KEY_RE.test(text)) return true;
+    const text = line.trim();
+    if (MAPPED_KEY_RE.test(text) || INDIRECT_KEY_RE.test(text)) return true;
     const declared = DECLARED_KEY_RE.exec(text);
     if (declared === null) continue;
-    const [, item, quote, spelled, sign, rest] = declared;
-    // A bare word is a declaration only as an explicit key, `? visibility`.
-    if (sign === undefined && item === undefined) continue;
+    const [, item, properties, quote, spelled, sign, rest] = declared;
+    // A bare word is a declaration only as an explicit key, `? visibility`:
+    // in a list it is a tag or another name of the page.
+    if (sign === undefined && !item?.startsWith("?")) continue;
     // A head that never closes is no frontmatter to the reader at all.
-    if (block === null || item !== undefined || quote !== "" || sign !== ":") return true;
+    if (block === null || item !== undefined || sign !== ":") return true;
+    if (properties !== "" || quote !== "") return true;
+    // The reader finds no key in a word that an unseen character splits.
+    if (!DECLARED_KEY_RE.test(written[at]!.trim())) return true;
     const key = spelled!.toLowerCase();
-    if (seen.has(key) || text !== line.trim()) return true;
-    if (key === "visibility" && spelled !== key) return true;
-    seen.add(key);
     const value = rest!.trim();
     if (unclearValue(key, value)) return true;
     if (value === "" && !listsPlainValues(key, lines, at + 1)) return true;
@@ -203,12 +218,35 @@ export function declaresVisibilityUnclearly(raw: string): boolean {
 
 /** The lines of a head the reader did not take for one, up to the fence that ends it if there is one. */
 function unreadHead(raw: string): string[] {
-  const lines = raw.split(LINE_END_RE);
+  const text = raw.replace(LEADING_UNSEEN_RE, "");
+  if (!HEAD_OPENS_RE.test(text)) return headAfterPreamble(text);
+  const lines = text.split(LINE_END_RE);
   const from = lines.findIndex((line) => line.trim() !== "" && !HEAD_OPENS_RE.test(line));
   if (from === -1) return [];
   const rest = lines.slice(from);
   const end = rest.findIndex((line) => HEAD_ENDS_RE.test(line));
   return end === -1 ? rest : rest.slice(0, end);
+}
+
+/**
+ * The lines of a head that stands after a directive or a comment. A title and
+ * a rule open many a page of plain text the same way, so it is a head only
+ * when a fence ends it and every line between the two could stand in one, and
+ * only the lines whose value reserves the page are asked about.
+ */
+function headAfterPreamble(text: string): string[] {
+  const preamble = PREAMBLE_RE.exec(text);
+  if (preamble === null || !HEAD_OPENS_RE.test(text.slice(preamble[0].length))) return [];
+  const lines = text.slice(preamble[0].length).split(LINE_END_RE).slice(1);
+  const end = lines.findIndex((line) => HEAD_ENDS_RE.test(line));
+  const head = lines.slice(0, Math.max(end, 0));
+  if (!head.every((line) => HEAD_LINE_RE.test(line))) return [];
+  return head.filter((line, at) => {
+    const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());
+    if (declared === null || declared[5] === undefined) return false;
+    const [key, value] = [declared[4]!.toLowerCase(), declared[6]!.trim()];
+    return value === "" ? !listsPlainValues(key, head, at + 1) : unclearValue(key, value);
+  });
 }
 
 /**

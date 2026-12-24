@@ -3170,8 +3170,10 @@ o2b search schema check       Re-derive the artifact and compare it with the com
 decision model and its `decision_model_*` config; see
 [`docs/decision-models.md`](decision-models.md). The `openai-compat` kind
 sends an endpoint only the candidates that may leave this machine: no private
-page, no tension that quotes a private note, and no text of a `<private>`
-region. A candidate that is not sent keeps its place in the order.
+page, no page that repeats a private one, and no text of a `<private>`
+region; an endpoint on another machine also gets no page whose visibility
+[cannot be told](#private-text-and-embeddings). A candidate that is not sent
+keeps its place in the order.
 
 `o2b brain doctor` checks the rerank configuration (since v1.66.0)
 whenever `search_rerank_enabled` is on with the `openai-compat` kind. The
@@ -3312,21 +3314,43 @@ stay here and are found by their words, not by their meaning:
   `confidential`;
 - pages whose visibility cannot be told: an unreadable file, a quoted or
   unusually written key, a nested or unfinished value, `private` among
-  other words in one value (`visibility: private, team` without brackets);
-- a tension that quotes a note a remote reader may not see;
+  other words in one value (`visibility: private, team` without brackets),
+  a mark in a frontmatter block that does not stand at the top of the file;
+- a page that repeats another one, while that page is private, its
+  visibility cannot be told, or it has a `<private>` region: a tension, a
+  pledge, a distillation, the summary of an ingested source;
 - the logs, the compiled digests and the records of the brain store;
 - the text inside `<private>...</private>` on a page that is otherwise sent.
 
 Other `visibility:` words, such as `team`, and an `owner:` do not make a
-page private, here as elsewhere.
+page private, here as elsewhere. A tag or an alias that happens to be one of
+these words does not either.
+
+The same rule decides what a reranker and a [decision
+model](decision-models.md#privacy-what-leaves-the-machine) on another machine
+are sent.
+
+What this rule cannot do:
+
+- It recognises a mark by the form of the frontmatter. A mark in a form that
+  no frontmatter has is plain text of the page. `o2b search status` counts
+  the pages that stay out; write `visibility: private` in a frontmatter block
+  at the top of the file to be sure of a page.
+- It does not know text that was copied by hand, or that an agent wrote in
+  its own words into another page. Mark that page as well.
+- A distillation or a summary whose source is an address, a file outside the
+  vault or a deleted page is judged by its own mark.
+- A request that is repeated after an error of the provider carries the text
+  that was judged before the first attempt.
 
 The address in `embedding_base_url` decides what another machine is. Only
 `localhost`, `127.0.0.1` and `::1` are this machine; an address of the
 local network or a tailnet is not. A loopback address counts as another
 machine while a proxy variable (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`)
-is set and `NO_PROXY` does not name that host or `*`. A redirect is never
-followed. With a provider on this machine, the offline `local` one
-included, every page is embedded as before.
+is set and `NO_PROXY` or `no_proxy` does not name that host or `*`; when
+both are set, both have to. A redirect is never followed. With a provider on
+this machine, the offline `local` one included, every page is embedded as
+before.
 
 A page that becomes private keeps the vector it has: it lies in the index
 on this machine, and search shows the page only to a reader who may see
@@ -3339,9 +3363,11 @@ called back; ask the provider about deletion.
 doctor` say how many pages stay out and why, as a count without names, and
 do not count them as missing. `--json` carries the count as
 `embeddings_withheld` (index), `embedding_withheld` (status) or `withheld`
-(check, backfill). A page that was edited after the last index run is not
-sent by a backfill: it waits for `o2b search index --embeddings`, and the
-backfill counts it as `changed_since_index`.
+(check, backfill). A caller on another machine is told neither this count nor
+the totals of chunks and vectors it could be worked out from. A page that was
+edited after the last index run is not sent by a backfill: it waits for `o2b
+search index --embeddings`, and the backfill counts it as
+`changed_since_index`.
 
 In a hybrid search a page that stays out is ranked by its words in place
 of the missing vector, and its `reasons` say `semantic_stand_in`.

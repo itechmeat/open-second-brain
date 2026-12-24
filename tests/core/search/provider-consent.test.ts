@@ -364,6 +364,32 @@ test("the hosts of this machine are those that may use plain http", () => {
   }
 });
 
+test("a proxy stands before this machine unless every list the runtime reads names the host", () => {
+  const baseUrl = "http://127.0.0.1:8080/v1";
+  const HTTP_PROXY = "http://proxy.invalid:3128";
+  const cases: ReadonlyArray<readonly [Record<string, string>, boolean]> = [
+    [{}, false],
+    [{ NO_PROXY: "127.0.0.1" }, false],
+    [{ HTTP_PROXY }, true],
+    [{ HTTP_PROXY: " " }, false],
+    [{ HTTP_PROXY, NO_PROXY: "127.0.0.1" }, false],
+    [{ HTTP_PROXY, no_proxy: "other.invalid, 127.0.0.1" }, false],
+    [{ HTTP_PROXY, NO_PROXY: "*" }, false],
+    [{ HTTP_PROXY, NO_PROXY: "", no_proxy: "127.0.0.1" }, false],
+    // The runtime reads no other spelling of the list.
+    [{ HTTP_PROXY, No_Proxy: "127.0.0.1" }, true],
+    [{ HTTP_PROXY, No_Proxy: "other.invalid", NO_PROXY: "127.0.0.1" }, false],
+    // Two lists that disagree: which one wins is not for this rule to guess.
+    [{ HTTP_PROXY, NO_PROXY: "127.0.0.1", no_proxy: "other.invalid" }, true],
+    [{ HTTP_PROXY, NO_PROXY: "other.invalid", no_proxy: "127.0.0.1" }, true],
+    [{ HTTP_PROXY, NO_PROXY: "127.0.0.1", no_proxy: "*" }, false],
+  ];
+  for (const [env, leaves] of cases) {
+    const answer = embeddingTextLeavesMachine({ provider: "openai-compat", baseUrl }, env);
+    expect([env, answer]).toEqual([env, leaves]);
+  }
+});
+
 test("an address that is missing or cannot be read is another machine", () => {
   for (const baseUrl of [null, "", "not an address"]) {
     expect(embeddingTextLeavesMachine({ provider: "openai-compat", baseUrl }, {})).toBe(true);

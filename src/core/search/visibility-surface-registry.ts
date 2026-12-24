@@ -991,8 +991,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "A pledge quotes its source, so one whose source page was reserved after it was written " +
       "or whose source page cannot be found is withheld (on a server with no vault every one " +
       "that names a note), and an entity the caller may not read is not named as a " +
-      "counterparty. Residual: the pledge page keeps its own visibility for readers of pages, " +
-      "such as search.",
+      "counterparty. The pledge page keeps the visibility it was written with, so the readers of " +
+      "pages, such as search, judge it by its source page as well (quotedNotesReadable, " +
+      "listVaultPages), and a model outside this machine is sent it by the same rule.",
   },
   {
     surface: "brain_intake_pledges",
@@ -1097,8 +1098,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "tension page keeps the visibility it was written with, so the readers of pages judge it " +
       "by its two notes as well: root A and root C in isPathReadableAtReach " +
       "(quotedNotesReadable), root B in listVaultPages; a decision model outside this machine is " +
-      "sent it by the same rule (sendableVisibility). Residual: a page that is no tension " +
-      "and quotes another one is judged by its own fields alone.",
+      "sent it by the same rule (sendableVisibility). Pledges, distillations and " +
+      "ingest summaries are judged the same way (quotedNotes, restatedNote). Residual: any " +
+      "other page that repeats a note is judged by its own fields alone.",
   },
   {
     surface: "brain_lifecycle",

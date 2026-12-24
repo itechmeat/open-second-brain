@@ -56,8 +56,9 @@ releases have none, so this step reports nothing to do.
 
 **A remote embedding provider no longer gets private pages.** This concerns
 you only when semantic search is on and its provider is on another machine.
-Private pages, pages whose visibility cannot be told, the logs and the
-records of the brain store are found by words from now on, not by meaning;
+Private pages, pages whose visibility cannot be told, pages that repeat one
+of these, the logs and the records of the brain store are found by words from
+now on, not by meaning;
 vectors that exist are kept. `o2b search status` prints how many pages stay
 out. Text that earlier releases sent cannot be called back: ask the provider
 about deletion. A provider on this machine works as before. Details:

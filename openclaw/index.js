@@ -771,7 +771,7 @@ var init_frontmatter_block = __esm(() => {
 });
 
 // src/core/paths/transport-reach.ts
-var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH;
+var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, PROXY_VARIABLES, NO_PROXY_VARIABLES;
 var init_transport_reach = __esm(() => {
   TRANSPORT_REACH = Object.freeze({
     local: "local",
@@ -782,6 +782,12 @@ var init_transport_reach = __esm(() => {
     TRANSPORT_REACH.remote
   ]);
   MAINTENANCE_LANE_REACH = TRANSPORT_REACH.local;
+  PROXY_VARIABLES = Object.freeze([
+    "http_proxy",
+    "https_proxy",
+    "all_proxy"
+  ]);
+  NO_PROXY_VARIABLES = Object.freeze(["NO_PROXY", "no_proxy"]);
 });
 
 // src/core/paths/visibility.ts
@@ -862,7 +868,7 @@ function remoteDenyVisibilityTokens(meta) {
   }
   return Object.freeze(out);
 }
-var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, RESERVING_KEYS, DECLARED_KEY_RE, MAPPED_KEY_RE;
+var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, RESERVING_WORD_RE;
 var init_privacy_markers = __esm(() => {
   init_frontmatter_block();
   init_visibility();
@@ -878,8 +884,10 @@ var init_privacy_markers = __esm(() => {
   ]);
   PRIVACY_MARKER_KEY_TOKENS = Object.freeze(new Set(PRIVACY_MARKER_KEYS.map((key) => normToken(key))));
   RESERVING_KEYS = Object.freeze(["visibility", ...PRIVACY_MARKER_KEYS]);
-  DECLARED_KEY_RE = new RegExp(`^([-?]\\s+)?(["']?)(${RESERVING_KEYS.join("|")})\\2(?:\\s*([:=])\\s*(.*))?$`, "i");
-  MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_KEYS.join("|")})\\b["']?\\s*:`, "i");
+  RESERVING_WORDS = RESERVING_KEYS.join("|");
+  DECLARED_KEY_RE = new RegExp(`^([-?]\\s+)?((?:[!&]\\S*\\s+)*)(["']?)(${RESERVING_WORDS})\\3(?:\\s*([:=])\\s*([^]*))?$`, "i");
+  MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_WORDS})\\b["']?\\s*:`, "i");
+  RESERVING_WORD_RE = new RegExp(`\\b(?:${RESERVING_WORDS})\\b|\\\\[xuU]`, "i");
 });
 
 // src/core/paths/scoped-rule-axis.ts
@@ -2463,7 +2471,7 @@ var init_platform_dirs2 = __esm(() => {
 });
 // src/core/brain/path-constants.ts
 import { posix as posix5 } from "node:path";
-var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
+var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_PROFILE_FILE = "profile.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
 var init_path_constants = __esm(() => {
   init_fs();
   init_fs();
@@ -2512,7 +2520,8 @@ var init_path_constants = __esm(() => {
   BENCH_RUNS_REL = posix5.join(DERIVED_STORE_DIR, "bench-runs");
   BRAIN_COMPILED_DIGEST_RELS = Object.freeze([
     posix5.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE),
-    posix5.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE)
+    posix5.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE),
+    posix5.join(BRAIN_ROOT_REL, BRAIN_PROFILE_FILE)
   ]);
   BRAIN_INDEX_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE);
   BRAIN_PAGE_LANES_REL = Object.freeze([
@@ -12962,7 +12971,7 @@ var init_fs_utils = () => {};
 
 // src/core/vault.ts
 import { mkdirSync as mkdirSync18, readFileSync as readFileSync24, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
-import { dirname as dirname28, join as join37, relative as relative13 } from "node:path";
+import { dirname as dirname28, join as join37, posix as posix11, relative as relative13 } from "node:path";
 function parseFrontmatterWithNotices(path, opts = {}) {
   const site = opts.site ?? FRONTMATTER_SITE;
   let text;
@@ -13051,10 +13060,29 @@ function clipNoticeLine(line) {
   return line.length <= NOTICE_LINE_MAX ? line : line.slice(0, NOTICE_LINE_MAX) + NOTICE_LINE_ELLIPSIS;
 }
 function quotedNotes(meta) {
-  const { type, subject_a: a, subject_b: b } = meta;
-  return type === "tension" && typeof a === "string" && typeof b === "string" ? [a, b] : [];
+  const { type, subject_a: a, subject_b: b, source } = meta;
+  if (type === "tension" && typeof a === "string" && typeof b === "string")
+    return [a, b];
+  if (typeof source !== "string" || !PLEDGE_KEYS.every((key) => key in meta))
+    return [];
+  const page = pageNamedBy(source);
+  return page === null ? [] : [page];
 }
-function quotesReadable(meta, readable, declaring) {
+function restatedNote(meta) {
+  const { kind, source_path: source } = meta;
+  if (typeof kind !== "string" || !RESTATING_KINDS.includes(kind))
+    return null;
+  return typeof source === "string" ? pageNamedBy(source) : null;
+}
+function pageNamedBy(source) {
+  const name = source.trim().replace(/^\[\[(.*)\]\]$/u, "$1");
+  const page = posix11.normalize(name.trim().replaceAll("\\", "/"));
+  return page.toLowerCase().endsWith(".md") ? page : null;
+}
+function quotesReadable(meta, readable, declaring, exists) {
+  const source = restatedNote(meta);
+  if (source !== null && exists(source) && !readable(source))
+    return false;
   return quotedNotes(meta).every((subject) => {
     if (readable(subject))
       return true;
@@ -13091,12 +13119,20 @@ function listVaultPages(vaultDir, opts) {
 }
 function withQuotesReadable(vaultDir, walked, kept, reach) {
   const quotes = (w) => quotedNotes(w.page.metadata).length > 0;
-  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(quotes))
+  const repeats = (w) => quotes(w) || restatedNote(w.page.metadata) !== null;
+  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(repeats))
     return kept;
   const relOf = (w) => vaultRelative(w.page.path, vaultDir);
-  const shown = new Set(kept.filter((w) => !quotes(w)).map(relOf));
+  const keptByRel = new Map(kept.map((w) => [relOf(w), w]));
+  const rels = new Set(walked.map(relOf));
   const ids = declaredNoteIds(walked.map((w) => ({ rel: relOf(w), meta: w.page.metadata })));
-  return kept.filter((w) => quotesReadable(w.page.metadata, (rel) => shown.has(rel), (id) => ids.get(id) ?? []));
+  const shown = (w, asked) => quotesReadable(w.page.metadata, (rel) => {
+    const note = keptByRel.get(rel);
+    if (note === undefined || quotes(note) || asked.has(rel))
+      return false;
+    return shown(note, new Set([...asked, rel]));
+  }, (id) => ids.get(id) ?? [], (rel) => rels.has(rel));
+  return kept.filter((w) => shown(w, new Set));
 }
 function walk(root, dir, skipDirs, skipFiles, out, notices) {
   let entries;
@@ -13187,7 +13223,7 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
+var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, PLEDGE_KEYS, RESTATING_KINDS, DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
   init_fs();
   init_wikilink();
@@ -13233,6 +13269,11 @@ var init_vault = __esm(() => {
   COLLATOR = new Intl.Collator("en", { numeric: true });
   UNMEASURABLE_PAGE_VISIBILITY = Object.freeze([
     REMOTE_DENY_VISIBILITY_TOKEN
+  ]);
+  PLEDGE_KEYS = Object.freeze(["due", "evidence", "fulfilled"]);
+  RESTATING_KINDS = Object.freeze([
+    "brain-distillation",
+    "brain-source"
   ]);
   DOUBLE_QUOTED_ESCAPES = Object.freeze({
     "\\": "\\",
@@ -13918,14 +13959,14 @@ var init_store_entities = __esm(() => {
 });
 
 // src/core/store/store-privacy.ts
-import { posix as posix11 } from "node:path";
+import { posix as posix12 } from "node:path";
 function judgesFromStore(vault, configPath) {
   return isStoreOnly({ vault, ...configPath !== undefined ? { configPath } : {} });
 }
 function signalIdOf(ref) {
   const trimmed = ref.trim();
   const target = (parseWikilink(trimmed) ?? trimmed).split("|")[0].split("#")[0].trim();
-  const base = posix11.basename(target.replaceAll("\\", "/")).replace(/\.md$/, "");
+  const base = posix12.basename(target.replaceAll("\\", "/")).replace(/\.md$/, "");
   return SIGNAL_ID_RE2.test(base) ? base : undefined;
 }
 function storePreferenceIdIsPrivate(id, configPath) {
@@ -14917,7 +14958,7 @@ var init_read_context = __esm(() => {
 });
 
 // src/core/store/read/memory-ids.ts
-import { posix as posix12 } from "node:path";
+import { posix as posix13 } from "node:path";
 function contextOf(vault, configPath) {
   return { vault, ...configPath !== undefined ? { configPath } : {} };
 }
@@ -14932,10 +14973,10 @@ function memoryEntities(context) {
 }
 function preferencePageRel(slug, retired) {
   const id = `${retired ? RETIRED_PREFIX : PREFERENCE_PREFIX}${slug}`;
-  return posix12.join(retired ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL, `${id}${PAGE_EXT}`);
+  return posix13.join(retired ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL, `${id}${PAGE_EXT}`);
 }
 function signalPageRel(id, state) {
-  return posix12.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
+  return posix13.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
 }
 function memoryRelOf(entities, id) {
   if (entities === null)
@@ -17402,7 +17443,7 @@ var EGRESS_SITES = Object.freeze({
     verb: "o2b search index (embedding provider)",
     module: "src/core/search/embeddings/openai-compat.ts",
     redaction: R.unscannedNetworkPayload,
-    reason: "the largest and most continuous egress in this product: the BODY of every indexed " + "chunk that may leave the machine is POSTed to whichever endpoint the operator " + "configured, and nothing scans it for secrets. An endpoint on another machine gets " + "no text of a private page, of a page whose visibility cannot be told, of the logs, " + "digests and store records, or of a `<private>` region: the indexer leaves those out " + "before it asks for a vector. A loopback endpoint gets every chunk. It is declared unscanned rather than wired to the " + "guard because redaction here would corrupt the thing being built - a vector " + "computed over a placeholder is a vector for the placeholder, so the chunk would " + "come back unfindable while the index reported success, which is a silent failure " + "where this one is at least a stated exposure. The controls that do exist are " + "the operator's: semantic search is off until an endpoint and a key are configured, " + "and the endpoint is whichever host they name, including a local one. The request " + "also carries any extra body fields the operator declared in `embedding_extra_body`, " + "verbatim, next to the owned model, input and encoding fields."
+    reason: "the largest and most continuous egress in this product: the BODY of every indexed " + "chunk that may leave the machine is POSTed to whichever endpoint the operator " + "configured, and nothing scans it for secrets. An endpoint on another machine gets " + "no text of a private page, of a page whose visibility cannot be told, of the logs, " + "digests and store records, of a `<private>` region, or of a page that repeats one of " + "these: the indexer leaves those out " + "before it asks for a vector. A loopback endpoint gets every chunk. It is declared unscanned rather than wired to the " + "guard because redaction here would corrupt the thing being built - a vector " + "computed over a placeholder is a vector for the placeholder, so the chunk would " + "come back unfindable while the index reported success, which is a silent failure " + "where this one is at least a stated exposure. The controls that do exist are " + "the operator's: semantic search is off until an endpoint and a key are configured, " + "and the endpoint is whichever host they name, including a local one. The request " + "also carries any extra body fields the operator declared in `embedding_extra_body`, " + "verbatim, next to the owned model, input and encoding fields."
   },
   "search-embedding-zeroentropy": {
     id: "search-embedding-zeroentropy",
@@ -17705,14 +17746,14 @@ function recordReasonText(reason, path) {
 function versionFolderReasonText(reason, path) {
   return `${path} ${FOLDER_TEXTS[reason]}`;
 }
-var posix13 = process.platform !== "win32";
+var posix14 = process.platform !== "win32";
 function processUid() {
-  if (!posix13)
+  if (!posix14)
     return null;
   return typeof process.geteuid === "function" ? process.geteuid() : null;
 }
 function processGid() {
-  if (!posix13)
+  if (!posix14)
     return null;
   return typeof process.getegid === "function" ? process.getegid() : null;
 }
@@ -17750,7 +17791,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     const opened = fstatSync13(fd);
     if (!opened.isFile())
       return null;
-    if (posix13 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
+    if (posix14 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
       return null;
     if (opened.size > maxBytes)
       return null;
@@ -17781,7 +17822,7 @@ function trustedManifestVersion(real, identity) {
     return { reason: "manifest-link" };
   if (!seen.isFile())
     return { reason: "manifest" };
-  if (posix13 && !ownedByUser(seen, identity))
+  if (posix14 && !ownedByUser(seen, identity))
     return { reason: "owner" };
   const text = readSeenFile(path, seen, MANIFEST_MAX_BYTES);
   const version = text === null ? null : manifestVersionOf(text);
@@ -17796,7 +17837,7 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
     return { reason: "link" };
   if (parseVersion(basename19(real)) === null)
     return { reason: "not-a-version" };
-  if (posix13) {
+  if (posix14) {
     try {
       if (!ownedByUser(lstatSync14(real), identity))
         return { reason: "owner" };
@@ -17862,7 +17903,7 @@ function unusableRecord(location, layout, reason) {
   };
 }
 function absoluteProjectPath(path) {
-  return posix13 ? isAbsolute12(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
+  return posix14 ? isAbsolute12(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
 }
 function entryScope(value) {
   return value === "user" || value === "project" || value === "local" ? value : null;
@@ -17884,7 +17925,7 @@ function readInstallRecord(root, options) {
     return unusableRecord(location, "plugin-cache", "link");
   if (!stat.isFile())
     return unusableRecord(location, "plugin-cache", "not-a-file");
-  if (posix13) {
+  if (posix14) {
     if (!ownedByUser(stat, identity))
       return unusableRecord(location, "plugin-cache", "owner");
     if ((stat.mode & 2) !== 0)

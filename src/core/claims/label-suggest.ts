@@ -30,7 +30,6 @@ import type {
   DecisionAnswer,
   DecisionChoiceQuestion,
 } from "../decision-model/index.ts";
-import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { stripPrivateRegions } from "../redactor.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { LabelVocabularyError } from "./labels.ts";
@@ -42,8 +41,8 @@ import { resolveNotePathIn } from "../paths/index.ts";
 export class LabelSuggestPrivateNoteError extends Error {
   constructor(path: string) {
     super(
-      `note ${path} has private visibility; label suggestions never send private notes ` +
-        "to a decision model",
+      `note ${path} has private visibility, or one that cannot be read; label suggestions ` +
+        "never send private notes to a decision model",
     );
     this.name = "LabelSuggestPrivateNoteError";
   }
@@ -168,7 +167,7 @@ export async function suggestNoteLabels(
 ): Promise<LabelSuggestResult> {
   const abs = resolveNotePathIn({ vaultRoot: vault }, relPath);
   const [meta, body] = parseFrontmatter(abs);
-  const { CHOICE_MAX_OPTIONS, advisoryDecisionConfig, advisoryUseActive } =
+  const { CHOICE_MAX_OPTIONS, advisoryDecisionConfig, advisoryUseActive, pageEgressFacts } =
     await openDecisionModel().advisory();
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "labels")) {
@@ -179,12 +178,12 @@ export async function suggestNoteLabels(
   const mode = decisionModelModeFor(cfg, "labels") as "shadow" | "enforce";
 
   const dimensions = requestedDimensions(opts.pack, opts.dimensions);
-  // The tokens fold in an informal privacy marker's reservation
-  // (paths/privacy-markers.ts): a marker-only note resolves to no
-  // caller-scope token at all, and without the fold `mayLeaveMachine`
-  // would read it as public and send it.
-  if (!mayLeaveMachine(remoteDenyVisibilityTokens(meta)))
+  // The page rule of every advisory use: an informal privacy marker reserves
+  // the note, and so does a visibility nobody can read when the model runs on
+  // another machine.
+  if (!mayLeaveMachine(pageEgressFacts(abs, { config: cfg, env: opts.env }).visibility)) {
     throw new LabelSuggestPrivateNoteError(relPath);
+  }
 
   const labels = readLabels(meta);
   const asked: AskedDimension[] = [];

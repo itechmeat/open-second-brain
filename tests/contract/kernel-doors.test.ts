@@ -350,6 +350,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "resolveNotePath",
       "hasPrivacyDenyMarker",
       "declaresVisibilityUnclearly",
+      "endpointLeavesMachine",
+      "isLoopbackAddress",
       "hasPrivacyMarkerKey",
       "markerDenyTokens",
       "PRIVACY_DENY_MARKER_VALUES",

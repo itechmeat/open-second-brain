@@ -25,11 +25,14 @@ unless they ask otherwise.
 Open Second Brain runs locally. It reads and writes Markdown in the vault it is
 configured for, keeps its state under the user's data directory, and makes
 network calls only to the embedding, rerank or research endpoints the operator
-configures. An embedding endpoint on another machine is not sent private pages
-or the text of `<private>` regions. Reports about how those boundaries hold are
-in scope. Issues in
-third-party agent hosts (Claude Code, Codex, Hermes, OpenClaw, opencode) belong
-with their maintainers.
+configures. No embedding endpoint, reranker or decision model on another
+machine is sent private pages, pages whose visibility cannot be told, or the
+text of `<private>` regions. What makes a page private, and what
+this rule cannot recognise, is listed in the
+[CLI reference](https://github.com/itechmeat/open-second-brain/blob/main/docs/cli-reference.md#private-text-and-embeddings).
+Reports about how those boundaries hold are in scope. Issues in third-party
+agent hosts (Claude Code, Codex, Hermes, OpenClaw, opencode) belong with their
+maintainers.
 
 ## What shared exports carry
 

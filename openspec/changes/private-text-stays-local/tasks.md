@@ -8,3 +8,9 @@
 - [x] 6. The rank of a page left out, in both fusion modes.
 - [x] 7. A search without a hit does not call the index unfinished because of text left out.
 - [x] 8. Documents, feature catalog, skill, changelog.
+- [x] 9. Pages that repeat a page: tensions, pledges, distillations, ingest summaries, the profile page; the detector without private regions.
+- [x] 10. The reranker, the rerank probe, the recall filter, labels, duplicates, entity names, tensions and skills with a hosted model, each failing before; with a model on this machine each as before.
+- [x] 11. Ordinary tags and aliases are no mark; unusual keys and a head after a comment are.
+- [x] 12. Private regions longer than a chunk: lines, lists, tables, code, line ends, callouts. Redirects, contradicting exemptions, a handed-in plan, store records.
+- [x] 13. No number of a remote answer gives the count away.
+- [x] 14. Status, a search without a hit, an index run without changes and a backfill measured on some thousand pages.

@@ -2230,6 +2230,25 @@ export const SEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
 ]);
 
 /**
+ * The status fields without what tells how much of the index is private: the
+ * count itself, and the chunk total with the vector count, whose difference is
+ * the same number. They are left out whether or not anything is withheld, so
+ * that their absence says nothing.
+ */
+function withoutPrivateCounts(status: Record<string, unknown>): Record<string, unknown> {
+  const {
+    embedding_withheld: _withheld,
+    chunks: _chunks,
+    embeddings: _embeddings,
+    chunk_window_undeclared: window,
+    ...rest
+  } = status;
+  if (window === undefined) return rest;
+  const { chunks_measured: _measured, ...undeclared } = window as Record<string, unknown>;
+  return { ...rest, chunk_window_undeclared: undeclared };
+}
+
+/**
  * `search.*` block for `second_brain_status`. Mirrors design §9
  * exactly. Returns `{ exists: false, hint }` if the index does not exist
  * and surfaces every error, a failed load included, as
@@ -2249,7 +2268,11 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
       configPath: ctx.configPath ?? defaultConfigPath(),
       searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     });
-    const snap = await indexStatus(config);
+    const local = contextReach(ctx) === TRANSPORT_REACH.local;
+    const snap = await indexStatus(config, {
+      chunkTotal: local,
+      pendingPages: local ? "full" : "none",
+    });
     if (!snap.exists) {
       return { exists: false, hint: "run: o2b search index" };
     }
@@ -2270,15 +2293,10 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
       embedding_signature: _embeddingSignature,
       estimated_refresh_cost_usd: _estimatedRefreshCostUsd,
       refresh_price_source: _refreshPriceSource,
-      embedding_withheld: embeddingWithheld,
       warnings,
-      ...open
+      ...full
     } = serializeIndexStatus(snap) as Record<string, unknown>;
-    // How many pages are private is itself told to a local caller only.
-    const rest: Record<string, unknown> =
-      embeddingWithheld === undefined || contextReach(ctx) !== TRANSPORT_REACH.local
-        ? open
-        : { ...open, embedding_withheld: embeddingWithheld };
+    const rest = local ? full : withoutPrivateCounts(full);
     // Held chunks travel as a COUNT, never as the item list: the items'
     // paths are an operator diagnostic (`o2b search status`, the doctor),
     // while this block reaches callers a transport may serve at `remote`

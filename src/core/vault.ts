@@ -48,7 +48,7 @@
 
 import { STORE_VAULT_DIR } from "./fs/index.ts";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, posix, relative } from "node:path";
 
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
 import {
@@ -1423,10 +1423,42 @@ const UNMEASURABLE_PAGE_VISIBILITY: ReadonlyArray<string> = Object.freeze([
   REMOTE_DENY_VISIBILITY_TOKEN,
 ]);
 
-/** The two notes a page with this frontmatter quotes: a tension quotes two, any other page none. */
+/**
+ * The notes a page with this frontmatter quotes: a tension quotes two, a
+ * pledge the page its promise was read from, any other page none.
+ */
 export function quotedNotes(meta: FrontmatterMap): ReadonlyArray<string> {
-  const { type, subject_a: a, subject_b: b } = meta;
-  return type === "tension" && typeof a === "string" && typeof b === "string" ? [a, b] : [];
+  const { type, subject_a: a, subject_b: b, source } = meta;
+  if (type === "tension" && typeof a === "string" && typeof b === "string") return [a, b];
+  if (typeof source !== "string" || !PLEDGE_KEYS.every((key) => key in meta)) return [];
+  const page = pageNamedBy(source);
+  return page === null ? [] : [page];
+}
+
+/** The keys every pledge page is written with, beside its `source`. */
+const PLEDGE_KEYS: ReadonlyArray<string> = Object.freeze(["due", "evidence", "fulfilled"]);
+/** The kinds of page that restate one source: a distillation and an ingest summary. */
+const RESTATING_KINDS: ReadonlyArray<string> = Object.freeze([
+  "brain-distillation",
+  "brain-source",
+]);
+
+/**
+ * The page a distillation or an ingest summary restates, or `null` for any
+ * other page. The source may as well be an address or a file outside the
+ * vault, so whether a page stands there is the caller's to ask.
+ */
+export function restatedNote(meta: FrontmatterMap): string | null {
+  const { kind, source_path: source } = meta;
+  if (typeof kind !== "string" || !RESTATING_KINDS.includes(kind)) return null;
+  return typeof source === "string" ? pageNamedBy(source) : null;
+}
+
+/** The Markdown page a recorded source names, its link brackets taken off; `null` for free text. */
+function pageNamedBy(source: string): string | null {
+  const name = source.trim().replace(/^\[\[(.*)\]\]$/u, "$1");
+  const page = posix.normalize(name.trim().replaceAll("\\", "/"));
+  return page.toLowerCase().endsWith(".md") ? page : null;
 }
 
 /**
@@ -1437,12 +1469,19 @@ export function quotedNotes(meta: FrontmatterMap): ReadonlyArray<string> {
  * its path, or by the `id:` it declares; an id that a withheld note declares
  * too is withheld. `readable` answers false for a page that quotes itself, so
  * two that name each other end the question.
+ *
+ * A page that restates a source ({@link restatedNote}) is asked the same while
+ * the source is a page of the vault (`exists`); one that restates anything
+ * else, or a page that is gone, is judged by its own frontmatter alone.
  */
 export function quotesReadable(
   meta: FrontmatterMap,
   readable: (rel: string) => boolean,
   declaring: (id: string) => ReadonlyArray<string>,
+  exists: (rel: string) => boolean,
 ): boolean {
+  const source = restatedNote(meta);
+  if (source !== null && exists(source) && !readable(source)) return false;
   return quotedNotes(meta).every((subject) => {
     if (readable(subject)) return true;
     const notes = declaring(subject);
@@ -1500,7 +1539,7 @@ export function declaredNoteIds(
  * substitutes {@link UNMEASURABLE_PAGE_VISIBILITY} for it, which is the
  * same substitution those roots make.
  *
- * A tension page is dropped with either note it quotes
+ * A page is dropped with any note it quotes or restates
  * ({@link quotesReadable}), over the same walk.
  */
 export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): VaultPage[] {
@@ -1531,17 +1570,24 @@ function withQuotesReadable(
   reach: TransportReach,
 ): ReadonlyArray<WalkedPage> {
   const quotes = (w: WalkedPage): boolean => quotedNotes(w.page.metadata).length > 0;
-  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(quotes)) return kept;
+  const repeats = (w: WalkedPage): boolean => quotes(w) || restatedNote(w.page.metadata) !== null;
+  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(repeats)) return kept;
   const relOf = (w: WalkedPage): string => vaultRelative(w.page.path, vaultDir);
-  const shown = new Set(kept.filter((w) => !quotes(w)).map(relOf));
+  const keptByRel = new Map(kept.map((w) => [relOf(w), w]));
+  const rels = new Set(walked.map(relOf));
   const ids = declaredNoteIds(walked.map((w) => ({ rel: relOf(w), meta: w.page.metadata })));
-  return kept.filter((w) =>
+  const shown = (w: WalkedPage, asked: ReadonlySet<string>): boolean =>
     quotesReadable(
       w.page.metadata,
-      (rel) => shown.has(rel),
+      (rel) => {
+        const note = keptByRel.get(rel);
+        if (note === undefined || quotes(note) || asked.has(rel)) return false;
+        return shown(note, new Set([...asked, rel]));
+      },
       (id) => ids.get(id) ?? [],
-    ),
-  );
+      (rel) => rels.has(rel),
+    );
+  return kept.filter((w) => shown(w, new Set()));
 }
 
 /** Where {@link walk} reports what it discarded, and under which name. */
