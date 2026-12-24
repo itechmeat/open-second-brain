@@ -24,7 +24,7 @@
  */
 
 import { posix } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { stronglyConnected } from "../boundaries/cycles.ts";
 import { ENTRY_POINTS, HOOKS_PREFIX, isLoadTreePath } from "../boundaries/load-points.ts";

@@ -18,7 +18,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 /** The repository this file belongs to. */
 export const REPO = resolve(import.meta.dir, "..", "..", "..");

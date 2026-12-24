@@ -31,7 +31,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { lexSource } from "../../helpers/source-lexer.ts";
 

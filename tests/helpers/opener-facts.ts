@@ -4,7 +4,7 @@
  * the group method that holds each. Both load tests hold a door to it.
  */
 import { readFileSync } from "node:fs";
-import ts from "typescript";
+import ts from "typescript-api";
 
 /** Where an import of the opener sits: the group method that holds it, or none. */
 export const OUTSIDE_A_METHOD = "<outside a group method>";

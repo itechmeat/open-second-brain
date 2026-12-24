@@ -9,7 +9,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 import { openStoreMigration } from "../../src/core/store-migration/index.ts";

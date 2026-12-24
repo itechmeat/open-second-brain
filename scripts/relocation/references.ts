@@ -7,7 +7,7 @@
 
 import { readdirSync } from "node:fs";
 import { join, posix } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { BASELINE_DIR } from "../boundaries/entries.ts";
 import {

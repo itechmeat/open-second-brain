@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { isUsableLocalDeviceId } from "../../../src/core/config.ts";
 import { isValidDeviceId, isWindowsReservedDeviceId } from "../../../src/core/paths/index.ts";

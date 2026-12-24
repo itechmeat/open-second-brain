@@ -3,7 +3,7 @@
  * `at-load` and `sync` are checked by.
  */
 import { describe, expect, test } from "bun:test";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { staticNameUses, type NameUse } from "../../scripts/boundaries/name-uses.ts";
 

@@ -22,7 +22,7 @@
  */
 import { isBuiltin } from "node:module";
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import type { ModuleGraph } from "../../scripts/boundaries/types.ts";
 import {

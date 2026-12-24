@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openBoard } from "../../src/core/board/index.ts";
 import {

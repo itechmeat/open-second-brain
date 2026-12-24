@@ -64,7 +64,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { isFlatRootFile, readCatalogue } from "../../../scripts/boundaries/catalogue.ts";
 import type { Finding } from "../../../scripts/boundaries/gate.ts";

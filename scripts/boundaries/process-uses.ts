@@ -10,7 +10,7 @@
  * that name are invisible to syntax, so its count is a lower bound.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import {
   declarationSpecifier,

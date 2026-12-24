@@ -17,7 +17,7 @@ import {
   join as posixJoin,
   relative as posixRelative,
 } from "node:path/posix";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { flatRootClaimant, readCatalogue, type Catalogue } from "../boundaries/catalogue.ts";
 import { DECLARATION_FILE, SOURCE_PREFIX, unitKind, unitOf } from "../boundaries/units.ts";

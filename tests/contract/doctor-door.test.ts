@@ -8,7 +8,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openDoctor } from "../../src/core/brain/doctor/index.ts";
 import { DOCTOR_GROUPS, DOCTOR_TYPES } from "../helpers/doctor-groups.ts";

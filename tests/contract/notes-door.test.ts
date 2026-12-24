@@ -11,7 +11,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { NOTES_GROUP_FILES } from "../helpers/notes-groups.ts";

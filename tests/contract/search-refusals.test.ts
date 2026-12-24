@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { reindexStartInput } from "../../src/cli/helpers.ts";
 import { readDeviceId } from "../../src/core/config.ts";

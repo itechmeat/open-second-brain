@@ -9,7 +9,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { UPKEEP_GROUPS, UPKEEP_TYPES } from "../helpers/upkeep-groups.ts";

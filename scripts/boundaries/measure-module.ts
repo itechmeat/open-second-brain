@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { PERMITTED } from "./allow.ts";
 import { CATALOGUE_PATH, type Catalogue, type CatalogueModule, type Layer } from "./catalogue.ts";

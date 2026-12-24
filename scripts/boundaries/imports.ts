@@ -8,7 +8,7 @@
  * excludes. No type checker and no program are involved.
  */
 
-import ts from "typescript";
+import ts from "typescript-api";
 
 import type { EdgeKind, ImportForm, LoadingForm, RawImport } from "./types.ts";
 

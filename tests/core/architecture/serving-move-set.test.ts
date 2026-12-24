@@ -13,7 +13,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import type ts from "typescript";
+import type ts from "typescript-api";
 
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
 import { loadReach } from "../../helpers/load-reach.ts";

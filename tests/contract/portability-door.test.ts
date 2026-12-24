@@ -11,7 +11,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import ts from "typescript";
+import ts from "typescript-api";
 
 import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { PORTABILITY_GROUP_FILES } from "../helpers/portability-groups.ts";
