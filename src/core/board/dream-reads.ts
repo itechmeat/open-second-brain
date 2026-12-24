@@ -66,6 +66,7 @@ import {
   type SessionRootsContext,
 } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
+import { realPathKeyLookup, realPathResolver } from "../fs/index.ts";
 import { readLocal } from "./action-writes.ts";
 import type { BoardTopicFold } from "./fold-types.ts";
 import type { DreamWorkState } from "../dream/index.ts";
@@ -304,6 +305,10 @@ async function readLogs(
   // (review of WP14, ruling 5). An accepted offer is applied at the top of this pass and
   // may complete or return its turns there, so its log keeps its slot and no size.
   const reconciled = reconcileOffers(readScanLedger(store.storeId), queued);
+  // A sibling profile folder can spell a log otherwise than its ledger entry
+  // was recorded: the entry still counts for the log by real path.
+  const realOf = realPathResolver();
+  const ledgerKeyOf = realPathKeyLookup(Object.keys(reconciled.entries), realOf);
   const applying = new Set(
     Object.entries(reconciled.entries)
       .filter(([, entry]) => {
@@ -361,10 +366,12 @@ async function readLogs(
       const share = largest;
       if (cut) largest = "later";
       turnsCut ||= cut;
-      if (cut && share === "first" && !reachesNew(reconciled.entries[log.path], turns)) {
+      const ledgerKey = ledgerKeyOf(log.path);
+      const entry = ledgerKey === undefined ? undefined : reconciled.entries[ledgerKey];
+      if (cut && share === "first" && !reachesNew(entry, turns)) {
         // New logs are read from the place on, those seen before backwards from it
         // (`enumerateSessionLogs`): the place is at this one, or just before it.
-        const seen = Object.hasOwn(reconciled.entries, log.path);
+        const seen = ledgerKey !== undefined;
         behindStuck = {
           mtimeMs: log.mtimeMs,
           path: log.path,

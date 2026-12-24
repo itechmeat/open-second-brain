@@ -6,19 +6,23 @@
  * once. And a read stopped by a timer keeps the turns it had.
  */
 import { afterEach, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
-import { utimesSync } from "node:fs";
+import { readFileSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { TEST_BOARD } from "../../helpers/board-dream.ts";
 import { dreamReads, onDay } from "./fixtures/dream.ts";
 import {
+  boardPass,
   boardPassWith,
   fakeAgent,
   itemsOf,
   opsEnv,
   plainTurns,
+  scanPlaceOf,
   writeLog,
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
+import { writeClaudeTranscript } from "./fixtures/intake.ts";
 
 setDefaultTimeout(60_000);
 
@@ -160,4 +164,44 @@ test("a read that a timer stops keeps the turns it had, and the pass offers them
   // What lands after the hand-over is not added.
   for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve));
   expect(reads?.logs?.[0]?.turns).toHaveLength(70);
+});
+
+test("a seen log a sibling profile spells anew goes behind its kind when a cut reaches no new turn", async () => {
+  const e = (env = opsEnv("o2b-reads-alias-"));
+  const real = join(e.d.e.parent, "srv", "claude");
+  const recorded = join(real, "projects", "-p", "s-1.jsonl");
+  const write = (turns: ReturnType<typeof plainTurns>): void => {
+    writeClaudeTranscript(recorded, "s-1", turns);
+    const lines = readFileSync(recorded, "utf8").split("\n").filter(Boolean);
+    writeFileSync(
+      recorded,
+      lines.map((line) => JSON.stringify({ ...JSON.parse(line), cwd: e.linked })).join("\n") + "\n",
+    );
+  };
+  const host = { ...e.d.host, claudeSessionRoots: [join(real, "projects")] };
+  const withRoot: OpsEnv = { ...e, d: { ...e.d, host } };
+  // A pass offers the whole log under the declared root's spelling, and its answer is applied.
+  write(plainTurns(320));
+  await boardPass(withRoot);
+  await fakeAgent(withRoot, () => ({ candidates: [] }));
+  await boardPass(withRoot);
+  write(plainTurns(500));
+  // A sibling profile folder now names the folder first.
+  symlinkSync(real, join(e.d.home, ".claude-work"));
+  let clock = 0;
+  const reads = await readsWith(
+    withRoot,
+    12_000,
+    () => void (clock += 10),
+    () => clock,
+  );
+  const spelled = join(e.d.home, ".claude-work", "projects", "-p", "s-1.jsonl");
+  expect(reads?.logs?.map((log) => log.path)).toEqual([spelled]);
+  expect(reads?.logs?.[0]?.cut).toBe("first");
+  boardPassWith(withRoot, reads);
+  expect(scanPlaceOf(withRoot)).toEqual({
+    mtimeMs: statSync(spelled).mtimeMs,
+    path: spelled,
+    before: true,
+  });
 });
