@@ -250,6 +250,46 @@ export function parkedIndexStates(dbPath: string): ReadonlyArray<ParkedIndexStat
     }));
 }
 
+/** An index and the stored embeddings it holds, null when they cannot be counted. */
+export type Holding = Pick<ParkedIndexState, "path" | "vectors">;
+
+/**
+ * The index of `stays` that makes `goes` superfluous, if there is one: it
+ * holds at least as many stored embeddings and is sound. Embeddings cost
+ * money and a rebuild without them computes none, so this is the one rule
+ * by which an index that was in use may go, before the swap and after it.
+ * An index whose count is unknown never goes by it.
+ */
+export function keeperOf(
+  goes: Holding,
+  stays: ReadonlyArray<Holding>,
+  isSound: (path: string) => boolean,
+): Holding | undefined {
+  const { path, vectors } = goes;
+  if (vectors === null) return undefined;
+  return stays.find((o) => o.path !== path && (o.vectors ?? -1) >= vectors && isSound(o.path));
+}
+
+/**
+ * The index a rebuild that finds both parked names taken may do without,
+ * and the one that makes it superfluous; undefined when it may do without
+ * none, and is refused. A live index goes only when it is damaged, and
+ * then first.
+ */
+export function superfluousIndex(
+  live: Holding,
+  parked: ReadonlyArray<Holding>,
+  isSound: (path: string) => boolean,
+  liveIsDamaged: boolean,
+): { readonly goes: Holding; readonly keeper: Holding } | undefined {
+  const beside = [live, ...parked];
+  for (const goes of [...(liveIsDamaged ? [live] : []), ...parked.toReversed()]) {
+    const keeper = keeperOf(goes, beside, isSound);
+    if (keeper !== undefined) return { goes, keeper };
+  }
+  return undefined;
+}
+
 /**
  * The parked indexes a verified rebuild KEEPS, given the parked set and
  * the live index: the ones whose count cannot be read, every one of them
@@ -577,6 +617,23 @@ export function onlyCopyParkedRefusal(
   );
 }
 
+/**
+ * Why a rebuild refused with both parked names taken and the live index
+ * gone: something moved or removed it while the rebuild waited for a
+ * search. The next rebuild puts a parked index back first, which frees a
+ * name.
+ */
+export function liveIndexGoneRefusal(
+  target: ParkedIndexTarget,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return (
+    `${target.dbPath} went away while the rebuild waited for a search to end; run it again: ` +
+    `${releaseCommand(target, "o2b search reindex", [], platform)} (with --embeddings if it had ` +
+    "that flag), which puts one of the two back first"
+  );
+}
+
 /** The release step of two parked indexes that may both not go: the set-aside of either. */
 export function bothHeldReleaseStep(
   parked: ReadonlyArray<string>,
@@ -636,14 +693,42 @@ export interface ParkedIndexStatus {
  * whether a rebuild keeps it, and the step that releases it.
  *
  * `target` is the index the release step must act on, carried in by the
- * caller.
+ * caller, and `isSound` the scan. Only two parked indexes that can both be
+ * counted are scanned, with the live one: then the counts alone cannot say
+ * whether the next rebuild is refused.
  */
-export function parkedIndexStatus(
+export function weighParkedIndexes(
   dbPath: string,
   live: LiveIndex,
   target: ParkedIndexTarget,
+  isSound: (path: string) => boolean,
 ): ReadonlyArray<ParkedIndexStatus> {
   const parked = parkedIndexStates(dbPath);
+  if (
+    live.present &&
+    parked.length > 1 &&
+    parked.every((p) => p.vectors !== null) &&
+    superfluousIndex({ path: dbPath, vectors: live.vectors }, parked, isSound, !isSound(dbPath)) ===
+      undefined
+  ) {
+    const release = bothHeldReleaseStep(
+      parked.map((p) => p.path),
+      target,
+    );
+    return parked.map((p) => ({
+      ...p,
+      kept: true,
+      reason:
+        live.vectors !== null && live.vectors >= (p.vectors ?? 0)
+          ? "the live index is damaged, so what it holds does not count"
+          : parkedIndexReasonText({
+              ...p,
+              reason: live.vectors === null ? "live-count-unknown" : "richer",
+              release,
+            }),
+      release,
+    }));
+  }
   const kept = new Map<string, KeptParkedIndex>(
     keptParkedIndexes(parked, live, target).map((p) => [p.path, p]),
   );

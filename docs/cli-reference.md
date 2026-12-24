@@ -3001,7 +3001,9 @@ o2b search status             Index status; an index on an older schema is upgra
                               in-place upgrade that fails - the failure that stopped it is kept as
                               the cause, while an index another writer holds stays a lock error;
                               parked_indexes lists each parked .bak/.old beside the index with its
-                              size, whether a rebuild keeps it, why, and the step that releases it
+                              size, whether a rebuild keeps it, why, and the step that releases it;
+                              when the next rebuild is refused because neither may go, that step is
+                              the o2b search set-aside command that frees a name
                               since v0.36.0 also reports the active embedding
                               signature (<provider>:<model>:<dimension>) and a refresh-cost estimate
                               Since v1.72.0 the estimate is null and printed as `price unknown` when

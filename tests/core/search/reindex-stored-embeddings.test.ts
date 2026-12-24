@@ -21,11 +21,8 @@ import { openSearch } from "../../../src/core/search/index.ts";
 import { closeDatabase } from "../../../src/core/sqlite-close.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 
-const { indexVault, reindexVault, setAsideParkedIndex, Store } = await openSearch().groups(
-  "index",
-  "setAside",
-  "store",
-);
+const { indexVault, parkedIndexStatus, reindexVault, setAsideParkedIndex, Store } =
+  await openSearch().groups("index", "setAside", "store");
 
 const NAMES = ["", ".bak", ".old"] as const;
 const KINDS = ["-", "v0", "v2", "c2", "g"] as const;
@@ -234,22 +231,33 @@ for (const live of KINDS) {
   }, 60_000);
 }
 
-test("a previous index whose removal failed does not stand in for the other one", async () => {
-  place("v2", "v2", "-");
-  const realUnlink = fs.unlinkSync;
-  const spy = spyOn(fs, "unlinkSync").mockImplementation((path) => {
-    if (String(path) === `${dbPath}.bak`) {
-      throw Object.assign(new Error("simulated EIO"), { code: "EIO" });
+for (const [live, bak, failing, staying] of [
+  ["v2", "v2", ".bak", ".old"],
+  ["c2", "v2", ".old", ".bak"],
+] as const) {
+  test(`a previous index whose removal failed does not stand in for the other one, ${failing}`, async () => {
+    place(live, bak, "-");
+    const realUnlink = fs.unlinkSync;
+    const spy = spyOn(fs, "unlinkSync").mockImplementation((path) => {
+      if (String(path) === dbPath + failing) {
+        throw Object.assign(new Error("simulated EIO"), { code: "EIO" });
+      }
+      realUnlink(path);
+    });
+    let kept: Awaited<ReturnType<typeof reindexVault>>["keptParkedIndexes"];
+    try {
+      ({ keptParkedIndexes: kept } = await reindexVault(cfg));
+    } finally {
+      spy.mockRestore();
     }
-    realUnlink(path);
+    expect(vectorsIn(dbPath + staying)).toBe(2);
+    // And the end notice tells the one that should be gone from the one that is kept.
+    expect(Object.fromEntries((kept ?? []).map((p) => [p.path, p.reason]))).toEqual({
+      [dbPath + failing]: "removal-failed",
+      [dbPath + staying]: "richer",
+    });
   });
-  try {
-    await reindexVault(cfg);
-  } finally {
-    spy.mockRestore();
-  }
-  expect(vectorsIn(`${dbPath}.old`)).toBe(2);
-});
+}
 
 for (const [name, bak, old, alter] of [
   ["a sound live index", "c4", "v2", ""],
@@ -270,13 +278,27 @@ for (const [name, bak, old, alter] of [
   });
 }
 
-test("a damaged live index of an older schema does not stand in for a previous one", async () => {
-  place("c4", "v2", "g");
-  change(dbPath, OLD_SCHEMA);
-  expect(vectorsIn(dbPath)).toBe(4);
+for (const [name, alter] of [
+  ["", ""],
+  [" of an older schema", OLD_SCHEMA],
+] as const) {
+  test(`a damaged live index${name} does not stand in for a previous one`, async () => {
+    place("c4", "v2", "g");
+    if (alter !== "") change(dbPath, alter);
+    expect(vectorsIn(dbPath)).toBe(4);
 
-  expect((await rebuild()).refusal).toContain(".old could not be read");
-  expect(vectorsIn(`${dbPath}.bak`)).toBe(2);
+    expect((await rebuild()).refusal).toContain(".old could not be read");
+    expect(vectorsIn(`${dbPath}.bak`)).toBe(2);
+  });
+}
+
+test("a damaged previous index is not put back over a damaged live one", async () => {
+  place("c2", "c4", "g");
+
+  const { refusal, built } = await rebuild();
+  expect(refusal).toContain(".old could not be read");
+  expect(built).toBe(false);
+  expect(NAMES.map((name) => existsSync(dbPath + name))).toEqual([true, true, true]);
 });
 
 test("a damaged live index in WAL mode, as searches leave it, is replaced by a previous one", async () => {
@@ -324,4 +346,132 @@ test("a rebuild that keeps two previous indexes says that the next one needs a f
     expect(p.release).toContain("the next rebuild is refused while both");
     expect(advised(p.release)).toBe(advised(refusal));
   }
+});
+
+/** The bytes of a parked index and of its journals that hold any. */
+function parkedBytes(name: ".bak" | ".old"): Record<string, string> {
+  const files = ["", "-wal", "-journal"].map((suffix) => dbPath + name + suffix);
+  return Object.fromEntries(
+    files
+      .filter((path) => existsSync(path) && fs.statSync(path).size > 0)
+      .map((path) => [path, Bun.hash(readFileSync(path)).toString()]),
+  );
+}
+
+/** `.bak` sound, with 2 embeddings that are still in its log alone. */
+function parkWithLog(): void {
+  const source = image("with-log");
+  copyFileSync(image("v0"), source);
+  const db = new Database(source, { readwrite: true });
+  try {
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0");
+    db.exec(
+      "INSERT INTO embeddings(chunk_id, model, dimension, embedding_hash, created_at, updated_at) " +
+        "SELECT id, 'probe', 4, 'h', '', '' FROM chunks LIMIT 2",
+    );
+    copyFileSync(source, `${dbPath}.bak`);
+    copyFileSync(`${source}-wal`, `${dbPath}.bak-wal`);
+  } finally {
+    closeDatabase(db);
+  }
+}
+
+// Windows does not rename an index that a search has open.
+for (const journals of ["with its journals", "without its journals"] as const) {
+  test.skipIf(process.platform === "win32")(
+    `a damaged live index moved away ${journals} during the wait costs no previous index`,
+    async () => {
+      place("c0", "-", "c4");
+      parkWithLog();
+      const before = [parkedBytes(".bak"), parkedBytes(".old")];
+      let search: Database | null = null;
+      const run = reindexVault(cfg, {
+        onProgress: (event) => {
+          if (event.stage !== "swap" || search !== null) return;
+          search = new Database(dbPath, { readwrite: true });
+          search.exec("PRAGMA journal_mode = WAL");
+          search.query("SELECT count(*) FROM index_state").get();
+          setTimeout(() => {
+            for (const suffix of journals === "with its journals" ? ["", "-wal", "-shm"] : [""]) {
+              fs.renameSync(dbPath + suffix, image(`moved${suffix}`));
+            }
+          }, 200);
+        },
+      });
+      const refusal = await run.then(
+        () => null,
+        (err: Error) => err.message,
+      );
+      closeDatabase(search ?? undefined);
+
+      expect([parkedBytes(".bak"), parkedBytes(".old")]).toEqual(before);
+      expect(vectorsIn(`${dbPath}.bak`)).toBe(2);
+      expect(refusal).toContain("went away while the rebuild waited");
+      expect(refusal).toContain("run it again: o2b search reindex ");
+
+      // The command, followed: it works, and the embeddings are still there.
+      expect(await rebuild()).toEqual({ refusal: null, built: true });
+      expect(holdings()).toEqual({ sound: 2, counted: 4, unreadable: 0 });
+    },
+  );
+}
+
+test("with no live index and both parked names taken, a rebuild puts one back and goes on", async () => {
+  place("-", "-", "c4");
+  parkWithLog();
+
+  expect(await rebuild()).toEqual({ refusal: null, built: true });
+  expect(holdings()).toEqual({ sound: 2, counted: 4, unreadable: 0 });
+});
+
+/** What `o2b search status` says of the parked indexes. */
+function status(): ReturnType<typeof parkedIndexStatus> {
+  return parkedIndexStatus(
+    dbPath,
+    { present: true, vectors: vectorsIn(dbPath) },
+    {
+      dbPath,
+      vaultPath: null,
+      configPath: null,
+      defaultDbPath: dbPath,
+      defaultVaultPath: null,
+      defaultConfigPath: null,
+    },
+  );
+}
+
+test("the status names no step that the next rebuild refuses", async () => {
+  const wrong: string[] = [];
+  let held = 0;
+  for (const live of ["v0", "v2", "c4"]) {
+    for (const bak of ["v2", "c2", "c4"]) {
+      for (const old of ["v2", "c2", "c4"]) {
+        place(live, bak, old);
+        const parked = status();
+        const bothStay = parked.every((p) =>
+          (p.release ?? "").includes("the next rebuild is refused while both"),
+        );
+        // eslint-disable-next-line no-await-in-loop
+        const { refusal } = await rebuild();
+        if (bothStay !== (refusal !== null)) wrong.push([live, bak, old].join(", "));
+        if (refusal === null) continue;
+        held += 1;
+        for (const p of parked) {
+          expect(p.kept).toBe(true);
+          expect(advised(p.release)).toBe(advised(refusal));
+        }
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
+  expect(held).toBeGreaterThan(0);
+}, 60_000);
+
+test("the status after a rebuild that keeps two previous indexes names the step of its end notice", async () => {
+  place("c4", "v2", "-");
+  const kept = (await reindexVault(cfg)).keptParkedIndexes ?? [];
+  const parked = status();
+
+  expect(kept).toHaveLength(2);
+  expect(parked.map((p) => [p.path, p.release])).toEqual(kept.map((p) => [p.path, p.release]));
 });

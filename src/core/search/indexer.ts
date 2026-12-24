@@ -187,14 +187,20 @@ import {
 import {
   bothHeldReleaseStep,
   countStoredEmbeddings,
+  keeperOf,
   keptParkedIndexes,
+  liveIndexGoneRefusal,
   onlyCopyParkedRefusal,
   parkedIndexReleaseStep,
   parkedIndexStates,
   plainParkedTarget,
+  superfluousIndex,
   unreadableParkedRefusal,
+  weighParkedIndexes,
+  type Holding,
   type KeptParkedIndex,
-  type ParkedIndexState,
+  type LiveIndex,
+  type ParkedIndexStatus,
   type ParkedIndexTarget,
 } from "./parked-index.ts";
 import { finishInterruptedSetAsides } from "./parked-set-aside.ts";
@@ -1894,22 +1900,27 @@ async function reindexInto(
     // beside an earlier `.bak` (one that still holds stored embeddings a
     // keyword-only rebuild cannot recompute). When both hold an earlier
     // index, one name is freed first, by the plan made before the build.
-    if (freeParkPath(bakPath, oldPath) === null) {
+    let parkPath = freeParkPath(bakPath, oldPath);
+    if (parkPath === null) {
+      const target = opts?.target ?? plainParkedTarget(config.dbPath);
       const blocked = await freeParkedName(
         config.dbPath,
         () => checkIndexFile(newPath, builtGeneration).kind === "verified",
         lease,
-        opts?.target ?? plainParkedTarget(config.dbPath),
+        target,
       );
-      if (blocked !== null) {
+      parkPath = freeParkPath(bakPath, oldPath);
+      // A name is asked for again, never assumed: parking at one that is
+      // taken would clear the log of the index that is there.
+      if (blocked !== null || parkPath === null) {
         throw new SearchError(
           "INDEX_LOCKED",
           `the rebuild of ${config.dbPath} found earlier indexes parked at both ${bakPath} and ` +
-            `${oldPath}, so it swapped nothing in and removed neither: ${blocked}`,
+            `${oldPath}, so it swapped nothing in and removed neither: ` +
+            (blocked ?? liveIndexGoneRefusal(target)),
         );
       }
     }
-    const parkPath = freeParkPath(bakPath, oldPath) ?? bakPath;
     // The last moment the rebuild can still be thrown away harmlessly,
     // right before the first destructive step. A lease another writer took
     // over (this run stalled past the stale window) no longer excludes that
@@ -2305,26 +2316,6 @@ function freeParkPath(...candidates: string[]): string | null {
   return candidates.find((p) => !existsSync(p)) ?? null;
 }
 
-/** An index and the stored embeddings it holds, null when they cannot be counted. */
-type Holding = Pick<ParkedIndexState, "path" | "vectors">;
-
-/**
- * The index of `stays` that makes `goes` superfluous, if there is one: it
- * holds at least as many stored embeddings and is sound. Embeddings cost
- * money and a rebuild without them computes none, so this is the one rule
- * by which an index that was in use may go, before the swap and after it.
- * An index whose count is unknown never goes by it.
- */
-function keeperOf(
-  goes: Holding,
-  stays: ReadonlyArray<Holding>,
-  isSound: (path: string) => boolean,
-): Holding | undefined {
-  const { path, vectors } = goes;
-  if (vectors === null) return undefined;
-  return stays.find((o) => o.path !== path && (o.vectors ?? -1) >= vectors && isSound(o.path));
-}
-
 /** {@link passesScan}, once a file, with what is `known` of some already. */
 function soundness(known: Iterable<readonly [string, boolean]>): (path: string) => boolean {
   const scans = new Map(known);
@@ -2380,11 +2371,11 @@ type ParkPlan =
  * build and the swap both ask here, so a build that is started, and its
  * embeddings paid for, is not refused afterwards over the same files.
  *
- * One of the three indexes goes when {@link keeperOf} finds another that
- * makes it superfluous. The new index does not count, proven whole or not:
- * until it is live the next rebuild may throw it away, so embeddings only
- * it and a removed index held would be gone. A damaged live index goes
- * first: its keeper takes its place, and the swap parks that one again.
+ * One of the three indexes goes when {@link superfluousIndex} finds one.
+ * The new index does not count, proven whole or not: until it is live the
+ * next rebuild may throw it away, so embeddings only it and a removed index
+ * held would be gone. When the damaged live index goes, its keeper takes its
+ * place, and the swap parks that one again.
  */
 function planParkName(dbPath: string, target: ParkedIndexTarget): ParkPlan | null {
   if (!existsSync(dbPath) || freeParkPath(dbPath + ".bak", dbPath + ".old") !== null) return null;
@@ -2394,15 +2385,11 @@ function planParkName(dbPath: string, target: ParkedIndexTarget): ParkPlan | nul
   const isSound = soundness(
     verdict.kind === "unverified" ? [] : [[dbPath, verdict.kind === "verified"]],
   );
-  if (verdict.kind === "corrupt") {
-    const keeper = keeperOf(live, parked, isSound);
-    if (keeper !== undefined) {
-      return { kind: "put-back", path: keeper.path, fault: verdict.fault };
-    }
-  }
-  for (const { path, vectors } of parked.toReversed()) {
-    const keeper = keeperOf({ path, vectors }, [live, ...parked], isSound);
-    if (keeper !== undefined) return { kind: "remove", path, keeper: keeper.path };
+  const freed = superfluousIndex(live, parked, isSound, verdict.kind === "corrupt");
+  if (freed !== undefined) {
+    return freed.goes === live && verdict.kind === "corrupt"
+      ? { kind: "put-back", path: freed.keeper.path, fault: verdict.fault }
+      : { kind: "remove", path: freed.goes.path, keeper: freed.keeper.path };
   }
   const unreadable = parked.filter((p) => p.vectors === null).map((p) => p.path);
   return {
@@ -2420,7 +2407,9 @@ function planParkName(dbPath: string, target: ParkedIndexTarget): ParkPlan | nul
 /**
  * Carry out {@link planParkName} at the swap, once `newIsWhole` says that
  * the index just built can take the place: with a broken one the name would
- * be freed for nothing. Returns null when a name is free, else why not.
+ * be freed for nothing. Returns why no name could be freed, or null when
+ * nothing stands in the way: a name is free, or the live index went away
+ * during the wait, so the caller asks for the name again.
  *
  * The plan found a way before the build, so a refusal now means that a
  * search has a damaged live index open and keeps it from being judged. The
@@ -2495,6 +2484,18 @@ function passesScan(dbPath: string): boolean {
 }
 
 /**
+ * The parked indexes beside the index at `dbPath` as `o2b search status`
+ * reports them, scanned by the check a rebuild uses.
+ */
+export function parkedIndexStatus(
+  dbPath: string,
+  live: LiveIndex,
+  target: ParkedIndexTarget,
+): ReadonlyArray<ParkedIndexStatus> {
+  return weighParkedIndexes(dbPath, live, target, soundness([]));
+}
+
+/**
  * The parked indexes that are still beside the live index after a verified
  * rebuild: the ones the rule keeps, and the ones whose removal failed (a
  * reader may hold one open), which `superfluous` names. The rebuild's end
@@ -2511,15 +2512,18 @@ function parkedIndexesLeftBeside(
   target: ParkedIndexTarget,
 ): ReadonlyArray<KeptParkedIndex> {
   const left = parkedIndexStates(dbPath);
+  // One that should be gone is weighed against nothing: its count must not
+  // hide the reason of the one that stays because of it.
+  const staying = left.filter((p) => !superfluous.has(p.path));
   const kept = new Map<string, KeptParkedIndex>(
-    keptParkedIndexes(left, { present: true, vectors: liveVectors }, target).map((p) => [
+    keptParkedIndexes(staying, { present: true, vectors: liveVectors }, target).map((p) => [
       p.path,
       p,
     ]),
   );
   // Two that hold embeddings nothing sound beside them holds too: the next
   // rebuild is refused before it builds, so no rebuild releases either.
-  if (left.length > 1 && left.every((p) => p.vectors !== null && !superfluous.has(p.path))) {
+  if (staying.length > 1 && staying.every((p) => p.vectors !== null)) {
     const release = bothHeldReleaseStep(
       left.map((p) => p.path),
       target,
@@ -2528,7 +2532,7 @@ function parkedIndexesLeftBeside(
   }
   return left.map((p) => {
     const k = kept.get(p.path);
-    if (k !== undefined && !superfluous.has(p.path)) return k;
+    if (k !== undefined) return k;
     // The rebuild tried to remove it and the removal did not succeed: the
     // file is still there.
     return {

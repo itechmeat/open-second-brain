@@ -15,10 +15,10 @@ import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "no
 import { dirname } from "node:path";
 import { Database } from "bun:sqlite";
 
-import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
+import { indexVault, parkedIndexStatus, reindexVault } from "../../../src/core/search/indexer.ts";
 import {
   countStoredEmbeddings,
-  parkedIndexStatus,
+  weighParkedIndexes,
   type ParkedIndexTarget,
 } from "../../../src/core/search/parked-index.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
@@ -178,16 +178,21 @@ test("status says when another parked index supersedes this one", () => {
     defaultConfigPath: null,
   };
 
-  const superseded = parkedIndexStatus(dbPath, { present: true, vectors: 0 }, target).find(
-    (p) => p.path === dbPath + ".bak",
-  );
+  // These files hold a count and nothing else of an index: the scan is said to pass.
+  const superseded = weighParkedIndexes(
+    dbPath,
+    { present: true, vectors: 0 },
+    target,
+    () => true,
+  ).find((p) => p.path === dbPath + ".bak");
   expect(superseded?.kept).toBe(false);
   expect(superseded?.reason).toContain("another parked index holds more stored embeddings");
 
-  const liveCountMeetsParked = parkedIndexStatus(
+  const liveCountMeetsParked = weighParkedIndexes(
     dbPath,
     { present: true, vectors: 3 },
     target,
+    () => true,
   ).find((p) => p.path === dbPath + ".bak");
   expect(liveCountMeetsParked?.reason).toContain(
     "the live index holds at least as many stored embeddings",
