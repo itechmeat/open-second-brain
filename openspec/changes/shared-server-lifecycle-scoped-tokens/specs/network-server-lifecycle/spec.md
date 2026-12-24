@@ -1,0 +1,55 @@
+# network-server-lifecycle
+
+## Purpose
+
+How the owner runs the HTTP server of Open Second Brain in the background, and what the commands promise about it.
+
+## ADDED Requirements
+
+### Requirement: Only the owner's start brings the server up
+
+`o2b mcp http start` SHALL run the HTTP server under the service manager of the user, detached from the terminal, and SHALL print its process id and address once it listens. No install, update, session start or login SHALL start it, and it SHALL NOT come back after a crash or a boot. Where no user service manager answers, and on Windows, `start` SHALL refuse by name and start nothing.
+
+#### Scenario: A free port
+- **WHEN** the owner runs `o2b mcp http start --port 7900`
+- **THEN** the command prints the process id and `http://127.0.0.1:7900/`, exits 0, and the server answers after the terminal closed
+
+#### Scenario: The server cannot listen
+- **WHEN** another program holds the port
+- **THEN** the command exits non-zero, says the address is in use, and leaves no unit behind
+
+### Requirement: One background server at a time
+
+A `start` while the background server runs SHALL exit non-zero, name its process id and address, and start nothing.
+
+#### Scenario: A second start
+- **WHEN** the server runs on port 7900 and `o2b mcp http start --port 7901` runs
+- **THEN** it exits non-zero naming the process id and port 7900, and nothing listens on 7901
+
+### Requirement: The background server keeps the rules of the foreground server
+
+`start` SHALL refuse what the foreground server refuses, a bind outside loopback without a token included, before it starts anything. It SHALL refuse a shared key by name. The server SHALL NOT receive a variable that names a session or an agent.
+
+#### Scenario: A shared key
+- **WHEN** `o2b mcp http start --api-key k` runs
+- **THEN** it exits 2, names tokens as the way, and starts nothing
+
+### Requirement: Stop drains before it forces
+
+`o2b mcp http stop` SHALL let requests in flight finish up to the drain deadline, force the end only after it, and return once the server is gone. With no server running it SHALL say so. `restart` SHALL stop the server the same way and run it with the arguments it was started with.
+
+#### Scenario: A request in flight
+- **WHEN** a request runs while `stop` is called
+- **THEN** the request is answered, the server ends, and the port is free when the command returns
+
+### Requirement: Running is what the service manager says
+
+`o2b mcp http status` SHALL say that the server runs only when the service manager names a running process and the record of the server names the same one. After the server ended on its own it SHALL say that none runs, and SHALL NOT show the recorded process id as alive. `logs` SHALL print the last lines the server wrote, and go on with `--follow`.
+
+#### Scenario: A crash
+- **WHEN** the server process is killed and `status` runs
+- **THEN** it says that no background server runs and how the last one ended
+
+#### Scenario: A record of another process
+- **WHEN** the record names a process id that belongs to another living program and no unit runs
+- **THEN** `status` says that no background server runs
