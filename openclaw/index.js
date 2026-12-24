@@ -11035,9 +11035,15 @@ function readStreamRecords2(root, partition, ref, options = {}) {
     let read;
     try {
       const span = tailBytes === undefined ? null : tailStart(shard.path, partitionRoot, tailBytes);
+      let begins = null;
+      const { keep } = options;
+      const noted = (record) => {
+        begins ??= record.hlc;
+        return keep?.(record) ?? true;
+      };
+      read = options.tails === undefined || until !== undefined ? scanKeeping2(shard.path, partitionRoot, span?.start ?? 0, span === null ? keep : noted, options.checkpoint, options.dirs, span?.size ?? until, options.passOver) : readShardWithTails(shard.path, shard.rel, partitionRoot, options.tails, options.keep, options.checkpoint, options.dirs);
       if (span !== null && span.start > 0)
-        cut.push(shard.rel);
-      read = options.tails === undefined || until !== undefined ? scanKeeping2(shard.path, partitionRoot, span?.start ?? 0, options.keep, options.checkpoint, options.dirs, span?.size ?? until, options.passOver) : readShardWithTails(shard.path, shard.rel, partitionRoot, options.tails, options.keep, options.checkpoint, options.dirs);
+        cut.push({ rel: shard.rel, begins });
     } catch (err) {
       rethrowCaller(err);
       options.tails?.delete(shard.rel);
