@@ -4,6 +4,7 @@
  * and copied between them, and the model record identities mapped to the
  * store records the door writes.
  */
+import { setSystemTime } from "bun:test";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -25,6 +26,19 @@ export const T0 = new Date("2026-11-01T10:00:00.000Z");
 export const T1 = new Date("2026-11-02T10:00:00.000Z");
 export const T2 = new Date("2026-11-03T10:00:00.000Z");
 export const DAY = 86_400_000;
+
+/**
+ * The clock of every replayed device. Two stores that have not seen each
+ * other order their records by the wall clock alone, so each turn of a
+ * device starts one second after the turn before it: a step of the
+ * machine's clock cannot turn the order of the trace around.
+ * `replayTrace` gives the real clock back.
+ */
+let clock = T2.getTime() + DAY;
+function tick(): void {
+  clock += 1_000;
+  setSystemTime(new Date(clock));
+}
 
 export interface LocatedRecord {
   readonly partition: "shared" | "private";
@@ -52,6 +66,7 @@ export class Device {
   readonly seenIds = new Set<string>();
 
   constructor(prefix: string, device: string, ids: ReplayIds) {
+    tick();
     this.env = makeStoreEnv(prefix, { dualWrite: false, legacyTree: false, device });
     switchDevice(this.env.storeRoot, device);
     this.device = device;
@@ -62,6 +77,7 @@ export class Device {
   }
 
   activate(): void {
+    tick();
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = this.env.configPath;
     process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = this.env.storeRoot;
     process.env["O2B_DEVICE_ID"] = this.device;
