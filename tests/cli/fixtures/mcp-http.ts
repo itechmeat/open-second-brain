@@ -39,6 +39,10 @@ const failed = (stderr: string, exitCode = 1): UnitCommandResult => ({
   stderr,
 });
 
+function expectSame(found: ReadonlyArray<unknown>, wanted: ReadonlyArray<unknown>): void {
+  if (JSON.stringify(found) !== JSON.stringify(wanted)) throw new Error(JSON.stringify(found));
+}
+
 const fromXml = (text: string): string =>
   text
     .replaceAll("&lt;", "<")
@@ -70,6 +74,13 @@ export class FakeManager implements UnitCommandRunner {
   /** How a stop ends the process: drained unless the test says otherwise. */
   stopEnds: End = { code: 143 };
   refusesStop = false;
+  /** The manager's words when it refuses every start. */
+  refusesStart: string | null = null;
+  /** Processes the server started detached: they stay in the unit's control group. */
+  workers: number[] = [];
+  /** What was moved out of the unit: the scope and its processes. */
+  readonly scopes: Array<{ readonly name: string; readonly pids: number[] }> = [];
+  private onlyMainEnds = false;
   private leaving: number | null = null;
 
   constructor(
@@ -94,13 +105,18 @@ export class FakeManager implements UnitCommandRunner {
     this.pid = null;
     this.ended = how;
     this.leaving = null;
+    if (this.platform !== "linux") return;
+    if (!this.onlyMainEnds) this.workers = [];
     // systemd forgets a unit that ended well; a drain after SIGTERM is one.
-    if (this.platform === "linux" && typeof how === "object" && "code" in how) {
-      if (how.code === 143 || how.code === 0) {
-        this.loaded = false;
-        this.ended = null;
-      }
+    if (typeof how === "object" && "code" in how && (how.code === 143 || how.code === 0)) {
+      this.ended = null;
+      this.forget();
     }
+  }
+
+  /** systemd keeps a unit that ended as long as a process is left in its control group. */
+  private forget(): void {
+    if (this.pid === null && this.ended === null && this.workers.length === 0) this.loaded = false;
   }
 
   private begin(started: Started): void {
@@ -124,7 +140,9 @@ export class FakeManager implements UnitCommandRunner {
 
   run(argv: ReadonlyArray<string>): UnitCommandResult {
     this.calls.push([...argv]);
-    if (argv[0] === "tail" && this.platform === "darwin") return ok(this.log);
+    if (argv[0] === "tail" && this.platform === "darwin") {
+      return ok(argv[1] === "-c" ? this.log.slice(Number(argv[2]!.slice(1)) - 1) : this.log);
+    }
     if (this.platform === "linux") return this.systemd([...argv]);
     return this.launchd([...argv]);
   }
@@ -132,7 +150,9 @@ export class FakeManager implements UnitCommandRunner {
   private systemd(argv: string[]): UnitCommandResult {
     if (argv[0] === "loginctl") return ok(`${this.linger}\n`);
     if (argv[0] === "journalctl") return ok(this.log);
+    if (argv[0] === "busctl") return this.bus(argv);
     if (argv[0] === "systemd-run") {
+      if (this.refusesStart !== null) return failed(this.refusesStart);
       if (this.loaded)
         return failed(`Failed to start transient service unit: Unit ${UNIT} was already loaded`);
       const split = argv.indexOf("--");
@@ -140,6 +160,7 @@ export class FakeManager implements UnitCommandRunner {
       const option = (name: string): string[] =>
         options.filter((o) => o.startsWith(`--${name}=`)).map((o) => o.slice(name.length + 3));
       if (option("unit")[0] !== NAMES.unit) return failed("another unit");
+      this.onlyMainEnds = option("property").includes("KillMode=process");
       this.begin({
         command: argv[split + 1]!,
         arguments: argv.slice(split + 2).map((word) => word.replaceAll("$$", "$")),
@@ -158,8 +179,8 @@ export class FakeManager implements UnitCommandRunner {
     if (argv.at(-1) !== UNIT) throw new Error(argv.join(" "));
     if (argv[2] === "reset-failed") {
       if (this.pid === null) {
-        this.loaded = false;
         this.ended = null;
+        this.forget();
       }
       return ok();
     }
@@ -201,12 +222,37 @@ export class FakeManager implements UnitCommandRunner {
     );
   }
 
+  /** The two methods of the manager that `busctl` is used for. */
+  private bus(argv: string[]): UnitCommandResult {
+    const at = argv.indexOf("GetUnitProcesses");
+    if (at !== -1) {
+      if (argv.at(-1) !== UNIT) throw new Error(argv.join(" "));
+      if (!this.loaded) return failed(`Call failed: Unit ${UNIT} not loaded.`);
+      const processes = this.workers.map((pid) => ["/a/group", pid, "a worker"]);
+      return ok(JSON.stringify({ type: "a(sus)", data: [processes] }));
+    }
+    const made = argv.indexOf("StartTransientUnit");
+    if (made === -1) throw new Error(argv.join(" "));
+    const [signature, name, mode, one, property, type, count, ...rest] = argv.slice(made + 1);
+    expectSame(
+      [signature, mode, one, property, type],
+      ["ssa(sv)a(sa(sv))", "fail", "1", "PIDs", "au"],
+    );
+    const pids = rest.slice(0, Number(count)).map(Number);
+    expectSame(rest.slice(Number(count)), ["0"]);
+    this.scopes.push({ name: name!, pids });
+    this.workers = this.workers.filter((pid) => !pids.includes(pid));
+    this.forget();
+    return ok();
+  }
+
   private launchd(argv: string[]): UnitCommandResult {
     if (argv[0] !== "launchctl") throw new Error(argv.join(" "));
     const domain = `gui/${UID}`;
     if (argv[1] === "print" && argv[2] === domain) return this.answers ? ok() : failed("no domain");
     if (argv[1] === "bootstrap") {
       if (argv[2] !== domain) throw new Error(argv.join(" "));
+      if (this.refusesStart !== null) return failed(this.refusesStart, 5);
       if (this.loaded) return failed("Bootstrap failed: 5: Input/output error", 5);
       const text = readFileSync(argv[3]!, "utf8");
       const [command, ...rest] = plistStrings(text, "ProgramArguments");
@@ -277,12 +323,7 @@ export function listens(
   over: Partial<NetworkServerRecord> = {},
 ): (started: Started, manager: FakeManager) => void {
   return (started, manager) => {
-    const {
-      O2B_MCP_HTTP_SERVICE: _marker,
-      HOME: _home,
-      PATH: _path,
-      ...environment
-    } = started.environment;
+    const { O2B_MCP_HTTP_SERVICE: _marker, HOME: _home, ...environment } = started.environment;
     machine().record({
       pid: manager.pid!,
       arguments: started.arguments.slice(3),

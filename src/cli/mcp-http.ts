@@ -55,10 +55,13 @@ const {
   networkServerUrl,
   parseLaunchdState,
   parseSystemdState,
+  parseUnitProcesses,
   readNetworkServerRecord,
   resolveDrainDeadlineMs,
+  scopeCommand,
   SYSTEMD_STATE_PROPERTIES,
   systemdRunCommand,
+  unitProcessesCommand,
 } = await loadNetworkServer();
 
 // Loaded, not imported: that file holds the whole pulse board, and a static
@@ -230,7 +233,7 @@ interface Manager {
   start(service: NetworkServiceStart): string | null;
   /** Ask the server to end, without waiting; the manager's words when it refuses. */
   stop(): string | null;
-  /** Forget a service that ended. */
+  /** Forget a service that ended, so the next one can take its name. */
   clear(): void;
   /** The last line the server of `state` wrote, `null` when it wrote none. */
   lastLine(state: NetworkServiceState): string | null;
@@ -258,7 +261,17 @@ function systemdManager(host: McpHttpHost): Manager {
     start: (service) =>
       refusalOf(runner.run(systemdRunCommand({ ...service, unit: host.names.unit }))),
     stop: () => refusalOf(systemctl("stop", "--no-block", unit)),
-    clear: () => void systemctl("reset-failed", unit),
+    clear: () => {
+      systemctl("reset-failed", unit);
+      // Work the server left behind goes on, but no longer holds the unit's name.
+      // Looked at again, since that work may start or end a process meanwhile.
+      const { unit: name } = host.names;
+      for (let look = 0; look < 3; look++) {
+        const left = parseUnitProcesses(runner.run(unitProcessesCommand(name)).stdout);
+        if (left.length === 0) return;
+        runner.run(scopeCommand(`${name}-work-${left[0]}`, left));
+      }
+    },
     lastLine: (state) =>
       lastOf(
         runner.run([
@@ -310,6 +323,10 @@ export function renderNetworkServerAgent(
       `    ${s(value)}`,
     ]),
     "  </dict>",
+    // launchd ends what is left in the process group of a job that ended, unless
+    // `AbandonProcessGroup` is set. That key is not needed: the work the server
+    // starts detached leads a session, so a process group, of its own
+    // (`spawnSelfDetached`, `core/maintenance/o2b-command.ts`) and goes on.
     // Loading starts it. No login loads a definition outside the LaunchAgents folder.
     "  <key>RunAtLoad</key>",
     "  <true/>",

@@ -273,9 +273,13 @@ export interface NetworkServiceStart {
  * The `systemd-run` call of the transient service: no file, nothing
  * enabled, no restart. A failed unit stays known to systemd until the next
  * start, which is how `status` learns how the last server ended; one that
- * drained after SIGTERM is forgotten at once. SIGTERM goes to the server
- * alone, so a program a request in flight has started is not ended under
- * it. A `$` of an argument is doubled, which every version of systemd
+ * drained after SIGTERM is forgotten at once. Only the server is ended,
+ * by SIGTERM and by force (`KillMode=process`): the work it started
+ * detached, such as a reindex, a store migration or the nightly pass,
+ * stays in the unit's control group whatever session it leads, and goes on
+ * after a stop, a restart or a crash as it does after a server in a
+ * terminal. {@link scopeCommand} says what that means for the next start.
+ * A `$` of an argument is doubled, which every version of systemd
  * reads as one; the option that switches the expansion off is younger than
  * several systems in use.
  */
@@ -290,12 +294,65 @@ export function systemdRunCommand(
     "--description=Open Second Brain network MCP server",
     `--working-directory=${input.folder}`,
     "--property=KillSignal=SIGTERM",
-    "--property=KillMode=mixed",
+    "--property=KillMode=process",
     `--property=TimeoutStopSec=${Math.ceil(input.stopTimeoutMs)}ms`,
     `--property=SuccessExitStatus=${TERMINATED_EXIT}`,
     ...Object.entries(input.environment).map(([name, value]) => `--setenv=${name}=${value}`),
     "--",
     input.command,
     ...input.arguments.map((word) => word.replaceAll("$", "$$$$")),
+  ];
+}
+
+const MANAGER_CALL: ReadonlyArray<string> = [
+  "busctl",
+  "--user",
+  "--json=short",
+  "call",
+  "org.freedesktop.systemd1",
+  "/org/freedesktop/systemd1",
+  "org.freedesktop.systemd1.Manager",
+];
+
+/** The call that asks systemd which processes are in the control group of `unit`. */
+export function unitProcessesCommand(unit: string): string[] {
+  return [...MANAGER_CALL, "GetUnitProcesses", "s", `${unit}.service`];
+}
+
+/** The process ids {@link unitProcessesCommand} prints; none when it prints anything else. */
+export function parseUnitProcesses(printed: string): number[] {
+  let answer: unknown;
+  try {
+    answer = JSON.parse(printed);
+  } catch {
+    return [];
+  }
+  const data = (answer as { data?: unknown } | null)?.data;
+  const rows: unknown = Array.isArray(data) ? data[0] : null;
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .map((row: unknown): unknown => (Array.isArray(row) ? row[1] : null))
+    .filter((pid): pid is number => Number.isInteger(pid) && (pid as number) > 0);
+}
+
+/**
+ * The call that moves `pids` into a scope of their own, which ends with the
+ * last of them. systemd keeps a unit that ended for as long as a process is
+ * left in its control group, and refuses a new one of the name meanwhile,
+ * so without it no server could start until that work is done.
+ */
+export function scopeCommand(scope: string, pids: ReadonlyArray<number>): string[] {
+  return [
+    ...MANAGER_CALL,
+    "StartTransientUnit",
+    "ssa(sv)a(sa(sv))",
+    `${scope}.scope`,
+    "fail",
+    "1",
+    "PIDs",
+    "au",
+    String(pids.length),
+    ...pids.map(String),
+    "0",
   ];
 }

@@ -484,6 +484,25 @@ describe.skipIf(IS_WINDOWS)("what only one manager does", () => {
     expect(machine.manager.loaded).toBe(false);
   });
 
+  test("systemd: work the server started detached goes on, and its unit is free again", async () => {
+    machine = fakeMachine(temp("o2b-mcp-http-"), "linux", { version });
+    machine.manager.onStart = listens(() => machine);
+    expect(await http("start")).toBe(0);
+    machine.manager.workers = [4001, 4002];
+    expect(await http("restart")).toBe(0);
+    expect(machine.manager.pid).toBe(1002);
+    expect(machine.manager.scopes.map(({ pids }) => pids)).toEqual([[4001, 4002]]);
+    // After a crash the next start finds the unit still known, with the work in it.
+    machine.manager.workers = [4003];
+    machine.manager.end({ signal: 9 });
+    expect(await http("start")).toBe(0);
+    machine.manager.workers = [4004];
+    expect(await http("stop")).toBe(0);
+    expect(machine.manager.scopes.map(({ pids }) => pids)).toEqual([[4001, 4002], [4003], [4004]]);
+    expect(new Set(machine.manager.scopes.map(({ name }) => name)).size).toBe(3);
+    expect(machine.manager.loaded).toBe(false);
+  });
+
   test("systemd: start says when the server ends with the last login session", async () => {
     for (const [linger, expected] of [
       ["no", true],

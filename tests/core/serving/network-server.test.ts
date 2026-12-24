@@ -16,6 +16,8 @@ const {
   parseLaunchdState,
   parseNetworkServerRecord,
   parseSystemdState,
+  parseUnitProcesses,
+  scopeCommand,
   systemdRunCommand,
 } = await loadNetworkServer();
 
@@ -234,12 +236,46 @@ describe("the call that asks systemd for the service", () => {
     expect(argv).toContain("--unit=a-unit");
     expect(argv).toContain("--property=TimeoutStopSec=15000ms");
     expect(argv).toContain("--property=KillSignal=SIGTERM");
-    // Only the server is asked to end: what a request in flight started goes on.
-    expect(argv).toContain("--property=KillMode=mixed");
+    // Only the server is ended: work it started detached goes on after it.
+    expect(argv).toContain("--property=KillMode=process");
     expect(argv).toContain("--property=SuccessExitStatus=143");
     expect(argv).toContain("--working-directory=/home/user");
     expect(argv).toContain("--setenv=VAULT_DIR=/v");
     expect(argv.some((word) => word.includes("Restart"))).toBe(false);
+  });
+
+  test("the processes left in a unit are read from the manager's answer, none from any other", () => {
+    const answer = (data: unknown): string => JSON.stringify({ type: "a(sus)", data });
+    expect(
+      parseUnitProcesses(
+        answer([
+          [
+            ["/a.slice/u.service", 4001, "bun x"],
+            ["/a.slice/u.service", 4002, "sh"],
+          ],
+        ]),
+      ),
+    ).toEqual([4001, 4002]);
+    for (const text of ["", "Call failed", "null", "{}", answer([]), answer([[]])]) {
+      expect(parseUnitProcesses(text)).toEqual([]);
+    }
+    expect(parseUnitProcesses(answer([[["/a", "4001", "x"], null, ["/a", 0, "x"]]]))).toEqual([]);
+  });
+
+  test("they are moved into a scope of their own, which never replaces another", () => {
+    expect(scopeCommand("a-unit-work-4001", [4001, 4002]).slice(-11)).toEqual([
+      "StartTransientUnit",
+      "ssa(sv)a(sa(sv))",
+      "a-unit-work-4001.scope",
+      "fail",
+      "1",
+      "PIDs",
+      "au",
+      "2",
+      "4001",
+      "4002",
+      "0",
+    ]);
   });
 
   test("a dollar sign of an argument reaches the server as it is", () => {
