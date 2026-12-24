@@ -12,7 +12,7 @@
 import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -24,6 +24,7 @@ import {
   MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
 } from "../../../../src/core/brain/doctor/mcp-token-agent-check.ts";
 import { tokenStorePath } from "../../../../src/core/brain/secrets/store.ts";
+import { limitAgentToken } from "../../../../src/core/brain/secrets/index.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { plantAgentToken } from "../../../helpers/mcp-tokens.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
@@ -102,6 +103,17 @@ describe("the doctor's row for tokens under a placeholder agent name", () => {
     expect(said).toHaveLength(1);
     expect(said[0]!.message).toContain("some active MCP tokens");
     expect(JSON.stringify(report)).not.toContain("mcp_token_codex");
+  });
+
+  test("reads a map that holds a limit, which is of version 2, and names the limited token too", () => {
+    plantAgentToken(vault, "mcp_token_codex", "codex");
+    const limit = { access: "read", expiresAt: "2099-01-01T00:00:00Z" } as const;
+    limitAgentToken(vault, "mcp_token_codex", limit, defaultConfigPath(), restrictToOwner);
+    const map = tokenStorePath(vault, restrictToOwner);
+    expect(JSON.parse(readFileSync(map, "utf8")).version).toBe(2);
+    expect(findings().map((issue) => issue.message)).toEqual([
+      formatPlaceholderAgentTokens(['mcp_token_codex ("codex")'], 1),
+    ]);
   });
 
   test("is silent once such a token is revoked", () => {

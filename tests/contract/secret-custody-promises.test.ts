@@ -462,6 +462,7 @@ describe("promise 5: token readers follow publication", () => {
     expect(resolveAgentForTokenAt(path, first.tokenMaterial, restrictToOwner, clock)).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
+      mayWrite: true,
     });
     expect(
       resolveAgentForTokenAt(path, "nobody-" + first.tokenMaterial, restrictToOwner, clock),
