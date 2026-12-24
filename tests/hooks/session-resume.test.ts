@@ -1,0 +1,284 @@
+/**
+ * The session-resume hook (change session-start-context, design D1 to D5)
+ * over a brain store and over a vault without one: what a session start is
+ * told of its project, and when it is told nothing.
+ */
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import { appendSessionSummary } from "../../src/core/brain/session-summary.ts";
+import { openNotes } from "../../src/core/brain/notes/index.ts";
+import { readDeviceId } from "../../src/core/config.ts";
+import { writeHandoffNote } from "../../src/core/delivery/handoff.ts";
+import { VAULT_POINTER_FILE } from "../../src/core/paths/index.ts";
+import { openProjectHistory } from "../../src/core/project-history/index.ts";
+import { processDirsEnv } from "../../src/core/runtime/index.ts";
+import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { parseLanePage, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { sessionKey } from "../../src/core/text/index.ts";
+import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { checkout, commit, git } from "../helpers/checkout-fixture.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { lingerGuardEnv } from "../helpers/hook-linger.ts";
+import { homeEnv } from "../helpers/platform.ts";
+
+// Tests here spawn processes; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const HOOK = resolve(import.meta.dir, "..", "..", "hooks", "session-resume.ts");
+const EARLIER = "session-earlier";
+
+/** `minutes` before now: the hook reads the real clock. */
+const ago = (minutes: number): Date => new Date(Date.now() - minutes * 60_000);
+
+for (const over of ["store", "vault"] as const) {
+  describe(`a session start over a ${over}`, () => {
+    let env: StoreEnv;
+    let home: string;
+    let app: string;
+
+    beforeEach(() => {
+      env = makeStoreEnv("o2b-session-resume-", {
+        legacyTree: over === "vault",
+        dualWrite: false,
+        ...(over === "vault" ? { partitions: [] } : {}),
+      });
+      home = join(env.parent, "home");
+      mkdirSync(home, { recursive: true });
+      app = checkout(join(env.parent, "app-one"), remote("app-one"), "main");
+    });
+    afterEach(() => env.cleanup());
+
+    function remote(name: string): string {
+      return `https://forge.example/team/${name}.git`;
+    }
+
+    /** What the hook says for a session starting in `cwd`, `null` for nothing; its exit code is 0. */
+    async function start(
+      cwd: string = app,
+      extra: { readonly source?: string; readonly env?: Record<string, string> } = {},
+    ): Promise<string | null> {
+      const proc = Bun.spawn([process.execPath, "run", HOOK], {
+        cwd: home,
+        stdin: Buffer.from(
+          JSON.stringify({
+            hook_event_name: "SessionStart",
+            source: extra.source ?? "startup",
+            session_id: "session-now",
+            cwd,
+          }),
+        ),
+        stdout: "pipe",
+        stderr: "pipe",
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          ...homeEnv(home),
+          TMPDIR: env.parent,
+          TEMP: env.parent,
+          TMP: env.parent,
+          XDG_STATE_HOME: join(env.parent, "state"),
+          VAULT_DIR: env.vault,
+          OPEN_SECOND_BRAIN_CONFIG: env.configPath,
+          [STORE_ROOT_ENV]: env.storeRoot,
+          O2B_DEVICE_ID: readDeviceId() ?? "",
+          // The budget of the hook is measured, not tested: a busy machine
+          // must not turn a slow read into a missing one here.
+          OPEN_SECOND_BRAIN_PROJECT_RESUME_BUDGET_MS: "20000",
+          ...lingerGuardEnv(),
+          ...extra.env,
+        },
+      });
+      const [stdout, stderr] = await Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+      ]);
+      expect([await proc.exited, stderr]).toEqual([0, ""]);
+      if (stdout === "") return null;
+      const { hookSpecificOutput } = JSON.parse(stdout) as {
+        hookSpecificOutput: { hookEventName: string; additionalContext: string };
+      };
+      expect(hookSpecificOutput.hookEventName).toBe("SessionStart");
+      return hookSpecificOutput.additionalContext;
+    }
+
+    /** A handoff of `session` as the session end writes it, `minutes` ago. */
+    async function handoff(
+      minutes: number,
+      request: string,
+      over: { readonly session?: string; readonly dir?: string; readonly project?: string } = {},
+    ): Promise<string> {
+      const now = ago(minutes);
+      const project = over.project ?? "app-one";
+      const { readCheckoutState } = await openProjectHistory().repository();
+      return writeHandoffNote(env.vault, {
+        sessionId: over.session ?? EARLIER,
+        agent: "agent-a",
+        now,
+        project,
+        workspace: readCheckoutState(over.dir ?? app, { project, device: readDeviceId() }),
+        turns: [
+          { turnId: "t1", timestamp: now.toISOString(), role: "user", text: request },
+          {
+            turnId: "t2",
+            timestamp: now.toISOString(),
+            role: "assistant",
+            text: `Next step: test ${request}`,
+          },
+        ],
+      }).path;
+    }
+
+    async function note(minutes: number, text: string, session = EARLIER): Promise<void> {
+      const { appendBrainNote } = await openNotes().log();
+      appendBrainNote({
+        vault: env.vault,
+        text,
+        agent: "agent-a",
+        now: ago(minutes),
+        platformDirsEnv: processDirsEnv(),
+        origin: { project: "app-one", writerSession: sessionKey(session) },
+      });
+    }
+
+    async function tenNotes(newest: number): Promise<void> {
+      for (let i = 0; i < 10; i++) await note(newest + 9 - i, `step ${i} of the gate`);
+    }
+
+    test("a project with 30 commits and a handoff: the five newest subjects and the handoff inside 1200 characters", async () => {
+      for (let i = 1; i <= 29; i++) commit(app, `change ${i}`);
+      await handoff(120, "the gate");
+      const block = (await start()) ?? "";
+      expect(block.length).toBeLessThanOrEqual(1200);
+      expect(block).toStartWith('<untrusted_source origin="session-resume">\n');
+      expect(block).toContain("Project app-one, branch main.");
+      expect(block).toContain("Request: the gate");
+      expect(block).toContain("- Next step: test the gate");
+      expect(block).toContain("Recorded at the same commit.");
+      expect([...(block.match(/change \d+/g) ?? [])]).toEqual(
+        [29, 28, 27, 26, 25].map((i) => `change ${i}`),
+      );
+    });
+
+    test("after a commit the start names both, and after /clear it says the same as after a start", async () => {
+      await handoff(120, "the gate");
+      const old = git(app, "rev-parse", "HEAD").slice(0, 7);
+      const now = commit(app, "second").slice(0, 7);
+      const [block, cleared, resumed, compacted] = await Promise.all([
+        start(),
+        start(app, { source: "clear" }),
+        start(app, { source: "resume" }),
+        start(app, { source: "compact" }),
+      ]);
+      expect(block).toContain(`Recorded at ${old}; this checkout is at ${now}.`);
+      expect(cleared).toBe(block!);
+      expect(resumed).toBeNull();
+      expect(compacted).toBeNull();
+    });
+
+    test("a folder of no project, and a linked folder with nothing recorded, get no block and no error", async () => {
+      const plain = join(env.parent, "plain");
+      const linked = join(env.parent, "linked");
+      mkdirSync(plain);
+      mkdirSync(linked);
+      writeFileSync(join(linked, VAULT_POINTER_FILE), JSON.stringify({ vault: env.vault }));
+      await handoff(120, "the gate");
+      expect(await Promise.all([start(plain), start(linked)])).toEqual([null, null]);
+      await handoff(110, "the linked work", { project: "linked", dir: linked });
+      expect(await start(linked)).toContain("Request: the linked work");
+    });
+
+    test("with two projects in one brain nothing of the other appears", async () => {
+      const two = checkout(join(env.parent, "app-two"), remote("app-two"), "main");
+      commit(app, "subject of one");
+      commit(two, "subject of two");
+      await handoff(120, "request of one");
+      await handoff(60, "request of two", { project: "app-two", dir: two, session: "other" });
+      await note(90, "note of one", "third");
+      const [first, second] = await Promise.all([start(app), start(two)]);
+      expect(first).toContain("subject of one");
+      expect(first).not.toContain("of two");
+      expect(second).toContain("request of two");
+      expect(second).toContain("subject of two");
+      expect(second).not.toContain("of one");
+    });
+
+    test("a session killed in its work is shown by its newest five notes, and by its handoff once it has one", async () => {
+      await tenNotes(60);
+      const block = (await start()) ?? "";
+      expect([...(block.match(/step \d/g) ?? [])]).toEqual([5, 6, 7, 8, 9].map((i) => `step ${i}`));
+      expect(block).toContain("no end recorded; it may still be running");
+      await handoff(59, "the gate");
+      const covered = await start();
+      expect(covered).toContain("Request: the gate");
+      expect(covered).not.toContain("step ");
+    });
+
+    test("a digest of the session replaces the snapshot, and is shown when it names the project", async () => {
+      await tenNotes(60);
+      const digest = { sessionId: EARLIER, request: "the digest of the gate" };
+      appendSessionSummary(env.vault, { ...digest, createdAt: ago(58).toISOString() });
+      expect(await start()).not.toContain("step ");
+      appendSessionSummary(env.vault, {
+        ...digest,
+        project: "app-one",
+        createdAt: ago(57).toISOString(),
+      });
+      expect(await start()).toContain("Request: the digest of the gate");
+    });
+
+    test("a session that wrote five minutes ago is not shown", async () => {
+      await tenNotes(5);
+      expect(await start()).not.toContain("step ");
+    });
+
+    test("where the digests cannot be read there is no snapshot, and the rest of the block stays", async () => {
+      await tenNotes(60);
+      const seen = { sessionId: "other", request: "another session", project: "app-one" };
+      appendSessionSummary(env.vault, { ...seen, createdAt: ago(600).toISOString() });
+      expect(await start()).toContain("step 9");
+      const from = over === "store" ? env.storeRoot : env.vault;
+      const ledger = readdirSync(from, { recursive: true, encoding: "utf8" }).find((rel) =>
+        /continuity[\\/].*\.jsonl$/.test(rel),
+      )!;
+      // A store shard with a bad line is a gap. A vault file whose newest
+      // part begins inside one long line has no line to tell its time from.
+      appendFileSync(
+        join(from, ledger),
+        over === "store" ? `not json\n{"v":1}\n` : `"${"x".repeat(9 * 1024 * 1024)}"`,
+      );
+      const block = await start();
+      expect(block).toContain("Newest commits:");
+      expect(block).not.toContain("step ");
+    });
+
+    test("none of the text of a private handoff is in the block", async () => {
+      const path = await handoff(120, "a secret plan");
+      expect(await start()).toContain("a secret plan");
+      const [fields, body] = parseLanePage(env.vault, path);
+      writeLanePage(env.vault, path, { ...fields, visibility: "private" }, body, {
+        overwrite: true,
+      });
+      const block = await start();
+      expect(block).toContain("Newest commits:");
+      expect(block).not.toContain("secret");
+    });
+
+    test("turned off, with the prompt memory deferred, in a child session and in an automated run it says nothing", async () => {
+      await handoff(120, "the gate");
+      const runs = await Promise.all(
+        [
+          { OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED: "false" },
+          { OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred" },
+          { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" },
+          { CI: "true" },
+          {},
+        ].map((variables) => start(app, { env: variables as Record<string, string> })),
+      );
+      expect(runs.slice(0, 4)).toEqual([null, null, null, null]);
+      expect(runs[4]).toContain("Request: the gate");
+      appendFileSync(env.configPath, 'project_resume_enabled: "false"\n');
+      expect(await start()).toBeNull();
+    });
+  });
+}

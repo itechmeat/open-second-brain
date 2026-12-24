@@ -97,11 +97,9 @@ async function main(): Promise<void> {
   if (typeof toolName !== "string" || !isArtifactToolName(toolName)) return;
 
   // The variable is looked at first, so an ordinary run loads nothing for it.
-  if (
-    process.env["OPEN_SECOND_BRAIN_PROMPT_MEMORY"] !== undefined &&
-    (await import("../src/core/config.ts")).promptMemoryDeferred()
-  ) {
-    return;
+  if (process.env["OPEN_SECOND_BRAIN_PROMPT_MEMORY"] !== undefined) {
+    const { promptMemoryDeferred } = await import("../src/core/config.ts");
+    if (promptMemoryDeferred()) return;
   }
 
   // Skip on failed edits: the spec is "after a file-mutating tool

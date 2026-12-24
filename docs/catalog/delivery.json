@@ -252,6 +252,37 @@
       ]
     },
     {
+      "slug": "project-resume",
+      "name": "Project resume at session start",
+      "summary": "Shows a new session the last handoff, session and commits of its project.",
+      "status": "stable",
+      "capabilities": [
+        "On a new or cleared session, injects one fenced block of at most 1200 characters for the folder's project",
+        "Shows the newest handoff or digest of the project: time, agent, request and up to three next steps",
+        "Says how the checkout differs from the recorded one: commit, branch, device, named files that are gone",
+        "Shows the last five notes and decisions of a session that left neither a handoff nor a digest",
+        "Says when such a session was last seen and that no end is recorded; it waits for 30 minutes of silence",
+        "Shows the five newest commit subjects of the checkout, read with a time bound",
+        "Is on by default; project_resume_enabled false turns it off"
+      ],
+      "limits": [
+        "A folder in no repository and under no project link gets no block",
+        "Pages marked private and records of the private partition are never shown",
+        "Reads the newest part of the last two months; an older handoff is found by the commands, not at the start",
+        "Notes of a host that names its session to no tool server belong to no session and are not shown"
+      ],
+      "surfaces": {
+        "hooks": ["session-resume"]
+      },
+      "docs": ["docs/how-it-works.md#where-the-project-stands"],
+      "code": [
+        "hooks/session-resume.ts",
+        "src/core/project-history/resume/block.ts",
+        "hooks/lib/resume-reads.ts"
+      ],
+      "keywords": ["warm start", "work resumption", "session recovery", "interrupted work"]
+    },
+    {
       "slug": "compaction-survival",
       "name": "Compaction survival",
       "summary": "Builds a pre-compression rules addendum, extracts labelled lines before compaction and re-asserts drifted pins after.",

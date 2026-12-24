@@ -34,6 +34,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 - `context-packs` — Returns preference and retired-rule pages by tier and recency under a token budget, with presets and a size report. | kw: context packing, token budget, context window management, context engineering, retrieval budget
 - `prompt-recall` [optional] — Optional hooks inject a bounded recall brief per prompt or a link-graph map on a cadence, plus a warm session cache. | kw: proactive recall, automatic retrieval, prompt augmentation, retrieval-augmented generation, context injection
 - `cross-agent-updates` — Shows a session what other agents and machines recorded on its topics and in the shared log since it last looked. | kw: shared memory, multi-agent coordination, activity feed, change feed, cross-session sync
+- `project-resume` — Shows a new session the last handoff, session and commits of its project. | kw: warm start, work resumption, session recovery, interrupted work
 - `compaction-survival` — Builds a pre-compression rules addendum, extracts labelled lines before compaction and re-asserts drifted pins after. | kw: context compaction, context compression, memory flush, summarization, context rot
 - `context-receipts` — Records what context was delivered, whether it was used, its token impact and generation usage, and joins them by id. | kw: context provenance, observability, llm tracing, audit trail, token accounting
 

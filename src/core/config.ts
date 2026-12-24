@@ -2633,3 +2633,20 @@ export function storeMachinePlace<Root>(
     autoLegacyRemoval: () => autoLegacyRemovalSetting(configPath).enabled,
   };
 }
+
+/** The environment variable of {@link resolveProjectResumeEnabled}. */
+export const PROJECT_RESUME_ENV = "OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED";
+
+/**
+ * Whether a session start says where the project of its folder stands (the
+ * `session-resume` hook). On unless `project_resume_enabled` or the
+ * environment says `"false"` or `"0"`; any other value keeps it on.
+ */
+export function resolveProjectResumeEnabled(configPath?: string): boolean {
+  const raw = readSetting(
+    PROJECT_RESUME_ENV,
+    "project_resume_enabled",
+    () => discoverConfig(configPath).data,
+  );
+  return raw !== "false" && raw !== "0";
+}

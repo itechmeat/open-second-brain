@@ -19,14 +19,14 @@ import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { VIEW_STATE_DIR } from "../../src/core/paths/index.ts";
+import { VAULT_POINTER_FILE, VIEW_STATE_DIR } from "../../src/core/paths/index.ts";
 import { deviceStateDirFor } from "../../src/core/store/store-paths.ts";
 import { readStoreId } from "../../src/core/store/store-inspect.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { PROCESS_MARK_ENV, markedProcesses } from "../helpers/process-mark.ts";
-import { RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
+import { HOOKS_SINCE_RELEASE, RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
 import {
   CONCISE_PREFERENCE_ID,
   ROUTE_NOW_ISO,
@@ -81,6 +81,8 @@ interface HookPin {
   readonly indexed?: true;
   /** The session wrote a note: its transcript is in the payload. */
   readonly wroteNote?: true;
+  /** The session starts in a folder linked as a project. */
+  readonly inProject?: true;
   /** The figure of the same route with the decision model as the rerank. */
   readonly decisionPin?: number;
   /** Why the run with the decision rerank loads no file of the decision model. */
@@ -264,6 +266,25 @@ const HOOKS: ReadonlyArray<HookPin> = [
     args: ["--pass"],
     reaches: "src/core/view/render.ts",
   },
+  // Three routes: no project, the switch turned off, and a project.
+  { name: "session-resume", event: "SessionStart", pin: 146, base: 146 },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 72,
+    base: 72,
+    route: "turned off",
+    env: { OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED: "false" },
+  },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 215,
+    base: 215,
+    route: "in a project",
+    inProject: true,
+    reaches: "src/core/project-history/resume/block.ts",
+  },
   { name: "stop-log-guardrail", event: "Stop", pin: 224, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 255, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 72, base: 160 },
@@ -305,7 +326,9 @@ describe("the hook pins against release 2.6.4", () => {
 
   test("the route each hook takes by default has its figure", () => {
     const plain = HOOKS.filter((hook) => hook.route === undefined).map((hook) => hook.name);
-    expect(plain.filter((name) => RELEASED_HOOK_LOADS[name] === undefined)).toEqual([]);
+    expect(plain.filter((name) => RELEASED_HOOK_LOADS[name] === undefined)).toEqual([
+      ...HOOKS_SINCE_RELEASE,
+    ]);
   });
 
   for (const [label, { released, above }] of Object.entries(RELEASED_HOOK_LOADS)) {
@@ -429,6 +452,14 @@ function noteTranscript(f: Fixture): string {
   return path;
 }
 
+/** A folder linked as a project of the fixture's vault. */
+function linkedFolder(f: Fixture): string {
+  const folder = join(f.root, "app-one");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, VAULT_POINTER_FILE), JSON.stringify({ vault: f.vault }));
+  return folder;
+}
+
 function payloadFor(hook: HookPin, f: Fixture): string {
   const payload: Record<string, unknown> = {
     hook_event_name: hook.event,
@@ -441,6 +472,7 @@ function payloadFor(hook: HookPin, f: Fixture): string {
     payload["tool_input"] = { file_path: join(f.vault, "Brain", "note.md") };
   }
   if (hook.wroteNote === true) payload["transcript_path"] = noteTranscript(f);
+  if (hook.inProject === true) payload["cwd"] = linkedFolder(f);
   return JSON.stringify({ ...payload, ...hook.extra });
 }
 

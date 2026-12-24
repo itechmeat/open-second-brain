@@ -27,9 +27,14 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
   repository: {
     "./git/reader.ts": [
       "GIT_PROBE_TIMEOUT_MS",
+      "checkoutStateOf",
       "derivedStoreGitState",
+      "holdsCommit",
+      "readCheckoutState",
       "readGitRepositoryLayout",
       "readGitWorkspaceIdentity",
+      "readLocalBranches",
+      "readNewestCommitSubjects",
     ],
   },
   history: {
@@ -47,6 +52,10 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     "./partner/codegraph-health.ts": ["GRAPH_HEALTH_CODES", "summarizeGraphHealth"],
     "./partner/codegraph-report.ts": ["buildCodegraphReport"],
   },
+  resume: {
+    "./resume/block.ts": ["resumeBlock"],
+    "./resume/records.ts": ["digestRecord", "handoffRecord"],
+  },
 };
 
 /** The type names of the door, by the file each is forwarded from. */
@@ -61,11 +70,13 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "ProjectHistoryHistoryGroup",
     "ProjectHistoryNoteHistoryGroup",
     "ProjectHistoryRepositoryGroup",
+    "ProjectHistoryResumeGroup",
   ],
   "./architect/manifests.ts": ["ManifestReading"],
-  "./git/reader.ts": ["GitRepositoryLayout"],
+  "./git/reader.ts": ["CheckoutState", "GitRepositoryLayout"],
   "./git/store.ts": ["GitCommitFilter", "GitCommitRecord"],
   "./partner/codegraph-report.ts": ["CodegraphReport"],
+  "./resume/facts.ts": ["ResumeCheckout", "ResumeEvent", "ResumeFacts", "ResumeRecord"],
 };
 
 /** The tool files that reach the project history through the door alone. */

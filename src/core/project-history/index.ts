@@ -14,8 +14,10 @@ export type {
   ProjectHistoryHistoryGroup,
   ProjectHistoryNoteHistoryGroup,
   ProjectHistoryRepositoryGroup,
+  ProjectHistoryResumeGroup,
 } from "./open.ts";
 export type { ManifestReading } from "./architect/manifests.ts";
 export type { CheckoutState, GitRepositoryLayout } from "./git/reader.ts";
 export type { GitCommitFilter, GitCommitRecord } from "./git/store.ts";
 export type { CodegraphReport } from "./partner/codegraph-report.ts";
+export type { ResumeCheckout, ResumeEvent, ResumeFacts, ResumeRecord } from "./resume/facts.ts";

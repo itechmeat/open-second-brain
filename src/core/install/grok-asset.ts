@@ -111,6 +111,10 @@ const HOOK_SPEC: ReadonlyArray<{ event: string; groups: ReadonlyArray<HookGroupS
           // own order: a no-op off the view writer, hourly on it, fail-open.
           "view-render",
           "session-capture",
+          // Where the project of the folder stands (session-start-context):
+          // the plugin narrows it to new and resumed sessions, and the hook
+          // itself says nothing after a compaction. Read-only, fail-open.
+          "session-resume",
         ],
       },
     ],

@@ -987,6 +987,7 @@ export const HOOK_CENSUS: Readonly<Record<string, HookRow>> = Object.freeze({
   "SessionStart:gap-agenda": { kind: "reader" },
   "SessionStart:log-catchup": { kind: "reader" },
   "SessionStart:session-capture": { kind: "writer", guard: V },
+  "SessionStart:session-resume": { kind: "reader" },
   "SessionStart:view-render": { kind: "reader" },
   "Stop:answer-quote-check": { kind: "reader" },
   "Stop:hygiene-digest": { kind: "reader" },

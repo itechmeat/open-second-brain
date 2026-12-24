@@ -286,6 +286,7 @@ const LANES_ELSEWHERE: Readonly<Record<string, string>> = {
   "pulse-reply": "pulse-reply-reminder.test.ts",
   "recall-inject": "recall-inject-dedupe.test.ts",
   "reground-deliver": "reground-deliver.test.ts",
+  "session-resume": "session-resume.test.ts",
 };
 
 /** The hooks that put no memory into a prompt, with what they do. */

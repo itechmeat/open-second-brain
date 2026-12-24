@@ -91,6 +91,18 @@
             "statusMessage": "O2B: capturing session start"
           }
         ]
+      },
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "r=\"$CLAUDE_PLUGIN_ROOT\"; if [ -n \"$r\" ] && [ -x \"$r/scripts/o2b-hook\" ]; then exec \"$r/scripts/o2b-hook\" session-resume; fi; command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook session-resume; exit 0",
+            "commandWindows": "$env:NoDefaultCurrentDirectoryInExePath='1'; foreach ($o2b in Get-Command o2b-hook -CommandType Application -ErrorAction SilentlyContinue) { . $o2b session-resume; break }; exit 0",
+            "timeout": 30,
+            "statusMessage": "O2B: saying where the project stands"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

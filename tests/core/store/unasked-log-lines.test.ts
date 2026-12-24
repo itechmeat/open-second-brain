@@ -11,12 +11,12 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { observedClockFloor } from "../../../src/core/store/clock-floor.ts";
-import { bodyChecksum, type StoreRecord } from "../../../src/core/store/envelope.ts";
 import {
   readStoreLogEventsReport,
   unaskedLogLine,
 } from "../../../src/core/store/read/log-events.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
+import { bodyChecksum, type StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import {
   flushVerifiedPrefixes,

@@ -69,6 +69,9 @@ export const RELEASED_HOOK_LOADS: Readonly<Record<string, ReleasedLoad>> = {
   "gap-promote": { released: 490 },
 };
 
+/** The hook entries release 2.6.4 did not have: a pin of its own holds each, and no figure here. */
+export const HOOKS_SINCE_RELEASE: ReadonlyArray<string> = ["session-resume"];
+
 export interface CommandLoad extends ReleasedLoad {
   readonly args: ReadonlyArray<string>;
   /** The exit code on the fixture, 0 when absent. */
