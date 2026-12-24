@@ -35,6 +35,7 @@ import { runCli } from "../../helpers/run-cli.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 
@@ -220,6 +221,56 @@ describe("a later machine after the tree left the vault", () => {
     });
     expect(report.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
     expect(storeOnlyMode({ vault: b.vault }).reason).toBe("legacy");
+  });
+});
+
+describe("files that sync brings while a machine is being connected", () => {
+  test("a tree that comes after the first look is migrated, not passed over", () => {
+    treeLeaves();
+    fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel.startsWith("Brain/") });
+    b.use();
+    let delivered = false;
+    const host = {
+      ...MIGRATION_HOST,
+      // Asked right before the switch is recorded.
+      claimDreamOwner: (...args: Parameters<typeof MIGRATION_HOST.claimDreamOwner>) => {
+        if (!delivered) {
+          delivered = true;
+          cpSync(oldTree, join(b.vault, "Brain"), { recursive: true });
+        }
+        return MIGRATION_HOST.claimDreamOwner(...args);
+      },
+    };
+
+    const outcome = migrateStore(b.vault, { ...FAST, host, agent: "tester" });
+
+    expect(delivered).toBe(true);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.mode).toBe("migration");
+  });
+
+  test("a connected machine waits for the records of a migration the log of a tree names", () => {
+    // Of the store only its identity is here, of the vault nothing.
+    fleet.syncVault("dev-a", "dev-b", {
+      skip: (rel) => rel.startsWith("Brain/") || rel.endsWith(".jsonl"),
+    });
+    b.use();
+    expect(recordFreshInstallSwitch({ vault: b.vault, configPath: defaultConfigPath() })).toBe(
+      "recorded",
+    );
+    cpSync(oldTree, join(b.vault, "Brain"), { recursive: true });
+
+    const waiting = migrateStore(b.vault, FAST);
+    if (waiting.mode !== "waiting") throw new Error(`unexpected ${waiting.mode}`);
+    expect(waiting.reason).toContain("waiting for the records of dev-a");
+    expect(importedItems(b)).toEqual([]);
+
+    a.use();
+    const items = importedItems(a);
+    fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel.startsWith("Brain/") });
+    b.use();
+    expect(migrateStore(b.vault, FAST).ok).toBe(true);
+    expect(importedItems(b)).toEqual(items);
   });
 });
 

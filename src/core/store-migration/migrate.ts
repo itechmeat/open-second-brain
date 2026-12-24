@@ -545,10 +545,11 @@ export function switchWithoutRun(
   } catch (error) {
     throw new MigrationRefusedError((error as Error).message);
   }
-  const absent = lookAtDirectory(tree) === "absent";
+  const holdsSomething = (): boolean =>
+    lookAtDirectory(tree) !== "absent" && !holdsNothingToMigrate(vault, host);
   if (readMigrationGateState(options.at.dirs).kind !== "none") return false;
   if (preflight(store, options)?.phase === "in-progress") return false;
-  if (!absent && !holdsNothingToMigrate(vault, host)) return false;
+  if (holdsSomething()) return false;
   if (mustWait(firstMachine(vault, store, options))) return false;
   const later = standingDoneRecords(store).length > 0;
   const marker = markerWait(vault, store);
@@ -561,6 +562,8 @@ export function switchWithoutRun(
   const release = acquireTransitionImportLock(migrationDir(store), options.at);
   try {
     if (deviceSwitchedHere(store, store.device)) return true;
+    // Sync may have brought files meanwhile, whose settings only the run imports.
+    if (holdsSomething()) return false;
     settingsRecord(
       store,
       agent,
