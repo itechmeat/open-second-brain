@@ -22,6 +22,8 @@
 import { fenceFor } from "../../markdown-fence.ts";
 import {
   isSecretKeyName,
+  keyHidesValue,
+  keyWords,
   REDACTION_PLACEHOLDER,
   redactRawOutput,
   stripPrivateRegions,
@@ -207,6 +209,11 @@ function utf8Length(text: string): number {
 }
 
 type Records = string[][];
+/** Where a field stands in the parsed text, its quotes included. */
+interface FieldSpan {
+  readonly start: number;
+  readonly end: number;
+}
 type ParseOutcome =
   | { readonly ok: true; readonly records: Records }
   | { readonly ok: false; readonly record: number };
@@ -217,28 +224,38 @@ type ParseOutcome =
  * record. With `quoting`, a field that opens with `"` is quoted (`""` is a
  * literal quote, delimiters and line breaks are literal), text after the
  * closing quote is appended literally, and a bare `"` elsewhere is kept.
- * Stops after `maxRecords` records. Linear in the input.
+ * Stops after `maxRecords` records. With `spans`, the place of each field
+ * is pushed there, record by record. Linear in the input.
  */
 function parseRecords(
   text: string,
   delimiter: string,
   quoting: boolean,
   maxRecords = Number.POSITIVE_INFINITY,
+  spans?: FieldSpan[][],
 ): ParseOutcome {
   const records: Records = [];
   let record: string[] = [];
+  let recordSpans: FieldSpan[] = [];
   let field = "";
+  let fieldStart = 0;
   let recordStarted = false;
   let fieldStarted = false;
   let inQuotes = false;
   let i = 0;
-  const endRecord = (): void => {
+  const endField = (): void => {
     record.push(field);
-    records.push(record);
-    record = [];
+    if (spans !== undefined) recordSpans.push({ start: fieldStart, end: i });
     field = "";
-    recordStarted = false;
     fieldStarted = false;
+  };
+  const endRecord = (): void => {
+    endField();
+    records.push(record);
+    spans?.push(recordSpans);
+    record = [];
+    recordSpans = [];
+    recordStarted = false;
   };
   while (i < text.length && records.length < maxRecords) {
     const ch = text[i]!;
@@ -257,15 +274,15 @@ function parseRecords(
       continue;
     }
     if (ch === CR || ch === LF) {
-      i += ch === CR && text[i + 1] === LF ? 2 : 1;
       if (recordStarted) endRecord();
+      i += ch === CR && text[i + 1] === LF ? 2 : 1;
+      fieldStart = i;
       continue;
     }
     recordStarted = true;
     if (ch === delimiter) {
-      record.push(field);
-      field = "";
-      fieldStarted = false;
+      endField();
+      fieldStart = i + 1;
     } else if (quoting && ch === QUOTE && !fieldStarted) {
       inQuotes = true;
       fieldStarted = true;
@@ -297,6 +314,138 @@ function csvDelimiter(text: string): TableDelimiter {
   return TABLE_DELIMITER.comma;
 }
 
+/** Words of a column header that say the column holds the value of a setting. */
+const VALUE_COLUMN_WORDS: ReadonlySet<string> = new Set(["value", "values", "val"]);
+/** The column count of a plain list of names and values. */
+const NAME_VALUE_COLUMNS = 2;
+/** The word that ends the name of a key (`openai_key`). */
+const KEY_WORD = "key";
+/** Words that make a name ending in {@link KEY_WORD} an ordinary one. */
+const ORDINARY_KEY_WORDS: ReadonlySet<string> = new Set([
+  "primary",
+  "foreign",
+  "public",
+  "sort",
+  "partition",
+  "cache",
+  "dedupe",
+  "idempotency",
+  "hot",
+]);
+/** Words a name cell has at most; a longer cell is a sentence. */
+const NAME_CELL_MAX_WORDS = 3;
+/** Code units a name cell has at most, so a long cell is never judged as a name. */
+const NAME_CELL_MAX_CHARS = 128;
+const SENTENCE_PUNCTUATION_RE = /[.,;:!?](?:\s|$)/u;
+const WHITESPACE_RE = /\s+/u;
+
+/**
+ * Whether a cell is the name of a credential: a name, not a sentence, that
+ * the redactor would hide the value of ({@link keyHidesValue}), or one
+ * identifier of several words that ends in `key` and names no ordinary key.
+ */
+function namesCredential(cell: string): boolean {
+  if (cell.length > NAME_CELL_MAX_CHARS) return false;
+  const name = cell.trim().replace(/[:=]$/u, "").trimEnd();
+  if (name === "" || SENTENCE_PUNCTUATION_RE.test(name)) return false;
+  const parts = name.split(WHITESPACE_RE);
+  if (parts.length > NAME_CELL_MAX_WORDS) return false;
+  const words = keyWords(name);
+  if (words.length === 0) return false;
+  if (words.at(-1) === KEY_WORD && ORDINARY_KEY_WORDS.has(words.at(-2) ?? "")) return false;
+  if (keyHidesValue(name)) return true;
+  return parts.length === 1 && words.length > 1 && words.at(-1) === KEY_WORD;
+}
+
+/**
+ * How the rows of a table are read as settings: the columns that hold the
+ * value of a setting (empty when the table is no such list), the width of
+ * the header and whether the first record is a row as well.
+ */
+interface SettingsLayout {
+  readonly valueColumns: ReadonlySet<number>;
+  readonly width: number;
+  readonly firstRecordIsRow: boolean;
+}
+
+/**
+ * The layout of a table from its first record: columns headed as values, or
+ * a table of exactly two columns, whose second one is the value. In the
+ * latter the first record counts as a row, because an export without a
+ * header starts with data.
+ */
+function settingsLayout(first: ReadonlyArray<string>): SettingsLayout {
+  let width = first.length;
+  while (width > NAME_VALUE_COLUMNS && first[width - 1]!.trim() === "") width -= 1;
+  const headed = first.flatMap((name, column) =>
+    name.length <= NAME_CELL_MAX_CHARS &&
+    keyWords(name).some((word) => VALUE_COLUMN_WORDS.has(word))
+      ? [column]
+      : [],
+  );
+  if (headed.length > 0) return { valueColumns: new Set(headed), width, firstRecordIsRow: false };
+  const pair = width === NAME_VALUE_COLUMNS;
+  return { valueColumns: new Set(pair ? [1] : []), width, firstRecordIsRow: pair };
+}
+
+/**
+ * Whether the cell at each column of `record` is the value of a setting
+ * named as a credential. Cells past the header belong to the value: an
+ * unquoted delimiter in it splits them off. The names are read from the
+ * source cells, so call this before anything in the record is hidden.
+ */
+function credentialValues(
+  record: ReadonlyArray<string>,
+  layout: SettingsLayout,
+): (column: number) => boolean {
+  const { valueColumns, width } = layout;
+  const isValue = (column: number): boolean => valueColumns.has(column) || column >= width;
+  const named =
+    valueColumns.size > 0 &&
+    record.some((cell, column) => !isValue(column) && namesCredential(cell));
+  return (column) => named && isValue(column);
+}
+
+/**
+ * The text of the CSV or TSV source at `path` with the cells that hold a
+ * credential by their name replaced: the value of a setting named as one,
+ * and the column headed as one. Every other character stays, quoting and
+ * line ends included. Private regions are expected to be taken out already.
+ * A table whose quoting is not closed is read line by line.
+ */
+export function hideTableCredentials(path: string, text: string): string {
+  const format = tableFormatOf(path);
+  const csv = format === SOURCE_FORMAT.csv;
+  const delimiter = DELIMITER_CHAR[csv ? csvDelimiter(text) : TABLE_DELIMITER.tab];
+  let spans: FieldSpan[][] = [];
+  let parsed = parseRecords(text, delimiter, csv, Number.POSITIVE_INFINITY, spans);
+  if (!parsed.ok) {
+    spans = [];
+    parsed = parseRecords(text, delimiter, false, Number.POSITIVE_INFINITY, spans);
+  }
+  const records = parsed.ok ? parsed.records : [];
+  const first = records[0];
+  if (first === undefined) return text;
+  const layout = settingsLayout(first);
+  const credentialColumns = first.map((name) => namesCredential(name));
+  const out: string[] = [];
+  let copied = 0;
+  for (const [index, record] of records.entries()) {
+    const isHeader = index === 0;
+    const holdsValue =
+      isHeader && !layout.firstRecordIsRow ? () => false : credentialValues(record, layout);
+    for (const [column, cell] of record.entries()) {
+      const hidden = holdsValue(column) || (!isHeader && credentialColumns[column] === true);
+      if (!hidden || cell === "") continue;
+      const span = spans[index]![column]!;
+      out.push(text.slice(copied, span.start), REDACTION_PLACEHOLDER);
+      copied = span.end;
+    }
+  }
+  out.push(text.slice(copied));
+  return out.join("");
+}
+
 /** A cell cut to {@link TABLE_NOTE_MAX_CELL_CHARS} code points, the last one the marker. */
 function capCell(cell: string): { readonly text: string; readonly cut: boolean } {
   // A UTF-16 length within the cap is a code-point count within it.
@@ -324,15 +473,14 @@ interface PreparedLine {
 /**
  * Cut, redact, cap and escape one record. Only the first
  * {@link CELL_SCAN_MAX_CHARS} code units of a cell are read, and a cell
- * longer than that counts as cut. A cell under a column whose
- * header names a credential is replaced whole (the header is kept: names
- * only); every other cell, header cells included (the first record may be
+ * longer than that counts as cut. A cell `holdsCredential` answers for is
+ * replaced whole; every other cell, header cells included (the first record may be
  * data), goes through the value pass. No bare-token pass: it would erase
  * order ids, SKUs and hashes, which are table data.
  */
 function prepareLine(
   record: ReadonlyArray<string>,
-  credentialColumns: ReadonlyArray<boolean>,
+  holdsCredential: (column: number) => boolean,
 ): PreparedLine {
   const kept = record.slice(0, TABLE_NOTE_MAX_COLUMNS);
   let redacted = 0;
@@ -341,7 +489,7 @@ function prepareLine(
     const windowCut = raw.length > CELL_SCAN_MAX_CHARS;
     const window = windowCut ? raw.slice(0, CELL_SCAN_MAX_CHARS) : raw;
     const clean =
-      credentialColumns[column] === true && raw.length > 0
+      raw.length > 0 && holdsCredential(column)
         ? REDACTION_PLACEHOLDER
         : redactRawOutput(window, CELL_REDACTION);
     if (clean !== window) redacted += 1;
@@ -441,10 +589,18 @@ export function tableNote(path: string, bytes: Uint8Array): TableNoteResult {
   }
 
   const credentialColumns = headerRecord.map((name) => isSecretKeyName(name));
-  const header = prepareLine(headerRecord, []);
-  const rows = dataRecords
-    .slice(0, TABLE_NOTE_MAX_ROWS)
-    .map((record) => prepareLine(record, credentialColumns));
+  const layout = settingsLayout(headerRecord);
+  const header = prepareLine(
+    headerRecord,
+    layout.firstRecordIsRow ? credentialValues(headerRecord, layout) : () => false,
+  );
+  const rows = dataRecords.slice(0, TABLE_NOTE_MAX_ROWS).map((record) => {
+    const holdsValue = credentialValues(record, layout);
+    return prepareLine(
+      record,
+      (column) => credentialColumns[column] === true || holdsValue(column),
+    );
+  });
 
   // Groups are added while the section, with room for the closing line,
   // stays within the byte cap; the last group needs no closing line when

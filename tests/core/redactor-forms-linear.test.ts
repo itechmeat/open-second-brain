@@ -1,0 +1,83 @@
+/**
+ * Inputs built against the readings of colour codes, share links, sign-in
+ * text, cookie names and settings tables. Each is timed at 256 KiB and at
+ * 1 MiB (`expectLinear`): linear work gives about 4, quadratic work about 16.
+ */
+import { describe, expect, test } from "bun:test";
+
+import { redactRawOutput, stripSignInSecrets } from "../../src/core/redactor.ts";
+import { hideTableCredentials } from "../../src/core/sources/ingest/table-note.ts";
+import { expectLinear, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
+
+const SMALLER_INPUT = 256 * 1024;
+
+const repeated = (part: string) => (size: number) =>
+  part.repeat(Math.max(1, Math.floor(size / part.length)));
+
+type Row = readonly [name: string, build: (size: number) => string];
+
+const REDACTOR_ROWS: ReadonlyArray<Row> = [
+  ["colour codes without a credential", repeated("\u001b[1;32mx ")],
+  ["colour codes that never end", repeated("\u001b[1;1;1;1;")],
+  ["one endless colour code", (n) => `\u001b[${repeated("1;")(n)}`],
+  ["colour codes at the start of a line", repeated("\u001b[1m")],
+  ["token-shaped labels", repeated("sk-a-password_key=x ")],
+  ["share hosts without a key", repeated("send.bitwarden.com/#%2F%2F%2F%2F")],
+  ["share links that start again in the query", repeated("share.1password.com/s?")],
+  ["cookie names that run on", repeated("cookie-")],
+  ["cookie names with no separator", repeated("cookie")],
+  ["cookie lines with no value", repeated("Cookie\n")],
+  ["cookie lines that go on", (n) => `Cookie: a=b${repeated("\n a=b")(n)}`],
+  ["cookie cells", repeated("Cookie|")],
+  ["cookie lists that never close", repeated("cookieJar:[")],
+  ["glued header flags", repeated("-HCookie:")],
+  ["cookie names with an open quote", repeated("requestCookie:'")],
+  ["bold cookies", repeated("**Cookie:** a=")],
+];
+
+const SIGN_IN_ROWS: ReadonlyArray<Row> = [
+  ["phrases without a code", repeated("your code is ")],
+  ["phrases on lines of their own", repeated("verification code\n")],
+  ["codes without a phrase", repeated("482913 is your ")],
+  ["tags that never close", repeated("otp <")],
+  ["marks after a phrase", repeated("otp (((((((( ")],
+  ["login paths", repeated("https://example.com/login/")],
+  ["one endless login path", (n) => `https://example.com${repeated("/login")(n)}`],
+  ["site lines", repeated("@example.com #482913\n")],
+  ["blank lines", repeated("\n\n\n ")],
+];
+
+const TABLE_ROWS: ReadonlyArray<Row> = [
+  ["a table on one line", repeated("password,")],
+  [
+    "rows of distinct names",
+    (n) => Array.from({ length: n / 16 }, (_, i) => `item${i},v${i}`).join("\n"),
+  ],
+  ["a quote that never closes", (n) => `a,"${repeated("x\n")(n)}`],
+];
+
+const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<Row>, (text: string) => unknown]> = [
+  [
+    "redactor",
+    REDACTOR_ROWS,
+    (text) => redactRawOutput(text, { redactTokens: true, maxInput: Infinity }),
+  ],
+  ["sign-in strip", SIGN_IN_ROWS, stripSignInSecrets],
+  ["settings table", TABLE_ROWS, (text) => hideTableCredentials("a.csv", text)],
+];
+
+for (const [group, rows, work] of GROUPS) {
+  describe(`${group}: a hostile input stays linear`, () => {
+    for (const [name, build] of rows) {
+      test(
+        name,
+        () => {
+          expect(
+            expectLinear(build, (text) => void work(text), SMALLER_INPUT).ratio,
+          ).toBeGreaterThan(0);
+        },
+        LINEAR_TEST_TIMEOUT_MS,
+      );
+    }
+  });
+}

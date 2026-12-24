@@ -13,6 +13,7 @@
 import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 import { matchFrontmatterBlock, parseFrontmatterText } from "../../vault.ts";
+import { stripPrivateRegions, stripSignInSecrets } from "../../redactor.ts";
 import { isSourceHidden, readSourceOrigin, SourceTrustError } from "../intake/source-trust.ts";
 import { INTAKE_TRUST, type IntakeTrust, sourceContentHashFrontmatter } from "../../text/index.ts";
 import { extractHtml, type HtmlExtractResult, renderPartsSection } from "./extract-html.ts";
@@ -26,6 +27,7 @@ import {
   sourceFormatSpec,
 } from "./source-formats.ts";
 import {
+  hideTableCredentials,
   type TableFormat,
   tableNote,
   tableNoteFrontmatter,
@@ -94,6 +96,8 @@ export function extractSource(path: string, bytes: Uint8Array): SourceExtraction
 
 /** The UTF-8 byte-order mark, which may precede a leading frontmatter block. */
 const UTF8_BOM = Object.freeze([0xef, 0xbb, 0xbf]);
+/** The same mark in decoded text. */
+const BYTE_ORDER_MARK = "\ufeff";
 /** The first bytes of a frontmatter block. */
 const FRONTMATTER_FENCE = "---";
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -133,6 +137,26 @@ function withoutLeadingFrontmatter(bytes: Uint8Array): {
   if (block === null) return whole;
   const skipped = bom + UTF8_ENCODER.encode(text.slice(0, block.length)).length;
   return { bytes: bytes.subarray(skipped), skipped };
+}
+
+/**
+ * The text of the source at `path` as it is archived: that of a table with
+ * the cells its names declare credentials replaced
+ * ({@link hideTableCredentials}), and any without its one-time codes and
+ * login links. A leading frontmatter
+ * block is no part of the table and is kept.
+ */
+export function archivableSourceText(path: string, bytes: Uint8Array): string {
+  const text = UTF8_LENIENT.decode(bytes);
+  const format = sourceFormatOf(path);
+  if (format === null || !isTableFormat(format)) return stripSignInSecrets(text);
+  const visible = stripPrivateRegions(text);
+  const mark = visible.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : 0;
+  const body = visible.slice(mark);
+  const head = mark + (matchFrontmatterBlock(body)?.length ?? 0);
+  return stripSignInSecrets(
+    visible.slice(0, head) + hideTableCredentials(path, visible.slice(head)),
+  );
 }
 
 /** The HTML extraction of `bytes` after any leading frontmatter block, offsets counted in the whole file. */
@@ -252,14 +276,14 @@ export function deriveSourceSection(
   const extraction = extractSource(source, origin.bytes);
   if ("html" in extraction) {
     const { parts, section } = fromHtml(extraction.html);
-    return { format, frontmatter: base, section, parts, ...reach };
+    return { format, frontmatter: base, section: stripSignInSecrets(section), parts, ...reach };
   }
   if ("table" in extraction) {
     const derived = fromTable(extraction.table);
     return {
       format,
       frontmatter: { ...base, ...derived.frontmatter },
-      section: derived.section,
+      section: stripSignInSecrets(derived.section),
       table: derived.table,
       ...reach,
     };
