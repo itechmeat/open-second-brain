@@ -186,6 +186,25 @@ describe("a repository whose configuration names programs", () => {
     }
   });
 
+  test("a filter only the whole configuration names is turned off", () => {
+    const included = join(repo, "..", "included");
+    writeFileSync(included, `[filter "own"]\n\tclean = ${program("included-filter")}\n`);
+    const before = readFileSync(join(repo, ".git", "config"));
+    git(["config", "--remove-section", "filter.own"]);
+    git(["config", "extensions.worktreeConfig", "true"]);
+    // The condition stands in one file, what meets it in the other.
+    git(["config", "includeIf.hasconfig:remote.*.url:https://x.test/**.path", included]);
+    git(["config", "--worktree", "remote.x.url", "https://x.test/a"]);
+    try {
+      touchNote("ten\n");
+      expect(listDirtyMarkdownPaths(repo)).toEqual(["note.md"]);
+      expect(programsRun()).toEqual([]);
+    } finally {
+      writeFileSync(join(repo, ".git", "config"), before);
+      rmSync(join(repo, ".git", "config.worktree"));
+    }
+  });
+
   test("the index is not written again, so nothing tied to that runs", () => {
     const index = join(repo, ".git", "index");
     // The committed text with another time: git would note the new time in the index.

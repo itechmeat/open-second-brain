@@ -77,6 +77,9 @@ function git(vault: string, args: ReadonlyArray<string>): string {
   });
 }
 
+/** What git calls the files of the repository's own configuration, those they include with them. */
+const REPOSITORY_SCOPES: ReadonlySet<string> = new Set(["local", "worktree"]);
+
 /** A key of a named content filter: anything between the first dot and the last names it. */
 const FILTER_KEY_RE = /^filter\.[^]*\./i;
 
@@ -97,26 +100,27 @@ const PLAIN_FILTER_KEY_RE = /^filter\.([\w @+/:.-]+)\.[a-z][a-z0-9-]*$/i;
  */
 function withoutRepositoryFilters(vault: string): string[] {
   const drivers = new Set<string>();
-  for (const scope of ["--local", "--worktree"]) {
-    let names: string;
-    try {
-      names = git(vault, ["config", scope, "--includes", "-z", "--name-only", "--list"]);
-    } catch (err) {
-      // `--worktree` is refused where several worktrees share one configuration.
-      if (scope === "--worktree") continue;
-      throw new VaultDirtyError(`${NOT_A_WORKTREE_MESSAGE} (git config failed: ${firstLine(err)})`);
+  let listed: string[];
+  try {
+    // All of it at once, as `git status` reads it: a setting of one file can
+    // meet the condition under which another one includes a third.
+    const list = ["config", "--includes", "--show-scope", "-z", "--name-only", "--list"];
+    listed = git(vault, list).split("\0");
+  } catch (err) {
+    throw new VaultDirtyError(`${NOT_A_WORKTREE_MESSAGE} (git config failed: ${firstLine(err)})`);
+  }
+  // Scope and key in turn.
+  for (let at = 0; at + 1 < listed.length; at += 2) {
+    const name = listed[at + 1]!;
+    if (!REPOSITORY_SCOPES.has(listed[at]!) || !FILTER_KEY_RE.test(name)) continue;
+    const driver = PLAIN_FILTER_KEY_RE.exec(name)?.[1];
+    if (driver === undefined) {
+      throw new VaultDirtyError(
+        `the repository configures a content filter under the key ${JSON.stringify(name)}, which ` +
+          "git would run and this check cannot turn off; name pages explicitly with --paths instead",
+      );
     }
-    for (const name of names.split("\0")) {
-      if (!FILTER_KEY_RE.test(name)) continue;
-      const driver = PLAIN_FILTER_KEY_RE.exec(name)?.[1];
-      if (driver === undefined) {
-        throw new VaultDirtyError(
-          `the repository configures a content filter under the key ${JSON.stringify(name)}, which ` +
-            "git would run and this check cannot turn off; name pages explicitly with --paths instead",
-        );
-      }
-      drivers.add(driver);
-    }
+    drivers.add(driver);
   }
   return [...drivers].flatMap((driver) =>
     ["clean=", "smudge=", "process=", "required=false"].flatMap((setting) => [
