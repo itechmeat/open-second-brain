@@ -388,6 +388,29 @@ test("a read that meets a frozen vault is refused without an event of its own", 
   expect(changed(before, bytes()).some((path) => path.includes("/Brain/log/"))).toBe(true);
 });
 
+test("the digests of a frozen vault are read at either reach", async () => {
+  const { h, bytes } = await seededBrain(true);
+  const server = serverOf(h, TRANSPORT_REACH.local);
+  const digests = ["o2b://preferences/active", "o2b://lessons"];
+  // A caller that may write makes the files before the freeze.
+  for (const uri of digests) await send(server, "resources/read", { uri }, WRITER);
+  await freeze(h);
+  const before = bytes();
+  for (const reach of [TRANSPORT_REACH.local, TRANSPORT_REACH.remote]) {
+    for (const [caller, identity] of [
+      ["reader", READER],
+      ["writer", WRITER],
+    ] as const) {
+      for (const uri of digests) {
+        // eslint-disable-next-line no-await-in-loop
+        const { error } = await send(serverOf(h, reach), "resources/read", { uri }, identity);
+        expect([reach, caller, uri, error?.message]).toEqual([reach, caller, uri, undefined]);
+      }
+    }
+  }
+  expect(changed(before, bytes())).toEqual([]);
+});
+
 test("the handshake tells a token that may only read so, in one sentence more", async () => {
   const { h } = await seededBrain(true);
   const params = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t" } };
