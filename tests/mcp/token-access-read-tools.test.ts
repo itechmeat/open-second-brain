@@ -6,12 +6,14 @@
  * after. An argument that asks for a record is refused instead.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, readFileSync } from "node:fs";
 
-import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
-import { stateRootDir, TRANSPORT_REACH, withConfigFile } from "../../src/core/paths/index.ts";
-import { processDirsEnv } from "../../src/core/runtime/index.ts";
+import {
+  appendContinuityRecord,
+  listContinuityRecords,
+} from "../../src/core/audit/continuity/store.ts";
+import { TRANSPORT_REACH, withConfigFile } from "../../src/core/paths/index.ts";
+import { runAsReader } from "../../src/core/runtime/index.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
 import { ADVISORY_KEY_VAR, decisionEntries, setKey } from "../helpers/advisory-decision-harness.ts";
 import { startFakeSystemOne, type SystemOneRequestLog } from "../helpers/fake-decision-provider.ts";
@@ -381,8 +383,6 @@ test("a paid call is entered in the store of a machine that has no device id yet
     model.setReply(pickSkill);
     setKey(true);
     useModel(h, model);
-    // As on a machine the store was copied to: it never wrote, so it is bound to no id.
-    rmSync(join(stateRootDir(processDirsEnv()), "stores", "identity.json"));
     await withUntouchedConfig(h, async () => {
       const server = serverOf(h, TRANSPORT_REACH.local);
       const params = { name: "skills_attach", arguments: CALLS["skills_attach"]!(seeded) };
@@ -399,4 +399,22 @@ test("a paid call is entered in the store of a machine that has no device id yet
     else process.env[ADVISORY_KEY_VAR] = saved;
     await model.close();
   }
+});
+
+test("no other record of a request that may only read makes a device id", async () => {
+  const { h } = await seededBrain(false);
+  await withUntouchedConfig(h, async () => {
+    const before = readFileSync(h.configPath, "utf8");
+    const append = () =>
+      appendContinuityRecord(h.vault, {
+        kind: "mcp_route_latency",
+        createdAt: "2026-12-20T10:00:00.000Z",
+        sourceRefs: [],
+        payload: { tool: "brain_search" },
+      });
+    expect(() => withConfigFile(h.configPath, () => runAsReader(true, append))).toThrow(
+      "no device id",
+    );
+    expect(readFileSync(h.configPath, "utf8")).toBe(before);
+  });
 });

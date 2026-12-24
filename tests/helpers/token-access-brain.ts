@@ -7,7 +7,7 @@
  * and the configuration, the caches left out, compared before and after.
  */
 import { afterEach } from "bun:test";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { INSTALLATION_SECRET_CONFIG_KEY } from "../../src/core/config.ts";
@@ -291,6 +291,10 @@ export async function withUntouchedConfig<T>(h: McpHarness, run: () => Promise<T
         !line.startsWith(`${INSTALLATION_SECRET_CONFIG_KEY}:`) && !line.startsWith("device_id:"),
     );
   writeFileSync(h.configPath, kept.join("\n"));
+  // A machine that never wrote to the store is bound to no id either. Left
+  // bound to the id of the seed, it would refuse every record of a new one,
+  // and a call that keeps a record would look like one that keeps none.
+  rmSync(join(stateRootDir(processDirsEnv()), "stores", "identity.json"), { force: true });
   const device = process.env[DEVICE_ID_ENV];
   delete process.env[DEVICE_ID_ENV];
   try {

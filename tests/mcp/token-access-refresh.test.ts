@@ -10,8 +10,9 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { listMetrics } from "../../src/core/audit/metrics.ts";
 import { FRESHEN_CLAIM_FILE } from "../../src/core/brain/path-constants.ts";
-import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH, withConfigFile } from "../../src/core/paths/index.ts";
 import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import type { RequestIdentity } from "../../src/core/serving/index.ts";
@@ -143,8 +144,12 @@ for (const [layout, files] of [
           });
         };
         expect(await build(READER)).toEqual([]);
-        // The same wait is long enough to see the record of a run that keeps one.
-        expect((await build(WRITER)).some((path) => /metrics|config/u.test(path))).toBe(true);
+        // The same wait is long enough to see what the run of a writer's search says at its end.
+        await build(WRITER);
+        const rows = withConfigFile(h.configPath, () =>
+          listMetrics(h.vault, { surface: "self_heal_reindex" }),
+        );
+        expect(rows.map((row) => row.payload["outcome"])).toContain("completed");
       });
     });
   });

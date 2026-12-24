@@ -21,6 +21,7 @@ import {
 import { storePreferenceRecords, storeSignalRecords } from "../rules/memory-page-records.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
+import { compareCodeUnits } from "../store/compare.ts";
 import { foldIncomplete } from "../store/lane-entry-store.ts";
 import { readerRequestRuns } from "../runtime/index.ts";
 
@@ -212,7 +213,7 @@ export function listAttentionFlows(
   if (reading) {
     // The default without a page stands where its page would: the first flow of an id is the one used.
     const name = (flow: AttentionFlowRecipe): string => basename(flow.sourcePath);
-    out.sort((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0));
+    out.sort((a, b) => compareCodeUnits(name(a), name(b)));
   }
   return Object.freeze(out);
 }

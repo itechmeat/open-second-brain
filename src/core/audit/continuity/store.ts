@@ -701,9 +701,10 @@ function buildRecord(
 function appendRecord(vault: string | null, record: ContinuityRecord): ContinuityRecord {
   // One `continuity` ledger row on a store-only machine (design D14 item
   // 1), the month shard plus the dual write otherwise.
-  // A request that may only read appends none but the row the daily limit of
-  // paid model calls is counted from, and that row needs this machine's id.
-  runAsRecorder(() =>
+  // A request that may only read adds one record, the one the daily limit of
+  // paid model calls is counted from, and a store needs this machine's id for it.
+  const scope = record.kind === "decision_model_call" ? runAsRecorder : <T>(fn: () => T): T => fn();
+  scope(() =>
     routeWrite({
       legacy: () => {
         // Vault-identity write guard (context-integrity-gates, Unit J). The
