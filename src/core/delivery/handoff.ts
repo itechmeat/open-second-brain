@@ -41,8 +41,9 @@ export interface WriteHandoffNoteInput extends HandoffNoteOptions {
   readonly project?: string;
   /**
    * The state of the checkout the session ended in, stored as flat
-   * `workspace_*` fields. Absent for a note that is derived again: the page
-   * keeps the state it was written with.
+   * `workspace_*` fields; `null` when its folder attests none. Absent for a
+   * note that is derived again: the page keeps the project and the state it
+   * was written with.
    */
   readonly workspace?: CheckoutState | null;
   /**
@@ -194,12 +195,13 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
       ? computeSourceStamp(vault, input.sourcePaths)
       : {}),
   };
-  // The stamp is written only when source paths were given. A new state of
-  // the checkout replaces the whole one before, the values it lacks too.
+  // The stamp is written only when source paths were given. A write that
+  // asked for the checkout replaces what the page held of it whole, with
+  // nothing where the folder is no repository.
   const metadata = withHeldFields(vault, path, rendered, [
     "source_paths",
     "source_hashes",
-    ...(input.workspace ? Object.values(WORKSPACE_FIELDS) : []),
+    ...(input.workspace !== undefined ? ["project", ...Object.values(WORKSPACE_FIELDS)] : []),
   ]);
   // `overwrite` because both callers re-derive in place: the SessionEnd
   // hook rewrites the day's note and the targeted-recompile executor

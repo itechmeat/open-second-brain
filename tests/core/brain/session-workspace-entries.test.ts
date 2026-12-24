@@ -129,6 +129,15 @@ describe("the end of a session", () => {
     expect(Object.keys(fields).filter((key) => key.startsWith("workspace"))).toEqual([]);
     expect("project" in fields).toBe(false);
   });
+
+  test("a session that ends again outside a repository leaves nothing of the checkout it ended in before", async () => {
+    const plain = join(root, "plain");
+    mkdirSync(plain);
+    expect(await end(repo)).toHaveProperty("workspace_commit");
+    const fields = await end(plain);
+    expect(Object.keys(fields).filter((key) => key.startsWith("workspace"))).toEqual([]);
+    expect("project" in fields).toBe(false);
+  });
 });
 
 describe("the session tools", () => {
@@ -226,6 +235,28 @@ describe("the commands", () => {
       project: "app-one",
       workspace_repository: RECORDED.repository,
       workspace_device: DEVICE,
+    });
+  });
+
+  test("a handoff made by the command is stamped with the log it came from", async () => {
+    const log = transcript(repo);
+    const page = await run(["handoff", log], root);
+    expect(fieldsOf(page["path"] as string)["source_paths"]).toEqual([log]);
+  });
+
+  test("the folder of an OpenCode log is the one it names", async () => {
+    const fixture = join(import.meta.dir, "..", "..", "fixtures", "sessions");
+    const rows = readFileSync(join(fixture, "opencode-minimal.jsonl"), "utf8").split("\n");
+    const log = join(root, "opencode.jsonl");
+    const head = { ...JSON.parse(rows[0]!), directory: repo };
+    writeFileSync(log, [JSON.stringify(head), ...rows.slice(1)].join("\n"));
+    const plain = join(root, "plain");
+    mkdirSync(plain);
+    const { path } = await run(["handoff", log], plain);
+    expect(fieldsOf(path as string)).toMatchObject({
+      session_id: "ses_oc_0001",
+      project: "app-one",
+      workspace_repository: RECORDED.repository,
     });
   });
 

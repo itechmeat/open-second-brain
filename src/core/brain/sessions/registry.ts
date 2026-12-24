@@ -180,7 +180,7 @@ export function recordedSession(adapterId: string, lines: ReadonlyArray<string>)
   if (adapterId === "grok") {
     return { session: first((row) => inner(row, "params")["sessionId"]), cwd: null };
   }
-  const cwd = first((row) => row["cwd"]);
+  const cwd = first((row) => row[adapterId === "opencode" ? "directory" : "cwd"]);
   if (rows.some((row) => row["isSidechain"] === true)) return { session: null, cwd };
   return { session: first((row) => row["sessionId"] ?? row["session_id"]), cwd };
 }
