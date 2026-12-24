@@ -54,7 +54,7 @@ import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import type { DecisionTitles } from "../topics/index.ts";
 import { VIEW_HISTORY_DIR, VIEW_PAGE_EXT } from "./constants.ts";
-import type { ViewTopicOperations } from "./ports.ts";
+import { ViewOutOfTimeError, type ViewTopicOperations } from "./ports.ts";
 import type { ViewStrings } from "./i18n.ts";
 import { plainText } from "../text/index.ts";
 
@@ -202,7 +202,7 @@ export function viewInputs(options: {
   const now = options.now ?? Date.now;
   return (record) => {
     if (until !== undefined && now() > until) {
-      throw new Error("the pass ran out of its time while it read the store");
+      throw new ViewOutOfTimeError();
     }
     return isViewInput(record, topics);
   };

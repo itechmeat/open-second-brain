@@ -71,6 +71,7 @@ import { VIEW_STRINGS } from "./i18n.ts";
 import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
 import {
   isMissingOperation,
+  ViewOutOfTimeError,
   requireViewPassPorts,
   type ViewBoardOperations,
   type ViewPulseOperations,
@@ -664,10 +665,16 @@ function renderPageAttempts(
       ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
     }
     clearIntent(ctx.store, page);
-    if (raced) {
-      const done = ingest(ctx, page, base, replaced.toString("utf8"), "race");
-      ingested += done.records;
-      if (done.detail !== undefined) details.push(done.detail);
+    try {
+      if (raced) {
+        const done = ingest(ctx, page, base, replaced.toString("utf8"), "race");
+        ingested += done.records;
+        if (done.detail !== undefined) details.push(done.detail);
+      }
+    } catch (err) {
+      // The edit is stored; only the read after it ran out of time.
+      if (err instanceof ViewOutOfTimeError) outcome.discard();
+      throw err;
     }
     outcome.discard();
     if (outcome.status === "placed" && !raced) return { page, status: "written", ingested };
