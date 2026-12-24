@@ -13,7 +13,7 @@ caller each state in turn; the interleavings test drives those same steps.
 | `look` | `settledInterests`: the open interests with a resolution row |
 | `claim` | `claimSettledInterest`: the rename of the file to a name with the time and a random part |
 | `print` | the write of the hook's output |
-| `finish` | `finishSettledInterest`: the deletion of the claim |
+| `finish` | `finishSettledInterest`: the deletion of the claim, after that of the earlier interests of its id, which no verdict can reach any more; the model follows one interest and holds none of those |
 | `crash` | the end of the process at any point after `look` |
 | `recover` | `recoverSettledClaims`: a claim older than `SETTLEMENT_CLAIM_MS` gets its open name back |
 | `misjudge` | the same call while the holder still runs |
