@@ -88,6 +88,15 @@ describe("a declaration records only what a caller took before", () => {
     expect(update(root, base).code).toBe(0);
     expect(check(root, base).findings).toEqual(findings);
   };
+  const refusedWhole = (root: string, base: string, target: string): void => {
+    expect(update(root, base).code).toBe(0);
+    expect(read(root, LIST)).not.toContain(`${target}\n`);
+    const findings = check(root, base).findings.filter((line) =>
+      line.startsWith(`new D7 ${OWN} -> ${target}:`),
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain("the name of the whole file has no origin in the base");
+  };
 
   test("the old imports become entries, and the line of the file ends", () => {
     const root = declaring();
@@ -185,13 +194,7 @@ describe("a declaration records only what a caller took before", () => {
       [moved]: `export * from "../sessions/index.ts";\n`,
       [OWN]: `import * as relay from "../core/loose/moved-relay.ts";\nexport const taken = relay;\n`,
     });
-    expect(update(root, base).code).toBe(0);
-    expect(read(root, LIST)).not.toContain(`${moved}\n`);
-    const findings = check(root, base).findings.filter((line) =>
-      line.startsWith(`new D7 ${OWN} -> ${moved}:`),
-    );
-    expect(findings).toHaveLength(1);
-    expect(findings[0]).toContain("the name of the whole file has no origin in the base");
+    refusedWhole(root, base, moved);
   });
 
   test("a merged file with one star that has no origin is refused", () => {
@@ -208,13 +211,7 @@ describe("a declaration records only what a caller took before", () => {
       [merged]: `export * from "../fs/index.ts";\nexport * from "../sessions/index.ts";\n`,
       [OWN]: `import * as merged from "../core/loose/merged.ts";\nexport const taken = merged;\n`,
     });
-    expect(update(root, base).code).toBe(0);
-    expect(read(root, LIST)).not.toContain(`${merged}\n`);
-    const findings = check(root, base).findings.filter((line) =>
-      line.startsWith(`new D7 ${OWN} -> ${merged}:`),
-    );
-    expect(findings).toHaveLength(1);
-    expect(findings[0]).toContain("the name of the whole file has no origin in the base");
+    refusedWhole(root, base, merged);
   });
 
   test("a caller that follows two whole files merged into one is accepted", () => {
