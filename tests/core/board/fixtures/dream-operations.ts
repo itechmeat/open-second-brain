@@ -33,6 +33,9 @@ import { writeSource } from "./projection.ts";
 import { testDreamExecutor, testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
+/** A run of the dream agent, for tests that open its session themselves. */
+export { createDreamRun };
+
 export const CANDIDATES = "board-candidates";
 export const SAME = "board-same";
 export const ROUTE = "board-route";
@@ -108,7 +111,11 @@ export function queueOf(env: OpsEnv): DreamQueue {
  * `dream()` applies them, then the board step with the same reads.
  */
 export async function boardPass(env: OpsEnv) {
-  const reads = await readsOf(env.d);
+  return boardPassWith(env, await readsOf(env.d));
+}
+
+/** {@link boardPass} with the reads the caller made. */
+export function boardPassWith(env: OpsEnv, reads: Awaited<ReturnType<typeof readsOf>> | null) {
   try {
     applyAccepted(queueOf(env), reads === null ? {} : { boardReads: reads });
   } catch {
@@ -123,7 +130,7 @@ export async function boardPass(env: OpsEnv) {
     store: env.store(),
     nowMs: Date.now(),
     owned: true,
-    reads,
+    ...(reads !== null ? { reads } : {}),
   });
 }
 
@@ -148,6 +155,11 @@ export function itemsOf(env: OpsEnv, operation: string = CANDIDATES): DreamWorkI
 /** The ledger entry of `path`. */
 export function ledgerOf(env: OpsEnv, path: string): ScanEntry | undefined {
   return readScanLedger(env.store().storeId).entries[path];
+}
+
+/** Where a scan of the logs that ended early goes on, by the ledger; `null` after a whole one. */
+export function scanPlaceOf(env: OpsEnv) {
+  return readScanLedger(env.store().storeId).scanAfter ?? null;
 }
 
 /** One quote of an answer. */

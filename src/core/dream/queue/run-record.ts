@@ -58,6 +58,8 @@ export interface DreamRunRecord {
 export interface DreamRunLease {
   readonly generation: number;
   readonly lease_token: string;
+  /** Parts of the item the session has not been handed yet: until none is left it is not answered. */
+  readonly parts_left?: number;
 }
 
 interface StoredDreamRun extends DreamRunRecord {
@@ -245,7 +247,11 @@ export function withAuthorizedDreamRun<T>(
       before.size !== leases.size ||
       [...before].some(([id, lease]) => {
         const next = leases.get(id);
-        return next?.generation !== lease.generation || next?.lease_token !== lease.lease_token;
+        return (
+          next?.generation !== lease.generation ||
+          next.lease_token !== lease.lease_token ||
+          next.parts_left !== lease.parts_left
+        );
       });
     if (changed) {
       const updated: StoredDreamRun = { ...stored, leases: Object.fromEntries(leases) };

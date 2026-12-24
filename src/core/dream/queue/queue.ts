@@ -1032,6 +1032,13 @@ export type TakeResult =
   | { readonly item: TakenItem; readonly reason?: undefined }
   | { readonly item: null; readonly reason: "empty" | "busy" };
 
+/**
+ * What a taker with bounded room says of a ready item, asked in the take's
+ * order right before its lease: `take` it, pass it over for the next one
+ * (`later`), or end the take before it (`stop`). Only a taken item is leased.
+ */
+export type TakeRoom = (item: DreamWorkItem) => "take" | "later" | "stop";
+
 /** Lease the first ready item this device may take. */
 export function takeWork(
   queue: DreamQueue,
@@ -1042,12 +1049,14 @@ export function takeWork(
     readonly filter?: (item: DreamWorkItem) => boolean;
     /** The run's item and time budget, for its fair share per kind (`fair-share.ts`). */
     readonly share?: { readonly items?: number; readonly timeMs?: number };
+    /** Whether the taker has room for an item ({@link TakeRoom}); absent: always. */
+    readonly room?: TakeRoom;
   },
 ): TakeResult {
   try {
     return entry(
       queue,
-      (step) => take(step, { ...options.share, run: options.run }, options.filter),
+      (step) => take(step, { ...options.share, run: options.run }, options.filter, options.room),
       options.budgetMs,
     );
   } catch (err) {
@@ -1073,12 +1082,21 @@ export function takeWorkBatch(
     readonly filter?: (item: DreamWorkItem) => boolean;
     /** The run's item and time budget, for its fair share per kind (`fair-share.ts`). */
     readonly share?: { readonly items?: number; readonly timeMs?: number };
+    /** Whether the taker has room for an item ({@link TakeRoom}); absent: always. */
+    readonly room?: TakeRoom;
   },
 ): { readonly items: ReadonlyArray<TakenItem>; readonly reason: "empty" | "busy" | null } {
   try {
     return entry(
       queue,
-      (step) => takeMany(step, { ...options.share, run: options.run }, options.filter, options.max),
+      (step) =>
+        takeMany(
+          step,
+          { ...options.share, run: options.run },
+          options.filter,
+          options.max,
+          options.room,
+        ),
       options.budgetMs,
     );
   } catch (err) {
@@ -1114,6 +1132,7 @@ function takeMany(
   share: DreamWorkShare,
   filter: ((item: DreamWorkItem) => boolean) | undefined,
   max: number,
+  room: TakeRoom | undefined,
 ): { readonly items: ReadonlyArray<TakenItem>; readonly reason: "empty" | "busy" | null } {
   const run = share.run;
   step.settle();
@@ -1148,6 +1167,12 @@ function takeMany(
       if (checked.status !== "current") {
         passed.add(id);
         closedAny = true;
+        continue;
+      }
+      const verdict = room?.(next) ?? "take";
+      if (verdict === "stop") break pick;
+      if (verdict === "later") {
+        unavailable.add(id);
         continue;
       }
       chosen.add(id);
@@ -1209,6 +1234,7 @@ function take(
   step: Step,
   share: DreamWorkShare,
   filter: ((item: DreamWorkItem) => boolean) | undefined,
+  room: TakeRoom | undefined,
 ): TakeResult {
   const run = share.run;
   step.settle();
@@ -1233,6 +1259,12 @@ function take(
       if (checked.status !== "current") {
         passed.add(item.id);
         closedAny = true;
+        continue;
+      }
+      const verdict = room?.(item) ?? "take";
+      if (verdict === "stop") return { item: null, reason: "empty" };
+      if (verdict === "later") {
+        unavailable.add(item.id);
         continue;
       }
       next = item;

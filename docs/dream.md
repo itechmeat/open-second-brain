@@ -237,9 +237,14 @@ decides it in its place:
 items wait, the age of the oldest and why: `no-model` (no decision model
 for the question), `shadow` (the decision model is asked and recorded,
 but its use is in shadow mode), `needs-local-executor`, `retry-at`,
-`not-reached` (the pass ran out of time) or `no-executor`, each with the
-action that changes it. Doctor adds `dream-questions-waiting`,
-`dream-queue-no-executor` and `dream-work-unanswerable`.
+`not-reached` (the pass ended before it) or `no-executor`, each with the
+action that changes it. For work of the dream agent `not-reached` says what
+the agent's last run on this machine met: no time left in the pass
+(`safeguard_timeout_dream_seconds`), a session that used all its time
+(`dream_agent_budget_ms`), or a session that ended early for another reason.
+Only work of the decision model names `dream.model_budget_ms`. Doctor adds
+`dream-questions-waiting`, `dream-queue-no-executor` and
+`dream-work-unanswerable`.
 
 ### The order of fallbacks
 
@@ -321,7 +326,9 @@ The command is a machine setting, never shared between machines:
    still taken, rechecked, leased, validated and recorded on its own. `1`
    is the one-item protocol (one take and one answer per item, the task
    text and tools of earlier releases); set it when you want the session to
-   see one item at a time.
+   see one item at a time. The number is a ceiling: a take ends earlier when
+   its answer is full, see
+   [How much one take hands out](#how-much-one-take-hands-out).
 6. `dream_agent_private` (default on): off keeps items built from private
    records away from the session.
 
@@ -370,6 +377,40 @@ created: a device-local run record holding the hash of a token handed to
 the session's server. The agent recorded on every answer is the worker's
 name for the command it started; the model is what the session says it
 is, and cannot be checked.
+
+### How much one take hands out
+
+An agent host does not show its model a tool answer of any length: Claude
+Code moves one above 50,000 characters into a file, which a dream session
+cannot open, and other hosts cut it. So the answer of a take is at most
+38,000 bytes, measured as it is sent, with every escaped character counted:
+
+1. A batch ends where the next item no longer fits. That item is not leased
+   and comes with a later take.
+2. An item larger than one answer is handed out in parts, one per take. Each
+   part says which part it is and of how many, and that a cut text goes on in
+   the next; the pieces in order are the whole text. The session answers the
+   item once, after its last part; an answer before that is refused and
+   nothing is recorded. The parts count as one item of `dream_agent_items`.
+3. An item that would need more than eight parts has its longest texts
+   shortened in the middle, with the number of characters left out written at
+   that place.
+4. A large item that came back without an answer gives way to everything else
+   that is ready. A session hands out one of them all the same, once half of
+   its time or of its items is used, so they are reached also where small work
+   fills every session. The one handed out longest ago comes first, so each
+   gets its turn. A session that ends before that half, and one of a single
+   item (`dream_agent_items` of 1), hands one out only when nothing else is
+   ready.
+5. When the lease of an item ends between two of its parts, the session goes
+   on with other work, and the item is handed out again from its first part.
+   The same holds when the session's server is started again between them.
+
+The three tools also declare `anthropic/maxResultSizeChars`, which Claude Code
+reads. Nothing depends on it: a host that does not know it gets the same
+answers.
+
+### What ends a session
 
 The worker ends the session when its time or item budget is spent, and
 releases what it still holds; whether the pass is complete is the
@@ -456,6 +497,36 @@ rest of the pass still run.
    summary's board part says how many logs of this machine were admitted
    for this machine's board and how many were withheld, and never names a
    path.
+
+   The logs are read before the pass, in at most half of the time the pass
+   has left (`safeguard_timeout_dream_seconds`; ten minutes when that limit is
+   off). What the agent's accepted answers point to is read first, so an
+   answer is applied however long the history is. The rest of that time goes
+   to finding new logs. When it ends early, what was read is used, the board
+   part says that only a part of the logs was read, and the next pass goes on
+   from there.
+
+   One new log takes at most half of the time that is left when its turn
+   comes, so a long one keeps none of the logs after it waiting. The first
+   log of a pass that is too long for its time is offered as far as it was
+   read, and the following passes offer the rest. When a pass does not reach
+   the next turn of that log at all, it says so in the warning
+   `board-log-not-reached`, and the next pass reads another long log before
+   it. The warning may come once in a while, when a pass spent more of its
+   time on the agent's answers, and the log goes on in a later pass; when it
+   comes in every pass, raise `safeguard_timeout_dream_seconds`.
+
+   Logs never offered before are read first. So when a new log too long for
+   its time comes every day, older long logs can wait without a warning. A log
+   that gives no turn at all takes half of the search time in each pass and is
+   named by the same warning. In both cases raise the limit; move away a log
+   that cannot be read at all.
+
+   A relayed quote is checked only by a pass that looked at every log of the
+   machine, because a log not looked at could hold the quote. On a machine
+   with so many logs that every pass ends its search early, relayed quotes
+   stay unchecked, and no card gets a `quote-missing` mark, until
+   `safeguard_timeout_dream_seconds` leaves time for all of them.
 
    Which logs of Claude Code are looked at: a log's format is decided
    from its head, the first twenty complete lines of the file within one
