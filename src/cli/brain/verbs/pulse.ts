@@ -48,6 +48,7 @@ import {
   PULSE_HOST_FACTS,
   pulseViewOperations,
 } from "../../../core/maintenance/pulse-operations.ts";
+import { OWNER_STATEMENT_FLAG } from "../../../core/store/constants.ts";
 import { heldBrain, heldCommandSettings } from "../../../core/pages/index.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
@@ -226,7 +227,7 @@ function refusalLine(sub: string, refusal: ChangeRefusal): string {
   // one meant by naming its id with the spelling.
   const choice =
     sub === "answer" && refusal.candidates !== undefined
-      ? `; to answer one of them, run o2b brain pulse answer --item <item> ${refusal.number ?? "<token>"} <text>`
+      ? `; to answer one of them, run o2b brain pulse answer --item <item> ${refusal.number ?? "<token>"} <text> ${OWNER_STATEMENT_FLAG}`
       : "";
   return `${refusal.reason} (${flag}): ${message}${choice}`;
 }

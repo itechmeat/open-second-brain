@@ -213,6 +213,98 @@ export const PULSE_OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
 export const OWNER_SETTINGS: ReadonlySet<string> = Object.freeze(
   new Set([...PULSE_OWNER_SETTINGS, SETTING_REPAIRS_OFF, SETTING_RULES_STRIKE_LIMIT]),
 );
+/** The prefix the settings command accepts before every setting name. */
+const SETTING_NAME_PREFIX = "brain.";
+
+/** Whether a word of the settings command names one of them: with or without `brain.`, trimmed as the command trims it. */
+export function isOwnerSettingName(word: string): boolean {
+  const name = word.trim();
+  return OWNER_SETTINGS.has(
+    name.startsWith(SETTING_NAME_PREFIX) ? name.slice(SETTING_NAME_PREFIX.length) : name,
+  );
+}
+
+/** The flag with which the owner states that a call is their own, where no terminal shows it. */
+export const OWNER_STATEMENT_FLAG = "--as-owner";
+
+/** A command that records the owner's own authority. */
+export interface OwnerVerb {
+  /** The words after the program: for each place, every word that may stand there. */
+  readonly words: ReadonlyArray<ReadonlyArray<string>>;
+  /** Set when the command takes flags before the last of them. */
+  readonly flagsBeforeLast?: true;
+  /** What one of the words after them must be, where they alone do not decide. */
+  readonly operand?: (word: string) => boolean;
+  /** What an agent does instead, where it can do something itself. */
+  readonly agent?: string;
+}
+
+/**
+ * Every command that records the owner's own authority. The one table for
+ * the two that guard them: the program, which refuses such a call when
+ * nothing shows that the owner makes it (`ownerCall` in
+ * `src/cli/helpers.ts`), and the pre-tool hook, which refuses it in an
+ * agent's shell when it is written out (`hooks/lib/detect.ts`). A new one is
+ * one more entry here; both read it, and both write their answers from it.
+ */
+export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
+  {
+    words: [
+      ["brain"],
+      ["pulse"],
+      "answer done withdraw reopen checkpoint rename name order adopt move".split(" "),
+    ],
+    agent: "writes the board with brain_pulse",
+  },
+  {
+    words: [["brain"], ["settings"], ["set", "unset"]],
+    operand: isOwnerSettingName,
+  },
+  { words: [["view"], ["accept"]] },
+  {
+    words: [["brain"], ["rules"], ["classify"]],
+    flagsBeforeLast: true,
+    agent: "classifies rules with brain_rules",
+  },
+  { words: [["brain"], ["repair"], ["undo", "withdraw"]], flagsBeforeLast: true },
+]);
+
+/** One of {@link OWNER_VERBS} found in the words after the program. */
+export interface OwnerVerbFound {
+  readonly entry: OwnerVerb;
+  /** The verb as it was written: `brain pulse done`. */
+  readonly name: string;
+  /** How many words it takes, the ones before its last word included. */
+  readonly length: number;
+}
+
+const isOneOf = (names: ReadonlyArray<string>, word: string | null | undefined): boolean =>
+  typeof word === "string" && names.includes(word);
+
+/**
+ * The owner's verb that `words`, the ones after the program, run, or null.
+ * `null` stands for a word its reader does not know, which is no word of a
+ * verb.
+ */
+export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound | null {
+  for (const entry of OWNER_VERBS) {
+    const last = entry.words.length - 1;
+    const names = entry.words[last]!;
+    if (!entry.words.slice(0, last).every((place, at) => isOneOf(place, words[at]))) continue;
+    const end = words.findIndex(
+      (word, at) => (at === last || (at > last && entry.flagsBeforeLast)) && isOneOf(names, word),
+    );
+    if (end === -1) continue;
+    const { operand } = entry;
+    if (operand && !words.some((word, at) => at > end && word !== null && operand(word))) continue;
+    return {
+      entry,
+      name: [...words.slice(0, last), words[end]].join(" "),
+      length: end + 1,
+    };
+  }
+  return null;
+}
 export const SETTING_KEYS = Object.freeze([
   SETTING_TOPIC_MIN_RECORDS,
   SETTING_TOPIC_MIN_SESSIONS,

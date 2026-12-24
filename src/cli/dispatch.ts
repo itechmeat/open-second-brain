@@ -90,6 +90,7 @@ import {
   assertDestinationOutsideView,
   NoVaultConfiguredError,
   normalizeFlagString,
+  ownerCall,
   requireVault,
   resolveOptionalVault,
   resolveSemanticConfigState,
@@ -2122,7 +2123,10 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
  * A handler that lives in another file is imported in its own `case`, so
  * the command loads that file's graph and none of its siblings'.
  */
-async function routeCommand(command: string, rest: string[]): Promise<number> {
+async function routeCommand(command: string, given: string[]): Promise<number> {
+  // An owner's verb goes on only when something shows that the owner makes the call.
+  const rest = ownerCall(command, given);
+  if (typeof rest === "number") return rest;
   try {
     switch (command) {
       case "status":

@@ -1,0 +1,152 @@
+/**
+ * What shows the program that the owner makes a call
+ * (`src/cli/helpers.ts`): a terminal no agent host marked, and a scratch
+ * brain. The account's home folder and the terminal are stood in for, since
+ * the first is read from the system's own record and the second is whatever
+ * runs the tests.
+ */
+import { afterAll, beforeAll, describe, expect, mock, setDefaultTimeout, test } from "bun:test";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import * as os from "node:os";
+import { dirname, join, parse } from "node:path";
+import * as tty from "node:tty";
+
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+let terminal = false;
+let accountHome = "";
+const realOs = { ...os };
+const realTty = { ...tty };
+mock.module("node:os", () => ({
+  ...realOs,
+  default: realOs,
+  userInfo: () => ({ ...realOs.userInfo(), homedir: accountHome }),
+}));
+mock.module("node:tty", () => ({ ...realTty, default: realTty, isatty: () => terminal }));
+
+const { configPathFromEnv } = await import("../../src/core/paths/index.ts");
+const { runCli } = await import("../helpers/run-cli.ts");
+
+/** The home of an account that has no brain. */
+const NO_HOME = join(parse(process.cwd()).root, "no-such-open-second-brain-home");
+const FAR = join(parse(process.cwd()).root, "no-such-open-second-brain-vault");
+/** Every name the check takes for an agent's mark, switched off. */
+const NO_MARKS: Record<string, string> = {
+  CLAUDE_CODE_CHILD_SESSION: "",
+  CODEX_CI: "",
+  CODEX_TOOL_CALL_ID: "",
+  COPILOT_AGENT_SESSION_ID: "",
+  COPILOT_CLI: "",
+  CURSOR_AGENT: "",
+  GEMINI_CLI: "",
+  GROK_AGENT: "",
+  OPENCODE_SESSION_ID: "",
+  OPEN_SECOND_BRAIN_SESSION_ROLE: "",
+};
+
+let folder: string;
+
+/** Whether `o2b view accept` goes on under a machine config of `lines`. */
+async function goesOn(lines: string, env: Record<string, string> = {}): Promise<boolean> {
+  const home = mkdtempSync(join(folder, "home-"));
+  const config = join(home, "config.yaml");
+  writeFileSync(config, `${lines}\nagent_name: tester\n`);
+  const run = await runCli(["view", "accept", "x"], {
+    env: {
+      HOME: home,
+      OPEN_SECOND_BRAIN_CONFIG: config,
+      OPEN_SECOND_BRAIN_STORE_ROOT: join(home, "store"),
+      ...NO_MARKS,
+      ...env,
+    },
+  });
+  return !(run.stdout + run.stderr).includes("owner-only");
+}
+
+beforeAll(() => {
+  folder = realpathSync(mkdtempSync(join(realOs.tmpdir(), "o2b-owner-call-")));
+  accountHome = NO_HOME;
+});
+
+afterAll(() => {
+  rmSync(folder, { recursive: true, force: true });
+  mock.module("node:os", () => realOs);
+  mock.module("node:tty", () => realTty);
+});
+
+describe("the owner's terminal", () => {
+  test("shows the owner's call, and nothing does without one", async () => {
+    terminal = true;
+    expect(await goesOn(`vault: ${FAR}`)).toBe(true);
+    // Neither names an agent's call: an editor sets the first in the owner's own terminal.
+    expect(await goesOn(`vault: ${FAR}`, { CLAUDECODE: "1", AI_AGENT: "x" })).toBe(true);
+    // The value of this name may be an agent file the owner chose.
+    expect(await goesOn(`vault: ${FAR}`, { GROK_AGENT: "reviewer" })).toBe(true);
+    terminal = false;
+    expect(await goesOn(`vault: ${FAR}`)).toBe(false);
+  });
+
+  test.each(Object.keys(NO_MARKS))("is not the owner's under %s", async (name) => {
+    terminal = true;
+    expect(await goesOn(`vault: ${FAR}`, { [name]: "1" })).toBe(false);
+    terminal = false;
+  });
+});
+
+describe("a scratch brain", () => {
+  const vaultIn = (name: string): string => {
+    const vault = join(folder, name);
+    mkdirSync(vault, { recursive: true });
+    return vault;
+  };
+
+  test("has every folder in a temporary folder", async () => {
+    const vault = vaultIn("vault");
+    expect(await goesOn(`vault: ${vault}`)).toBe(true);
+    expect(await goesOn(`vault: ${vault}`, { OPEN_SECOND_BRAIN_STORE_ROOT: join(FAR, "s") })).toBe(
+      false,
+    );
+    expect(await goesOn(`vault: ${vault}\nview_target: ${join(FAR, "pages")}`)).toBe(false);
+    expect(await goesOn(`vault: ${vault}`, { VAULT_DIR: FAR })).toBe(false);
+  });
+
+  test("is not made by a temporary config that names a vault elsewhere", async () => {
+    expect(await goesOn(`vault: ${FAR}`)).toBe(false);
+  });
+
+  test.skipIf(process.platform === "win32")("is not reached through a link", async () => {
+    const link = join(folder, "link");
+    symlinkSync(dirname(FAR), link);
+    expect(await goesOn(`vault: ${join(link, "no-such-open-second-brain-vault")}`)).toBe(false);
+  });
+
+  test("may lie anywhere when its config says so", async () => {
+    expect(await goesOn(`vault: ${FAR}\nscratch_brain: true`)).toBe(true);
+    expect(await goesOn(`vault: ${FAR}\nscratch_brain: false`)).toBe(false);
+  });
+
+  test("is never the brain the account's own config names", async () => {
+    const mine = vaultIn("mine");
+    // The account of this test, with a config of its own in its home folder.
+    accountHome = vaultIn("account");
+    const config = configPathFromEnv({ platform: process.platform, home: accountHome, env: {} });
+    mkdirSync(dirname(config), { recursive: true });
+    writeFileSync(config, `vault: ${mine}\n`);
+    try {
+      for (const vault of [mine, join(mine, "notes"), dirname(mine)]) {
+        for (const lines of [`vault: ${vault}`, `vault: ${vault}\nscratch_brain: true`]) {
+          // oxlint-disable-next-line no-await-in-loop -- one run at a time
+          expect(await goesOn(lines), lines).toBe(false);
+        }
+      }
+      // Another vault that says it is a scratch one still is.
+      expect(await goesOn(`vault: ${vaultIn("other")}\nscratch_brain: true`)).toBe(true);
+      // A temporary folder that holds the account's home makes nothing scratch.
+      expect(await goesOn(`vault: ${vaultIn("other")}`)).toBe(false);
+    } finally {
+      accountHome = NO_HOME;
+    }
+  });
+});

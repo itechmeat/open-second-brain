@@ -125,9 +125,11 @@ test("a link label keeps brackets and backslashes from closing the link", () => 
 });
 
 test("the command that applies a refused edit names its page as one shell word", () => {
-  expect(viewAcceptCommand("topics/x/x-archive.md")).toBe("o2b view accept topics/x/x-archive.md");
+  expect(viewAcceptCommand("topics/x/x-archive.md")).toBe(
+    "o2b view accept topics/x/x-archive.md --as-owner",
+  );
   expect(viewAcceptCommand("topics/x/x archive.md")).toBe(
-    "o2b view accept 'topics/x/x archive.md'",
+    "o2b view accept 'topics/x/x archive.md' --as-owner",
   );
 });
 

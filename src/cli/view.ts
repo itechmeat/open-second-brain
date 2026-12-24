@@ -19,6 +19,7 @@
  */
 
 import { viewRenderBoard, viewRenderPulse } from "../core/maintenance/pulse-operations.ts";
+import { OWNER_STATEMENT_FLAG } from "../core/store/constants.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import { ConfigReadError } from "../core/paths/index.ts";
 import {
@@ -40,7 +41,7 @@ import {
 } from "../core/store/store-paths.ts";
 import type { RequestResult, ViewPassReport } from "../core/view/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { sortedReplacer } from "./helpers.ts";
+import { OWNER_CALL_HELP, sortedReplacer } from "./helpers.ts";
 
 const USAGE = [
   "usage: o2b view writer [--here [--force]] [--config <file>] [--json]",
@@ -54,7 +55,7 @@ const VIEW_EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 } as const);
 export async function handleViewSubcommand(argv: ReadonlyArray<string>): Promise<number> {
   const verb = argv[0];
   if (verb === undefined || verb === "-h" || verb === "--help") {
-    process.stdout.write(`${USAGE}\n`);
+    process.stdout.write(`${USAGE}\nOf accept:\n${OWNER_CALL_HELP}`);
     return verb === undefined ? VIEW_EXIT.usage : VIEW_EXIT.ok;
   }
   const rest = argv.slice(1);
@@ -343,7 +344,9 @@ async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
       else process.stderr.write(`error: ${found.reason}\n`);
       return VIEW_EXIT.refused;
     }
-    const command = commandForGivenConfig(`o2b view accept ${page} --apply ${found.id}`);
+    const command = commandForGivenConfig(
+      `o2b view accept ${page} --apply ${found.id} ${OWNER_STATEMENT_FLAG}`,
+    );
     if (json) {
       writeJson({ ok: true, page, id: found.id, at: found.at, counts: found.counts, command });
       return VIEW_EXIT.ok;

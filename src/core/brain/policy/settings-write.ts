@@ -35,6 +35,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { canonicalJson } from "../../integrity/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { isOwnerSettingName, OWNER_STATEMENT_FLAG } from "../../store/constants.ts";
 import { foldSettings, settingSeeded, type SettingsFold } from "../../store/fold-settings.ts";
 import { protectionStore, StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
@@ -382,8 +383,21 @@ function refuseOperatorOnly(target: SettingTarget, authority: SettingAuthority):
   throw new BrainSettingError(
     "operator_only_setting",
     `${target.name} holds a safety or privacy boundary; only the operator sets it. ` +
-      `Ask the operator to run \`o2b brain settings set ${target.name} <value>\` or ` +
-      `\`o2b brain settings unset ${target.name}\``,
+      operatorCommands(target.name),
+  );
+}
+
+/**
+ * The two commands the operator changes `name` with, as a refusal hands them
+ * over. For a setting of the owner they carry the owner's statement, without
+ * which the command refuses a run that comes from no terminal; the command
+ * takes that flag for no other setting.
+ */
+function operatorCommands(name: string): string {
+  const statement = isOwnerSettingName(name) ? ` ${OWNER_STATEMENT_FLAG}` : "";
+  return (
+    `Ask the operator to run \`o2b brain settings set ${name} <value>${statement}\` or ` +
+    `\`o2b brain settings unset ${name}${statement}\``
   );
 }
 
@@ -394,8 +408,7 @@ function refuseOverHuman(target: SettingTarget, fold: SettingsFold, authority: S
     "human_value_in_force",
     `${target.name} was ${state.removed ? "reset to its default" : "set"} by the operator ` +
       "(human authority); an agent cannot change it. " +
-      `Ask the operator to run \`o2b brain settings set ${target.name} <value>\` or ` +
-      `\`o2b brain settings unset ${target.name}\``,
+      operatorCommands(target.name),
   );
 }
 
@@ -417,8 +430,7 @@ function refuseOverOperatorYaml(
     "human_value_in_force",
     `${target.name} counts as the operator's: this settings file records no author, and the ` +
       "value differs from the shipped default (an agent's own earlier write included); an " +
-      `agent cannot change it. Ask the operator to run \`o2b brain settings set ${target.name} ` +
-      `<value>\` or \`o2b brain settings unset ${target.name}\``,
+      `agent cannot change it. ${operatorCommands(target.name)}`,
   );
 }
 

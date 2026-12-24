@@ -125,6 +125,8 @@ export async function main(argv: ReadonlyArray<string>): Promise<number> {
     command !== "brain" &&
     command !== "vault" &&
     command !== "topic" &&
+    // `view` prints its usage and how the owner runs `accept`.
+    command !== "view" &&
     // `secrets` has its own two-line help (the env fallback's name read
     // is spelled there), so the generic URL stub would only bury it.
     command !== "secrets"

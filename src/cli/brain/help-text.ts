@@ -20,6 +20,8 @@ import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
 import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
+import { OWNER_SETTINGS } from "../../core/store/constants.ts";
+import { OWNER_CALL_HELP } from "../helpers.ts";
 import {
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
@@ -309,10 +311,11 @@ export const VERB_HELP: Record<string, string> = {
     "Whom the confirmed rules are about. unclassified lists the rules no subject classifies\n" +
     "yet; classify sets the subject of up to 100 rules as the owner (human authority, which\n" +
     "wins over an agent's and is never checked). Nothing is deleted or retired. An agent\n" +
-    "classifies with the brain_rules tool; the pulse gate denies classify to an agent. check\n" +
+    "classifies with the brain_rules tool; classify is refused to an agent. check\n" +
     "holds back from About me the person rules an agent classified that name a project the\n" +
     "store knows or hold machine text, and counts a strike against that agent (the nightly\n" +
-    "pass runs it too).\n",
+    "pass runs it too). Of classify:\n" +
+    OWNER_CALL_HELP,
   repair:
     "usage: o2b brain repair status [--json]\n" +
     "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
@@ -322,11 +325,12 @@ export const VERB_HELP: Record<string, string> = {
     "what correct content is. A session start runs them by itself in a detached worker. status\n" +
     "lists the rules, the kill switch and the last runs; run runs them now, and --dry-run\n" +
     "writes nothing and names every target a run would change; undo is the owner's: what the\n" +
-    "named repairs wrote no longer counts and their targets are exempt from then on (the pulse\n" +
-    "gate denies it to an agent). withdraw is the owner's too: it ends the store requirement of\n" +
+    "named repairs wrote no longer counts and their targets are exempt from then on (it is\n" +
+    "refused to an agent). withdraw is the owner's too: it ends the store requirement of\n" +
     "a rule (a newer release's reservation of record kinds), and the release never publishes\n" +
     "it again; status lists the requirements. A repair never deletes. Off: repairs.off or\n" +
-    "O2B_REPAIRS_OFF.\n",
+    "O2B_REPAIRS_OFF. Of undo and withdraw:\n" +
+    OWNER_CALL_HELP,
   dream:
     "usage: o2b brain dream [run] [--dry-run] | stage | validate <run-id> | apply <run-id> |\n" +
     "  retriage <run-id> | discard <run-id> | list  [--now <ISO-8601>] [--agent <name>]\n" +
@@ -986,7 +990,9 @@ export const VERB_HELP: Record<string, string> = {
     "A setting of one machine (snapshots, storage, embeddings, decision-model endpoints)\n" +
     "is refused with the machine-config key to set instead. Once this machine is\n" +
     "switched to the brain store a change is a shared settings record with human\n" +
-    "authority, which an agent cannot override; before that it edits the settings file.\n",
+    "authority, which an agent cannot override; before that it edits the settings file.\n" +
+    `Of set and unset of ${[...OWNER_SETTINGS].join(", ")}:\n` +
+    OWNER_CALL_HELP,
   "migrate-store":
     "usage: o2b brain migrate-store [--wait <seconds>] [--vault <path>] [--json]\n" +
     "       o2b brain migrate-store --dry-run [--vault <path>] [--json]\n" +
@@ -1345,6 +1351,7 @@ export const VERB_HELP: Record<string, string> = {
     "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move|trigger|watch|open] [args]\n" +
     "The pulse board: what the agents of every project report to the owner and need from the owner.\n" +
     "Every write here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
+    OWNER_CALL_HELP +
     "Open notices hold one current item per subject, newest change first; an agent replaces older open notices with replaces on raise or edit.\n" +
     "Not the attention-flow recipes over open loops: that is o2b brain attention-flows.\n" +
     "A token is a project's letters and a number (o2b4; q3 outside projects), a number of an\n" +

@@ -24,7 +24,13 @@ import { DAY_MS, PREFERENCE_SET_KIND } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { catchUp } from "./catch-up.ts";
 import { VIEW_RECOVER_DAYS } from "./constants.ts";
-import { editOutcome, isDeletionRecord, pageLines, refusedAsMassDeletion } from "./corrections.ts";
+import {
+  editOutcome,
+  isDeletionRecord,
+  pageLines,
+  refusedAsMassDeletion,
+  viewAcceptCommand,
+} from "./corrections.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { ID_LINE_KEY } from "./pages.ts";
 import {
@@ -204,7 +210,7 @@ export function applyLargeEdit(
     if (!isLargeEdit(found)) throw new Error(found.reason);
     if (found.id !== id) {
       throw new Error(
-        `${id} is not the newest kept large edit of ${page} (that is ${found.id}); run o2b view accept ${page} again`,
+        `${id} is not the newest kept large edit of ${page} (that is ${found.id}); run ${viewAcceptCommand(page)} again`,
       );
     }
     ingestVersion(store, page, found.text, "edit", { read: [...found.records] }, options);

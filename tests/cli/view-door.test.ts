@@ -248,7 +248,7 @@ describe("view accept", () => {
     };
     const about = report.pages.find((p) => p.page === "about-me.md")!;
     expect(about.status).toBe("written");
-    expect(about.detail).toContain("o2b view accept about-me.md");
+    expect(about.detail).toContain("o2b view accept about-me.md --as-owner");
 
     const shown = await cli(["view", "accept", "about-me.md", "--json"]);
     expect(shown.returncode).toBe(0);
@@ -260,7 +260,7 @@ describe("view accept", () => {
     };
     expect(found.ok).toBe(true);
     expect(found.counts).toEqual({ retired: 8, hidden: 0, reworded: 0, added: 0 });
-    expect(found.command).toBe(`o2b view accept about-me.md --apply ${found.id}`);
+    expect(found.command).toBe(`o2b view accept about-me.md --apply ${found.id} --as-owner`);
     const plain = await cli(["view", "accept", "about-me.md"]);
     expect(plain.returncode).toBe(0);
     expect(plain.stdout).toContain("retires 8 rule(s)");

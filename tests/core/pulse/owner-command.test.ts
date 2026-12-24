@@ -114,7 +114,7 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
       const ans = write(m, alpha, { changes: [{ action, number: token }] });
       expect(ans.status).toBe("refused");
       if (ans.status !== "refused") continue;
-      const expected = `o2b brain pulse done ${token}`;
+      const expected = `o2b brain pulse done ${token} --as-owner`;
       expect(ans.reason).toBe("owner-ends-notice");
       expect(ans.owner_command).toBe(expected);
       expect(ans.refusals[0]?.owner_command).toBe(expected);
@@ -137,7 +137,7 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
     });
     expect(ans.status).toBe("refused");
     if (ans.status === "refused") {
-      const expected = `o2b brain pulse move ${a1} ba`;
+      const expected = `o2b brain pulse move ${a1} ba --as-owner`;
       expect(ans.reason).toBe("other-project");
       expect(ans.owner_command).toBe(expected);
       expect(ans.refusals[0]?.owner_command).toBe(expected);
@@ -154,7 +154,7 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
     });
     expect(fromOutside.status).toBe("refused");
     if (fromOutside.status === "refused") {
-      const expected = `o2b brain pulse move ${a1} q`;
+      const expected = `o2b brain pulse move ${a1} q --as-owner`;
       expect(fromOutside.owner_command).toBe(expected);
       expect(fromOutside.message.endsWith(expected)).toBe(true);
     }
@@ -165,7 +165,7 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
     });
     expect(fromReplaces.status).toBe("refused");
     if (fromReplaces.status === "refused") {
-      const expected = `o2b brain pulse move ${a1} ba`;
+      const expected = `o2b brain pulse move ${a1} ba --as-owner`;
       expect(fromReplaces.reason).toBe("other-project");
       expect(fromReplaces.owner_command).toBe(expected);
       // The `!` reply unlocks nothing for `replaces`: no insistence
@@ -198,7 +198,7 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
     });
     expect(ans.status).toBe("refused");
     if (ans.status === "refused") {
-      const expected = "o2b brain pulse adopt zz <project>";
+      const expected = "o2b brain pulse adopt zz <project> --as-owner";
       expect(ans.reason).toBe("invalid");
       expect(ans.refusals[0]?.field).toBe("adoption");
       // The handler cannot know the project the owner adopts into, so the
@@ -224,7 +224,7 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
     );
     expect(nameNoLog.status).toBe("refused");
     if (nameNoLog.status === "refused") {
-      const expected = "o2b brain pulse name aa -- 'My App'";
+      const expected = "o2b brain pulse name aa --as-owner -- 'My App'";
       expect(nameNoLog.owner_command).toBe(expected);
       expect(nameNoLog.message).toContain("quoted for a POSIX shell");
       expect(nameNoLog.message.endsWith(expected)).toBe(true);
@@ -240,7 +240,7 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
     );
     expect(nameClear.status).toBe("refused");
     if (nameClear.status === "refused") {
-      const expected = "o2b brain pulse name aa --clear";
+      const expected = "o2b brain pulse name aa --clear --as-owner";
       expect(nameClear.owner_command).toBe(expected);
       expect(nameClear.message.endsWith(expected)).toBe(true);
     }
@@ -255,7 +255,7 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
     );
     expect(renameNoLog.status).toBe("refused");
     if (renameNoLog.status === "refused") {
-      const expected = "o2b brain pulse rename aa fx";
+      const expected = "o2b brain pulse rename aa fx --as-owner";
       expect(renameNoLog.owner_command).toBe(expected);
       expect(renameNoLog.message.endsWith(expected)).toBe(true);
     }
@@ -291,8 +291,8 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
     const withWayOut = write(m, alpha, { changes: [{ action: "close", number: n1 }] });
     expect(withWayOut.status).toBe("refused");
     if (withWayOut.status === "refused") {
-      expect(withWayOut.owner_command).toBe(`o2b brain pulse done ${n1}`);
-      expect(withWayOut.refusals[0]?.owner_command).toBe(`o2b brain pulse done ${n1}`);
+      expect(withWayOut.owner_command).toBe(`o2b brain pulse done ${n1} --as-owner`);
+      expect(withWayOut.refusals[0]?.owner_command).toBe(`o2b brain pulse done ${n1} --as-owner`);
     }
   });
 });
@@ -402,9 +402,9 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
   });
 
   test.each([
-    ["=echo", "o2b brain pulse name aa -- '=echo'"],
-    ["~x", "o2b brain pulse name aa -- '~x'"],
-    ["plain", "o2b brain pulse name aa -- 'plain'"],
+    ["=echo", "o2b brain pulse name aa --as-owner -- '=echo'"],
+    ["~x", "o2b brain pulse name aa --as-owner -- '~x'"],
+    ["plain", "o2b brain pulse name aa --as-owner -- 'plain'"],
   ])("always quotes the name, plain or not (%p)", (name, expected) => {
     const ans = nameRefusal(name as string);
     expect(ans.status).toBe("refused");
@@ -419,9 +419,9 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
 
   test
     .each([
-      ["=echo", "o2b brain pulse name aa -- '=echo'"],
-      ["~x", "o2b brain pulse name aa -- '~x'"],
-      ["plain", "o2b brain pulse name aa -- 'plain'"],
+      ["=echo", "o2b brain pulse name aa --as-owner -- '=echo'"],
+      ["~x", "o2b brain pulse name aa --as-owner -- '~x'"],
+      ["plain", "o2b brain pulse name aa --as-owner -- 'plain'"],
     ])
     .skipIf(process.platform === "win32")(
     "a POSIX shell reads the quoted name as one argument (%p)",
@@ -436,6 +436,7 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
           "pulse",
           "name",
           "aa",
+          "--as-owner",
           "--",
           name as string,
         ]);
@@ -445,15 +446,15 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
 
   test.each([
     // The six names of the review's finding 1.
-    ["$(reboot)", "o2b brain pulse name aa -- '$(reboot)'"],
-    ["`reboot`", "o2b brain pulse name aa -- '`reboot`'"],
-    ["$HOME", "o2b brain pulse name aa -- '$HOME'"],
-    ["x; rm -rf ~", "o2b brain pulse name aa -- 'x; rm -rf ~'"],
-    ['it\'s "quoted"', "o2b brain pulse name aa -- 'it'\\''s \"quoted\"'"],
+    ["$(reboot)", "o2b brain pulse name aa --as-owner -- '$(reboot)'"],
+    ["`reboot`", "o2b brain pulse name aa --as-owner -- '`reboot`'"],
+    ["$HOME", "o2b brain pulse name aa --as-owner -- '$HOME'"],
+    ["x; rm -rf ~", "o2b brain pulse name aa --as-owner -- 'x; rm -rf ~'"],
+    ['it\'s "quoted"', "o2b brain pulse name aa --as-owner -- 'it'\\''s \"quoted\"'"],
     // A single quote, `!`, an emoji: quoted, nothing read by the shell.
-    ["it's", "o2b brain pulse name aa -- 'it'\\''s'"],
-    ["a!b", "o2b brain pulse name aa -- 'a!b'"],
-    ["🚀", "o2b brain pulse name aa -- '🚀'"],
+    ["it's", "o2b brain pulse name aa --as-owner -- 'it'\\''s'"],
+    ["a!b", "o2b brain pulse name aa --as-owner -- 'a!b'"],
+    ["🚀", "o2b brain pulse name aa --as-owner -- '🚀'"],
   ])("quotes %p exactly", (name, expected) => {
     const ans = nameRefusal(name as string);
     expect(ans.status).toBe("refused");
@@ -469,14 +470,14 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
   // skip is visible in the report instead of a silent early return.
   test
     .each([
-      ["$(reboot)", "o2b brain pulse name aa -- '$(reboot)'"],
-      ["`reboot`", "o2b brain pulse name aa -- '`reboot`'"],
-      ["$HOME", "o2b brain pulse name aa -- '$HOME'"],
-      ["x; rm -rf ~", "o2b brain pulse name aa -- 'x; rm -rf ~'"],
-      ['it\'s "quoted"', "o2b brain pulse name aa -- 'it'\\''s \"quoted\"'"],
-      ["it's", "o2b brain pulse name aa -- 'it'\\''s'"],
-      ["a!b", "o2b brain pulse name aa -- 'a!b'"],
-      ["🚀", "o2b brain pulse name aa -- '🚀'"],
+      ["$(reboot)", "o2b brain pulse name aa --as-owner -- '$(reboot)'"],
+      ["`reboot`", "o2b brain pulse name aa --as-owner -- '`reboot`'"],
+      ["$HOME", "o2b brain pulse name aa --as-owner -- '$HOME'"],
+      ["x; rm -rf ~", "o2b brain pulse name aa --as-owner -- 'x; rm -rf ~'"],
+      ['it\'s "quoted"', "o2b brain pulse name aa --as-owner -- 'it'\\''s \"quoted\"'"],
+      ["it's", "o2b brain pulse name aa --as-owner -- 'it'\\''s'"],
+      ["a!b", "o2b brain pulse name aa --as-owner -- 'a!b'"],
+      ["🚀", "o2b brain pulse name aa --as-owner -- '🚀'"],
     ])
     .skipIf(process.platform === "win32")(
     "a POSIX shell reads %p as one argument",
@@ -491,6 +492,7 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
           "pulse",
           "name",
           "aa",
+          "--as-owner",
           "--",
           name as string,
         ]);
@@ -502,7 +504,7 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
     const ans = nameRefusal("   ", "clear the name");
     expect(ans.status).toBe("refused");
     if (ans.status !== "refused") return;
-    const expected = "o2b brain pulse name aa --clear";
+    const expected = "o2b brain pulse name aa --clear --as-owner";
     expect(ans.owner_command).toBe(expected);
   });
 
@@ -512,7 +514,7 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
       const ans = nameRefusal("   ", "clear the name");
       expect(ans.status).toBe("refused");
       if (ans.status !== "refused") return;
-      const expected = "o2b brain pulse name aa --clear";
+      const expected = "o2b brain pulse name aa --clear --as-owner";
       await withStub(async (stubDir) => {
         expect(await foundO2b(stubDir)).toBe(join(stubDir, "o2b"));
         expect(await stubArgs(expected, stubDir)).toEqual([
@@ -521,6 +523,7 @@ describe("owner_command quoting of a name (D10.2 point 2)", () => {
           "name",
           "aa",
           "--clear",
+          "--as-owner",
         ]);
       });
     },
@@ -606,8 +609,8 @@ describe("owner_command on read by tokens (D10.2 point 3)", () => {
     expect(read.status).toBe("ok");
     if (read.status === "ok" && "items" in read) {
       const byTok = new Map(read.items.map((i) => [i.token, i]));
-      expect(byTok.get(a1)?.owner_command).toBe(`o2b brain pulse move ${a1} ba`);
-      expect(byTok.get("2.1")?.owner_command).toBe("o2b brain pulse move 2.1 ba");
+      expect(byTok.get(a1)?.owner_command).toBe(`o2b brain pulse move ${a1} ba --as-owner`);
+      expect(byTok.get("2.1")?.owner_command).toBe("o2b brain pulse move 2.1 ba --as-owner");
       expect("owner_command" in byTok.get(b1)!).toBe(false);
       expect("owner_command" in byTok.get("2.2")!).toBe(false);
     }

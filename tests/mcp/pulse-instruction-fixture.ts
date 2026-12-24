@@ -69,7 +69,7 @@ export const SHELL_RULE =
 
 /** The owner-command rule of the tail (design D10.2 point 1). */
 export const OWNER_COMMAND_RULE =
-  "When the board needs a change that is the owner's alone (ending a notice, moving an item to its project, adopting a group, naming or ordering projects), do not stop at saying you cannot: give the owner the exact command to type, with the token and the project filled in.";
+  "When the board needs a change that is the owner's alone (ending a notice, moving an item to its project, adopting a group, naming or ordering projects), do not stop at saying you cannot: give the owner the exact command to type, with the token and the project filled in, ending in --as-owner (the owner's word, never yours).";
 
 /** The core: what an agent does every day. */
 export const PULSE_CORE_SENTENCES: ReadonlyArray<string> = [
