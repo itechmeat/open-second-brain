@@ -6,7 +6,7 @@
  * sent. The seed is fixed.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { answerBytes, TAKE_ANSWER_MAX_BYTES, takeParts } from "../../src/mcp/dream-executor.ts";
 import { dreamSessions, type HandedItem } from "./dream-session-fixture.ts";
