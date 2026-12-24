@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { disk, real, resetDisk } from "./fs-mock.ts";
+import { IS_WINDOWS } from "../../../helpers/platform.ts";
 
 const { extractPreCompactRecords } =
   await import("../../../../src/core/delivery/pre-compact-extract.ts");
@@ -152,12 +153,24 @@ describe("a month file whose append stops half way", () => {
     const path = continuityLogPath(vault, "2026-05");
     // Longer than the old file, with a line that spans every place a cut could fall.
     const other = `${JSON.stringify({ other: "x".repeat(50_000) })}\n{"open":`;
+    let refused: unknown = null;
     disk.full = () => {
       real.writeFileSync(`${path}.new`, other);
-      real.renameSync(`${path}.new`, path);
+      try {
+        real.renameSync(`${path}.new`, path);
+      } catch (error) {
+        refused = error;
+      }
     };
     const result = capture(vault, "full", 10);
     expect(disk.full).toBeNull();
+    if (refused !== null) {
+      // Windows may refuse to replace a file that is open. Then the file is
+      // still the one appended to, and it keeps whole lines only.
+      expect(IS_WINDOWS).toBe(true);
+      expect(contents(path).endsWith("\n")).toBe(true);
+      return;
+    }
     expect(result.errors).toHaveLength(10);
     expect(contents(path)).toBe(other);
   });
