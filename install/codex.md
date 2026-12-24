@@ -96,7 +96,9 @@ host-qualified identity: it keeps the host segment of your configured
 `agent_name` of `claude-vps-agent` registers as `codex-vps-agent`. That
 makes Codex's Brain writes distinguishable per runtime, and in a shared
 multi-device vault also per device - the same derivation the `grok` and
-`opencode` adapters apply.
+`opencode` adapters apply. With `write_approval.report_settled` on, the
+session-start hook looks for what became of Codex's staged writes under
+that name, so servers registered by hand need the same one.
 
 ## ChatGPT desktop
 

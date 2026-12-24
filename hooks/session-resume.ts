@@ -74,7 +74,7 @@ async function main(): Promise<void> {
         : null;
     // Last before the output: what this start takes, no other start says.
     const report = settled
-      ? await (await import("./lib/settled-writes.ts")).takeSettledWrites()
+      ? await (await import("./lib/settled-writes.ts")).takeSettledWrites(payload)
       : null;
     const text = [report?.text, block].filter((part) => typeof part === "string").join("\n");
     if (text === "") return;

@@ -22,6 +22,14 @@ With `write_approval.report_settled` on, an agent whose note or source page was 
 - **WHEN** an agent of another name starts a session on the device
 - **THEN** the start says nothing about it
 
+#### Scenario: A host whose tool servers are installed under a name of its own
+- **WHEN** a host whose installer names its tool servers stages a note through them, the note is applied, and that host and another one start a session
+- **THEN** the start of that host says that the note was applied, and the start of the other one says nothing about it
+
+#### Scenario: A start whose host cannot be told
+- **WHEN** a start names no transcript
+- **THEN** it reports nothing, and a later start of the agent does
+
 ### Requirement: One settlement is reported once
 
 Two sessions of the agent that start at the same moment SHALL report a settlement once between them. A start that is stopped before it wrote the report SHALL NOT lose it: a later start reports it. A start stopped after it wrote the report and before it recorded that MAY lead to a second report.

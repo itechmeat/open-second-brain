@@ -119,6 +119,8 @@ The resolution row of the decision ledger, which every settling writes last, car
 
 Two sessions that start together report once. A crash between 3 and 5 repeats the report, never loses it. A private entry is reported as `a private note`, without path or reason.
 
+The interest lies under the name the tool server or the command staged with, so the hook has to look under the same one. Claude Code resolves one name on both sides, and the Grok adapter installs its hooks with the name of its servers. The Codex adapter gives only the servers a name, made from `agent_name`; the hook makes the same name from the same value when the start is Codex's. A start that names no transcript cannot be told from another host's and takes nothing. Codex servers registered by hand under another name are not followed: their reports are never given and end after 90 days.
+
 The steps and the crash are a small concurrent protocol, so a Quint model `verification/settlement-report/` states them before the code (Verification).
 
 ### D8. The search for the last dream digest lists once

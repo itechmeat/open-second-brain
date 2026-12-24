@@ -10,7 +10,11 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path";
 
 import { openNotes } from "../../src/core/brain/notes/index.ts";
-import { REVIEW_LANE, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import {
+  deriveRuntimeAgentName,
+  REVIEW_LANE,
+  TRANSPORT_REACH,
+} from "../../src/core/paths/index.ts";
 import { storesStateDir } from "../../src/core/store/store-paths.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -26,10 +30,17 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 4);
 const HOOK = resolve(import.meta.dir, "..", "..", "hooks", "session-resume.ts");
 const AGENT = "agent-one";
 const APPROVAL = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_ENABLED";
+const AGENT_NAME = "VAULT_AGENT_NAME";
 
 const { applyPendingLane, rejectPendingLane } = await openNotes().pending();
 
 const savedApproval = process.env[APPROVAL];
+const savedName = process.env[AGENT_NAME];
+
+/** The name `o2b install` gives a host's tool servers, and Grok's hooks as well. */
+const installedAs = (host: "codex" | "grok"): Record<string, string> => ({
+  [AGENT_NAME]: deriveRuntimeAgentName(host, AGENT),
+});
 
 for (const over of ["store", "vault"] as const) {
   describe(`a staged write over a ${over}`, () => {
@@ -54,6 +65,8 @@ for (const over of ["store", "vault"] as const) {
       env.cleanup();
       if (savedApproval === undefined) delete process.env[APPROVAL];
       else process.env[APPROVAL] = savedApproval;
+      if (savedName === undefined) delete process.env[AGENT_NAME];
+      else process.env[AGENT_NAME] = savedName;
     });
 
     /** The owner asks for the reports. */
@@ -86,7 +99,11 @@ for (const over of ["store", "vault"] as const) {
 
     /** What a session start of `agent` says of settled writes, or `null`. */
     async function start(
-      extra: { readonly source?: string; readonly env?: Record<string, string> } = {},
+      extra: {
+        readonly source?: string;
+        readonly env?: Record<string, string>;
+        readonly transcript?: string | null;
+      } = {},
     ): Promise<string | null> {
       const home = join(env.parent, "home");
       const proc = Bun.spawn([process.execPath, "run", HOOK], {
@@ -97,6 +114,7 @@ for (const over of ["store", "vault"] as const) {
             source: extra.source ?? "startup",
             session_id: "session-now",
             cwd: home,
+            transcript_path: extra.transcript,
           }),
         ),
         stdout: "pipe",
@@ -165,6 +183,34 @@ for (const over of ["store", "vault"] as const) {
       const silent = await Promise.all(others.map((variables) => start({ env: variables })));
       expect(silent).toEqual([null, null, null, null]);
       expect(await start()).toContain('note "Notes/Plan.md"');
+    });
+
+    test("each host hears of what its own tool servers staged, under the name the installer gave them", async () => {
+      askForReports();
+      const transcripts = join(env.parent, "home", ".codex", "sessions", "2026", "06", "10");
+      const hosts = [
+        { note: "Notes/Codex.md", servers: installedAs("codex") },
+        { note: "Notes/Grok.md", servers: installedAs("grok") },
+        { note: "Notes/Own.md", servers: { [AGENT_NAME]: AGENT } },
+      ];
+      for (const { note, servers } of hosts) {
+        process.env[AGENT_NAME] = servers[AGENT_NAME];
+        apply(await stage(note));
+      }
+
+      const heard = [
+        // Codex names no transcript for a session it does not keep.
+        await start({ transcript: null }),
+        await start({ transcript: join(transcripts, "rollout-1.jsonl") }),
+        await start({ env: installedAs("grok") }),
+        await start({
+          transcript: join(env.parent, "home", ".claude", "projects", "p", "1.jsonl"),
+        }),
+      ];
+      expect(heard.map((text) => text?.match(/Notes\/\w+\.md/g) ?? [])).toEqual([
+        [],
+        ...hosts.map(({ note }) => [note]),
+      ]);
     });
 
     test("without the setting no interest is written and the next start says nothing", async () => {
