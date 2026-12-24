@@ -39,7 +39,7 @@ The modules: rules, policy, decision model, pulse, upkeep, secrets, claims, view
 
 - [x] 4.1 The comparison with `loads-before.json` has no finding, and neither has the comparison of the sets with `accepted-loads.json`.
 - [ ] 4.2 One command, one tool and one hook that moved are started, and the files they really load are counted on both trees. The number is not higher than before the rewrite. Done for the hooks: 76 cases on both trees, 13 lower, 63 the same, none higher. Commands and tools were started on this tree alone and stay within the figures the tests recorded before.
-- [ ] 4.3 The snapshots of the command surface, the tool surface and the stored data are unchanged.
+- [x] 4.3 The snapshots of the command surface, the tool surface and the stored data are unchanged.
 - [ ] 4.4 Answers of the changed commands and tools are the same bytes as on the base, taken on one scratch store on each side. Not done: only the hooks were compared so. For commands and tools the existing tests are the evidence.
 - [x] 4.5 The report shows fewer inner edges for each caller that had room, and none without a reason. The pull request names the numbers before and after.
 - [ ] 4.6 The full gate and the whole suite, the changelog, the version by its command, and this change archived in the same pull request.
