@@ -413,6 +413,41 @@ describe("an item larger than one answer", () => {
     ).toThrow(TakePartsExceededError);
   });
 
+  test("an oversized item fails with its reason and another ready item is handed out", async () => {
+    produceWork(f.queue, {
+      ...spec("too-big"),
+      payload: {
+        name: "too-big",
+        list: Array.from({ length: 20_000 }, (_, i) => ({ index: i, why: "tool" })),
+      },
+    });
+    produce("small-next", "short");
+    const run = newRun(1);
+    const server = serve(run);
+    const handed: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- one take after the other
+      const got = await take(server);
+      if (got.item !== null && got.item !== undefined) {
+        handed.push(got.item.payload.name);
+        continue;
+      }
+      break;
+    }
+    expect(handed).toEqual(["small-next"]);
+    const big = [...readDreamWork(f.a, { now: f.still() }).items.values()].find(
+      (item) => item.body.subject === "too-big",
+    )!;
+    expect(big.lease).toBeNull();
+    expect(big.attempts).toBe(1);
+    expect(big.retry_at).not.toBeNull();
+    expect(big.last_reason).toContain(`${TAKE_PARTS_MAX} parts`);
+    const refused = readDreamRunCalls(f.a.deviceStateDir, run.record.run).filter(
+      (call) => call.tool === "dream_work_take" && call.outcome === "too-many-parts",
+    );
+    expect(refused).toHaveLength(1);
+  });
+
   test("a take whose call log cannot be written hands the same part again", async () => {
     produce("a-long", LONG);
     const run = newRun(1);

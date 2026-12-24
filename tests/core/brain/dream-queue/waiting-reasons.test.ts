@@ -180,7 +180,7 @@ describe("why an item was not reached names what held it", () => {
       "no time was left for the agent",
       { status: "no-time" },
       "`safeguard_timeout_dream_seconds`",
-      "`dream_agent_budget_ms`",
+      "`dream_agent_budget_ms` when it is set below 30000",
     ],
     [
       "the agent's session used its time",

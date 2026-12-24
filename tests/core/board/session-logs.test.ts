@@ -1102,6 +1102,25 @@ describe("the scan ledger (12.1)", () => {
     expect(readFileSync(path, "utf8")).not.toContain(MARKER);
   });
 
+  test("a scan place keeps whether it lies before a log, and a ledger with another marker is unreadable", () => {
+    const { store } = setup("o2b-logs-ledger-place-");
+    const after = { entries: {}, scanAfter: { mtimeMs: 1_700_000_000_000, path: "/logs/b.jsonl" } };
+    writeScanLedger(store.storeId, after);
+    expect(readScanLedger(store.storeId)).toEqual(after);
+    const before = {
+      entries: {},
+      scanAfter: { mtimeMs: 1_700_000_000_000, path: "/logs/b.jsonl", before: true as const },
+    };
+    writeScanLedger(store.storeId, before);
+    expect(readScanLedger(store.storeId)).toEqual(before);
+    const path = scanLedgerPath(store.storeId);
+    const raw = JSON.parse(readFileSync(path, "utf8")) as { scan_after: { before: unknown } };
+    raw.scan_after.before = "yes";
+    writeFileSync(path, JSON.stringify(raw));
+    const read = readScanLedger(store.storeId);
+    expect(read.scanAfter).toBeUndefined();
+  });
+
   test("a crash while writing leaves the old file", () => {
     const { store } = setup("o2b-logs-ledger-crash-");
     const old = { entries: { "/logs/a.jsonl": { completed: 3, outstanding: null } } };

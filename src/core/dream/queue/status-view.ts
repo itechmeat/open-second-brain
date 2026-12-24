@@ -24,6 +24,7 @@ import {
 } from "./queue.ts";
 import { dreamWorkAsk, isTextOperation } from "./operations.ts";
 import { resolveDreamAgentConfig } from "./agent-config.ts";
+import { DREAM_AGENT_MIN_MS } from "./agent-executor.ts";
 import {
   dreamAgentStateDir,
   dreamAgentVerification,
@@ -239,7 +240,8 @@ function agentNotReached(last: DreamAgentLastRun | null): string {
   if (last?.status === "no-time") {
     return (
       "the last pass had no time left to start the dream agent: raise " +
-      "`safeguard_timeout_dream_seconds` or `dream_agent_budget_ms`"
+      "`safeguard_timeout_dream_seconds`, or `dream_agent_budget_ms` when it is set below " +
+      `${DREAM_AGENT_MIN_MS}`
     );
   }
   if (last?.status !== "ran") {

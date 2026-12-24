@@ -944,10 +944,12 @@ export class DreamExecutorServer {
         parts = isLarge(answerBytes(entry) + 1) ? takeParts(entry) : [entry];
       } catch (err) {
         if (!(err instanceof TakePartsExceededError)) throw err;
-        this.#dream.releaseWork(this.#queue(record), {
+        this.#log(DREAM_WORK_TAKE, "too-many-parts");
+        this.#dream.failWork(this.#queue(record), {
           item: item.id,
           generation: item.generation,
           lease_token: item.lease_token,
+          reason: err.message,
         });
         refusal = err.message;
         return;
@@ -956,7 +958,7 @@ export class DreamExecutorServer {
       const lease = { generation: item.generation, lease_token: item.lease_token };
       const [first, ...left] = parts;
       if (left.length > 0) {
-        this.#parts = { id: item.id, lease_token: item.lease_token, left };
+        this.#pendingParts = { id: item.id, lease_token: item.lease_token, left };
       }
       leases.set(item.id, left.length > 0 ? { ...lease, parts_left: left.length } : lease);
       items.push(first!);
@@ -1242,6 +1244,7 @@ export async function serveDreamExecutor(
     readDreamWork: serving.readDreamWork,
     releaseRunWork: serving.releaseRunWork,
     releaseWork: serving.releaseWork,
+    failWork: serving.failWork,
     takeWork: serving.takeWork,
     takeWorkBatch: serving.takeWorkBatch,
     appendDreamRunCallUnderLock: serving.appendDreamRunCallUnderLock,

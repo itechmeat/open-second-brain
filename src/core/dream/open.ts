@@ -256,6 +256,7 @@ export interface DreamExecutorGroup
       | "readDreamWork"
       | "releaseRunWork"
       | "releaseWork"
+      | "failWork"
       | "takeWork"
       | "takeWorkBatch"
     >,
@@ -642,6 +643,7 @@ export function openDream(): DreamHandle {
         readDreamWork: queueQueue.readDreamWork,
         releaseRunWork: queueQueue.releaseRunWork,
         releaseWork: queueQueue.releaseWork,
+        failWork: queueQueue.failWork,
         takeWork: queueQueue.takeWork,
         takeWorkBatch: queueQueue.takeWorkBatch,
         appendDreamRunCallUnderLock: queueRunRecord.appendDreamRunCallUnderLock,

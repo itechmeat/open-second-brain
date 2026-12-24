@@ -100,7 +100,11 @@ export interface BoardDreamReads {
    */
   readonly scan?: "none" | "part";
   /** Where a scan cut by its time ended; `null` after one that judged every log. */
-  readonly scanAfter?: { readonly mtimeMs: number; readonly path: string } | null;
+  readonly scanAfter?: {
+    readonly mtimeMs: number;
+    readonly path: string;
+    readonly before?: true;
+  } | null;
 }
 
 /** The functions of the queue an operation compares its input with. */
