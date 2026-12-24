@@ -56,5 +56,5 @@ For every behaviour the check comes first, is run and seen failing, and the code
 
 ## 10. Documents, generated files, figures
 
-- [ ] 10.1 `docs/`, `CHANGELOG.md` under Unreleased, the feature catalogue, the Codex mirrors, the surface snapshots, the package list, the boundary records, the OpenClaw bundle, and the vendored schemas where a tool text changed.
+- [x] 10.1 `docs/`, `CHANGELOG.md` under Unreleased, the feature catalogue, the Codex mirrors, the surface snapshots, the package list, the boundary records, the OpenClaw bundle, and the vendored schemas where a tool text changed.
 - [x] 10.2 Size and time of a start before and after, on the same store and machine.
