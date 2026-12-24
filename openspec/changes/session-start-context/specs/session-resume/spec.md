@@ -72,7 +72,7 @@ A session whose end was not recorded SHALL be shown only after 30 minutes withou
 
 ### Requirement: The block is bounded in time and fails silently
 
-The hook SHALL read only the newest part of the log and of the digests, SHALL stop adding sections once its time is used up, and SHALL end without output and with exit code 0 on any failure. It SHALL be on by default and SHALL be turned off by `project_resume_enabled: "false"` or its environment variable. It SHALL deliver nothing to a child session or an automated run. Handoffs and digests marked private SHALL NOT be shown, and neither SHALL a handoff that was removed, or whose removal the hook could not have read.
+For the block the hook SHALL read only the newest part of the log and of the digests, and SHALL stop adding sections once its time is used up. A failure SHALL leave the start without the block and SHALL cost no report of a settled write, and the hook SHALL end with exit code 0 on any failure. The block SHALL be on by default and SHALL be turned off by `project_resume_enabled: "false"` or its environment variable. The hook SHALL deliver nothing to a child session or an automated run. Handoffs and digests marked private SHALL NOT be shown, and neither SHALL a handoff that was removed, or whose removal the hook could not have read.
 
 #### Scenario: Turned off
 - **WHEN** `project_resume_enabled` is false and settled writes are not reported

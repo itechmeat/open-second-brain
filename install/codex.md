@@ -98,7 +98,10 @@ makes Codex's Brain writes distinguishable per runtime, and in a shared
 multi-device vault also per device - the same derivation the `grok` and
 `opencode` adapters apply. With `write_approval.report_settled` on, the
 session-start hook looks for what became of Codex's staged writes under
-that name, so servers registered by hand need the same one.
+that name, so servers registered by hand need the same one. A write the
+`o2b` command stages lies under your configured `agent_name`, also when
+Codex runs the command: a start of Claude Code reports it, one of Codex
+does not.
 
 ## ChatGPT desktop
 

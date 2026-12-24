@@ -27,7 +27,7 @@ With `write_approval.report_settled` on, an agent whose note or source page was 
 - **THEN** the start of that host says that the note was applied, and the start of the other one says nothing about it
 
 #### Scenario: A start whose host cannot be told
-- **WHEN** a start names no transcript
+- **WHEN** a start gives its transcript as null, as Codex does for a session it does not keep
 - **THEN** it reports nothing, and a later start of the agent does
 
 #### Scenario: The decision ledger cannot be read
@@ -47,12 +47,12 @@ Two sessions of the agent that start at the same moment SHALL report a settlemen
 - **THEN** the first start more than a minute after it was taken reports it
 
 #### Scenario: A staging whose verdict was never recorded
-- **WHEN** an entry of the same id is staged again later, and that one is settled and reported
+- **WHEN** the same agent stages an entry of the same id again later with the reports on, and that one is settled and reported
 - **THEN** no start gives that verdict to the earlier staging
 
 ### Requirement: Without consent nothing is recorded or reported
 
-With `write_approval.report_settled` off, which is the default, staging SHALL write no interest and a start SHALL report nothing. Sources staged in bulk by extraction SHALL register no interest. A private note SHALL be reported without its path and its reason. An interest without a verdict SHALL end after 90 days. A failure to record an interest SHALL NOT fail the staging.
+With `write_approval.report_settled` off, which is the default, staging SHALL write no interest and a start SHALL report nothing. Sources staged in bulk by extraction SHALL register no interest. A private note SHALL be reported without its path and its reason. An interest without a verdict SHALL be deleted by the first start of its agent, with the reports on, more than 90 days after the staging. A failure to record an interest SHALL NOT fail the staging.
 
 #### Scenario: Off
 - **WHEN** a note is staged and applied with the setting off

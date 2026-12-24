@@ -523,8 +523,9 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "board/html-opened.json, board/html-open.lock, board/html-stage/: the whole local board, " +
       "mode 0600, removed when the private partition is left or lost), and the staged writes " +
       "an agent waits to hear of (pending-interest/<vault key>/<agent key>/: lane, a digest of " +
-      "the entry's id, time and, unless private, the target path; mode 0600, removed once " +
-      "reported or after 90 days without a verdict). It is never " +
+      "the entry's id, time and, unless private, the target path; mode 0600, removed by " +
+      "a start of that agent with the reports on: once reported, or after 90 days without a " +
+      "verdict). It is never " +
       "synced and never " +
       "lives inside the store, so another machine never sees a lock or a clock of this one.",
     sources: [

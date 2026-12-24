@@ -262,8 +262,8 @@ record the project and the state of the checkout: the repository as the
 project's name with a short hash of its remote, the branch as a hash, the
 commit id and the device. Neither a branch name nor a host, an owner or a
 path of a remote is stored, the state of the checkout (not the project)
-is part of no hash and of no answer about a digest, and below local reach
-none is recorded. A page
+is part of neither the content hash nor the dedupe key of a digest and is
+not shown in an answer about one, and below local reach none is recorded. A page
 derived again keeps the state it was written with. Alongside the scope-free `Brain/pinned.md` scratchpad, scoped
 current-intention chains live at `Brain/intentions/<scope>.md`
 (`o2b brain intention set|show|list|move`, MCP `brain_intention`): every
@@ -670,9 +670,9 @@ flowchart LR
   The tools stay as they are, so the model asks when it needs something.
   The operator's own rule files are still delivered, and so are the gates,
   the line that says a session is outdated, the answer to an owner's reply
-  on the pulse board and the two checks at the end of a turn
-  (`stop_guardrail_enabled: "false"` and `quote_check_enabled: "false"`
-  turn those off). Nothing held back is marked as
+  on the pulse board and the three checks at the end of a turn
+  (`stop_guardrail_enabled: "false"`, `pulse_ask_check_enabled: "false"`
+  and `quote_check_enabled: "false"` turn those off). Nothing held back is marked as
   shown: the next session without the variable still announces it. Any
   other value changes nothing. It is a variable and no setting, because it
   is about one run (an evaluation, a job with a fixed prompt), not about
@@ -891,7 +891,9 @@ one, a minute later at the earliest, so a report can come twice and none is
 lost. A write that is private is
 reported without its path and its reason. Pages staged in bulk while a
 source is taken apart are not reported, and an entry nobody settles in 90
-days is forgotten. The reports use the switches of the hook above, except
+days is forgotten at the agent's next start. While the reports are off, or
+when that agent starts here no more, its files stay until you delete the
+folder. The reports use the switches of the hook above, except
 `project_resume_enabled`: a child session, an automated run and deferred
 prompt memory get none, and take none.
 
