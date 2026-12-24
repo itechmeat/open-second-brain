@@ -199,6 +199,54 @@ for (const platform of PLATFORMS) {
       expect(machine.manager.starts).toEqual([]);
     });
 
+    test("a variable no service can carry is refused by name, and nothing starts", async () => {
+      for (const name of [
+        "OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED",
+        "OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE",
+        "VAULT_DIR",
+        "PATH",
+      ]) {
+        machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
+          version,
+          env: { [name]: "true\r" },
+        });
+        machine.manager.onStart = listens(() => machine);
+        const text = await refusal("start");
+        expect(text).toContain(name);
+        expect(text).toContain("control character");
+        expect(machine.manager.starts).toEqual([]);
+      }
+      // A variable the server is not handed says nothing about it.
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, { version, env: { PS1: "\u001b[" } });
+      machine.manager.onStart = listens(() => machine);
+      expect(await http("start")).toBe(0);
+    });
+
+    test("the service finds the programs of the owner's shell, after a restart too", async () => {
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
+        version,
+        env: { PATH: "/home/me/.local/bin::bin:./x:/usr/bin:/opt/agents/bin:/home/me/.local/bin" },
+      });
+      const paths: Array<string | undefined> = [];
+      const record = listens(() => machine);
+      machine.manager.onStart = (service, manager) => {
+        paths.push(service.environment["PATH"]);
+        record(service, manager);
+      };
+      expect(await http("start")).toBe(0);
+      const system =
+        platform === "linux" ? "/usr/local/bin:/bin" : "/usr/local/bin:/bin:/usr/sbin:/sbin";
+      const path = `/opt/bun/bin:/home/me/.local/bin:/usr/bin:/opt/agents/bin:${system}`;
+      expect(paths).toEqual([path]);
+      const { env } = machine.host.dirs;
+      const elsewhere = {
+        ...machine.host,
+        dirs: { ...machine.host.dirs, env: { ...env, PATH: "/elsewhere" } },
+      };
+      expect(await cmdMcpHttp(["restart"], ops, elsewhere)).toBe(0);
+      expect(paths).toEqual([path, path]);
+    });
+
     test("stop returns once the process is gone and leaves no record", async () => {
       expect(await http("start")).toBe(0);
       machine.manager.drainLooks = 3;
@@ -503,6 +551,24 @@ describe.skipIf(IS_WINDOWS)("what only one manager does", () => {
     expect(machine.manager.loaded).toBe(false);
   });
 
+  test("launchd: a server that ends without a word is not given the last line of an earlier run", async () => {
+    machine = fakeMachine(temp("o2b-mcp-http-"), "darwin", { version });
+    const earlier = "drained in 3 ms; closing\n";
+    mkdirSync(machine.state, { recursive: true });
+    writeFileSync(join(machine.state, "server.log"), earlier);
+    machine.manager.log = earlier;
+    machine.manager.onStart = (_started, manager) => manager.end({ signal: 9 });
+    expect(await http("start")).toBe(1);
+    expect(said()).not.toContain("drained");
+    expect(said()).toContain("signal 9");
+    machine.manager.onStart = (_started, manager) => {
+      manager.log += "a new line\n";
+      manager.end({ code: 1 });
+    };
+    expect(await http("start")).toBe(1);
+    expect(said()).toContain("a new line");
+  });
+
   test("systemd: start says when the server ends with the last login session", async () => {
     for (const [linger, expected] of [
       ["no", true],
@@ -591,6 +657,15 @@ describe.skipIf(IS_WINDOWS)("the command the service runs", () => {
       expect(answer).toMatchObject({ refused: expect.stringContaining(link) });
       expect(answer).toMatchObject({ refused: expect.stringContaining("o2b install-cli") });
     }
+  });
+
+  test("a link that leads into such a cache is refused too", async () => {
+    const root = temp("o2b-mcp-app-");
+    const target = join(root, "plugins", "cache", "x", "2.0.0", "scripts", "o2b");
+    const { dirs } = installed(target);
+    const answer = await serviceCommand(dirs);
+    expect(answer).toMatchObject({ refused: expect.stringContaining(target) });
+    expect(answer).toMatchObject({ refused: expect.stringContaining("o2b install-cli") });
   });
 
   test("no installed command is refused", async () => {

@@ -15,7 +15,7 @@
  * would lie in the service's definition.
  */
 
-import { existsSync, mkdirSync, realpathSync, rmdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
 import { defaultConfigPath } from "../core/config.ts";
@@ -175,14 +175,20 @@ export async function serviceCommand(dirs: PlatformDirsEnv): Promise<ServiceComm
   }
   const { openInstall } = await import("../core/install/index.ts");
   const { classifyOrigin, scriptOf } = await openInstall().groups("versions", "launchers");
-  const origin = classifyOrigin(found);
-  if (origin === "plugin-cache" || origin === "runner-cache" || /[\\/]bunx-/.test(found)) {
+  /** The refusal of a command that lies in a cache, `null` for any other. */
+  const cached = (path: string): ServiceCommand | null => {
+    const origin = classifyOrigin(path);
+    if (origin !== "plugin-cache" && origin !== "runner-cache" && !/[\\/]bunx-/.test(path)) {
+      return null;
+    }
     return {
       refused:
-        `the \`o2b\` command found lies in a cache that an update empties (${found}); run ` +
+        `the \`o2b\` command found lies in a cache that an update empties (${path}); run ` +
         "`o2b install-cli` and try again",
     };
-  }
+  };
+  const refused = cached(found);
+  if (refused !== null) return refused;
   let real: string;
   try {
     real = realpathSync(found);
@@ -191,6 +197,9 @@ export async function serviceCommand(dirs: PlatformDirsEnv): Promise<ServiceComm
       refused: `the installed \`o2b\` command leads nowhere (${found}); run \`o2b install-cli\``,
     };
   }
+  // The command may be a link that leads into one.
+  const behind = cached(real);
+  if (behind !== null) return behind;
   if (basename(real) !== "o2b.js") return { path: found };
   const root = dirname(dirname(real));
   const script = scriptOf(root, "o2b", dirs.platform);
@@ -350,6 +359,8 @@ function launchdManager(host: McpHttpHost): Manager {
   const files = networkServerFiles(host.dirs, host.names);
   const domain = `gui/${host.uid ?? ""}`;
   const service = `${domain}/${host.names.label}`;
+  /** How long the log was when this command started the server: the lines before are older runs'. */
+  let logStart = 0;
   return {
     available: () => host.uid !== null && runner.run(["launchctl", "print", domain]).exitCode === 0,
     state: () => {
@@ -358,6 +369,7 @@ function launchdManager(host: McpHttpHost): Manager {
     },
     start: (input) => {
       ensureFolder(files.folder);
+      logStart = statSync(files.log, { throwIfNoEntry: false })?.size ?? 0;
       writeOwnerOnly(
         files.definition,
         renderNetworkServerAgent({ ...input, label: host.names.label, log: files.log }),
@@ -370,7 +382,7 @@ function launchdManager(host: McpHttpHost): Manager {
       return result.exitCode === LAUNCHD_IN_PROGRESS ? null : refusalOf(result);
     },
     clear: () => void runner.run(["launchctl", "bootout", service]),
-    lastLine: () => lastOf(runner.run(["tail", "-n", "20", files.log]).stdout),
+    lastLine: () => lastOf(runner.run(["tail", "-c", `+${logStart + 1}`, files.log]).stdout),
     logCommand: (lines, follow) => [
       "tail",
       "-n",
@@ -473,6 +485,37 @@ function handedOn(dirs: PlatformDirsEnv): Record<string, string> {
   return out;
 }
 
+/**
+ * Refuse a variable the server would be handed and no service can carry.
+ * Left out without a word, it would start a server with other rules of
+ * access, or on another vault, than the foreground server of this shell.
+ */
+function refuseUncarriable(dirs: PlatformDirsEnv): void {
+  for (const [name, value] of Object.entries(dirs.env)) {
+    if (value === undefined || !holdsControlCharacter(value)) continue;
+    if (name !== "PATH" && !(name in handedOn({ ...dirs, env: { [name]: "set" } }))) continue;
+    throw new CliError(
+      `${name} holds a control character, which no service can carry; set it without one`,
+    );
+  }
+}
+
+/**
+ * The PATH of the service: the folder of the runtime, the folders of the
+ * shell that ran `start`, then the system's. The server starts programs of
+ * the owner, such as the agent of the nightly pass, and they lie where that
+ * shell finds them. An entry that is not absolute would name a folder below
+ * the one the service starts in, so it is left out.
+ */
+function servicePath(host: McpHttpHost, shellPath: string): string {
+  const folders = [
+    ...(host.runtimeDir === null ? [] : [host.runtimeDir]),
+    ...shellPath.split(":").filter((folder) => folder.startsWith("/")),
+    ...unitPath(host.dirs.platform, null).split(":"),
+  ];
+  return [...new Set(folders)].join(":");
+}
+
 function drainDeadlineMs(env: Readonly<Record<string, string | undefined>>): number {
   try {
     return resolveDrainDeadlineMs({ ...env });
@@ -549,7 +592,7 @@ async function bringUp(
     environment: {
       ...definition.environment,
       HOME: host.dirs.home,
-      PATH: unitPath(host.dirs.platform, host.runtimeDir),
+      PATH: servicePath(host, definition.environment["PATH"] ?? ""),
       [DRAIN_DEADLINE_ENV]: String(drainMs),
       [NETWORK_SERVICE_ENV]: "1",
     },
@@ -609,8 +652,10 @@ async function start(argv: string[], ops: McpHttpOps, host: McpHttpHost): Promis
   if (holdsControlCharacter(host.configPath) || holdsControlCharacter(host.folder)) {
     throw new CliError("a path holds a control character, which no service can carry");
   }
+  refuseUncarriable(host.dirs);
   const environment = {
     ...handedOn(host.dirs),
+    PATH: host.dirs.env["PATH"] ?? "",
     [CONFIG_ENV]: host.configPath,
     [DRAIN_DEADLINE_ENV]: String(drainDeadlineMs(host.dirs.env)),
   };
@@ -830,7 +875,7 @@ async function serve(argv: string[], ops: McpHttpOps): Promise<number> {
 /** The handed-on variables this server runs with, for its next start. */
 function recordedEnvironment(dirs: PlatformDirsEnv): Record<string, string> {
   const out = handedOn(dirs);
-  for (const name of [CONFIG_ENV, DRAIN_DEADLINE_ENV]) {
+  for (const name of [CONFIG_ENV, DRAIN_DEADLINE_ENV, "PATH"]) {
     const value = dirs.env[name];
     if (value !== undefined) out[name] = value;
   }
