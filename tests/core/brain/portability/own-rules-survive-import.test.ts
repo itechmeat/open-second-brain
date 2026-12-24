@@ -356,7 +356,7 @@ test("in files, the numbered page of a rule's second retirement is not one of th
   brain("files");
   confirm("human");
   const rows = rowsOf().map((row) => ({ ...row, id: "pref-tea-2" }));
-  retire("agent", "stale-no-evidence");
+  retire("agent", "stale-no-evidence", new Date(Date.now() - 3 * DAY));
   confirm("human");
   moveToRetired(env.vault, preferencePath(env.vault, "tea"), "user-rejected", {
     now: new Date(),
@@ -370,6 +370,25 @@ test("in files, the numbered page of a rule's second retirement is not one of th
     { id: "pref-tea", reason: "rule_retired_by_owner" },
   ]);
 });
+
+test.each(["tea-1", "tea-02"])(
+  "in files, a rejected rule %s stays so on a page that names only the shorter id",
+  (slug) => {
+    brain("files");
+    confirm("human", { slug });
+    const rows = rowsOf();
+    moveToRetired(env.vault, preferencePath(env.vault, slug), "user-rejected", {
+      now: new Date(),
+      retired_by: "[[log]]",
+    });
+    // A page older than the alias of its own rule, with one the owner gave.
+    const page = retiredPath(env.vault, slug);
+    const text = readFileSync(page, "utf8");
+    expect(text).toContain(`pref-${slug}`);
+    writeFileSync(page, text.replaceAll(`pref-${slug}`, "pref-tea"));
+    expect(restore(rows).failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
+  },
+);
 
 describe("in the store, a trusted restore of a rule an agent recorded", () => {
   /** The rule `authority` recorded, exported, and then as `after` leaves it. */

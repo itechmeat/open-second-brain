@@ -562,7 +562,8 @@ function retiredByOwner(vault: string | null, slug: string, configPath: string):
   // (`ret-<slug>.md`, `ret-<slug>-2.md`, ...), each naming the rule's id
   // as an alias; the first may be older than the alias. `ret-tea-2.md` can
   // be that page of `tea-2` or the second one of `tea`, which its alias says.
-  const numbered = `pref-${slug.replace(/-\d+$/u, "")}`;
+  // Numbers begin at 2 (`collisionCandidateName`): `ret-tea-1.md` is no such page.
+  const numbered = `pref-${slug.replace(/-(?:[2-9]|[1-9]\d+)$/u, "")}`;
   const first = retiredPathOf(vault, slug);
   const folder = dirname(first);
   if (!existsSync(folder)) return false;
