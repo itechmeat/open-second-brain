@@ -150,7 +150,7 @@ The board JSON SHALL be built from the same snapshot as the Markdown page, in th
 The board JSON SHALL carry the groups with their session blocks and items (token, former token and the seven-day mark, "number is changing", kind, state, waiting, blocked, stale, never true for a notice, agent, times, deadline, `null` for a notice, summary, details, meanwhile, the answer of a closed item).
 
 #### Scenario: Fixed words in English, content as stored (A16)
-- **WHEN** the board language is the user's language and the page is built from the board JSON
+- **WHEN** the items' texts are written in the user's language and the page is built from the board JSON
 - **THEN** every fixed word of the page is English and every summary is exactly as stored
 
 ### Requirement: The board JSON carries the counts and the place of the Markdown page
@@ -405,10 +405,10 @@ Every answer SHALL carry a `Content-Type` per route (`text/html; charset=utf-8`,
 
 ### Requirement: Fixed words are English and content is as stored
 
-The fixed words of the web page SHALL be English whatever the board language; record text SHALL be shown exactly as stored. Times SHALL be shown in the browser's zone with the exact instant available; deadlines SHALL stay calendar dates as stored. The board language rule of `pulse-board` SHALL keep governing the Markdown page, the session block and the reply messages only.
+The fixed words of the web page SHALL be English whatever language the texts are in; record text SHALL be shown exactly as stored. Times SHALL be shown in the browser's zone with the exact instant available; deadlines SHALL stay calendar dates as stored.
 
 #### Scenario: A board in the user's language on the web page (A16)
-- **WHEN** the board language is the user's language and the web page is built
+- **WHEN** the items' texts are written in the user's language and the web page is built
 - **THEN** its title, counts, state and kind words, the group name "Outside projects" and its marks are English, and every summary is exactly as stored
 
 #### Scenario: Times
@@ -557,7 +557,7 @@ A notice SHALL never be titled "needs you": a notice that becomes news SHALL be 
 - **THEN** one notification titled "Pulse: alpha: news" has that text as its body, and none is titled "needs you"
 
 #### Scenario: Every title starts with Pulse and none names the product
-- **WHEN** notifications are raised for an item that comes to need the owner, for a notice that becomes news and for an edit, in a board of any language
+- **WHEN** notifications are raised for an item that comes to need the owner, for a notice that becomes news and for an edit, whatever language their texts are in
 - **THEN** their titles are "Pulse: <project> needs you", "Pulse: <project>: news" and "Pulse: <project>: edited", each starting with the word "Pulse" once, and no title holds "Open Second Brain"
 
 ### Requirement: The order route takes only the owner's same-origin request
@@ -1338,7 +1338,7 @@ The ordered list of the details SHALL draw no markers of its own (`list-style: n
 
 ### Requirement: The description of details tells agents to write in lines
 
-The description of `details` in the schema of `brain_pulse` SHALL be "raise, edit: plain text, at most 1500, in the board language; one option or step per line, numbered for a choice; lines and lists render, no other markup (null clears)." and SHALL stay within the cap of a property description.
+The description of `details` in the schema of `brain_pulse` SHALL be "raise, edit: plain text, at most 1500; one option or step per line, numbered for a choice; lines and lists render, no other markup (null clears)." and SHALL stay within the cap of a property description.
 
 #### Scenario: The schema
 - **WHEN** the schema of `brain_pulse` is read

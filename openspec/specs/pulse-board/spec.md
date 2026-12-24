@@ -251,19 +251,14 @@ line, carries a private region, breaks any refusal of the change text
 rule (the phrases of an earlier reading, an address, a square bracket, a
 backtick, the token of an item on the board, the rule of the ear), holds
 an ASCII digit, a mark of code (`<`, `>`, `{`, `}`, `|`, `=`, `_`, `#`,
-`*`, `@`), a run of two or more exclamation or question marks, the same
-mark three times in a row, or a Latin letter while the board language is
-written in another script. A record an earlier release wrote without one
+`*`, `@`), a run of two or more exclamation or question marks, or the same
+mark three times in a row. A record an earlier release wrote without one
 SHALL read as before, its change text spoken in its place, and one it
-wrote with up to 200 code points SHALL still read. The script SHALL come from the language tag, never from the table
-of the interface: an explicit script subtag decides (`-Latn` allows Latin
-letters, any other script subtag refuses them); without one, a
-primary-language set of non-Latin-script languages refuses them and every
-other language allows them. A Latin letter SHALL be refused in any of its
-Unicode forms (the sentence normalized NFKC first); the rule of digits
+wrote with up to 200 code points SHALL still read. No spoken text SHALL be refused
+for its language or its script; the rule of digits
 SHALL stay ASCII alone. Every such
 refusal SHALL say to write numbers and names in words as they are
-pronounced in the board language, and a missing or empty one SHALL be
+pronounced, and a missing or empty one SHALL be
 refused saying what to write ("one short sentence for the ear saying what
 changed and what it concerns").
 It SHALL be stored on the record beside
@@ -277,37 +272,37 @@ SHALL carry `via: "seen"`, the semantic marker of the mark, on its
 record. The change document SHALL carry `spoken_text` (what the agent
 gave, `null` when none) and `spoken` (the sentence a voice says:
 `spoken_text` when it was given, else `text`; a sentence the record marks
-as the product's template is spoken with the first sentence of the
-item's summary after it when that sentence holds at most 140 code points,
-and alone when it is longer, never with a cut sentence, while every field
-of the item stays whole; a consumer
+as the product's template is never spoken: a change an agent made speaks
+the first sentence of the item's summary in its place when that sentence
+holds at most 140 code points, never a cut sentence, and `spoken` is
+`null` otherwise, while every field of the item stays whole; a consumer
 speaks the change when `spoken` is not `null` and stays silent when it
 is).
 `spoken` SHALL be `null` for the close the owner's mark of a notice seen
 on the page makes, known by the `via` marker and never by the sentence,
 and for an archive no record made whose origin is `time` (a retention
 that passed or a reached checkpoint); `spoken_text` and `text` SHALL
-stand unchanged on both, and the stale mark SHALL keep its sentence
-spoken with the summary after it. A queued entry a release before the
+stand unchanged on both, and the stale mark SHALL keep its sentence in
+`text`, with `spoken` `null`. A queued entry a release before the
 fields carried SHALL be delivered with `spoken_text` and `spoken` by the
 same rule, restored from the record's entry in the snapshot by its id
 where that entry is reachable, from the entry alone where it is not.
 
-#### Scenario: A digit in a spoken text of a board written outside the Latin script
-- **WHEN** an agent gives, on a board whose language is written outside the Latin script, a `change_text` in that language that says a decision is due by the 3rd, with the digit, and a `spoken_text` that says the same with the number written as a word
+#### Scenario: A digit in a change text written outside the Latin script
+- **WHEN** an agent gives, in a language written outside the Latin script, a `change_text` that says a decision is due by the 3rd, with the digit, and a `spoken_text` that says the same with the number written as a word
 - **THEN** the write is recorded, and the change document carries that `spoken_text` and `spoken` the same sentence
 
-#### Scenario: A Latin name in a spoken text of a board written outside the Latin script
-- **WHEN** an agent gives, on a board whose language is written outside the Latin script, a `spoken_text` in that language that says the tool `ZCode` was updated to its new version, the name written in Latin letters
-- **THEN** the change is refused `invalid` naming `spoken_text`, saying to write numbers and names in words as they are pronounced in the board language
+#### Scenario: A Latin name in a spoken text written outside the Latin script
+- **WHEN** an agent gives, in a language written outside the Latin script, a `spoken_text` that says the tool `ZCode` was updated to its new version, the name written in Latin letters
+- **THEN** the write is recorded with that `spoken_text` as written
 
-#### Scenario: A digit refused on a Latin board
-- **WHEN** an agent gives `spoken_text` "Shipped in 3 days" on a board whose language is `en`
-- **THEN** the change is refused `invalid` naming `spoken_text`, saying to write numbers and names in words as they are pronounced in the board language
+#### Scenario: A digit refused in a spoken text
+- **WHEN** an agent gives `spoken_text` "Shipped in 3 days"
+- **THEN** the change is refused `invalid` naming `spoken_text`, saying to write numbers and names in words as they are pronounced
 
 ### Requirement: A board write reads only the board and the settings
 
-A board write and a refresh SHALL read only the `pulse` stream of `shared` and, for the board language and to decide whether this machine writes the page, the `settings` stream of `shared`. A shard of any other stream or partition, readable or not, SHALL NOT change what they do.
+A board write and a refresh SHALL read only the `pulse` stream of `shared` and, for the project order and the display names and to decide whether this machine writes the page, the `settings` stream of `shared`. A shard of any other stream or partition, readable or not, SHALL NOT change what they do.
 
 #### Scenario: A damaged shard elsewhere in the store
 - **WHEN** a shard of the `events` stream cannot be read and an agent on the view writer machine raises an item
@@ -643,7 +638,7 @@ A call of the right shape SHALL be refused as a whole, in this order, for `child
 
 ### Requirement: A write answers with the group's compact board
 
-A successful write SHALL answer `status` `ok`, the board language, the project, `lines` (`recorded`, `already_recorded`, or `null` without `lines`), one result per change (`index`, `action`, `token` as shown or `null` for `checkpoint`, `outcome`, and for a change of an item the board holds the item's `kind` and `state` after the change), the project's work lines by session block, its open and answered items in compact form in the page's order (summaries cut to 120 characters; at most 15, with a count of the rest), the replies not yet picked up (owner answers cut to 400 characters) and the open items per agent. The answer SHALL name the board language and tell the agent to write owner-facing text in it.
+A successful write SHALL answer `status` `ok`, the project, `lines` (`recorded`, `already_recorded`, or `null` without `lines`), one result per change (`index`, `action`, `token` as shown or `null` for `checkpoint`, `outcome`, and for a change of an item the board holds the item's `kind` and `state` after the change), the project's work lines by session block, its open and answered items in compact form in the page's order (summaries cut to 120 characters; at most 15, with a count of the rest), the replies not yet picked up (owner answers cut to 400 characters) and the open items per agent.
 
 #### Scenario: Replies reach the agent in the next response
 - **WHEN** the owner answered item `osb5` through the verb and the agent of its project then writes anything
@@ -651,7 +646,7 @@ A successful write SHALL answer `status` `ok`, the board language, the project, 
 
 #### Scenario: The kind and the state in a result
 - **WHEN** an agent closes the question `osb5`
-- **THEN** the result of that change has `action` `close`, `token` `osb5`, `kind` `question` and `state` `closed`
+- **THEN** the result of that change has `action` `close`, `token` `osb5`, `kind` `question` and `state` `done`
 
 #### Scenario: Many items
 - **WHEN** the project holds 22 open items
@@ -667,7 +662,7 @@ A successful write SHALL answer `status` `ok`, the board language, the project, 
 
 ### Requirement: The read operation shows the board
 
-`brain_pulse` with `op` `read` SHALL answer the caller's project by default (every project when it has none), every project with `scope` `all`, and with `tokens` (1 to 20 spellings of any form, not with `scope`) the full items they name, archived and displaced ones included, with answers by round and former spellings. A spelling that names nothing is listed under `unknown`; a spelling that names several items is listed under `several` with each item; a spelling of the wrong form refuses the read `invalid` naming `tokens`. Every read answer SHALL name the board language.
+`brain_pulse` with `op` `read` SHALL answer the caller's project by default (every project when it has none), every project with `scope` `all`, and with `tokens` (1 to 20 spellings of any form, not with `scope`) the full items they name, archived and displaced ones included, with answers by round and former spellings. A spelling that names nothing is listed under `unknown`; a spelling that names several items is listed under `several` with each item; a spelling of the wrong form refuses the read `invalid` naming `tokens`.
 
 #### Scenario: Read by number
 - **WHEN** an agent reads `tokens` `["osb12", "2.4", "40"]` and only `osb12` and `2.4` exist
@@ -695,15 +690,15 @@ No count of open items SHALL refuse a raise. Every listing of a group SHALL show
 
 ### Requirement: Every server scope teaches the reply rule
 
-The instructions of every server scope that registers `brain_pulse` (the full body, which the recall and minimal profiles render too, the writer body and the catalog body) SHALL name it with the reply rule (`=<token>` and a 2.2.0 number, the `?` and `!` forms, the rule that a token of another project records nothing unless the owner insists), the rule that owner-facing text is written in the board language, the rule that a child session or a subagent never writes the board, and the rule that no agent runs a writing subcommand of `o2b brain pulse` from a shell. A runtime window that withholds the tool SHALL drop that text and name the tool in the withheld block.
+The instructions of every server scope that registers `brain_pulse` (the full body, which the recall and minimal profiles render too, the writer body and the catalog body) SHALL name it with the reply rule (`=<token>` and a 2.2.0 number, the `?` and `!` forms, the rule that a token of another project records nothing unless the owner insists), the one instruction on the language of the board's texts, the rule that a child session or a subagent never writes the board, and the rule that no agent runs a writing subcommand of `o2b brain pulse` from a shell. A runtime window that withholds the tool SHALL drop that text and name the tool in the withheld block.
 
 #### Scenario: Every scope teaches the reply rule
 - **WHEN** a client reads the instructions of the full, writer or catalog scope, or of the recall or minimal profile
-- **THEN** they say that a line starting with `=` and a token in the owner's message is a reply to that item, to be read with `brain_pulse`; that `=<token> !` from another project's session records the answer on the item; that owner-facing text is written in the board language; that a child session or a subagent never writes the board; and that no agent runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`, `checkpoint` or `rename` from a shell
+- **THEN** they say that a line starting with `=` and a token in the owner's message is a reply to that item, to be read with `brain_pulse`; that `=<token> !` from another project's session records the answer on the item; that every text on the board is written in the language the agent speaks with the user, or one the user asks for; that a child session or a subagent never writes the board; and that no agent runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`, `checkpoint` or `rename` from a shell
 
 ### Requirement: The owner works the board from a terminal
 
-`o2b brain pulse` SHALL list every project; `show <token>` SHALL print one item in full; `answer <token> <text>` (or `--text-file <path>`), `answer --item <id> <token> <text>` for a listed choice, `done <token>`, `withdraw <token>` and `reopen <token> --reason <text>` SHALL write with human authority, `done` and `withdraw` taking `--note`, `--keep-until` and `--checkpoint`; `rename <old> <new>` SHALL rename letters. Every `<token>` SHALL take a token, a 2.2.0 number or a former spelling, and every subcommand `--json`. A refusal SHALL exit 1 with its reason; a usage error exits 2. Every answer SHALL be in the board language.
+`o2b brain pulse` SHALL list every project; `show <token>` SHALL print one item in full; `answer <token> <text>` (or `--text-file <path>`), `answer --item <id> <token> <text>` for a listed choice, `done <token>`, `withdraw <token>` and `reopen <token> --reason <text>` SHALL write with human authority, `done` and `withdraw` taking `--note`, `--keep-until` and `--checkpoint`; `rename <old> <new>` SHALL rename letters. Every `<token>` SHALL take a token, a 2.2.0 number or a former spelling, and every subcommand `--json`. A refusal SHALL exit 1 with its reason; a usage error exits 2. The fixed words of every answer SHALL be English.
 
 #### Scenario: The owner closes an item of any project
 - **WHEN** the owner runs `o2b brain pulse done osb12` in a directory outside project `alpha`, where item `osb12` belongs
@@ -764,18 +759,6 @@ A caller below local reach (a remote MCP transport) SHALL read every project and
 #### Scenario: A remote write
 - **WHEN** a remote client whose token names agent `remote-agent` raises an item through a server started in project `alpha`
 - **THEN** the item's project is `alpha`, its agent is `remote-agent`, and its records carry no session
-
-### Requirement: The board has a language
-
-The board language SHALL be the setting `pulse.language` when set, else `en` while nothing has seeded it, as "The board language is seeded from the owner's language" states. Every tool response, the session start block and the page SHALL name the board language. Only the shape of the text is checked, never its language or wording.
-
-#### Scenario: Fallback to the view language
-- **WHEN** `pulse.language` is not set, nothing has seeded it, and `view.language` is the tag of the user's language
-- **THEN** every response names `en` as the board language, since the view language is no longer the fallback
-
-#### Scenario: Invalid language
-- **WHEN** the owner sets `pulse.language` to `not a tag`
-- **THEN** the setting is refused as an invalid value
 
 ### Requirement: An item is named by a token
 
@@ -935,11 +918,11 @@ Each item of the board's JSON SHALL carry `diff`, a list of at most ten entries,
 
 #### Scenario: An answer typed as a command (A22)
 - **WHEN** the owner runs `o2b brain pulse answer osb5 "use B"`
-- **THEN** the item's list gains one entry with `op` `answered` and the fixed sentence of the board language, written by the product
+- **THEN** the item's list gains one entry with `op` `answered` and the fixed English sentence, written by the product
 
 #### Scenario: An item raised under 2.2.0
 - **WHEN** an item raised by a 2.2.0 record is folded
-- **THEN** its list holds one entry with `op` `raised`, the 2.2.0 record's id and time, and the fixed sentence of the board language
+- **THEN** its list holds one entry with `op` `raised`, the 2.2.0 record's id and time, and the fixed English sentence
 
 #### Scenario: A change no agent makes
 - **WHEN** a renumber, a rename of letters, an adoption of a 2.2.0 group or an archive is appended
@@ -947,7 +930,7 @@ Each item of the board's JSON SHALL carry `diff`, a list of at most ten entries,
 
 ### Requirement: An agent writes a text for every change of an item
 
-Every change an agent makes to an item SHALL carry `change_text` in the same tool call: one short sentence in the board language, at most 140 code points, one line, that the owner reads as a notification, what changed and for what, the thing named in words. The field description SHALL say so and forbid identifiers, tokens, paths, code, links, own abbreviations and references to earlier messages. A change of an item without `change_text` SHALL fail as invalid parameters naming `change_text`.
+Every change an agent makes to an item SHALL carry `change_text` in the same tool call: one short sentence, at most 140 code points, one line, that the owner reads as a notification, what changed and for what, the thing named in words. The field description SHALL say so and forbid identifiers, tokens, paths, code, links, own abbreviations and references to earlier messages. A change of an item without `change_text` SHALL fail as invalid parameters naming `change_text`.
 
 #### Scenario: A raise without a text (A22)
 - **WHEN** an agent raises an item with no `change_text`
@@ -959,7 +942,7 @@ Every change an agent makes to an item SHALL carry `change_text` in the same too
 
 ### Requirement: A change text is refused by an exact rule
 
-A `change_text` SHALL be refused `invalid` naming `change_text` when, after both ends are trimmed, it is empty, longer than 140 code points, holds a line break, a square bracket, a backtick, an address (`://`) or, case-insensitively and as a substring, a phrase that refers to an earlier reading from the board language's row of the table in the design's D15 (a row for English and one for the user's language; a language with no row uses `en`). The same rule SHALL hold on every machine.
+A `change_text` SHALL be refused `invalid` naming `change_text` when, after both ends are trimmed, it is empty, longer than 140 code points, holds a line break, a square bracket, a backtick, an address (`://`) or, case-insensitively and as a substring, one of twelve English phrases that refer to an earlier reading, in a text of any language. The same rule SHALL hold on every machine.
 
 #### Scenario: A text in square brackets (A22)
 - **WHEN** an agent edits an item with the text `[note] moved`
@@ -970,7 +953,7 @@ A `change_text` SHALL be refused `invalid` naming `change_text` when, after both
 - **THEN** the call is refused `invalid` naming `change_text`, and no record is written
 
 #### Scenario: A text about an earlier reading (A22)
-- **WHEN** an agent edits an item with the text `moved since last time`, or, with the user's language as the board language, the text "moved as before" written in the user's language
+- **WHEN** an agent edits an item with the text `moved since last time`
 - **THEN** the call is refused `invalid` naming `change_text`
 
 #### Scenario: A text of two lines or too long
@@ -978,28 +961,24 @@ A `change_text` SHALL be refused `invalid` naming `change_text` when, after both
 - **THEN** the call is refused `invalid` naming `change_text`
 
 #### Scenario: Every phrase of the table
-- **WHEN** an agent sends a change text holding any one of `since last time`, `since the last time`, `like last time`, `as last time`, `as before`, `same as before`, `as earlier`, `as above`, `see above`, `as mentioned`, `as discussed`, `as previously` with board language `en`, or any one of the same twelve phrases in the user's language with the user's language as the board language
+- **WHEN** an agent sends a change text holding any one of `since last time`, `since the last time`, `like last time`, `as last time`, `as before`, `same as before`, `as earlier`, `as above`, `see above`, `as mentioned`, `as discussed`, `as previously`
 - **THEN** each is refused `invalid` naming `change_text`, and a sentence holding none of them is accepted
 
 ### Requirement: A change no agent makes gets a fixed sentence
 
-Only a change no agent makes (the owner's command typed in a shell, a renumber, a rename of letters, an adoption, an archive) SHALL get one fixed sentence from the language table instead of an agent's text, as the design's D15 table states: `answered`, `closed`, `withdrawn` and `reopened` for the command; `renumbered`, `renamed`, `adopted` and `archived`; and, for a record of 2.2.0, `raised`, `edited`, `closed`, `withdrawn`, `reopened` and `answered`, each a sentence ending "by an earlier version." A fixed sentence SHALL be rendered in the board language when the snapshot document is built; the renumber record SHALL store none.
+Only a change no agent makes (the owner's command typed in a shell, a renumber, a rename of letters, an adoption, an archive) SHALL get one fixed English sentence instead of an agent's text, as the design's D15 table states: `answered`, `closed`, `withdrawn` and `reopened` for the command; `renumbered`, `renamed`, `adopted` and `archived`; and, for a record of 2.2.0, `raised`, `edited`, `closed`, `withdrawn`, `reopened` and `answered`, each a sentence ending "by an earlier version." A fixed sentence SHALL be rendered when the snapshot document is built; the renumber record SHALL store none.
 
 #### Scenario: The command answers
-- **WHEN** the owner runs `o2b brain pulse answer osb5 "use B"` with board language `en`
+- **WHEN** the owner runs `o2b brain pulse answer osb5 "use B"`
 - **THEN** the item's list gains one entry with `op` `answered` and the text `Answered by the owner from a terminal.`
 
-#### Scenario: The same in the user's language
-- **WHEN** the owner runs the same command with the user's language as the board language
-- **THEN** the entry's text is the same sentence in the user's language
-
 #### Scenario: A record of 2.2.0
-- **WHEN** a store written by 2.2.0 holds an item that was raised and then closed by 2.2.0 records, and it is folded with board language `en`
+- **WHEN** a store written by 2.2.0 holds an item that was raised and then closed by 2.2.0 records, and it is folded
 - **THEN** the item's list holds one `raised` entry with the text `Raised by an earlier version.` and one `closed` entry with the text `Closed by an earlier version.`, each with its 2.2.0 record's id and time
 
-#### Scenario: The language changes
-- **WHEN** a renumber record is folded with board language `en`, and the board language is then changed to the user's language
-- **THEN** the next rebuild shows the `renumbered` entry's sentence in the user's language, with the same id and time
+#### Scenario: A language an earlier release stored
+- **WHEN** a renumber record is folded in a store that holds a `pulse.language` record
+- **THEN** the `renumbered` entry's sentence is the English one, with the record's id and time
 
 ### Requirement: Work lines are kept per project and session
 
@@ -1036,34 +1015,6 @@ Work lines SHALL be keyed by project and main conversation (the session stamp th
 #### Scenario: Unchanged lines write nothing
 - **WHEN** a session sends work lines equal to its own block's current ones
 - **THEN** no record is written and the answer's `lines` outcome is `already_recorded`
-
-### Requirement: The board language is seeded from the owner's language
-
-The board language SHALL be the setting `pulse.language` when set. When it is not set, a write MAY carry `owner_language`, described as the language the owner writes to the agent in, to be left out when no owner is in the conversation; the first write that carries it SHALL set `pulse.language` through the settings store, marked as seeded. The server sees no conversation, so the agent SHALL be the only source; a write without the field SHALL never seed; the command line SHALL never seed. `en` SHALL be the language only while nothing has seeded the setting, and the setting SHALL stay unset then. An explicit setting SHALL always win and SHALL be changeable at any time; the change SHALL show on the next render with no board record changed. The instruction to write owner-facing text in the board language SHALL be in the tool description, in the descriptions of the text fields, in the agent instruction paragraph and in every read and write answer, together with the resolved language, also for an empty board. Stored enum values SHALL NOT change.
-
-#### Scenario: A fresh store and an owner who writes in the user's language (A9)
-- **WHEN** a fresh store has no `pulse.language` and the first write carries `owner_language` with the tag of the user's language
-- **THEN** the setting `pulse.language` is that tag, marked seeded, and the next render is in the user's language with no setting made by hand
-
-#### Scenario: A write from a session with no owner conversation (A9)
-- **WHEN** the first write of a fresh store carries no `owner_language`
-- **THEN** the board is in `en` and the setting stays unset, so a later write with `owner_language` seeds it
-
-#### Scenario: The setting is changed by hand (A9)
-- **WHEN** `pulse.language` is changed with no board write
-- **THEN** the next render is in the new language, the seed mark is cleared, and no board record was written
-
-#### Scenario: A write that names the language
-- **WHEN** a write carries `owner_language` `not a tag`
-- **THEN** the call is refused `invalid` naming `owner_language`
-
-### Requirement: Every fixed word follows the board language
-
-Every fixed word of the page, of the session block and of the reply messages SHALL follow the board language, from a table for English and one for the user's language; a language with no table SHALL fall back to `en` and the answer SHALL name that.
-
-#### Scenario: A closed item in the user's language (A9)
-- **WHEN** the board language is the user's language and the page, the session block and a reply message are produced
-- **THEN** none holds an English fixed word, and a closed item does not say it is waiting
 
 ### Requirement: Updated machines write no 2.2.0 record kind
 
@@ -1255,7 +1206,7 @@ Each human reader SHALL pass a display name it reads from the snapshot through o
 
 ### Requirement: The owner names a project from a terminal
 
-`o2b brain pulse name <project> <name>` SHALL set the display name of the project the word names, resolved as `order` resolves it, and `name <project> --clear` SHALL remove it, each writing as "The board's writers of the name read it whole and change one entry" states, waking the watch service and printing one line in the board language. `name` SHALL be a writing subcommand of the verb.
+`o2b brain pulse name <project> <name>` SHALL set the display name of the project the word names, resolved as `order` resolves it, and `name <project> --clear` SHALL remove it, each writing as "The board's writers of the name read it whole and change one entry" states, waking the watch service and printing one line in English. `name` SHALL be a writing subcommand of the verb.
 
 #### Scenario: The command sets the name
 - **WHEN** the owner runs `o2b brain pulse name my-app "  My App  "`
@@ -1267,7 +1218,7 @@ Each human reader SHALL pass a display name it reads from the snapshot through o
 
 #### Scenario: JSON
 - **WHEN** the owner runs `o2b brain pulse name my-app "My App" --json`
-- **THEN** standard output is one JSON document `{ status, key, letters, name, language }`, with `name` `null` after a clear
+- **THEN** standard output is one JSON document `{ status, key, letters, name }`, with `name` `null` after a clear
 
 #### Scenario: Refusals of the command
 - **WHEN** the owner runs `name nosuch X` (`unknown-project`), `name q Elsewhere`, `name outside Elsewhere` or `name zz Elsewhere` for an old group `zz` (`not-a-project`), or `name my-app` with a name of 65 code points (`invalid-name`), or `name my-app "My App"` while another process holds the board's write lock past the command's wait (`busy`)
@@ -1387,11 +1338,11 @@ An agent's write of any shape (changes, work lines only, a close only) for which
 
 ### Requirement: A board write appends to the store it read
 
-Every record of a board write (the adoption, the work lines and changes, the language seed, the relayed names) and the end record of a session SHALL be appended to the store the board was read from and checked against, never to a store the configuration names by the time of the append.
+Every record of a board write (the adoption, the work lines and changes, the relayed names) and the end record of a session SHALL be appended to the store the board was read from and checked against, never to a store the configuration names by the time of the append.
 
 #### Scenario: The configuration names another store while the write runs
 - **WHEN** the store a write read holds only closed items of `zz`, and the configuration names another writable store holding open items of `zz` after the adoption was planned and before the append
-- **THEN** the adoption, the raise and the language seed are appended to the store the write read, the other store gets no record, and its open items of `zz` stay in their old group
+- **THEN** the adoption and the raise are appended to the store the write read, the other store gets no record, and its open items of `zz` stay in their old group
 
 #### Scenario: The end of a session
 - **WHEN** the configuration names another writable store after the session-end hook read the session's block and before it appends
@@ -1407,19 +1358,15 @@ A write of a shared setting through the settings writer (`o2b brain settings set
 
 ### Requirement: The refusal of a silent move names what would happen and what the owner can do
 
-The refusal's message SHALL be in the board language, SHALL say that the first write from the folder would move the key's 2.2.0 items into "Outside projects" for good, SHALL name the key with its counts of open and answered items, SHALL say that nothing was written, and SHALL name `o2b brain pulse adopt <key> <project>` and `adopt <key> q`. The session block before the first write SHALL be as before this change.
+The refusal's message SHALL be in English, SHALL say that the first write from the folder would move the key's 2.2.0 items into "Outside projects" for good, SHALL name the key with its counts of open and answered items, SHALL say that nothing was written, and SHALL name `o2b brain pulse adopt <key> <project>` and `adopt <key> q`. The session block before the first write SHALL be as before this change.
 
 #### Scenario: The text
-- **WHEN** the refusal is answered on a board of language `en` for the key `zz` with two open and one answered item
+- **WHEN** the refusal is answered for the key `zz` with two open and one answered item
 - **THEN** the text says that the first write from this folder would move the 2.2.0 items of `zz` (2 open, 1 answered) into Outside projects for good, that nothing was written, and names `o2b brain pulse adopt zz <project>` and `adopt zz q`
 
 #### Scenario: The same session reads
 - **WHEN** the agent of the refused write reads the board with `brain_pulse` and lists it with `o2b brain pulse`
 - **THEN** both answer, and the session block shows what it showed before the write
-
-#### Scenario: A board in the user's language
-- **WHEN** the board language is the user's language
-- **THEN** the refusal holds the same facts in the user's language and no English fixed word
 
 ### Requirement: The owner binds a 2.2.0 key with adopt
 
@@ -1439,7 +1386,7 @@ The refusal's message SHALL be in the board language, SHALL say that the first w
 
 #### Scenario: JSON
 - **WHEN** the owner runs `o2b brain pulse adopt zz q --json`
-- **THEN** standard output is one JSON document `{ status, key, target, items, language }` with `target` `outside`
+- **THEN** standard output is one JSON document `{ status, key, target, items }` with `target` `outside`
 
 ### Requirement: Adopt refuses what it cannot place
 
@@ -1591,7 +1538,7 @@ The description of `brain_pulse` SHALL name outcomes the owner should know and r
 
 ### Requirement: The core of the pulse rule arrives before a cut at 2048 characters
 
-In the instructions of the full, writer and catalog scope and of the recall and minimal profiles, the core of the pulse rule SHALL end at or before character 2048 of the whole text, the identity line included, for an agent name of up to 64 characters. The core SHALL hold the reply by token, the rule to raise every ask, the notice rule, the change text, the board language, the rule for child sessions and subagents, and the owner's terminal commands.
+In the instructions of the full, writer and catalog scope and of the recall and minimal profiles, the core of the pulse rule SHALL end at or before character 2048 of the whole text, the identity line included, for an agent name of up to 64 characters. The core SHALL hold the reply by token, the rule to raise every ask, the notice rule, the instruction on the language of the board's texts, the rule for child sessions and subagents, and the owner's terminal commands.
 
 #### Scenario: Every scope
 - **WHEN** the instructions of the full, writer and catalog scope are rendered for a runtime with every tool and an agent name of 64 characters
@@ -1831,15 +1778,15 @@ When a whole write raises at least one new notice (not a keyed restatement), no 
 
 ### Requirement: The owner's mark ends one notice with human authority
 
-The board SHALL take the owner's mark of one item as seen, named by the item's immutable id together with the id of the newest change the owner was shown. For a notice that is `open` or `answered` and whose newest change is that one, it SHALL append one close with human authority whose change text is the fixed sentence "Marked as seen by the owner on the page." of the board language. The tool SHALL offer no action that makes this write.
+The board SHALL take the owner's mark of one item as seen, named by the item's immutable id together with the id of the newest change the owner was shown. For a notice that is `open` or `answered` and whose newest change is that one, it SHALL append one close with human authority whose change text is the fixed English sentence "Marked as seen by the owner on the page.". The tool SHALL offer no action that makes this write.
 
 #### Scenario: One record
-- **WHEN** the owner's mark names an open notice and its newest change, with board language `en`
+- **WHEN** the owner's mark names an open notice and its newest change
 - **THEN** one close record with human authority is appended, the notice is `done`, and the newest entry of its changes has `op` `closed` and the text `Marked as seen by the owner on the page.`
 
-#### Scenario: The sentence in the user's language
-- **WHEN** the owner marks a notice seen with the user's language as the board language
-- **THEN** the entry's text is the same sentence in the user's language, stored with the record, and a later change of the board language does not change it
+#### Scenario: A sentence an earlier release stored in another language
+- **WHEN** a store holds the record of a mark, marked as the product's template, whose sentence an earlier release stored in another language
+- **THEN** the entry's text is the English sentence, and the record stays as it was written
 
 #### Scenario: The shape of the owner's terminal close
 - **WHEN** the record of a mark is compared with the record the owner's terminal `done` writes for the same notice
@@ -2249,13 +2196,17 @@ The pulse board SHALL have no language of its own: no answer or refusal of `brai
 - **WHEN** an agent writes a change whose `spoken_text` is in letters outside the Latin script (an alphabet with case, a caseless script written without spaces between words, or a right-to-left script), on a store an earlier release gave as the board language the tag of the user's language or `en`
 - **THEN** the write is accepted and its answer names no language
 
+#### Scenario: A closed item
+- **WHEN** the page, the session block and a reply message are produced on a board that holds a closed item
+- **THEN** every fixed word of them is English, and the closed item does not say it is waiting
+
 #### Scenario: A store an earlier release seeded
 - **WHEN** the store holds a `pulse.language` record, set by hand or seeded
 - **THEN** the board, its answers and the session block are those of a store without it, and `o2b brain settings get pulse.language` answers that it is no setting
 
 ### Requirement: owner_language tags the write and sets nothing
 
-`owner_language` on a write SHALL be optional and never refused. When it is a language tag, the agent's records of the write SHALL carry it; it SHALL seed and set nothing.
+`owner_language` on a write SHALL be optional and never refused. When it is a language tag, the agent's records of the write SHALL carry it; it SHALL seed and set nothing. Stored enum values SHALL NOT change.
 
 #### Scenario: A value that is no tag
 - **WHEN** an agent writes with `owner_language` "English", a language's name in place of a tag

@@ -12,7 +12,7 @@ On a machine on the brain store, the session start context of a session SHALL ca
 
 #### Scenario: A project with items
 - **WHEN** a session starts in project `alpha`, which holds two open items and one answered item
-- **THEN** the session start context holds the pulse block in the board language naming the counts, the tokens, kinds and waiting of the items in the page's order, their summaries cut short, and the token of the answered item as a reply waiting
+- **THEN** the session start context holds the pulse block naming the counts, the tokens, kinds and waiting of the items in the page's order, their summaries cut short, and the token of the answered item as a reply waiting
 
 #### Scenario: No store
 - **WHEN** a session starts on a machine without a store
@@ -26,13 +26,13 @@ A project without open or answered items and without work lines of other session
 - **WHEN** a session starts in project `beta`, whose project holds only closed items
 - **THEN** the session start context holds no pulse block and is otherwise unchanged
 
-### Requirement: The pulse block is written in the board language
+### Requirement: The pulse block has English fixed words and names no language
 
-The pulse block of the session start context SHALL be written in the board language and SHALL name it.
+The pulse block of the session start context SHALL have English fixed words and SHALL name no language. The line under its header SHALL be the one instruction on the language of the board's texts that `pulse-board` "The board has no language" states.
 
 #### Scenario: A board in the user's language (A9)
-- **WHEN** the board language is the user's language and a session starts in a project with items
-- **THEN** the pulse block holds no English fixed word
+- **WHEN** a session starts in a project whose items are written in the user's language
+- **THEN** the pulse block's fixed words are English, its items' summaries are in the user's language, and the line under its header is that instruction
 
 ### Requirement: The block survives a compaction
 
@@ -128,7 +128,7 @@ Lines inside a fenced code block, its fence lines included, SHALL be ignored. A 
 
 ### Requirement: The prompt hook injects the item line and writes nothing
 
-On a host with hooks, for each recognised reply line naming exactly one item, the prompt hook SHALL inject one line in the board language with the token, kind, state and project of the item and its summary cut to 300 characters in quotation marks after the fixed label `summary`, on one line with every quotation mark of its own made a single quote, so the item's text reads as data and cannot stand as an instruction of its own.
+On a host with hooks, for each recognised reply line naming exactly one item, the prompt hook SHALL inject one line, its fixed words English, with the token, kind, state and project of the item and its summary cut to 300 characters in quotation marks after the fixed label `summary`, on one line with every quotation mark of its own made a single quote, so the item's text reads as data and cannot stand as an instruction of its own.
 
 #### Scenario: A summary with quotation marks
 - **WHEN** the owner types `=osb2 use B` and the summary of `osb2` holds the text `say "yes" now`
@@ -168,7 +168,7 @@ When the refresh lock stays held past the hook's lock budget and no usable snaps
 
 ### Requirement: A reply to another group's item is reported and left untouched
 
-When a recognised spelling names exactly one item of another project, a reply line (`=osb4 text`) SHALL inject one line in the board language saying that the item belongs to that project and that nothing was recorded, and naming the `?` and `!` forms; the board SHALL be unchanged. `=osb4 ?` or `=osb4` in a prompt of another project SHALL show the item and record nothing.
+When a recognised spelling names exactly one item of another project, a reply line (`=osb4 text`) SHALL inject one line in English saying that the item belongs to that project and that nothing was recorded, and naming the `?` and `!` forms; the board SHALL be unchanged. `=osb4 ?` or `=osb4` in a prompt of another project SHALL show the item and record nothing.
 
 #### Scenario: An item of another project
 - **WHEN** the owner types `=osb4 do it` in a session of project `gf` and item `osb4` belongs to `osb`
@@ -216,7 +216,7 @@ Text inside a fenced block or on a quoted line SHALL never count as a reply; tex
 
 ### Requirement: Hosts without hooks follow the rule from the instructions
 
-On a host whose hooks do not run, the instructions of the server the agent connects to SHALL state the reply rule with its `?` and `!` forms and the rule that a spelling of another project records nothing unless the owner insists, the ask rule and the notice rule, the rule that owner-facing text is written in the board language, the rule that a child session or a subagent never writes the board, and the rule that no agent runs a writing subcommand of `o2b brain pulse` from a shell.
+On a host whose hooks do not run, the instructions of the server the agent connects to SHALL state the reply rule with its `?` and `!` forms and the rule that a spelling of another project records nothing unless the owner insists, the ask rule and the notice rule, the one instruction on the language of the board's texts, the rule that a child session or a subagent never writes the board, and the rule that no agent runs a writing subcommand of `o2b brain pulse` from a shell.
 
 #### Scenario: Instructions name the rule
 - **WHEN** the instructions are rendered for the full scope on a runtime that registers `brain_pulse`
@@ -391,7 +391,7 @@ The budget of the session block SHALL count the block as it is printed, after it
 - **THEN** the block as printed, every `<` of a tag as `&lt;`, stays within its budget of 400 characters
 
 #### Scenario: A name too long for the block
-- **WHEN** the board language is the user's language, written in letters outside the Latin script, the display name is 64 emoji, and the host measures the block in UTF-8 bytes
+- **WHEN** the display name is 64 emoji and the host measures the block in UTF-8 bytes
 - **THEN** the header names the longest prefix of the name that fits followed by `...`, and the block stays within 400 bytes
 
 ### Requirement: An injected line names a project by its display name
@@ -456,15 +456,15 @@ The documentation of the hook SHALL state that its denial holds only for the for
 
 ### Requirement: The session block counts notices apart
 
-The header of the session block SHALL count the open items that are not notices, the answered items, the open notices and the stale items, which no notice is among, in the board language. The block SHALL list the open notices after the asks and the answered items, ordered by newest change first, each marked by its kind, within the block's budget of 400 characters.
+The header of the session block SHALL count the open items that are not notices, the answered items, the open notices and the stale items, which no notice is among, in English words. The block SHALL list the open notices after the asks and the answered items, ordered by newest change first, each marked by its kind, within the block's budget of 400 characters.
 
 #### Scenario: Asks, an answered item and notices
-- **WHEN** a session starts in project `alpha`, which holds two open questions, one answered approval and three open notices, with board language `en`
+- **WHEN** a session starts in project `alpha`, which holds two open questions, one answered approval and three open notices
 - **THEN** the block's header reads "2 open, 1 answered, 3 notices, 0 stale", and the block lists the two questions, then the notices from the newest to the oldest, each line naming its kind
 
 #### Scenario: A board in the user's language
-- **WHEN** the board language is the user's language and the project holds an open notice
-- **THEN** the header counts it under the word for notices in the user's language, and the block holds no English fixed word
+- **WHEN** the project holds an open notice written in the user's language
+- **THEN** the header counts it under the English word for notices, and its line shows the summary as written
 
 #### Scenario: A burst of notices
 - **WHEN** the project holds fifteen open notices raised before two open questions
@@ -476,15 +476,15 @@ The header of the session block SHALL count the open items that are not notices,
 
 ### Requirement: The session block's footer carries the notice rule
 
-The closing line of the session block SHALL carry the notice rule's duty, in the board language and in the wording the rule's one definition gives, with the list of the outcome kinds and `brain_pulse` named. The replies line SHALL end with the same sentence. The block SHALL be injected also on an empty board, carrying the footer and nothing else of the board, and SHALL stay within its budget of 400 characters.
+The closing line of the session block SHALL carry the notice rule's duty, in English and in the wording the rule's one definition gives, with the list of the outcome kinds and `brain_pulse` named. The replies line SHALL end with the same sentence. The block SHALL be injected also on an empty board, carrying the footer and nothing else of the board, and SHALL stay within its budget of 400 characters.
 
 #### Scenario: The footer in English
-- **WHEN** a session starts in a project with one open item and no answered item, with board language `en`
+- **WHEN** a session starts in a project with one open item and no answered item
 - **THEN** the block ends with "Each turn: merge, release, verdict, failure, published task, changed decision, on the board with brain_pulse."
 
-#### Scenario: The footer in the user's language
-- **WHEN** the same session starts with the user's language as the board language
-- **THEN** the block ends with the same sentence in the user's language, which names the same outcome kinds and `brain_pulse`
+#### Scenario: The footer beside texts in the user's language
+- **WHEN** the same session starts and the item is written in the user's language
+- **THEN** the footer is the same English sentence
 
 #### Scenario: Replies that wait
 - **WHEN** the project holds an answered item
@@ -500,11 +500,11 @@ The closing line of the session block SHALL carry the notice rule's duty, in the
 
 ### Requirement: A prompt without an item token carries the turn reminder
 
-On every prompt that holds no reply line, the prompt hook SHALL inject the turn reminder as one line, in the board language, in the wording the rule's one definition gives, wrapped as the hook's other output is. On a prompt that holds a reply line it SHALL NOT add the reminder. The shared setting `pulse.turn_reminder` (a boolean, `true` by default) SHALL take the reminder line and the empty-board block away when it is `false`, and SHALL leave the footer's wording unchanged.
+On every prompt that holds no reply line, the prompt hook SHALL inject the turn reminder as one line, in English, in the wording the rule's one definition gives, wrapped as the hook's other output is. On a prompt that holds a reply line it SHALL NOT add the reminder. The shared setting `pulse.turn_reminder` (a boolean, `true` by default) SHALL take the reminder line and the empty-board block away when it is `false`, and SHALL leave the footer's wording unchanged.
 
 #### Scenario: A plain prompt
 - **WHEN** the owner sends a prompt that holds no line that starts with `=` and a token
-- **THEN** the hook injects one line that begins "A significant outcome this turn" and names `brain_pulse`, in the board language
+- **THEN** the hook injects one line that begins "A significant outcome this turn", names `brain_pulse` and ends with the one instruction on the language of the board's texts
 
 #### Scenario: A prompt with a token
 - **WHEN** the prompt holds the line `=osb4 use the second option`
