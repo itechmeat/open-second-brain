@@ -7,7 +7,7 @@ Bun 1.5.0 is public, so people already run Open Second Brain on it while the che
 ## What Changes
 
 1. The workflows, the scripts, the type package and the OpenClaw bundle use Bun 1.5.0. `engines.bun` stays at `>=1.1.0`, and the product uses nothing that only 1.5 has.
-2. The formatter, the linter, npm and the vulnerability scanner action move to their current releases.
+2. The formatter, the linter, the property test library, npm and the vulnerability scanner action move to their current releases.
 3. Types are checked with TypeScript 7. The scripts that read source files keep the compiler API of TypeScript 6 under the name `typescript-api`, because version 7 has none.
 4. An empty answer of a research provider, an embedding provider or the message source of the capture command is an error. The runtime parses an empty body as `null`, and Bun 1.5 hands over a compressed body that was cut off without an error.
 5. The live explorer names a taken port and advises `--port`, never shares a port, and answers a failed page without the error or its source.
