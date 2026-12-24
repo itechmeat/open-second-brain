@@ -224,7 +224,32 @@ export function summarizeTurn(
 //      computed program word may vanish, may be the binary, and may be
 //      each program the tables of items 2 and 4 name, read with that
 //      program's own flags and operands (`"$L" --` before the binary read
-//      as `command --`). A word split at an unquoted `$IFS` or `${IFS}` is
+//      as `command --`). What a word writes out it keeps: `$DIR/run.sh`
+//      is never the binary, `"$P/accept.log"` never a subcommand (the end
+//      of an unquoted word counts for the binary only, since the word may
+//      become several and end in an operand). That end counts only where it
+//      is certain: not after a substitution whose end the matcher may
+//      misplace (it holds a `case`, a comment, a here-document, a backtick,
+//      `${`, `$[` or a line continuation, or is not closed), not after an
+//      expansion in braces that holds a quote, an escape or another
+//      expansion, and not beside `$@` or the elements of an array, which may
+//      become several words inside quotes (`"$@.md"`). After a package
+//      runner any computed word may be the package (`npx "$R/x/"`).
+//      A row of words that are all computed, with no word of the verb written
+//      out even in part (`$HV $SCRIPT $LOG`), is read as the verb only when
+//      the command speaks of it. One of these is enough:
+//        - it names the binary, its entry file, its package as a word of its
+//          own, a setting only the owner writes, or a word for each place
+//          after the binary, as a command or as data, quotes and escapes
+//          removed (`V=view; A=accept`, `printf 'view\naccept\n'`);
+//        - it gives the variable in one of the places the word of that place,
+//          whole or in pieces (`V=view`, `C=vi; D=ew` for `$C$D`, an element
+//          of an array, the list of a loop, a default that an expansion
+//          assigns: `${V:=view}`), or fills it (`read`, `mapfile`,
+//          `printf -v`, a positional parameter) and holds that word anywhere;
+//        - the variable in the binary's place is named after it (`$O2B_BIN`);
+//        - a word of the row holds a substitution whose end is not certain.
+//      A word split at an unquoted `$IFS` or `${IFS}` is
 //      read whole and as its fields. The substitution's body is still
 //      matched as a command of its own, and the arguments of `eval` are
 //      matched again as a command string (item 4).
@@ -273,6 +298,8 @@ export function summarizeTurn(
 //      file, `src/cli/main.ts` by its last three path segments (the file
 //      the `o2b` script of the `scripts` folder runs), counts as the binary
 //      for both verbs, and so does that path inside a Windows shell's text.
+//      The path is read with its `.`, `..` and empty segments resolved, and
+//      with or without its extension (`$HERE/../cli/main.ts`, `src/cli/main`).
 //   8. Here-documents. The default is deny: a body stays visible, its lines
 //      read as segments of their own, exactly as before. The bodies of a
 //      command line are left out, as data, only when all of these hold at
@@ -384,16 +411,33 @@ export function summarizeTurn(
 //      on one of the ten ports and has a route that ends in `/seen` or
 //      `/order`.
 //
+//  10. The work on one command is bounded (`WORK_LIMIT`), since a hook that
+//      is stopped for its time lets the call pass. A command past the bound,
+//      or nested deeper than the stack holds, is refused with that reason by
+//      the rules of items 1 to 8; item 9 then judges its whole text, with no
+//      body left out.
+//
 // Accepted misses, carried by the instructions instead: a script file that
 // runs the verb, an alias or a shell function, a wrapper script of any
-// name, the entry file named relative to its own folder (`main.ts`), the
+// name, a computed program that ends in the name of another file
+// (`$D/run.sh view accept`; one named after the binary, `$D/o2b-dev`, is
+// seen), the entry file named relative to its own folder or the one above
+// (`main.ts`, `../cli/main.ts`), a package runner on an address written out
+// that is not the package's name (`npx ./gate`), the
 // binary held together with more words of the command in one variable or
 // produced with them by one expansion (`$C` holding the whole verb, `$P`
 // holding the binary and `brain`, a brace expansion into the binary and
 // more words: reading a program word as a whole command would deny
 // `$EDITOR notes.md`), several words of the verb held in one variable
 // after a computed binary (`"$O" $P` with `P` holding `brain pulse`:
-// that reading would deny every `$EDITOR $FILE`), a computed program that
+// that reading would deny every `$EDITOR $FILE`), a verb whose every word
+// is computed while the command speaks of it in none of the ways of item 3
+// (`"$O" "$V" "$S" page` with values from the environment, a file, an
+// earlier command, another variable (`V=$W`) or a program that makes them,
+// or a word cut into pieces that each stand in a default of their own inside
+// one value, and so `while read -r v s; do "$RUN" $v $s page; done < list`: that reading
+// would deny every program with two arguments held in
+// variables), a computed program that
 // is a Windows shell, `IFS`
 // set to other characters before a word split at them, a runtime or a
 // launcher started through a name not listed here, and a shell that
@@ -456,10 +500,52 @@ const isOwnerSettingName = (word: string): boolean => OWNER_SETTING_NAMES.has(wo
 const O2B_BINARY_NAMES: ReadonlySet<string> = new Set(["o2b", "o2b.js", "o2b.exe", "o2b.cmd"]);
 
 /** The package a runner fetches the binary from. */
+const O2B_PACKAGE = "open-second-brain";
+/** That package, with an optional version. */
 const O2B_PACKAGE_RE = /^open-second-brain(?:@[^\s/]+)?$/;
 
 /** How many command strings inside a command the matcher follows. */
 const PULSE_MATCH_DEPTH = 3;
+
+/**
+ * The bound on the matcher's work for one command, in steps (a character
+ * read, a reading of a word tried). It keeps the hook well inside the time
+ * its host gives it, since a hook that is stopped lets the call pass: a
+ * command past the bound is refused. An ordinary command of 40,000
+ * characters takes about a sixth of it.
+ */
+const WORK_LIMIT = 3_000_000;
+/** What one reading of a word as a program, or as a place of a verb, costs beside reading a character. */
+const READING_STEPS = 15;
+
+/** Thrown past that bound, and caught where the work began ({@link judged}). */
+class WorkExceeded extends Error {}
+
+/** The steps left to the command being judged; the matcher runs one command at a time, to its end. */
+let workLeft = Number.POSITIVE_INFINITY;
+
+/** Takes `steps` from the work left. */
+function spend(steps: number): void {
+  workLeft -= steps;
+  if (workLeft < 0) throw new WorkExceeded();
+}
+
+/**
+ * What `judge` finds, or `exceeded` when that takes more work than the
+ * bound, or nests deeper than the stack holds.
+ */
+function judged<T>(judge: () => T, exceeded: T): T {
+  workLeft = WORK_LIMIT;
+  try {
+    return judge();
+  } catch (error) {
+    // A `RangeError` is the engine's answer to a stack that ran out.
+    if (error instanceof WorkExceeded || error instanceof RangeError) return exceeded;
+    throw error;
+  } finally {
+    workLeft = Number.POSITIVE_INFINITY;
+  }
+}
 
 /** Words dropped in front of a command: `!` and the compound-command keywords. */
 const LEADING_KEYWORDS: ReadonlySet<string> = new Set([
@@ -564,7 +650,7 @@ const WINDOWS_SHELLS: ReadonlySet<string> = new Set(["cmd", "powershell", "pwsh"
  * or after white space or a separator.
  */
 const WINDOWS_BINARY_PATTERN =
-  "(?:^|[\\s;&|(){}:=])[^\\s;&|(){}:=]*(?:o2b(?:\\.(?:js|exe|cmd))?|src[\\\\/]cli[\\\\/]main\\.ts)";
+  "(?:^|[\\s;&|(){}:=])[^\\s;&|(){}:=]*(?:o2b(?:\\.(?:js|exe|cmd))?|src[\\\\/]cli[\\\\/]main(?:\\.ts)?)";
 /**
  * The verb written as words in the text of a Windows shell call, compared
  * without case: the word of the binary (an optional path in front of it,
@@ -574,9 +660,17 @@ const WINDOWS_BINARY_PATTERN =
  */
 const WINDOWS_VERB_RE = new RegExp(
   `${WINDOWS_BINARY_PATTERN}\\s+(?:view\\s+accept\\b|brain\\s+` +
-    `(?:rules\\s+classify\\b|repair\\s+(?:undo|withdraw)\\b|pulse\\s+(?:${[...PULSE_WRITE_SUBCOMMANDS].join("|")})\\b|` +
-    `settings\\s+(?:${[...SETTINGS_WRITE_SUBCOMMANDS].join("|")})\\s+(?:\\S+\\s+)*?` +
-    `(?:${[...OWNER_SETTINGS].map((key) => `(?:brain\\.)?${key.replaceAll(".", "\\.")}`).join("|")})\\b))`,
+    `(?:rules\\s+classify\\b|repair\\s+(?:undo|withdraw)\\b|pulse\\s+(?:${[...PULSE_WRITE_SUBCOMMANDS].join("|")})\\b))`,
+  "i",
+);
+/** The settings verb in such a text, up to its operands. */
+const WINDOWS_SETTINGS_RE = new RegExp(
+  `${WINDOWS_BINARY_PATTERN}\\s+brain\\s+settings\\s+(?:${[...SETTINGS_WRITE_SUBCOMMANDS].join("|")})\\s+`,
+  "i",
+);
+/** A setting only the owner writes among those operands. */
+const WINDOWS_OWNER_SETTING_RE = new RegExp(
+  `(?:^|\\s)(?:brain\\.)?(?:${[...OWNER_SETTINGS].map((key) => key.replaceAll(".", "\\.")).join("|")})\\b`,
   "i",
 );
 /** The characters a Windows shell quotes or escapes with, dropped from the text before the verb is looked for. */
@@ -607,6 +701,8 @@ const ASSIGNMENT_RE = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
 
 /** One shell word: as written, and with its quotes and escapes removed. */
 interface ShellWord {
+  /** Where the word starts in the text it was read from. */
+  readonly at: number;
   readonly raw: string;
   readonly value: string;
   /**
@@ -624,6 +720,25 @@ interface ShellWord {
    * computed word keeps whatever it expands to (`--vault=$PWD` is a flag).
    */
   readonly computedFrom: number;
+  /**
+   * The literal text after the last part the shell computes (`/run.sh` of
+   * `$R/run.sh`), which a computed word keeps whatever it expands to; empty
+   * when nothing stands there or when what stands there is not certain to
+   * stay or to be the end of one word: a brace or bracket pattern, locale
+   * quoting, an expansion that may become several words inside quotes
+   * (`"$@.md"`), or one whose end the matcher may misplace.
+   */
+  readonly tail: string;
+  /**
+   * True when the word holds a command substitution whose end the matcher
+   * may misplace ({@link MISPLACEABLE_SUBSTITUTION_RE}) or does not find:
+   * what the word is, is then not known.
+   */
+  readonly misread: boolean;
+  /** True when the word holds a bracket or brace pattern or an extended glob. */
+  readonly pattern: boolean;
+  /** The word's parts in order: the text it writes out, and each part the shell computes. */
+  readonly pieces: ReadonlyArray<WordPiece>;
   /**
    * True when the word may expand to no word at all: it holds no quotes
    * and no literal character outside its expansions (`$X`, `$(cmd)`), or
@@ -644,6 +759,12 @@ interface ShellWord {
   readonly fields?: ReadonlyArray<ShellWord>;
 }
 
+/** A run of a word's text, as written, computed by the shell or not. */
+interface WordPiece {
+  readonly computed: boolean;
+  text: string;
+}
+
 /** What a part of a word is, for what the word may expand to. */
 type WordPart =
   /** An unquoted character the shell passes as it is. */
@@ -661,19 +782,36 @@ type WordPart =
 
 /** The word, or the field of a word, being read: its text and what its parts were. */
 class WordBuilder {
+  at = 0;
   raw = "";
+  /** The last character of `raw`, kept beside it: reading it there costs the length of a long word. */
+  last = "";
   value = "";
   computedFrom = -1;
   quoted = false;
   literal = false;
   glob = false;
   spreads = false;
+  /** Where in `value` the text after the last computed part starts. */
+  tailFrom = 0;
+  /** Set when a later part of the word does not stand for itself: no tail is kept. */
+  openEnd = false;
+  misread = false;
+  pattern = false;
+  readonly pieces: WordPiece[] = [];
 
   add(rawPart: string, valuePart: string, part: WordPart): void {
     const computed = part !== "literal" && part !== "quoted";
     if (computed && this.computedFrom === -1) this.computedFrom = this.value.length;
     this.raw += rawPart;
+    this.last = rawPart.at(-1) ?? this.last;
     this.value += valuePart;
+    if (computed) this.tailFrom = this.value.length;
+    const last = this.pieces.at(-1);
+    if (last !== undefined && !computed && !last.computed) last.text += valuePart;
+    else this.pieces.push({ computed, text: valuePart });
+    if (part === "glob" && (valuePart === "[" || valuePart === "{")) this.pattern = true;
+    if (part === "splat" || this.pattern) this.openEnd = true;
     if (part === "literal") this.literal = true;
     if (part === "quoted" || part === "quoted-computed") this.quoted = true;
     if (part === "glob") this.glob = true;
@@ -686,14 +824,21 @@ class WordBuilder {
     if (this.computedFrom === -1 || at < this.computedFrom) this.computedFrom = Math.max(at, 0);
     this.glob = true;
     this.spreads = true;
+    this.openEnd = true;
+    this.pattern = true;
   }
 
   build(fields?: ReadonlyArray<ShellWord>): ShellWord {
     return {
+      at: this.at,
       raw: this.raw,
       value: this.value,
       computed: this.computedFrom !== -1,
       computedFrom: this.computedFrom,
+      tail: this.openEnd ? "" : this.value.slice(this.tailFrom),
+      misread: this.misread,
+      pattern: this.pattern,
+      pieces: this.pieces,
       vanishes: !this.quoted && this.spreads && (!this.literal || this.glob),
       spreads: this.spreads,
       ...(fields !== undefined ? { fields } : {}),
@@ -759,6 +904,7 @@ function ansiCQuoted(text: string, from: number): AnsiCString {
   let end = from;
   while (end < text.length && text[end] !== "'") end += text[end] === "\\" ? 2 : 1;
   end = Math.min(end, text.length);
+  spend(end - from);
   const body = text.slice(from, end);
   let value = "";
   let computed = false;
@@ -840,6 +986,7 @@ function pastSubstitution(text: string, at: number): number {
  */
 function closingQuote(text: string, open: number): number {
   for (let i = open + 1; i < text.length; i += 1) {
+    spend(1);
     if (text[i] === "\\") i += 1;
     else if (text[i] === "$" && text[i + 1] === "(") i = pastSubstitution(text, i);
     else if (text[i] === '"') return i;
@@ -851,8 +998,12 @@ function closingQuote(text: string, open: number): number {
 function closingParen(text: string, from: number): number {
   let depth = 1;
   for (let i = from; i < text.length; i += 1) {
+    spend(1);
     const ch = text[i]!;
     if (ch === "\\") {
+      i += 1;
+    } else if (ch === "$" && text[i + 1] === "$") {
+      // `$$` is a parameter: a quote after it is a plain one, not ANSI-C quoting.
       i += 1;
     } else if (ch === "$" && text[i + 1] === "'") {
       i = ansiCQuoted(text, i + 2).end;
@@ -874,6 +1025,7 @@ function closingParen(text: string, from: number): number {
 /** Index of the backtick that closes one opened before `from`, or the text's end. */
 function closingBacktick(text: string, from: number): number {
   for (let i = from; i < text.length; i += 1) {
+    spend(1);
     if (text[i] === "\\") i += 1;
     else if (text[i] === "`") return i;
   }
@@ -893,27 +1045,43 @@ const PARAMETER_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*/;
 const SPLAT_RE = /^"\$(?:@|\{@[^}"]*\}|\{[A-Za-z_][A-Za-z0-9_]*\[@\][^}"]*\})"/;
 
 /** The characters an extended glob puts in front of its `(` (`@(adopt)`). */
-const EXTGLOB_PREFIX_RE = /[@!+*?]$/;
+const EXTGLOB_PREFIXES = "@!+*?";
 
 /** A `{` that opens a group (or a `}` that closes one): followed by white space, a separator or the end. */
 const GROUP_BRACE_FOLLOWER_RE = /^(?:[\s;&|()]|$)/;
 
-/** Index of the `}` (or `]` for `$[`) that closes an expansion whose body starts at `from`, or the text's end. */
+/**
+ * Index of the `}` (or `]` for `$[`) that closes an expansion whose body
+ * starts at `from`, or the text's end. A `{` without a `$` opens nothing in
+ * it (`${V#{}`), except in the command list of `${ ...; }`.
+ */
 function closingBrace(text: string, from: number, close: "}" | "]"): number {
   const open = close === "}" ? "{" : "[";
+  const everyOpen = close === "]" || /[\s|]/.test(text[from] ?? "");
   let depth = 1;
   for (let i = from; i < text.length; i += 1) {
+    spend(1);
     const ch = text[i]!;
     if (ch === "\\") {
       i += 1;
     } else if (ch === "$" && text[i + 1] === "(") {
       i = pastSubstitution(text, i);
+    } else if (ch === "$" && text[i + 1] === "$") {
+      i += 1;
+    } else if (ch === "$" && text[i + 1] === "'") {
+      i = ansiCQuoted(text, i + 2).end;
+    } else if (ch === "$" && text[i + 1] === open) {
+      depth += 1;
+      i += 1;
     } else if (ch === "'") {
       const end = text.indexOf("'", i + 1);
       i = end === -1 ? text.length : end;
     } else if (ch === '"') {
       i = closingQuote(text, i);
-    } else if (ch === open) {
+    } else if (ch === "`") {
+      const end = closingBacktick(text, i + 1);
+      if (end < text.length) i = end;
+    } else if (ch === open && everyOpen) {
       depth += 1;
     } else if (ch === close) {
       depth -= 1;
@@ -962,6 +1130,22 @@ interface HereDocScan {
   doubt: boolean;
 }
 
+/**
+ * A braced expansion after its `$` that ends where the matcher finds its
+ * `}` and stays one word inside quotes: no quote, escape, nested expansion
+ * or parenthesis in it, and neither `@` nor `!`, which may name an array.
+ */
+const CERTAIN_BRACES_RE = /^\{[^'"\\`{}$()<>@!]*\}$/;
+
+/**
+ * What a command substitution holds when the matcher may misplace its end:
+ * a `case` (its patterns' `)`), a comment, a here-document, a backtick, a
+ * `${...}`, a `$[...]` or a line continuation (which may split any of
+ * them). The text stops where the matcher thinks the substitution ends, so
+ * the first of these sits in it whatever the shell makes of the rest.
+ */
+const MISPLACEABLE_SUBSTITUTION_RE = /\bcase\b|[#`]|<<|\$[{[]|\\\n/;
+
 /** `{NAME}` after a `$`: the one braced expansion whose end is certain. */
 const BRACED_NAME_RE = /^\{[A-Za-z_][A-Za-z0-9_]*\}$/;
 
@@ -988,19 +1172,30 @@ function shellSegments(
   substitutions: string[],
   scan: HereDocScan | null = null,
 ): ShellWord[][] {
+  spend(text.length);
   const segments: ShellWord[][] = [];
   // The here-documents whose operator was read and whose body is not yet.
   const pending: HereDoc[] = [];
   let words: ShellWord[] = [];
+  // Where the previous step of the loop below started, and so the word it
+  // starts: text the step read across a line end, while a here-document
+  // waits for its body, is a doubt.
+  let mark = 0;
   let word = new WordBuilder();
   let inWord = false;
   // The field of the word that an unquoted `$IFS` started last, and the ones before it.
   let field = new WordBuilder();
   let fields: ShellWord[] | null = null;
   const add = (rawPart: string, valuePart: string, part: WordPart): void => {
+    if (!inWord) word.at = mark;
     word.add(rawPart, valuePart, part);
     field.add(rawPart, valuePart, part);
     inWord = true;
+  };
+  /** The rest of the word is not certain to be its end. */
+  const openEnd = (): void => {
+    word.openEnd = true;
+    field.openEnd = true;
   };
   const endField = (): void => {
     if (field.value !== "") (fields ??= []).push(field.build());
@@ -1044,7 +1239,14 @@ function shellSegments(
     quoted: boolean,
   ): number => {
     const end = backtick ? closingBacktick(text, bodyStart) : closingParen(text, bodyStart);
-    substitutions.push(text.slice(bodyStart, end));
+    const body = text.slice(bodyStart, end);
+    substitutions.push(body);
+    const misplaceable = MISPLACEABLE_SUBSTITUTION_RE.test(body) || body.includes("$$'");
+    if (end >= text.length || (!backtick && misplaceable)) {
+      openEnd();
+      word.misread = true;
+      field.misread = true;
+    }
     const whole = text.slice(start, end + 1);
     add(whole, whole, quoted ? "quoted-computed" : "expansion");
     return end + 1;
@@ -1062,6 +1264,10 @@ function shellSegments(
       return quote + splat[0].length;
     }
     add(`${prefix}"`, "", prefix !== "" ? "quoted-computed" : "quoted");
+    if (prefix !== "") {
+      // A message catalogue may replace the whole string.
+      openEnd();
+    }
     let i = quote + 1;
     while (i < text.length && text[i] !== '"') {
       const c = text[i]!;
@@ -1102,11 +1308,14 @@ function shellSegments(
       // A substitution inside `${x:-$(...)}` runs when the expansion reaches
       // it, and so does the command list of `${ ...; }`.
       substitutions.push(...bodySubstitutions(`$${text.slice(j, end)}`));
-      if (scan !== null && !BRACED_NAME_RE.test(text.slice(j, end))) scan.doubt = true;
+      const braces = text.slice(j, end);
+      if (scan !== null && !BRACED_NAME_RE.test(braces)) scan.doubt = true;
+      if (!CERTAIN_BRACES_RE.test(braces)) openEnd();
     } else if (PARAMETER_NAME_RE.test(next)) {
       end = j + PARAMETER_NAME_RE.exec(text.slice(j))![0].length;
     } else if (SPECIAL_PARAMETER_RE.test(next)) {
       end = j + 1;
+      if (next === "@") openEnd();
     }
     if (end === -1) {
       add("$", "$", quoted ? "quoted" : "literal");
@@ -1191,9 +1400,6 @@ function shellSegments(
   };
 
   let i = 0;
-  // Where the previous step started: text it read across a line end, while
-  // a here-document waits for its body, is a doubt.
-  let mark = 0;
   while (i < text.length) {
     if (pending.length > 0 && text.slice(mark, i).includes("\n")) scan!.doubt = true;
     mark = i;
@@ -1223,7 +1429,7 @@ function shellSegments(
       i += 2;
     } else if (ch === "`") {
       i = substitution(i, i + 1, true, false);
-    } else if (ch === "&" && inWord && /[<>]$/.test(word.raw)) {
+    } else if (ch === "&" && inWord && "<>".includes(word.last)) {
       // `2>&1`, `<&3`: part of a redirection, not a separator.
       add(ch, ch, "literal");
       i += 1;
@@ -1237,7 +1443,7 @@ function shellSegments(
       i += 1;
     } else if (";&|\n\r()".includes(ch) || ((ch === "{" || ch === "}") && !inWord)) {
       // A `(` right after `@`, `!`, `+`, `*` or `?` may open an extended glob.
-      if (ch === "(" && inWord && EXTGLOB_PREFIX_RE.test(word.raw)) {
+      if (ch === "(" && inWord && EXTGLOB_PREFIXES.includes(word.last)) {
         word.globFromLast();
         field.globFromLast();
       }
@@ -1368,10 +1574,15 @@ function shellInputOf(words: ReadonlyArray<string>): ShellInput | null {
   let i = 0;
   if (words[0] !== undefined && programName(words[0]) === "env") i = afterEnvPrefix(words, 1);
   const shell = programName(words[i] ?? "");
-  if (!WRAPPING_SHELLS.has(shell)) return null;
+  return WRAPPING_SHELLS.has(shell) ? inputAfterShell(words, i + 1) : null;
+}
+
+/** {@link shellInputOf} for the words after the shell's own, which start at `from`. */
+function inputAfterShell(words: ReadonlyArray<string>, from: number): ShellInput | null {
   let command = false;
   let stdin = false;
-  for (i += 1; i < words.length; i += 1) {
+  for (let i = from; i < words.length; i += 1) {
+    spend(1);
     const word = words[i]!;
     if (word === "--") {
       const next = words[i + 1];
@@ -1409,12 +1620,21 @@ function windowsPlainText(text: string): string {
 }
 
 /**
- * Whether the text of a Windows shell call, every word after its program
- * joined with one space, holds the verb as words: the coarse rule of the
- * header, item 5.
+ * The verb the text of a Windows shell call, every word after its program
+ * joined with one space, holds as words: the coarse rule of the header,
+ * item 5.
  */
-function windowsShellHoldsVerb(text: string): boolean {
-  return WINDOWS_VERB_RE.test(windowsPlainText(text));
+function windowsOwnerVerb(text: string): VerbMatch | null {
+  spend(text.length);
+  const plain = windowsPlainText(text);
+  let matched = WINDOWS_VERB_RE.exec(plain);
+  if (matched === null) {
+    // The first such call has every later one's operands behind it.
+    const settings = WINDOWS_SETTINGS_RE.exec(plain);
+    const operands = settings === null ? "" : plain.slice(settings.index + settings[0].length);
+    if (WINDOWS_OWNER_SETTING_RE.test(operands)) matched = settings;
+  }
+  return matched === null ? null : windowsMatch(matched[0], "an owner's verb in a Windows shell");
 }
 
 /**
@@ -1442,6 +1662,7 @@ function windowsValueIsWrite(value: string): boolean {
  * named as data, or followed by a later `op`, is denied as well.
  */
 function windowsShellHoldsToolWrite(text: string): boolean {
+  spend(text.length);
   for (const variant of [text, text.replaceAll('\\"', '"')]) {
     const plain = windowsPlainText(variant);
     const call = WINDOWS_TOOL_CALL_RE.exec(plain);
@@ -1462,10 +1683,35 @@ function windowsShellHoldsToolWrite(text: string): boolean {
 interface VerbMatcher {
   /**
    * True when the words, from `at` on, run the verb (`binary`: what counts
-   * as the binary besides `o2b` itself, see {@link BinaryAlso}).
+   * as the binary besides `o2b` itself, see {@link BinaryAlso}). `failed`
+   * holds the readings of these words already found to be none.
    */
-  readonly verb: (words: ReadonlyArray<ShellWord>, at: number, binary: BinaryAlso) => boolean;
+  readonly verb: (
+    words: ReadonlyArray<ShellWord>,
+    at: number,
+    binary: BinaryAlso,
+    failed: Set<number>,
+  ) => boolean;
   readonly windows: (text: string) => boolean;
+  /** What matched, filled in by the first match; every reader stops there. */
+  readonly found: { match: VerbMatch | null };
+  /**
+   * The command strings already judged at their depth and found to run
+   * nothing: a row of computed words gives the same ones many times over.
+   */
+  readonly passed: Set<string>;
+}
+
+/** The part of a command that was read as a verb, for the answer of a refusal. */
+interface VerbMatch {
+  /** The verb it was read as. */
+  readonly verb: string;
+  /** The words as {@link shownWord} writes them. */
+  readonly words: string;
+  /** Whether a word of them is computed by the shell. */
+  readonly computed: boolean;
+  /** Where the first of them stands in the command line; null inside a command string. */
+  at: number | null;
 }
 
 /**
@@ -1513,8 +1759,32 @@ function programOf(word: ShellWord): string {
  */
 type BinaryAlso = "none" | "package" | "entry-file";
 
-/** The product's entry file, by its last three path segments, either slash, any case. */
-const ENTRY_FILE_RE = /(?:^|[\\/])src[\\/]cli[\\/]main\.ts$/i;
+/** The product's entry file as a path below a folder, with and without its extension. */
+const ENTRY_FILE_PATHS: ReadonlyArray<string> = ["/src/cli/main.ts", "/src/cli/main"];
+
+/** The product's entry file by its last three path segments, any case, the extension left to the runtime. */
+const ENTRY_FILE_RE = /(?:^|\/)src\/cli\/main(?:\.[cm]?[jt]sx?)?$/i;
+
+/**
+ * A path with either slash as `/`, and its empty, `.` and `..` segments
+ * resolved. A `..` with nothing before it leaves the folder the path stands
+ * in, which is not known, so the rest starts at a folder.
+ */
+function resolvedPath(path: string): string {
+  const [first = "", ...others] = path.replaceAll("\\", "/").split("/");
+  const kept = first === "." || first === ".." ? [""] : [first];
+  for (const segment of others) {
+    if (segment === "..") {
+      if (kept.length > 1) kept.pop();
+      else kept[0] = "";
+    } else if (segment !== "" && segment !== ".") kept.push(segment);
+  }
+  return kept.length === 1 && others.length > 0 ? `${kept[0]}/` : kept.join("/");
+}
+
+/** Whether a word names the product's entry file. */
+const isEntryFile = (word: ShellWord): boolean =>
+  ENTRY_FILE_RE.test(resolvedPath(word.value)) || ENTRY_FILE_RE.test(resolvedPath(word.raw));
 
 /** True when the word names the verb's binary (or, after a runner, its package; after a runtime, the entry file). */
 function isBinary(word: ShellWord, also: BinaryAlso): boolean {
@@ -1522,7 +1792,7 @@ function isBinary(word: ShellWord, also: BinaryAlso): boolean {
     O2B_BINARY_NAMES.has(baseName(word.value)) ||
     O2B_BINARY_NAMES.has(baseName(word.raw)) ||
     (also === "package" && O2B_PACKAGE_RE.test(word.value)) ||
-    (also === "entry-file" && (ENTRY_FILE_RE.test(word.value) || ENTRY_FILE_RE.test(word.raw)))
+    (also === "entry-file" && isEntryFile(word))
   );
 }
 
@@ -1531,47 +1801,165 @@ const literalStart = (word: ShellWord): string =>
   word.computed ? word.value.slice(0, word.computedFrom) : word.value;
 
 /**
- * Whether a computed word may spell one of `spellings` (`null`: any word):
- * one of them starts with the word's literal start, so `--project=$P`
- * never spells a subcommand.
+ * Whether a computed word may spell one of `spellings`: one of them starts
+ * with the word's literal start, so `--project=$P` never spells a
+ * subcommand, and, for a word that stays one word, ends with its literal
+ * end, so `"$DIR/a.log"` does not either. A word that may expand to several
+ * words keeps its end on the last of them, which may be an operand
+ * (`$A.md` with `A` holding `accept about-me`), so only its start counts.
  */
-const maySpell = (word: ShellWord, spellings: ReadonlyArray<string> | null): boolean =>
-  spellings === null || spellings.some((spelling) => spelling.startsWith(literalStart(word)));
+const maySpell = (word: ShellWord, spellings: ReadonlyArray<string>): boolean =>
+  fits(literalStart(word), word.spreads ? "" : word.tail, spellings);
+
+/** Whether one of `spellings` starts with `start` and ends with `end`, the two not overlapping. */
+const fits = (start: string, end: string, spellings: ReadonlyArray<string>): boolean =>
+  spellings.some(
+    (spelling) =>
+      spelling.length >= start.length + end.length &&
+      spelling.startsWith(start) &&
+      spelling.endsWith(end),
+  );
+
+const BINARY_NAMES: ReadonlyArray<string> = [...O2B_BINARY_NAMES];
+/** What a package runner takes for the binary. */
+const RUNNABLE_NAMES: ReadonlyArray<string> = [...BINARY_NAMES, O2B_PACKAGE];
+
+/**
+ * Whether a computed word may name the binary (`isBinary` for `also`), by
+ * the literal text that ends it: `$DIR/o2b` may, `$DIR/run.sh` may not,
+ * whatever `DIR` holds. After a package runner every computed word may: it
+ * may be an address of the package (a folder, an archive, a repository). A
+ * word that may become several may hold the runner itself (`$P@latest` with
+ * `P` holding `npx open-second-brain`), so there an end of the package's
+ * name or its version may be the binary too.
+ */
+function mayBeBinary(word: ShellWord, also: BinaryAlso): boolean {
+  const end = word.tail.toLowerCase();
+  if (end === "" || also === "package") return true;
+  if (word.spreads && (end.startsWith("@") || end.includes(O2B_PACKAGE))) return true;
+  return NAMED_AFTER_BINARY_RE.test(end) || endsAsBinary(end, also);
+}
+
+/** A file named after the binary at the end of a path (`/o2b.ps1`, `/o2b-dev`): a launcher of it. */
+const NAMED_AFTER_BINARY_RE = /[\\/]o2b[^\\/]*$/i;
+
+/**
+ * Whether `end`, the literal end of a word in lower case, fits a name of
+ * the binary. A folder in it settles the base name; an end without one may
+ * be the end of any of the names.
+ */
+function endsAsBinary(end: string, also: BinaryAlso): boolean {
+  const base = baseName(end);
+  const wholeName = base.length < end.length;
+  const names = also === "package" ? RUNNABLE_NAMES : BINARY_NAMES;
+  if (names.some((name) => (wholeName ? name === base : name.endsWith(end)))) return true;
+  if (also === "package") return false;
+  const path = resolvedPath(end);
+  // The entry file runs by itself as well as after a runtime, a folder after one only.
+  if (path === "/") return also === "entry-file";
+  if (ENTRY_FILE_RE.test(path)) return true;
+  const stem = path.replace(/\.[cm]?[jt]sx?$/, "");
+  return ENTRY_FILE_PATHS.some((entry) => entry.endsWith(path) || entry.endsWith(stem));
+}
+
+/**
+ * Whether a computed word writes a part of one of `spellings` out: what
+ * stands before and after the text the shell computes is not empty and
+ * fits it (`ac$X`, `"$X"cept`). Such a part names the verb as a whole
+ * word does.
+ */
+const writesPartOf = (start: string, end: string, spellings: ReadonlyArray<string>): boolean =>
+  start.length + end.length > 0 && fits(start, end, spellings);
+
+/** {@link writesPartOf} for the binary, by the base name of what is written. */
+function writesPartOfBinary(word: ShellWord, also: BinaryAlso): boolean {
+  if (!mayBeBinary(word, also)) return false;
+  if (also === "package" && word.raw.toLowerCase().includes(O2B_PACKAGE)) return true;
+  const end = word.tail.toLowerCase();
+  // A folder after the computed part leaves only the name behind it.
+  if (/[\\/]/.test(end))
+    return endsAsBinary(end, also) && (also !== "none" || !/^\/main\b/.test(resolvedPath(end)));
+  const start = baseName(literalStart(word));
+  return (
+    writesPartOf(start, end, BINARY_NAMES) ||
+    (also === "package" && writesPartOf(start.split("@")[0]!, "", RUNNABLE_NAMES)) ||
+    (also === "package" && writesPartOf("", end.split("@")[0]!, RUNNABLE_NAMES)) ||
+    (also === "entry-file" && writesPartOf(start, end, ["main.ts"]))
+  );
+}
+
+/** The characters of a glob or brace pattern, which stand for others. */
+const PATTERN_CHARS_RE = /[[\]{}(),|!@+*?^-]/g;
+
+/**
+ * Whether a bracket, brace or extended glob pattern writes two or more
+ * characters of one of `spellings` in a row (`[o]2b`, `{a,}ccept`).
+ */
+function patternWrites(word: ShellWord, spellings: ReadonlyArray<string>): boolean {
+  if (!word.pattern) return false;
+  const letters = word.pieces.map((piece) => (piece.text.startsWith("$") ? "/" : piece.text));
+  const runs = letters
+    .join("")
+    .replace(PATTERN_CHARS_RE, "")
+    .toLowerCase()
+    .split(/[^a-z0-9.]+/);
+  return runs.some((run) => run.length > 1 && spellings.some((spelling) => spelling.includes(run)));
+}
 
 /** One place of the verb's words: the word it takes, and the spellings a computed word may take there. */
 interface Slot {
   readonly is: (word: ShellWord) => boolean;
-  /** The words a computed word may spell here (`null`: any). */
-  readonly spellings: ReadonlyArray<string> | null;
+  /** Whether a word the shell computes may stand here. */
+  readonly may: (word: ShellWord) => boolean;
+  /** Whether such a word writes a part of this place's word out ({@link writesPartOf}). */
+  readonly part: (word: ShellWord) => boolean;
+  /** The words that stand here written out. */
+  readonly spellings: ReadonlyArray<string>;
+  /** Whether this is the place of the binary, compared by base name and without case. */
+  readonly binary: boolean;
   /** Whether a word that may expand to several words may stand for this place and every later one. */
   readonly spreads: boolean;
 }
 
 /** The place of one fixed word (`brain`, `pulse`, `tool-call`). */
-const wordSlot = (expected: string): Slot => ({
-  is: (word) => word.value === expected,
-  spellings: [expected],
-  spreads: true,
-});
+const wordSlot = (expected: string): Slot => oneOfSlot(new Set([expected]));
 
 /** The place of a subcommand of `names`. */
-const oneOfSlot = (names: ReadonlySet<string>): Slot => ({
-  is: (word) => names.has(word.value),
-  spellings: [...names],
-  spreads: true,
-});
+const oneOfSlot = (names: ReadonlySet<string>): Slot => {
+  const spellings = [...names];
+  return {
+    is: (word) => names.has(word.value),
+    may: (word) => maySpell(word, spellings),
+    part: (word) =>
+      writesPartOf(literalStart(word), word.tail, spellings) || patternWrites(word, spellings),
+    spellings,
+    binary: false,
+    spreads: true,
+  };
+};
 
 /**
- * The place of the binary: `o2b` (with `also`), or any word the shell
- * computes. A word that may expand to several words is not read as the
- * whole command here: that would deny `$EDITOR notes.md` (an accepted
- * miss, see the header).
+ * The place of the binary: `o2b` (with `also`), or a word the shell
+ * computes whose literal end allows it ({@link mayBeBinary}). A word that
+ * may expand to several words is not read as the whole command here: that
+ * would deny `$EDITOR notes.md` (an accepted miss, see the header).
  */
 const binarySlot = (also: BinaryAlso): Slot => ({
   is: (word) => isBinary(word, also),
-  spellings: null,
+  may: (word) => mayBeBinary(word, also),
+  part: (word) => writesPartOfBinary(word, also) || patternWrites(word, BINARY_NAMES),
+  spellings: BINARY_NAMES,
+  binary: true,
   spreads: false,
 });
+
+/** That place for each of its readings. */
+const BINARY_SLOTS: Readonly<Record<BinaryAlso, Slot>> = {
+  none: binarySlot("none"),
+  package: binarySlot("package"),
+  "entry-file": binarySlot("entry-file"),
+};
+const BINARY_SLOT_COUNT = Object.keys(BINARY_SLOTS).length;
 
 /**
  * Whether the words from `at` on can be read as `slots`, then as `rest`
@@ -1584,33 +1972,472 @@ const binarySlot = (also: BinaryAlso): Slot => ({
  * left to judge: the words it expands to may be anything). After a
  * computed first word that reading is left out: it would deny every
  * `$EDITOR $FILE` (an accepted miss, see the header).
+ *
+ * A reading in which no word is written out, not even in part, every place
+ * taken by a computed word (`$A $B $C`), says nothing about the verb: it
+ * counts only when `named` finds the verb in the rest of the command, or
+ * `gives` finds the text of one of the words there, or when a word is misread (item 3 of the
+ * header). Returns the index after the last word of the reading, or -1.
+ *
+ * `failed` holds the readings that led nowhere. Where a reading goes on from
+ * a word does not depend on where it began, so all places of a segment share
+ * it, `verb` telling the verbs apart.
  */
-function slotsFrom(
+function slotsFrom(row: {
+  readonly words: ReadonlyArray<ShellWord>;
+  readonly at: number;
+  readonly slots: ReadonlyArray<Slot>;
+  readonly rest: (next: number) => boolean;
+  /** Whether the command names the verb, `next` being the first word after it. */
+  readonly named: (next: number) => boolean;
+  readonly gives: Evidence["gives"];
+  readonly failed: Set<number>;
+  readonly verb: number;
+}): number {
+  const { words, slots, rest, named, gives, failed, verb } = row;
+  const program = Object.values(BINARY_SLOTS).indexOf(slots[0]!);
+  // `binary`: the first word is written out; `any`: some word is, or a part of one.
+  const from = (j: number, p: number, binary: boolean, any: boolean): number => {
+    if (p === slots.length) return rest(j) && (any || named(j)) ? j : -1;
+    const word = words[j];
+    if (word === undefined) return -1;
+    // The binary's reading counts only while its place is open.
+    const place = p === 0 ? program : p + BINARY_SLOT_COUNT;
+    const key = ((j * 8 + verb) * 8 + place) * 4 + (binary ? 2 : 0) + (any ? 1 : 0);
+    if (failed.has(key)) return -1;
+    spend(READING_STEPS);
+    const slot = slots[p]!;
+    if (word.vanishes) {
+      const end = from(j + 1, p, binary, any);
+      if (end !== -1) return end;
+    }
+    const asWritten = slot.is(word);
+    const may = !asWritten && word.computed && slot.may(word);
+    if (asWritten || may) {
+      const names = any || asWritten || word.misread || slot.part(word) || gives(word, slot);
+      const end = from(j + 1, p + 1, p === 0 ? asWritten : binary, names);
+      if (end !== -1) return end;
+    }
+    if (binary && slot.spreads && word.spreads && (may || slot.may(word))) return j + 1;
+    failed.add(key);
+    return -1;
+  };
+  return from(row.at, 0, false, false);
+}
+
+/** What a command says about the words the shell computes in it. */
+interface Evidence {
+  /** Whether it names the verb of `slots`: the binary, or a word for each place after it. */
+  readonly names: (slots: ReadonlyArray<Slot>) => boolean;
+  /** Whether it gives `word`, or a part of it, the text of its place. */
+  readonly gives: (word: ShellWord, slot: Slot) => boolean;
+  /** The place of the last computed word of a row it gives the name of a setting only the owner writes. */
+  readonly lastSetting: (words: ReadonlyArray<ShellWord>) => number;
+}
+
+/** The binary named in a text, as a program: not a part of a longer name (`o2b-hook`, `.o2b-vault.json`). */
+const BINARY_NAMED_RE = /(?<![a-z0-9_])o2b(?:\.(?:js|exe|cmd))?(?![a-z0-9_-]|\.[a-z0-9])/;
+/** The package named in a text as a word of its own: a folder of that name says nothing. */
+const PACKAGE_NAMED_RE = /(?<![a-z0-9_/\\.-])open-second-brain(?![a-z0-9_/\\.-])/;
+/** The entry file named in a text. */
+const ENTRY_FILE_NAMED_RE = /src[\\/]+cli[\\/]+main(?![a-z0-9_-])/;
+/** A run of letters: any other character may be what the command splits words at (`IFS=_ read ...`). */
+const NAME_RE = /[a-z]+/g;
+
+/** The shell's own `set` with its options, which is no name either. */
+const SHELL_OPTIONS_SET_RE = /\bset\s+[-+]/g;
+
+/** An escape of one character by its number, as ANSI-C quoting and `printf` read it. */
+const NUMBERED_ESCAPE_RE =
+  /\\(?:x\{([0-9A-Fa-f]+)\}?|x([0-9A-Fa-f]{1,2})|u([0-9A-Fa-f]{1,4})|U([0-9A-Fa-f]{1,8})|([0-7]{1,4}))/g;
+/** An escape of white space or of a control character by its letter (`\n`, `\t`). */
+const LETTER_ESCAPE_RE = /\\[abefnrtv]/g;
+
+/** The text with the numbered escapes replaced by their characters, a NUL by a space: a word ends there. */
+const escapesDecoded = (text: string): string =>
+  text.replace(NUMBERED_ESCAPE_RE, (_escape, ...groups: (string | undefined)[]) => {
+    const at = groups.findIndex((digits) => digits !== undefined);
+    const digits = groups[at]!;
+    const code = at === 4 ? Number.parseInt(digits, 8) : Number.parseInt(digits.slice(-6), 16);
+    const point = at === 2 || at === 3 ? code : code & 0xff;
+    return point === 0 || point > 0x7f ? " " : String.fromCharCode(point);
+  });
+
+/** The text without its quotes, backslashes, line continuations and NULs, in lower case. */
+const quotesRemoved = (text: string): string =>
+  text
+    .replaceAll("\\\n", "")
+    .replace(/\$(?=["'])|["'\\\0]/g, "")
+    .toLowerCase();
+
+/**
+ * An assignment in a text without its quotes: the name, `+` when it
+ * appends, and the value, or the `(` of an array's. The search for the end
+ * of an index stops at the second `[` in it, so that a text of many `a[`
+ * is not read to its end from each of them.
+ */
+const VALUE_GIVEN_RE =
+  /(?<![a-z0-9_-])([a-z_][a-z0-9_]*)(?:\[(?:[^[\]\n]|\[[^[\]\n]*\])*\])?(\+?)=(\(|[^\s;&|()<>`]*)/g;
+/** The start of a default an expansion assigns: `${V:=view}`, `${V=view}`, with or without an index. */
+const DEFAULT_GIVEN_RE = /\$\{([a-z_][a-z0-9_]*)(?:\[(?:[^[\]\n]|\[[^[\]\n]*\])*\])?:?=/g;
+/** The names and the list of a loop. */
+const LOOP_LIST_RE = /\b(?:for|select)\s+([a-z_][a-z0-9_]*)\s+in\s+([^;\n]*)/g;
+/** A command that fills variables from what it reads, up to the end of its words. */
+const FILLING_RE = /\b(?:read|mapfile|readarray|getopts|printf\s+-v)\b([^;&|<>()\n]*)/g;
+
+/** More of an assigned value, behind an expansion in it. */
+const VALUE_REST_RE = /[^\s;&|()<>`]*/y;
+/** A parameter without braces inside an assigned value. */
+const PARAMETER_IN_VALUE_RE = /\$(?:[a-z_][a-z0-9_]*|[0-9@*#?!$-])/y;
+
+/**
+ * Where each expansion of a text ends: the index of the `{` of a `${`, of
+ * the `(` of a `$(` or of an opening backtick, to that of the character that
+ * closes it. One pass finds them all, so that a text of many openings is
+ * not read to its end from each of them; one that is never closed has no
+ * entry. A `}` closes the nearest `${` alone, as in Bash: a plain `{` opens
+ * nothing.
+ */
+function expansionEnds(text: string): ReadonlyMap<number, number> {
+  spend(text.length);
+  const ends = new Map<number, number>();
+  const open: { readonly ch: string; readonly at: number }[] = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    const top = open.at(-1)?.ch;
+    if (ch === "\\") {
+      i += 1;
+    } else if (ch === "$" && (text[i + 1] === "{" || text[i + 1] === "(")) {
+      i += 1;
+      open.push({ ch: text[i]!, at: i });
+    } else if (ch === "'" && top !== '"') {
+      const end = text.indexOf("'", i + 1);
+      if (end === -1) continue;
+      i = end;
+    } else if ((ch === '"' || ch === "`") && top !== ch) {
+      open.push({ ch, at: i });
+    } else if (ch === "(" && top === "(") {
+      open.push({ ch, at: i });
+    } else if (
+      ((ch === '"' || ch === "`") && top === ch) ||
+      (ch === "}" && top === "{") ||
+      (ch === ")" && top === "(")
+    ) {
+      ends.set(open.pop()!.at, i);
+    }
+  }
+  return ends;
+}
+
+/** The text a value writes out between the expansions in it, in lower case and without quotes. */
+function writtenPieces(value: string): string[] {
+  const ends = expansionEnds(value);
+  const pieces: string[] = [];
+  let from = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i]!;
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (ch !== "$" && ch !== "`") continue;
+    let end = i;
+    if (ch === "`") end = ends.get(i) ?? i;
+    else if (value[i + 1] === "{" || value[i + 1] === "(") end = ends.get(i + 1) ?? value.length;
+    else {
+      PARAMETER_IN_VALUE_RE.lastIndex = i;
+      end = i + (PARAMETER_IN_VALUE_RE.exec(value)?.[0].length ?? 1) - 1;
+    }
+    if (end === i) continue;
+    pieces.push(value.slice(from, i));
+    i = end;
+    from = end + 1;
+  }
+  pieces.push(value.slice(from));
+  return pieces.map(quotesRemoved);
+}
+
+/**
+ * The assigned value that goes on from `at` in a text: up to white space or
+ * an operator outside its expansions, a command substitution without its
+ * body, since what a program makes is not text the command writes out.
+ */
+function assignedValue(text: string, at: number, ends: ReadonlyMap<number, number>): string {
+  let value = "";
+  let i = at;
+  for (;;) {
+    VALUE_REST_RE.lastIndex = i;
+    const run = VALUE_REST_RE.exec(text)![0];
+    spend(run.length + 1);
+    // A `${` in it whose body holds what else would end the value is stepped over.
+    let brace = run.indexOf("${");
+    while (brace !== -1 && (ends.get(i + brace + 1) ?? 0) < i + run.length)
+      brace = run.indexOf("${", brace + 2);
+    const end = brace === -1 ? undefined : ends.get(i + brace + 1);
+    if (end !== undefined) {
+      value += text.slice(i, end + 1);
+      spend(end + 1 - i);
+      i = end + 1;
+      continue;
+    }
+    value += run;
+    i += run.length;
+    const close = ends.get(i);
+    if (close === undefined || (text[i] === "(" && !run.endsWith("$"))) return value;
+    value += text[i] === "(" ? "()" : "``";
+    i = close + 1;
+  }
+}
+
+/** Every word of every verb a computed word may be given. */
+const GIVEN_SPELLINGS: ReadonlyArray<string> = [
+  ...BINARY_NAMES,
+  ..."view accept brain rules classify repair pulse settings".split(" "),
+  ...REPAIR_OWNER_SUBCOMMANDS,
+  ...PULSE_WRITE_SUBCOMMANDS,
+  ...SETTINGS_WRITE_SUBCOMMANDS,
+  ...OWNER_SETTING_NAMES,
+];
+
+/** What a command gives a variable, as far as it can make a word of a verb. */
+interface GivenValues {
+  /** Values, or pieces of a list, that are a part of such a word. */
+  readonly parts: Set<string>;
+  /** Such words that stand inside a value, for an expansion that cuts it. */
+  readonly inside: Set<string>;
+  /** Whether a value is appended to another. */
+  appended: boolean;
+  /** Whether a value holds a part that is itself computed (`V=vi$X`). */
+  open: boolean;
+}
+
+/** What {@link commandEvidence} reads of a command, once. */
+interface CommandReading {
+  /** The binary, its entry file, its package or a setting only the owner writes stands in it. */
+  readonly namesProduct: boolean;
+  readonly names: ReadonlySet<string>;
+  readonly given: ReadonlyMap<string, GivenValues>;
+  /** The variables it fills from what it reads. */
+  readonly filled: ReadonlySet<string>;
+}
+
+function readEvidence(text: string): CommandReading {
+  const joined = quotesRemoved(escapesDecoded(text));
+  // Read again with `\n` and its kin as the white space `printf` writes.
+  const spaced = quotesRemoved(escapesDecoded(text.replace(LETTER_ESCAPE_RE, " ")));
+  const readings = [...new Set([text.toLowerCase(), joined, spaced])];
+  spend(text.length * readings.length);
+  const names = new Set(
+    readings.flatMap((reading) => reading.replace(SHELL_OPTIONS_SET_RE, " ").match(NAME_RE) ?? []),
+  );
+  // The `done` that ends a loop is no name: one counts past those of the loops.
+  if ((joined.match(/\bdone\b/g) ?? []).length <= (joined.match(/\bdo\b/g) ?? []).length)
+    names.delete("done");
+  const given = new Map<string, GivenValues>();
+  const give = (to: string, asWritten: string, appended: boolean): void => {
+    const value = quotesRemoved(asWritten);
+    const values = given.get(to) ?? {
+      parts: new Set<string>(),
+      inside: new Set<string>(),
+      appended: false,
+      open: false,
+    };
+    given.set(to, values);
+    spend(GIVEN_SPELLINGS.length + value.length);
+    const pieces = writtenPieces(asWritten);
+    if (pieces.length > 1) values.open = true;
+    values.appended ||= appended || pieces.length > 1;
+    for (const spelling of GIVEN_SPELLINGS) {
+      if (value.includes(spelling)) values.inside.add(spelling);
+      for (const piece of pieces)
+        if (piece !== "" && spelling.includes(piece)) values.parts.add(piece);
+    }
+  };
+  const filled = new Set(["reply", "mapfile"]);
+  // The text as it is, too: a quoted `}` closes no expansion in it.
+  for (const reading of readings) {
+    const ends = expansionEnds(reading);
+    for (const { 0: whole, 1: to, 2: plus, 3: value, index } of reading.matchAll(VALUE_GIVEN_RE)) {
+      const from = index + whole.length;
+      const values =
+        value === "("
+          ? reading.slice(from, closingParen(reading, from)).split(/[^a-z0-9.]+/)
+          : [assignedValue(reading, from - value!.length, ends)];
+      for (const one of values) give(to!, one, plus !== "");
+    }
+    for (const { 0: whole, 1: to, index } of reading.matchAll(DEFAULT_GIVEN_RE)) {
+      const from = index + whole.length;
+      const end = ends.get(index + 1) ?? reading.indexOf("}", from);
+      give(to!, reading.slice(from, end === -1 ? undefined : end), false);
+    }
+    for (const [, to, list] of reading.matchAll(LOOP_LIST_RE))
+      for (const one of list!.split(/[^a-z0-9.]+/)) give(to!, one, false);
+    for (const [, words] of reading.matchAll(FILLING_RE))
+      for (const one of words!.match(/[a-z_][a-z0-9_]*/g) ?? []) filled.add(one);
+  }
+  return {
+    namesProduct: readings.some(
+      (reading) =>
+        BINARY_NAMED_RE.test(reading) ||
+        PACKAGE_NAMED_RE.test(reading) ||
+        ENTRY_FILE_NAMED_RE.test(reading) ||
+        [...OWNER_SETTINGS].some((key) => reading.includes(key)),
+    ),
+    names,
+    given,
+    filled,
+  };
+}
+
+/** The parameter a computed part of a word expands, and whether it is that parameter alone. */
+const PARAMETER_RE = /^\$(?:\{[#!]?([a-z_][a-z0-9_]*|[0-9]+|[@*])|([a-z_][a-z0-9_]*|[0-9@*]))/;
+
+/**
+ * Whether the text a command gives the parts of `word` makes `spelling`: a
+ * part written out as it is, a variable as each value given to it (values
+ * appended to each other in any order), any other part as any text. At
+ * least one character has to be given.
+ */
+function givenAs(word: ShellWord, spelling: string, slot: Slot, reading: CommandReading): boolean {
+  const { given, filled, names } = reading;
+  // How far the parts so far spell it: by any text alone, or with a character given.
+  let open = new Set([0]);
+  let sure = new Set<number>();
+  for (const piece of word.pieces) {
+    spend(1);
+    const text = slot.binary ? piece.text.toLowerCase() : piece.text;
+    const step = (from: ReadonlySet<number>, part: string): number[] =>
+      [...from].filter((at) => spelling.startsWith(part, at)).map((at) => at + part.length);
+    if (!piece.computed) {
+      // A folder in front of the binary leaves only the name behind it.
+      const name = slot.binary ? baseName(text) : text;
+      if (name.length < text.length) [open, sure] = [new Set([0]), new Set()];
+      if (name !== "")
+        [open, sure] = [new Set(), new Set([...step(open, name), ...step(sure, name)])];
+      continue;
+    }
+    const lower = piece.text.toLowerCase();
+    const parameter = PARAMETER_RE.exec(lower);
+    const variable = parameter?.[1] ?? parameter?.[2] ?? "";
+    const values = given.get(variable);
+    const reads = filled.has(variable) || /^[0-9@*]/.test(variable);
+    if (values?.inside.has(spelling) || (reads && names.has(spelling))) return true;
+    const beyond = (from: ReadonlySet<number>): Set<number> => {
+      const first = Math.min(...from);
+      return new Set(Array.from({ length: spelling.length + 1 }, (_, at) => at).slice(first));
+    };
+    if (values?.open) open = beyond(open);
+    let reached = new Set(sure);
+    for (let more = true; more;) {
+      more = false;
+      for (const part of values?.parts ?? [])
+        for (const at of [...step(open, part), ...step(reached, part)])
+          if (!reached.has(at)) {
+            reached.add(at);
+            more = values!.appended;
+          }
+    }
+    if (values?.open) reached = beyond(reached);
+    open = beyond(open);
+    sure = sure.size > 0 ? new Set([...beyond(sure), ...reached]) : reached;
+  }
+  return sure.has(spelling.length);
+}
+
+/** The names of the parameters in a word, which are no text of it. */
+const PARAMETER_NAMES_RE = /\$\{?[A-Za-z_][A-Za-z0-9_]*/g;
+/** A parameter named after the binary (`$O2B_BIN`). */
+const BINARY_PARAMETER_RE = /^\$\{?[a-z0-9_]*o2b/i;
+
+/**
+ * Whether a computed word has the text of its place from the command: it is
+ * a parameter named after the binary, holds the word in what it writes out
+ * (`$(echo view)`), or is given it ({@link givenAs}).
+ */
+const givesPlace = (word: ShellWord, slot: Slot, reading: CommandReading): boolean =>
+  (slot.binary &&
+    word.pieces.some((piece) => piece.computed && BINARY_PARAMETER_RE.test(piece.text))) ||
+  (word.raw.replace(PARAMETER_NAMES_RE, "$").match(/[A-Za-z]+/g) ?? []).some((name) =>
+    slot.spellings.includes(name),
+  ) ||
+  slot.spellings.some((spelling) => givenAs(word, spelling, slot, reading));
+
+/**
+ * What the command whose whole text is `text` says about its computed words
+ * (item 3 of the header). It is read as it is and with its numbered escapes
+ * decoded and its quotes, backslashes, line continuations and NULs removed,
+ * so a name put together by quoting counts, at any depth. Asked only for
+ * a reading in which every word is computed, and read once per command.
+ */
+function commandEvidence(text: string): Evidence {
+  let read: CommandReading | null = null;
+  const reading = (): CommandReading => (read ??= readEvidence(text));
+  // One word stands in many readings, and equal words in many lines.
+  const judgedWords = new Map<Slot, Map<string, boolean>>();
+  const evidence: Evidence = {
+    names: (slots) =>
+      reading().namesProduct ||
+      slots.slice(1).every((slot) => slot.spellings.some((word) => reading().names.has(word))),
+    gives: (word, slot) => {
+      let known = judgedWords.get(slot);
+      if (known === undefined) judgedWords.set(slot, (known = new Map()));
+      let given = known.get(word.raw);
+      if (given === undefined) known.set(word.raw, (given = givesPlace(word, slot, reading())));
+      return given;
+    },
+    lastSetting: lastWhere((word) => word.computed && evidence.gives(word, OWNER_SETTING_SLOT)),
+  };
+  return evidence;
+}
+
+/** The words of the verbs, which a refusal may repeat. */
+const VERB_WORDS: ReadonlySet<string> = new Set([
+  ..."view accept brain rules classify repair pulse settings tool-call brain_pulse".split(" "),
+  ...REPAIR_OWNER_SUBCOMMANDS,
+  ...PULSE_WRITE_SUBCOMMANDS,
+  ...SETTINGS_WRITE_SUBCOMMANDS,
+]);
+
+/** A word that is one parameter by its name and nothing else, in double quotes or not. */
+const LONE_PARAMETER_RE = /^("?)\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})\1$/;
+
+/**
+ * A matched word as a refusal may show it: a word of the verb as it is,
+ * the binary as `o2b`, a word that is one parameter by that name, and any
+ * other computed word by nothing of its text, which may hold a secret
+ * (`${KEY:-...}`, `$(login 'pa$word')`).
+ */
+function shownWord(word: ShellWord): string {
+  if (!word.computed) return VERB_WORDS.has(word.value) ? word.value : "o2b";
+  const parameter = LONE_PARAMETER_RE.exec(word.raw);
+  return parameter === null ? "<computed word>" : `$${parameter[2] ?? parameter[3]}`;
+}
+
+/** The words from `at` to `end`, read as `verb`. */
+const verbMatch = (
   words: ReadonlyArray<ShellWord>,
   at: number,
-  slots: ReadonlyArray<Slot>,
-  rest: (next: number) => boolean,
-): boolean {
-  const tried = new Set<string>();
-  const from = (j: number, p: number, written: boolean): boolean => {
-    if (p === slots.length) return rest(j);
-    const key = `${j}:${p}:${written}`;
-    if (tried.has(key)) return false;
-    tried.add(key);
-    const word = words[j];
-    if (word === undefined) return false;
-    const slot = slots[p]!;
-    if (word.vanishes && from(j + 1, p, written)) return true;
-    const asWritten = slot.is(word);
-    if (
-      (asWritten || (word.computed && maySpell(word, slot.spellings))) &&
-      from(j + 1, p + 1, p === 0 ? asWritten : written)
-    )
-      return true;
-    return written && slot.spreads && word.spreads && maySpell(word, slot.spellings);
+  end: number,
+  verb: string,
+): VerbMatch => {
+  const matched = words.slice(at, end);
+  return {
+    verb,
+    words: matched.map(shownWord).join(" "),
+    computed: matched.some((word) => word.computed),
+    at: words[at]!.at,
   };
-  return from(at, 0, false);
-}
+};
+
+/** The words of the verb in the text a Windows shell matched, nothing else of it. */
+const windowsMatch = (matched: string, verb: string): VerbMatch => ({
+  verb,
+  words: ["o2b", ...matched.split(/\s+/).filter((word) => VERB_WORDS.has(word.toLowerCase()))].join(
+    " ",
+  ),
+  computed: false,
+  at: null,
+});
 
 /** The settings command's flags that take their value as the next word. */
 const SETTINGS_VALUE_FLAGS: ReadonlySet<string> = new Set(["--vault", "--agent"]);
@@ -1624,6 +2451,9 @@ const isLiteralFlag = (word: ShellWord): boolean => LITERAL_FLAG_RE.test(literal
 /** The names of the settings only the owner writes, as a computed word may spell them. */
 const OWNER_SETTING_SPELLINGS: ReadonlyArray<string> = [...OWNER_SETTING_NAMES];
 
+/** Such a name as a place of its own, for what the command gives a computed word there. */
+const OWNER_SETTING_SLOT = oneOfSlot(OWNER_SETTING_NAMES);
+
 /** Whether a computed word may spell a setting only the owner writes (the command trims a name). */
 const maySpellOwnerSetting = (word: ShellWord): boolean => {
   const start = literalStart(word).trimStart();
@@ -1631,18 +2461,19 @@ const maySpellOwnerSetting = (word: ShellWord): boolean => {
 };
 
 /**
- * Whether the setting name the settings command reads from `args` (its
- * first operand, after its flags, as its flag parser reads them) may be
+ * Whether the setting name the settings command reads from `words`, from
+ * `next` on (its first operand, after its flags, as its flag parser reads them), may be
  * one only the owner writes although no word spells it as written: a
  * computed word before or in the name's place that may spell such a name.
  * A flag written out (`--json`, `--vault="$PWD"`) is a flag, and a
  * `--vault` or `--agent` written out takes the next word as its value.
  */
-function settingNameComputed(args: ReadonlyArray<ShellWord>): boolean {
-  for (let i = 0; i < args.length; i += 1) {
-    const word = args[i]!;
+function settingNameComputed(words: ReadonlyArray<ShellWord>, next: number): boolean {
+  for (let i = next; i < words.length; i += 1) {
+    spend(1);
+    const word = words[i]!;
     if (word.value === "--" && !word.computed) {
-      const name = args[i + 1];
+      const name = words[i + 1];
       return name !== undefined && name.computed && maySpellOwnerSetting(name);
     }
     if (isLiteralFlag(word)) {
@@ -1659,44 +2490,94 @@ function settingNameComputed(args: ReadonlyArray<ShellWord>): boolean {
   return false;
 }
 
+/** The place of the last word of a row that `is` holds for, -1 for none, looked for once per row. */
+function lastWhere(is: (word: ShellWord) => boolean): (words: ReadonlyArray<ShellWord>) => number {
+  const known = new WeakMap<ReadonlyArray<ShellWord>, number>();
+  return (words) => {
+    let last = known.get(words);
+    if (last === undefined) {
+      spend(words.length);
+      known.set(words, (last = words.findLastIndex(is)));
+    }
+    return last;
+  };
+}
+
+/** The last word of a row that is a setting only the owner writes, as written. */
+const lastOwnerSetting = lastWhere((word) => isOwnerSettingName(word.value));
+
+/** One of the owner's verbs: its name in a refusal, its places after the binary, and what its operands, from `next` on, must hold. */
+interface OwnerVerb {
+  readonly verb: string;
+  readonly slots: ReadonlyArray<Slot>;
+  readonly rest?: (words: ReadonlyArray<ShellWord>, next: number) => boolean;
+}
+
+const OWNER_VERB_PLACES: ReadonlyArray<OwnerVerb> = [
+  // The owner's verbs of the rule pages (change about-me): applying a
+  // large edit of a view page and classifying rules as the owner.
+  { verb: "o2b view accept", slots: [wordSlot("view"), wordSlot("accept")] },
+  {
+    verb: "o2b brain rules classify",
+    slots: [wordSlot("brain"), wordSlot("rules"), wordSlot("classify")],
+  },
+  // The owner's undo of content repairs (`src/core/repairs/undo.ts`) and
+  // withdrawal of a store requirement (`src/core/repairs/requirements.ts`).
+  {
+    verb: "o2b brain repair undo or withdraw",
+    slots: [wordSlot("brain"), wordSlot("repair"), oneOfSlot(REPAIR_OWNER_SUBCOMMANDS)],
+  },
+  {
+    verb: "a writing subcommand of o2b brain pulse",
+    slots: [wordSlot("brain"), wordSlot("pulse"), oneOfSlot(PULSE_WRITE_SUBCOMMANDS)],
+  },
+  {
+    verb: "o2b brain settings set or unset of a setting of the owner",
+    slots: [wordSlot("brain"), wordSlot("settings"), oneOfSlot(SETTINGS_WRITE_SUBCOMMANDS)],
+    rest: (words, next) => lastOwnerSetting(words) >= next || settingNameComputed(words, next),
+  },
+];
+
 /**
- * True when the words, from `at` on, run the pulse verb's writing
+ * The match when the words, from `at` on, run the pulse verb's writing
  * subcommands, or the settings verb's `set` or `unset` of a setting only
  * the owner writes (its name anywhere among the words after the
  * subcommand, flags included, or a setting name the shell computes). The
- * words are read in every way the shell may expand them ({@link slotsFrom}).
+ * words are read in every way the shell may expand them ({@link slotsFrom}),
+ * `evidence` telling what the command says of the computed ones.
  */
-function verbAt(words: ReadonlyArray<ShellWord>, at: number, binary: BinaryAlso): boolean {
-  const lead = [binarySlot(binary), wordSlot("brain")];
-  return (
-    // The owner's verbs of the rule pages (change about-me): applying a
-    // large edit of a view page and classifying rules as the owner.
-    slotsFrom(words, at, [binarySlot(binary), wordSlot("view"), wordSlot("accept")], () => true) ||
-    slotsFrom(words, at, [...lead, wordSlot("rules"), wordSlot("classify")], () => true) ||
-    // The owner's undo of content repairs (`src/core/repairs/undo.ts`) and
-    // withdrawal of a store requirement (`src/core/repairs/requirements.ts`).
-    slotsFrom(
+function verbAt(
+  words: ReadonlyArray<ShellWord>,
+  at: number,
+  binary: BinaryAlso,
+  failed: Set<number>,
+  evidence: Evidence,
+): VerbMatch | null {
+  const program = BINARY_SLOTS[binary];
+  const first = words[at];
+  if (first === undefined || (!first.computed && !program.is(first))) return null;
+  for (const [index, { verb, slots, rest }] of OWNER_VERB_PLACES.entries()) {
+    const places = [program, ...slots];
+    const end = slotsFrom({
       words,
       at,
-      [...lead, wordSlot("repair"), oneOfSlot(REPAIR_OWNER_SUBCOMMANDS)],
-      () => true,
-    ) ||
-    slotsFrom(
-      words,
-      at,
-      [...lead, wordSlot("pulse"), oneOfSlot(PULSE_WRITE_SUBCOMMANDS)],
-      () => true,
-    ) ||
-    slotsFrom(
-      words,
-      at,
-      [...lead, wordSlot("settings"), oneOfSlot(SETTINGS_WRITE_SUBCOMMANDS)],
-      (next) => {
-        const args = words.slice(next);
-        return args.some((word) => isOwnerSettingName(word.value)) || settingNameComputed(args);
-      },
-    )
-  );
+      slots: places,
+      rest: (next) => rest === undefined || rest(words, next),
+      named: (next) =>
+        evidence.names(places) || (rest !== undefined && evidence.lastSetting(words) >= next),
+      gives: evidence.gives,
+      failed,
+      verb: index,
+    });
+    if (end !== -1) return verbMatch(words, at, end, verb);
+  }
+  return null;
+}
+
+/** The words from `next` on, which `rest` of a verb goes through. */
+function wordsFrom(words: ReadonlyArray<ShellWord>, next: number): ReadonlyArray<ShellWord> {
+  spend(words.length - next);
+  return words.slice(next);
 }
 
 /** The flags of `o2b tool-call` that take a value, as its parser reads them. */
@@ -1766,18 +2647,63 @@ function pulseToolCallOp(args: ReadonlyArray<ShellWord>): unknown {
  * binary and `tool-call` ({@link slotsFrom}), a computed word standing for
  * the tool's name, and for an `op` that may be `write`.
  */
-function toolWriteAt(words: ReadonlyArray<ShellWord>, at: number, binary: BinaryAlso): boolean {
-  return slotsFrom(words, at, [binarySlot(binary), wordSlot("tool-call")], (next) => {
-    const op = pulseToolCallOp(words.slice(next));
-    return op === "write" || op === COMPUTED_OP;
+function toolWriteAt(
+  words: ReadonlyArray<ShellWord>,
+  at: number,
+  binary: BinaryAlso,
+  failed: Set<number>,
+): VerbMatch | null {
+  const end = slotsFrom({
+    words,
+    at,
+    slots: [BINARY_SLOTS[binary], TOOL_CALL_SLOT],
+    rest: (next) => {
+      const op = pulseToolCallOp(wordsFrom(words, next));
+      return op === "write" || op === COMPUTED_OP;
+    },
+    // An `op` is read from a `--tool-arg` written out, which names the bridge.
+    named: () => true,
+    gives: () => true,
+    failed,
+    verb: 0,
   });
+  return end === -1 ? null : verbMatch(words, at, end, BRIDGE_VERB);
 }
 
-/** The owner's verbs of the header, items 1 to 5. */
-const OWNER_VERBS: VerbMatcher = { verb: verbAt, windows: windowsShellHoldsVerb };
+const TOOL_CALL_SLOT = wordSlot("tool-call");
+
+/** The bridge's write as a refusal names it. */
+const BRIDGE_VERB = "a write through o2b tool-call brain_pulse";
+
+/** A matcher that keeps what `verb` or `windows` finds first. */
+function matcher(
+  verb: (...asked: Parameters<VerbMatcher["verb"]>) => VerbMatch | null,
+  windows: (text: string) => VerbMatch | null,
+): VerbMatcher {
+  const found: { match: VerbMatch | null } = { match: null };
+  const keep = (match: VerbMatch | null): boolean => {
+    if (match !== null) found.match = match;
+    return match !== null;
+  };
+  return {
+    verb: (...asked) => keep(verb(...asked)),
+    windows: (text) => keep(windows(text)),
+    found,
+    passed: new Set(),
+  };
+}
+
+/** The owner's verbs of the header, items 1 to 5, looked for in a command whose whole text is `text`. */
+function ownerVerbs(text: string): VerbMatcher {
+  const evidence = commandEvidence(text);
+  return matcher((...asked) => verbAt(...asked, evidence), windowsOwnerVerb);
+}
 
 /** The bridge's write of the board, item 6. */
-const BRIDGE_WRITE: VerbMatcher = { verb: toolWriteAt, windows: windowsShellHoldsToolWrite };
+const bridgeWrite = (): VerbMatcher =>
+  matcher(toolWriteAt, (text) =>
+    windowsShellHoldsToolWrite(text) ? windowsMatch("tool-call brain_pulse", BRIDGE_VERB) : null,
+  );
 
 /**
  * True when a package runner's words, from `at` (its first flag) on, run
@@ -1786,15 +2712,11 @@ const BRIDGE_WRITE: VerbMatcher = { verb: toolWriteAt, windows: windowsShellHold
  * input. pnpm's `-c` is a flag (shell mode) before the command's words, so
  * after `-c` and `--call` the next word is also read as the binary.
  */
-function runnerRunsWrite(
-  words: ReadonlyArray<ShellWord>,
-  from: number,
-  depth: number,
-  stdin: ReadonlyArray<string>,
-  m: VerbMatcher,
-): boolean {
+function runnerRunsWrite(scan: CommandScan, from: number): boolean {
+  const { words, depth, stdin, m } = scan;
   let at = from;
   while (at < words.length) {
+    spend(1);
     const flag = words[at]!.value;
     if (flag === "--") {
       at += 1;
@@ -1811,7 +2733,7 @@ function runnerRunsWrite(
       at += RUNNER_ARG_FLAGS.has(flag) ? 2 : 1;
     }
   }
-  return m.verb(words, at, "package");
+  return verbInScan(scan, at, "package");
 }
 
 /**
@@ -1839,7 +2761,59 @@ interface CommandScan {
   readonly depth: number;
   readonly stdin: ReadonlyArray<string>;
   readonly m: VerbMatcher;
-  readonly tried: Set<string>;
+  readonly tried: Set<number>;
+  /** The places the verb was looked for at and not found: many readings end at one. */
+  readonly judged: Set<number>;
+  /** The segment as `eval` reads it ({@link reread}), once it was asked for. */
+  again: { readonly scan: CommandScan; readonly from: number } | null;
+  /** The readings of the words found to be no verb ({@link slotsFrom}). */
+  readonly failed: Set<number>;
+}
+
+/** Whether the words of the segment from `at` on run the verb, judged once per place. */
+function verbInScan(scan: CommandScan, at: number, binary: BinaryAlso): boolean {
+  const key = at * 4 + (binary === "none" ? 0 : binary === "package" ? 1 : 2);
+  if (scan.judged.has(key)) return false;
+  scan.judged.add(key);
+  return scan.m.verb(scan.words, at, binary, scan.failed);
+}
+
+/**
+ * The segment as `eval` reads it when it joins the words from some word on
+ * and reads the text again: one scan for all those texts, each of which ends
+ * the others. It holds from the word `from` on, behind the last word whose
+ * value is not one plain word again. A segment without quotes and escapes is
+ * read as it is.
+ */
+function reread(scan: CommandScan): { readonly scan: CommandScan; readonly from: number } {
+  if (scan.again !== null) return scan.again;
+  const words = [...scan.words];
+  let from = words.length;
+  let changed = false;
+  while (from > 0) {
+    const word = words[from - 1]!;
+    if (word.raw !== word.value) {
+      const segments = shellSegments(word.value, []);
+      const again = segments[0]?.[0];
+      if (segments.length !== 1 || segments[0]!.length !== 1 || again === undefined) break;
+      if (again.raw !== word.value || again.fields !== undefined) break;
+      if (REDIRECTION_RE.test(again.raw) || again.raw !== again.value) break;
+      words[from - 1] = { ...again, at: word.at };
+      changed = true;
+    }
+    from -= 1;
+  }
+  const { depth } = scan;
+  const inside: CommandScan = {
+    ...scan,
+    words,
+    depth: depth + 1,
+    tried: new Set(),
+    judged: new Set(),
+    failed: new Set(),
+    again: null,
+  };
+  return (scan.again = { scan: changed ? inside : scan, from });
 }
 
 /**
@@ -1857,7 +2831,24 @@ function segmentRunsWrite(
   const stdin = stdinScripts(segment, inherited);
   const words = withoutRedirections(segment);
   const values = words.map((word) => word.value);
-  return commandRunsWrite({ words, values, depth, stdin, m, tried: new Set() }, 0, null);
+  const scan: CommandScan = {
+    words,
+    values,
+    depth,
+    stdin,
+    m,
+    tried: new Set(),
+    judged: new Set(),
+    again: null,
+    failed: new Set(),
+  };
+  if (!commandRunsWrite(scan, 0, null)) return false;
+  // A place inside a command string means nothing outside it: the segment
+  // that holds the string is named instead.
+  const match = m.found.match!;
+  if (depth > 0) match.at = null;
+  else match.at ??= segment[0]!.at;
+  return true;
 }
 
 /**
@@ -1869,10 +2860,17 @@ function segmentRunsWrite(
  * (`"$L" -- o2b ...` read as `command -- o2b ...`), and as the binary.
  */
 function commandRunsWrite(scan: CommandScan, start: number, as: string | null): boolean {
-  const key = `${start}:${as ?? ""}`;
+  const key = start * 64 + (as === null ? 0 : COMPUTED_PROGRAM_CANDIDATES.indexOf(as) + 1);
   if (scan.tried.has(key)) return false;
   scan.tried.add(key);
+  spend(READING_STEPS);
   const { words, values, depth, stdin, m } = scan;
+  /** The words from `from` on, joined as one text. */
+  const joinedFrom = (from: number): string => {
+    const text = values.slice(from).join(" ");
+    spend(text.length);
+    return text;
+  };
   const nameAt = (k: number): string => (k === start && as !== null ? as : programOf(words[k]!));
   let i = start;
   // Keywords, assignments and launchers, in any order and any number.
@@ -1896,6 +2894,7 @@ function commandRunsWrite(scan: CommandScan, start: number, as: string | null): 
     if (launcher === undefined) break;
     i += 1;
     while (i < values.length && values[i]!.startsWith("-")) {
+      spend(1);
       const flag = values[i]!;
       // `env`'s lone `-` is a flag (POSIX for `-i`); for another launcher it is a word.
       if (flag === "-" && name !== "env") break;
@@ -1921,30 +2920,35 @@ function commandRunsWrite(scan: CommandScan, start: number, as: string | null): 
 
   const program = nameAt(i);
   // A Windows shell: coarse, its whole text after the program is read.
-  if (WINDOWS_SHELLS.has(program)) return m.windows(values.slice(i + 1).join(" "));
+  if (WINDOWS_SHELLS.has(program)) return m.windows(joinedFrom(i + 1));
   // A package runner in front of the binary or the package.
-  if (RUNNERS.has(program)) return runnerRunsWrite(words, i + 1, depth, stdin, m);
+  if (RUNNERS.has(program)) return runnerRunsWrite(scan, i + 1);
   if (RUNNER_SUBCOMMANDS.get(program)?.has(values[i + 1] ?? "") === true) {
-    return runnerRunsWrite(words, i + 2, depth, stdin, m);
+    return runnerRunsWrite(scan, i + 2);
   }
   // A runtime in front of a path to the binary.
   if (RUNTIMES.has(program)) {
     let at = skipFlags(values, i + 1, RUNTIME_ARG_FLAGS);
+    spend(at - i);
     if (program === "bun" && values[at] === "run")
       at = skipFlags(values, at + 1, RUNTIME_ARG_FLAGS);
-    return m.verb(words, at, "entry-file");
+    return verbInScan(scan, at, "entry-file");
   }
   // A shell or eval inside the command string; a shell that reads its
   // script from standard input runs the here-strings it reads there.
   if (WRAPPING_SHELLS.has(program)) {
-    const input = shellInputOf([program, ...values.slice(i + 1)]);
+    const input = inputAfterShell(values, i + 1);
     if (input === null) return false;
     if (input !== "stdin") return runsPulseWriteAt(input.script, depth + 1, stdin, m);
     return stdin.some((script) => runsPulseWriteAt(script, depth + 1, [], m));
   }
-  if (program === "eval")
-    return runsPulseWriteAt(values.slice(i + 1).join(" "), depth + 1, stdin, m);
-  return m.verb(words, i, "none");
+  // The string of `eval`, whose words are mostly the ones that stand here.
+  if (program === "eval" && i + 1 >= reread(scan).from) {
+    const inside = reread(scan).scan;
+    return inside.depth <= PULSE_MATCH_DEPTH && commandRunsWrite(inside, i + 1, null);
+  }
+  if (program === "eval") return runsPulseWriteAt(joinedFrom(i + 1), depth + 1, stdin, m);
+  return verbInScan(scan, i, "none");
 }
 
 // ---- Here-documents ----------------------------------------------------
@@ -2072,6 +3076,7 @@ function isPlainWriter(segment: ReadonlyArray<ShellWord>, separators: string): b
  */
 function bodySubstitutions(body: string): string[] {
   const found: string[] = [];
+  spend(body.length);
   for (let i = 0; i < body.length; i += 1) {
     const ch = body[i]!;
     if (ch === "\\") {
@@ -2086,15 +3091,6 @@ function bodySubstitutions(body: string): string[] {
   }
   return found;
 }
-
-/**
- * What a command substitution holds when the matcher may misplace its end:
- * a `case` (its patterns' `)`), a comment, a here-document, a backtick, a
- * `${...}` or a `$[...]`. The text stops where the matcher thinks the
- * substitution ends, so the first of these sits in it whatever the shell
- * makes of the rest.
- */
-const MISPLACEABLE_SUBSTITUTION_RE = /\bcase\b|[#`]|<<|\$[{[]/;
 
 /** What a command line holds once its here-documents are read. */
 interface HereDocReading {
@@ -2135,9 +3131,12 @@ function readHereDocs(text: string): HereDocReading | null {
   const writers = new Set<number>();
   let data = !scan.doubt && !/[\r\0]|\(\(|\[\[/.test(text);
   for (const doc of docs) {
-    if (doc.terminated && isPlainWriter(segments[doc.segment] ?? [], separators[doc.segment] ?? ""))
-      writers.add(doc.segment);
-    else data = false;
+    // Judged once per segment: one may hold many here-documents.
+    data &&=
+      doc.terminated &&
+      (writers.has(doc.segment) ||
+        isPlainWriter(segments[doc.segment] ?? [], separators[doc.segment] ?? ""));
+    if (data) writers.add(doc.segment);
     if (!doc.quoted) substitutions.push(...bodySubstitutions(doc.body));
   }
   data &&=
@@ -2159,7 +3158,10 @@ function runsPulseWriteAt(
   m: VerbMatcher,
 ): boolean {
   if (depth > PULSE_MATCH_DEPTH) return false;
-  return textReadings(command).some((text) => {
+  const key = depth === 0 ? "" : JSON.stringify([depth, command, ...stdin]);
+  spend(key.length);
+  if (m.passed.has(key)) return false;
+  const runs = textReadings(command).some((text) => {
     // Only the command line itself is read for here-documents: one inside a
     // command string or a substitution is judged as it stands, since what the
     // rest of the line runs is out of its sight.
@@ -2169,13 +3171,30 @@ function runsPulseWriteAt(
     // body hides the lines after its terminator from the text read as it
     // stands); the text as it stands is judged too unless the bodies are data.
     return (
-      docs.substitutions.some((body) => runsPulseWriteAt(body, depth + 1, stdin, m)) ||
+      docs.substitutions.some((body) => substitutionRunsWrite(text, body, depth, stdin, m)) ||
       docs.segments.some((segment) =>
         fieldReadings(segment).some((words) => segmentRunsWrite(words, depth, stdin, m)),
       ) ||
       (!docs.data && textRunsWrite(text, depth, stdin, m))
     );
   });
+  if (!runs) m.passed.add(key);
+  return runs;
+}
+
+/** True when `body`, a command substitution of `text`, runs a writing subcommand. */
+function substitutionRunsWrite(
+  text: string,
+  body: string,
+  depth: number,
+  stdin: ReadonlyArray<string>,
+  m: VerbMatcher,
+): boolean {
+  if (!runsPulseWriteAt(body, depth + 1, stdin, m)) return false;
+  // Where the substitution stands, for the answer: two equal ones run the same.
+  const at = depth === 0 ? text.indexOf(body) : -1;
+  m.found.match!.at = at === -1 ? null : at;
+  return true;
 }
 
 /** True when one reading of a command, split into segments, runs a writing subcommand. */
@@ -2190,7 +3209,7 @@ function textRunsWrite(
   return (
     segments.some((segment) =>
       fieldReadings(segment).some((words) => segmentRunsWrite(words, depth, stdin, m)),
-    ) || substitutions.some((body) => runsPulseWriteAt(body, depth + 1, stdin, m))
+    ) || substitutions.some((body) => substitutionRunsWrite(text, body, depth, stdin, m))
   );
 }
 
@@ -2230,7 +3249,43 @@ function fieldReadings(segment: ReadonlyArray<ShellWord>): ReadonlyArray<ShellWo
  * the server instructions carry the rule for those.
  */
 export function runsPulseWrite(command: string): boolean {
-  return runsPulseWriteAt(command, 0, [], OWNER_VERBS);
+  return pulseWriteCause(command) !== null;
+}
+
+/**
+ * The part of `command` {@link runsPulseWrite} matches, as a sentence for
+ * the answer of a refusal, or null when nothing matches. It repeats the
+ * words of the verb and the names of parameters and no other text of the
+ * command. `beside` is text the command reads its words from besides its
+ * own (the positional parameters of a shell started with an argument
+ * array): it is no command, but it may name the verb.
+ */
+export function pulseWriteCause(command: string, beside = ""): string | null {
+  const text = beside === "" ? command : `${command}\n${beside}`;
+  return causeIn(command, ownerVerbs(text));
+}
+
+/** What a refusal says of a command that is past the bound of the matcher's work. */
+const EXCEEDED_CAUSE =
+  "This command could not be judged: it is too long or nested too deeply for the gate to read in " +
+  "time, so it is refused without a match. If it runs none of these, split it into shorter commands.";
+
+/** The sentence for what `m` finds in `command`, or null when it finds nothing. */
+const causeIn = (command: string, m: VerbMatcher): string | null =>
+  judged(
+    () => (runsPulseWriteAt(command, 0, [], m) ? causeOf(command, m.found.match!) : null),
+    EXCEEDED_CAUSE,
+  );
+
+/** The sentence that names a match and where it stands. */
+function causeOf(command: string, match: VerbMatch): string {
+  const where =
+    match.at === null ? "" : ` on line ${command.slice(0, match.at).split("\n").length}`;
+  const computed = match.computed
+    ? " A word the shell computes counts as any word it may become: if this command does something " +
+      "else, the refusal is a false alarm, and the same command with those words written out passes."
+    : "";
+  return `The part that was read as ${match.verb}: \`${match.words}\`${where}.${computed}`;
 }
 
 /**
@@ -2241,7 +3296,12 @@ export function runsPulseWrite(command: string): boolean {
  * above.
  */
 export function runsPulseToolWrite(command: string): boolean {
-  return runsPulseWriteAt(command, 0, [], BRIDGE_WRITE);
+  return pulseToolWriteCause(command) !== null;
+}
+
+/** What {@link runsPulseToolWrite} matches, as {@link pulseWriteCause} words it. */
+export function pulseToolWriteCause(command: string): string | null {
+  return causeIn(command, bridgeWrite());
 }
 
 /**
@@ -2253,11 +3313,23 @@ export function runsPulseToolWrite(command: string): boolean {
  * number of leading zeros and not followed by a digit; any run of
  * characters that are neither white space nor a quote; then `/seen` or
  * `/order`, not followed by a letter, a digit or one of `_`, `-`, `.`, `%`,
- * `/`.
+ * `/`. The run, the port and the route are three patterns, so that a long
+ * run is read once and not once for each of its ports.
  */
-const PULSE_PAGE_POST_RE =
-  // oxlint-disable-next-line no-useless-escape -- the pattern of the design, character for character
-  /:0*(785[7-9]|786[0-6])(?![0-9])[^\s'"`]*\/(seen|order)(?![A-Za-z0-9_.%\/-])/;
+const PULSE_PAGE_RUN_RE = /[^\s'"`]+/g;
+const PULSE_PAGE_PORT_RE = /:0*(785[7-9]|786[0-6])(?![0-9])/;
+const PULSE_PAGE_ROUTE_RE = /\/(seen|order)(?![A-Za-z0-9_.%/-])/;
+
+/** The port and the route of the first such address in `text`, or null. */
+function pageAddress(text: string): { port: string; route: string } | null {
+  for (const [run] of text.matchAll(PULSE_PAGE_RUN_RE)) {
+    const port = PULSE_PAGE_PORT_RE.exec(run);
+    if (port === null) continue;
+    const route = PULSE_PAGE_ROUTE_RE.exec(run.slice(port.index + port[0].length));
+    if (route !== null) return { port: port[1]!, route: route[1]! };
+  }
+  return null;
+}
 
 /**
  * A copy of `text` from which every backslash-newline pair and every
@@ -2269,9 +3341,10 @@ const PULSE_PAGE_POST_RE =
 const joinedAcrossQuotesAndContinuations = (text: string): string =>
   text.replaceAll("\\\n", "").replaceAll("'", "").replaceAll('"', "");
 
-/** Whether the address of the page's write routes stands in `text`. */
-function pagePostMatches(text: string): boolean {
-  const reading = readHereDocs(text);
+/** The address of the page's write routes that stands in `text`, or null. */
+function pagePostIn(text: string): ReturnType<typeof pageAddress> {
+  // Past the bound no body is held to be data: the whole text is judged.
+  const reading = judged<HereDocReading | null>(() => readHereDocs(text), null);
   let kept = text;
   if (reading !== null && reading.data) {
     let at = 0;
@@ -2282,8 +3355,7 @@ function pagePostMatches(text: string): boolean {
     }
     kept += text.slice(at);
   }
-  const joined = joinedAcrossQuotesAndContinuations(kept);
-  return PULSE_PAGE_POST_RE.test(kept) || PULSE_PAGE_POST_RE.test(joined);
+  return pageAddress(kept) ?? pageAddress(joinedAcrossQuotesAndContinuations(kept));
 }
 
 /**
@@ -2295,7 +3367,17 @@ function pagePostMatches(text: string): boolean {
  * are left out.
  */
 export function runsPulsePagePost(command: string): boolean {
-  return textReadings(command).some(pagePostMatches);
+  return pulsePagePostCause(command) !== null;
+}
+
+/** What {@link runsPulsePagePost} matches, by its port and route alone, for the answer of a refusal. */
+export function pulsePagePostCause(command: string): string | null {
+  for (const text of textReadings(command)) {
+    const match = pagePostIn(text);
+    if (match !== null)
+      return `The part that was read as such a post: an address with port ${match.port} and the route /${match.route}.`;
+  }
+  return null;
 }
 
 // ---- Runtime detection (§4-tail) ---------------------------------------

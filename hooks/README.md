@@ -86,7 +86,17 @@ stays a flag), as no word (`$X` unset between the binary and `brain`,
 `"$@"` with no arguments), after the binary written out as several
 words (`$P` holding `brain pulse`), and in the program's place as each launcher,
 runner, runtime or shell the matcher lists with its own flags (`"$L" --`
-before the binary); a word split at an unquoted `$IFS` read as its
+before the binary), while what the word writes out is kept (`$DIR/run.sh`
+is never the binary; where that end is not certain, as after a
+substitution that holds a `case` or in `"$@.md"`, it counts for nothing).
+A row of words that are all computed counts only when the command speaks
+of the verb: it names the binary, its entry file or package, a setting of
+the owner, or a word for each place after the binary; or it gives the
+variable in one of the places its word, whole or in pieces (`V=view`,
+`C=vi; D=ew` for `$C$D`, a loop's list, a default that is assigned as in
+`${V:=view}`, `read` with the word in the text);
+or the program's variable has `o2b` in its name (`$O2B_BIN`, not `$BIN`); or a
+word of the row cannot be read with certainty. Also seen: a word split at an unquoted `$IFS` read as its
 fields too; a NUL typed into the command read both as dropped and as
 the end of the text; a shell or
 `eval` inside the command string, to a depth of three; and a here-string that feeds a shell its script
@@ -100,12 +110,34 @@ command in one variable or produced with them by one expansion (`$C`
 holding the whole verb, `$P` holding the binary and `brain`: reading a
 program word as a whole command would deny every `$EDITOR notes.md`),
 several words of the verb in one variable after a computed binary (that
-reading would deny every `$EDITOR $FILE`), a computed program that is a
+reading would deny every `$EDITOR $FILE`), a verb whose every word is
+computed while the command speaks of it in none of the ways above
+(`"$O" "$V" "$S" page` with values from the environment, a file, an earlier
+command, another variable or a program that makes them, or a word cut into
+pieces that each stand in a default of their own inside one value, and so a loop that
+reads the words from a list, `while read -r v s; do "$RUN" $v $s page; done
+< list`: that reading would deny every
+program with two arguments held in variables), a computed program that ends
+in the name of another file (`$D/run.sh view accept`), the entry file named
+relative to its own folder or the one above, a package runner on a
+written-out address that is not the package's name, a computed program that is a
 Windows shell, `IFS` set to other characters
 before a word is split at them, a runtime or launcher started through a
 name the matcher does not list,
 and a shell that reads its script from a pipe or a redirected file
 (an echo piped into it, a script file fed to its standard input).
+
+The answer of a refusal ends with the words that were read as the verb and
+their line, so that a false alarm shows. It repeats words of the verb, and
+the name of a variable that is a whole word; any other computed word is
+written `<computed word>`, since the text of a command may hold a secret.
+Of an address of the pulse page it names the port and the route.
+
+The work on one command is bounded, since a hook stopped for its time lets
+the call pass. A command past the bound, or nested too deeply, is refused,
+and the answer says so instead of naming words; split it into shorter
+commands. An ordinary command of 40,000 characters takes about a sixth of
+the bound.
 
 A here-document whose consumer is a plain file writer (`cat` with its
 output redirected to a file by `>` or `>>`, `tee` with a file operand, a

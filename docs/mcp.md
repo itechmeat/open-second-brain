@@ -3165,10 +3165,26 @@ and every other command pass with no output. Not seen, and held by the
 instructions: a script file that runs the verb, an alias or a shell
 function, the binary held together with more words of the command in
 one variable or produced with them by one expansion, a computed program
-that is a Windows shell, and a runtime or launcher the
-matcher does not list; a line of a here-document that starts with the
-verb is denied even as data. A subagent's
-start context carries one line telling it not to write the board. Per
+that ends in the name of another file (`$D/run.sh view accept`), a computed
+program that is a Windows shell, a runtime or launcher the
+matcher does not list, and a verb whose every word is
+computed while the command speaks of it in none of the ways below
+(`"$O" "$V" "$S" page` with values from the environment, a file, an earlier
+command, another variable or a program that makes them, as in `V=$W` and
+`V=$(echo view)`, or a word cut into pieces that each stand in a default
+of their own inside one value, and so a loop that
+reads the words from a list, `while read -r v s; do "$RUN" $v $s page; done
+< list`). Such a row is refused when the command names `o2b`, its entry file, its package, a
+setting of the owner or a word for each place after the binary; when it
+gives the variable in one of those places its word, whole or in pieces
+(`V=view`, a default that is assigned as in `${V:=view}`); when the
+program's variable has `o2b` in its name (`$O2B_BIN`, not `$BIN`); or when a word of it cannot be read with certainty. Denied
+though they may be harmless: a line of a here-document that starts with the
+verb, even as data, and a command too long or nested too deeply to be
+judged in time, with that reason. The answer of a refusal names the words
+that were read as the verb and their line: words of the verb and names of
+variables that are whole words, and no other text of the command.
+A subagent's start context carries one line telling it not to write the board. Per
 host: Claude Code runs the gate for both cases; the generated Codex hook
 file carries it for `exec_command` and `shell`, though whether Codex
 reports and honours those calls is not established; grok runs it in its
