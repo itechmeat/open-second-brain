@@ -130,17 +130,21 @@ for (const [layout, files] of [
       const { h, bytes } = await seededBrain(files);
       const index = await indexOf(h);
       await withUntouchedConfig(h, async () => {
-        for (const name of readdirSync(dirname(index))) {
-          rmSync(join(dirname(index), name), { recursive: true, force: true });
-        }
-        const changes = await changesOf(bytes, async () => {
-          await search(h, READER);
-          await until("the first build", () => existsSync(index));
-          // The run writes its outcome after the index is in place.
-          await until("its end", () => !readdirSync(dirname(index)).some((n) => /lock/u.test(n)));
-          await Bun.sleep(500);
-        });
-        expect(changes).toEqual([]);
+        const build = async (identity: RequestIdentity): Promise<string[]> => {
+          for (const name of readdirSync(dirname(index))) {
+            rmSync(join(dirname(index), name), { recursive: true, force: true });
+          }
+          return await changesOf(bytes, async () => {
+            await search(h, identity);
+            await until("the first build", () => existsSync(index));
+            // The run writes its outcome after the index is in place.
+            await until("its end", () => !readdirSync(dirname(index)).some((n) => /lock/u.test(n)));
+            await Bun.sleep(500);
+          });
+        };
+        expect(await build(READER)).toEqual([]);
+        // The same wait is long enough to see the record of a run that keeps one.
+        expect((await build(WRITER)).some((path) => /metrics|config/u.test(path))).toBe(true);
       });
     });
   });

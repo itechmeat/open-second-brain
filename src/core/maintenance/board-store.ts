@@ -9,6 +9,8 @@
  */
 
 import { resolveDeviceId } from "../config.ts";
+import { DEVICE_ID_ENV } from "../paths/index.ts";
+import { readerRequestRuns } from "../runtime/index.ts";
 import { storeFor } from "../store/dual-write.ts";
 import { assertStoreIdentityForWrite } from "../store/store-identity.ts";
 import { inspectStore, type StoreHandle } from "../store/store-open.ts";
@@ -57,7 +59,11 @@ function look(
     // config) is its own error, never "no store".
     return { error };
   }
-  return { store: device === "" ? null : { ...store, device } };
+  // The empty id switches the board off, but for a request that may only read
+  // it can also say that none was made yet: the topics are read without one,
+  // and there is no board shard of this device to miss.
+  const off = device === "" && (process.env[DEVICE_ID_ENV] === "" || !readerRequestRuns());
+  return { store: off ? null : { ...store, device } };
 }
 
 /** The store opened for a write of `vault`, its identity checked, or `null` when there is none. */

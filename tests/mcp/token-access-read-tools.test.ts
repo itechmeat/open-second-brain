@@ -6,14 +6,16 @@
  * after. An argument that asks for a record is refused instead.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 
 import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
-import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { stateRootDir, TRANSPORT_REACH, withConfigFile } from "../../src/core/paths/index.ts";
+import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
 import { ADVISORY_KEY_VAR, decisionEntries, setKey } from "../helpers/advisory-decision-harness.ts";
 import { startFakeSystemOne, type SystemOneRequestLog } from "../helpers/fake-decision-provider.ts";
-import { toolOutcome } from "../helpers/in-process-mcp.ts";
+import { toolOutcome, type McpHarness } from "../helpers/in-process-mcp.ts";
 import {
   READER,
   RULE,
@@ -224,6 +226,20 @@ describe("what a first use would keep is answered without it", () => {
     });
   });
 
+  test("the board of a store reads the same on a machine that has no device id yet", async () => {
+    const { h } = await seededBrain(false);
+    const server = serverOf(h, TRANSPORT_REACH.local);
+    const params = { name: "brain_brief", arguments: { view: "today" } };
+    const board = async (): Promise<unknown> => {
+      const outcome = toolOutcome(await send(server, "tools/call", params, READER));
+      expect(outcome.isError).toBe(false);
+      return (outcome.structured as Args)["board"];
+    };
+    const known = await board();
+    expect(JSON.stringify(known)).toContain("count widgets");
+    await withUntouchedConfig(h, async () => expect(await board()).toEqual(known));
+  });
+
   test("the default attention flow is packed the same as from its page", async () => {
     const { h, seeded } = await seededBrain(true);
     const server = serverOf(h, TRANSPORT_REACH.local);
@@ -302,6 +318,17 @@ describe("a record a reading tool keeps", () => {
  */
 const KEPT_LEDGER = "decision_model_call";
 
+/** Turns the paid model of `model` on for the skill choice in the configuration of `h`. */
+function useModel(h: McpHarness, model: Parameters<typeof decisionEntries>[0]): void {
+  const entries = {
+    ...decisionEntries(model, "skills:enforce"),
+    decision_model_allow_insecure_http: "true",
+  };
+  for (const [key, value] of Object.entries(entries)) {
+    appendFileSync(h.configPath, `${key}: ${JSON.stringify(value)}\n`);
+  }
+}
+
 /** Picks the first skill offered and finds that every finalist applies. */
 function pickSkill(req: SystemOneRequestLog) {
   const questions = req.body["questions"] as Record<string, { type: string; criteria: object }>;
@@ -322,13 +349,7 @@ test("a paid decision model call is entered in its ledger, and nothing else is r
   try {
     model.setReply(pickSkill);
     setKey(true);
-    const entries = {
-      ...decisionEntries(model, "skills:enforce"),
-      decision_model_allow_insecure_http: "true",
-    };
-    for (const [key, value] of Object.entries(entries)) {
-      appendFileSync(h.configPath, `${key}: ${JSON.stringify(value)}\n`);
-    }
+    useModel(h, model);
     const server = serverOf(h, TRANSPORT_REACH.local);
     const params = { name: "skills_attach", arguments: CALLS["skills_attach"]!(seeded) };
     const kindsAdded = async (identity: typeof READER): Promise<string[]> => {
@@ -345,6 +366,34 @@ test("a paid decision model call is entered in its ledger, and nothing else is r
     );
     // For a token that may write the saving is recorded beside it.
     expect(await kindsAdded(WRITER)).toContain("token_impact");
+  } finally {
+    if (saved === undefined) setKey(false);
+    else process.env[ADVISORY_KEY_VAR] = saved;
+    await model.close();
+  }
+});
+
+test("a paid call is entered in the store of a machine that has no device id yet", async () => {
+  const { h, seeded } = await seededBrain(false);
+  const model = await startFakeSystemOne();
+  const saved = process.env[ADVISORY_KEY_VAR];
+  try {
+    model.setReply(pickSkill);
+    setKey(true);
+    useModel(h, model);
+    // As on a machine the store was copied to: it never wrote, so it is bound to no id.
+    rmSync(join(stateRootDir(processDirsEnv()), "stores", "identity.json"));
+    await withUntouchedConfig(h, async () => {
+      const server = serverOf(h, TRANSPORT_REACH.local);
+      const params = { name: "skills_attach", arguments: CALLS["skills_attach"]!(seeded) };
+      const outcome = toolOutcome(await send(server, "tools/call", params, READER));
+      expect((outcome.structured as Args)["decision_model"]).toMatchObject({ applied: true });
+      const kinds = withConfigFile(h.configPath, () => listContinuityRecords(h.vault, {})).map(
+        (record) => record.kind,
+      );
+      // The choice of a skill and the check of the finalist.
+      expect(kinds.filter((kind) => kind === KEPT_LEDGER)).toHaveLength(2);
+    });
   } finally {
     if (saved === undefined) setKey(false);
     else process.env[ADVISORY_KEY_VAR] = saved;

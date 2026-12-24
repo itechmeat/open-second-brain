@@ -22,6 +22,7 @@ import {
 } from "../../brain/ledger-shards.ts";
 import { withReferenceFold } from "../../brain/artifact-ref-resolve.ts";
 import { shardedFileName } from "../../paths/index.ts";
+import { runAsRecorder } from "../../runtime/index.ts";
 import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import {
@@ -700,25 +701,29 @@ function buildRecord(
 function appendRecord(vault: string | null, record: ContinuityRecord): ContinuityRecord {
   // One `continuity` ledger row on a store-only machine (design D14 item
   // 1), the month shard plus the dual write otherwise.
-  routeWrite({
-    legacy: () => {
-      // Vault-identity write guard (context-integrity-gates, Unit J). The
-      // single-record funnel: guarding here covers every public entry point
-      // that appends one record rather than a batch.
-      const root = legacyVaultOf(vault, "appendContinuityRecord");
-      assertVaultIdentityForWrite(root);
-      const path = continuityLogPath(root, record.createdAt.slice(0, 7));
-      mkdirSync(join(root, CONTINUITY_REL), { recursive: true });
-      const handle = acquireLockSync(path);
-      try {
-        appendText(path, linesOf([record]));
-      } finally {
-        handle.release();
-      }
-    },
-    store: () => continuityRowRecord(vault, record),
-    context: { vault },
-  });
+  // A request that may only read appends none but the row the daily limit of
+  // paid model calls is counted from, and that row needs this machine's id.
+  runAsRecorder(() =>
+    routeWrite({
+      legacy: () => {
+        // Vault-identity write guard (context-integrity-gates, Unit J). The
+        // single-record funnel: guarding here covers every public entry point
+        // that appends one record rather than a batch.
+        const root = legacyVaultOf(vault, "appendContinuityRecord");
+        assertVaultIdentityForWrite(root);
+        const path = continuityLogPath(root, record.createdAt.slice(0, 7));
+        mkdirSync(join(root, CONTINUITY_REL), { recursive: true });
+        const handle = acquireLockSync(path);
+        try {
+          appendText(path, linesOf([record]));
+        } finally {
+          handle.release();
+        }
+      },
+      store: () => continuityRowRecord(vault, record),
+      context: { vault },
+    }),
+  );
   return record;
 }
 

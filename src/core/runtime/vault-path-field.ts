@@ -161,7 +161,8 @@ export const SECRET_REFERENCE_UNRESOLVED_REASON =
 export const INSTALLATION_SECRET_ABSENT_REASON =
   "this machine has no installation secret yet and a request that may only " +
   "read does not create one, so this reference cannot be resolved; it " +
-  "resolves after the first call that may write";
+  "resolves after a call that may write asks for it, such as " +
+  "second_brain_status with a token that may write";
 
 export function hostPathReference(
   path: string,

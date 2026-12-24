@@ -93,6 +93,15 @@ export function runAsReader<T>(reading: boolean, fn: () => T): T {
   return reading ? readerRequest.run(true, fn) : fn();
 }
 
+/**
+ * Run `fn` outside the scope of {@link runAsReader}: for the one record a
+ * request that may only read adds all the same, the ledger of paid model
+ * calls, which a machine without a device id could not write.
+ */
+export function runAsRecorder<T>(fn: () => T): T {
+  return readerRequest.run(false, fn);
+}
+
 /** Whether the work running now belongs to a request that may only read. */
 export function readerRequestRuns(): boolean {
   return readerRequest.getStore() === true;

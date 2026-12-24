@@ -20,6 +20,7 @@ export {
   installConnectionScopedProcess,
   readerRequestRuns,
   runAsReader,
+  runAsRecorder,
   runInConnection,
   SHARED_SESSION_ONLY_ENV,
   absoluteVaultRoot,

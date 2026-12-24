@@ -31,6 +31,7 @@ const VALUES: Names = {
     "installConnectionScopedProcess",
     "readerRequestRuns",
     "runAsReader",
+    "runAsRecorder",
     "runInConnection",
     "absoluteVaultRoot",
     "currentConnection",

@@ -172,7 +172,8 @@ export function listAttentionFlows(
 ): ReadonlyArray<AttentionFlowRecipe> {
   const dir = attentionFlowsDir(vault);
   const out: AttentionFlowRecipe[] = [];
-  if (readerRequestRuns()) {
+  const reading = readerRequestRuns();
+  if (reading) {
     // A request that may only read seeds nothing: it gets the default flow
     // as the page would say it.
     const sourcePath = join(dir, DEFAULT_FLOW.file);
@@ -207,6 +208,11 @@ export function listAttentionFlows(
       standingQueryScopes: normalizeStandingQueryScopes(fm["standing_queries"]),
       sourcePath: path,
     });
+  }
+  if (reading) {
+    // The default without a page stands where its page would: the first flow of an id is the one used.
+    const name = (flow: AttentionFlowRecipe): string => basename(flow.sourcePath);
+    out.sort((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0));
   }
   return Object.freeze(out);
 }
