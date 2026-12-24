@@ -29,7 +29,7 @@ import type { SearchOptionsBase, SearchOutcome } from "./types.ts";
  * Raise it with every change that withholds more, so no row an older rule
  * wrote is served.
  */
-const READER_RULE_VERSION = 2;
+const READER_RULE_VERSION = 3;
 
 /** Deterministic FNV-1a 32-bit hash, hex-encoded. */
 function fnv1a(input: string): string {

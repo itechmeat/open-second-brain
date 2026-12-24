@@ -3341,9 +3341,10 @@ What this rule cannot do:
   no frontmatter has is plain text of the page. `o2b search status` counts
   the pages that stay out; write `visibility: private` in a frontmatter block
   at the top of the file to be sure of a page.
-- It decides what is sent. A remote reader is kept from a page by a mark that
-  can be read, so a page whose visibility cannot be told needs a plain
-  `visibility: private` to be closed to such a reader as well.
+- It holds back a page you meant to be open when its mark is written in an
+  unusual way. Such a page is closed to a remote reader as well, who gets the
+  answer a missing page gives; on this machine you read it as before. Write the
+  mark plainly, for example `visibility: team`, or take it out to open the page.
 - It does not know text that was copied by hand, or that an agent wrote in
   its own words into another page. Mark that page as well.
 - A distillation or a summary whose source is an address, a file outside the

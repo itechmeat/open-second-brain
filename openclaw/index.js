@@ -857,7 +857,7 @@ function hasPrivacyDenyMarker(meta) {
   return false;
 }
 function markerDenyTokens(meta) {
-  return hasPrivacyDenyMarker(meta) ? Object.freeze([REMOTE_DENY_VISIBILITY_TOKEN]) : Object.freeze([]);
+  return hasPrivacyDenyMarker(meta) || visibilityIsUnclear(meta) ? Object.freeze([REMOTE_DENY_VISIBILITY_TOKEN]) : Object.freeze([]);
 }
 function remoteDenyVisibilityTokens(meta) {
   const declared = pageVisibility(meta);
@@ -868,12 +868,21 @@ function remoteDenyVisibilityTokens(meta) {
   }
   return Object.freeze(out);
 }
-function declaresVisibilityUnclearly(raw) {
-  const block = matchFrontmatterBlock(raw);
-  const written = block === null ? unreadHead(raw) : block.block.split(LINE_END_RE);
-  const lines = written.map((line) => line.replace(UNSEEN_RE, ""));
-  if (!lines.some((line) => RESERVING_WORD_RE.test(line)))
+function judgedFrontmatter(meta, raw, block) {
+  if (declaresVisibilityUnclearly(raw, block) && !remoteDenyVisibilityTokens(meta).includes(REMOTE_DENY_VISIBILITY_TOKEN)) {
+    meta[UNCLEAR_VISIBILITY] = true;
+  }
+  return meta;
+}
+function visibilityIsUnclear(meta) {
+  return meta[UNCLEAR_VISIBILITY] === true;
+}
+function declaresVisibilityUnclearly(raw, block = matchFrontmatterBlock(raw)) {
+  const head = block === null ? unreadHead(raw) : block.block;
+  if (head === "" || !RESERVING_WORD_RE.test(head.replace(UNSEEN_RE, "")))
     return false;
+  const written = head.split(LINE_END_RE);
+  const lines = written.map((line) => line.replace(UNSEEN_RE, ""));
   const listsPlainValues = plainListsOf(lines);
   for (const [at, line] of lines.entries()) {
     const text = line.trim();
@@ -905,14 +914,11 @@ function declaresVisibilityUnclearly(raw) {
 function unreadHead(raw) {
   const text = raw.replace(LEADING_UNSEEN_RE, "");
   if (!HEAD_OPENS_RE.test(text))
-    return headAfterPreamble(text);
-  const lines = text.split(LINE_END_RE);
-  const from = lines.findIndex((line) => line.trim() !== "" && !HEAD_OPENS_RE.test(line));
-  if (from === -1)
-    return [];
-  const rest = lines.slice(from);
-  const end = rest.findIndex((line) => HEAD_ENDS_RE.test(line));
-  return end === -1 ? rest : rest.slice(0, end);
+    return headAfterPreamble(text).join(`
+`);
+  const head = text.replace(OPENING_FENCES_RE, "");
+  const end = HEAD_END_LINE_RE.exec(head);
+  return end === null ? head : head.slice(0, end.index);
 }
 function headAfterPreamble(text) {
   const preamble = PREAMBLE_RE.exec(text);
@@ -966,7 +972,7 @@ function plainListsOf(lines) {
     return known.plain;
   };
 }
-var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, INDIRECT_KEY_RE, RESERVING_WORD_RE, STRUCTURED_VALUE_RE, BETWEEN_WORDS_RE, HEAD_OPENS_RE, HEAD_ENDS_RE, PREAMBLE_RE, HEAD_LINE_RE, LINE_END_RE, UNSEEN_RE, LEADING_UNSEEN_RE;
+var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, UNCLEAR_VISIBILITY, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, INDIRECT_KEY_RE, RESERVING_WORD_RE, STRUCTURED_VALUE_RE, BETWEEN_WORDS_RE, HEAD_OPENS_RE, HEAD_ENDS_RE, OPENING_FENCES_RE, HEAD_END_LINE_RE, PREAMBLE_RE, HEAD_LINE_RE, LINE_END_RE, UNSEEN_RE, LEADING_UNSEEN_RE;
 var init_privacy_markers = __esm(() => {
   init_frontmatter_block();
   init_visibility();
@@ -981,6 +987,7 @@ var init_privacy_markers = __esm(() => {
     "confidential"
   ]);
   PRIVACY_MARKER_KEY_TOKENS = Object.freeze(new Set(PRIVACY_MARKER_KEYS.map((key) => normToken(key))));
+  UNCLEAR_VISIBILITY = /* @__PURE__ */ Symbol("unclear visibility");
   RESERVING_KEYS = Object.freeze(["visibility", ...PRIVACY_MARKER_KEYS]);
   RESERVING_WORDS = RESERVING_KEYS.join("|");
   DECLARED_KEY_RE = new RegExp(`^([-?]\\s+)?((?:[!&]\\S*\\s+)*)(["']?)(${RESERVING_WORDS})\\3(?:\\s*([:=])\\s*([^]*))?$`, "i");
@@ -991,6 +998,8 @@ var init_privacy_markers = __esm(() => {
   BETWEEN_WORDS_RE = /[^\p{L}\p{N}]+/u;
   HEAD_OPENS_RE = /^(?:---|\+\+\+)/;
   HEAD_ENDS_RE = /^(?:---|\+\+\+|\.\.\.)/;
+  OPENING_FENCES_RE = /^(?:(?:(?:---|\+\+\+)[^\r\n]*|[^\S\r\n]*)(?:\r\n?|\n|$))+/;
+  HEAD_END_LINE_RE = /(?:^|[\r\n])(?:---|\+\+\+|\.\.\.)/;
   PREAMBLE_RE = /^(?:\s+|[%#][^\r\n]*|<!--[^]*?-->)+/;
   HEAD_LINE_RE = /^(?:\s*$|\s|#|-\s|[^\s:=]+\s*[:=](?:\s|$))/;
   LINE_END_RE = /\r\n?|\n/;
@@ -13140,7 +13149,7 @@ function parseFrontmatterTextWithNotices(raw, opts = {}) {
   const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
   const block = matchFrontmatterBlock(text);
   if (!block) {
-    return [{}, text.trim(), notices];
+    return [judgedFrontmatter({}, text, block), text.trim(), notices];
   }
   const fmBlock = block.block;
   const body = text.slice(block.length).trim();
@@ -13199,7 +13208,7 @@ function parseFrontmatterTextWithNotices(raw, opts = {}) {
     }
     metadata[key] = stripQuotes(value);
   }
-  return [metadata, body, notices];
+  return [judgedFrontmatter(metadata, text, block), body, notices];
 }
 function clipNoticeLine(line) {
   return line.length <= NOTICE_LINE_MAX ? line : line.slice(0, NOTICE_LINE_MAX) + NOTICE_LINE_ELLIPSIS;
@@ -13449,7 +13458,7 @@ function isPrivatePageFile(path) {
   } catch {
     return true;
   }
-  return isPrivateFrontmatter(parseFrontmatterText(text)[0]) || declaresVisibilityUnclearly(text);
+  return isPrivateFrontmatter(parseFrontmatterText(text)[0]);
 }
 var init_private_page = __esm(() => {
   init_paths();

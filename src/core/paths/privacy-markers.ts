@@ -8,7 +8,7 @@
  * visibility: the reserved-token rule never sees the claim the author
  * wrote. This module is that missing reading, and nothing else.
  *
- * What it answers, in three functions:
+ * What it answers:
  *
  *   - {@link hasPrivacyDenyMarker} - does the frontmatter carry a value
  *     under one of the three marker keys that says "not for everyone";
@@ -16,7 +16,11 @@
  *     page's declared visibility, or an empty list when no marker denies;
  *   - {@link remoteDenyVisibilityTokens} - the declaration and that union
  *     folded into one token list, for the read roots and the indexed
- *     column.
+ *     column;
+ *   - {@link declaresVisibilityUnclearly} - does the head of a page declare a
+ *     visibility the parser cannot read. The parser keeps the answer with the
+ *     fields ({@link judgedFrontmatter}), and the token list folds it in, so a
+ *     page whose claim is not understood is closed to a remote reader.
  *
  * ## Scope of the rule, stated rather than implied
  *
@@ -115,14 +119,15 @@ export function hasPrivacyDenyMarker(meta: FrontmatterMap): boolean {
 
 /**
  * The token to union into the page's declared visibility when an informal
- * marker denies a remote read, else an empty list.
+ * marker denies a remote read, or when the page declares its visibility in a
+ * form that cannot be read ({@link visibilityIsUnclear}), else an empty list.
  *
  * Exactly the reserved token: the marker says the same thing the formal
  * reservation says, so it resolves to the same identifier rather than
  * minting a second one.
  */
 export function markerDenyTokens(meta: FrontmatterMap): ReadonlyArray<string> {
-  return hasPrivacyDenyMarker(meta)
+  return hasPrivacyDenyMarker(meta) || visibilityIsUnclear(meta)
     ? Object.freeze([REMOTE_DENY_VISIBILITY_TOKEN])
     : Object.freeze([]);
 }
@@ -144,6 +149,39 @@ export function remoteDenyVisibilityTokens(meta: FrontmatterMap): ReadonlyArray<
     if (!out.includes(token)) out.push(token);
   }
   return Object.freeze(out);
+}
+
+/**
+ * Where a parsed frontmatter keeps the verdict of
+ * {@link declaresVisibilityUnclearly}. A symbol is no field: it is not listed,
+ * written or stored, and a copy made by a spread carries it.
+ */
+const UNCLEAR_VISIBILITY = Symbol("unclear visibility");
+type Judged = { [UNCLEAR_VISIBILITY]?: true };
+
+/**
+ * `meta`, the fields the parser read out of `raw`, with the verdict on what it
+ * could not read, when they do not reserve the page themselves. The parser asks
+ * this of every page, so whoever judges parsed fields judges the page and needs
+ * no second look at its text.
+ */
+export function judgedFrontmatter(
+  meta: FrontmatterMap,
+  raw: string,
+  block: ReturnType<typeof matchFrontmatterBlock>,
+): FrontmatterMap {
+  if (
+    declaresVisibilityUnclearly(raw, block) &&
+    !remoteDenyVisibilityTokens(meta).includes(REMOTE_DENY_VISIBILITY_TOKEN)
+  ) {
+    (meta as Judged)[UNCLEAR_VISIBILITY] = true;
+  }
+  return meta;
+}
+
+/** Whether the page these fields were parsed from declares its visibility in a form that cannot be read. */
+export function visibilityIsUnclear(meta: FrontmatterMap): boolean {
+  return (meta as Judged)[UNCLEAR_VISIBILITY] === true;
 }
 
 /** The keys under which a page can reserve itself. */
@@ -175,6 +213,9 @@ const BETWEEN_WORDS_RE = /[^\p{L}\p{N}]+/u;
 /** The fence of a head, of YAML or of TOML. */
 const HEAD_OPENS_RE = /^(?:---|\+\+\+)/;
 const HEAD_ENDS_RE = /^(?:---|\+\+\+|\.\.\.)/;
+/** The lines at the top that are a fence or empty. */
+const OPENING_FENCES_RE = /^(?:(?:(?:---|\+\+\+)[^\r\n]*|[^\S\r\n]*)(?:\r\n?|\n|$))+/;
+const HEAD_END_LINE_RE = /(?:^|[\r\n])(?:---|\+\+\+|\.\.\.)/;
 /** What a file may hold ahead of its head: a directive, a comment, a comment of HTML. */
 const PREAMBLE_RE = /^(?:\s+|[%#][^\r\n]*|<!--[^]*?-->)+/;
 /** A line only a head has, once text stands ahead of the fence: a key, a list item, a deeper line, a comment. */
@@ -189,11 +230,15 @@ const LEADING_UNSEEN_RE = /^[\s\p{Default_Ignorable_Code_Point}]+/u;
  * cannot read. Asked of a page the reader takes to be open: then its answer
  * "not reserved" proves nothing.
  */
-export function declaresVisibilityUnclearly(raw: string): boolean {
-  const block = matchFrontmatterBlock(raw);
-  const written = block === null ? unreadHead(raw) : block.block.split(LINE_END_RE);
+export function declaresVisibilityUnclearly(
+  raw: string,
+  block: ReturnType<typeof matchFrontmatterBlock> = matchFrontmatterBlock(raw),
+): boolean {
+  const head = block === null ? unreadHead(raw) : block.block;
+  // Every page that is parsed is asked, and most name none of the keys.
+  if (head === "" || !RESERVING_WORD_RE.test(head.replace(UNSEEN_RE, ""))) return false;
+  const written = head.split(LINE_END_RE);
   const lines = written.map((line) => line.replace(UNSEEN_RE, ""));
-  if (!lines.some((line) => RESERVING_WORD_RE.test(line))) return false;
   const listsPlainValues = plainListsOf(lines);
   for (const [at, line] of lines.entries()) {
     const text = line.trim();
@@ -220,16 +265,14 @@ export function declaresVisibilityUnclearly(raw: string): boolean {
   return false;
 }
 
-/** The lines of a head the reader did not take for one, up to the fence that ends it if there is one. */
-function unreadHead(raw: string): string[] {
+/** The head the reader did not take for one, up to the fence that ends it if there is one. */
+function unreadHead(raw: string): string {
   const text = raw.replace(LEADING_UNSEEN_RE, "");
-  if (!HEAD_OPENS_RE.test(text)) return headAfterPreamble(text);
-  const lines = text.split(LINE_END_RE);
-  const from = lines.findIndex((line) => line.trim() !== "" && !HEAD_OPENS_RE.test(line));
-  if (from === -1) return [];
-  const rest = lines.slice(from);
-  const end = rest.findIndex((line) => HEAD_ENDS_RE.test(line));
-  return end === -1 ? rest : rest.slice(0, end);
+  if (!HEAD_OPENS_RE.test(text)) return headAfterPreamble(text).join("\n");
+  // The fences at the top, more than one of them and empty lines between, are no part of it.
+  const head = text.replace(OPENING_FENCES_RE, "");
+  const end = HEAD_END_LINE_RE.exec(head);
+  return end === null ? head : head.slice(0, end.index);
 }
 
 /**

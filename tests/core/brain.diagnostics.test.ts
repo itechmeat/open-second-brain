@@ -371,6 +371,10 @@ describe("applyRepair - apply", () => {
         configPath: defaultConfigPath(),
       },
     );
+    // A mark the parser does not read holds the page, and still does after.
+    const prefFile = join(brainDirs(tmp).preferences, "pref-gamma.md");
+    const page = readFileSync(prefFile, "utf8");
+    writeFileSync(prefFile, page.replace("---\n", '---\n"visibility": private\n'));
     const out = applyRepair(tmp, {
       searchOperations,
       policy: testRulePolicy,
@@ -387,8 +391,8 @@ describe("applyRepair - apply", () => {
     expect(countRepairEvents()).toBe(1);
     // The dead reference is gone from both the frontmatter and the body
     // Origin prose; re-running is a no-op.
-    const prefFile = join(brainDirs(tmp).preferences, "pref-gamma.md");
     expect(readFileSync(prefFile, "utf8")).not.toContain("sig-never-existed");
+    expect(readFileSync(prefFile, "utf8")).toContain("\nvisibility: [private]\n");
     const again = applyRepair(tmp, {
       searchOperations,
       policy: testRulePolicy,

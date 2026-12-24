@@ -21,14 +21,8 @@
 import { join } from "node:path";
 
 import { compareStable } from "./scan.ts";
-import { declaresVisibilityUnclearly } from "../../paths/index.ts";
 import { isPrivateFrontmatter } from "../../store/dual-write-records.ts";
-import {
-  lanePageExists,
-  listLaneFiles,
-  parseLanePage,
-  readLaneText,
-} from "../../store/lane-pages.ts";
+import { lanePageExists, listLaneFiles, parseLanePage } from "../../store/lane-pages.ts";
 
 /** Where the commit miner puts its drafts, relative to the vault root. */
 export const DECISION_CANDIDATES_DIR = ["Brain", "decisions", "candidates"] as const;
@@ -94,9 +88,7 @@ export function listRepoDecisionCandidates(
         title: headingOf(body) ?? stem,
         sha: stringField(metadata["sha"]),
         signals: Object.freeze(listField(metadata["signals"])),
-        reserved:
-          isPrivateFrontmatter(metadata) ||
-          declaresVisibilityUnclearly(readLaneText(vault, path) ?? ""),
+        reserved: isPrivateFrontmatter(metadata),
       }),
     );
   }

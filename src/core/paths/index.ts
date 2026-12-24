@@ -55,6 +55,8 @@ export { normalisePathSegments, pathCovers, resolveNotePath } from "./note-path.
 export type { ResolveNotePathOptions } from "./note-path.ts";
 export {
   declaresVisibilityUnclearly,
+  judgedFrontmatter,
+  visibilityIsUnclear,
   hasPrivacyDenyMarker,
   hasPrivacyMarkerKey,
   markerDenyTokens,

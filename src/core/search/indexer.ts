@@ -151,6 +151,7 @@ import {
   cacheForRecheck,
   type FrontmatterCache,
   pageTextForRemote,
+  readCachedFrontmatterEntry,
 } from "../sources/provenance/reach-read.ts";
 import {
   carriesPrivateText,
@@ -194,7 +195,7 @@ import {
 import { SearchError } from "./search-error.ts";
 import type { ValidityWindow } from "./validity.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
-import { remoteDenyVisibilityTokens } from "../paths/index.ts";
+import { remoteDenyVisibilityTokens, visibilityIsUnclear } from "../paths/index.ts";
 import { closeDatabase } from "../sqlite-close.ts";
 import { renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
 import {
@@ -1497,6 +1498,13 @@ function outboundCensus(
     chunks++;
     if (row.path.startsWith(STORE_RECORD_PATH_PREFIX)) records.add(row.path);
     else reasons.set(row.path, reason!);
+  }
+  // Both stay for the same reason, a reservation. The count names the pages
+  // whose mark cannot be read apart, because their owner may want to mend it.
+  for (const [path, reason] of firstOwedOnly ? [] : reasons) {
+    if (reason !== EMBEDDING_WITHHELD_REASON.private) continue;
+    const { meta } = readCachedFrontmatterEntry(cache, config.vault, path);
+    if (visibilityIsUnclear(meta)) reasons.set(path, EMBEDDING_WITHHELD_REASON.unreadable);
   }
   const withheld = embeddingWithheldOf(reasons, records.size, chunks);
   return { pending, withheld, changed, pageOf, cache };

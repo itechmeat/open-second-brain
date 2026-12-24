@@ -51,7 +51,6 @@ import {
   type DeviceIdReader,
   type PlatformDirsEnv,
   REMOTE_DENY_VISIBILITY_TOKEN,
-  declaresVisibilityUnclearly,
   isoDateAt,
   isoSecondAt,
   remoteDenyVisibilityTokens,
@@ -200,7 +199,6 @@ async function unconfirmedWindowDays(vault: string, configPath: string): Promise
  */
 function markerVisibility(content: string): (marker: ParsedMarker) => ReadonlyArray<string> {
   const reserved = [REMOTE_DENY_VISIBILITY_TOKEN];
-  if (declaresVisibilityUnclearly(content)) return () => reserved;
   const own = remoteDenyVisibilityTokens(parseFrontmatterText(content)[0]);
   return (marker) => (marker.inPrivateRegion === true ? reserved : own);
 }

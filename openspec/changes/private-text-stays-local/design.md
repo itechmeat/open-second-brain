@@ -2,11 +2,15 @@
 
 ## One rule, at the sender
 
-`pageTextForRemote` answers for a page: its text, or why it stays (`private`, `unreadable`, `internal`). It rests on `isPathReadableAtReach`, so the visibility, the informal marks, tensions and store records are judged as for a remote reader. Added to it is only what that reader does not say: a head that names a visibility in a form the reader drops silently, or takes for plain words, is `unreadable`. A name of an entity is judged by the same marks and by the partition that holds its page, because that module may not load the page reader.
+`pageTextForRemote` answers for a page: its text, or why it stays (`private`, `unreadable`, `internal`). It rests on `isPathReadableAtReach`, so the visibility, the informal marks, tensions and store records are judged as for a remote reader. A head that names a visibility in a form the parser drops silently, or takes for plain words, is `unreadable`. A name of an entity is judged by the same marks and by the partition that holds its page, because that module may not load the page reader.
 
 The embedding phase asks it for each pending page, whatever plan it was handed, and once more before each batch. The text of the page must still be the text that was indexed; else it waits for the next index run and stays counted as pending, since a vector is still owed. A plan, a preview and the census use the same function, so what is announced and what is sent agree.
 
 The semantic duplicate finders leave out what may not be sent. They have no caller in the product yet; the lexical finders, which the hygiene scan runs, compare every page as before. A document that is a record of the store stays here like every store record.
+
+The parser of the frontmatter asks whether the visibility can be told, once for each page it reads, and hands the answer on with the fields. Every reader that judges a page by its fields therefore closes such a page to a remote reader as it closes a private one, and no reader has a definition of its own. The answer is no field: it is not listed, written or stored. The local reader is asked nothing. A writer that replaces such a page writes the reservation out plainly, or the page would open with the change.
+
+An index keeps what an earlier run read of a page. The file decides as well, so a page that an older index took for open is closed at once.
 
 An ordinary page must not be held back by it: a word of a list is a tag, not a mark, and text that only looks like a head after a title and a rule is a head only when a fence ends it and every line between could stand in one.
 
@@ -51,6 +55,8 @@ The runtime reads the exemptions in two spellings, `NO_PROXY` and `no_proxy`. Wh
 ## The cost
 
 A search without a hit asks only whether some page is still owed a vector, and stops at the first. A remote status reads no page, because it says no count. A page the index holds as private is settled by the index and not opened, so a brain with many private pages does not read them again for every such search. A page that repeats another one, or whose mark cannot be told, is still opened: some hundredths of a millisecond each. The pages of the memory records are built once for a run and not for every batch; a page of the store itself is built again. Without a provider on another machine none of this runs.
+
+A status on this machine opens the pages the index holds as private, to name those whose mark cannot be told: about a hundredth of a millisecond each.
 
 The check of a head looks at each line a fixed number of times, however the lines are arranged.
 

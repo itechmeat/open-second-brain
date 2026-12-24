@@ -54,7 +54,7 @@ import { normalizeAgentArgument } from "../../paths/index.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import type { TransportReach } from "../../paths/index.ts";
 import { vaultRelative } from "../../path-safety.ts";
-import { formatFrontmatter, parseFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
+import { formatFrontmatter, readPageToReplace, writeFrontmatterAtomic } from "../../vault.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 
 import {
@@ -344,7 +344,7 @@ function evidencePruneDerived(
   dead: string,
   policy: DoctorRepairPolicy,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
-  const [meta, body] = parseFrontmatter(path);
+  const [meta, body] = readPageToReplace(path);
   return evidencePruneOf(vault, meta, body, dead, policy);
 }
 

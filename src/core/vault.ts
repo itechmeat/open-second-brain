@@ -67,7 +67,12 @@ import {
 import { vaultRelative } from "./path-safety.ts";
 import { TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
 import { isGeneratedListRel } from "./brain/path-constants.ts";
-import { declaresVisibilityUnclearly, remoteDenyVisibilityTokens } from "./paths/index.ts";
+import {
+  judgedFrontmatter,
+  pageVisibility,
+  remoteDenyVisibilityTokens,
+  visibilityIsUnclear,
+} from "./paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./paths/index.ts";
 import type { FrontmatterMap, FrontmatterValue } from "./text/index.ts";
 import type { VaultPage } from "./types.ts";
@@ -261,7 +266,7 @@ export function parseFrontmatterTextWithNotices(
   const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
   const block = matchFrontmatterBlock(text);
   if (!block) {
-    return [{}, text.trim(), notices];
+    return [judgedFrontmatter({}, text, block), text.trim(), notices];
   }
 
   const fmBlock = block.block;
@@ -337,7 +342,7 @@ export function parseFrontmatterTextWithNotices(
     metadata[key] = stripQuotes(value);
   }
 
-  return [metadata, body, notices];
+  return [judgedFrontmatter(metadata, text, block), body, notices];
 }
 
 /** Bound one source line to {@link NOTICE_LINE_MAX} for a one-line notice. */
@@ -472,20 +477,17 @@ export function readPageToReplace(path: string): readonly [FrontmatterMap, strin
  */
 export function parseReservedFrontmatter(text: string): readonly [FrontmatterMap, string] {
   const [fields, body] = parseFrontmatterText(text);
-  return [withReservation(fields, text), body];
+  return [withReservation(fields), body];
 }
 
 /**
- * `fields`, reserved when the head of `text` declares a visibility that the
- * parser does not read. The page counts as withheld while it says so, and a
- * writer that knows only the parsed fields would write it open.
+ * `fields`, reserved by a field of its own when only the verdict on the head
+ * reserves them. The page counts as withheld while its head is there, and a
+ * writer that renders the parsed fields alone would write it open.
  */
-function withReservation(fields: FrontmatterMap, text: string): FrontmatterMap {
-  if (!declaresVisibilityUnclearly(text)) return fields;
-  const declared = remoteDenyVisibilityTokens(fields);
-  return declared.includes(REMOTE_DENY_VISIBILITY_TOKEN)
-    ? fields
-    : { ...fields, visibility: [...declared, REMOTE_DENY_VISIBILITY_TOKEN] };
+function withReservation(fields: FrontmatterMap): FrontmatterMap {
+  if (!visibilityIsUnclear(fields)) return fields;
+  return { ...fields, visibility: [...pageVisibility(fields), REMOTE_DENY_VISIBILITY_TOKEN] };
 }
 
 /**

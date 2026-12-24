@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { declaresVisibilityUnclearly, remoteDenyVisibilityTokens } from "../paths/index.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { parseFrontmatterText } from "../vault.ts";
@@ -30,9 +30,7 @@ export function isPrivateFrontmatter(frontmatter: Readonly<Record<string, unknow
  * {@link isPrivateFrontmatter} for a page on disk. Every brain writer that
  * decides a record's partition from a file goes through here, so one rule
  * decides privacy everywhere. A file that exists but cannot be read counts as
- * private, the partition that leaks nothing, and so does one whose head
- * declares its visibility in a form the parser does not read
- * (`declaresVisibilityUnclearly`).
+ * private, the partition that leaks nothing.
  */
 export function isPrivatePageFile(path: string): boolean {
   let text: string;
@@ -41,5 +39,5 @@ export function isPrivatePageFile(path: string): boolean {
   } catch {
     return true;
   }
-  return isPrivateFrontmatter(parseFrontmatterText(text)[0]) || declaresVisibilityUnclearly(text);
+  return isPrivateFrontmatter(parseFrontmatterText(text)[0]);
 }

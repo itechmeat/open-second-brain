@@ -66,6 +66,16 @@ unless a proxy is set for it: then name its host in `NO_PROXY`. The same holds
 for a decision model on this machine and private records. Details:
 [Private text and embeddings](cli-reference.md#private-text-and-embeddings).
 
+**Pages closed to remote readers.** A page whose visibility cannot be told, for
+example because the key is quoted or the frontmatter block is not finished, is
+now closed to a reader on another machine as a private page is. Until now it
+was open to such a reader, so look at what those pages hold if you serve your
+brain to others. With a remote embedding provider, `o2b search status` counts
+them as pages with a visibility that cannot be read. To open such a page, write
+the mark plainly, for example `visibility: team`, or take it out; to keep it
+closed, nothing is needed, and a plain `visibility: private` makes it certain.
+On this machine nothing changes.
+
 **Signals from private notes.** In a brain that still keeps its memory as files
 under `Brain/`, an `@o2b` marker in a private note now makes a private signal.
 Signals, rules and skill drafts that an earlier release made of such markers

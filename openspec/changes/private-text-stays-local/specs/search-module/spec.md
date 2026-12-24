@@ -109,6 +109,28 @@ A page the product writes about another page SHALL be private when it takes over
 - **WHEN** its commits are mined and its architecture notes written
 - **THEN** the drafts are private, and an open list of decisions names none of them
 
+#### Scenario: An old merge into a private rule
+
+- **GIVEN** an open page that links a rule merged into a private one
+- **WHEN** the consolidating lint is applied
+- **THEN** the page keeps its link, and the report says so without the name of the private rule
+
+### Requirement: A page whose visibility cannot be told is closed to a remote reader
+
+A page whose head declares a visibility in a form that cannot be read for certain SHALL be withheld from a remote reader wherever a private page is, by the same rule that decides what is sent to another machine. The answer SHALL be the one a private page gives. Reading on the same machine SHALL NOT change, and a page without a mark or with a plain mark other than private SHALL stay readable.
+
+#### Scenario: A quoted key
+
+- **GIVEN** a page with `"visibility": private`
+- **WHEN** a remote reader searches, lists the pages, or asks for it by its name
+- **THEN** the answers are those of a brain without the page
+- **AND** a reader on the same machine gets the page
+
+#### Scenario: The page is written again
+
+- **WHEN** a repair or a retirement writes such a page again
+- **THEN** the new page is marked private
+
 ### Requirement: Rerankers and decision models on another machine follow the same page rule
 
 A reranker, a rerank probe and a decision model on another machine SHALL NOT be sent text of a page whose visibility cannot be told, or of a page that may not be sent because of what it repeats. One entry on another machine SHALL make the whole provider chain count as such. A model on this machine SHALL be sent what it was sent before. A private record that only a model on this machine may get SHALL NOT be sent to one that a proxy stands before.

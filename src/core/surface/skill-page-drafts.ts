@@ -53,8 +53,6 @@ import {
   PAGE_TIER,
   readTier,
   type PageTier,
-  REMOTE_DENY_VISIBILITY_TOKEN,
-  declaresVisibilityUnclearly,
   remoteDenyVisibilityTokens,
 } from "../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
@@ -426,10 +424,7 @@ export function commitSkillPageDraft(
 
 /** The visibility a draft made from the page at `abs` inherits; `private` when it cannot be told. */
 function pageDraftVisibility(abs: string): ReadonlyArray<string> {
-  const text = readFileSync(abs, "utf8");
-  return declaresVisibilityUnclearly(text)
-    ? [REMOTE_DENY_VISIBILITY_TOKEN]
-    : remoteDenyVisibilityTokens(parseFrontmatterText(text)[0]);
+  return remoteDenyVisibilityTokens(parseFrontmatterText(readFileSync(abs, "utf8"))[0]);
 }
 
 // ----- Internals ------------------------------------------------------------

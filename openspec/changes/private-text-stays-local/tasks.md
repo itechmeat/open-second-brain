@@ -22,3 +22,6 @@
 - [x] 20. A preference of the private part of the store in the duplicate check, and the other conditions no test had held.
 - [x] 21. Each writer that names or repeats another page, with a private one behind it: the merge of rules and of entities, the evidence of a rule, the triggers, commit drafts and the list of decisions, a stub, a handoff, the page of a retired rule after a rollback.
 - [x] 22. A mark the reader cannot parse, through every writer that replaces the page or takes the visibility of its source.
+- [x] 23. The forms of a head that cannot be told and the harmless ones, for a remote and a local reader; each tool for a remote caller with such a page beside a private one; the answers compared with those over a private page and over none; text indexed before the mark was set.
+- [x] 24. The consolidating lint with an old pointer to a private page, from an open and from a private page.
+- [x] 25. A remote search and a remote list over 3,000 pages, before and after.
