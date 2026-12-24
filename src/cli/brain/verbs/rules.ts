@@ -7,9 +7,9 @@
  *   o2b brain rules check [--dry-run] [--json]
  *
  * `classify` is the owner's classification (human authority): it always
- * wins over an agent's and is never checked or counted. The pulse gate
- * denies it to an agent's shell, as it denies the board's owner verbs; an
- * agent classifies with the `brain_rules` tool. Nothing is deleted or
+ * wins over an agent's and is never checked or counted. It is one of
+ * `OWNER_VERBS`, refused where nothing shows the owner's call; an agent
+ * classifies with the `brain_rules` tool. Nothing is deleted or
  * retired.
  */
 

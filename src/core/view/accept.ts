@@ -13,8 +13,8 @@
  *
  * A version that lost the page's id line or its title, or that is the page
  * cut short (its first lines as rendered and nothing after), is a
- * truncated file, not an edit: it stays refused. The pulse gate keeps the command from an
- * agent's shell, as it keeps the board's owner verbs.
+ * truncated file, not an edit: it stays refused. The command is one of `OWNER_VERBS`:
+ * the program refuses it where nothing shows the owner's call.
  */
 
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";

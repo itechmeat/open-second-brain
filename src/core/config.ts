@@ -452,13 +452,17 @@ export function resolveVault(
  * The vault the machine configuration itself names: the active profile,
  * then the config's `vault` key (`~` expanded), or null. Unlike
  * {@link resolveVault}, never `VAULT_DIR` or a project pointer, which name
- * a vault for one session or one folder only.
+ * a vault for one session or one folder only. `home` is the folder `~`
+ * stands for.
  */
-export function machineConfiguredVault(discovery: ConfigDiscovery): string | null {
+export function machineConfiguredVault(
+  discovery: ConfigDiscovery,
+  home: string = homedir(),
+): string | null {
   const profileVault = resolveActiveProfileVault(discovery.path);
-  if (profileVault) return expandTilde(profileVault, process.platform, homedir());
+  if (profileVault) return expandTilde(profileVault, process.platform, home);
   const cfg = discovery.data["vault"];
-  if (cfg) return expandTilde(cfg, process.platform, homedir());
+  if (cfg) return expandTilde(cfg, process.platform, home);
   return null;
 }
 

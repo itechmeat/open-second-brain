@@ -2886,7 +2886,7 @@ item raised under 2.2.0 with that key is open or answered, wherever it is
 shown now, such a write of any shape (changes, lines only, a close only)
 is refused whole, `invalid` naming `adoption`, with a text in the board
 language that names the counts and the owner's command
-`o2b brain pulse adopt <key> <project>` (or `adopt <key> q`); nothing is
+`o2b brain pulse adopt <key> <project> --as-owner` (or `adopt <key> q`); nothing is
 written, the language seed included. Reads are never refused.
 
 An agent may edit, close, withdraw and reopen only the items of its own

@@ -10,11 +10,10 @@
  * switch, the back-offs and the last runs of the journal. `run` runs every
  * rule now (in the foreground, under the worker's lock); `--dry-run`
  * writes no byte and names what a run would do. `undo` is the owner's:
- * it voids what the named repairs wrote and exempts their targets; the
- * pulse gate denies it to an agent's shell. `withdraw` is the owner's too:
- * it ends the store requirement of a rule (`requirements.ts`), which the
- * release then never publishes again; the pulse gate denies it to an
- * agent's shell. `status` also lists the requirements in force, the
+ * it voids what the named repairs wrote and exempts their targets.
+ * `withdraw` is the owner's too: it ends the store requirement of a rule
+ * (`requirements.ts`), which the release then never publishes again. Both
+ * are of `OWNER_VERBS`, refused where nothing shows the owner's call. `status` also lists the requirements in force, the
  * withdrawn ones and any requirement record the fold ignored. A session
  * start runs the
  * worker by itself (`run --worker`); a person never needs to.

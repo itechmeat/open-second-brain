@@ -43,7 +43,6 @@ const NO_MARKS: Record<string, string> = {
   GEMINI_CLI: "",
   GROK_AGENT: "",
   OPENCODE_SESSION_ID: "",
-  OPEN_SECOND_BRAIN_SESSION_ROLE: "",
 };
 
 let folder: string;
@@ -59,10 +58,11 @@ async function goesOn(lines: string, env: Record<string, string> = {}): Promise<
       OPEN_SECOND_BRAIN_CONFIG: config,
       OPEN_SECOND_BRAIN_STORE_ROOT: join(home, "store"),
       ...NO_MARKS,
+      OPEN_SECOND_BRAIN_SESSION_ROLE: "",
       ...env,
     },
   });
-  return !(run.stdout + run.stderr).includes("owner-only");
+  return !/owner-only|child-session/.test(run.stdout + run.stderr);
 }
 
 beforeAll(() => {
@@ -91,6 +91,14 @@ describe("the owner's terminal", () => {
   test.each(Object.keys(NO_MARKS))("is not the owner's under %s", async (name) => {
     terminal = true;
     expect(await goesOn(`vault: ${FAR}`, { [name]: "1" })).toBe(false);
+    terminal = false;
+  });
+
+  test("is not a child session's, and another role marks nothing", async () => {
+    terminal = true;
+    const role = (value: string) => ({ OPEN_SECOND_BRAIN_SESSION_ROLE: value });
+    expect(await goesOn(`vault: ${FAR}`, role("child"))).toBe(false);
+    expect(await goesOn(`vault: ${FAR}`, role("main"))).toBe(true);
     terminal = false;
   });
 });
@@ -122,6 +130,17 @@ describe("a scratch brain", () => {
     expect(await goesOn(`vault: ${join(link, "no-such-open-second-brain-vault")}`)).toBe(false);
   });
 
+  test.skipIf(process.platform === "win32").each(["shared", "private"])(
+    "is none when its %s partition leads elsewhere",
+    async (partition) => {
+      const vault = vaultIn("linked-vault");
+      const store = vaultIn(`linked-store-${partition}`);
+      expect(await goesOn(`vault: ${vault}`, { OPEN_SECOND_BRAIN_STORE_ROOT: store })).toBe(true);
+      symlinkSync(join(FAR, partition), join(store, partition));
+      expect(await goesOn(`vault: ${vault}`, { OPEN_SECOND_BRAIN_STORE_ROOT: store })).toBe(false);
+    },
+  );
+
   test("may lie anywhere when its config says so", async () => {
     expect(await goesOn(`vault: ${FAR}\nscratch_brain: true`)).toBe(true);
     expect(await goesOn(`vault: ${FAR}\nscratch_brain: false`)).toBe(false);
@@ -141,6 +160,15 @@ describe("a scratch brain", () => {
           expect(await goesOn(lines), lines).toBe(false);
         }
       }
+      // The folder of the account's pages is a folder of its brain.
+      writeFileSync(config, `vault: ${mine}\nview_target: ${vaultIn("my-pages")}\n`);
+      const pages = `vault: ${vaultIn("other")}\nview_target: ${vaultIn("my-pages")}`;
+      expect(await goesOn(`${pages}\nscratch_brain: true`)).toBe(false);
+      // `~` in the account's config is the account's home, whatever HOME says.
+      const tilde = join(accountHome, "vault");
+      mkdirSync(tilde);
+      writeFileSync(config, "vault: ~/vault\n");
+      expect(await goesOn(`vault: ${tilde}\nscratch_brain: true`)).toBe(false);
       // Another vault that says it is a scratch one still is.
       expect(await goesOn(`vault: ${vaultIn("other")}\nscratch_brain: true`)).toBe(true);
       // A temporary folder that holds the account's home makes nothing scratch.

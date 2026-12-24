@@ -75,8 +75,8 @@ Every command of the owner that the product prints for a person to type, in a re
 
 #### Scenario: A child session
 
-- **WHEN** `OPEN_SECOND_BRAIN_SESSION_ROLE` is `child` and a write of `o2b brain pulse` states `--as-owner`
-- **THEN** it is refused `child-session`
+- **WHEN** `OPEN_SECOND_BRAIN_SESSION_ROLE` is `child` and an owner's verb of any family states `--as-owner`, on a brain that is not scratch
+- **THEN** it is refused `child-session`, and nothing is written
 
 ### Requirement: A scratch brain needs no statement
 
@@ -96,6 +96,11 @@ A brain SHALL count as scratch when its store and its vault, when it has one, bo
 
 - **WHEN** a configuration file of an agent's own holds `scratch_brain: true` and names the vault of the account's default configuration
 - **THEN** the brain is not scratch, and the verb is refused
+
+#### Scenario: A link behind a copy
+
+- **WHEN** a store in a temporary folder holds a partition that is a link to a folder elsewhere
+- **THEN** the brain is not scratch
 
 #### Scenario: A second real brain
 

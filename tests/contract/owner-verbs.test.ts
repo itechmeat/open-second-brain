@@ -123,7 +123,7 @@ describe("a call that nothing shows to be the owner's", () => {
     for (const words of COMMANDS) {
       // oxlint-disable-next-line no-await-in-loop -- one run at a time
       const { stderr } = await runCli([...words], { env });
-      helps.add(/script, o2b (.+ --help) says/.exec(stderr)![1]!);
+      helps.add(/script or terminal, o2b (.+ --help) says/.exec(stderr)![1]!);
     }
     for (const help of helps) {
       // oxlint-disable-next-line no-await-in-loop -- one run at a time
@@ -166,12 +166,17 @@ describe("a call that is the owner's by its statement, or meets a scratch brain"
     }
   });
 
-  test("a child session is refused by the board itself, statement or not", async () => {
-    const run = await runCli(["brain", "pulse", "done", "o2b1", "--json", OWNER_STATEMENT_FLAG], {
-      env: { ...env, OPEN_SECOND_BRAIN_SESSION_ROLE: "child" },
-    });
-    expect(JSON.parse(run.stdout)).toMatchObject({ reason: "child-session" });
-  });
+  test.each(COMMANDS.map((words) => [words.join(" "), words] as const))(
+    "a child session is refused, statement or not: o2b %s",
+    async (_name, words) => {
+      const run = await runCli([...words, "--json", OWNER_STATEMENT_FLAG], {
+        env: { ...env, OPEN_SECOND_BRAIN_SESSION_ROLE: "child" },
+      });
+      expect(run.returncode).toBe(1);
+      expect(JSON.parse(run.stdout)).toMatchObject({ reason: "child-session" });
+      expect(wroteNothing()).toBe(true);
+    },
+  );
 
   test("any other command knows no such flag", async () => {
     for (const words of [

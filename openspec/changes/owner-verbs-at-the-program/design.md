@@ -34,7 +34,7 @@ Two facts decide the design. In Claude Code nothing distinguishes the person's t
 
 An owner's verb runs when one of these holds:
 
-1. **Terminal.** One of standard input, output and error is a terminal, and none of the names of an agent's shell call is set: `CLAUDE_CODE_CHILD_SESSION`, `CODEX_TOOL_CALL_ID`, `CODEX_CI`, `GROK_AGENT=1`, `OPENCODE_SESSION_ID`, `CURSOR_AGENT`, `COPILOT_AGENT_SESSION_ID`, `COPILOT_CLI`, `GEMINI_CLI`, and the role of a child session, `OPEN_SECOND_BRAIN_SESSION_ROLE`.
+1. **Terminal.** One of standard input, output and error is a terminal, and none of the names of an agent's shell call is set: `CLAUDE_CODE_CHILD_SESSION`, `CODEX_TOOL_CALL_ID`, `CODEX_CI`, `GROK_AGENT=1`, `OPENCODE_SESSION_ID`, `CURSOR_AGENT`, `COPILOT_AGENT_SESSION_ID`, `COPILOT_CLI`, `GEMINI_CLI`.
 2. **Statement.** The line holds `--as-owner` before any `--`.
 3. **Scratch.** The brain of the call is a scratch brain (D4).
 
@@ -82,7 +82,7 @@ A brain is scratch when either holds:
 
 Neither holds when a folder of the brain is, holds or lies in a folder of the brain that the account's own default configuration names. The account's home is taken from the system's user record and not from `HOME`, and that configuration is read without the environment. So a temporary configuration, a temporary folder set by a variable, or a mark in a file of an agent's own makes nothing scratch when it points at the real vault, and the mark in the default file counts for nothing.
 
-The folder the pages are written to counts as a folder of the brain, because an owner's verb may write there.
+The folder the pages are written to counts as a folder of the brain, because an owner's verb may write there. So does each partition of the store, which may be a link of its own: a copy of a store that keeps such a link still writes to the original.
 
 The store and the vault are the ones this call would act on: `--config`, `--vault`, the environment and the pointer files are followed as the verb follows them. So a temporary configuration that names the real vault is not scratch.
 
@@ -96,7 +96,7 @@ This is asked only when rules 1 and 2 of D1 did not answer.
 - A computed word is no word of the verb. The readings of what a word may become, and the evidence gathered for them, go away.
 - The bridge's write in a subagent: `tool-call` and `brain_pulse` written out. A computed `op` beside them is still refused.
 - An address of the page's write routes, unchanged.
-- New: a text that names the product (`o2b`, its package, an entry file, or the first word of an owner's verb) and `--as-owner`. It is judged as text, like the address, with the bodies left out that are certain to be data. A wrapper or a script made and run in the same command cannot carry the statement past the hook. A command that only prints, searches or records text (`echo`, `grep`, `git commit`) passes. The words are rare enough that a false refusal needs a text about this very flag.
+- New: a text that names the product (`o2b`, its package, an entry file, or the first word of an owner's verb) and `--as-owner`. It is judged as text, like the address, with the bodies left out that are certain to be data. A wrapper or a script made and run in the same command cannot carry the statement past the hook. A command that only prints, searches, records or sends text (`echo`, `grep`, `git commit`, `gh pr create`, the shell bridge) passes. The words are rare enough that a false refusal needs a text about this very flag.
 
 A command past the work bound is still refused.
 
@@ -104,7 +104,9 @@ A command past the work bound is still refused.
 
 One refusal for both, on standard error, or as JSON with `status`, `reason` and `message`:
 
-> o2b brain pulse done records the owner's own authority, and nothing shows that the owner makes this call: it comes from no terminal of theirs. Nothing was written. An agent does not run this command: it writes the board with brain_pulse, or gives the owner the command to type. If this is the owner's own script, o2b brain pulse --help says how the owner runs it without a terminal.
+> o2b brain pulse done records the owner's own authority, and nothing shows that the owner makes this call: it runs at no terminal, or in a shell an agent's program opened. Nothing was written. An agent does not run this command: it writes the board with brain_pulse, or gives the owner the command to type. If this is the owner's own script or terminal, o2b brain pulse --help says how the owner runs it there.
+
+A child session reads another one, with the reason `child-session`: it never records the owner's authority, and puts the question into its report.
 
 The refusal does not name the flag. An agent reads it at the moment it wants the command to run, and a text that ends in the missing word would teach the way round. The flag stands where the owner looks: in the help of each command, in `docs/cli-reference.md`, in the changelog, and at the end of every command that is handed to the owner to type.
 

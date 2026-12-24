@@ -240,7 +240,7 @@ export interface OwnerVerb {
 }
 
 /**
- * Every command that records the owner's own authority. The one table for
+ * The guarded commands of the owner, which record their own authority. The one table for
  * the two that guard them: the program, which refuses such a call when
  * nothing shows that the owner makes it (`ownerCall` in
  * `src/cli/helpers.ts`), and the pre-tool hook, which refuses it in an

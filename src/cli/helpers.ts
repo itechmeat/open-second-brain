@@ -25,6 +25,7 @@ import {
   type PlatformDirsEnv,
 } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { STORE_PARTITIONS } from "../core/store-engine/index.ts";
 import { OWNER_STATEMENT_FLAG, ownerVerbIn, type OwnerVerbFound } from "../core/store/constants.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { CliError } from "./argparse.ts";
@@ -399,7 +400,7 @@ export async function assertDestinationOutsideView(
 // against a program of the same account that means to pass for the owner.
 
 /**
- * The names that mark a shell call an agent's host makes, or a child session.
+ * The names that mark a shell call an agent's host makes.
  * They matter only where such a call has a terminal: without one it is
  * refused whatever its environment holds. `CLAUDECODE` and `AI_AGENT` are
  * not here, because an editor sets the first in the owner's own terminal
@@ -414,8 +415,16 @@ const AGENT_CALL_MARKS: ReadonlyArray<string> = [
   "CURSOR_AGENT",
   "GEMINI_CLI",
   "OPENCODE_SESSION_ID",
-  "OPEN_SECOND_BRAIN_SESSION_ROLE",
 ];
+
+/**
+ * Whether this process belongs to a child session, whose calls are never the
+ * owner's. The name and the value are `SESSION_ROLE_ENV` and
+ * `PULSE_CHILD_ROLE` of the board, written out because that module would be
+ * one more file for every command.
+ */
+const inChildSession = (env: NodeJS.ProcessEnv): boolean =>
+  env["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child";
 
 /** Whether this process runs at a terminal that no agent host opened. */
 function atOwnTerminal(env: NodeJS.ProcessEnv): boolean {
@@ -441,14 +450,19 @@ function accountHome(): string {
   }
 }
 
-/** The stores and vaults of a brain that is one of `vaults` under the config at `configPath`, links resolved. */
+/**
+ * The stores and vaults of a brain that is one of `vaults` under the config
+ * at `configPath`, links resolved. A partition of a store may be a link of
+ * its own, so each is named besides the store.
+ */
 function brainFolders(
   configPath: string,
   vaults: ReadonlyArray<string | null>,
   dirs?: PlatformDirsEnv,
 ): string[] {
   const stores = vaults.map((vault) => resolveConfiguredStoreRoot(configPath, vault, dirs).root);
-  return [...stores, ...vaults].filter((path) => path !== null).map(landingPath);
+  const partitions = stores.flatMap((store) => STORE_PARTITIONS.map((name) => join(store, name)));
+  return [...stores, ...partitions, ...vaults].filter((path) => path !== null).map(landingPath);
 }
 
 /**
@@ -467,21 +481,24 @@ function actsOnScratchBrain(argv: ReadonlyArray<string>): boolean {
   try {
     const configPath = commandLineConfig()?.given || defaultConfigPath();
     const config = discoverConfig(configPath);
-    const view = configuredViewTargetDir(configPath);
+    const pages = (dir: string | null): string[] => (dir === null ? [] : [landingPath(dir)]);
     const folders = [
       ...brainFolders(configPath, [
         resolveVault(configPath),
         machineConfiguredVault(config),
         ...givenVaults(argv).map((vault) => expandTilde(vault, platform, homedir())),
       ]),
-      ...(view === null ? [] : [landingPath(view)]),
+      ...pages(configuredViewTargetDir(configPath)),
     ];
     const accountConfig = configPathFromEnv(account);
-    const own = brainFolders(
-      accountConfig,
-      [machineConfiguredVault(discoverConfig(accountConfig))],
-      account,
-    );
+    const own = [
+      ...brainFolders(
+        accountConfig,
+        [machineConfiguredVault(discoverConfig(accountConfig), home)],
+        account,
+      ),
+      ...pages(configuredViewTargetDirWith(account, accountConfig)),
+    ];
     if (folders.some((a) => own.some((b) => within(a, b) || within(b, a)))) return false;
     if (config.data["scratch_brain"] === "true") return true;
     const temporary = [tmpdir(), ...(platform === "win32" ? [] : ["/tmp", "/var/tmp"])]
@@ -497,19 +514,26 @@ function actsOnScratchBrain(argv: ReadonlyArray<string>): boolean {
 /** How the owner makes such a call, for the help of each command that is the owner's. */
 export const OWNER_CALL_HELP =
   "This is the owner's command. It runs at the owner's own terminal. Where there is none, in a\n" +
-  "script or a timer of the owner's or behind the shell prefix of an agent's session, the owner\n" +
-  `adds ${OWNER_STATEMENT_FLAG} (before a --). The flag is the owner's statement that the owner makes the\n` +
-  "call: an agent never writes it, it gives the owner the command to type.\n";
+  "script or a timer of the owner's or behind the shell prefix of an agent's session, and in a\n" +
+  `terminal an agent's program opened, the owner adds ${OWNER_STATEMENT_FLAG} (before a --). The flag is\n` +
+  "the owner's statement that the owner makes the call: an agent never writes it, it gives the\n" +
+  "owner the command to type. A child session is refused with it too.\n";
 
 /** What a refused call reads. How the owner runs it is told in the command's help, not here. */
-function ownerOnly({ entry, name }: OwnerVerbFound): string {
+function ownerOnly({ entry, name }: OwnerVerbFound, child: boolean): string {
   const help = `o2b ${name.split(" ").slice(0, -1).join(" ")} --help`;
   const instead = entry.agent === undefined ? "" : `${entry.agent}, or `;
+  if (child) {
+    return (
+      `o2b ${name} records the owner's own authority, and a child session never does. Nothing was ` +
+      "written. It puts the question for the owner into its report, which its parent raises or decides."
+    );
+  }
   return (
     `o2b ${name} records the owner's own authority, and nothing shows that the owner makes this ` +
-    "call: it comes from no terminal of theirs. Nothing was written. An agent does not run this " +
-    `command: it ${instead}gives the owner the command to type. If this is the owner's own ` +
-    `script, ${help} says how the owner runs it without a terminal.`
+    "call: it runs at no terminal, or in a shell an agent's program opened. Nothing was written. " +
+    `An agent does not run this command: it ${instead}gives the owner the command to type. If ` +
+    `this is the owner's own script or terminal, ${help} says how the owner runs it there.`
   );
 }
 
@@ -527,12 +551,15 @@ export function ownerCall(command: string, rest: ReadonlyArray<string>): string[
     ...rest.slice(0, end).filter((word) => word !== OWNER_STATEMENT_FLAG),
     ...rest.slice(end),
   ];
+  const child = inChildSession(process.env);
   const stated = argv.length < rest.length;
-  if (stated || atOwnTerminal(process.env) || actsOnScratchBrain(argv)) return argv;
-  const message = ownerOnly(verb);
+  if (!child && (stated || atOwnTerminal(process.env))) return argv;
+  if (actsOnScratchBrain(argv)) return argv;
+  const message = ownerOnly(verb, child);
+  const reason = child ? "child-session" : "owner-only";
   if (wantsJsonFlag(argv)) {
-    const answer = { ok: false, status: "refused", reason: "owner-only", message };
+    const answer = { ok: false, status: "refused", reason, message };
     process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
-  } else process.stderr.write(`error: owner-only: ${message}\n`);
+  } else process.stderr.write(`error: ${reason}: ${message}\n`);
   return 1;
 }

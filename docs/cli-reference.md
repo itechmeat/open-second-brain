@@ -798,9 +798,9 @@ and which no agent may write:
 Each runs only when something shows that the owner makes the call:
 
 1. **At the owner's terminal**, over ssh too, it runs as it is written.
-   One of its three streams is a terminal there. A command that an agent
-   host marks as an agent's in its environment does not count as the
-   owner's, even at a terminal.
+   One of its three streams is a terminal there. A shell that an agent's
+   program opened, which it marks in the environment, does not count as
+   the owner's even at a terminal: there the owner adds the flag of 2.
 2. **Without a terminal the owner adds `--as-owner`**, before a `--` when
    the command has one. That is a script or a timer of the owner's, and a
    command the owner types behind the shell prefix of an agent's session
@@ -811,7 +811,8 @@ Each runs only when something shows that the owner makes the call:
 3. **On a scratch brain** it runs with no more ado: every folder of the
    brain (the store, the vault, the folder of the pages) lies in a
    temporary folder of the machine, or its machine config says
-   `scratch_brain: true`. Neither counts for the brain that the account's
+   `scratch_brain: true`. Links are followed, those of the store's two
+   partitions too. Neither counts for the brain that the account's
    own config file names, so a temporary config that points at a real
    vault makes nothing scratch.
 
@@ -820,7 +821,9 @@ Any other call exits 1 with `owner-only` and writes nothing; under
 "owner-only", "message" }`. An agent that meets it writes the board with
 `brain_pulse`, classifies with `brain_rules`, or gives the owner the
 command to type. `--as-owner` is known to these commands alone; every
-other one refuses it as an unknown flag.
+other one refuses it as an unknown flag. A child session
+(`OPEN_SECOND_BRAIN_SESSION_ROLE=child`) is refused in every case, with
+the flag too, as `child-session`.
 
 This holds an agent's mistake and overreach. It is no wall against a
 process of the same user that sets out to pass as the owner: such a

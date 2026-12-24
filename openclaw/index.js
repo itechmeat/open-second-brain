@@ -4654,13 +4654,13 @@ function resolveVault(configPath, opts = {}) {
     return expandTilde(pointerVault, process.platform, homedir2());
   return machineConfiguredVault(opts.discovery ?? discoverConfig(configPath));
 }
-function machineConfiguredVault(discovery) {
+function machineConfiguredVault(discovery, home = homedir2()) {
   const profileVault = resolveActiveProfileVault(discovery.path);
   if (profileVault)
-    return expandTilde(profileVault, process.platform, homedir2());
+    return expandTilde(profileVault, process.platform, home);
   const cfg = discovery.data["vault"];
   if (cfg)
-    return expandTilde(cfg, process.platform, homedir2());
+    return expandTilde(cfg, process.platform, home);
   return null;
 }
 function resolveAgentName(configPath) {
