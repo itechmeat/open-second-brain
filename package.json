@@ -112,8 +112,8 @@
     "@types/proper-lockfile": "^4.1.4",
     "commonmark": "0.31.2",
     "fast-check": "4.11.1",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.98.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
     "typescript": "^5.5.0"
   },
   "optionalDependencies": {
