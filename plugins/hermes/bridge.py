@@ -258,17 +258,13 @@ class BridgeUnavailableError(BridgeBusyError):
     A ``BridgeBusyError``, whose guarantee it shares: the request was not
     carried out, so the capture flush may keep its turns for later, and a
     session that starts while the server is away can use it once it is back.
-    Raised by the HTTP transport only, like the two below; they are defined here
+    Raised by the HTTP transport only, like the one below; they are defined here
     so that the provider can name them without loading that transport.
     """
 
 
 class BridgeRefusedError(BridgeTransportError):
     """The request was turned away before any work; repeating it changes nothing."""
-
-
-class BridgeTooLargeError(BridgeRefusedError):
-    """The request is longer than the server reads. A shorter one may pass."""
 
 
 @runtime_checkable
@@ -895,7 +891,6 @@ __all__ = [
     "BridgeError",
     "BridgeRefusedError",
     "BridgeTimeoutError",
-    "BridgeTooLargeError",
     "BridgeTransportError",
     "BridgeUnavailableError",
     "BrainBridge",

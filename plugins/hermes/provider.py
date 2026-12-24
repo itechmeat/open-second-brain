@@ -37,7 +37,6 @@ from .bridge import (
     BridgeBusyError,
     BridgeError,
     BridgeRefusedError,
-    BridgeTooLargeError,
     BridgeTransportError,
     BridgeUnavailableError,
     McpBrainBridge,
@@ -204,21 +203,20 @@ def _bounded_prefetch_query(query: str) -> str:
     tail = retained - head
     return query[:head] + _PREFETCH_QUERY_OMISSION + query[-tail:]
 
-# Closing a session on a shared server: the longest that all its calls take
-# together, whatever the server does. Within it a server that is there answers;
-# a host that shuts down cannot wait out the request deadline of each call.
-_CLOSE_SECONDS = 30.0
+# The longest that all calls to a shared server take together when a session
+# closes, and before a compaction. Within it a server that is there answers; a
+# host that waits cannot wait out the request deadline of each call.
+_FLUSH_SECONDS = 30.0
+# Less than this left, and no further batch is started: the limit would cut it
+# off, and nobody would know whether it was stored. Measured: one second a batch.
+_BATCH_SECONDS = 5.0
 # Turns a shared server has not confirmed are kept for the next flush up to this
 # many characters; beyond it the oldest go.
 _KEPT_TURNS_CHARS = 8 * 1024 * 1024
-# How much of one capture the core reads unless told otherwise, in UTF-16 units
-# (``DEFAULT_MAX_CHARS`` in ``src/core/delivery/pre-compact-extract.ts``). What
-# is behind it is dropped without a word, so several turns are never sent
-# together beyond it, and a longer single turn names its own length.
+# How much of one capture the core reads, in UTF-16 units (``DEFAULT_MAX_CHARS``
+# in ``src/core/delivery/pre-compact-extract.ts``). It could be asked to read
+# more, but every labelled line costs it time in which it answers nobody else.
 _CAPTURE_UNITS = 40_000
-# What is sent of one turn that alone is longer than the server takes in one
-# request. Fits a request in any script.
-_LONG_TURN_CHARS = 64 * 1024
 # The codes of refusals that come before any work and may pass: a frozen brain,
 # a running migration, a server that waits for its restart, files it cannot
 # read at the moment.
@@ -248,6 +246,12 @@ def _turn_text(turn: _Turn) -> str:
 def _utf16_units(text: str) -> int:
     """The length the core sees, where a character outside the BMP counts twice."""
     return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def _first_units(text: str) -> str:
+    """As much of ``text`` as the core reads, without half a character at the end."""
+    units = text.encode("utf-16-le", "surrogatepass")[: 2 * _CAPTURE_UNITS]
+    return units.decode("utf-16-le", "ignore")
 
 
 # A provider instance is created per AIAgent, but the MCP server is a gateway
@@ -1172,8 +1176,9 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
 
     def on_pre_compress(self, messages: list, **_kwargs: Any) -> None:
         """Flush buffered turns into deterministic continuity storage before compaction."""
-        self._drain_captures()
-        self._flush_buffer()
+        until = time.monotonic() + _FLUSH_SECONDS if self._remote else None
+        self._drain_captures(until)
+        self._flush_buffer(until=until)
 
     def on_session_end(self, messages: list, *, interrupted: bool = False, **_kwargs: Any) -> None:
         """Flush any remaining buffered turns at session close.
@@ -1252,7 +1257,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         """When this step of a closing has to be over; ``None`` with a local child.
 
         The end of the session, the shutdown after it and the flush before a new
-        session are steps of one closing and have :data:`_CLOSE_SECONDS`
+        session are steps of one closing and have :data:`_FLUSH_SECONDS`
         together. Only the time they take counts: a closing that used it up gets
         no more, one that ended early may still find the server back. A step
         that starts a whole limit after the last one begins a closing of its own.
@@ -1261,8 +1266,8 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             yield None
             return
         began = time.monotonic()
-        left = _CLOSE_SECONDS
-        if self._closing is not None and began - self._closing[1] <= _CLOSE_SECONDS:
+        left = _FLUSH_SECONDS
+        if self._closing is not None and began - self._closing[1] <= _FLUSH_SECONDS:
             left = self._closing[0]
         try:
             yield began + left
@@ -1440,10 +1445,9 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         turns: list[_Turn],
         start: int,
         interrupted: bool,
-        limit: int | None = None,
     ) -> dict[str, Any]:
         """The extractor's arguments for ``turns``, the first of which is number
-        ``start`` of its flush; ``limit`` cuts the text."""
+        ``start`` of its flush."""
         # Turn bounds are turn *ids* on the server contract, so they go over as
         # strings — the tool reads them with `requiredStringArg`, which does not
         # coerce, and `_safe_call` swallows the `-32602` it raises. Sending ints
@@ -1453,7 +1457,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             "session_id": self._session_id or "hermes",
             "turn_start": str(start),
             "turn_end": str(start + len(turns)),
-            "text": "\n\n".join(map(_turn_text, turns))[:limit],
+            "text": "\n\n".join(map(_turn_text, turns)),
         }
         if interrupted:
             args["interrupted"] = True
@@ -1472,30 +1476,30 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         until: float | None,
     ) -> tuple[list[_Turn], str]:
         """Send ``turns`` to the shared server in order, in batches of whole turns
-        of one session, each no longer than the core reads.
+        of one session, each no longer than the core reads; a single turn that is
+        longer is cut there.
 
-        Returns the turns that were certainly not taken over, and why. A batch
-        the server finds too long is halved until it fits. The first batch that
-        finds no server, or whose fate is unknown, ends the flush: the next ones
-        would only meet the same. A batch whose fate is unknown is never sent
-        again. One the server answered with a refusal is kept when the refusal
-        may pass and says that nothing was stored, else given up, alone.
+        Returns the turns that were certainly not taken over, and why. The first
+        batch that finds no server, or whose fate is unknown, ends the flush: the
+        next ones would only meet the same. A batch whose fate is unknown is
+        never sent again. One the server answered with a refusal is kept when the
+        refusal may pass and says that nothing was stored, else given up, alone.
         """
         bridge: Any = self._bridge
         kept: list[_Turn] = []
         why = ""
         sent = 0
-        size = len(turns)
-        limit: int | None = None
         while sent < len(turns):
             if bridge is None:
                 return kept + turns[sent:], "the session is over"
-            batch = turns[sent : self._batch_end(turns, sent, size)]
-            args = self._extract_args(batch, sent, interrupted, limit)
+            if until is not None and until - time.monotonic() < _BATCH_SECONDS:
+                return kept + turns[sent:], "too little time is left to send them"
+            batch = turns[sent : self._batch_end(turns, sent)]
+            args = self._extract_args(batch, sent, interrupted)
             args["session_id"] = batch[0][2] or "hermes"
-            units = _utf16_units(args["text"])
-            if units > _CAPTURE_UNITS:
-                args["max_chars"] = units
+            left_out = _utf16_units(args["text"]) - _CAPTURE_UNITS
+            if left_out > 0:
+                args["text"] = _first_units(args["text"])
             lost: str | None = None
             try:
                 for attempt in range(1, attempts + 1):
@@ -1506,21 +1510,14 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                         if attempt == attempts:
                             raise
                 self._assert_captured(result)
-            except BridgeTooLargeError as exc:
-                if len(batch) > 1:
-                    size = len(batch) // 2
-                    continue
-                if limit is None and len(args["text"]) > _LONG_TURN_CHARS:
-                    limit = _LONG_TURN_CHARS
+                if left_out > 0:
                     logger.warning(
-                        "%s: a captured turn is too long for the shared server; only its first "
-                        "%d characters are sent: %s",
+                        "%s: a captured turn is longer than the shared server reads; its first "
+                        "%d characters were sent and the other %d left out",
                         self.PROVIDER_NAME,
-                        limit,
-                        exc,
+                        _CAPTURE_UNITS,
+                        left_out,
                     )
-                    continue
-                lost = str(exc)
             except BridgeBusyError as exc:
                 return kept + turns[sent:], str(exc)
             except BridgeRefusedError as exc:
@@ -1545,23 +1542,19 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             if lost is not None:
                 self._warn_lost_turns(len(batch), lost)
             sent += len(batch)
-            size = max(1, size) * 2
-            limit = None
         return kept, why
 
     @staticmethod
-    def _batch_end(turns: list[_Turn], start: int, size: int) -> int:
-        """Where the batch from ``start`` ends: after ``size`` turns, before a turn
-        of another session or before the core would stop reading, but after one
-        turn at least."""
-        end = min(start + size, len(turns))
+    def _batch_end(turns: list[_Turn], start: int) -> int:
+        """Where the batch from ``start`` ends: before a turn of another session or
+        before the core would stop reading, but after one turn at least."""
         units = 0
-        for index in range(start, end):
+        for index in range(start, len(turns)):
             units += _utf16_units(_turn_text(turns[index]))
             if index > start and (units > _CAPTURE_UNITS or turns[index][2] != turns[start][2]):
                 return index
             units += 2  # the blank line between two turns
-        return end
+        return len(turns)
 
     def _assert_captured(self, result: Any) -> None:
         """Raise what the answer to a capture reports as failed.

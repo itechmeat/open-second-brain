@@ -27,7 +27,7 @@ from test_provider_shared_server import KEY, LOGGER, URL, _SharedServerTestCase 
 
 from plugins.hermes import http_bridge  # noqa: E402
 from plugins.hermes import provider as provider_module  # noqa: E402
-from plugins.hermes.bridge import BridgeUnavailableError, McpBrainBridge  # noqa: E402
+from plugins.hermes.bridge import BridgeError, BridgeUnavailableError, McpBrainBridge  # noqa: E402
 from plugins.hermes.http_bridge import DRAIN_MARKER, HttpBrainBridge  # noqa: E402
 
 AWAY = send_raw(http("503 Service Unavailable", DRAIN_MARKER.encode()))
@@ -76,7 +76,7 @@ class BatchTests(_TurnsTestCase):
         names = [f"q{n:02}" for n in range(12)]
         with self.assertLogs(LOGGER, "WARNING"):
             for name in names:
-                self.capture(provider, name + "x" * 200_000)
+                self.capture(provider, name + "x" * 30_000)
                 provider.on_pre_compress([])
         self.assertEqual(self.kept(provider), names)
         self.server.requests.clear()
@@ -91,8 +91,6 @@ class BatchTests(_TurnsTestCase):
         self.assertEqual(bounds[-1][1], 12)
         for before, after in zip(bounds, bounds[1:]):
             self.assertEqual(before[1], after[0])
-        for call in self.server.calls("tools/call"):
-            self.assertLessEqual(len(call.raw), http_bridge.MAX_REQUEST_BYTES)
         provider.on_session_end([])
         self.assertEqual(sum(self.questions(), []), names)
 
@@ -106,16 +104,16 @@ class BatchTests(_TurnsTestCase):
         }
         self.assertEqual(self.segments(), [expected])
 
-    def test_one_turn_that_is_too_long_is_cut_and_costs_no_other(self):
+    def test_the_longest_batch_fits_a_request_in_any_script(self):
         provider = self.session()
         self.capture(provider, "one", "big" + "\u0001" * 2_000_000, "two")
-        with self.assertLogs(LOGGER, "WARNING") as logs:
+        with self.assertLogs(LOGGER, "WARNING"):
             provider.on_session_end([])
-        self.assertEqual(sum(self.questions(), []), ["one", "big", "two"])
-        self.assertIn("too long", "".join(logs.output))
-        self.assertIn("bytes and the server reads at most", "".join(logs.output))
+        self.assertEqual(self.questions(), [["one"], ["big"], ["two"]])
+        for call in self.server.calls("tools/call"):
+            self.assertLess(len(call.raw), http_bridge.MAX_REQUEST_BYTES / 2)
 
-    def test_a_turn_a_proxy_finds_too_long_is_given_up_alone(self):
+    def test_a_batch_a_proxy_finds_too_long_is_given_up_alone(self):
         def reply(conn, request):
             if b"big" in request.raw:
                 conn.sendall(http("413 Content Too Large"))
@@ -123,20 +121,20 @@ class BatchTests(_TurnsTestCase):
                 send_json({})(conn, request)
 
         provider = self.session()
-        self.capture(provider, "one", "big", "two")
+        self.capture(provider, "one", "big" + "x" * 50_000, "two")
         self.server.on("tools/call", reply)
         with self.assertLogs(LOGGER, "WARNING") as logs:
             provider.on_session_end([])
-        self.assertIn("1 captured turn is given up", "".join(logs.output))
-        self.assertIn("413", "".join(logs.output))
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("1 captured turn is given up", logs.output[0])
+        self.assertIn("413", logs.output[0])
         self.assertEqual(self.kept(provider), [])
-        arrived = [q for q in self.questions() if "big" not in q]
-        self.assertEqual(sum(arrived, []), ["one", "two"])
+        self.assertEqual(self.questions(), [["one"], ["big"], ["two"]])
 
 
 class CoreLimitTests(_TurnsTestCase):
-    """The core reads the first 40,000 UTF-16 units of a capture, or as many as
-    ``max_chars`` names, and says nothing about the rest."""
+    """The core reads the first 40,000 UTF-16 units of a capture and says nothing
+    about the rest."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -144,7 +142,7 @@ class CoreLimitTests(_TurnsTestCase):
 
         def core(conn, request):
             args = request.body["params"]["arguments"]
-            units = args["text"].encode("utf-16-le")[: 2 * args.get("max_chars", 40_000)]
+            units = args["text"].encode("utf-16-le")[: 2 * 40_000]
             text = units.decode("utf-16-le", errors="replace")
             self.read += re.findall(r"^Decision: (\w+)", text, re.MULTILINE)
             send_json({})(conn, request)
@@ -180,29 +178,31 @@ class CoreLimitTests(_TurnsTestCase):
                 self.assertEqual(len(sent), segments)
                 self.assertLessEqual(max(sent), 40_000)
 
-    def test_one_turn_beyond_the_limit_is_read_whole(self):
-        provider = self.session()
-        self.capture(provider, "\U0001f600" * 60_000 + "\nDecision: last", "Decision: no label")
-        with self.assertNoLogs(LOGGER, "WARNING"):
-            provider.on_session_end([])
-        self.assertEqual(self.read, ["last"])
-        self.assertEqual([("max_chars" in s) for s in self.segments()], [True, False])
-
-    def test_the_cut_of_a_turn_that_is_too_long_ends_with_that_turn(self):
-        provider = self.session()
-        self.capture(provider, "big" + "x" * 1_100_000, "two" + "x" * 100_000)
-        with self.assertLogs(LOGGER, "WARNING") as logs:
-            provider.on_session_end([])
-        self.assertIn("only its first 65536 characters are sent", logs.output[0])
-        lengths = [len(segment["text"]) for segment in self.segments()]
-        self.assertEqual(lengths, [65_536, 100_003 + len("User: \nAssistant: answer")])
-        self.assertEqual([s["max_chars"] for s in self.segments()], lengths)
+    def test_a_turn_beyond_the_limit_is_cut_there_and_the_log_says_how_much(self):
+        around = len("User: \nAssistant: answer")
+        for question, sent in (
+            ("x" * 50_000, "User: " + "x" * 39_994),
+            # Never half of a character that counts twice.
+            ("x" + "\U0001f600" * 25_000, "User: x" + "\U0001f600" * 19_996),
+        ):
+            with self.subTest(question=ascii(question[-1])):
+                self.server.requests.clear()
+                provider = self.session()
+                self.capture(provider, question, "two")
+                with self.assertLogs(LOGGER, "WARNING") as logs:
+                    provider.on_session_end([])
+                texts = [segment["text"] for segment in self.segments()]
+                self.assertEqual(texts, [sent, "User: two\nAssistant: answer"])
+                self.assertNotIn("max_chars", self.segments()[0])
+                self.assertEqual(len(logs.output), 1)
+                length = len(question.encode("utf-16-le")) // 2 + around
+                self.assertIn(f"the other {length - 40_000} left out", logs.output[0])
 
 
 class FailureTests(_TurnsTestCase):
     def setUp(self) -> None:
         super().setUp()
-        limit = patch.object(http_bridge, "MAX_REQUEST_BYTES", 1000)
+        limit = patch.object(provider_module, "_CAPTURE_UNITS", 600)  # one turn a segment
         limit.start()
         self.addCleanup(limit.stop)
 
@@ -242,6 +242,34 @@ class FailureTests(_TurnsTestCase):
                 self.assertEqual(self.questions(), [["q00"], ["q01"]])
                 self.assertEqual(self.kept(provider), ["q02", "q03"])
                 self.assertIn("may have been carried out", "".join(logs.output))
+
+    def test_a_failure_after_a_turn_was_kept_loses_no_kept_turn(self):
+        frozen = {"message": "frozen", "data": {"code": "vault_frozen"}}
+        for name, failure, kept in (
+            ("away", "503 Service Unavailable", ["q01", "q02", "q03"]),
+            ("fate unknown", "502 Bad Gateway", ["q01", "q03"]),
+            ("key refused", "401 Unauthorized", ["q01", "q02", "q03"]),
+        ):
+            with self.subTest(name):
+                answer = send_raw(http(failure, DRAIN_MARKER.encode()))
+
+                def reply(conn, request, answer=answer):
+                    if b"q00" in request.raw:
+                        send_json({})(conn, request)
+                    elif b"q01" in request.raw:
+                        said = {"id": request.body["id"], "error": frozen}
+                        conn.sendall(http("200 OK", json.dumps(said).encode()))
+                    else:
+                        answer(conn, request)
+
+                self.server.on("tools/call", send_json({}))
+                provider = self.long_session()
+                self.server.on("tools/call", reply)
+                if name == "key refused":
+                    self.server.on("initialize", answer)
+                with self.assertLogs(LOGGER, "WARNING"):
+                    provider.on_pre_compress([])
+                self.assertEqual(self.kept(provider), kept)
 
     def test_a_segment_the_tool_refuses_costs_no_other(self):
         def refuse(conn, request):
@@ -363,7 +391,7 @@ class FailureTests(_TurnsTestCase):
     def test_a_refused_call_is_logged_with_its_reason(self):
         provider = self.session()
         with self.assertLogs(LOGGER, "WARNING") as logs:
-            provider.on_memory_write("add", "memory", "x" * 2000)
+            provider.on_memory_write("add", "memory", "x" * http_bridge.MAX_REQUEST_BYTES)
         self.assertIn("the server reads at most", logs.output[0])
 
     def test_turns_left_at_the_end_are_named_with_the_place_that_holds_them(self):
@@ -380,6 +408,10 @@ class FailureTests(_TurnsTestCase):
 
 
 class ClosingTests(_TurnsTestCase):
+    @staticmethod
+    def short_limit():
+        return patch.multiple(provider_module, _FLUSH_SECONDS=1.0, _BATCH_SECONDS=0.5)
+
     def closing(self, provider) -> float:
         began = time.monotonic()
         with self.assertLogs(LOGGER, "WARNING"):
@@ -390,7 +422,7 @@ class ClosingTests(_TurnsTestCase):
     def test_a_server_that_hangs_costs_the_closing_one_limit(self):
         os.environ["OPEN_SECOND_BRAIN_MCP_TIMEOUT"] = "30"
         self.server.on("initialize", self.server.hang)
-        with patch.object(provider_module, "_CLOSE_SECONDS", 1.0):
+        with self.short_limit():
             with patch.object(http_bridge.HttpBrainBridge, "start"):
                 with patch.object(http_bridge.HttpBrainBridge, "list_tools", return_value=[]):
                     with self.assertLogs(LOGGER, "WARNING"):
@@ -423,14 +455,15 @@ class ClosingTests(_TurnsTestCase):
             clock.now += cost
             raise BridgeUnavailableError("away")
 
-        def step(run, seconds: float) -> float:
-            """The seconds ``run`` had, of which it takes ``seconds``."""
+        def step(run, seconds: float) -> float | None:
+            """The seconds ``run`` had, of which it takes ``seconds``; ``None`` when
+            too few were left to send anything."""
             nonlocal cost
             limits.clear()
             cost = seconds / 2  # the end of a session tries twice
             with self.assertLogs(LOGGER, "WARNING"):
                 run()
-            return limits[0]
+            return limits[0] if limits else None
 
         def end() -> None:
             provider.on_session_end([])
@@ -439,12 +472,12 @@ class ClosingTests(_TurnsTestCase):
             self.assertEqual(step(end, 10), 30)
             clock.now += 25  # not a time the closing took
             self.assertEqual(step(end, 20), 20)
-            self.assertEqual(step(end, 0), 0)  # used up
+            self.assertIsNone(step(end, 0))  # used up
             clock.now += 31
             self.assertEqual(step(end, 30), 30)  # another closing
             self.capture(provider, "two")
             self.assertEqual(step(end, 30), 30)  # the session went on
-            self.assertEqual(step(lambda: provider.initialize("t"), 0), 0)
+            self.assertIsNone(step(lambda: provider.initialize("t"), 0))
             self.assertEqual(step(end, 10), 30)
             self.assertEqual(step(lambda: provider.initialize("u"), 0), 20)
 
@@ -464,24 +497,51 @@ class ClosingTests(_TurnsTestCase):
 
     def test_turns_the_limit_leaves_no_time_for_are_kept(self):
         clock = self.clock()
-        provider = self.session()
         names = [f"q{n:02}" for n in range(12)]
-        self.capture(provider, *(name + "x" * 30_000 for name in names))
         call_tool = HttpBrainBridge.call_tool
 
         def slow(*args, **kwargs):
-            result = call_tool(*args, **kwargs)
             clock.now += 4
-            return result
+            if "q00" in args[2]["text"]:
+                raise BridgeError("frozen", code="vault_frozen")
+            return call_tool(*args, **kwargs)
 
+        for hook in ("on_session_end", "on_pre_compress"):
+            with self.subTest(hook):
+                self.server.requests.clear()
+                provider = self.session()
+                self.capture(provider, *(name + "x" * 30_000 for name in names))
+                with (
+                    patch.object(HttpBrainBridge, "call_tool", slow),
+                    self.assertLogs(LOGGER, "WARNING") as logs,
+                ):
+                    getattr(provider, hook)([])
+                # The seventh starts with six seconds left, an eighth would with two.
+                self.assertEqual(sum(self.questions(), []), names[1:7])
+                self.assertEqual(self.kept(provider), names[:1] + names[7:])
+                self.assertIn("6 captured turns are kept for the next flush", logs.output[0])
+                self.assertIn("too little time is left", logs.output[0])
+
+    def test_every_compaction_has_a_limit_of_its_own(self):
+        clock = self.clock()
+        provider = self.session()
+        limits: list[float] = []
+
+        def hang(_bridge, _name, _args, *, until):
+            limits.append(until - clock.now)
+            clock.now = until
+            raise BridgeUnavailableError("away")
+
+        self.capture(provider, "one")
         with (
-            patch.object(HttpBrainBridge, "call_tool", slow),
-            self.assertLogs(LOGGER, "WARNING") as logs,
+            patch.object(HttpBrainBridge, "call_tool", hang),
+            self.assertLogs(LOGGER, "WARNING"),
         ):
+            provider.on_pre_compress([])
+            provider.on_pre_compress([])
             provider.on_session_end([])
-        self.assertEqual(sum(self.questions(), []), names[:8])
-        self.assertEqual(self.kept(provider), names[8:])
-        self.assertIn("4 captured turns are kept for the next flush", "".join(logs.output))
+        self.assertEqual(limits[:3], [30, 30, 30])
+        self.assertEqual(self.kept(provider), ["one"])
 
     def test_the_flush_before_a_new_session_has_the_limit_too(self):
         os.environ["OPEN_SECOND_BRAIN_MCP_TIMEOUT"] = "30"
@@ -489,10 +549,7 @@ class ClosingTests(_TurnsTestCase):
         self.capture(provider, "one")
         self.server.on("tools/call", self.server.hang)
         began = time.monotonic()
-        with (
-            patch.object(provider_module, "_CLOSE_SECONDS", 1.0),
-            self.assertLogs(LOGGER, "WARNING"),
-        ):
+        with self.short_limit(), self.assertLogs(LOGGER, "WARNING"):
             provider.initialize("t")
         self.assertLess(time.monotonic() - began, PROMPT)
 

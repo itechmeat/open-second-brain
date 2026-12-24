@@ -169,16 +169,18 @@ class LiveServerTests(unittest.TestCase):
             patch.dict(os.environ, settings),
             patch.dict(sys.modules, {"agent": None, "agent.secret_scope": None}),
             patch.object(HttpBrainBridge, "call_tool", spy),
-            self.assertNoLogs("plugins.hermes.provider", "WARNING"),
+            self.assertLogs("plugins.hermes.provider", "WARNING") as logs,
         ):
             self.addCleanup(provider_module._reset_shared_bridges_for_tests)
             provider = OpenSecondBrainMemoryProvider()
             provider.initialize("long")
             for name, length in (("one", 30_000), ("two", 30_000), ("three", 100_000)):
-                provider.sync_turn("a " * (length // 2), f"yes\nDecision: {name}")
+                provider.sync_turn(f"go\nDecision: {name}\n" + "a " * (length // 2), "yes")
                 provider._drain_captures()
             provider.on_session_end([])
         self.assertEqual(recorded, ["one", "two", "three"])
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("first 40000 characters were sent", logs.output[0])
 
     def test_the_credential_decides_the_name_of_a_write(self):
         def agent(key: str, **args: str) -> str:

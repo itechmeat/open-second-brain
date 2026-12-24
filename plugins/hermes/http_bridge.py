@@ -54,7 +54,6 @@ from .bridge import (
     BridgeError,
     BridgeRefusedError,
     BridgeTimeoutError,
-    BridgeTooLargeError,
     BridgeTransportError,
     BridgeUnavailableError,
     _error_code,
@@ -93,6 +92,8 @@ _ERROR_DETAIL_CHARS = 200
 #: The same for a JSON-RPC error. Longer, since the agent reads it to correct
 #: its call and the remedy often stands at the end.
 _RPC_ERROR_CHARS = 2000
+#: From this length on a single value in the query counts as a secret.
+_SECRET_CHARS = 12
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 _VISIBLE_ASCII = re.compile(r"[\x21-\x7e]+")
 _MAYBE_DONE = "the call may have been carried out and is not sent again"
@@ -104,6 +105,10 @@ class _NeverSentError(BridgeUnavailableError, BridgeTimeoutError):
 
 class _SessionExpiredError(BridgeRefusedError):
     """The server no longer knows the session id it handed out (HTTP 404)."""
+
+
+class _TooLargeError(BridgeRefusedError):
+    """The request is longer than the server reads."""
 
 
 class _Endpoint(NamedTuple):
@@ -165,13 +170,18 @@ def parse_endpoint(url: str) -> _Endpoint:
 
 def _private_parts(target: str) -> list[str]:
     """What of a request target a server may echo and no message may show, the
-    longest first: the whole, its path, its query and each value in it."""
+    longest first: the whole, its query, its path and each long value in it."""
     path, _, query = target.partition("?")
-    values = [pair.partition("=")[2] or pair for pair in query.split("&")]
-    parts = {target, path, query, *values}
+    values = {pair.partition("=")[2] or pair for pair in query.split("&")}
+    # A short value is a word of any text, not a secret; so is a short path,
+    # and the usual one.
+    parts = {value for value in values if len(value) >= _SECRET_CHARS}
+    if query:
+        parts |= {target, query}
+    if len(path) > 3 and path != "/mcp":
+        parts.add(path)
     parts |= {unquote_plus(part) for part in parts}
-    # The usual path is no secret, and a few characters stand in any text.
-    return sorted((p for p in parts if len(p) > 3 and p != "/mcp"), key=len, reverse=True)
+    return sorted(parts, key=len, reverse=True)
 
 
 def describe_url(url: str) -> str:
@@ -263,7 +273,7 @@ class HttpBrainBridge:
                 live = self._session(stale=live, until=until)
                 answered, deadline = self._answered, self._deadline(until)
                 result = self._request("tools/call", params, live, deadline)
-        except BridgeTooLargeError:
+        except _TooLargeError:
             raise  # says nothing about the server
         except BridgeTransportError as exc:
             # The next call shakes hands again: the server may come back as
@@ -479,7 +489,7 @@ class HttpBrainBridge:
             raise BridgeError(self._problem or f"{MCP_URL_ENV} is not usable")
         body = _encode(frame)
         if len(body) > MAX_REQUEST_BYTES:
-            raise BridgeTooLargeError(
+            raise _TooLargeError(
                 f"the request is {len(body)} bytes and the server reads at most "
                 f"{MAX_REQUEST_BYTES}; nothing was sent"
             )
@@ -526,7 +536,7 @@ class HttpBrainBridge:
         said = self._clean(detail)[:_ERROR_DETAIL_CHARS]
         text = f"{self._where()} answered HTTP {status} {said}".rstrip()
         if status == 413:
-            return BridgeTooLargeError(text)
+            return _TooLargeError(text)
         if status == 401:
             text += f"; check {MCP_API_KEY_ENV}"
         return (BridgeRefusedError if status < 500 else BridgeTransportError)(text)

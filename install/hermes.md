@@ -268,9 +268,8 @@ call that may have reached the server is never sent a second time.
 
 **What happens to captured turns.** The server reads the first 40,000
 characters of a capture, so many turns are sent in several requests, each of
-whole turns within that length. A single turn that is longer is sent alone and
-read whole. A request may have up to 1 MiB: of a turn beyond that, the first
-65,536 characters are sent and the log says so.
+whole turns within that length. Of a single turn that is longer, only the first
+40,000 characters are sent; the gateway log says how many were left out.
 
 Turns that certainly were not stored are kept in memory, in order, for the next
 flush of the session, up to about 8 million characters; beyond that the oldest
@@ -280,15 +279,16 @@ Turns the server refuses for another reason, of which it stored only a part, or
 whose request broke off so that nobody knows whether it was carried out, are
 given up. The gateway log names the number and the reason each time.
 
-The end of a session has 30 seconds for all its calls together. The server
-needs time for each record, so a long backlog may not fit; what was not sent by
-then is kept as above. Turns still unsent when the gateway stops are not sent by
-a later start. The provider writes every turn it captures to
+The end of a session has 30 seconds for all its calls together, and so has the
+flush before each compaction. The server needs time for each record, so a long
+backlog may not fit; what was not sent by then is kept as above. If the same
+provider goes on with a new session of the same profile, unsent turns are sent
+under the session they were captured in. If it goes on with another server, key,
+agent name or Hermes home, they are dropped with a warning and never sent there.
+Turns still unsent when a provider has shut down are not sent by a new provider,
+nor after the gateway has stopped. The provider writes every turn it captures to
 `open-second-brain/session-transcript.jsonl` in the Hermes home as well, and
-they stay there. If the same provider goes on with a new session of the same
-profile, unsent turns are sent under the session they were captured in. If it
-goes on with another server, key, agent name or Hermes home, they are dropped
-with a warning and never sent there.
+they stay there.
 
 ### A memory call that hangs
 

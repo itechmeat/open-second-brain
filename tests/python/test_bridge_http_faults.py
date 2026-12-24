@@ -38,7 +38,6 @@ from plugins.hermes.bridge import (  # noqa: E402
     BridgeError,
     BridgeRefusedError,
     BridgeTimeoutError,
-    BridgeTooLargeError,
     BridgeTransportError,
 )
 from plugins.hermes.http_bridge import (  # noqa: E402
@@ -464,7 +463,7 @@ class AnswerTests(_HttpTestCase):
                 size = http_bridge.MAX_REQUEST_BYTES
             else:
                 self.server.on("tools/call", reply)
-            with self.subTest(size=size), self.assertRaises(BridgeTooLargeError):
+            with self.subTest(size=size), self.assertRaises(http_bridge._TooLargeError):
                 bridge.call_tool("brain_note", {"text": "x" * size})
         self.assertEqual(len(self.server.calls("initialize")), 1)
 
@@ -730,6 +729,24 @@ class PrivacyTests(_HttpTestCase):
                         HttpBrainBridge(url=url, timeout=20).call_tool("brain_note", {})
                     self.assertIn("cannot serve", str(caught.exception))
                     self.assertNotIn("hidden", self.text_of(caught.exception))
+
+    def test_a_short_value_in_the_address_leaves_the_words_of_a_message(self):
+        self.server.on(
+            "tools/call",
+            send_raw(http("500 Oops", b"strict must be true in brain; got /mcp?vault=brain&strict=true")),
+        )
+        url = f"http://127.0.0.1:{self.server.port}/mcp?vault=brain&strict=true"
+        with self.assertRaises(BridgeError) as caught:
+            HttpBrainBridge(url=url, timeout=20).call_tool("brain_note", {})
+        self.assertIn("strict must be true in brain; got [address]", str(caught.exception))
+
+    def test_the_whole_query_is_hidden_however_short(self):
+        for echo in ("/mcp?k=v", "k=v"):
+            with self.subTest(echo=echo):
+                self.server.on("tools/call", send_raw(http("500 Oops", f"no {echo} here".encode())))
+                url = f"http://127.0.0.1:{self.server.port}/mcp?k=v"
+                with self.assertRaisesRegex(BridgeError, r"no \[address\] here"):
+                    HttpBrainBridge(url=url, timeout=20).call_tool("brain_note", {})
 
     def test_the_usual_path_stays_in_a_message(self):
         self.server.on("tools/call", send_raw(http("500 Oops", b"cannot serve /mcp")))
