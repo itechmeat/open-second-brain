@@ -793,8 +793,9 @@ and which no agent may write:
   privacy boundary: every `integrity` setting, `notes.read_paths`,
   `vault.ignore_paths` and `vault.include_paths`,
   `write_binding.path_prefixes`, the three `sessions` capture patterns, the
-  promotion thresholds, the instruction-file ceiling and the trust and
-  owner-scope toggles of `guardrails`, `decision_model.enabled`,
+  promotion thresholds, the instruction-file ceiling, the trust and
+  owner-scope toggles and the consent to ambient capture of `guardrails`,
+  `dream.apply_drafts`, `decision_model.enabled`,
   `permissions.document`, `vault_map.document`, the six `topics` settings,
   `migration.silent_device_days`, `pulse.project_names`,
   `pulse.project_order`, `repairs.off` and `rules.strike_limit`
@@ -808,8 +809,8 @@ and which no agent may write:
 
 A form that writes nothing asks for nothing: `--help`, `o2b view accept`
 without `--apply`, `o2b brain repair undo --dry-run` and `o2b brain schema
-apply --adopt-unattested --dry-run`. The other commands know no
-`--dry-run`, or do not heed it, and are refused with it.
+apply --adopt-unattested --dry-run`. The other commands have no
+`--dry-run` and refuse it.
 
 Each runs only when something shows that the owner makes the call:
 

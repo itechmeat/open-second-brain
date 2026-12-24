@@ -344,18 +344,20 @@ async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
       else process.stderr.write(`error: ${found.reason}\n`);
       return VIEW_EXIT.refused;
     }
-    const command = commandForGivenConfig(
-      `o2b view accept ${page} --apply ${found.id} ${OWNER_STATEMENT_FLAG}`,
-    );
+    // Without the statement of the owner, which stands beside it in words:
+    // the output of a preview run as it is must not pass for the owner's call.
+    const command = commandForGivenConfig(`o2b view accept ${page} --apply ${found.id}`);
+    const note = `Only the owner runs it: at a terminal as it stands, elsewhere with ${OWNER_STATEMENT_FLAG} added.`;
     if (json) {
-      writeJson({ ok: true, page, id: found.id, at: found.at, counts: found.counts, command });
+      const { id: edit, at, counts } = found;
+      writeJson({ ok: true, page, id: edit, at, counts, command, note });
       return VIEW_EXIT.ok;
     }
     const c = found.counts;
     process.stdout.write(
       `The edit of ${page} kept at ${found.at} retires ${c.retired} rule(s), hides ` +
         `${c.hidden} line(s), rewords ${c.reworded} and adds ${c.added}.\n` +
-        `To apply exactly this edit, run: ${command}\n`,
+        `To apply exactly this edit, run: ${command}\n${note}\n`,
     );
     return VIEW_EXIT.ok;
   }

@@ -306,11 +306,11 @@ on a page an earlier version rendered is not read in: it is kept for
 `o2b view recover`, and the page is rendered fresh. Recover such an edit
 and make it again on the new page.
 
-**How to undo.** `o2b brain repair undo --rule <id>` (or `--run <id>`
+**How to undo.** `o2b brain repair undo --rule <id> --as-owner` (or `--run <id>`
 from `o2b brain repair status`) takes back what a store rule wrote. The
 file `obsolete-local-files` moved has no record to undo: copy it back from
 `repairs/attic/<date>/` within fourteen days if you need it. To stop the
-repairs: `o2b brain settings set repairs.off all` on every machine of the
+repairs: `o2b brain settings set repairs.off all --as-owner` on every machine of the
 store, `O2B_REPAIRS_OFF=all` in one environment.
 
 **What needs you.**
@@ -725,7 +725,8 @@ optionally configure a decision model for the closed questions. Until
 then, doctor reports `dream-agent-unset`, `dream-questions-waiting` or
 `dream-queue-no-executor`, and `o2b dream queue` shows what waits and why.
 Model-written text is applied by the next pass by default; set
-`dream.apply_drafts` to `review` to approve it first. See
+`dream.apply_drafts` to `review` to approve it first, with `--as-owner`
+outside your own terminal. See
 [dream.md](dream.md).
 
 ### 5. Dream starts by itself
@@ -1997,7 +1998,7 @@ next session start asks the agent to raise it, in the language it speaks
 with you; without an agent session there is no notice). Nothing asks you a
 question.
 
-To undo: `o2b brain repair undo --run <id>` or `--rule <id>` (with
+To undo: `o2b brain repair undo --run <id> --as-owner` or `--rule <id>` (with
 `--target <target>` for one target; `--dry-run` first names them). What
 those repairs wrote no longer counts, and the rule leaves those targets
 alone from then on. Anything you changed by hand after the repair stays.
@@ -2005,7 +2006,7 @@ A file a rule moved aside has no record to undo: it waits in
 `repairs/attic/<date>/` of the device's state folder for fourteen days,
 and you copy it back by hand.
 
-To stop: `o2b brain settings set repairs.off all` (or the ids of rules,
+To stop: `o2b brain settings set repairs.off all --as-owner` (or the ids of rules,
 separated by commas) stops them on every machine of the store;
 `O2B_REPAIRS_OFF=all` stops them in one environment. `repairs.off` is
 yours: an agent's record of it counts for nothing, `brain_settings`

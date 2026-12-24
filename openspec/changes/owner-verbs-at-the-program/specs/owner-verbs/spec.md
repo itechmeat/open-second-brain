@@ -42,7 +42,7 @@ An owner's verb SHALL run only when one of standard input, output and error is a
 
 #### Scenario: The settings of the list
 
-- **WHEN** an agent's shell with no terminal sets or unsets every field of the `integrity` block, `notes.read_paths`, `vault.ignore_paths`, `vault.include_paths`, `write_binding.path_prefixes`, `sessions.ignore_patterns`, `sessions.stateless_patterns`, `sessions.ignore_message_patterns`, `guardrails.promotion_min_signals`, `guardrails.promotion_min_distinct_agents`, `guardrails.promotion_min_age_days`, `guardrails.instruction_file_max_lines`, `guardrails.untrusted_source_delimiting`, `guardrails.provenance_trust_ordering`, `guardrails.owner_scoped_facts`, `decision_model.enabled`, `permissions.document`, `vault_map.document`, `topics.new_min_records`, `topics.new_min_sessions`, `topics.new_min_notes`, `topics.new_min_note_sessions`, `topics.new_min_note_days`, `topics.quiet_days`, `migration.silent_device_days`, `pulse.project_order`, `pulse.project_names`, `repairs.off` or `rules.strike_limit`
+- **WHEN** an agent's shell with no terminal sets or unsets every field of the `integrity` block, `notes.read_paths`, `vault.ignore_paths`, `vault.include_paths`, `write_binding.path_prefixes`, `sessions.ignore_patterns`, `sessions.stateless_patterns`, `sessions.ignore_message_patterns`, `guardrails.promotion_min_signals`, `guardrails.promotion_min_distinct_agents`, `guardrails.promotion_min_age_days`, `guardrails.instruction_file_max_lines`, `guardrails.untrusted_source_delimiting`, `guardrails.provenance_trust_ordering`, `guardrails.owner_scoped_facts`, `guardrails.ambient_writeback`, `dream.apply_drafts`, `decision_model.enabled`, `permissions.document`, `vault_map.document`, `topics.new_min_records`, `topics.new_min_sessions`, `topics.new_min_notes`, `topics.new_min_note_sessions`, `topics.new_min_note_days`, `topics.quiet_days`, `migration.silent_device_days`, `pulse.project_order`, `pulse.project_names`, `repairs.off` or `rules.strike_limit`
 - **THEN** the program exits 1 with reason `owner-only`, and the setting is unchanged
 
 #### Scenario: The command the tool's refusal names
@@ -76,17 +76,22 @@ An owner's verb SHALL run only when one of standard input, output and error is a
 
 ### Requirement: A form that writes nothing needs no proof
 
-`--help`, `o2b view accept` without `--apply`, and `--dry-run` of `o2b brain repair undo` and `o2b brain schema apply` SHALL run for every caller, and the hook SHALL let them pass. `--dry-run` SHALL change nothing for a command that does not heed it.
+`--help`, `o2b view accept` without `--apply`, and `--dry-run` of `o2b brain repair undo` and `o2b brain schema apply` SHALL run for every caller, and the hook SHALL let them pass. A command that has no dry run SHALL refuse `--dry-run` and write nothing.
 
 #### Scenario: A preview
 
 - **WHEN** an agent runs `o2b view accept about-me.md` or `o2b brain repair undo --rule x --dry-run`
 - **THEN** it prints what the change would do, and the store is unchanged
 
-#### Scenario: A dry run the command does not heed
+#### Scenario: A command that has no dry run
 
-- **WHEN** an agent runs `o2b brain rules classify x --dry-run` or `o2b brain repair withdraw x --dry-run`
-- **THEN** it is refused `owner-only`
+- **WHEN** an agent runs `o2b brain rules classify x --dry-run` or `o2b brain repair withdraw x --dry-run`, also with `undo` as the value of a flag
+- **THEN** it is refused `owner-only`, and the owner's own call with the flag exits 2 and writes nothing
+
+#### Scenario: The command of a preview, run as it is
+
+- **WHEN** an agent runs the `command` field of `o2b view accept <page> --json` as it stands
+- **THEN** the program refuses it `owner-only`, and only the words beside the field say what the owner adds
 
 #### Scenario: The word as a value
 

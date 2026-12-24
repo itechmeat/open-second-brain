@@ -2554,6 +2554,7 @@ var init_constants = __esm(() => {
     "guardrails.untrusted_source_delimiting",
     "guardrails.provenance_trust_ordering",
     "guardrails.owner_scoped_facts",
+    "guardrails.ambient_writeback",
     "decision_model.enabled",
     "permissions.document",
     "vault_map.document",
@@ -2564,6 +2565,7 @@ var init_constants = __esm(() => {
     SETTING_TOPIC_MIN_NOTE_DAYS,
     SETTING_TOPIC_QUIET_DAYS,
     SETTING_SILENT_DEVICE_DAYS,
+    SETTING_DREAM_APPLY_DRAFTS,
     ...OWNER_SETTINGS
   ]));
   OPERATOR_ONLY_BLOCKS = Object.freeze(new Set(["integrity"]));
@@ -2586,8 +2588,8 @@ var init_constants = __esm(() => {
       flagsBeforeLast: true,
       agent: "classifies rules with brain_rules"
     },
-    { words: [["brain"], ["repair"], ["undo"]], flagsBeforeLast: true, dryRun: true },
     { words: [["brain"], ["repair"], ["withdraw"]], flagsBeforeLast: true },
+    { words: [["brain"], ["repair"], ["undo"]], flagsBeforeLast: true, dryRun: true },
     { words: [["brain"], ["standing-rules"], ["set", "clear"]] },
     { words: [["dream"], ["queue"], ["approve", "reject"]], flagsBeforeLast: true },
     { words: [["brain"], ["schema"], ["apply"]], onlyWith: "--adopt-unattested", dryRun: true }

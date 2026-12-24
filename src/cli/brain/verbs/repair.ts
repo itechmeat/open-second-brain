@@ -275,6 +275,8 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
       }
     }
     case "withdraw": {
+      // Parsed for `run` and `undo`; here it would be a promise nothing keeps.
+      if (flags["dry-run"] === true) return usageError("brain repair withdraw has no --dry-run");
       const store = configuredRepairStore(config);
       if (store === null) return fail("no brain store on this machine");
       const name = positional[1];

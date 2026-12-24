@@ -291,6 +291,20 @@ describe("a form that writes nothing, against its handler", () => {
     }
   });
 
+  test("a command that has no dry run refuses the flag and leaves the brain as it is", async () => {
+    const before = tree();
+    for (const words of [
+      ["brain", "repair", "withdraw", "leaked-test-samples"],
+      ["brain", "rules", "classify", "pref-x", "--about", "environment"],
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one run at a time
+      const dry = await runCli([...words, "--dry-run"], { env: live });
+      expect(dry.returncode, words.join(" ")).toBe(2);
+      expect(dry.stderr, words.join(" ")).toContain("has no --dry-run");
+      expect(tree(), words.join(" ")).toEqual(before);
+    }
+  });
+
   test("a dry run of a schema apply that adopts leaves the brain as it is", async () => {
     const before = tree();
     const dry = await runCli(["brain", "schema", "apply", "--adopt-unattested", "--dry-run"], {
@@ -318,6 +332,20 @@ describe("the table", () => {
     const listed = /^usage: o2b brain pulse \[([^\]]+)\]/.exec(VERB_HELP["pulse"]!)![1]!.split("|");
     const mine = listed.filter((sub) => ownerVerbIn(["brain", "pulse", sub]) === null);
     expect(mine).toEqual(["list", "show", "trigger", "watch", "open"]);
+  });
+
+  test("a call that holds the words of two verbs is judged by the one that writes", () => {
+    for (const line of [
+      "withdraw r --target undo --dry-run",
+      "withdraw r --agent undo --dry-run",
+      "withdraw r --run undo --dry-run",
+      "--agent undo --dry-run withdraw r",
+    ]) {
+      const found = ownerVerbIn(["brain", "repair", ...line.split(" ")]);
+      expect(found, line).toMatchObject({ name: "brain repair withdraw", writes: true });
+    }
+    const undo = ownerVerbIn(["brain", "repair", "undo", "--rule", "r", "--dry-run"]);
+    expect(undo).toMatchObject({ name: "brain repair undo", writes: false });
   });
 
   test("reads a word its reader does not know as no word of a verb", () => {

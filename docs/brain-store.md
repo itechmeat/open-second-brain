@@ -1609,7 +1609,7 @@ An edit that deletes most of a page's rule lines is refused as a possible
 truncation, and the render report names the command for a deliberate one:
 `o2b view accept <page>` shows what the kept edit changes (rules retired,
 lines hidden, reworded, added) and the exact command that applies it,
-`o2b view accept <page> --apply <id> --as-owner`. A file cut short (the page's first
+`o2b view accept <page> --apply <id>`. A file cut short (the page's first
 lines and nothing after, or a page that lost its id line or title) stays
 refused. Only you run it: at your terminal as it stands, or with
 `--as-owner` where there is no terminal, such as behind the shell prefix of

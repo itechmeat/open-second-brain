@@ -10,10 +10,16 @@
  * in one more call, or one of {@link FARTHER}. A place inside a `case` is
  * named with its labels, so a second name for a verb is a new place as well.
  *
- * Not seen: a write that lies more calls away and is not in that list, and
- * the rule of the channel (`authorityFromOrigin`), by which the ordinary
- * writes of every command (a pin, a merge, a correction) hold the authority
- * of whoever has the shell.
+ * Not seen:
+ *  - a write that lies more calls away and is not in that list;
+ *  - a function of `src/core` imported under another name;
+ *  - a new verb that calls the handler of an owner's verb with words of its
+ *    own (`cmdBrainRepair(["undo"])`): give it an entry in the table;
+ *  - a second word that a handler listed below turns into its own verb
+ *    before the `case` (`put` read as `set`): the table needs that word too;
+ *  - the rule of the channel (`authorityFromOrigin`), by which the ordinary
+ *    writes of every command (a pin, a merge, a correction) hold the
+ *    authority of whoever has the shell.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -124,6 +130,12 @@ interface Unit {
 /** How a record or an input names the field that holds an authority. */
 const FIELD_NAMES: ReadonlySet<string> = new Set(["authority", "[AUTHORITY_FIELD]"]);
 
+/** The operators whose right side is the value when the left has none. */
+const FALLBACKS: ReadonlySet<ts.SyntaxKind> = new Set([
+  ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.BarBarToken,
+]);
+
 /** Whether a literal is a value handed on as an authority, not a comparison, a type or a label. */
 function isAuthorityGiven(literal: ts.StringLiteral): boolean {
   if (literal.text !== "human") return false;
@@ -132,14 +144,22 @@ function isAuthorityGiven(literal: ts.StringLiteral): boolean {
   while (
     ts.isAsExpression(parent) ||
     ts.isParenthesizedExpression(parent) ||
+    (ts.isBinaryExpression(parent) && FALLBACKS.has(parent.operatorToken.kind)) ||
     (ts.isConditionalExpression(parent) && parent.condition !== node)
   ) {
     node = parent;
     parent = node.parent;
   }
-  if (ts.isPropertyAssignment(parent)) return FIELD_NAMES.has(parent.name.getText());
+  if (ts.isPropertyAssignment(parent)) {
+    const { name } = parent;
+    return FIELD_NAMES.has(ts.isStringLiteral(name) ? name.text : name.getText());
+  }
   return (
-    ts.isCallExpression(parent) || ts.isVariableDeclaration(parent) || ts.isReturnStatement(parent)
+    ts.isCallExpression(parent) ||
+    ts.isVariableDeclaration(parent) ||
+    ts.isReturnStatement(parent) ||
+    ts.isParameter(parent) ||
+    ts.isBindingElement(parent)
   );
 }
 

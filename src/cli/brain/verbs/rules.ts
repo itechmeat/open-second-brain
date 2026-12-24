@@ -60,6 +60,8 @@ export async function cmdBrainRules(argv: string[]): Promise<number> {
       return 0;
     }
     case "classify": {
+      // Parsed for `check`; here it would be a promise nothing keeps.
+      if (flags["dry-run"] === true) return usageError("brain rules classify has no --dry-run");
       const ids = positional.slice(1);
       if (ids.length === 0 || flags["about"] === undefined) {
         return usageError(`brain rules classify needs rule ids and --about\n${USAGE}`);

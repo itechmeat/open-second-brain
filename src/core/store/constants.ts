@@ -265,6 +265,7 @@ export const OPERATOR_ONLY_SETTINGS: ReadonlySet<string> = Object.freeze(
     "guardrails.untrusted_source_delimiting",
     "guardrails.provenance_trust_ordering",
     "guardrails.owner_scoped_facts",
+    "guardrails.ambient_writeback",
     "decision_model.enabled",
     "permissions.document",
     "vault_map.document",
@@ -275,6 +276,7 @@ export const OPERATOR_ONLY_SETTINGS: ReadonlySet<string> = Object.freeze(
     SETTING_TOPIC_MIN_NOTE_DAYS,
     SETTING_TOPIC_QUIET_DAYS,
     SETTING_SILENT_DEVICE_DAYS,
+    SETTING_DREAM_APPLY_DRAFTS,
     ...OWNER_SETTINGS,
   ]),
 );
@@ -307,7 +309,7 @@ export interface OwnerVerb {
   readonly onlyWith?: string;
   /** The flag without which the command writes nothing: a preview. */
   readonly writesWith?: string;
-  /** Set when the command writes nothing with `--dry-run`. Not every one that takes the flag heeds it. */
+  /** Set when the command writes nothing with `--dry-run`. The others refuse the flag. */
   readonly dryRun?: true;
   /** What an agent does instead, where it can do something itself. */
   readonly agent?: string;
@@ -341,8 +343,9 @@ export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
     flagsBeforeLast: true,
     agent: "classifies rules with brain_rules",
   },
-  { words: [["brain"], ["repair"], ["undo"]], flagsBeforeLast: true, dryRun: true },
+  // Before `undo`: a call that holds both words is judged as the one with no form that writes nothing.
   { words: [["brain"], ["repair"], ["withdraw"]], flagsBeforeLast: true },
+  { words: [["brain"], ["repair"], ["undo"]], flagsBeforeLast: true, dryRun: true },
   { words: [["brain"], ["standing-rules"], ["set", "clear"]] },
   { words: [["dream"], ["queue"], ["approve", "reject"]], flagsBeforeLast: true },
   { words: [["brain"], ["schema"], ["apply"]], onlyWith: "--adopt-unattested", dryRun: true },

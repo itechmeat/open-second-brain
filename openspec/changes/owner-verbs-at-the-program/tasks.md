@@ -16,8 +16,8 @@ One pull request.
 - [x] 1.3 A test that reads the subcommands of the board from its help and holds them against the table.
 
 - [x] 1.4 One list of the settings only the operator sets, read by `brain_settings`, by the store's own settings and by the table; a test holds the three together.
-- [x] 1.5 A census of the places under `src/cli` that give a write the owner's authority: each is in the table or an exception with its reason.
-- [x] 1.6 The forms that write nothing, each run against its handler with the store compared; `--dry-run` refused where the command does not heed it.
+- [x] 1.5 A census of the places under `src/cli` that give a write the owner's authority: each is in the table or an exception with its reason, and what the census does not see is named in its head.
+- [x] 1.6 The forms that write nothing, each run against its handler with the store compared; `--dry-run` refused by a command that has none.
 
 ## 2. The program (D1, D2, D4, D6)
 

@@ -62,6 +62,7 @@ const VALUES: Readonly<Record<string, unknown>> = {
   "guardrails.untrusted_source_delimiting": false,
   "guardrails.provenance_trust_ordering": false,
   "guardrails.owner_scoped_facts": false,
+  "guardrails.ambient_writeback": true,
   "decision_model.enabled": true,
   "permissions.document":
     "version: 1\ndefault_action: allow\nentries:\n  - id: freeze\n    agent: codex\n    action: ingest\n    verdict: deny\n",
@@ -73,6 +74,7 @@ const VALUES: Readonly<Record<string, unknown>> = {
   "topics.new_min_note_days": 2,
   "topics.quiet_days": 30,
   "migration.silent_device_days": 30,
+  "dream.apply_drafts": "auto",
   "pulse.project_order": ["outside"],
   "pulse.project_names": ["o2b Shop"],
   "repairs.off": "none",
