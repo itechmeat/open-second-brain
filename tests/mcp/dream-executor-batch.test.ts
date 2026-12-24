@@ -426,15 +426,8 @@ describe("an item larger than one answer", () => {
     produce("z-small-next", "short");
     const run = newRun(1);
     const server = serve(run);
-    const handed: string[] = [];
-    for (let i = 0; i < 5 && !handed.includes("z-small-next"); i++) {
-      // oxlint-disable-next-line no-await-in-loop -- one take after the other
-      const got = await take(server);
-      if (got.item !== null && got.item !== undefined) {
-        handed.push(got.item.payload.name);
-      }
-    }
-    expect(handed).toContain("z-small-next");
+    const got = await take(server);
+    expect(got.item?.payload.name).toBe("z-small-next");
     const items = [...readDreamWork(f.a, { now: f.still() }).items.values()];
     for (const name of ["too-big-1", "too-big-2"]) {
       const big = items.find((item) => item.body.subject === name)!;
@@ -446,7 +439,7 @@ describe("an item larger than one answer", () => {
     const refused = readDreamRunCalls(f.a.deviceStateDir, run.record.run).filter(
       (call) => call.tool === "dream_work_take" && call.outcome === "too-many-parts",
     );
-    expect(refused.length).toBeGreaterThanOrEqual(2);
+    expect(refused).toHaveLength(2);
   });
 
   test("a take whose call log cannot be written hands the same part again", async () => {
