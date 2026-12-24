@@ -1,6 +1,6 @@
 --- a/src/core/rules/preference.ts
 +++ b/src/core/rules/preference.ts
-@@ -2343,7 +2343,7 @@
+@@ -2354,7 +2354,7 @@
      return preferenceStoreRecords(
        oldId,
        lifecycle,

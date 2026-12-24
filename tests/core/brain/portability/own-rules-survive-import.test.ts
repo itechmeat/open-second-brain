@@ -41,9 +41,10 @@ const {
   moveToRetired,
   parseRetired,
   parseRetiredMeta,
+  readEditHistory,
   storePreferenceMeta,
   writePreference,
-} = await openRules().groups("evidence", "preferences", "subjects");
+} = await openRules().groups("editHistory", "evidence", "preferences", "subjects");
 const { exportBankBundleDetailed, importBankBundle } = await openPortability().groups(
   "bank",
   "bankImport",
@@ -511,6 +512,39 @@ describe("what the owner set since the backup and the bundle does not name", () 
       { id: "pref-tea", fields: ["valid_until"] },
     ]);
     expect(fields().fields["superseded_by"]).toBeNull();
+  });
+
+  test("writes nothing again when the restore over a live rule with a successor is repeated", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf();
+    append(ruleSet("human", { superseded_by: "[[pref-coffee]]" }));
+    restore(rows, true);
+    const before = recordsOfRule().length;
+    expect(restore(rows, true).fieldsStanding).toEqual([
+      { id: "pref-tea", fields: ["superseded_by"] },
+    ]);
+    expect(recordsOfRule().length).toBe(before);
+  });
+
+  test("clears the successor of a rule the owner superseded, which the restore brings back", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf();
+    append(ruleSet("human", { status: "tombstoned", superseded_by: "[[pref-coffee]]" }));
+    expect(restore(rows, true).fieldsStanding).toEqual([]);
+    expect(fields().fields).toMatchObject({ status: "confirmed", superseded_by: null });
+  });
+
+  test("the edit history does not say that a scope which stays was removed", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf().map((row) => ({ ...row, revision: 2, principle: "Prefer water" }));
+    append(ruleSet("human", { scope: "drinks" }));
+    restore(rows, true);
+    expect(rule()).toMatchObject({ scope: "drinks", principle: "Prefer water" });
+    const changed = readEditHistory(env.vault, "tea").map((e) => e.field);
+    expect(changed).toEqual(["principle"]);
   });
 
   test.each(["files", "store"] as const)(

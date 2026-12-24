@@ -53,6 +53,7 @@ import {
   loadPreference,
   writePreference,
   wouldRewritePreference,
+  withStandingScope,
   type WritePreferenceInput,
   type WritePreferenceOptions,
   type WritePreferenceResult,
@@ -285,17 +286,18 @@ export function writePreferenceTxn(
           revision: input.revision ?? (existing?.revision ?? 0) + 1,
         }
       : candidate;
+    // What the history and the audit describe: the rule as it reads after
+    // the write, with a scope that stays beside an input that names none.
+    const recorded =
+      storeOnly && options.overOwner === true
+        ? withStandingScope(inputWithDefaults, storePreferenceEntry(slug, options.configPath))
+        : inputWithDefaults;
     const result = writePreference(vault, inputWithDefaults, options);
     // Edit-history (opt-in): record field-level before/after only when
     // the write actually changed bytes, keyed by the resulting
     // revision. Idempotent appends keep Syncthing peers convergent.
     if (history && willChange) {
-      const entries = editHistoryEntries(
-        existing,
-        inputWithDefaults,
-        inputWithDefaults.revision ?? 1,
-        history,
-      );
+      const entries = editHistoryEntries(existing, recorded, recorded.revision ?? 1, history);
       appendEditHistory(vault, slug, entries, options.platformDirsEnv);
     }
     // Per-preference mutation audit (opt-in, Brain lifecycle suite F1).
@@ -320,7 +322,7 @@ export function writePreferenceTxn(
           revision_before: existing?.revision ?? null,
           revision_after: inputWithDefaults.revision ?? null,
           hash_before: existing ? computeContentHash(existing.principle, existing.scope) : null,
-          hash_after: computeContentHash(inputWithDefaults.principle, inputWithDefaults.scope),
+          hash_after: computeContentHash(recorded.principle, recorded.scope),
           private: () =>
             storeOnly
               ? (storePreferenceEntry(slug, options.configPath)?.private ?? true)

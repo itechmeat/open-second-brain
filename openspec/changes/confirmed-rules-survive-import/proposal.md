@@ -13,7 +13,7 @@ An import of a bank bundle that nobody vouched for set the confirmed rules of th
 5. The state of a rule is read as one thing: the owner's return after a rejection, the reason of a retirement and the deadline of a trial each come from the record that decided them.
 6. The repair that copies the state of a rule to where the pages read it settles: a copy that would change nothing is not written again, and the rule is listed as the owner's work.
 
-**BREAKING** for scripts: `o2b brain bank-import` exits 1 where a rule of the owner's was left in place against a row with other words, and where the owner retired the rule or, in a brain on the store, forgot it. It exits 0, no longer 1, where a rule held as confirmed, in quarantine or pinned has the same words as a row of a lower revision. Its JSON gains `preferences.kept` and `preferences.fieldsStanding`.
+**BREAKING** for scripts: `o2b brain bank-import` exits 1 where a rule of the owner's was left in place against a row with other words, and where the owner rejected the rule or, in a brain on the store, retired it in another way or forgot it. It exits 0, no longer 1, where a rule held as confirmed, in quarantine or pinned has the same words as a row of a lower revision. Its JSON gains `preferences.kept` and `preferences.fieldsStanding`.
 
 ## Capabilities
 

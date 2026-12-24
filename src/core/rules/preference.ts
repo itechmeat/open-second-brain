@@ -795,6 +795,12 @@ function writeStorePreference(
   // metadata never rides on a live preference, and a slug brought back
   // starts with no prose of its old life, as a fresh page would.
   const cleared = clearedFields(found, written, live === undefined);
+  if (options.overOwner === true && found !== undefined && !hasEnded(found)) {
+    // The owner's own stay, so a repeated write has nothing to clear.
+    const owners = ownersRecords(found);
+    for (const name of Object.keys(cleared))
+      if (owners.has(found.state.fieldWinners[name] ?? "")) delete cleared[name];
+  }
   const named = options.overOwner === true ? namedFields(input, id) : null;
   const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
     named === null
@@ -898,6 +904,11 @@ function fieldsBeyond(
     .toSorted();
 }
 
+/** Whether the rule was retired or tombstoned (superseded), so a write brings it back. */
+function hasEnded(entry: StorePreference): boolean {
+  return isRetiredEntry(entry) || entry.state.fields["status"] === BRAIN_TOMBSTONE_STATUS;
+}
+
 /** The ids of the records of the owner among those of `found`. */
 function ownersRecords({ state }: StorePreference): ReadonlySet<string> {
   return new Set(
@@ -911,7 +922,7 @@ function ownersRecords({ state }: StorePreference): ReadonlySet<string> {
  * rule. The content hash and the scope tags are made of the scope, so they
  * have to be those of the rule as it reads afterwards.
  */
-function withStandingScope(
+export function withStandingScope(
   input: WritePreferenceInput,
   found: StorePreference | undefined,
 ): WritePreferenceInput {
@@ -934,7 +945,7 @@ function withStandingScope(
  * for a rule the owner retired, the cleared `retired_at` that ends the
  * retirement (the status itself stays with the writer, or no later pass
  * could change it). Only the fields the input names (`named`) and, for a
- * retired rule, those of its retirement count: a field the owner set that the
+ * rule that had ended, those of its end count: a field the owner set that the
  * input does not name (an expiry date, a privacy mark, notes, the successor
  * of a live rule) is no part of what was vouched for and stays. `null` when
  * no record of the owner stands in the way.
@@ -947,14 +958,14 @@ function ownersFields(
   if (found === undefined) return null;
   const { fields: held, fieldWinners } = found.state;
   const owners = ownersRecords(found);
-  const retired = isRetiredEntry(found);
+  const ended = hasEnded(found);
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(fields)) {
-    if (!named.has(name) && !(retired && RETIRE_ONLY_FIELDS.includes(name))) continue;
+    if (!named.has(name) && !(ended && RETIRE_ONLY_FIELDS.includes(name))) continue;
     if (!owners.has(fieldWinners[name] ?? "")) continue;
     if (canonicalJson(held[name] ?? null) !== canonicalJson(value ?? null)) out[name] = value;
   }
-  if (retired && "status" in out) {
+  if (isRetiredEntry(found) && "status" in out) {
     delete out["status"];
     out["retired_at"] = null;
   }
