@@ -174,6 +174,22 @@ test.skipIf(CHMOD_CANNOT_DENY)("an unreadable shard is never read as an empty on
   }
 });
 
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a query with a lower bound opens no shard of an earlier month",
+  () => {
+    appendDecisionLedger(vault, row({ ts: "2026-09-30T23:59:59Z" }));
+    appendDecisionLedger(vault, row());
+    const earlier = join(decisionLedgerDir(vault), "2026-09.jsonl");
+    chmodSync(earlier, 0o000);
+    try {
+      expect(queryDecisionLedger(vault, { since: "2026-10-01T00:00:00.000Z" })).toEqual([row()]);
+      expect(() => queryDecisionLedger(vault, { since: "2026-09-30T00:00:00.000Z" })).toThrow();
+    } finally {
+      chmodSync(earlier, 0o644);
+    }
+  },
+);
+
 describe("queryDecisionLedger", () => {
   test("an empty vault yields zero rows and no directory", () => {
     expect(queryDecisionLedger(vault, {})).toEqual([]);
