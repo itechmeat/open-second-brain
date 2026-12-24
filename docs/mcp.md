@@ -3617,6 +3617,30 @@ file that starts with the generated line is the page, edited or not. With
 the view folder at the vault root, the note tools refuse `pulse.md`
 and its copies as they refuse the other view pages.
 
+## Two writers of one note
+
+Sessions, tools and commands on one machine may write the same note at the
+same time: a write that is reported as applied stays, because each writer
+compares the note with what it read and replaces it under one lock of that
+note. A write that would lose another one is refused instead, with nothing
+of it written:
+
+- `target_changed`: the note changed after the call read it. The call is
+  right to repeat; it then reads the note again.
+- `note_busy`: another writer held the note longer than a write waits for
+  it (five seconds, or `OPEN_SECOND_BRAIN_LOCK_WAIT_MS`). Try again. A
+  writer that was killed holds the note for a minute at most.
+
+A state folder in which no lock can be made refuses the write as well, by
+an error that names the folder.
+
+In both, `operations_written` says how many operations of a batch before
+this one are written. A batch looks at every note before its first write,
+and holds one note at a time. The locks lie in the state folder of the
+machine, never in the vault, so they do not reach an editor, another
+machine or a process of an older release: such a program can still save
+over a note at the moment a tool replaces it, or the other way round.
+
 ## Write-time page lint (since v1.46.0)
 
 The four note-write tools - `brain_create_note`, `brain_update_note`,
