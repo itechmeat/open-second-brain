@@ -177,6 +177,19 @@ static int buf_json(buf_t *b, const char *s) {
 
 /* ---------- the old path ---------- */
 
+/* Bun reads .env, bunfig.toml, tsconfig.json and .npmrc from the folder it
+   starts in, the project the host opened: an empty file stands in for each
+   (the list of scripts/_bun-precheck.sh). Adds BUN_FLAGS words to `args` from
+   index `i` on and returns the next index. */
+#define BUN_FLAGS 4
+static int add_bun_flags(char **args, int i) {
+  args[i++] = "--no-install";
+  args[i++] = "--config=/dev/null";
+  args[i++] = "--env-file=/dev/null";
+  args[i++] = "--tsconfig-override=/dev/null";
+  return i;
+}
+
 /* Replace this program with the Bun server of its own. Never returns. */
 static void run_own_server(const char *why) {
   if (why) {
@@ -186,11 +199,12 @@ static void run_own_server(const char *why) {
   }
   char entry[4096];
   snprintf(entry, sizeof entry, "%s/src/cli/main.ts", g_root);
-  char **args = calloc((size_t)g_argc + 5, sizeof *args);
+  char **args = calloc((size_t)g_argc + 5 + BUN_FLAGS, sizeof *args);
   if (!args) _exit(127);
   int i = 0;
   args[i++] = (char *)g_bun;
   args[i++] = "run";
+  i = add_bun_flags(args, i);
   args[i++] = entry;
   for (int k = 0; k <= g_argc; k++) args[i++] = g_argv[k]; /* "mcp" and its words */
   args[i] = NULL;
@@ -395,10 +409,11 @@ static void start_shared(void) {
     unsetenv(SESSION_ONLY_ENV[k]);
   char entry[4096];
   snprintf(entry, sizeof entry, "%s/src/cli/main.ts", g_root);
-  char *args[12];
+  char *args[12 + BUN_FLAGS];
   int i = 0;
   args[i++] = (char *)g_bun;
   args[i++] = "run";
+  i = add_bun_flags(args, i);
   args[i++] = entry;
   args[i++] = "mcp";
   args[i++] = "shared";

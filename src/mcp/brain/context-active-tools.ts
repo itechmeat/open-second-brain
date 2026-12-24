@@ -34,7 +34,7 @@ import type { ScopedRuleIdentity, ScopedRules } from "../../core/rules/index.ts"
 import { projectKeyOf } from "../../core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../../core/brain/scope-identity.ts";
 import { ConfigReadError } from "../../core/paths/index.ts";
-import { resolveDeviceId } from "../../core/config.ts";
+import { callerLinkConfigPaths, resolveDeviceId } from "../../core/config.ts";
 import type { BrainConfig } from "../../core/brain/types.ts";
 import { openRules } from "../../core/rules/index.ts";
 import type { RegenerateActiveResult } from "../../core/rules/index.ts";
@@ -528,7 +528,9 @@ export function readScopedBlock(ctx: ServerContext): ScopedRules | null {
     host = { host: null, unreadable: true };
   }
   const identity: ScopedRuleIdentity = {
-    project: projectKeyOf(ctx.ruleScope?.workspaceDir ?? null, ctx.vault),
+    project: projectKeyOf(ctx.ruleScope?.workspaceDir ?? null, ctx.vault, {
+      configPaths: callerLinkConfigPaths(),
+    }),
     harness: ctx.ruleScope?.harness ?? null,
     host: host.host,
   };

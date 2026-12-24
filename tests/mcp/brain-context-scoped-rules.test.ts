@@ -27,7 +27,7 @@ import {
   SCOPED_RULES_HOST_UNREADABLE_NOTICE,
 } from "../../src/core/rules/scoped-rules.ts";
 import { resolveInstallationSecret } from "../../src/core/config.ts";
-import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../helpers/link-project.ts";
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
@@ -51,15 +51,15 @@ beforeEach(() => {
   }
   writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 1\n");
   writeFileSync(join(vault, "Brain", "standing-rules.md"), STANDING, "utf8");
+  configHome = mkdtempSync(join(tmpdir(), "o2b-mcp-scoped-cfg-"));
+  configPath = join(configHome, "config.yaml");
   // Two linked projects whose basenames key to `proj-x` and `proj-y`.
   projectX = join(tmp, "proj-x");
   projectY = join(tmp, "proj-y");
   for (const dir of [projectX, projectY]) {
     mkdirSync(join(dir, "src"), { recursive: true });
-    writeVaultPointer(dir, vault);
+    linkProject(dir, vault, configPath);
   }
-  configHome = mkdtempSync(join(tmpdir(), "o2b-mcp-scoped-cfg-"));
-  configPath = join(configHome, "config.yaml");
   for (const k of [
     "VAULT_AGENT_NAME",
     "VAULT_TIMEZONE",

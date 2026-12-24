@@ -118,6 +118,15 @@ describe("probeCommandResolvability - runner script arguments", () => {
     expect(out.detail).toContain(script);
   });
 
+  test("the flags before the script are passed over", () => {
+    writeFileSync(join(binDir, "bun"), "");
+    const script = join(tmp, "gone", "main.ts");
+    const flags = ["--no-install", "--config=/dev/null"];
+    const out = probeCommandResolvability("bun", ["run", ...flags, script, "mcp"], ctx());
+    expect(out.verdict).toBe(COMMAND_PROBE_VERDICT.absent);
+    expect(out.detail).toContain(script);
+  });
+
   test("a relative runner script argument is unresolved, never absent", () => {
     writeFileSync(join(binDir, "bun"), "");
     const out = probeCommandResolvability("bun", ["run", "./src/cli/missing.ts"], ctx());

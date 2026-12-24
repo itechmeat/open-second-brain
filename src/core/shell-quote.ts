@@ -75,6 +75,11 @@ export function cmdWord(value: string): string {
   return '"' + value.replace(/"/gu, '""') + '"';
 }
 
+/** One word for the shell of this platform; on Windows the one PowerShell reads. */
+export function platformWord(value: string): string {
+  return process.platform === "win32" ? windowsShellWords(value).powershell : shellWord(value);
+}
+
 /**
  * One argv word for each Windows shell. Bare when plain, the same
  * double-quoted word for both when it holds nothing either shell expands

@@ -6,7 +6,12 @@
 
 import { resolve } from "node:path";
 
-import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
+import {
+  defaultConfigPath,
+  projectPointers,
+  resolveVault,
+  unlinkedPointerLine,
+} from "../../../core/config.ts";
 import { findVaultPointer, readVaultPointer } from "../../../core/paths/index.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { parse, resolveBrainVault } from "../helpers.ts";
@@ -101,10 +106,11 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
     const probeDir = resolve(positional[0] ?? process.cwd());
     const probe = findVaultPointer(probeDir);
     const resolvedVault = resolveVault(config, { cwd: probeDir });
+    const pointers = projectPointers(config, probeDir);
     const mode =
       process.env["VAULT_DIR"] !== undefined && process.env["VAULT_DIR"] !== ""
         ? "env"
-        : probe !== null && probe.pointer !== null && resolvedVault === probe.pointer.vault
+        : pointers.vault !== null
           ? "pointer"
           : resolvedVault !== null
             ? "config"
@@ -125,6 +131,8 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
                 vault: probe.pointer?.vault ?? null,
                 error: probe.error,
               },
+        // The nearest pointer nobody linked on this machine, which decides nothing.
+        unlinked: pointers.unlinked,
         projects: projects.map((p) => ({
           path: p.path,
           vault: p.vault,
@@ -139,6 +147,7 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
       if (probe.error !== null) ok(`pointer ${probe.path}: MALFORMED (${probe.error})`);
       else ok(`pointer ${probe.path} -> ${probe.pointer!.vault}`);
     }
+    if (pointers.unlinked !== null) ok(unlinkedPointerLine(pointers.unlinked));
     for (const p of projects) {
       const vaultNote = p.vaultExists ? "" : " (vault missing)";
       ok(`${p.path} -> ${p.vault} [${p.pointer}]${vaultNote}`);

@@ -20,16 +20,22 @@
  * `schema_version` is a hard error — refuse to read.
  */
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { assertStoreContentWrite } from "../store/content-write-gates.ts";
+import { MissingOperationError } from "../paths/index.ts";
 import { installOrigin } from "./origin.ts";
-import type { InstallEnv, ManifestEntry } from "./types.ts";
-import { machineStatePath } from "../state/machine-state.ts";
-import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
+import type { InstallEnv, ManifestEntry, OtherBrain } from "./types.ts";
+import {
+  machineStatePath,
+  machineStatePathIn,
+  pendingStateSources,
+} from "../state/machine-state.ts";
+import { DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE } from "../brain/path-constants.ts";
 
 const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1]);
 const LEGACY_ORIGIN = { kind: "checkout", root: "unknown", version: "unknown" } as const;
@@ -40,11 +46,14 @@ export interface Manifest {
 }
 
 export function manifestPath(vault: string): string {
-  return machineStatePath(vault, DERIVED_STORE_DIR, "install.lock.json");
+  return machineStatePath(vault, DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
 }
 
 export function readManifest(vault: string): Manifest {
-  const path = manifestPath(vault);
+  return readManifestAt(manifestPath(vault));
+}
+
+function readManifestAt(path: string): Manifest {
   if (!existsSync(path)) {
     return { schema_version: 1, installs: {} };
   }
@@ -129,4 +138,78 @@ function writeManifest(vault: string, m: Manifest): void {
 function ensureDir(dir: string): void {
   if (existsSync(dir)) return;
   mkdirSync(dir, { recursive: true });
+}
+
+/*
+ * Whether the text of a registration was changed by hand since it was
+ * written, for a host whose file is compared as text: the
+ * `[mcp_servers.*]` tables of Grok Build and of Codex, and Grok's hooks.
+ *
+ * The entry keeps a hash of what was written (`written`), so any later
+ * change shows. An entry of a version that kept no hash is judged by the
+ * content. The time of a file the host writes to as well proves nothing.
+ */
+
+/** The hash the manifest keeps of a text as it was written. */
+export function writtenHash(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+/**
+ * The brain `named` in the text of a host, when it is another one than
+ * `vault` and holds a record of `target` of its own. A record that cannot
+ * be read, or is no regular file, counts as none. It is only looked at:
+ * finding the state of another brain must not settle it.
+ */
+export function otherBrain(
+  vault: string,
+  target: string,
+  named: string | undefined,
+): OtherBrain | undefined {
+  if (named === undefined || !isAbsolute(named)) return undefined;
+  try {
+    if (realpathSync.native(named) === realpathSync.native(vault)) return undefined;
+    const { root } = pendingStateSources(named).location;
+    const path = machineStatePathIn(root, DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
+    const entry = statSync(path).isFile() ? readManifestAt(path).installs[target] : undefined;
+    const whole = typeof entry?.applied_at === "string" && Array.isArray(entry.owned_paths ?? []);
+    return whole ? { vault: named, entry } : undefined;
+  } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
+    return undefined;
+  }
+}
+
+/**
+ * The entries of `target` that can have written the text there now: the
+ * one of `vault`, and the one of the brain the text names, where another
+ * brain was registered after it.
+ */
+export function writingEntries(
+  vault: string,
+  target: string,
+  named: string | undefined,
+): ReadonlyArray<ManifestEntry> {
+  const entries = [readManifest(vault).installs[target], otherBrain(vault, target, named)?.entry];
+  return entries.filter((entry) => entry !== undefined);
+}
+
+export interface WrittenPart {
+  /** The name its hash is kept under. */
+  readonly name: string;
+  /** Our text in the file now, empty when there is none. */
+  readonly present: string;
+  /** The text this version writes. */
+  readonly next: string;
+  /** Whether a version that kept no hash can have written `present`. */
+  readonly ours: () => boolean;
+}
+
+/** Whether `part` was changed by hand since one of `entries` wrote it. */
+export function editedByHand(part: WrittenPart, entries: ReadonlyArray<ManifestEntry>): boolean {
+  if (part.present === part.next) return false;
+  // Taken out, the plain way to turn it off.
+  if (part.present === "") return true;
+  const hashes = entries.flatMap(({ written }) => written?.[part.name] ?? []);
+  return hashes.length > 0 ? !hashes.includes(writtenHash(part.present)) : !part.ours();
 }

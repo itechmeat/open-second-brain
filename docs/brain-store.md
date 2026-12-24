@@ -1681,8 +1681,8 @@ replaced at every start of a worker, and cut to its newest 16 KiB of
 whole lines whenever it passes 64 KiB within one run). When this checkout
 lost its dependency tree while the start was running (a marketplace
 replacement that removed `node_modules`), the worker starts through a
-small bootstrap entry that first runs `bun install --frozen-lockfile` in
-the checkout with the same Bun, as the launcher would; the rule is the
+small bootstrap entry that first installs the packages of the lock file
+with the same Bun, or waits for the start that does; the rule is the
 launcher's own (the probe file its precheck reads, and
 `O2B_SKIP_DEP_BOOTSTRAP`). A worker that cannot be started, or
 that exits before it confirms the claim the start handed it, is recorded
