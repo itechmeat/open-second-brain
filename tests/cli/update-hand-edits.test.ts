@@ -6,7 +6,7 @@
  */
 import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { homeEnv } from "../helpers/platform.ts";
@@ -195,6 +195,25 @@ test("a host that moved to another brain stays there, and the command the update
   await install("grok", other);
   expect(read(grokConfig())).toBe(theirs);
   expect(await registrations()).toBeUndefined();
+});
+
+test("Codex left with another brain is no drift", async () => {
+  // Without the Codex CLI the registration is a merge, which the update compares.
+  env["PATH"] = dirname(process.execPath);
+  await install("codex");
+  const other = join(home, "other");
+  mkdirSync(join(other, "Brain"), { recursive: true });
+  await install("codex", other);
+  expect(read(join(other, ".open-second-brain", "install.lock.json"))).toContain("managed-block");
+  const config = join(home, ".codex", "config.toml");
+  const theirs = read(config);
+  const { returncode, stdout, stderr } = await update("codex");
+  expect({ returncode, stdout }).toMatchObject({
+    returncode: 0,
+    stdout: expect.stringContaining(other),
+  });
+  expect(stderr).not.toContain("drift detected");
+  expect(read(config)).toBe(theirs);
 });
 
 test("the doctor says when it cannot compare the registrations", async () => {

@@ -202,10 +202,23 @@ export function ownServerTables(text: string, names: ReadonlyArray<string>): boo
   );
 }
 
-/** The brain the commands of the tables name, if they name one. */
+/**
+ * The brain the commands of the tables name, if they name one. Read as
+ * TOML: a host lays out what it writes itself in its own way, a Windows
+ * path between single quotes for one.
+ */
 export function serverTablesVault(text: string): string | undefined {
-  const args = parsedJson(/^args = (\[.*\])$/m.exec(text)?.[1] ?? "");
-  if (!Array.isArray(args) || !args.includes(VAULT_FLAG)) return undefined;
-  const vault: unknown = args[args.indexOf(VAULT_FLAG) + 1];
-  return typeof vault === "string" ? vault : undefined;
+  let servers: Record<string, { args?: unknown }>;
+  try {
+    const parsed = Bun.TOML.parse(text) as { mcp_servers?: typeof servers };
+    servers = parsed.mcp_servers ?? {};
+  } catch {
+    return undefined;
+  }
+  for (const { args } of Object.values(servers)) {
+    if (!Array.isArray(args) || !args.includes(VAULT_FLAG)) continue;
+    const vault: unknown = args[args.indexOf(VAULT_FLAG) + 1];
+    if (typeof vault === "string") return vault;
+  }
+  return undefined;
 }

@@ -316,6 +316,8 @@ describe("a hooks file of 2.6.4 whose time says nothing", () => {
   test.each([
     ["a program in front of our command", "env HTTPS_PROXY=http://proxy /opt/bun/bin/bun run "],
     ["a program with a full path in front", "/usr/bin/env A=1 /opt/bun/bin/bun run "],
+    ["a program in front of a path in the home folder", "/usr/bin/nice ~/.bun/bin/bun run "],
+    ["a program in front of a path with a variable", "/usr/bin/nice $HOME/.bun/bin/bun run "],
     ["a flag of Bun", "/opt/bun/bin/bun run --smol "],
   ])("%s stays", (_name, start) => {
     oldGrok("v2.6.4");

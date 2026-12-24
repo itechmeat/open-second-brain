@@ -179,7 +179,7 @@ A question to git about a folder SHALL start no program that the configuration o
 
 ### Requirement: An update leaves a host with the brain it works with
 
-Where the tool servers in the settings file of Grok Build or Codex name another brain that holds a readable record of that host, `o2b update` SHALL change nothing there, with `--force` too, and SHALL name that brain and the command that writes the host again for it. While the commands lack the flags, the update SHALL end with an error and `o2b doctor` SHALL report a fault. An install asked for by name SHALL still move the host.
+Where the tool servers in the settings file of Grok Build or Codex name another brain that holds a readable record of that host, `o2b update` SHALL change nothing there, with `--force` too, and SHALL name that brain and the command that writes the host again for it. While the commands lack the flags, the update SHALL end with an error, and `o2b doctor` SHALL report a fault where the brain it checks holds a record of that host as well. An install asked for by name SHALL still move the host.
 
 #### Scenario: Grok Build was registered for a second brain
 

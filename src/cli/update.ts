@@ -427,7 +427,12 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   if (!args.dryRun) {
     const targets = args.target ? [defaultRegistry.get(args.target)!] : defaultRegistry.list();
     const verifyResults: VerifyResult[] = [];
+    const elsewhere = new Set(
+      result.targets.filter((t) => t.brain !== undefined).map((t) => t.target),
+    );
     for (const adapter of targets) {
+      // Left with another brain on purpose, so it is not compared with this one.
+      if (elsewhere.has(adapter.target)) continue;
       if (adapter.detect(env).status === "installed") {
         verifyResults.push(adapter.verify(env));
       }

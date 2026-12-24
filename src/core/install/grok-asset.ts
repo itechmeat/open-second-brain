@@ -259,7 +259,7 @@ export function grokHooksJson(payload: McpPayload, hookTimeoutSeconds: number): 
  * that a program stands in front.
  */
 const HOOK_COMMAND_RE =
-  /^(?:(?:[A-Za-z]:)?[\\/](?:(?!\s(?:[\\/]|[A-Za-z]:|\S*=)).)*[\\/])?bun[\w-]*(?:\.exe)? run (?:--\S+ )*(.+)$/;
+  /^(?:(?:[A-Za-z]:)?[\\/](?:(?!\s(?:[\\/~$]|[A-Za-z]:|\S*=)).)*[\\/])?bun[\w-]*(?:\.exe)? run (?:--\S+ )*(.+)$/;
 const HOOK_FILE_RE = /[\\/]hooks[\\/]([a-z-]+)\.ts$/;
 
 /** The hooks without the way their commands start, null when one of them is none of ours. */

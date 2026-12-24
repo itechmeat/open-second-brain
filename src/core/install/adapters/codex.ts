@@ -297,13 +297,15 @@ function tablesFor(payload: McpPayload): string {
  * the Codex CLI wrote are not judged: their layout is its own.
  */
 function tablesEdited(env: InstallEnv, payload: McpPayload): boolean {
-  const recorded = readManifest(env.vault).installs[TARGET];
-  if (recorded === undefined || recorded.operation === "subprocess") return false;
   const present = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
   if (present === "") return false;
+  const entries = writingEntries(env.vault, TARGET, serverTablesVault(present));
+  // The last one is of the brain the tables name, where that is another one.
+  const wrote = entries.at(-1);
+  if (wrote === undefined || wrote.operation === "subprocess") return false;
   const ours = () => ownServerTables(present, SERVER_NAMES);
   const part = { name: TABLES, present, next: tablesFor(payload), ours };
-  return editedByHand(part, writingEntries(env.vault, TARGET, serverTablesVault(present)));
+  return editedByHand(part, entries);
 }
 
 /** `codex mcp add <name> [--env K=V ...] -- <command> <args...>`. */

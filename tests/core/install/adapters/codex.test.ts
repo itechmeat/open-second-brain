@@ -390,6 +390,60 @@ describe("codex adapter — the CLI is absent", () => {
     expect(codexAdapter.otherBrain!(env())).toBeUndefined();
   });
 
+  describe("while a second brain has the host", () => {
+    let second = "";
+    const at = () => ({ ...env(), vault: second });
+    const installTheirs = () => {
+      const p = buildPayload({ vault: second, agent_name: "claude-vps", timezone: "UTC" });
+      codexAdapter.apply(codexAdapter.plan(p, at()), p, at(), applyOpts());
+    };
+    beforeEach(() => {
+      setCodexRunner(absentCodex());
+      // An apostrophe would end a literal string of TOML, a space would not.
+      second = join(home, "the second");
+      for (const brain of [vault, second]) mkdirSync(join(brain, "Brain"), { recursive: true });
+    });
+
+    test("it is told apart in the layout the Codex CLI gives the arguments", () => {
+      install();
+      installTheirs();
+      const ours = readFileSync(configPath(), "utf8");
+      const literal = ours.replace(/^args = \[(.*)\]$/gm, (_, list: string) => {
+        const args = JSON.parse(`[${list}]`) as string[];
+        return `args = [\n${args.map((arg) => `    '${arg}',\n`).join("")}]`;
+      });
+      expect(literal).toContain(`'${second}'`);
+      writeFileSync(configPath(), literal);
+      expect(codexAdapter.otherBrain!(env())).toMatchObject({ vault: second });
+    });
+
+    test("a brain without a record keeps what the user changed", () => {
+      installTheirs();
+      const edited = readFileSync(configPath(), "utf8").replace(
+        /^args = /m,
+        "startup_timeout_sec = 60\nargs = ",
+      );
+      writeFileSync(configPath(), edited);
+      expect(() => install()).toThrow("changed by hand");
+      expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    });
+
+    test("tables the Codex CLI wrote for it are no edit, whatever this brain recorded", () => {
+      install();
+      installTheirs();
+      const { installs } = readManifest(second);
+      const { written: _, ...entry } = installs["codex"]!;
+      recordEntry(at(), { ...entry, operation: "subprocess" });
+      writeFileSync(
+        configPath(),
+        readFileSync(configPath(), "utf8").replace(/^args = /gm, "enabled = true\nargs = "),
+      );
+      install();
+      expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+      expect(codexAdapter.verify(env()).status).toBe("ok");
+    });
+  });
+
   describe.each(["v1.98.0", "v2.0.0", "v2.6.4"])(
     "tables %s wrote, with no hash kept",
     (version) => {
