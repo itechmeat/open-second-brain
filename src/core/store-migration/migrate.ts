@@ -49,7 +49,7 @@ import {
   readMigrationGateState,
   recordMigrationGateProgress,
 } from "../migration-gate.ts";
-import { BRAIN_ROOT_REL, isPathInsideResolved, lookAtDirectory } from "../fs/index.ts";
+import { BRAIN_ROOT_REL, lookAtDirectory } from "../fs/index.ts";
 import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
@@ -516,8 +516,9 @@ function holdsNothingToMigrate(vault: string, host: StoreMigrationHost): boolean
  * every such vault has left and the whole cut is here; a run of this machine
  * to resume; and a migration gate that is not free.
  *
- * Refused: a `Brain` link whose target is not there. The folder may be on a
- * disk that is not mounted, with memory this machine has not migrated.
+ * Refused: a vault folder, or the target of a `Brain` link, that is not
+ * there. It may be on a disk that is not mounted, with memory this machine
+ * has not migrated.
  */
 export function switchWithoutRun(
   vault: string,
@@ -526,6 +527,12 @@ export function switchWithoutRun(
   agent: string,
   host: StoreMigrationHost,
 ): boolean {
+  if (lookAtDirectory(vault) === "absent") {
+    throw new MigrationRefusedError(
+      `the vault folder ${vault} is not there, so it cannot be told what it holds; nothing was ` +
+        "changed. Mount or restore it, or point the machine config at the vault, then try again",
+    );
+  }
   const tree = join(vault, BRAIN_ROOT_REL);
   try {
     refuseDeadTreeLink(vault);

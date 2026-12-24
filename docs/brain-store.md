@@ -2665,7 +2665,8 @@ vault may serve another vault, so there the command goes on only when
 While the tree has not left, or part of the store is still on its way, the
 command waits as before, and so does the automatic migration. A `Brain` link
 whose target is missing is refused: connect the disk it leads to, or remove
-the link.
+the link. A vault folder that is not there is refused too: mount or restore it,
+or correct the configured path.
 
 A machine that receives a vault with its store by sync finds the records at
 once, as long as the vault has no `Brain/` folder. `o2b init --vault <path>`

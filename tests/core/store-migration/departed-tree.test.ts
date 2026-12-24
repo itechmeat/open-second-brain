@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -401,6 +402,32 @@ test("two runs that connect the machine at once leave one switch record", async 
   expect((await run).returncode).toBe(0);
 
   expect(switches()).toHaveLength(1);
+});
+
+test("a vault folder that is not there is refused, and its memory is migrated once it is back", async () => {
+  // Memory in files that this machine never migrated, on a disk that is not mounted.
+  treeLeaves();
+  arrive((brain) => {
+    mkdirSync(join(brain, "log"));
+    writeFileSync(join(b.vault, ...OWN_LOG.split("/")), `${OWN_ROW}\n`);
+  });
+  const own = join(fleet.parent, "own-store");
+  cpSync(b.vaultStore, own, { recursive: true });
+  process.env[STORE_ROOT_ENV] = own;
+  const away = join(fleet.parent, "unmounted");
+  renameSync(b.vault, away);
+
+  const refused = await o2b("brain", "migrate-store");
+
+  expect(refused.returncode).toBe(1);
+  expect(refused.stderr).toContain(`the vault folder ${b.vault} is not there`);
+  expect(existsSync(b.vault)).toBe(false);
+  expect(recordsAt(own).filter((r) => r.device === "dev-b")).toEqual([]);
+
+  renameSync(away, b.vault);
+  delete process.env[STORE_ROOT_ENV];
+  expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
+  expect(JSON.stringify(b.records())).toContain("written on dev-b");
 });
 
 test.skipIf(process.platform === "win32")(
