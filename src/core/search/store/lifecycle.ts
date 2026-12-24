@@ -668,12 +668,13 @@ export function openReadDatabase(
       failure = e;
     }
     // An absent file is asked for once more: the swap leaves none for a moment.
-    const after = fileIdentity(config.dbPath);
     const settled =
-      after === before ? before !== null || attempt > 1 : !numbersFilesSteadily(config.dbPath);
+      fileIdentity(config.dbPath) === before
+        ? before !== null || attempt > 1
+        : !numbersFilesSteadily(config.dbPath);
     if (settled && opened !== null) return opened;
     closeDatabase(opened?.db);
-    if (settled || (attempt === READ_OPEN_ATTEMPTS && after === null)) throw failure;
+    if (settled) throw failure;
     if (attempt === READ_OPEN_ATTEMPTS) {
       throw new SearchError(
         "INDEX_UNREADABLE",

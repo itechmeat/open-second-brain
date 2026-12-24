@@ -185,15 +185,16 @@ import {
   writeParkMarker,
 } from "./store/lifecycle.ts";
 import {
+  bothHeldReleaseStep,
   countStoredEmbeddings,
   keptParkedIndexes,
-  keptParkedReasons,
   onlyCopyParkedRefusal,
   parkedIndexReleaseStep,
   parkedIndexStates,
   plainParkedTarget,
   unreadableParkedRefusal,
   type KeptParkedIndex,
+  type ParkedIndexState,
   type ParkedIndexTarget,
 } from "./parked-index.ts";
 import { finishInterruptedSetAsides } from "./parked-set-aside.ts";
@@ -1701,31 +1702,28 @@ async function reindexInto(
     // A set-aside stopped between two renames is finished first, so the
     // parked names read below are the real ones (`parked-set-aside.ts`).
     finishInterruptedSetAsides(config.dbPath, lease);
-    // The refusal the swap would end in, decided BEFORE the build: both
-    // parked names held and neither of them releasable is knowable now -
-    // the parked names and their readability are known up front - and
-    // deciding it here means the operator gets the answer in a second and
-    // no staging index of the full size is written for a build that
-    // cannot be swapped in. The swap keeps its own check for the two
-    // things only it can know (the live index's integrity verdict, and
-    // whether a removal succeeds).
+    // The refusal the swap would end in, decided BEFORE the build, by the
+    // same {@link planParkName} the swap follows: the answer comes before
+    // embeddings are computed and paid for, and no staging index of the
+    // full size is written for a build that cannot be swapped in. Nothing
+    // is removed here. Whether a removal succeeds only the swap can know.
     //
-    // The preflight counts the stored embeddings and runs the same
-    // integrity check the swap runs, and both read the index in full: on a
-    // large one they block this thread for longer than a heartbeat can
-    // wait, and the lease would go stale under the rebuild that holds it.
+    // The plan counts the stored embeddings and scans the indexes, and
+    // both read a file in full: on a large one they block this thread for
+    // longer than a heartbeat can wait, and the lease would go stale under
+    // the rebuild that holds it.
     // The lease is kept fresh off this thread for the same work the swap
     // keeps it fresh through, so a writer that took the lock over in the
     // meantime is refused before the build, not at the swap.
-    const parkRefusal = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
-      preflightParkNames(config.dbPath, opts?.target ?? plainParkedTarget(config.dbPath)),
+    const plan = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
+      planParkName(config.dbPath, opts?.target ?? plainParkedTarget(config.dbPath)),
     );
-    if (parkRefusal !== null) {
+    if (plan?.kind === "refuse") {
       throw new SearchError(
         "INDEX_LOCKED",
         `the rebuild of ${config.dbPath} found earlier indexes parked at both ` +
           `${config.dbPath}.bak and ${config.dbPath}.old, so it swapped nothing in and removed ` +
-          `neither: ${parkRefusal}`,
+          `neither: ${plan.reason}`,
       );
     }
     recorder = new IndexBuildRecorder(config.dbPath, Date.now, () => leaseStillHeld(lease));
@@ -1895,35 +1893,15 @@ async function reindexInto(
     // The live index is parked at a free parked name: `.bak`, or `.old`
     // beside an earlier `.bak` (one that still holds stored embeddings a
     // keyword-only rebuild cannot recompute). When both hold an earlier
-    // index - a rebuild that died before verifying its successor - the live
-    // index decides between them, if it passes the same check.
-    let parkPath = freeParkPath(bakPath, oldPath);
-    if (parkPath === null) {
-      lease.assertHeld();
-      const target = opts?.target ?? plainParkedTarget(config.dbPath);
-      let blocked = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
-        settleParkedBesideLive(config.dbPath, lease, target),
+    // index, one name is freed first, by the plan made before the build.
+    if (freeParkPath(bakPath, oldPath) === null) {
+      const blocked = await freeParkedName(
+        config.dbPath,
+        () => checkIndexFile(newPath, builtGeneration).kind === "verified",
+        lease,
+        opts?.target ?? plainParkedTarget(config.dbPath),
       );
-      parkPath = freeParkPath(bakPath, oldPath);
-      if (parkPath === null) {
-        // The live index could not decide: searches never let go of it, or it
-        // is of an older schema or damaged, which no later rebuild would find
-        // otherwise. A parked index that another one makes superfluous goes
-        // then, once the index just built is proven whole: with a broken one
-        // the name would be freed for nothing.
-        lease.assertHeld();
-        const proven = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
-          checkIndexFile(newPath, builtGeneration),
-        );
-        blocked =
-          proven.kind === "verified"
-            ? keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
-                freeOneParkedName(config.dbPath, lease, target, false),
-              )
-            : `${blocked}; the new index could not be proven whole either`;
-        parkPath = freeParkPath(bakPath, oldPath);
-      }
-      if (parkPath === null) {
+      if (blocked !== null) {
         throw new SearchError(
           "INDEX_LOCKED",
           `the rebuild of ${config.dbPath} found earlier indexes parked at both ${bakPath} and ` +
@@ -1931,6 +1909,7 @@ async function reindexInto(
         );
       }
     }
+    const parkPath = freeParkPath(bakPath, oldPath) ?? bakPath;
     // The last moment the rebuild can still be thrown away harmlessly,
     // right before the first destructive step. A lease another writer took
     // over (this run stalled past the stale window) no longer excludes that
@@ -2012,9 +1991,9 @@ async function reindexInto(
     // the renames restores it. Parked indexes are removed only here, once
     // the new live index has been opened for writing, passed an integrity
     // check, is the file this rebuild built and has no sibling left beside
-    // it; one that holds more stored embeddings than the new index is kept
-    // (a keyword-only rebuild cannot recompute them, and the rebuild notice
-    // points at it). A new index that fails the check is swapped back out
+    // it; one that holds more stored embeddings than any sound index beside
+    // it is kept (a keyword-only rebuild cannot recompute them, and the
+    // rebuild notice points at it). A new index that fails the check is swapped back out
     // and the previous one restored.
     const verdict = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
       checkIndexFile(config.dbPath, builtGeneration),
@@ -2025,11 +2004,12 @@ async function reindexInto(
         rollBackCorruptSwap(config.dbPath, park, verdict.fault, lease),
       );
     }
+    let superfluous: ReadonlySet<string> = new Set();
     if (verdict.kind === "verified") {
       lease.assertHeld();
-      keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () => {
+      superfluous = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () => {
         lease.assertHeld();
-        pruneParkedIndexes(config.dbPath, builtVectors, lease);
+        return pruneParkedIndexes(config.dbPath, builtVectors, lease);
       });
     }
     // What is still parked beside the new live index, and why: the rebuild
@@ -2042,6 +2022,7 @@ async function reindexInto(
         ? parkedIndexesLeftBeside(
             config.dbPath,
             builtVectors,
+            superfluous,
             opts?.target ?? plainParkedTarget(config.dbPath),
           )
         : [];
@@ -2258,7 +2239,9 @@ type IndexFileVerdict =
  */
 function checkIndexFile(dbPath: string, generation: string | null | undefined): IndexFileVerdict {
   const unverified: IndexFileVerdict = { kind: "unverified" };
-  if (generation === null || sqliteJournalsPresent(dbPath).length > 0) return unverified;
+  if (generation === null) return unverified;
+  letGoOfEmptyLog(dbPath);
+  if (sqliteJournalsPresent(dbPath).length > 0) return unverified;
   let db: Database;
   try {
     db = new Database(dbPath);
@@ -2296,79 +2279,196 @@ function checkIndexFile(dbPath: string, generation: string | null | undefined): 
   return verdict;
 }
 
+/**
+ * Have SQLite remove an empty `-wal` beside the index at `dbPath`. A
+ * read-only look at an index in WAL mode, such as the count of its stored
+ * embeddings, creates one and may not remove it, and the next check would
+ * take the index for one in use. While something has it open it stays.
+ */
+function letGoOfEmptyLog(dbPath: string): void {
+  try {
+    const journals = sqliteJournalsPresent(dbPath);
+    if (journals.length === 0 || journals.some((path) => statSync(path).size > 0)) return;
+    const db = new Database(dbPath, { readwrite: true });
+    try {
+      db.query("SELECT count(*) FROM sqlite_schema").get();
+    } finally {
+      closeDatabase(db);
+    }
+  } catch {
+    // the check that follows says what is there
+  }
+}
+
 /** The first of `candidates` that holds no parked main file, or null. */
 function freeParkPath(...candidates: string[]): string | null {
   return candidates.find((p) => !existsSync(p)) ?? null;
 }
 
+/** An index and the stored embeddings it holds, null when they cannot be counted. */
+type Holding = Pick<ParkedIndexState, "path" | "vectors">;
+
 /**
- * The step that has just verified the live index at `dbPath` (holding
- * `liveVectors` stored embeddings, null when that count cannot be read)
- * removes the parked indexes it supersedes: every one but the single
- * parked index holding the most stored embeddings, and that one too unless
- * it holds more than the live index. A parked index whose count cannot be
- * read is kept, and so is every parked index while the live count cannot
- * be read. What is kept stays under the parked name it has (moving a set
- * between parked names is itself a split a stop could leave), so the
- * rebuild notice names the parked paths that exist. A removal that fails
- * is left for the next verified rebuild.
+ * The index of `stays` that makes `goes` superfluous, if there is one: it
+ * holds at least as many stored embeddings and is sound. Embeddings cost
+ * money and a rebuild without them computes none, so this is the one rule
+ * by which an index that was in use may go, before the swap and after it.
+ * An index whose count is unknown never goes by it.
  */
-function pruneParkedIndexes(dbPath: string, liveVectors: number | null, lease: WriterLease): void {
-  const parked = parkedIndexStates(dbPath);
-  const keep = new Set<string>(
-    keptParkedReasons(parked, { present: true, vectors: liveVectors }).keys(),
-  );
-  for (const p of parked) {
-    if (keep.has(p.path)) continue;
-    lease.assertHeld();
-    discardQuietlySet(p.path, lease);
-  }
+function keeperOf(
+  goes: Holding,
+  stays: ReadonlyArray<Holding>,
+  isSound: (path: string) => boolean,
+): Holding | undefined {
+  const { path, vectors } = goes;
+  if (vectors === null) return undefined;
+  return stays.find((o) => o.path !== path && (o.vectors ?? -1) >= vectors && isSound(o.path));
+}
+
+/** {@link passesScan}, once a file, with what is `known` of some already. */
+function soundness(known: Iterable<readonly [string, boolean]>): (path: string) => boolean {
+  const scans = new Map(known);
+  return (path) => {
+    const sound = scans.get(path) ?? passesScan(path);
+    scans.set(path, sound);
+    return sound;
+  };
 }
 
 /**
- * Free one parked name before the swap, or return why none can be freed.
- *
- * The new index does not count here, proven whole or not: until it is at
- * the live path the next rebuild may throw it away, so embeddings only it
- * and a removed index held would be gone. A parked index goes only when
- * another index that stays where it is, the live one or the other parked
- * one, passes a scan and holds at least as many stored embeddings. Only one
- * goes: the swap needs one name.
- *
- * `liveIsWhole` says that the caller has just checked the live index.
+ * The live index at `dbPath`, just verified and holding `liveVectors`
+ * stored embeddings, and the parked ones: every parked index goes that
+ * another one makes superfluous ({@link keeperOf}). What is kept stays
+ * under the parked name it has (moving a set between parked names is itself
+ * a split a stop could leave). Returns the paths it set out to remove: a
+ * removal that fails is left for the next verified rebuild.
  */
-function freeOneParkedName(
+function pruneParkedIndexes(
   dbPath: string,
+  liveVectors: number | null,
   lease: WriterLease,
-  target: ParkedIndexTarget,
-  liveIsWhole: boolean,
-): string | null {
-  const parked = parkedIndexStates(dbPath);
-  const live = { path: dbPath, vectors: countStoredEmbeddings(dbPath) };
-  const scans = new Map<string, boolean>(liveIsWhole ? [[dbPath, true]] : []);
-  const passes = (path: string): boolean => {
-    const whole = scans.get(path) ?? passesScan(path);
-    scans.set(path, whole);
-    return whole;
-  };
-  for (const { path, vectors } of parked) {
-    if (vectors === null) continue;
-    const keeper = [live, ...parked].find(
-      (other) => other.path !== path && (other.vectors ?? -1) >= vectors && passes(other.path),
-    );
-    if (keeper === undefined) continue;
+): ReadonlySet<string> {
+  const superfluous = new Set<string>();
+  if (liveVectors === null) return superfluous;
+  const isSound = soundness([[dbPath, true]]);
+  let stays: ReadonlyArray<Holding> = [
+    { path: dbPath, vectors: liveVectors },
+    ...parkedIndexStates(dbPath),
+  ];
+  for (const parked of stays.slice(1).toReversed()) {
+    if (keeperOf(parked, stays, isSound) === undefined) continue;
+    superfluous.add(parked.path);
+    stays = stays.filter((o) => o !== parked);
     lease.assertHeld();
-    discardQuietlySet(path, lease);
-    if (!existsSync(path)) return null;
-    return `${path} could not be removed (another process may have it open), though ${keeper.path} holds as many stored embeddings; run the rebuild again once nothing else has it open`;
+    discardQuietlySet(parked.path, lease);
+  }
+  return superfluous;
+}
+
+/** How a rebuild that finds both parked names taken gets one free. */
+type ParkPlan =
+  /** Remove the parked index at `path`. */
+  | { readonly kind: "remove"; readonly path: string; readonly keeper: string }
+  /** Put the parked index at `path` back over a live index that is damaged. */
+  | { readonly kind: "put-back"; readonly path: string; readonly fault: string }
+  | { readonly kind: "refuse"; readonly reason: string };
+
+/**
+ * How the swap gets a parked name for the live index at `dbPath`, or why it
+ * cannot, worded as the step that frees one. Null when a name is free or
+ * there is no live index to park. Removes nothing. The check before the
+ * build and the swap both ask here, so a build that is started, and its
+ * embeddings paid for, is not refused afterwards over the same files.
+ *
+ * One of the three indexes goes when {@link keeperOf} finds another that
+ * makes it superfluous. The new index does not count, proven whole or not:
+ * until it is live the next rebuild may throw it away, so embeddings only
+ * it and a removed index held would be gone. A damaged live index goes
+ * first: its keeper takes its place, and the swap parks that one again.
+ */
+function planParkName(dbPath: string, target: ParkedIndexTarget): ParkPlan | null {
+  if (!existsSync(dbPath) || freeParkPath(dbPath + ".bak", dbPath + ".old") !== null) return null;
+  const parked = parkedIndexStates(dbPath);
+  const live: Holding = { path: dbPath, vectors: countStoredEmbeddings(dbPath) };
+  const verdict = checkIndexFile(dbPath, undefined);
+  const isSound = soundness(
+    verdict.kind === "unverified" ? [] : [[dbPath, verdict.kind === "verified"]],
+  );
+  if (verdict.kind === "corrupt") {
+    const keeper = keeperOf(live, parked, isSound);
+    if (keeper !== undefined) {
+      return { kind: "put-back", path: keeper.path, fault: verdict.fault };
+    }
+  }
+  for (const { path, vectors } of parked.toReversed()) {
+    const keeper = keeperOf({ path, vectors }, [live, ...parked], isSound);
+    if (keeper !== undefined) return { kind: "remove", path, keeper: keeper.path };
   }
   const unreadable = parked.filter((p) => p.vectors === null).map((p) => p.path);
-  return unreadable.length > 0
-    ? unreadableParkedRefusal(unreadable, target)
-    : onlyCopyParkedRefusal(
-        parked.map((p) => p.path),
-        target,
-      );
+  return {
+    kind: "refuse",
+    reason:
+      unreadable.length > 0
+        ? unreadableParkedRefusal(unreadable, target)
+        : onlyCopyParkedRefusal(
+            parked.map((p) => p.path),
+            target,
+          ),
+  };
+}
+
+/**
+ * Carry out {@link planParkName} at the swap, once `newIsWhole` says that
+ * the index just built can take the place: with a broken one the name would
+ * be freed for nothing. Returns null when a name is free, else why not.
+ *
+ * The plan found a way before the build, so a refusal now means that a
+ * search has a damaged live index open and keeps it from being judged. The
+ * search ends soon; it is waited for as the searches of the staging file are.
+ */
+async function freeParkedName(
+  dbPath: string,
+  newIsWhole: () => boolean,
+  lease: WriterLease,
+  target: ParkedIndexTarget,
+): Promise<string | null> {
+  const deadline = Date.now() + STAGING_SWAP_BUDGET_MS;
+  const replan = (): ParkPlan | null => {
+    lease.assertHeld();
+    return keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
+      planParkName(dbPath, target),
+    );
+  };
+  let plan = replan();
+  while (plan?.kind === "refuse" && Date.now() < deadline) {
+    // eslint-disable-next-line no-await-in-loop
+    await Bun.sleep(50);
+    plan = replan();
+  }
+  if (plan === null) return null;
+  if (plan.kind === "refuse") return plan.reason;
+  if (!keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, newIsWhole)) {
+    return "the new index could not be proven whole; run the rebuild again";
+  }
+  lease.assertHeld();
+  const { path } = plan;
+  if (plan.kind === "remove") {
+    discardQuietlySet(path, lease);
+    return existsSync(path)
+      ? `${path} could not be removed (another process may have it open), though ${plan.keeper} holds as many stored embeddings; run the rebuild again once nothing else has it open`
+      : null;
+  }
+  try {
+    unparkSqliteFileSet(path, dbPath, undefined, () => lease.assertHeld());
+    return null;
+  } catch (e) {
+    return (
+      `the live index fails its check (${plan.fault}) and ${path} could not be put ` +
+      `back over it (${e instanceof Error ? e.message : String(e)}); stop everything that uses ` +
+      `the index, move ${dbPath} together with its -wal, -shm and -journal files out of the ` +
+      "folder, and the next open of the index restores the parked one"
+    );
+  }
 }
 
 /**
@@ -2397,8 +2497,9 @@ function passesScan(dbPath: string): boolean {
 /**
  * The parked indexes that are still beside the live index after a verified
  * rebuild: the ones the rule keeps, and the ones whose removal failed (a
- * reader may hold one open). The rebuild's end line names them, so a file
- * that stays beside the index is never a surprise.
+ * reader may hold one open), which `superfluous` names. The rebuild's end
+ * line names them, so a file that stays beside the index is never a
+ * surprise.
  *
  * `target` is the index the release step must act on: the caller carries
  * it in, so the step names the index this run names.
@@ -2406,6 +2507,7 @@ function passesScan(dbPath: string): boolean {
 function parkedIndexesLeftBeside(
   dbPath: string,
   liveVectors: number | null,
+  superfluous: ReadonlySet<string>,
   target: ParkedIndexTarget,
 ): ReadonlyArray<KeptParkedIndex> {
   const left = parkedIndexStates(dbPath);
@@ -2415,11 +2517,20 @@ function parkedIndexesLeftBeside(
       p,
     ]),
   );
+  // Two that hold embeddings nothing sound beside them holds too: the next
+  // rebuild is refused before it builds, so no rebuild releases either.
+  if (left.length > 1 && left.every((p) => p.vectors !== null && !superfluous.has(p.path))) {
+    const release = bothHeldReleaseStep(
+      left.map((p) => p.path),
+      target,
+    );
+    return left.map((p) => ({ ...p, reason: "richer" as const, release }));
+  }
   return left.map((p) => {
     const k = kept.get(p.path);
-    if (k !== undefined) return k;
-    // Not kept by the rule, so the rebuild tried to remove it and the
-    // removal did not succeed: the file is still there.
+    if (k !== undefined && !superfluous.has(p.path)) return k;
+    // The rebuild tried to remove it and the removal did not succeed: the
+    // file is still there.
     return {
       ...p,
       reason: "removal-failed" as const,
@@ -2429,116 +2540,6 @@ function parkedIndexesLeftBeside(
       ),
     };
   });
-}
-
-/**
- * Whether the swap could park the live index at a free parked name -
- * decided BEFORE the build, because the parked names and their readability
- * are known up front. Null when the swap can park it (a name is free, or
- * the swap's prune would free one), else why it cannot: the same wording
- * the swap's own refusal uses, for the same state.
- *
- * Nothing is removed here. The prune itself stays at the swap, where the
- * live index has been verified - nothing parked is removed before a
- * verified successor exists - and where a removal that fails is reported.
- *
- * The preflight refuses only what the swap would refuse, and says only
- * what it has established:
- *
- *   - a live index whose stored vectors cannot be counted is left to the
- *     build and the swap: it may be a file that fails its check, and the
- *     swap restores the parked `.old` over such a live index, which frees
- *     the name this preflight would have refused for;
- *   - a live index that FAILS its check is left to the build and the swap
- *     for the same reason: the swap puts the parked `.old` back over it.
- *     The verdict comes from the same check the swap runs
- *     ({@link checkIndexFile}), so the two agree on what a live index is;
- *   - whether a removal the prune attempts actually succeeds stays at the
- *     swap, where the removal is made.
- */
-function preflightParkNames(dbPath: string, target: ParkedIndexTarget): string | null {
-  const bakPath = dbPath + ".bak";
-  const oldPath = dbPath + ".old";
-  // Nothing to park aside: the swap has no live index to move.
-  if (!existsSync(dbPath)) return null;
-  // A name is free: the swap parks the live index there.
-  if (freeParkPath(bakPath, oldPath) !== null) return null;
-  const liveVectors = countStoredEmbeddings(dbPath);
-  if (liveVectors === null) {
-    // The live index cannot be weighed against the parked ones: the swap
-    // judges it (it restores the parked `.old` over a live index that
-    // fails its check), so the preflight says nothing about it.
-    return null;
-  }
-  // The same order the swap's own refusal names them in.
-  const parked = parkedIndexStates(dbPath);
-  const keep = keptParkedReasons(parked, { present: true, vectors: liveVectors });
-  // The swap's prune removes every parked index but the kept ones, so a
-  // name frees and the swap can park the live index.
-  if (keep.size < parked.length) return null;
-  // No name can be freed by the prune. The swap refuses only when the live
-  // index is not the failed successor it replaces: one that fails its
-  // check is put back over by the parked `.old`, which frees a name. The
-  // same check the swap runs decides it here, so the preflight refuses
-  // only what the swap would refuse.
-  if (checkIndexFile(dbPath, undefined).kind === "corrupt") return null;
-  const unreadable = parked.filter((p) => p.vectors === null).map((p) => p.path);
-  if (unreadable.length === 0) {
-    // Every parked index is readable and every one of them is kept: the
-    // prune would remove none, and the swap's own attempt decides whether
-    // a removal fails.
-    return null;
-  }
-  return unreadableParkedRefusal(unreadable, target);
-}
-
-/**
- * Both parked names are taken and a live index is present: a rebuild
- * died after swapping its index in and before verifying it, or the parked
- * indexes are ones no verified rebuild may remove (an unreadable one, one
- * richer in stored vectors than the live index). The live index is checked
- * now; verified, it may make a parked index superfluous ({@link
- * freeOneParkedName}), which frees a name. Found corrupt, it is the failed
- * successor: the newest parked index is put back over it.
- * Which parked set was the failed successor's predecessor is not recorded
- * once it was published; restoring `.old` keeps `.bak` where it is, the
- * restored index is parked again by the rebuild that called this, and the
- * parked sets are then pruned by the same verified rule as after any
- * rebuild.
- *
- * Returns why no name is free, worded as the step that frees one, for the
- * caller's refusal when both names are still taken, and null when one was
- * freed. A parked index whose stored vectors cannot be counted stays until
- * the operator moves it out of the way: the refusal names it.
- */
-function settleParkedBesideLive(
-  dbPath: string,
-  lease: WriterLease,
-  target: ParkedIndexTarget,
-): string | null {
-  const verdict = checkIndexFile(dbPath, undefined);
-  if (verdict.kind === "verified") {
-    const liveVectors = countStoredEmbeddings(dbPath);
-    if (liveVectors === null) {
-      return "the live index passes its check but its stored vectors could not be counted, so neither parked index can be weighed against it; run the rebuild again";
-    }
-    return freeOneParkedName(dbPath, lease, target, true);
-  }
-  if (verdict.kind === "corrupt") {
-    try {
-      lease.assertHeld();
-      unparkSqliteFileSet(dbPath + ".old", dbPath, undefined, () => lease.assertHeld());
-      return "the live index failed its check and the parked one was put back";
-    } catch (e) {
-      return (
-        `the live index fails its check (${verdict.fault}) and ${dbPath}.old could not be put ` +
-        `back over it (${e instanceof Error ? e.message : String(e)}); stop everything that uses ` +
-        `the index, move ${dbPath} together with its -wal, -shm and -journal files out of the ` +
-        "folder, and the next open of the index restores the parked one"
-      );
-    }
-  }
-  return "the live index could not be checked (another handle on it, or a busy scan), so it cannot decide between them; run the rebuild again once nothing else has the index open";
 }
 
 /**

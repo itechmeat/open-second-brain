@@ -2921,8 +2921,9 @@ o2b search reindex            Rebuild the SQLite + FTS5 index from scratch
                               A rebuild that cannot park the live index because both parked names
                               (.bak and .old) are held and neither can be released refuses BEFORE it
                               builds: the answer comes without a full build and no staging index is
-                              written; a live index that fails its integrity check is still replaced
-                              by the parked .old, as before; the refusal names the
+                              written; one of the indexes is released when another one that passes
+                              its check holds at least as many stored embeddings, a live index
+                              that fails its check included; the refusal names the
                               o2b search set-aside command that frees a name
                               A parked index the rebuild keeps is named at the end (path, size,
                               why, and the step that releases it; --json kept_parked_indexes)

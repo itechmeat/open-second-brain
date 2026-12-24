@@ -207,7 +207,7 @@ async function killedAt(step: number): Promise<string> {
         own.dbPath,
         String(step),
       ],
-      { stdin: "ignore", stdout: "pipe", stderr: "ignore" },
+      { env: { ...process.env }, stdin: "ignore", stdout: "pipe", stderr: "ignore" },
     );
     const at = (await new Response(child.stdout).text()).trim();
     await child.exited;
@@ -319,12 +319,12 @@ test("nothing parked is removed while the new index is not proven whole", async 
   await underConstantReads(async () => {
     const realQuery = Database.prototype.query;
     let swapping = false;
-    // From the swap on the disk fails every scan of the new index.
+    // The disk fails every scan of the new index before its swap.
     const spy = spyOn(Database.prototype, "query").mockImplementation(function (
       this: Database,
       sql: string,
     ) {
-      if (swapping && sql.startsWith("PRAGMA quick_check")) {
+      if (swapping && this.filename.endsWith(".new") && sql.startsWith("PRAGMA quick_check")) {
         throw Object.assign(new Error("disk I/O error"), { code: "SQLITE_IOERR_READ" });
       }
       return realQuery.call(this, sql);

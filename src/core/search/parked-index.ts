@@ -255,7 +255,8 @@ export function parkedIndexStates(dbPath: string): ReadonlyArray<ParkedIndexStat
  * the live index: the ones whose count cannot be read, every one of them
  * while the live count cannot be read, and the one holding more stored
  * embeddings than the live index. Every other parked index is removed,
- * which frees its name.
+ * which frees its name, unless the one that holds as much turns out to be
+ * damaged: this rule goes by the counts alone, and the rebuild scans.
  *
  * The keep is deliberate in every arm. A rebuild without `embeddings`
  * computes none, so the vectors of the index it replaces are gone from
@@ -278,10 +279,9 @@ export function keptParkedIndexes(
 
 /**
  * The reason each parked index is kept, by path. The rule itself, with
- * no words in it: the callers that only need to know WHICH parked index
- * survives ask for this.
+ * no words in it.
  */
-export function keptParkedReasons(
+function keptParkedReasons(
   parked: ReadonlyArray<ParkedIndexState>,
   live: LiveIndex,
 ): ReadonlyMap<string, ParkedIndexReason> {
@@ -572,12 +572,24 @@ export function onlyCopyParkedRefusal(
 ): string {
   return (
     `no other index there that passes its check holds as many stored embeddings as ` +
-    `${parked.join(" or ")}, and until the new index is in place a rebuild removes only what ` +
-    `another one holds too; ${setOneAside(parked, target, platform)}`
+    `${parked.join(" or ")}, and a rebuild removes only what a sound index beside it holds ` +
+    `too; ${setOneAside(parked, target, platform)}`
   );
 }
 
-/** The step both refusals end with. */
+/** The release step of two parked indexes that may both not go: the set-aside of either. */
+export function bothHeldReleaseStep(
+  parked: ReadonlyArray<string>,
+  target: ParkedIndexTarget,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return (
+    `no sound index beside it holds as many, and the next rebuild is refused while both ` +
+    `${parked.join(" and ")} stay; ${setOneAside(parked, target, platform)}`
+  );
+}
+
+/** The step a rebuild needs that may remove neither parked index. */
 function setOneAside(
   paths: ReadonlyArray<string>,
   target: ParkedIndexTarget,
@@ -661,7 +673,8 @@ export function parkedIndexStatus(
               `${p.vectors} (a keyword-only rebuild builds none, and then may keep it)`
             : "another parked index holds more stored embeddings, so the rule does not keep it; " +
               "a verified rebuild removes it unless the index it builds holds fewer than " +
-              `${p.vectors} (a keyword-only rebuild builds none, and then may keep it)`,
+              `${p.vectors} (a keyword-only rebuild builds none, and then may keep it) or the ` +
+              "other one is damaged",
       release: null,
     };
   });

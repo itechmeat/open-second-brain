@@ -1622,9 +1622,12 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   cannot be counted is kept while that count cannot be read, because it
   may be the only copy of stored embeddings a keyword-only rebuild
   cannot compute again - no later rebuild removes it either; a parked
-  index that can be read is kept only while it holds more stored
-  embeddings than the live index, and a verified rebuild removes it once
-  the index that rebuild builds holds as many as it does. `o2b search
+  index that can be read is kept only while no other index that passes
+  its check, live or parked, holds at least as many stored embeddings,
+  and a verified rebuild removes it once one does. The same rule decides
+  when both names are held and the swap needs one of them, before the
+  new index counts; when neither may go, the rebuild is refused before
+  it builds. `o2b search
   status` reports a parked index the live index outweighs as one the
   rule does not keep, without promising the next rebuild removes it: a
   keyword-only rebuild builds none, and may keep it again. The step that

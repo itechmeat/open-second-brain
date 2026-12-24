@@ -72,6 +72,7 @@ class SwapReader {
   constructor(name: string) {
     this.#prefix = join(vault, `reader-${name}`);
     this.#child = Bun.spawn([process.execPath, READER, dbPath, this.#prefix], {
+      env: { ...process.env },
       stdout: "ignore",
       stderr: "inherit",
     });
@@ -139,7 +140,7 @@ function withMainFileStillSeen<T>(act: () => T): T {
  */
 async function actingAfterOpen<T>(
   times: number,
-  act: (open: number) => void,
+  act: (open: number, db: Database) => void,
   read: () => Promise<T>,
 ): Promise<T> {
   const realExec = Database.prototype.exec;
@@ -150,7 +151,7 @@ async function actingAfterOpen<T>(
   ) {
     if (!seen.has(this) && seen.size < times) {
       seen.add(this);
-      act(seen.size);
+      act(seen.size, this);
     }
     return realExec.apply(this, args);
   });
@@ -358,6 +359,51 @@ posixTest(
     expect(found.results.map((r) => r.path)).toEqual(["b.md"]);
   },
 );
+
+posixTest("a read open that lost its index to a swap leaves no connection behind", async () => {
+  const swap = await preparedSwap("WAL");
+  const opened: Database[] = [];
+  const refused = actingAfterOpen(
+    3,
+    (n, db) => {
+      opened.push(db);
+      swap(n);
+    },
+    readDocuments,
+  );
+  await expect(refused).rejects.toMatchObject({ code: "INDEX_UNREADABLE" });
+  expect(opened).toHaveLength(3);
+  for (const db of opened) expect(() => db.query("SELECT 1").get()).toThrow("closed");
+});
+
+posixTest("a last open whose index is gone right after it is refused with an error", async () => {
+  const swap = await preparedSwap("WAL");
+  /** Two opens lose to a swap; the third succeeds, and a third swap then takes the index away. */
+  const losing = async <T>(read: () => Promise<T>): Promise<T> => {
+    const realStat = fs.statSync;
+    let leaving = false;
+    const spy = spyOn(fs, "statSync").mockImplementation(((path: string, options?: object) => {
+      if (leaving && String(path) === dbPath) {
+        leaving = false;
+        renameSync(dbPath, `${dbPath}.bak`);
+      }
+      return realStat(path, options);
+    }) as typeof fs.statSync);
+    try {
+      return await actingAfterOpen(3, (n) => (n < 3 ? swap(n) : void (leaving = true)), read);
+    } finally {
+      spy.mockRestore();
+      expect(leaving).toBe(false);
+    }
+  };
+  await expect(losing(readDocuments)).rejects.toMatchObject({ code: "INDEX_UNREADABLE" });
+  expect(await readDocuments()).toEqual(["a.md", "b.md"]);
+
+  const found = await losing(() =>
+    search(cfg, { query: "egrets", backgroundBuild: hostReindexStartInput() }),
+  );
+  expect(found.results.map((r) => r.path)).toEqual(["b.md"]);
+});
 
 test("a filesystem that numbers its files anew each time still answers reads", async () => {
   const realStat = fs.statSync;
