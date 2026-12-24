@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { safeContinuityPayload } from "../../src/core/audit/continuity/redaction.ts";
 import { redactRawOutput, stripSignInSecrets } from "../../src/core/redactor.ts";
 import { hideTableCredentials } from "../../src/core/sources/ingest/table-note.ts";
 import { expectLinear, LINEAR_TEST_TIMEOUT_MS } from "../helpers/linear-time.ts";
@@ -29,6 +30,8 @@ const REDACTOR_ROWS: ReadonlyArray<Row> = [
   ["cookie lines with no value", repeated("Cookie\n")],
   ["cookie lines that go on", (n) => `Cookie: a=b${repeated("\n a=b")(n)}`],
   ["cookie cells", repeated("Cookie|")],
+  ["cookie cells with a pair", repeated("| Cookie | a=b ")],
+  ["cookie names in token runs", repeated("aB3dE5fG7hI9jK1lM3nO5pQ7/COOKIE= ")],
   ["cookie lists that never close", repeated("cookieJar:[")],
   ["glued header flags", repeated("-HCookie:")],
   ["cookie names with an open quote", repeated("requestCookie:'")],
@@ -45,6 +48,9 @@ const SIGN_IN_ROWS: ReadonlyArray<Row> = [
   ["one endless login path", (n) => `https://example.com${repeated("/login")(n)}`],
   ["site lines", repeated("@example.com #482913\n")],
   ["blank lines", repeated("\n\n\n ")],
+  ["phrases with a line to enter", repeated("your code\nenter ")],
+  ["names inside a phrase", repeated("your a ")],
+  ["one endless random link value", (n) => `https://example.com/login/${repeated("a1B")(n)}`],
 ];
 
 const TABLE_ROWS: ReadonlyArray<Row> = [
@@ -56,6 +62,11 @@ const TABLE_ROWS: ReadonlyArray<Row> = [
   ["a quote that never closes", (n) => `a,"${repeated("x\n")(n)}`],
 ];
 
+const ROW_ROWS: ReadonlyArray<Row> = [
+  ["a name of capitals", repeated("A")],
+  ["a name of humps", repeated("aB")],
+];
+
 const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<Row>, (text: string) => unknown]> = [
   [
     "redactor",
@@ -63,6 +74,11 @@ const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<Row>, (text: string)
     (text) => redactRawOutput(text, { redactTokens: true, maxInput: Infinity }),
   ],
   ["sign-in strip", SIGN_IN_ROWS, stripSignInSecrets],
+  [
+    "stored row",
+    ROW_ROWS,
+    (name) => safeContinuityPayload({ rows: [{ name, value: 1 }, { [name]: 1 }] }),
+  ],
   ["settings table", TABLE_ROWS, (text) => hideTableCredentials("a.csv", text)],
 ];
 

@@ -76,6 +76,30 @@ describe("a stored payload", () => {
     expect(out.private).toBe(true);
   });
 
+  test("a flag about a credential, a working directory and a map by page keep their values", () => {
+    const payload = {
+      has_password: false,
+      missing_credentials: ["OPENAI_API_KEY"],
+      pwd: "/home/ann/project",
+      scores: { "Brain/preferences/pref-no-token": 0.4 },
+    };
+    expect(safeContinuityPayload(payload).payload).toEqual(payload);
+    expect(safeContinuityPayload({ pwd: VALUE_CORE }).payload).toEqual({
+      pwd: REDACTION_PLACEHOLDER,
+    });
+  });
+
+  test("a text under a parameter's path or under a flag is hidden", () => {
+    const text = JSON.stringify(
+      safeContinuityPayload({
+        "/prod/db/password": VALUE_CORE,
+        missing_token: VALUE_CORE,
+        parameter: { name: "/prod/db/password", value: VALUE_CORE },
+      }).payload,
+    );
+    expect(text).not.toContain(VALUE_CORE);
+  });
+
   test("a named pair and the argument after a flag are read as in an export", () => {
     const text = JSON.stringify(
       safeContinuityPayload({

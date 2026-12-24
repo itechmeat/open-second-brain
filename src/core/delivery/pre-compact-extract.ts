@@ -33,6 +33,8 @@
 
 import { createHash } from "node:crypto";
 
+import { stripSignInSecrets } from "../redactor.ts";
+
 import {
   appendContinuityRecord,
   buildContinuityRecord,
@@ -194,7 +196,7 @@ export function extractPreCompactRecords(
 }
 
 export function sanitizePreCompactText(text: string): string {
-  return text
+  return stripSignInSecrets(text)
     .replace(/data:[^\s;,]+;base64,[A-Za-z0-9+/=]+/g, "[base64]")
     .replace(/\b[A-Za-z0-9+/]{32,}={0,2}\b/g, "[base64]");
 }

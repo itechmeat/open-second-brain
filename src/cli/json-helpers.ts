@@ -77,16 +77,25 @@ export function ownsInternalJson(command: string, rest: ReadonlyArray<string>): 
 }
 
 /**
- * Commands whose stdout is made from the product's own manifest and holds no
- * data. A completion script lists flag names one after another, which the
- * redactor reads as a credential flag with its value.
+ * A flag with another flag after it, as help and completion scripts list
+ * them: the redactor would read the second as the value of the first.
  */
-const COMMANDS_WITHOUT_DATA: ReadonlySet<string> = new Set(["completions"]);
+const FLAG_BEFORE_FLAG_RE =
+  /(?<=(?:^|[\s"'])--?[a-z][a-z0-9-]{0,64})(?=[ \t]+--?[a-z][a-z0-9-]*(?:[\s"'\\]|$))/g;
 
 /** The redactor's credential words where they end a longer word (`authtoken=`), with their value. */
 function gluedAssignment(words: ReadonlyArray<string>): RegExp {
   const names = words.map((word) => word.replaceAll("_", "[-_]?")).join("|");
   return new RegExp(`((?:${names})\\s*[=:]\\s*)(?:"[^"]*"|'[^']*'|[^\\s]+)`, "gi");
+}
+
+/** The same with the value on a later line, as a prompt and its answer stand. */
+function assignmentAcrossLines(words: ReadonlyArray<string>): RegExp {
+  const names = words.map((word) => word.replaceAll("_", "[-_]?")).join("|");
+  return new RegExp(
+    `((?:${names})[ \\t]*[=:][ \\t]*\\r?\\n\\s*)(?:"[^"]*"|'[^']*'|(?:Bearer[ \\t]+)?[^\\s]+)`,
+    "gi",
+  );
 }
 
 /**
@@ -96,13 +105,19 @@ function gluedAssignment(words: ReadonlyArray<string>): RegExp {
  * this file for every invocation.
  */
 export async function redactSecrets(text: string): Promise<string> {
-  const { REDACTION_PLACEHOLDER, redactRawOutput, SECRET_KEYS } =
+  const { absentMark, REDACTION_PLACEHOLDER, redactRawOutput, SECRET_KEYS } =
     await import("../core/redactor.ts");
-  return redactRawOutput(text, {
+  const mark = absentMark(text);
+  const read = text
+    .replace(assignmentAcrossLines(SECRET_KEYS), `$1${REDACTION_PLACEHOLDER}`)
+    .replace(FLAG_BEFORE_FLAG_RE, mark);
+  return redactRawOutput(read, {
     maxInput: Number.POSITIVE_INFINITY,
     redactUrlCredentials: true,
     redactVendorTokens: true,
-  }).replace(gluedAssignment(SECRET_KEYS), `$1${REDACTION_PLACEHOLDER}`);
+  })
+    .replaceAll(mark, "")
+    .replace(gluedAssignment(SECRET_KEYS), `$1${REDACTION_PLACEHOLDER}`);
 }
 
 export async function withJsonFallback(
@@ -146,7 +161,7 @@ export async function withJsonFallback(
     ok: code === 0,
     command: await redactSecrets(command),
     code,
-    stdout: COMMANDS_WITHOUT_DATA.has(command) ? stdout : await redactSecrets(stdout),
+    stdout: await redactSecrets(stdout),
     stderr: await redactSecrets(stderr),
   };
   process.stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);

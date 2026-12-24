@@ -132,11 +132,16 @@ describe("inherited CLI --json contract", () => {
       `authtoken=${secret}`,
       `${fakeCredential("ghp", "_")}${secret}abcdef`,
       `https://ann:${secret}@example.com/`,
+      `Enter password: \n${secret}`,
+      `secret: x token:\n${secret}`,
+      `--rotate --password ${secret}`,
     ]) {
       expect(await redactSecrets(line)).not.toContain(secret);
     }
     const plain =
       "wrote notes/garden-plan-2026-08-16-long-name.md 3f2b8c9d-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
     expect(await redactSecrets(plain)).toBe(plain);
+    const flags = "flags: --token --rotate --password --check";
+    expect(await redactSecrets(flags)).toBe(flags);
   });
 });

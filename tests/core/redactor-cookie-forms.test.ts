@@ -21,6 +21,9 @@ const TEXT_FORMS = [
   "**Cookie:** sid=#",
   "**Cookie**: sid=#",
   "| Cookie | sid=#; b=# | yes |",
+  "| Request Cookie | sid=# |",
+  "| Cookie | path=/; sid=# |",
+  "requestCookie: enabled=1; sid=#",
   "Cookie: |\n  sid=#;\n  b=#\nnext: 1",
   "headers:\n  Cookie:\n    sid=#\n  Accept: x",
   "Cookie: a=b;\r\n sid=#\r\nHost: x",
@@ -44,6 +47,13 @@ const TREE_FORMS: ReadonlyArray<(value: string) => unknown> = [
   (v) => ({ cookies: [{ key: "sid", value: v }] }),
   (v) => ({ cookies: [{ name: "sid", value: v }] }),
   (v) => ({ cookieJar: [{ name: "sid", value: v }] }),
+  (v) => ({ cookieHeader: `sid=${v}` }),
+  (v) => ({ cookie_header: `sid=${v}` }),
+  (v) => ({ cookieHeader: [`sid=${v}`] }),
+  (v) => ({ requestCookie: `domain=acme; sid=${v}` }),
+  (v) => ({ cookieJar: `sid=${v}` }),
+  (v) => ({ header: "Cookie", value: `sid=${v}` }),
+  (v) => ({ SESSION_COOKIE: `${v}a1B2c3D4e5F6g7` }),
 ];
 
 describe("a login cookie", () => {
@@ -82,6 +92,29 @@ describe("a login cookie", () => {
   });
 });
 
+test("token redaction hides every pair of a cookie, also when its name looks like part of a token", async () => {
+  const long = fakeCredential("aB3dE5fG7h", "I9jK1lM3nO5pQ7");
+  await fc.assert(
+    fc.property(
+      fc.constantFrom(
+        "SESSION_COOKIE=",
+        "document.cookie=",
+        "curl --cookie=",
+        "aB3dE5/COOKIE=",
+        "cookieHeader=",
+        "COOKIE_JAR=",
+      ),
+      secretValue,
+      (head, value) => {
+        const out = redactRawOutput(`${head}sid=${long}; csrf=${value}`, { redactTokens: true });
+        expect(out).not.toContain(VALUE_CORE);
+        expect(out).not.toContain(long);
+      },
+    ),
+    { numRuns: REDACTION_RUNS },
+  );
+});
+
 test("text about cookies stays as it is", () => {
   for (const text of [
     "SESSION_COOKIE=laravel_session",
@@ -93,6 +126,12 @@ test("text about cookies stays as it is", () => {
     "Cookie\nrecipe with sugar",
     "the cookie\nand a jar",
     "cookieJar: [1, 2]",
+    "| Set a cookie | SameSite=Lax |",
+    "| cookie | maxAge=3600 |",
+    "**Cookie:** `name=value`",
+    "Cookie\nSameSite=Lax is the default",
+    "hasCookie: enabled=yes",
+    "removeCookie: a=1",
   ]) {
     expect(redactRawOutput(text)).toBe(text);
   }

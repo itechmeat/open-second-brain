@@ -320,18 +320,144 @@ const VALUE_COLUMN_WORDS: ReadonlySet<string> = new Set(["value", "values", "val
 const NAME_VALUE_COLUMNS = 2;
 /** The word that ends the name of a key (`openai_key`). */
 const KEY_WORD = "key";
+const TOKEN_WORD = "token";
 /** Words that make a name ending in {@link KEY_WORD} an ordinary one. */
 const ORDINARY_KEY_WORDS: ReadonlySet<string> = new Set([
-  "primary",
-  "foreign",
-  "public",
-  "sort",
-  "partition",
   "cache",
+  "composite",
   "dedupe",
-  "idempotency",
+  "foreign",
   "hot",
+  "idempotency",
+  "index",
+  "issue",
+  "object",
+  "partition",
+  "primary",
+  "public",
+  "row",
+  "shortcut",
+  "sort",
+  "translation",
+  "unique",
 ]);
+/** Words before `token` in the names of a language model's marks and of prices. */
+const ORDINARY_TOKEN_WORDS: ReadonlySet<string> = new Set([
+  "bos",
+  "cls",
+  "eos",
+  "first",
+  "last",
+  "mask",
+  "max",
+  "min",
+  "pad",
+  "per",
+  "sep",
+  "special",
+  "stop",
+  "unk",
+]);
+/** Words of the text ids of an interface (`form.label.password`). */
+const INTERFACE_WORDS: ReadonlySet<string> = new Set([
+  "caption",
+  "hint",
+  "i18n",
+  "label",
+  "placeholder",
+  "title",
+  "tooltip",
+]);
+/** First words of a cell of several words that names a task or a switch, not a setting. */
+const ACTION_WORDS: ReadonlySet<string> = new Set([
+  "add",
+  "allow",
+  "change",
+  "check",
+  "create",
+  "delete",
+  "fix",
+  "forgot",
+  "forgotten",
+  "generate",
+  "has",
+  "hide",
+  "is",
+  "missing",
+  "needs",
+  "no",
+  "remove",
+  "renew",
+  "require",
+  "requires",
+  "reset",
+  "revoke",
+  "rotate",
+  "set",
+  "show",
+  "test",
+  "update",
+]);
+/** Words after a credential's name that say which one it is (`password_prod`, `Password (new)`). */
+const VARIANT_WORDS: ReadonlySet<string> = new Set([
+  "admin",
+  "backup",
+  "current",
+  "dev",
+  "hash",
+  "live",
+  "main",
+  "new",
+  "old",
+  "prod",
+  "production",
+  "root",
+  "staging",
+  "test",
+  "user",
+]);
+/** Headings of a second column that holds no value of a setting. */
+const ORDINARY_HEADINGS: ReadonlySet<string> = new Set([
+  "assignee",
+  "clicks",
+  "comment",
+  "count",
+  "datatype",
+  "date",
+  "definition",
+  "description",
+  "done",
+  "frequency",
+  "hits",
+  "label",
+  "meaning",
+  "message",
+  "note",
+  "notes",
+  "owner",
+  "price",
+  "priority",
+  "required",
+  "result",
+  "sessions",
+  "size",
+  "state",
+  "status",
+  "summary",
+  "text",
+  "title",
+  "total",
+  "translation",
+  "type",
+  "url",
+  "users",
+  "views",
+  "visits",
+]);
+/** A value that is no credential under any name: a switch, nothing, or a decimal number. */
+const PLAIN_VALUE_RE = /^(?:true|false|yes|no|on|off|none|null|nil|n\/a|-|\d+\.\d+)$/i;
+/** A value under a name that only ends in `key`: long, with letters and digits, and neither an id in parts nor a file. */
+const KEY_VALUE_RE = /^(?=.*[A-Za-z])(?=.*\d)(?!.*\/.*\.[a-z0-9]{1,5}$)[^\s:]{16,}$/i;
 /** Words a name cell has at most; a longer cell is a sentence. */
 const NAME_CELL_MAX_WORDS = 3;
 /** Code units a name cell has at most, so a long cell is never judged as a name. */
@@ -339,22 +465,39 @@ const NAME_CELL_MAX_CHARS = 128;
 const SENTENCE_PUNCTUATION_RE = /[.,;:!?](?:\s|$)/u;
 const WHITESPACE_RE = /\s+/u;
 
+/** What a cell names: a credential, something with a key of its own, or neither. */
+type NamedValue = "credential" | "key" | null;
+
 /**
- * Whether a cell is the name of a credential: a name, not a sentence, that
- * the redactor would hide the value of ({@link keyHidesValue}), or one
- * identifier of several words that ends in `key` and names no ordinary key.
+ * What a cell names. A credential is a name, not a sentence or a task, that
+ * the redactor would hide the value of ({@link keyHidesValue}), also with a
+ * word after it that says which one. One identifier of several words that
+ * ends in `key` may name a credential or an id: its value decides.
  */
-function namesCredential(cell: string): boolean {
-  if (cell.length > NAME_CELL_MAX_CHARS) return false;
+function namedValue(cell: string): NamedValue {
+  if (cell.length > NAME_CELL_MAX_CHARS) return null;
   const name = cell.trim().replace(/[:=]$/u, "").trimEnd();
-  if (name === "" || SENTENCE_PUNCTUATION_RE.test(name)) return false;
+  if (name === "" || SENTENCE_PUNCTUATION_RE.test(name)) return null;
   const parts = name.split(WHITESPACE_RE);
-  if (parts.length > NAME_CELL_MAX_WORDS) return false;
   const words = keyWords(name);
-  if (words.length === 0) return false;
-  if (words.at(-1) === KEY_WORD && ORDINARY_KEY_WORDS.has(words.at(-2) ?? "")) return false;
-  if (keyHidesValue(name)) return true;
-  return parts.length === 1 && words.length > 1 && words.at(-1) === KEY_WORD;
+  if (parts.length > NAME_CELL_MAX_WORDS || words.length === 0) return null;
+  if (parts.length > 1 && ACTION_WORDS.has(words[0]!)) return null;
+  if (name.includes(".") && words.some((word) => INTERFACE_WORDS.has(word))) return null;
+  const last = words.at(-1)!;
+  const before = words.at(-2) ?? "";
+  if (last === KEY_WORD && ORDINARY_KEY_WORDS.has(before)) return null;
+  if (last === TOKEN_WORD && ORDINARY_TOKEN_WORDS.has(before)) return null;
+  if (keyHidesValue(name)) return "credential";
+  let end = words.length;
+  while (end > 1 && VARIANT_WORDS.has(words[end - 1]!)) end -= 1;
+  if (end < words.length && keyHidesValue(words.slice(0, end).join("_"))) return "credential";
+  return parts.length === 1 && words.length > 1 && last === KEY_WORD ? "key" : null;
+}
+
+/** Whether `value` is hidden under a name of the kind `named`. */
+function hidesValue(named: NamedValue, value: string): boolean {
+  if (named === "credential") return !PLAIN_VALUE_RE.test(value.trim());
+  return named === "key" && KEY_VALUE_RE.test(value.trim());
 }
 
 /**
@@ -370,9 +513,9 @@ interface SettingsLayout {
 
 /**
  * The layout of a table from its first record: columns headed as values, or
- * a table of exactly two columns, whose second one is the value. In the
- * latter the first record counts as a row, because an export without a
- * header starts with data.
+ * a table of exactly two columns, whose second one is the value unless its
+ * heading says otherwise. In the latter the first record counts as a row,
+ * because an export without a header starts with data.
  */
 function settingsLayout(first: ReadonlyArray<string>): SettingsLayout {
   let width = first.length;
@@ -384,7 +527,8 @@ function settingsLayout(first: ReadonlyArray<string>): SettingsLayout {
       : [],
   );
   if (headed.length > 0) return { valueColumns: new Set(headed), width, firstRecordIsRow: false };
-  const pair = width === NAME_VALUE_COLUMNS;
+  const pair =
+    width === NAME_VALUE_COLUMNS && !ORDINARY_HEADINGS.has(first[1]!.trim().toLowerCase());
   return { valueColumns: new Set(pair ? [1] : []), width, firstRecordIsRow: pair };
 }
 
@@ -400,10 +544,10 @@ function credentialValues(
 ): (column: number) => boolean {
   const { valueColumns, width } = layout;
   const isValue = (column: number): boolean => valueColumns.has(column) || column >= width;
-  const named =
-    valueColumns.size > 0 &&
-    record.some((cell, column) => !isValue(column) && namesCredential(cell));
-  return (column) => named && isValue(column);
+  if (valueColumns.size === 0) return () => false;
+  const names = record.flatMap((cell, column) => (isValue(column) ? [] : [namedValue(cell)]));
+  const named = names.includes("credential") ? "credential" : names.includes("key") ? "key" : null;
+  return (column) => isValue(column) && hidesValue(named, record[column] ?? "");
 }
 
 /**
@@ -427,7 +571,7 @@ export function hideTableCredentials(path: string, text: string): string {
   const first = records[0];
   if (first === undefined) return text;
   const layout = settingsLayout(first);
-  const credentialColumns = first.map((name) => namesCredential(name));
+  const columnNames = first.map((name) => namedValue(name));
   const out: string[] = [];
   let copied = 0;
   for (const [index, record] of records.entries()) {
@@ -435,7 +579,10 @@ export function hideTableCredentials(path: string, text: string): string {
     const holdsValue =
       isHeader && !layout.firstRecordIsRow ? () => false : credentialValues(record, layout);
     for (const [column, cell] of record.entries()) {
-      const hidden = holdsValue(column) || (!isHeader && credentialColumns[column] === true);
+      const hidden =
+        holdsValue(column) ||
+        (!isHeader &&
+          (columnNames[column] === "credential" || hidesValue(columnNames[column] ?? null, cell)));
       if (!hidden || cell === "") continue;
       const span = spans[index]![column]!;
       out.push(text.slice(copied, span.start), REDACTION_PLACEHOLDER);

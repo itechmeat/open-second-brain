@@ -29,6 +29,18 @@ const sentence = fc.constantFrom(
   "# is your Example code",
   "# is your verification code",
   "Enter # to sign in",
+  "Your verification code is: #",
+  "Your verification code for signing in to acme.com is #",
+  "Your Example Account code is: #",
+  "# is your one-time password",
+  "Your verification code\n\nEnter this code in the app:\n\n#\n",
+  "| Verification code | # |",
+  "Enter this code to sign in: #",
+  "password reset code: #",
+  "# is your login code at Example",
+  "# is your Example code valid for 5 minutes",
+  "Use code # to complete your sign in",
+  "Your verification\ncode is #",
   "Use code # to log in",
 );
 
@@ -72,6 +84,39 @@ test("a login link keeps scheme and host only", async () => {
   );
 });
 
+test("a code of two groups of letters and digits is hidden", () => {
+  for (const value of ["8F43-6FCF", "WDJB-MJHT"]) {
+    expect(stripSignInSecrets(`First copy your one-time code: ${value}`)).not.toContain(value);
+  }
+});
+
+test("a six-digit code stays a code before a counted word, and capitals with many digits are one", () => {
+  for (const text of [
+    "Your verification code: 482913 times out in 5 minutes",
+    "Your verification code is AB482913",
+  ]) {
+    expect(stripSignInSecrets(text)).not.toContain("482913");
+  }
+});
+
+test("a login link is found in every spelling of its action, also with a value of several parts", () => {
+  const value = fakeCredential("a1B2", "c3D4", "e5F6", "g7H8");
+  for (const link of [
+    `https://x.example/reset_password/${value}`,
+    `https://x.example/resetPassword/${value}`,
+    `https://x.example/shared-invite/${value}`,
+    `https://x.example/change-password/${value}`,
+    `https://x.example/login.php?token=${value}`,
+    `https://x.example/verify-email?src=mail&token=${value}`,
+    "https://x.example/verify?token=abcdefghij",
+    "https://x.example/verify?code=XKWPQRTZ",
+    `https://x.example/magic-link#${value}:${value}=`,
+    `https://x.example/verify/a1-B2c_D3-e4F.g5H6i7`,
+  ]) {
+    expect(stripSignInSecrets(link)).toMatch(/^https:\/\/x\.example\/\*+REDACTED\*+$/);
+  }
+});
+
 test("the last line that binds a code to a site is hidden without any words", () => {
   const out = stripSignInSecrets("Hello.\n\n@example.com #482913\n");
   expect(out).not.toContain("482913");
@@ -97,6 +142,33 @@ const ORDINARY = [
   "@example.com #482913 is the ticket",
   "https://github.com/acme/login/commit/0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
   "https://example.com/login?next=/home",
+  "https://example.com/login?next=%2Fprojects%2F12%2Fissues%2F34",
+  "https://example.com/login?utm_source=newsletter2024campaign",
+  "https://github.com/login/oauth/authorize?client_id=0a1b2c3d4e5f60718293",
+  "https://x.example/login?code=error",
+  "https://x.example/login/static/js/main.a1b2c3d4e5f6.js",
+  "https://github.com/acme/login/blame/0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+  "https://x.example/verify/0x0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+  "login code: 1200 lines",
+  "Your code is 5000 lines long",
+  "Your code is TS2345: wrong type",
+  "login code BUG1234",
+  "sign-in code JIRA1234",
+  "your code is READ-ONLY",
+  "use 4096 to verify",
+  "type 1234 to confirm",
+  "Use 8080 for login",
+  "OTP - 3600 seconds",
+  "1000 is your code coverage goal",
+  "ran the login code\n1204",
+  "your Claude Code is 12345",
+  "your HTTP response code is 4042",
+  "your existing code: 4096",
+  "| login code | 5432 | 120 |",
+  "Your code is TS18046: unknown",
+  "https://x.example/login?code=invalid_request",
+  "https://www.npmjs.com/package/join/v/1.0.0-canary20241224101530",
+  "your promo code is: 482913",
   "https://docs.example.com/login/getting-started-2024-guide",
 ];
 

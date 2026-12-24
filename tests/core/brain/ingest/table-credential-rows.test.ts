@@ -79,6 +79,34 @@ describe("a settings table", () => {
     expect(out.archive).toBe(`user,password,city\nann,${REDACTION_PLACEHOLDER},Oslo\n`);
   });
 
+  test("the note and the archived copy hide the same column of a credential", () => {
+    for (const name of ["Password (new)", "password_hash", "test_password", "TEST_API_KEY"]) {
+      const out = stored(`user,${name},city\nann,${VALUE_CORE},Oslo\n`);
+      expect(out.note).not.toContain(VALUE_CORE);
+      expect(out.archive).not.toContain(VALUE_CORE);
+      expect(out.archive).toContain("Oslo");
+    }
+  });
+
+  test("a setting whose name starts like a task or holds an interface word is a setting", () => {
+    for (const name of [
+      "TEST_API_KEY",
+      "RESET_TOKEN",
+      "NO_REPLY_PASSWORD",
+      "LABEL_STUDIO_API_KEY",
+    ]) {
+      expect(stored(`name,value\n${name},${VALUE_CORE}\n`).archive).not.toContain(VALUE_CORE);
+    }
+  });
+
+  test("a name ending in key hides a random value and keeps an id", () => {
+    const key = `${VALUE_CORE}${VALUE_CORE}${VALUE_CORE}`;
+    const out = stored(`name,value\nopenai_key,${key}\ndeploy_key,main-3\n`);
+    expect(out.archive).toBe(
+      `name,value\nopenai_key,${REDACTION_PLACEHOLDER}\ndeploy_key,main-3\n`,
+    );
+  });
+
   test("a leading frontmatter block is no part of the table", () => {
     const head = "---\nvisibility: private\n---\n";
     const out = stored(`${head}name,value\napi_key,${VALUE_CORE}\n`);
@@ -90,6 +118,16 @@ describe("a settings table", () => {
       "task,status\nReset the password for Ann,done\nRotate the api key,open\n",
       "column,type,nullable\npassword,text,no\napi_key,text,yes\n",
       "colour,size\nblue,4\nred,5\n",
+      "task,status\nReset password,done\n",
+      "page,views\nForgot password,231\n",
+      "term,definition\ntoken,A piece of text a model reads\n",
+      "column,type\npassword,varchar(60)\n",
+      "name,value\neos_token,</s>\nprice_per_token,0.03\nrequire_password,true\n",
+      "key,text here\nform.label.password,Password\n",
+      "issue_key,summary\nPROJ-1,Fix login\n",
+      "object_key,size\nphotos/a.jpg,12\n",
+      "name,value\nfile_key,uploads/2024/report-12.pdf\nrun_key,agent:main:2024-12-24T10\n",
+      "column,datatype\npassword,text\n",
     ]) {
       expect(stored(text).archive).toBe(text);
     }

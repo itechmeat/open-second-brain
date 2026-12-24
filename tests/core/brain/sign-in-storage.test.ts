@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { hashPrompt } from "../../../src/core/audit/gate-telemetry.ts";
 import { safeContinuityPayload } from "../../../src/core/audit/continuity/redaction.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { sanitizePayloadText } from "../../../src/core/brain/payload-registry.ts";
@@ -15,6 +16,7 @@ import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { importSession } from "../../../src/core/brain/sessions/index.ts";
 import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
+import { extractPreCompactRecords } from "../../../src/core/delivery/pre-compact-extract.ts";
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { processDirsEnv, restrictToOwner } from "../../../src/core/runtime/index.ts";
 import { writeCaptureNote } from "../../../src/core/sources/capture/capture-note.ts";
@@ -207,6 +209,22 @@ describe("received text is stored without sign-in secrets", () => {
     expect(made).not.toContain(CODE);
     expect(made).not.toContain(LINK_VALUE);
     expect(made).toContain(KEPT);
+  });
+
+  test("no digest is made from the code itself", () => {
+    const extract = (code: string) =>
+      extractPreCompactRecords(vault, {
+        sessionId: "sign-in-session",
+        turnStart: "1",
+        turnEnd: "2",
+        text: `Decision: Your sign-in code is ${code}`,
+        dryRun: true,
+      }).records.map((record) => record.payload["content_hash"]);
+    expect(extract("482913")).toHaveLength(1);
+    expect(extract("482913")).toEqual(extract("731946"));
+    expect(hashPrompt("Your sign-in code is 482913")).toBe(
+      hashPrompt("Your sign-in code is 731946"),
+    );
   });
 
   test("an activity row and a stored session payload", () => {
