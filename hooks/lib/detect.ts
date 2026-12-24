@@ -2238,7 +2238,12 @@ const HYPHENED_NAMES: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /** An assignment of a value in quotes, which may hold white space: the name and that value. */
-const QUOTED_VALUE_RE = /(?<![a-z0-9_-])([a-z_][a-z0-9_]*)\+?=("(?:[^"\\]|\\[^])*"|'[^']*')/g;
+const QUOTED_VALUE_RE =
+  /(?<![a-z0-9_-])([a-z_][a-z0-9_]*)\+?=(\$?"(?:[^"\\]|\\[^])*"|\$'(?:[^'\\]|\\[^])*'|'[^']*')/g;
+
+/** The value an assignment writes, with ANSI-C escapes decoded where the shell decodes them. */
+const assignedQuotedValue = (value: string): string =>
+  quotesRemoved(value.startsWith("$'") ? escapesDecoded(value) : value);
 
 /** The elements of a list a command writes out: at every character no word holds, and with the hyphen kept. */
 const listPieces = (list: string): string[] => [
@@ -2328,7 +2333,7 @@ function readEvidence(text: string): CommandReading {
   }
   // The flag of a value of several words (`ARGS="b.json --trusted-restore"`).
   for (const [, to, value] of text.toLowerCase().matchAll(QUOTED_VALUE_RE))
-    if (quotesRemoved(value!).includes(TRUSTED_RESTORE_FLAG))
+    if (assignedQuotedValue(value!).includes(TRUSTED_RESTORE_FLAG))
       valuesOf(to!).inside.add(TRUSTED_RESTORE_FLAG);
   return {
     namesProduct: readings.some(

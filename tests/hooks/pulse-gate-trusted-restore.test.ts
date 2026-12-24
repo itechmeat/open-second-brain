@@ -36,6 +36,8 @@ const REFUSED: ReadonlyArray<string> = [
   `${IMPORT} bank.json --agent $X --help ${TRUST}`,
   `F=${TRUST}; ${IMPORT} bank.json $F`,
   `ARGS="bank.json ${TRUST}"; ${IMPORT} $ARGS`,
+  `ARGS=$'bank.json ${TRUST}'; ${IMPORT} $ARGS`,
+  `ARGS=$'bank.json --trusted\\x2drestore'; ${IMPORT} $ARGS`,
   `ARGS=(bank.json ${TRUST}); ${IMPORT} "\${ARGS[@]}"`,
   `cat bank.json | xargs -I{} ${IMPORT} {} ${TRUST}`,
   lines(`${IMPORT} \\`, `  bank.json \\`, `  ${TRUST}`),
