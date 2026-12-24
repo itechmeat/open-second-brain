@@ -103,7 +103,7 @@ import {
 } from "./tool-contract.ts";
 import type { RequestIdentity } from "../core/serving/index.ts";
 import { withConfigFile } from "../core/paths/index.ts";
-import { noVaultRoot } from "../core/runtime/index.ts";
+import { noVaultRoot, runAsReader } from "../core/runtime/index.ts";
 import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
 import { applyPreviewBudget } from "./preview-budget.ts";
@@ -645,7 +645,11 @@ export class MCPServer {
     // The config this server was given holds for the whole request - the
     // handler or resource, the parking of a large result and the wording of
     // an error: never the file the process environment names.
-    return withConfigFile(this.configPath, () => this.answerRequest(request, identity));
+    // A request that may only read is known as one to everything under it,
+    // so nothing a first use would keep is written for it.
+    return withConfigFile(this.configPath, () =>
+      runAsReader(identity?.readOnly === true, () => this.answerRequest(request, identity)),
+    );
   }
 
   private async answerRequest(

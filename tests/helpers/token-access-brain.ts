@@ -7,12 +7,13 @@
  * and the configuration, the caches left out, compared before and after.
  */
 import { afterEach } from "bun:test";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { INSTALLATION_SECRET_CONFIG_KEY } from "../../src/core/config.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import { openInstall } from "../../src/core/install/index.ts";
-import { stateRootDir, type TransportReach } from "../../src/core/paths/index.ts";
+import { DEVICE_ID_ENV, stateRootDir, type TransportReach } from "../../src/core/paths/index.ts";
 import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import type { JsonRpcResponse, RequestIdentity } from "../../src/core/serving/index.ts";
@@ -275,6 +276,28 @@ export function seededBrains(): (files: boolean) => Promise<SeededBrain> {
     stores.push(store);
     return seedBrain(store, mkTemp, files);
   };
+}
+
+/**
+ * Runs `run` with the configuration of `h` as it is before the first call
+ * that keeps something in it: it names no installation secret and no
+ * device, and the environment names no device either.
+ */
+export async function withUntouchedConfig<T>(h: McpHarness, run: () => Promise<T>): Promise<T> {
+  const kept = readFileSync(h.configPath, "utf8")
+    .split("\n")
+    .filter(
+      (line) =>
+        !line.startsWith(`${INSTALLATION_SECRET_CONFIG_KEY}:`) && !line.startsWith("device_id:"),
+    );
+  writeFileSync(h.configPath, kept.join("\n"));
+  const device = process.env[DEVICE_ID_ENV];
+  delete process.env[DEVICE_ID_ENV];
+  try {
+    return await run();
+  } finally {
+    if (device !== undefined) process.env[DEVICE_ID_ENV] = device;
+  }
 }
 
 /** The entries that differ between two looks. */

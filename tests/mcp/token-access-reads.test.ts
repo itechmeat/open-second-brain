@@ -26,6 +26,7 @@ import {
   seededBrains,
   send,
   serverOf,
+  withUntouchedConfig,
   type Args,
   type Seeded,
 } from "../helpers/token-access-brain.ts";
@@ -39,6 +40,16 @@ const READ_NOTE = readTokenNote("token_read_only");
 const seededBrain = seededBrains();
 
 const DAY = "2026-12-20";
+
+/** Freezes the vault of `h` as its operator does. */
+async function freeze(h: McpHarness): Promise<void> {
+  const policy = openPolicy({
+    vault: h.vault,
+    configPath: h.configPath,
+    deviceProvider: () => "test-device",
+  });
+  (await policy.freeze()).freezeVault({ agent: "@operator", reason: "test" });
+}
 
 /** The reads whose record the seed does not hold; their answer says so. */
 const NOTHING_SEEDED = new Map([
@@ -157,26 +168,28 @@ describe("the declared reads against a real brain", () => {
       const { h, seeded, bytes } = await seededBrain(files);
       const changes: string[] = [];
       const failures: string[] = [];
-      let before = bytes();
-      for (const reach of [TRANSPORT_REACH.local, TRANSPORT_REACH.remote]) {
-        const server = serverOf(h, reach);
-        for (const [name, argsOf] of Object.entries(CALLS)) {
-          const answer = await send(
-            server,
-            "tools/call",
-            { name: name.split(" ")[0], arguments: argsOf(seeded) },
-            READER,
-          );
-          const outcome = toolOutcome(answer);
-          const absent = NOTHING_SEEDED.get(name);
-          if (absent === undefined ? outcome.isError : !outcome.text.includes(absent)) {
-            failures.push(`${reach} ${name}: ${outcome.text}`);
+      await withUntouchedConfig(h, async () => {
+        let before = bytes();
+        for (const reach of [TRANSPORT_REACH.local, TRANSPORT_REACH.remote]) {
+          const server = serverOf(h, reach);
+          for (const [name, argsOf] of Object.entries(CALLS)) {
+            const answer = await send(
+              server,
+              "tools/call",
+              { name: name.split(" ")[0], arguments: argsOf(seeded) },
+              READER,
+            );
+            const outcome = toolOutcome(answer);
+            const absent = NOTHING_SEEDED.get(name);
+            if (absent === undefined ? outcome.isError : !outcome.text.includes(absent)) {
+              failures.push(`${reach} ${name}: ${outcome.text}`);
+            }
+            const after = bytes();
+            for (const path of changed(before, after)) changes.push(`${reach} ${name}: ${path}`);
+            before = after;
           }
-          const after = bytes();
-          for (const path of changed(before, after)) changes.push(`${reach} ${name}: ${path}`);
-          before = after;
         }
-      }
+      });
       expect(changes).toEqual([]);
       expect(failures).toEqual([]);
     }, 120_000);
@@ -323,13 +336,15 @@ describe("the resources of a token that may only read", () => {
             if (held === null) rmSync(path, { force: true });
             else writeFileSync(path, held);
           }
-          const before = bytes();
-          for (const uri of await addresses(server, seeded)) {
-            const text = await textOf(server, uri, READER);
-            expect([uri, text.includes("an old rule")]).toEqual([uri, false]);
-            expect([uri, text.includes(STALE_STAMP)]).toEqual([uri, false]);
-          }
-          expect(changed(before, bytes())).toEqual([]);
+          await withUntouchedConfig(h, async () => {
+            const before = bytes();
+            for (const uri of await addresses(server, seeded)) {
+              const text = await textOf(server, uri, READER);
+              expect([uri, text.includes("an old rule")]).toEqual([uri, false]);
+              expect([uri, text.includes(STALE_STAMP)]).toEqual([uri, false]);
+            }
+            expect(changed(before, bytes())).toEqual([]);
+          });
         }
       }
     });
@@ -361,12 +376,7 @@ test("a read that meets a frozen vault is refused without an event of its own", 
     },
   };
   Object.assign(server, { tools: [...server.tools, reading] });
-  const policy = openPolicy({
-    vault: h.vault,
-    configPath: h.configPath,
-    deviceProvider: () => "test-device",
-  });
-  (await policy.freeze()).freezeVault({ agent: "@operator", reason: "test" });
+  await freeze(h);
   const params = { name: reading.name, arguments: {} };
   const before = bytes();
   const read = toolOutcome(await send(server, "tools/call", params, READER));

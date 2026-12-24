@@ -18,6 +18,8 @@ export {
   callerSpawnEnv,
   connectionFrom,
   installConnectionScopedProcess,
+  readerRequestRuns,
+  runAsReader,
   runInConnection,
   SHARED_SESSION_ONLY_ENV,
   absoluteVaultRoot,

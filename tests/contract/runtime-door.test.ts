@@ -29,6 +29,8 @@ const VALUES: Names = {
     "callerSpawnEnv",
     "connectionFrom",
     "installConnectionScopedProcess",
+    "readerRequestRuns",
+    "runAsReader",
     "runInConnection",
     "absoluteVaultRoot",
     "currentConnection",

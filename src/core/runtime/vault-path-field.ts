@@ -31,7 +31,11 @@
  */
 
 import { ConfigReadError } from "../paths/index.ts";
-import { resolveExposeHostPaths, vaultStoreReference } from "../config.ts";
+import {
+  InstallationSecretAbsentError,
+  resolveExposeHostPaths,
+  vaultStoreReference,
+} from "../config.ts";
 import {
   SecretReferenceError,
   SecretStoreKeyfileMissingError,
@@ -149,6 +153,16 @@ export const SECRET_REFERENCE_UNRESOLVED_REASON =
   "store cannot resolve; inspect the device config and the store with " +
   "`o2b secrets list`";
 
+/**
+ * What the degraded field says when a request that may only read asks on a
+ * machine whose configuration holds no installation secret yet. Making one
+ * writes the configuration, so it is left to a call that may write.
+ */
+export const INSTALLATION_SECRET_ABSENT_REASON =
+  "this machine has no installation secret yet and a request that may only " +
+  "read does not create one, so this reference cannot be resolved; it " +
+  "resolves after the first call that may write";
+
 export function hostPathReference(
   path: string,
   source: HostPathPolicySource,
@@ -159,6 +173,9 @@ export function hostPathReference(
       ? path
       : vaultStoreReference(path, configPath, source.protectToOwner);
   } catch (err) {
+    if (err instanceof InstallationSecretAbsentError) {
+      return { error: INSTALLATION_SECRET_ABSENT_REASON };
+    }
     if (err instanceof ConfigReadError) return { error: CONFIG_UNREADABLE_REASON };
     if (err instanceof SecretStoreLockedError) return { error: SECRET_STORE_LOCKED_REASON };
     if (err instanceof SecretStoreKeyfileMissingError) {

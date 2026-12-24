@@ -7,7 +7,7 @@
  * via parallel suites in tests/core/config.test.ts.
  */
 
-import { callerCwd } from "./runtime/connection-context.ts";
+import { callerCwd, readerRequestRuns } from "./runtime/connection-context.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
@@ -578,6 +578,9 @@ export function resolveDeviceId(configPath?: string): string {
 
   const existing = read();
   if (existing !== null) return existing;
+  // A request that may only read mints none: it goes on as a machine
+  // without an id does, as under the empty env override.
+  if (readerRequestRuns()) return "";
 
   // First-use generation, reached only because the config was READ and
   // holds no usable id (see the identity docblock above for why an
@@ -653,6 +656,17 @@ export function isValidInstallationSecret(value: string): boolean {
   return INSTALLATION_SECRET_RE.test(value);
 }
 
+/**
+ * The configuration holds no installation secret, and the request that asks
+ * may only read, so none is made for it.
+ */
+export class InstallationSecretAbsentError extends Error {
+  constructor() {
+    super("the device-local config holds no installation secret");
+    this.name = "InstallationSecretAbsentError";
+  }
+}
+
 export function resolveInstallationSecret(
   configPath: string | undefined,
   secretsVault: string | undefined,
@@ -708,6 +722,7 @@ export function resolveInstallationSecret(
 
   const existing = read();
   if (existing !== null) return existing;
+  if (readerRequestRuns()) throw new InstallationSecretAbsentError();
 
   // First-use generation under a directory lock, mirroring resolveDeviceId
   // in both halves: a lock failure falls through to the unlocked path,
@@ -755,7 +770,9 @@ const VAULT_STORE_REF_HEX_LEN = 32;
  *   be a fresh key (breaking the stability every consumer correlates by) or
  *   the raw host path (the leak this function exists to prevent). Callers
  *   that render a payload report the condition in the field - see
- *   `vaultPathField` in `src/mcp/tools.ts`.
+ *   `vaultPathField` in `src/core/runtime/vault-path-field.ts`.
+ * @throws {@link InstallationSecretAbsentError} when there is no key yet
+ *   and the request that asks may only read.
  */
 export function vaultStoreReference(
   vaultPath: string,

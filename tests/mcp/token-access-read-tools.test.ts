@@ -24,6 +24,7 @@ import {
   seededBrains,
   send,
   serverOf,
+  withUntouchedConfig,
   type Args,
   type Seeded,
 } from "../helpers/token-access-brain.ts";
@@ -65,6 +66,10 @@ const CALLS: Readonly<Record<string, (seeded: Seeded) => Args>> = {
   brain_changes: () => ({}),
   brain_codegraph_report: () => ({}),
   brain_context_pack: () => ({ max_tokens: 500 }),
+  "brain_context_pack attention": () => ({
+    max_tokens: 500,
+    attention_flow_ids: ["open-loops"],
+  }),
   "brain_context_pack judged": () => ({
     max_tokens: 500,
     query: "missing widgets",
@@ -190,11 +195,53 @@ describe("the tools registered as reading against a real brain", () => {
     test(`kept in ${layout}: none changes a page, a record or the configuration`, async () => {
       const brain = await seededBrain(files);
       for (const reach of [TRANSPORT_REACH.local, TRANSPORT_REACH.remote]) {
-        const found = await measure(brain, serverOf(brain.h, reach), Object.keys(CALLS));
+        const found = await withUntouchedConfig(brain.h, () =>
+          measure(brain, serverOf(brain.h, reach), Object.keys(CALLS)),
+        );
         expect({ reach, ...found }).toEqual({ reach, changes: [], failures: [] });
       }
     }, 120_000);
   }
+});
+
+describe("what a first use would keep is answered without it", () => {
+  test("the vault reference is unresolved with its reason until a call that may write made the secret", async () => {
+    const { h } = await seededBrain(true);
+    const server = serverOf(h, TRANSPORT_REACH.local);
+    const reference = async (identity: typeof READER): Promise<unknown> => {
+      const params = { name: "second_brain_status", arguments: {} };
+      const outcome = toolOutcome(await send(server, "tools/call", params, identity));
+      expect(outcome.isError).toBe(false);
+      return (outcome.structured as Args)["vault_path"];
+    };
+    await withUntouchedConfig(h, async () => {
+      expect(await reference(READER)).toEqual({
+        error: expect.stringContaining("no installation secret yet"),
+      });
+      const written = await reference(WRITER);
+      expect(written).toMatch(/^vault:\/\/[0-9a-f]{32}$/u);
+      expect(await reference(READER)).toBe(written);
+    });
+  });
+
+  test("the default attention flow is packed the same as from its page", async () => {
+    const { h, seeded } = await seededBrain(true);
+    const server = serverOf(h, TRANSPORT_REACH.local);
+    const params = {
+      name: "brain_context_pack",
+      arguments: CALLS["brain_context_pack attention"]!(seeded),
+    };
+    const flows = async (identity: typeof READER): Promise<unknown> => {
+      const pack = toolOutcome(await send(server, "tools/call", params, identity))
+        .structured as Args;
+      return (pack["items"] as ReadonlyArray<Args>).find(
+        (item) => item["id"] === "attention-flows",
+      );
+    };
+    const read = await flows(READER);
+    expect(read).toBeDefined();
+    expect(await flows(WRITER)).toEqual(read);
+  });
 });
 
 describe("a record a reading tool keeps", () => {

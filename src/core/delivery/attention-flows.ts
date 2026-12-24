@@ -22,6 +22,7 @@ import { storePreferenceRecords, storeSignalRecords } from "../rules/memory-page
 import { isStoreOnly } from "../store/store-only.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { foldIncomplete } from "../store/lane-entry-store.ts";
+import { readerRequestRuns } from "../runtime/index.ts";
 
 export type AttentionFlowAction =
   | "open_proposals"
@@ -112,6 +113,18 @@ export interface AttentionFlowEvaluation {
   readonly sections: ReadonlyArray<AttentionFlowSection>;
 }
 
+/** The flow every vault starts with, seeded as a page on the first listing. */
+const DEFAULT_FLOW = Object.freeze({
+  file: "open-loops.md",
+  id: "open-loops",
+  title: "Open loops and learnings",
+  actions: Object.freeze<AttentionFlowAction[]>([
+    "open_proposals",
+    "high_recurrence",
+    "active_procedures",
+  ]),
+});
+
 export function ensureDefaultAttentionFlows(vault: string): void {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
@@ -125,16 +138,16 @@ export function ensureDefaultAttentionFlows(vault: string): void {
 
 function seedDefaultAttentionFlow(vault: string): void {
   const dir = attentionFlowsDir(vault);
-  const defaultPath = join(dir, "open-loops.md");
+  const defaultPath = join(dir, DEFAULT_FLOW.file);
   if (lanePageExists(vault, defaultPath)) return;
   writeLanePage(
     vault,
     defaultPath,
     {
       kind: "brain-attention-flow",
-      id: "open-loops",
-      title: "Open loops and learnings",
-      actions: ["open_proposals", "high_recurrence", "active_procedures"],
+      id: DEFAULT_FLOW.id,
+      title: DEFAULT_FLOW.title,
+      actions: [...DEFAULT_FLOW.actions],
       status: "active",
     },
     [
@@ -157,10 +170,23 @@ export function listAttentionFlows(
   vault: string,
   readable?: AttentionFlowEvaluationOptions["readable"],
 ): ReadonlyArray<AttentionFlowRecipe> {
-  ensureDefaultAttentionFlows(vault);
   const dir = attentionFlowsDir(vault);
-  if (!lanePageExists(vault, dir)) return Object.freeze([]);
   const out: AttentionFlowRecipe[] = [];
+  if (readerRequestRuns()) {
+    // A request that may only read seeds nothing: it gets the default flow
+    // as the page would say it.
+    const sourcePath = join(dir, DEFAULT_FLOW.file);
+    if (
+      !lanePageExists(vault, sourcePath) &&
+      readable?.(vaultRelative(sourcePath, vault)) !== false
+    ) {
+      const { id, title, actions } = DEFAULT_FLOW;
+      out.push({ id, title, actions, standingQueryScopes: [], sourcePath });
+    }
+  } else {
+    ensureDefaultAttentionFlows(vault);
+  }
+  if (!lanePageExists(vault, dir)) return Object.freeze(out);
   for (const name of listLaneFiles(vault, dir)) {
     const path = join(dir, name);
     // Unit F: unreachable `catch { continue }` removed - nothing in this
