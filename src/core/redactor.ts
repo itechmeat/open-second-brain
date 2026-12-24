@@ -2048,6 +2048,8 @@ function objectEnd(text: string, at: number): number {
     if (char === "\\" && (text[at + 1] === "n" || text[at + 1] === "r")) return -1;
     const open = char === "\\" || char === '"' ? quoteAt(text, at) : null;
     if (open?.quote === '"') {
+      // Behind anything else it closes the string around the object.
+      if (!/[{[,:\s]/.test(text[at - 1]!)) return -1;
       const close = quoteClose(text, open, limit);
       if (close === -1) return -1;
       at = close + open.escapes + 1;
@@ -2068,6 +2070,8 @@ function objectEnd(text: string, at: number): number {
  */
 function bareCookieEnd(text: string, from: number, word: boolean): number {
   let at = from;
+  // One that does not close ends the search: each further one would read as far.
+  let objects = true;
   while (at < text.length) {
     const char = text[at]!;
     if (char === "\n" || char === "\r") return at;
@@ -2078,9 +2082,10 @@ function bareCookieEnd(text: string, from: number, word: boolean): number {
       at += pair[0].length;
       continue;
     }
-    if ((char === "{" || char === "[") && at > from && text[at - 1] === "=") {
+    if (objects && (char === "{" || char === "[") && at > from && text[at - 1] === "=") {
       const end = objectEnd(text, at);
-      at = end === -1 ? at + 1 : end;
+      objects = end !== -1;
+      at = objects ? end : at + 1;
       continue;
     }
     const open = char === "\\" || char === '"' || char === "'" ? quoteAt(text, at) : null;

@@ -5338,6 +5338,8 @@ function objectEnd(text, at) {
       return -1;
     const open = char === "\\" || char === '"' ? quoteAt(text, at) : null;
     if (open?.quote === '"') {
+      if (!/[{[,:\s]/.test(text[at - 1]))
+        return -1;
       const close = quoteClose(text, open, limit);
       if (close === -1)
         return -1;
@@ -5354,6 +5356,7 @@ function objectEnd(text, at) {
 }
 function bareCookieEnd(text, from, word) {
   let at = from;
+  let objects = true;
   while (at < text.length) {
     const char = text[at];
     if (char === `
@@ -5368,9 +5371,10 @@ function bareCookieEnd(text, from, word) {
       at += pair[0].length;
       continue;
     }
-    if ((char === "{" || char === "[") && at > from && text[at - 1] === "=") {
+    if (objects && (char === "{" || char === "[") && at > from && text[at - 1] === "=") {
       const end = objectEnd(text, at);
-      at = end === -1 ? at + 1 : end;
+      objects = end !== -1;
+      at = objects ? end : at + 1;
       continue;
     }
     const open = char === "\\" || char === '"' || char === "'" ? quoteAt(text, at) : null;

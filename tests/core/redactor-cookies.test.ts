@@ -64,6 +64,11 @@ describe("a login cookie is hidden", () => {
       '{"raw":"GET /\\r\\nCookie: g={\\"a\\":0}; sid=v1\\r\\nAccept: a","k":2}',
       `{"raw":"GET /\\r\\nCookie: ${HIDDEN}\\r\\nAccept: a","k":2}`,
     ],
+    [
+      "a header in a JSON string with a brace that never closes",
+      '{"raw":"GET / Cookie: sid={v1","k":"}","n":1}',
+      `{"raw":"GET / Cookie: ${HIDDEN}","k":"}","n":1}`,
+    ],
     ["a header of a trace", "< set-cookie: sid=v1; Path=/", `< set-cookie: "${HIDDEN}"`],
     [
       "a JSON member",
