@@ -443,7 +443,7 @@ function status(): ReturnType<typeof parkedIndexStatus> {
 test("the status names no step that the next rebuild refuses", async () => {
   const wrong: string[] = [];
   let held = 0;
-  for (const live of ["v0", "v2", "c4"]) {
+  for (const live of ["v0", "v2", "c4", "c0", "c2"]) {
     for (const bak of ["v2", "c2", "c4"]) {
       for (const old of ["v2", "c2", "c4"]) {
         place(live, bak, old);

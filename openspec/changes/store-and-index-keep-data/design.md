@@ -24,7 +24,7 @@ The list of pages belongs to that folder and nothing reads it elsewhere. A secon
 
 The check before the build and the swap follow the same plan. An index goes only when another one that passes its check and stays where it is holds at least as many stored embeddings. The new index does not count until it is live. An index whose embeddings cannot be counted is never removed.
 
-Three things only the swap can know: whether a removal succeeds, whether a search holds a damaged live index (it is waited for, up to 30 seconds), and whether that index goes away during the wait. In these cases the rebuild is refused after its build. What it computed then is lost unless the resume of a rebuild is on; what was stored before is not touched.
+Three things only the swap can know: whether a removal succeeds, whether a search holds a damaged live index (it is waited for, up to 30 seconds), and whether that index goes away during the wait. In these cases the rebuild is refused after its build. What it computed then is computed again by the next rebuild, also when the resume of a rebuild is on; what was stored before is not touched.
 
 ## Decision 5. A read never creates the index file
 
