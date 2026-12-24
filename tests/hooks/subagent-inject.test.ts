@@ -46,7 +46,7 @@ import {
 import { neutralizeUntrustedText } from "../../src/core/text/index.ts";
 import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import { SOURCE_ACTIVE_BODY, SOURCE_LESSONS_BODY } from "../../hooks/lib/active-context.ts";
-import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
+import { homeConfig, linkProject } from "../helpers/link-project.ts";
 import { INJECT_BUDGET_CHARS_DEFAULT } from "../../src/core/brain/policy/config-exports.ts";
 import { readScopedRules } from "../../src/core/rules/scoped-rules.ts";
 import { scopedRuleKey } from "../../src/core/text/index.ts";
@@ -176,7 +176,7 @@ function expectedMemoryContext(budget: number): string {
  */
 function linkedProject(name: string): string {
   const dir = mkdtempSync(join(tmpdir(), `${name}-`));
-  writeVaultPointer(dir, vault);
+  linkProject(dir, vault, homeConfig(configHome));
   projects.push(dir);
   return dir;
 }

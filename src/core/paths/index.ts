@@ -131,6 +131,7 @@ export {
   dataBaseDir,
   decisionModelStateDir,
   describeBaseDir,
+  gitFolderCall,
   isWindows,
   noVaultRootFrom,
   MissingOperationError,
@@ -215,13 +216,23 @@ export {
   VAULT_POINTER_FILE,
   VAULT_POINTER_MAX_BYTES,
   findVaultPointer,
+  linkConfigPaths,
+  linkedPointersAbove,
   profilesPath,
+  projectsRegistryPath,
   readProfilesRegistry,
+  readProjectsRegistry,
   readVaultPointer,
   resolveActiveProfileVault,
   resolvePointerVault,
 } from "./vault-pointer.ts";
-export type { PointerProbe, ProfilesRegistry, VaultPointer } from "./vault-pointer.ts";
+export type {
+  PointerProbe,
+  PointerResolution,
+  ProfilesRegistry,
+  ProjectsRegistry,
+  VaultPointer,
+} from "./vault-pointer.ts";
 export { DEVICE_HOOK_AUDIT_DIR, DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./device-state.ts";
 export {
   configuredViewTarget,

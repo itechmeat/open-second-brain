@@ -12,6 +12,9 @@ import { dirname, join } from "node:path";
 import type { IntakeItem, IntakeQuote, IntakeSource } from "../../../../src/core/board/intake.ts";
 import { readSessionTurns } from "../../../../src/core/board/provenance.ts";
 
+/** The module that reads a session's turns, for a test that holds a read back. */
+export * as provenance from "../../../../src/core/board/provenance.ts";
+
 /** One turn of a fixture transcript: what a person, the agent or a tool said. */
 export interface FixtureTurn {
   readonly role: "user" | "assistant" | "tool";

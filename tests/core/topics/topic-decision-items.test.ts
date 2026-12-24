@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
@@ -105,7 +105,7 @@ async function decisionsInProject(names: ReadonlyArray<string> = ["dev-a"]): Pro
   const a = switchedFleet(names);
   const dir = join(fleet!.parent, "work", "release-tool");
   mkdirSync(dir, { recursive: true });
-  writeVaultPointer(dir, a.vault);
+  linkProject(dir, a.vault);
   const one = serverIn(a, dir);
   const two = serverIn(a, dir);
   // One after the other: records of one session keep their order.

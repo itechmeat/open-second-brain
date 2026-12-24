@@ -618,6 +618,12 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "uninstall removes the recorded skill links that are still symbolic links, and install with `--force` removes a non-link entry at the link path after the same install refused it without `--force`; the paths are under the host skill directory outside the vault.",
     },
+    "src/core/maintenance/dependency-tree.ts": {
+      calls: ["renameSync", "rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "installs the missing packages of this checkout in a folder of its own beside them, moves the finished `node_modules` in with one rename onto a name nothing holds, and removes that folder, the ones killed installs left and the claim file; every byte comes from the lockfile and no vault is reached.",
+    },
     "src/core/maintenance/self-heal-upgrade-state.ts": {
       calls: ["unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,

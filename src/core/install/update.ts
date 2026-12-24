@@ -1,15 +1,19 @@
 import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { Writable } from "node:stream";
 
-import { MissingOperationError } from "../paths/index.ts";
+import { bunStartFlags, MissingOperationError } from "../paths/index.ts";
 import type { Registry } from "./registry.ts";
 import { buildPayload } from "./payload.ts";
 import { payloadAsWritten } from "./payload-host.ts";
 import { InstallError } from "./types.ts";
 import type {
   ApplyOpts,
+  DetectResult,
   InstallAdapter,
   InstallEnv,
   InstallStepKind,
+  ManifestEntry,
   McpPayload,
   VerifyResult,
 } from "./types.ts";
@@ -23,6 +27,8 @@ export interface UpdateTargetResult {
   readonly error?: string;
   readonly hint?: string;
   readonly kind?: InstallStepKind | "user-modified-block";
+  /** The brain the host works with, when the update leaves the host to it. */
+  readonly brain?: string;
 }
 
 export interface UpdateResult {
@@ -58,6 +64,118 @@ function targetList(registry: Registry, target: string | null): ReadonlyArray<In
   return registry.list();
 }
 
+/**
+ * What differs in the registration of `adapter` when it is not the one
+ * this version writes, else null. A host asked through its own command
+ * line (`subprocess`) is not judged: its answer proves presence only.
+ */
+function registrationDrift(
+  adapter: InstallAdapter,
+  recorded: ManifestEntry | undefined,
+  env: InstallEnv,
+): string | null {
+  if (recorded === undefined || recorded.operation === "subprocess") return null;
+  const { status, details } = adapter.verify(env);
+  return status === "drift" ? details.join("; ") : null;
+}
+
+/** Whether an update leaves the host alone: it is not on this machine, or not for this platform. */
+function hostAbsent(status: DetectResult["status"]): boolean {
+  return status === "not-installed" || status === "unsupported-on-this-platform";
+}
+
+function payloadOf(env: InstallEnv): McpPayload {
+  return buildPayload({
+    vault: env.vault,
+    agent_name: env.env["VAULT_AGENT_NAME"] ?? null,
+    timezone: env.env["VAULT_TIMEZONE"] ?? null,
+    origin: env.origin,
+    configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"],
+  });
+}
+
+/** Whether an update would leave the registration as it is because it was changed by hand. */
+function keptByHand(adapter: InstallAdapter, env: InstallEnv): boolean {
+  const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
+  const opts: ApplyOpts = { dryRun: true, force: false, stdout: silent, stderr: silent };
+  try {
+    // A dry run writes nothing and refuses what a real one refuses.
+    adapter.apply({ target: adapter.target, steps: [], postNotes: [] }, payloadOf(env), env, opts);
+    return false;
+  } catch (exc) {
+    if (exc instanceof InstallError) return exc.kind === "user-modified-block";
+    throw exc;
+  }
+}
+
+/** A registration that is not the one this version writes. */
+export interface DriftedRegistration {
+  readonly target: string;
+  readonly reason: string;
+  /** Changed by hand, so an update keeps it. */
+  readonly byHand: boolean;
+  /** Kept, and a command in it starts Bun without the flags of `bunStartFlags`. */
+  readonly unprotected: boolean;
+  /** The brain the host works with, when it is another one with a record of its own. */
+  readonly brain?: string;
+}
+
+/** From `run` to the file of ours it starts, in a hook command and in a list of arguments. */
+const START_RE =
+  /["'\s]run(?=["'\s])((?:(?!["'\s]run["'\s])[\s\S]){0,4000}?)[\\/](?:src[\\/]+cli[\\/]+(?:main|deps-bootstrap)\.ts|bin[\\/]+o2b\.js|hooks[\\/]+[a-z-]+\.ts)["'\s]/g;
+
+/** Whether a file of the registration starts Bun on a file of ours without the start flags. */
+function startsWithoutFlags(entry: ManifestEntry | undefined): boolean {
+  const flags = bunStartFlags("", process.platform).map((flag) => flag.split("=")[0]!);
+  const files = [entry?.config_path, entry?.fallback_file, ...(entry?.owned_paths ?? [])];
+  return files.some((file) => {
+    let text: string;
+    try {
+      // A folder starts nothing, and a pipe would never answer.
+      if (!statSync(file ?? "").isFile()) return false;
+      text = readFileSync(file!, "utf8").replace(/^\s*#.*$/gm, "");
+    } catch {
+      return false;
+    }
+    return [...text.matchAll(START_RE)].some(([, words]) =>
+      flags.some((flag) => !words!.includes(flag)),
+    );
+  });
+}
+
+/** What the update says of a kept registration that {@link startsWithoutFlags}. */
+const UNPROTECTED_NOTE =
+  "What stays there still starts commands that read the settings files of the project you are in.";
+
+/**
+ * Every host registered from `env.vault` whose registration drifted
+ * ({@link registrationDrift}): an update writes it again, or keeps it
+ * because the user changed it. A host that works with another brain now is
+ * named only while its commands lack the start flags.
+ */
+export function driftedRegistrations(
+  registry: Registry,
+  env: InstallEnv,
+): ReadonlyArray<DriftedRegistration> {
+  const { installs } = readManifest(env.vault);
+  return registry.list().flatMap((adapter) => {
+    if (installs[adapter.target] === undefined || hostAbsent(adapter.detect(env).status)) return [];
+    const other = adapter.otherBrain?.(env);
+    if (other !== undefined) {
+      if (!startsWithoutFlags(other.entry)) return [];
+      const reason = `works with the brain at ${other.vault}`;
+      return [
+        { target: adapter.target, reason, byHand: false, unprotected: true, brain: other.vault },
+      ];
+    }
+    const reason = registrationDrift(adapter, installs[adapter.target], env);
+    if (reason === null) return [];
+    const byHand = keptByHand(adapter, env);
+    const unprotected = byHand && startsWithoutFlags(installs[adapter.target]);
+    return [{ target: adapter.target, reason, byHand, unprotected }];
+  });
+}
+
 export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptions): UpdateResult {
   const manifest = readManifest(env.vault);
   const results: UpdateTargetResult[] = [];
@@ -65,7 +183,7 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
   for (const adapter of targetList(registry, opts.target)) {
     const detect = adapter.detect(env);
 
-    if (detect.status === "not-installed" || detect.status === "unsupported-on-this-platform") {
+    if (hostAbsent(detect.status)) {
       results.push({
         target: adapter.target,
         status: "skipped",
@@ -75,15 +193,21 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
       continue;
     }
 
+    const other = adapter.otherBrain?.(env);
+    if (other !== undefined) {
+      const { target } = adapter;
+      const left = `works with the brain at ${other.vault}, and this update leaves it there`;
+      results.push(
+        startsWithoutFlags(other.entry)
+          ? { target, status: "error", error: `${left}. ${UNPROTECTED_NOTE}`, brain: other.vault }
+          : { target, status: "skipped", reason: left, brain: other.vault },
+      );
+      continue;
+    }
+
     let payload: McpPayload;
     try {
-      payload = buildPayload({
-        vault: env.vault,
-        agent_name: env.env["VAULT_AGENT_NAME"] ?? null,
-        timezone: env.env["VAULT_TIMEZONE"] ?? null,
-        origin: env.origin,
-        configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"],
-      });
+      payload = payloadOf(env);
     } catch (exc) {
       results.push({
         target: adapter.target,
@@ -114,9 +238,25 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
       continue;
     }
     const previous = manifest.installs[adapter.target];
+    // Neither short cut below holds for a registration that is no longer
+    // the one this version writes: the hash covers the payload, and an
+    // adapter may add to the command what the payload does not show.
+    let drifted: boolean;
+    try {
+      drifted = registrationDrift(adapter, previous, env) !== null;
+    } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
+      results.push({
+        target: adapter.target,
+        status: "error",
+        error: `Failed to check the registration of ${adapter.target}: ${(exc as Error).message}`,
+      });
+      continue;
+    }
     if (
       previous?.operation !== "subprocess" &&
       previous?.payload_hash === currentHash &&
+      !drifted &&
       !opts.force
     ) {
       results.push({ target: adapter.target, status: "up-to-date", reason: "payload unchanged" });
@@ -157,10 +297,11 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
       recordEntry(env, { ...applyResult.manifest, payload_hash: currentHash });
     } catch (exc) {
       if (exc instanceof InstallError) {
+        const open = exc.kind === "user-modified-block" && startsWithoutFlags(previous);
         results.push({
           target: adapter.target,
           status: "error",
-          error: exc.message,
+          error: open ? `${exc.message} ${UNPROTECTED_NOTE}` : exc.message,
           hint: exc.hint,
           kind: exc.kind === "user-modified-block" ? "user-modified-block" : undefined,
         });

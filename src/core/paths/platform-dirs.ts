@@ -206,6 +206,41 @@ export function bunStartFlags(root: string, platform: string): string[] {
   return ["--no-install", `--config=${none}`, `--env-file=${none}`, `--tsconfig-override=${none}`];
 }
 
+/** One run of git: what follows `git`, and the environment of the child. */
+export interface GitCall {
+  readonly args: string[];
+  readonly env: NodeJS.ProcessEnv;
+}
+
+/**
+ * The run of `git <args>` on `folder`, which a project somebody else wrote
+ * may be: the `.git/config` of that folder can name programs git starts by
+ * itself, and every reading of a repository goes through here so that none
+ * runs. Left out are the file system monitor, the check of signatures, the
+ * hooks and the pager; no protocol is allowed, so a partial clone is not
+ * completed from its remote, whose address and transport are in the same
+ * file. Nor does a reading write the index again for the sake of speed, an
+ * event the folder may tie a program to under a name of its own choice.
+ * `git status` also runs the filters of the folder, whose names only
+ * its caller can read (`src/cli/vault-dirty.ts`).
+ */
+export function gitFolderCall(
+  folder: string,
+  args: ReadonlyArray<string>,
+  env: NodeJS.ProcessEnv,
+): GitCall {
+  const off = [
+    "core.fsmonitor=false",
+    "core.hooksPath=/dev/null",
+    "log.showSignature=false",
+    "gpg.program=",
+  ].flatMap((setting) => ["-c", setting]);
+  return {
+    args: ["-C", folder, "--no-pager", ...off, ...args],
+    env: { ...env, GIT_ALLOW_PROTOCOL: "none", GIT_OPTIONAL_LOCKS: "0" },
+  };
+}
+
 /** Restrict `path` to the current user: the Windows ACL, a no-op elsewhere. */
 export type OwnerRestriction = (
   path: string,

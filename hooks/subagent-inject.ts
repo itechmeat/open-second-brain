@@ -120,7 +120,12 @@ import { projectKeyOf } from "../src/core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../src/core/brain/scope-identity.ts";
 import { readStandingRules } from "../src/core/rules/standing-rules.ts";
 import { ConfigReadError } from "../src/core/paths/index.ts";
-import { defaultConfigPath, readDeviceId, resolveDeviceId } from "../src/core/config.ts";
+import {
+  callerLinkConfigPaths,
+  defaultConfigPath,
+  readDeviceId,
+  resolveDeviceId,
+} from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import {
@@ -268,7 +273,11 @@ function scopedEvidencePaths(
     }
     return readScopedRules(
       vault,
-      { project: projectKeyOf(workspaceDir, vault), harness: null, host: host.host },
+      {
+        project: projectKeyOf(workspaceDir, vault, { configPaths: callerLinkConfigPaths() }),
+        harness: null,
+        host: host.host,
+      },
       { platformDirsEnv: processDirsEnv(), maxChars, hostUnreadable: host.unreadable },
     ).files.map((file) => file.path);
   } catch {

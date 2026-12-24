@@ -41,11 +41,10 @@ import {
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { foldHostHome } from "../../src/core/runtime/vault-path-field.ts";
 import {
-  projectsRegistryPath,
   registerLinkedProject,
   writeVaultPointer,
 } from "../../src/core/brain/portability/pointer.ts";
-import { VAULT_POINTER_FILE } from "../../src/core/paths/index.ts";
+import { projectsRegistryPath, VAULT_POINTER_FILE } from "../../src/core/paths/index.ts";
 import { INSTALLATION_SECRET_ENV_KEY, VAULT_STORE_REF_PREFIX } from "../../src/core/config.ts";
 import { VAULT_NOT_CONFIGURED_REASON, buildInstallEnv } from "../../src/core/install/env.ts";
 import { defaultRegistry } from "../../src/core/install/registry.ts";

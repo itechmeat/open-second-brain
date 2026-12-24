@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { readBoardFold } from "../../../src/core/board/read.ts";
 import { readDreamWork } from "../../../src/core/dream/queue/queue.ts";
 import { dream } from "../../helpers/dream.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import {
   claudeSession,
@@ -80,7 +80,7 @@ describe("board.capture: off stops the dream's own capture (part A point 5)", ()
     ownDream(d.e);
     const linked = join(d.e.parent, "linked");
     mkdirSync(linked, { recursive: true });
-    writeVaultPointer(linked, d.e.vault);
+    linkProject(linked, d.e.vault);
     // A live capture whose relayed quote is in no turn of its log, made while capture is on.
     const relayed = liveRequest(d.e.vault, "Rename the button", "rename the button please", "s-1");
     const path = claudeSession(d.home, "s-1", [

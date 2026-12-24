@@ -44,6 +44,8 @@ const TREE_FORMS: ReadonlyArray<(value: string) => unknown> = [
   (v) => ({ rawHeaders: ["Host", "example.com", "Cookie", `sid=${v}`] }),
   (v) => ["curl", "-s", `-bsid=${v}`, "https://example.com"],
   (v) => ["curl", "-b", `sid=${v}`],
+  (v) => ["curl-8.1", `-bsid=${v}`],
+  (v) => ["docker", "run", "curlimages/curl:8.1", `-bsid=${v}`],
   (v) => ({ cookies: [{ key: "sid", value: v }] }),
   (v) => ({ cookies: [{ name: "sid", value: v }] }),
   (v) => ({ cookieJar: [{ name: "sid", value: v }] }),

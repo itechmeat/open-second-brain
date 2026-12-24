@@ -1,5 +1,5 @@
 /**
- * Token redaction only hides more: a value hidden without it is hidden with
+ * The value of an assignment hidden without token redaction is hidden with
  * it, also when the label in front of the value looks like a token itself.
  */
 import { expect, test } from "bun:test";

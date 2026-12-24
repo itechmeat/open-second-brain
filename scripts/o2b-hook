@@ -87,16 +87,31 @@ if ! command -v bun >/dev/null 2>&1; then
   exit 0
 fi
 
+# The flags keep the files of the project folder the host opened (`.env*`,
+# `bunfig.toml`, `tsconfig.json`, `.npmrc`) from steering Bun before the hook
+# runs; scripts/_bun-precheck.sh says more.
+O2B_BUN_FLAGS=(--no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null)
+
+# A marketplace update can replace the checkout without its node_modules, and
+# Bun fetches no package on its own here. One file stat when the tree is
+# there; when it is not, one install that every hook of the session waits for,
+# no longer than a host gives a hook (src/core/maintenance/dependency-tree.ts).
+# The hooks that load no package never wait (PACKAGE_FREE_HOOKS there). A root
+# inside a node_modules folder is a package manager's own install.
+case "$HOOK_NAME" in
+  post-write-reminder | pretool-host-backup | pulse-gate) O2B_SKIP_DEP_BOOTSTRAP=1 ;;
+esac
+if [[ ! -f "${ROOT}/node_modules/proper-lockfile/package.json" && "$ROOT" != */node_modules/* \
+  && -z ${O2B_SKIP_DEP_BOOTSTRAP:-} && -f "${ROOT}/src/cli/deps-bootstrap.ts" ]]; then
+  bun run "${O2B_BUN_FLAGS[@]}" "${ROOT}/src/cli/deps-bootstrap.ts" --wait-for-hook "$HOOK_NAME" </dev/null 1>&2 \
+    || warn "the packages of this checkout are not installed yet"
+fi
+
 # Do NOT exec: capture the hook's exit so a hook that itself exits non-zero
 # (e.g. 2) can never bubble out and block the agent. Stdout still passes
 # through (hooks that emit JSON decisions on stdout keep working). The
 # wrapper always exits 0 - the fail-soft contract.
-#
-# The flags keep the files of the project folder the host opened (`.env*`,
-# `bunfig.toml`, `tsconfig.json`, `.npmrc`) from steering Bun before the hook
-# runs; scripts/_bun-precheck.sh says more.
-bun run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null \
-  "${ROOT}/hooks/${HOOK_NAME}.ts" "$@"
+bun run "${O2B_BUN_FLAGS[@]}" "${ROOT}/hooks/${HOOK_NAME}.ts" "$@"
 status=$?
 if [[ $status -ne 0 ]]; then
   warn "hook ${HOOK_NAME} exited ${status}; suppressed to keep the runtime unblocked"

@@ -1,4 +1,4 @@
-import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
+import { callerLinkConfigPaths, defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
@@ -188,7 +188,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
       ...(flags["scope"] ? { scope: String(flags["scope"]) } : {}),
     }),
     // The project of the directory the command runs in (`record-origin.ts`).
-    origin: recordOriginOf(process.cwd(), vault),
+    origin: recordOriginOf(process.cwd(), vault, null, callerLinkConfigPaths()),
   };
   let sigResult;
   try {

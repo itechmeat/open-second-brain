@@ -117,7 +117,7 @@ All files belong to units without a declaration, apart from `core/brain/sessions
 | A stored payload field whose name declares a credential is written with its value hidden, whatever the value looks like. | law | `docs/architecture.md`, security rules |
 | A field whose name declares no credential and whose text holds none is stored unchanged. | law | decision 1 |
 | The stored payload, read back without the export path, holds no supplied synthetic secret. | law | `docs/architecture.md`, security rules |
-| A value hidden with token redaction off is hidden with it on. | law | decision 4 |
+| The value of an assignment hidden with token redaction off is hidden with it on; where several run together without a break, the two may divide the text differently. | law | decision 4 |
 | A label that names no credential keeps its value in both modes. | law | decision 4 |
 | A credential that is hidden after a space is hidden after a colour code. | law | decision 5 |
 | Text with colour codes and no credential stays byte for byte. | law | decision 5 |

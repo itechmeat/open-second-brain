@@ -48,7 +48,22 @@ goto collect
 rem Bun would read .env, bunfig.toml, tsconfig.json and .npmrc from the folder
 rem it starts in, the project an agent host opened. An empty file beside this
 rem launcher stands in for each; _bun-precheck.sh says more.
-"%O2B_BUN%" run --no-install "--config=%O2B_NONE%" "--env-file=%O2B_NONE%" "--tsconfig-override=%O2B_NONE%" "%O2B_ROOT%\hooks\%O2B_HOOK%.ts"%O2B_ARGS%
+set O2B_FLAGS=--no-install "--config=%O2B_NONE%" "--env-file=%O2B_NONE%" "--tsconfig-override=%O2B_NONE%"
+rem A marketplace update can replace the checkout without its node_modules, and
+rem Bun fetches no package on its own here. When the tree is missing, one
+rem install that every hook of the session waits for, no longer than a host
+rem gives a hook (src\core\maintenance\dependency-tree.ts). The hooks that load
+rem no package never wait (PACKAGE_FREE_HOOKS there). A root inside a
+rem node_modules folder is a package manager's own install.
+for %%H in (post-write-reminder pretool-host-backup pulse-gate) do if "%O2B_HOOK%"=="%%H" goto hook
+if defined O2B_SKIP_DEP_BOOTSTRAP goto hook
+if exist "%O2B_ROOT%\node_modules\proper-lockfile\package.json" goto hook
+if not "%O2B_ROOT:\node_modules\=%"=="%O2B_ROOT%" goto hook
+if not exist "%O2B_ROOT%\src\cli\deps-bootstrap.ts" goto hook
+call "%O2B_BUN%" run %O2B_FLAGS% "%O2B_ROOT%\src\cli\deps-bootstrap.ts" --wait-for-hook "%O2B_HOOK%" <nul 1>&2
+if errorlevel 1 >&2 echo o2b-hook: the packages of this checkout are not installed yet
+:hook
+"%O2B_BUN%" run %O2B_FLAGS% "%O2B_ROOT%\hooks\%O2B_HOOK%.ts"%O2B_ARGS%
 rem Not "if errorlevel 1": that is false for a negative code such as a crash.
 if not "%ERRORLEVEL%"=="0" >&2 echo o2b-hook: hook %O2B_HOOK% exited %ERRORLEVEL%; suppressed to keep the runtime unblocked
 exit /b 0

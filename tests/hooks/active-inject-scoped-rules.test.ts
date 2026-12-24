@@ -34,7 +34,7 @@ import { budgetActiveBodyContent } from "../../src/core/rules/active-budget.ts";
 import { neutralizeUntrustedText } from "../../src/core/text/index.ts";
 import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import { SOURCE_ACTIVE_BODY } from "../../hooks/lib/active-context.ts";
-import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
+import { homeConfig, linkProject } from "../helpers/link-project.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -61,6 +61,7 @@ const ACTIVE_HEAD = "# Active Brain Preferences";
 const ACTIVE_BODY = `---\nkind: brain-active\ngenerated_at: 2026-05-15T10:00:00Z\n---\n\n${ACTIVE_HEAD}\n\n## Confirmed (1)\n\n- \`pref-foo\` — Rule body\n`;
 
 beforeEach(() => {
+  configHome = mkdtempSync(join(tmpdir(), "o2b-hook-scoped-cfg-"));
   tmp = mkdtempSync(join(tmpdir(), "o2b-hook-scoped-"));
   vault = join(tmp, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
@@ -70,9 +71,8 @@ beforeEach(() => {
   projectY = join(tmp, "proj-y");
   for (const dir of [projectX, projectY]) {
     mkdirSync(join(dir, "src"), { recursive: true });
-    writeVaultPointer(dir, vault);
+    linkProject(dir, vault, homeConfig(configHome));
   }
-  configHome = mkdtempSync(join(tmpdir(), "o2b-hook-scoped-cfg-"));
 });
 
 afterEach(async () => {

@@ -39,7 +39,10 @@ export PATH="$HOME/.local/bin:$PATH"
 o2b version
 ```
 
-`install-cli` links `o2b`, `vault-log` and `o2b-hook` into `~/.local/bin`.
+`install-cli` links `o2b`, `o2b-mcp`, `vault-log` and `o2b-hook` into
+`~/.local/bin`. After an install from the npm registry run it once too, and
+put that folder before the one of npm or Bun on `PATH`: the linked commands
+read no settings file of the folder they are started in.
 Add that directory to `PATH` in your shell profile. A client that starts
 MCP servers with a bare `o2b` command needs it on the `PATH` it runs with;
 if it does not have it, use the absolute path `~/.local/bin/o2b` (expanded)

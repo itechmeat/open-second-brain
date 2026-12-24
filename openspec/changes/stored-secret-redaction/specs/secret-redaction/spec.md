@@ -62,9 +62,9 @@ The system SHALL write an activity row with the whole value hidden under a field
 - **WHEN** a payload holds `dedupe_key`, `arg_keys` and `input_tokens`, or counts by page and session
 - **THEN** their values are stored unchanged
 
-### Requirement: Token redaction never shows more
+### Requirement: Token redaction keeps the value of a label hidden
 
-The system SHALL hide a value with token redaction on whenever it hides that value with token redaction off.
+The system SHALL hide the value of an assignment that stands by itself with token redaction on whenever it hides that value with token redaction off, also when the label looks like a token.
 
 #### Scenario: Label of a key pair
 

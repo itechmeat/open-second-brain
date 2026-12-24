@@ -18,7 +18,7 @@
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
@@ -27,7 +27,7 @@ import {
   enumerateSessionLogs,
   SESSION_LOG_HASH_MAX_BYTES,
 } from "../../../src/core/board/session-logs.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { gitSandbox, srcModule, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
@@ -51,7 +51,7 @@ function setup(prefix: string) {
   const home = join(e.parent, "home");
   mkdirSync(home, { recursive: true });
   const linked = sb.path("linked", true);
-  writeVaultPointer(linked, e.vault);
+  linkProject(linked, e.vault);
   return { e, sb, home, linked, store: configuredBoardStore(OWN_STORE)!, host: { home, env: {} } };
 }
 
@@ -236,5 +236,36 @@ describe("the order the limit takes (WP14 14.1b: no log is left behind)", () => 
       seen: new Set([a, b, d]),
     });
     expect(ordered.logs.map((log) => log.path)).toEqual([c, d, b]);
+  });
+
+  test("a seen log that reached no new turn comes behind its kind on the next pass, equal modification times included", async () => {
+    const { home, linked, store, host, e } = setup("o2b-logs-stuck-same-mtime-");
+    const a = claudeLog(home, "s-a", linked, 1);
+    const b = claudeLog(home, "s-b", linked, 2);
+    const at = new Date("2026-12-01T10:00:00Z");
+    utimesSync(a, at, at);
+    utimesSync(b, at, at);
+    const seen = new Set([a, b]);
+    const first = await enumerateSessionLogs({
+      ...BOARD_FOLD,
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+      limit: 2,
+      seen,
+    });
+    expect(first.logs.map((log) => log.path)).toEqual([b, a]);
+    const next = await enumerateSessionLogs({
+      ...BOARD_FOLD,
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      host,
+      limit: 2,
+      seen,
+      after: { mtimeMs: statSync(b).mtimeMs, path: b, before: true },
+    });
+    expect(next.logs.map((log) => log.path)).toEqual([a, b]);
   });
 });

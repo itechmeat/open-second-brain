@@ -29,7 +29,10 @@
  *      `unset` of `pulse.project_names` or `pulse.project_order` under any
  *      spelling the settings command takes, is denied for every
  *      agent, the main thread included (`runsPulseWrite` in
- *      hooks/lib/detect.ts, whose header states the grammar). The command
+ *      hooks/lib/detect.ts, whose header states the grammar). So are the
+ *      owner's other commands the refusal names, among them
+ *      `o2b brain bank-import` with `--trusted-restore`, which may replace
+ *      what the owner recorded. The command
  *      is `tool_input.command` for `Bash`, and `cmd` or `command` (a
  *      string, or an argument array) for `exec_command` and `shell`, read
  *      as hooks/lib/transcript.ts reads a Codex shell call. An array that
@@ -248,9 +251,10 @@ const SHELL_WRITE_REASON =
   "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order, " +
   "adopt and move, o2b brain settings set and unset of pulse.project_names, " +
   "pulse.project_order, repairs.off and rules.strike_limit, o2b view accept, " +
-  "o2b brain rules classify and o2b brain repair undo and withdraw " +
-  "record the owner's own authority: an agent writes the board with brain_pulse and " +
-  "classifies rules with brain_rules.";
+  "o2b brain rules classify, o2b brain repair undo and withdraw and " +
+  "o2b brain bank-import --trusted-restore " +
+  "record the owner's own authority: an agent writes the board with brain_pulse, " +
+  "classifies rules with brain_rules and hands the other commands to the owner.";
 
 const PAGE_POST_REASON =
   "A post to the pulse page (the order of the projects, a notice marked seen) records the " +

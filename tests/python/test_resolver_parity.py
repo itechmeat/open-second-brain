@@ -118,6 +118,15 @@ def _pointer(directory: Path, vault: str) -> Path:
     )
 
 
+def _link(layout: "Layout", directory: Path, vault: str) -> None:
+    """A pointer with its entry in the registry, as the link command writes both."""
+    _pointer(directory, vault)
+    registry = layout.config.parent / "projects.json"
+    held = json.loads(registry.read_text(encoding="utf-8")) if registry.exists() else {}
+    projects = {**held.get("projects", {}), str(directory): {"vault": vault}}
+    _write(registry, json.dumps({"projects": projects}, indent=2) + "\n")
+
+
 class Layout:
     """One fixture row's on-disk state, environment and working directory."""
 
@@ -274,21 +283,21 @@ def _row_pointer_here(layout: Layout) -> None:
     vault = _make_dir(layout.tmp / "pointer-vault")
     cfg_vault = _make_dir(layout.tmp / "cfg-vault")
     _write(layout.config, f'vault: "{cfg_vault}"\n')
-    _pointer(layout.cwd, str(vault))
+    _link(layout, layout.cwd, str(vault))
 
 
 def _row_pointer_walk_up(layout: Layout) -> None:
     vault = _make_dir(layout.tmp / "pointer-vault")
     cfg_vault = _make_dir(layout.tmp / "cfg-vault")
     _write(layout.config, f'vault: "{cfg_vault}"\n')
-    _pointer(layout.cwd, str(vault))
+    _link(layout, layout.cwd, str(vault))
     layout.cwd = _make_dir(layout.cwd / "pkg" / "src")
 
 
 def _row_pointer_dangling(layout: Layout) -> None:
     cfg_vault = _make_dir(layout.tmp / "cfg-vault")
     _write(layout.config, f'vault: "{cfg_vault}"\n')
-    _pointer(layout.cwd, str(layout.tmp / "never-created"))
+    _link(layout, layout.cwd, str(layout.tmp / "never-created"))
 
 
 def _row_pointer_malformed(layout: Layout) -> None:
@@ -306,9 +315,9 @@ def _row_pointer_no_vault_field(layout: Layout) -> None:
 def _row_pointer_nearest_wins(layout: Layout) -> None:
     far = _make_dir(layout.tmp / "far-vault")
     near = _make_dir(layout.tmp / "near-vault")
-    _pointer(layout.cwd, str(far))
+    _link(layout, layout.cwd, str(far))
     nested = _make_dir(layout.cwd / "pkg")
-    _pointer(nested, str(near))
+    _link(layout, nested, str(near))
     layout.cwd = nested
 
 
@@ -320,7 +329,41 @@ def _row_pointer_beats_profile(layout: Layout) -> None:
         "work",
         {"work": {"vault": str(_make_dir(layout.tmp / "profile-vault"))}},
     )
-    _pointer(layout.cwd, str(pointer_vault))
+    _link(layout, layout.cwd, str(pointer_vault))
+
+
+def _row_pointer_unlinked(layout: Layout) -> None:
+    _write(layout.config, f'vault: "{_make_dir(layout.tmp / "cfg-vault")}"\n')
+    _pointer(layout.cwd, str(_make_dir(layout.tmp / "pointer-vault")))
+
+
+def _row_pointer_unlinked_relative(layout: Layout) -> None:
+    _write(layout.config, f'vault: "{_make_dir(layout.tmp / "cfg-vault")}"\n')
+    _make_dir(layout.cwd / "notes")
+    _pointer(layout.cwd, "./notes")
+
+
+def _row_pointer_linked_to_another_vault(layout: Layout) -> None:
+    _write(layout.config, f'vault: "{_make_dir(layout.tmp / "cfg-vault")}"\n')
+    _link(layout, layout.cwd, str(_make_dir(layout.tmp / "linked-vault")))
+    _pointer(layout.cwd, str(_make_dir(layout.tmp / "pointer-vault")))
+
+
+def _row_pointer_unlinked_below_linked(layout: Layout) -> None:
+    _write(layout.config, f'vault: "{_make_dir(layout.tmp / "cfg-vault")}"\n')
+    _link(layout, layout.cwd, str(_make_dir(layout.tmp / "linked-vault")))
+    layout.cwd = _make_dir(layout.cwd / "vendor")
+    _pointer(layout.cwd, str(_make_dir(layout.tmp / "pointer-vault")))
+
+
+def _row_pointer_malformed_in_linked_folder(layout: Layout) -> None:
+    _row_pointer_here(layout)
+    _write(layout.cwd / ".o2b-vault.json", "{ broken\n")
+
+
+def _row_pointer_registry_malformed(layout: Layout) -> None:
+    _row_pointer_here(layout)
+    _write(layout.config.parent / "projects.json", "{ broken\n")
 
 
 def _row_env_beats_everything(layout: Layout) -> None:
@@ -381,6 +424,12 @@ FIXTURES: tuple[tuple[str, object], ...] = (
     ("project pointer with no vault field", _row_pointer_no_vault_field),
     ("nearest project pointer wins", _row_pointer_nearest_wins),
     ("project pointer beats an active profile", _row_pointer_beats_profile),
+    ("project pointer nobody linked here", _row_pointer_unlinked),
+    ("project pointer nobody linked here, relative vault", _row_pointer_unlinked_relative),
+    ("project pointer linked to another vault", _row_pointer_linked_to_another_vault),
+    ("unlinked project pointer below a linked one", _row_pointer_unlinked_below_linked),
+    ("malformed project pointer in a linked folder", _row_pointer_malformed_in_linked_folder),
+    ("projects.json malformed", _row_pointer_registry_malformed),
     ("env override beats pointer and profile", _row_env_beats_everything),
     ("config path is a directory", _row_config_is_a_directory),
     ("config is not valid UTF-8", _row_config_not_utf8),
@@ -436,6 +485,22 @@ class ResolverParityTests(unittest.TestCase):
 
     def _python(self, env: dict[str, str], cwd: str) -> dict:
         return self._run([sys.executable, "-c", _PY_DRIVER], env, cwd)
+
+    def test_only_a_pointer_this_machine_linked_chooses_the_vault(self) -> None:
+        rows = {
+            _row_pointer_here: "pointer-vault",
+            _row_pointer_unlinked: "cfg-vault",
+            _row_pointer_unlinked_relative: "cfg-vault",
+            _row_pointer_linked_to_another_vault: "cfg-vault",
+            _row_pointer_unlinked_below_linked: "linked-vault",
+        }
+        for build, expected in rows.items():
+            with self.subTest(row=build.__name__), tempfile.TemporaryDirectory() as raw_tmp:
+                layout = Layout(Path(raw_tmp))
+                build(layout)
+                overrides, cwd = layout.finish()
+                answer = self._python({**self._base_env(), **overrides}, cwd)
+                self.assertEqual(Path(answer["vault"]).name, expected)
 
     def test_both_resolvers_agree_on_every_fixture(self) -> None:
         for name, build in FIXTURES:

@@ -66,6 +66,8 @@ export const DREAM_WORK_BACKOFF_MS = Object.freeze([
 ] as const);
 /** How long a lease is live. */
 export const DREAM_WORK_LEASE_MS = 15 * 60_000;
+/** Below this, no agent session starts in a pass. */
+export const DREAM_AGENT_MIN_MS = 30_000;
 /** Ready work older than this is reported as a backlog. */
 export const DREAM_WORK_BACKLOG_MS = 24 * 60 * 60_000;
 /**

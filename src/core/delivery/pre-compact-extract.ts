@@ -32,19 +32,19 @@
  */
 
 import { createHash } from "node:crypto";
+import { join } from "node:path";
 
 import { stripSignInSecrets } from "../redactor.ts";
 
 import {
-  appendContinuityRecord,
+  appendContinuityRecordsApart,
   buildContinuityRecord,
   listContinuityRecords,
 } from "../audit/continuity/store.ts";
-import type {
-  AppendContinuityRecordInput,
-  ContinuityRecord,
-  ContinuitySourceRef,
-} from "../audit/continuity/types.ts";
+import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
+import { LOCK_WAIT_INTERACTIVE_MS } from "../brain/sync-lockfile.ts";
+import { storeLockWaitMs, withLocalLock } from "../store/local-lock.ts";
+import { storesStateDir } from "../store/store-paths.ts";
 
 export interface PreCompactExtractInput {
   readonly sessionId: string;
@@ -64,7 +64,7 @@ export interface PreCompactExtractInput {
   /**
    * Preview mode (C2 / t_2c6cf3e2). When true, return the candidate
    * records extraction WOULD append WITHOUT touching the vault — no
-   * `appendContinuityRecord`, no log event, no dream/retire trigger. Each
+   * append, no log event, no dream/retire trigger. Each
    * returned record is built through the SAME `buildContinuityRecord`
    * path the real write uses, so the preview predicts the real extraction
    * byte-for-byte. Absent/false → existing write-committing behavior,
@@ -129,70 +129,158 @@ export function normalizePreCompactLabel(raw: string): string | null {
   return words.join("_").toLowerCase();
 }
 
+/** Name of the device-local lock one capture holds from its lookup to its append. */
+const CAPTURE_LOCK = "pre-compact-extract";
+
 export function extractPreCompactRecords(
   vault: string,
   input: PreCompactExtractInput,
 ): PreCompactExtractResult {
-  const errors: string[] = [];
-  const records: ContinuityRecord[] = [];
-  const sourceRefs = extractSourceRefs(input);
   const boundedText = input.text.slice(0, input.maxChars ?? DEFAULT_MAX_CHARS);
   const extracted = extractLines(sanitizePreCompactText(boundedText));
+  if (extracted.length === 0) return captureResult([], new Map());
+  const capture = (): PreCompactExtractResult =>
+    captureLines(vault, input, extracted, boundedText.length < input.text.length);
+  return input.dryRun === true ? capture() : withCaptureLock(capture);
+}
+
+/**
+ * Run `capture` while no other capture of this machine runs, so two that
+ * carry the same lines cannot both miss them in the log. A lock that cannot
+ * be taken (its holder died a moment ago, a state folder that takes no
+ * file) does not cost the session its records: the capture runs without it,
+ * after a wait of a second at most, since a shared server waits with it.
+ */
+function withCaptureLock<T>(capture: () => T): T {
+  let entered = false;
+  try {
+    return withLocalLock(
+      join(storesStateDir(), CAPTURE_LOCK),
+      () => {
+        entered = true;
+        return capture();
+      },
+      Math.min(LOCK_WAIT_INTERACTIVE_MS, storeLockWaitMs()),
+    );
+  } catch (error) {
+    if (entered) throw error;
+    return capture();
+  }
+}
+
+/**
+ * The records of one capture. The log is read once, before the first line,
+ * and the new records are written together: a read and a write per line made
+ * a long capture hold a shared server for minutes, longer with every record
+ * the log had.
+ */
+function captureLines(
+  vault: string,
+  input: PreCompactExtractInput,
+  extracted: ReadonlyArray<ExtractedLine>,
+  truncatedInput: boolean,
+): PreCompactExtractResult {
+  const sourceRefs = extractSourceRefs(input);
   const createdAt = input.createdAt ?? new Date().toISOString();
   const host = input.host?.trim();
-  // Preview mode reuses the exact record builder but never writes, so the
-  // candidate output predicts the real extraction byte-for-byte (C2).
-  const persist: (recordInput: AppendContinuityRecordInput) => ContinuityRecord =
-    input.dryRun === true
-      ? buildContinuityRecord
-      : (recordInput) => appendContinuityRecord(vault, recordInput);
-
-  for (const item of extracted) {
-    try {
-      const contentHash = hash(`${item.type}\n${item.text}`);
-      const dedupeKey = [
-        input.sessionId,
-        input.turnStart,
-        input.turnEnd,
-        item.type,
-        contentHash,
-      ].join(":");
-      const existing = findExistingExtract(vault, dedupeKey);
-      if (existing !== null) {
-        records.push(existing);
-        continue;
-      }
-      records.push(
-        persist({
-          kind: "pre_compact_extract",
-          createdAt,
-          sourceRefs,
-          payload: {
-            extract_type: item.type,
-            text: item.text,
-            line: item.line,
-            session_id: input.sessionId,
-            turn_start: input.turnStart,
-            turn_end: input.turnEnd,
-            turn_range: `${input.turnStart}..${input.turnEnd}`,
-            ...(host !== undefined && host.length > 0 ? { host } : {}),
-            ...(input.interrupted === true ? { interrupted: true } : {}),
-            content_hash: contentHash,
-            dedupe_key: dedupeKey,
-            truncated_input: boundedText.length < input.text.length,
-          },
-        }),
-      );
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
-    }
+  let known: Map<string, ContinuityRecord>;
+  try {
+    known = recordsByDedupeKey(vault);
+  } catch (error) {
+    return captureResult(
+      extracted.map(() => ({ error })),
+      new Map(),
+    );
   }
+  const added: ContinuityRecord[] = [];
+  const results = extracted.map((item): LineResult => {
+    const contentHash = hash(`${item.type}\n${item.text}`);
+    const dedupeKey = [
+      input.sessionId,
+      input.turnStart,
+      input.turnEnd,
+      item.type,
+      contentHash,
+    ].join(":");
+    const existing = known.get(dedupeKey);
+    if (existing !== undefined) return { record: existing };
+    try {
+      const record = buildContinuityRecord({
+        kind: "pre_compact_extract",
+        createdAt,
+        sourceRefs,
+        payload: {
+          extract_type: item.type,
+          text: item.text,
+          line: item.line,
+          session_id: input.sessionId,
+          turn_start: input.turnStart,
+          turn_end: input.turnEnd,
+          turn_range: `${input.turnStart}..${input.turnEnd}`,
+          ...(host !== undefined && host.length > 0 ? { host } : {}),
+          ...(input.interrupted === true ? { interrupted: true } : {}),
+          content_hash: contentHash,
+          dedupe_key: dedupeKey,
+          truncated_input: truncatedInput,
+        },
+      });
+      // Preview mode builds the same record and never writes, so the
+      // candidate output predicts the real extraction byte-for-byte (C2).
+      if (input.dryRun !== true) {
+        added.push(record);
+        remember(known, record);
+      }
+      return { record };
+    } catch (error) {
+      return { error };
+    }
+  });
+  try {
+    return captureResult(results, appendContinuityRecordsApart(vault, added));
+  } catch (error) {
+    // Nothing was written, for a reason that holds for every new record.
+    return captureResult(results, new Map(added.map((record) => [record, error])));
+  }
+}
 
+/** What one line gave: its record, found in the log or new, or why there is none. */
+type LineResult = { readonly record: ContinuityRecord } | { readonly error: unknown };
+
+/** The answer for `results`, in line order; a record in `refused` was not written. */
+function captureResult(
+  results: ReadonlyArray<LineResult>,
+  refused: ReadonlyMap<ContinuityRecord, unknown>,
+): PreCompactExtractResult {
+  const records: ContinuityRecord[] = [];
+  const errors: string[] = [];
+  for (const result of results) {
+    if ("record" in result && !refused.has(result.record)) {
+      records.push(result.record);
+      continue;
+    }
+    const error = "record" in result ? refused.get(result.record) : result.error;
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
   return Object.freeze({
     records: Object.freeze(records),
     errors: Object.freeze(errors),
-    skipped: extracted.length - records.length,
+    skipped: results.length - records.length,
   });
+}
+
+/** The extracts of the log by `dedupe_key`; the first record of a key in log order wins. */
+function recordsByDedupeKey(vault: string): Map<string, ContinuityRecord> {
+  const known = new Map<string, ContinuityRecord>();
+  for (const record of listContinuityRecords(vault, { kind: "pre_compact_extract" })) {
+    remember(known, record);
+  }
+  return known;
+}
+
+/** Keep `record` under the key it stores, which redaction may have changed. */
+function remember(known: Map<string, ContinuityRecord>, record: ContinuityRecord): void {
+  const key = record.payload["dedupe_key"];
+  if (typeof key === "string" && !known.has(key)) known.set(key, record);
 }
 
 export function sanitizePreCompactText(text: string): string {
@@ -226,14 +314,6 @@ function extractSourceRefs(input: PreCompactExtractInput): ReadonlyArray<Continu
       id: `${input.turnStart}..${input.turnEnd}`,
     }),
   ]);
-}
-
-function findExistingExtract(vault: string, dedupeKey: string): ContinuityRecord | null {
-  return (
-    listContinuityRecords(vault, { kind: "pre_compact_extract" }).find(
-      (record) => record.payload["dedupe_key"] === dedupeKey,
-    ) ?? null
-  );
 }
 
 function hash(value: string): string {

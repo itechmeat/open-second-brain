@@ -33,9 +33,10 @@ const SHELL_REASON =
   "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order, " +
   "adopt and move, o2b brain settings set and unset of pulse.project_names, " +
   "pulse.project_order, repairs.off and rules.strike_limit, o2b view accept, " +
-  "o2b brain rules classify and o2b brain repair undo and withdraw " +
-  "record the owner's own authority: an agent writes the board with brain_pulse and " +
-  "classifies rules with brain_rules.";
+  "o2b brain rules classify, o2b brain repair undo and withdraw and " +
+  "o2b brain bank-import --trusted-restore " +
+  "record the owner's own authority: an agent writes the board with brain_pulse, " +
+  "classifies rules with brain_rules and hands the other commands to the owner.";
 const PAGE_REASON =
   "A post to the pulse page (the order of the projects, a notice marked seen) records the " +
   "owner's own authority: only the owner writes through the page.";

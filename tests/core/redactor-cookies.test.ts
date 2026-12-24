@@ -54,6 +54,26 @@ describe("a login cookie is hidden", () => {
       `curl -H 'Cookie: ${HIDDEN}' ${URL_END}`,
     ],
     ["a header line", "Cookie: sid=v1; t=v2\nHost: x.test", `Cookie: "${HIDDEN}"\nHost: x.test`],
+    [
+      "a header line with an object as a value",
+      'Cookie: g={"a":[0,"}"],"b":{}}; sid=v1\nHost: x.test',
+      `Cookie: "${HIDDEN}"\nHost: x.test`,
+    ],
+    [
+      "a header line in a JSON string with an object as a value",
+      '{"raw":"GET /\\r\\nCookie: g={\\"a\\":0}; sid=v1\\r\\nAccept: a","k":2}',
+      `{"raw":"GET /\\r\\nCookie: ${HIDDEN}\\r\\nAccept: a","k":2}`,
+    ],
+    [
+      "a header line with an object behind a brace that never closes",
+      'Cookie: a={x; g={"b":0}; sid=v1',
+      `Cookie: "${HIDDEN}"`,
+    ],
+    [
+      "a header in a JSON string with a brace that never closes",
+      '{"raw":"GET / Cookie: sid={v1","k":"}","n":1}',
+      `{"raw":"GET / Cookie: ${HIDDEN}","k":"}","n":1}`,
+    ],
     ["a header of a trace", "< set-cookie: sid=v1; Path=/", `< set-cookie: "${HIDDEN}"`],
     [
       "a JSON member",
@@ -95,6 +115,70 @@ describe("a login cookie is hidden", () => {
       `["curl","-b","sid=v1","${URL_END}"]`,
       `["curl","-b","${HIDDEN}","${URL_END}"]`,
     ],
+    [
+      "-b after a host, the value of an option before it",
+      `curl -X post localhost -b sid=v1`,
+      `curl -X post localhost -b ${HIDDEN}`,
+    ],
+    [
+      "-b of a curl behind another command",
+      `cd here && curl localhost -b sid=v1`,
+      `cd here && curl localhost -b ${HIDDEN}`,
+    ],
+    [
+      "-b after a header with separators in it",
+      `curl -A 'x (X11; Linux y)' -b sid=v1`,
+      `curl -A 'x (X11; Linux y)' -b ${HIDDEN}`,
+    ],
+    ["-b of curl.exe", `& curl.exe -b "sid=v1" ${URL_END}`, `& curl.exe -b "${HIDDEN}" ${URL_END}`],
+    ...["cd x && curl.exe", "cd x; curl.exe", "echo | curl-8.1", "a && curl_chrome116"].map(
+      (start) =>
+        [
+          `-b after "${start}"`,
+          `${start} -b sid=v1 ${URL_END}`,
+          `${start} -b ${HIDDEN} ${URL_END}`,
+        ] as const,
+    ),
+    [
+      "-b in a sentence about curl",
+      "run curl with the flag -b sid=v1",
+      `run curl with the flag -b ${HIDDEN}`,
+    ],
+    [
+      "-b of a curl in a container",
+      `docker run --rm curlimages/curl -b sid=v1 ${URL_END}`,
+      `docker run --rm curlimages/curl -b ${HIDDEN} ${URL_END}`,
+    ],
+    [
+      "-b after an option that quotes another program",
+      `curl -A "git clone" -b sid=v1 ${URL_END}`,
+      `curl -A "git clone" -b ${HIDDEN} ${URL_END}`,
+    ],
+    [
+      "-b after an option or a host with the name of another program",
+      "curl -o tar -b sid=v1 -s tar -b sid=v2",
+      `curl -o tar -b ${HIDDEN} -s tar -b ${HIDDEN}`,
+    ],
+    [
+      "a header line in a sentence, its value a long run of letters",
+      `Cookie: lang=${"qhzkwvbn"}mtrplxsd from client`,
+      `Cookie: "${HIDDEN}"`,
+    ],
+    [
+      "a header line in a sentence, its name one of a login",
+      "Cookie: session=qhzkwvb from client",
+      `Cookie: "${HIDDEN}"`,
+    ],
+    [
+      "a cookie of plain words with a further pair",
+      "got Cookie: theme=dark; sid=v1 from it",
+      `got Cookie: "${HIDDEN}"`,
+    ],
+    [
+      "a cookie entry of mixed text",
+      '{"cookies":[{"name":"a","value":"Basic dXNlcjpv1"}]}',
+      `{"cookies":[{"name":"a","value":"${HIDDEN}"}]}`,
+    ],
     ["source code", 'document.cookie = "sid=v1";', `document.cookie = "${HIDDEN}";`],
   ];
   for (const [name, text, expected] of ROWS) {
@@ -131,6 +215,16 @@ describe("what is no cookie stays", () => {
     "wget --load-cookies jar=1.txt",
     "docker build -b key=value .",
     "curl x\ngit checkout -b topic=1",
+    "curl -O x.tar && tar -b size=20",
+    "use curl or docker run -b a=b",
+    "we dropped curl for tar -b size=20",
+    "curl x && docker build -t y -b a=b",
+    "after curl, docker run -it -b a=b",
+    "Our cookie: theme=dark setting is stored",
+    "Our Cookie: theme=Dark setting is stored",
+    "My cookie: count=3 is stored",
+    '{"note":"Our cookie: theme=dark setting is stored","n":1}',
+    'cookies: [{name: "oat", value: "12 g"}, {name: "rye", value: "two cups"}]',
     "A cookie recipe: 2 cups of flour; bake = 12 min",
     "cookies: 24, sugar=200g",
     "Cookie: the browser sends name=value pairs",
@@ -146,6 +240,12 @@ describe("what is no cookie stays", () => {
 });
 
 describe("redactStructured hides a cookie by its place", () => {
+  test("a cookie glued to the flag", () => {
+    const hidden = (args: string[]) => redactStructured(args).value;
+    expect(hidden(["/usr/bin/curl", "-sbsid=v1", "x"])).toEqual(["/usr/bin/curl", HIDDEN, "x"]);
+    expect(hidden(["ld", "-bsid=v1"])).toEqual(["ld", "-bsid=v1"]);
+  });
+
   test("argument lists, headers, archives", () => {
     const input = {
       args: ["curl", "-b", "sid=v1", "-b", "jar.txt", "--cookie", "t=v2"],
@@ -155,7 +255,7 @@ describe("redactStructured hides a cookie by its place", () => {
         { name: "Accept", value: "a=b" },
       ],
       cookies: [{ name: "sid", value: "v1", path: "/" }],
-      recipe: { cookie: "oat", cookies: ["chip=1"] },
+      recipe: { cookie: "oat", cookies: ["chip=1", { name: "oat", value: "12 g" }] },
     };
     const result = redactStructured(input);
     expect(result.value).toEqual({
@@ -166,7 +266,7 @@ describe("redactStructured hides a cookie by its place", () => {
         { name: "Accept", value: "a=b" },
       ],
       cookies: [{ name: "sid", value: HIDDEN, path: "/" }],
-      recipe: { cookie: "oat", cookies: ["chip=1"] },
+      recipe: { cookie: "oat", cookies: ["chip=1", { name: "oat", value: "12 g" }] },
     });
     expect(result.redacted).toBe(true);
     expect(redactStructured(result.value).redacted).toBe(false);
@@ -175,17 +275,22 @@ describe("redactStructured hides a cookie by its place", () => {
 
 /** Built from parts, so no scanner takes a test value for a real one. */
 const body = (length: number) => "aB3dE5fG7h".repeat(Math.ceil(length / 10)).slice(0, length);
+/** Lower case letters alone, which no rule for a run without a known prefix takes for a token. */
+const letters = (length: number) => "abcdefghij".repeat(Math.ceil(length / 10)).slice(0, length);
 const GITLAB = "pat oas dt rt rtr cbt jsrt ptt ft imt agent wt soat ffct hcat".split(" ");
 const DOPPLER = "ct pt st sa said scim audit".split(" ");
 const VENDOR: ReadonlyArray<readonly [string, string]> = [
-  ...GITLAB.map((kind) => [`GitLab ${kind}`, `gl${kind}-${body(20)}`] as const),
+  ...GITLAB.map((kind) => [`GitLab ${kind}`, `gl${kind}-${letters(20)}`] as const),
+  ["GitLab pat, short as before", `gl${"pat"}-${body(6)}`],
   ["GitLab, routable", `gl${"pat"}-${body(27)}.01.${"0k1c2d3e4"}`],
   ...DOPPLER.map((kind) => [`Doppler ${kind}`, `dp.${kind}.${body(43)}`] as const),
   ["Doppler, with a configuration", `dp.st.${"dev_eu"}.${body(40)}`],
-  ["Supabase secret key", `sb_${"secret"}_${body(31)}`],
-  ["Supabase access token", `sb${"p"}_${body(40)}`],
-  ...["cfk", "cfut", "cfat"].map((kind) => [`Cloudflare ${kind}`, `${kind}_${body(48)}`] as const),
-  ["Cloudflare OAuth", `cfoat_${body(43)}`],
+  ["Supabase secret key", `sb_${"secret"}_${letters(31)}`],
+  ["Supabase access token", `sb${"p"}_${letters(40)}`],
+  ...["cfk", "cfut", "cfat"].map(
+    (kind) => [`Cloudflare ${kind}`, `${kind}_${letters(48)}`] as const,
+  ),
+  ["Cloudflare OAuth", `cfoat_${letters(43)}`],
   ["Telegram bot", `${"110201543"}:${body(35)}`],
 ];
 
@@ -209,6 +314,7 @@ describe("the token shapes of more vendors", () => {
     "glad-handed glft- dp.st.dev",
     "12345:a-long-file-name-with-many-words-in-it",
     "cfut_short",
+    "glimt-abcdef gldt-model-name glcbt-foo-bar-baz",
   ]) {
     test(`${text} stays`, () => {
       expect(redactRawOutput(text, { redactTokens: true })).toBe(text);

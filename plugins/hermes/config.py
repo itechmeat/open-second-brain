@@ -89,6 +89,7 @@ DEFAULT_AGENT = "agent"
 #: Config file name, and the registry files that sit beside it.
 CONFIG_FILENAME = "config.yaml"
 PROFILES_FILENAME = "profiles.json"
+PROJECTS_FILENAME = "projects.json"
 VAULT_POINTER_FILENAME = ".o2b-vault.json"
 
 #: Environment overrides, in one place so the resolvers and the write-effect
@@ -470,6 +471,11 @@ def config_path() -> Path:
     override = env_setting(CONFIG_PATH_ENV)
     if override:
         return Path(expand_tilde(override))
+    return _standard_config_path()
+
+
+def _standard_config_path() -> Path:
+    """Where the config file is without ``OPEN_SECOND_BRAIN_CONFIG``."""
     xdg = scope_first_setting(XDG_CONFIG_HOME_ENV)
     if xdg:
         return Path(expand_tilde(xdg)) / PLUGIN_NAME / CONFIG_FILENAME
@@ -575,23 +581,58 @@ def _pointer_vault_field(path: Path) -> str | None:
     return vault
 
 
-def _resolve_pointer_vault(start_dir: str) -> str | None:
-    """Nearest project pointer's vault, mirroring ``resolvePointerVault``.
+def _linked_projects() -> list[tuple[str, str]]:
+    """Every ``(project folder, vault)`` this machine linked itself.
 
-    Walks up to the filesystem root and stops at the FIRST directory holding a
-    pointer file - a malformed pointer stops the walk too, rather than letting
-    resolution silently fall through to a grandparent's pointer.
+    Read from the ``projects.json`` beside the config file in use and beside
+    the standard one, as ``projectPointers`` in the TypeScript does. A registry
+    that is absent, damaged or no file reads as no links.
     """
+    links: list[tuple[str, str]] = []
+    for path in (config_path(), _standard_config_path()):
+        registry = path.parent / PROJECTS_FILENAME
+        try:
+            if not registry.is_file():
+                continue
+            raw = json.loads(registry.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            logger.debug("ignoring malformed projects registry %s: %s", registry, exc)
+            continue
+        projects = raw.get("projects") if isinstance(raw, dict) else None
+        for folder, entry in (projects if isinstance(projects, dict) else {}).items():
+            if isinstance(entry, dict) and isinstance(entry.get("vault"), str):
+                links.append((folder, entry["vault"]))
+    return links
+
+
+def _same_folder(a: str, b: str) -> bool:
+    """Whether two paths are one folder, links and spelling resolved."""
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def _resolve_pointer_vault(start_dir: str) -> str | None:
+    """Vault of the nearest pointer this machine linked, mirroring ``resolvePointerVault``.
+
+    A pointer is a file of the project, so whoever wrote the project can have
+    written it: it counts only where ``projects.json`` holds the same link, and
+    the walk passes over any other one. A linked folder whose pointer is
+    malformed, or whose vault is gone, ends the walk with no vault rather than
+    falling through to a grandparent's pointer.
+    """
+    links: list[tuple[str, str]] | None = None
     directory = os.path.abspath(start_dir)
     while True:
         candidate = Path(directory) / VAULT_POINTER_FILENAME
         if candidate.exists():
+            if links is None:
+                links = _linked_projects()
             vault = _pointer_vault_field(candidate)
-            # The directory check is on the raw value, before tilde expansion,
-            # exactly as the TypeScript does it.
-            if vault is None or not os.path.isdir(vault):
-                return None
-            return vault
+            if vault is not None and not os.path.isabs(vault):
+                vault = os.path.abspath(os.path.join(directory, vault))
+            for folder, linked in links:
+                same_vault = vault is None or os.path.abspath(linked) == os.path.abspath(vault)
+                if same_vault and _same_folder(folder, directory):
+                    return vault if vault is not None and os.path.isdir(vault) else None
         parent = os.path.dirname(directory)
         if parent == directory:
             return None

@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/active-inject.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/active-inject.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -13,7 +13,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/gap-agenda.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/gap-agenda.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -21,7 +21,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/backlog-nudge.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/backlog-nudge.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -29,7 +29,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/log-catchup.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/log-catchup.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -37,7 +37,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/view-render.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/view-render.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -45,7 +45,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/session-capture.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/session-capture.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/session-capture.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/session-capture.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -67,7 +67,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/recall-inject.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/recall-inject.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -75,7 +75,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/nav-inject.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/nav-inject.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -83,7 +83,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/neighbour-updates.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/neighbour-updates.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -91,7 +91,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/counterparty-brief.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/counterparty-brief.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -99,7 +99,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/pulse-reply.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/pulse-reply.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -113,7 +113,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/pretool-orient.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/pretool-orient.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -121,7 +121,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/pretool-host-backup.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/pretool-host-backup.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -129,7 +129,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/pulse-gate.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/pulse-gate.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -144,7 +144,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/session-capture.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/session-capture.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -157,7 +157,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/post-write-reminder.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/post-write-reminder.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -165,7 +165,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/subagent-inject.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/subagent-inject.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -179,7 +179,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/session-capture.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/session-capture.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -187,7 +187,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/stop-log-guardrail.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/stop-log-guardrail.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -195,7 +195,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/answer-quote-check.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/answer-quote-check.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -203,7 +203,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/hygiene-digest.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/hygiene-digest.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -217,7 +217,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/session-capture.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/session-capture.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -231,7 +231,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/session-capture.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/session-capture.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -239,7 +239,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/pulse-session-end.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/pulse-session-end.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -247,7 +247,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/gap-promote.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/gap-promote.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -261,7 +261,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/active-inject.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/active-inject.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
@@ -269,7 +269,7 @@
           },
           {
             "type": "command",
-            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <REPO>/hooks/session-capture.ts",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/session-capture.ts",
             "env": {
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },

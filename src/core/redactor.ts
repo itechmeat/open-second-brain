@@ -1415,7 +1415,9 @@ function isPrivateOrReservedIPv6(ip: string): boolean {
  * gate that would also hit ordinary words.
  *
  * Where the vendor publishes a length, it is the floor here:
- *   - GitLab lists its prefixes (docs.gitlab.com/security/tokens); a
+ *   - GitLab lists its prefixes (docs.gitlab.com/security/tokens) and
+ *     makes the part after one of 20 characters or more, which keeps
+ *     `gldt-model-name` a name; `glpat-` is read from 6 on, as before. A
  *     routable token carries a version, a length and a checksum after two
  *     dots (docs.gitlab.com/development/cells/http_router).
  *   - Doppler publishes the expressions themselves
@@ -1439,7 +1441,8 @@ const VENDOR_TOKEN_RE = new RegExp(
     "\\bxox[baprs]-[A-Za-z0-9-]{6,200}",
     "\\bAKIA[0-9A-Z]{16}\\b",
     "\\bAIza[0-9A-Za-z._-]{10,100}",
-    "\\bgl(?:pat|oas|dt|rtr?|cbt|jsrt|ptt|ft|imt|agent|wt|soat|ffct|hcat)-[A-Za-z0-9_-]{6,300}" +
+    "\\bgl(?:pat-[A-Za-z0-9_-]{6,300}|" +
+      "(?:oas|dt|rtr?|cbt|jsrt|ptt|ft|imt|agent|wt|soat|ffct|hcat)-[A-Za-z0-9_-]{20,300})" +
       "(?:\\.[0-9a-z]{2}\\.[0-9a-z]{9})?",
     "\\bdp\\.(?:ct|pt|st|sa|said|scim|audit)\\.(?:[a-z0-9_-]{2,35}\\.)?[A-Za-z0-9]{40,200}",
     "\\b(?:sb_secret|sbp)_[A-Za-z0-9_-]{16,200}",
@@ -1993,6 +1996,29 @@ const NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
 const COOKIE_WORD_RE =
   /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:Set[-_]?)?Cookie(?:2|(s))?(?![A-Za-z0-9_-])/gi;
 
+/** A cookie name that speaks of a login, whatever its value looks like. */
+const LOGIN_NAME_RE = /^[^=]{0,256}(?:sess|auth|tok|key|csrf|login|user|pass|id=)/i;
+
+/**
+ * A sentence with a `name=word` in it ("Our cookie: theme=Dark setting is
+ * stored"): the value is one short word or a small number, plain words go
+ * on after it to the end of the line, or of the string, and no further pair
+ * follows. A cookie holds no white space.
+ */
+const COOKIE_SENTENCE_RE =
+  /^[^\s=;]{1,256}=(?:[A-Za-z]?[a-z]{1,7}|\d{1,3}) [a-z][^=;"'\\\r\n]*(?:["'\\\r\n]|$)/;
+
+/**
+ * The plain words of an ordinary list, two or more of them ("12 g", "two
+ * cups"), under the `value` of an entry in `cookies`, which a recipe also
+ * has. No cookie: its value holds no white space, and a run of mixed cases
+ * or of letters and digits is no word here.
+ */
+const PLAIN_WORDS_RE =
+  /^(?:\d{1,6}(?:[.,/]\d{1,4})?|[A-Z]?[a-z]{1,15})(?: (?:\d{1,6}|[A-Z]?[a-z]{1,15})){1,8}$/;
+/** The longest text {@link PLAIN_WORDS_RE} is asked about. */
+const PLAIN_WORDS_MAX = 160;
+
 /** A quote with the backslashes that escape it, one level of quoting per doubling. */
 const ESCAPED_QUOTE_RE = /(\\{0,15})(["'`])/y;
 
@@ -2015,11 +2041,32 @@ const COOKIE_NAME_AFTER_RE =
 /** curl's short flags that take no value, any of which may stand before `b` in one word. */
 const CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}";
 
-/** A curl command, a line break, or a cookie flag. */
+/** A curl command (`curl.exe` and `curl-8.1` too), a line break, or a cookie flag. */
 const COOKIE_FLAG_RE = new RegExp(
-  `(\\bcurl\\b)|(\\r\\n?|\\n)|(?<![A-Za-z0-9_-])(?:(--cookie)(?![A-Za-z0-9_-])|-${CURL_SWITCHES}b)`,
+  `(\\bcurl(?![A-Za-z0-9]))|(\\r\\n?|\\n)|(?<![A-Za-z0-9_-])(?:(--cookie)(?![A-Za-z0-9_-])|-${CURL_SWITCHES}b)`,
   "g",
 );
+/** The programs with a `-b` of their own that are known by name, all but `tar` by a subcommand too. */
+const PROGRAM_WITH_B =
+  "(?:(?:docker|podman)\\s{1,8}(?:run|build|create|exec|compose)|" +
+  "git\\s{1,8}(?:checkout|switch|clone|worktree|branch)|tar)";
+
+/**
+ * What stands before a `-b` of another program than curl: any name right
+ * after a `|`, `;` or `&`, or one of {@link PROGRAM_WITH_B} with a few words
+ * and flags after it. Any other words before the flag leave it to curl, for
+ * a word too many hidden is less than a login shown. So does a word with
+ * `curl` in it (`docker run curlimages/curl -b`), a quote, and a name that
+ * is the value of an option or the host.
+ */
+const OTHER_PROGRAM_RE = new RegExp(
+  "(?:[|;&]\\s{1,8}(?!\\S{0,32}curl)[a-z][\\w.-]{0,32}|" +
+    `(?<![^\\s|;&]|(?:^|\\s)(?:-\\S{0,32}|\\S{0,32}curl(?:[-_.][\\w.]{1,16})?)\\s{1,8})${PROGRAM_WITH_B}` +
+    "(?:\\s{1,8}(?!\\S{0,64}curl)[^\\s|;&\"'`]{1,64}){0,6})\\s{1,8}$",
+);
+/** The most of the text before a flag that {@link OTHER_PROGRAM_RE} needs. */
+const OTHER_PROGRAM_WINDOW = 160;
+
 /** What stands between a cookie flag and its value: `=`, white space, or the comma of an array. */
 const COOKIE_FLAG_SIGN_RE = /\\{0,15}["'`]\s{0,256},\s{0,256}|=|(?:[ \t]|[\\^`]\r?\n){1,64}/y;
 /** The same flags as a whole argv item, the cookie glued to `-b` or not. */
@@ -2087,6 +2134,38 @@ function cookieStartsAt(text: string, at: number, limit: number): boolean {
   return COOKIE_PAIR_RE.test(line === -1 ? window : window.slice(0, line));
 }
 
+/** The longest object read as the value of a cookie; browsers keep no longer cookie. */
+const COOKIE_OBJECT_MAX = 4096;
+/** How many that do not close are read in one header, each as far as the longest. */
+const OPEN_OBJECTS_MAX = 8;
+
+/**
+ * Behind the object or array that opens at `at`, whose own quotes close
+ * nothing around it, or -1 when it does not close on its line.
+ */
+function objectEnd(text: string, at: number): number {
+  const limit = Math.min(text.length, at + COOKIE_OBJECT_MAX);
+  let depth = 0;
+  while (at < limit) {
+    const char = text[at]!;
+    if (char === "\n" || char === "\r") return -1;
+    if (char === "\\" && (text[at + 1] === "n" || text[at + 1] === "r")) return -1;
+    const open = char === "\\" || char === '"' ? quoteAt(text, at) : null;
+    if (open?.quote === '"') {
+      // Behind anything else it closes the string around the object.
+      if (!/[{[,:\s]/.test(text[at - 1]!)) return -1;
+      const close = quoteClose(text, open, limit);
+      if (close === -1) return -1;
+      at = close + open.escapes + 1;
+      continue;
+    }
+    if (char === "{" || char === "[") depth += 1;
+    else if ((char === "}" || char === "]") && --depth === 0) return at + 1;
+    at += 1;
+  }
+  return -1;
+}
+
 /**
  * Where an unquoted cookie ends: with its line, at an escaped line break
  * (a header inside a JSON string), at a quote that closes the string around
@@ -2095,6 +2174,7 @@ function cookieStartsAt(text: string, at: number, limit: number): boolean {
  */
 function bareCookieEnd(text: string, from: number, word: boolean): number {
   let at = from;
+  let tries = OPEN_OBJECTS_MAX;
   while (at < text.length) {
     const char = text[at]!;
     if (char === "\n" || char === "\r") return at;
@@ -2103,6 +2183,12 @@ function bareCookieEnd(text: string, from: number, word: boolean): number {
     const pair = char === ";" ? matchAt(NEXT_COOKIE_PAIR_RE, text, at) : null;
     if (pair !== null) {
       at += pair[0].length;
+      continue;
+    }
+    if (tries > 0 && (char === "{" || char === "[") && at > from && text[at - 1] === "=") {
+      const end = objectEnd(text, at);
+      if (end === -1) tries -= 1;
+      at = end === -1 ? at + 1 : end;
       continue;
     }
     const open = char === "\\" || char === '"' || char === "'" ? quoteAt(text, at) : null;
@@ -2223,6 +2309,11 @@ function hideCookieList(text: string, out: Rewriter, from: number): number {
       const value = quoteAt(text, at);
       if (value !== null) {
         const empty = quoteClose(text, value, value.start + value.escapes + 1) === value.start;
+        const close = quoteClose(text, value, value.start + PLAIN_WORDS_MAX);
+        if (close !== -1 && PLAIN_WORDS_RE.test(text.slice(value.start, close))) {
+          at = close + value.escapes + 1;
+          continue;
+        }
         at = empty ? value.start + value.escapes + 1 : hideQuoted(text, out, value, value.start);
         continue;
       }
@@ -2265,6 +2356,7 @@ function hideCookieHeader(text: string, out: Rewriter, word: number, from: numbe
   const start = text.slice(at, at + COOKIE_WINDOW);
   if (sign[0] === ":" && /^[^=]*\[/.test(start)) return from;
   if (sign[1] !== ":" && /^[^=]*==/.test(start)) return from;
+  if (COOKIE_SENTENCE_RE.test(start) && !LOGIN_NAME_RE.test(start)) return from;
   const end = bareCookieEnd(text, at, false);
   // On a line of its own the value is quoted, as every `key: value` is: bare, the
   // placeholder would not parse as YAML.
@@ -2311,6 +2403,11 @@ function commandGoesOn(text: string, at: number): boolean {
   return /[\\^`,][ \t]{0,64}$/.test(text.slice(Math.max(0, at - 66), at));
 }
 
+/** Whether the flag at `at` belongs to another program than the curl before it. */
+function otherProgramAt(text: string, at: number): boolean {
+  return OTHER_PROGRAM_RE.test(text.slice(Math.max(0, at - OTHER_PROGRAM_WINDOW), at));
+}
+
 /**
  * The value of curl's cookie flag. `--cookie` says so by itself; `-b` is a
  * flag of many programs, so it is read only behind `curl` in the same
@@ -2325,7 +2422,7 @@ function redactCookieFlags(text: string): string {
     if (match === null) return out.done();
     if (match[1] !== undefined) curl = true;
     else if (match[2] !== undefined) curl &&= commandGoesOn(text, match.index);
-    else if (curl || match[3] !== undefined) {
+    else if (match[3] !== undefined || (curl && !otherProgramAt(text, match.index))) {
       const from = match.index + match[0].length;
       const sign = matchAt(COOKIE_FLAG_SIGN_RE, text, from);
       let at = from + (sign?.[0].length ?? 0);
@@ -2350,7 +2447,7 @@ function redactCookieFlags(text: string): string {
 
 /** Every reading of a login cookie, over what the rules for labelled values left. */
 function redactCookies(text: string): string {
-  if (!/cookie|\bcurl\b/i.test(text)) return text;
+  if (!/cookie|curl/i.test(text)) return text;
   const plain = redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
   return redactCookieLayouts(redactCookieNames(plain));
 }
@@ -3626,8 +3723,8 @@ function argvValueOfCookieFlag(flag: unknown, item: unknown): boolean {
   return match !== null && match[0] === flag && match[1] === undefined && item.includes("=");
 }
 
-/** The program name of curl in an argv array. */
-const CURL_PROGRAM_RE = /(?:^|[\\/])curl(?:\.exe)?$/i;
+/** The program name of curl in an argv array, `curl.exe`, `curl-8.1` and an image's tag too. */
+const CURL_PROGRAM_RE = /(?:^|[\\/])curl(?![A-Za-z0-9])[^\\/\s]{0,64}$/i;
 
 /**
  * True when the item at `index` is a value by the item before it: the
@@ -3651,15 +3748,13 @@ export function itemHoldsCredential(
   );
 }
 
-/** The items of an argv array, a cookie glued to curl's `-b` hidden; any other item stays. */
+/** The items of an argv array, one with the cookie glued to curl's `-b` hidden; any other stays. */
 export function gluedCookiesHidden(items: ReadonlyArray<unknown>): ReadonlyArray<unknown> {
-  let curl = false;
+  let curl = typeof items[0] === "string" && /curl/i.test(items[0]);
   return items.map((item) => {
     if (typeof item !== "string") return item;
     curl ||= CURL_PROGRAM_RE.test(item);
-    const pair = curl ? COOKIE_FLAG_ITEM_RE.exec(item)?.[1] : undefined;
-    if (pair === undefined) return item;
-    return `${item.slice(0, item.indexOf(pair))}${PLACEHOLDER}`;
+    return curl && COOKIE_FLAG_ITEM_RE.exec(item)?.[1] !== undefined ? PLACEHOLDER : item;
   });
 }
 
@@ -3675,7 +3770,8 @@ export function isCookieEntry(item: unknown): item is Record<string, unknown> {
     ("name" in item || "key" in item) &&
     "value" in item &&
     item.value !== "" &&
-    item.value !== PLACEHOLDER
+    item.value !== PLACEHOLDER &&
+    !(typeof item.value === "string" && PLAIN_WORDS_RE.test(item.value))
   );
 }
 

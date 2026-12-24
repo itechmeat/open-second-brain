@@ -273,6 +273,20 @@ describe("the list of flags", () => {
     );
   });
 
+  test("stands before every inline script the product starts", () => {
+    const starts: string[] = [];
+    for (const file of new Bun.Glob("{src,hooks}/**/*.ts").scanSync(REPO)) {
+      const text = readFileSync(join(REPO, file), "utf8");
+      for (const [, before] of text.matchAll(/\[([^[\]]*)"-e",\s*[A-Z_]+\]/g)) {
+        starts.push(`${file.replaceAll("\\", "/")}: ${before!.includes("...bunStartFlags(")}`);
+      }
+    }
+    expect(starts.toSorted()).toEqual([
+      "src/core/maintenance/o2b-command.ts: true",
+      "src/core/pages/opener.ts: true",
+    ]);
+  });
+
   test("the launchers that source the precheck pass its list on", () => {
     for (const name of ["o2b", "o2b-mcp", "o2b-aider", "vault-log"]) {
       const runs = readFileSync(join(REPO, "scripts", name), "utf8")
