@@ -18,28 +18,34 @@ The audit trail judges a field name by its last words: `api_key`, `githubToken` 
 
 `by_source` and `verdicts` at the top of a payload are maps whose keys are references to pages and sessions, not field names. Their keys are not judged; their values go through the text pass.
 
+Under a flag about a credential (`has_password`, `missing_credentials`) and under a name with a `/` in it, which may be the reference of a page or a parameter's path, only a text is hidden; a number, a switch and a list stay. `pwd` with an absolute path is the working directory of a shell and stays.
+
 ## Decision 3: settings tables
 
 A row is read as a setting and its value in two layouts:
 
 1. A column header has the word `value`, `values` or `val` in it (`default_value`, `Value (prod)`). The cells of such columns are hidden in a row where another cell names a credential, and so are cells past the header, which an unquoted delimiter split off the value.
-2. The table has exactly two columns and no such header. The second cell is hidden when the first names a credential. This is the reading a line `password: text` gets already. The first record counts as a row, because an export without a header starts with data; a header such as `token,count` loses its second word by that, which is accepted.
+2. The table has exactly two columns and no such header. The second cell is hidden when the first names a credential. This is the reading a line `password: text` gets already. The first record counts as a row, because an export without a header starts with data; a header such as `token,rate` loses its second word by that, which is accepted. A table whose second heading says that the column holds something else (`status`, `type`, `definition`, `count`, `views` and the like) is no list of settings.
 
-A cell names a credential when it is a name, not a sentence (at most three words, no sentence punctuation), and `keyHidesValue` says so, or when it is one identifier of several words whose last is `key` (`openai_key`). Names of keys that are no secret stay: `primary`, `foreign`, `public`, `sort`, `partition`, `cache`, `dedupe`, `idempotency` and `hot` before `key`.
+A cell names a credential when it is a name, not a sentence (at most three words, no sentence punctuation), and `keyHidesValue` says so, also with a word after it that says which one (`password_prod`, `Password (new)`). It does not when it is several words that start with an action (`Reset password`), is the text id of an interface (`form.label.password`) or names the mark of a language model or a price (`eos_token`, `price_per_token`). A switch, an empty word and a decimal number are never hidden.
+
+One identifier of several words that ends in `key` may name a credential or an id. Its value decides: only a long value with letters and digits is hidden, unless it is a file or an id in parts (`agent:main:12`). Known names of ids (`primary_key`, `issue_key`, `object_key` and the like) stay in any case.
+
+Not read as settings: a table with a column for each environment, one with a title row above its header, and a `.csv` with another delimiter than a comma or a semicolon.
 
 The names are read from the source cells, before anything is hidden in them. A data dictionary (`column,type,nullable`) is no list of settings, and its cells stay.
 
-The archived copy of a table source passes through the same reading, the columns headed by a credential name included, before the text pass. Only the cells concerned are replaced; every other byte, quoting and line ends included, stays. A table whose quoting never closes is read line by line.
+The archived copy of a table source passes through the same reading, the columns headed by a credential name included, before the text pass. A column whose name only ends in `key` keeps its short values there, which the note hides. Only the cells concerned are replaced; every other byte, quoting and line ends included, stays. A table whose quoting never closes is read line by line.
 
 ## Decision 4: labels and token redaction
 
-With token redaction on, a mark is set before each value whose label ends in a suffix such as `_KEY`, and the token pass runs over the marked text. The value is then found by its mark even when its label is gone, whatever token shape took it, so a shape added later needs no change here. Where a base64 run holds the end of the label, the sign and the start of the value, all of it is replaced at once.
+With token redaction on, a mark is set before each value whose label ends in a suffix such as `_KEY`, and the token pass runs over the marked text. The value is then found by its mark even when its label is gone, whatever token shape took it, so a shape added later needs no change here. A cookie whose name stands inside a base64 run is hidden before the pass takes that name, since its later pairs would lose it. Where a base64 run holds the end of the label, the sign and the start of the value, all of it is replaced at once.
 
 ## Decision 5: terminal colour codes
 
-A colour code is the escape byte or one of its written forms, then `[`, any number of digits, `;` and `:`, then a letter. The passes run over the text as before. When the text holds a code, a mark is set after each one, the passes run once more over that result, and the marks are taken out. The mark is a character that is no word character and that the text does not hold. The scan window is applied once, to the text without marks. The codes stay in the stored text unless they are part of a hidden value.
+A colour code is the escape byte or one of its written forms (`\x1b`, `\033`, `\e`, `^[`), then `[`, any number of digits, `;` and `:`, then a letter. The passes run over the text as before. When the text holds a code, a mark is set after each one, the passes run once more over that result, and the marks are taken out. The mark is a character that is no word character and that the text does not hold. The scan window is applied once, to the text without marks. The codes stay in the stored text unless they are part of a hidden value.
 
-Two laws follow: what is hidden after a space is hidden after a code, and what was hidden before is hidden now.
+Two laws follow: what is hidden after a space is hidden after a code, and what was hidden before is hidden now. The first does not cover a code inside the value of an earlier label: there the first reading ends the value as it always did, and the second law forbids to read it anew.
 
 ## Decision 6: password share links
 
@@ -59,17 +65,17 @@ Any other link keeps its fragment, one to another page of the same service inclu
 
 The rule is a function of its own, `stripSignInSecrets`, and is no part of the general text pass: a tool result or an audit row may hold a number beside such a word for good reason. It runs where the product stores text it received.
 
-A code is 4 to 8 digits, two groups of 3 or 4 digits, or 6 to 10 capitals and digits with both in it. It is hidden when a sentence binds it to a sign-in:
+A code is 4 to 8 digits, two groups of 3 or 4 digits, 6 to 10 capitals and digits with both in it, or two groups of four of them (`8F43-6FCF`). It is hidden when a sentence binds it to a sign-in:
 
-- a phrase that names such a code (`verification code`, `sign-in code`, `login code`, `security code`, `authentication code`, `2FA code`, `one-time password`, `one-time PIN`, `OTP`, `passcode`), with up to five words after `for`, `to` or `from`, then `is`, `:`, `=` or `-`, then the code; the code right behind the phrase when it has six characters or more; or the code alone on the next line that is not empty;
-- the code, then `is your`, then up to three words, then `code`, `OTP`, `passcode` or `PIN`;
+- a phrase that names such a code (`verification code`, `sign-in code`, `login code`, `security code`, `authentication code`, `2FA code`, `one-time password`, `one-time PIN`, `OTP`, `passcode`, `password reset code`, `your code`), with up to five words after `for`, `to` or `from`, then `is`, `:`, `=` or `-`, then the code; after the bar of a table, and with a sender's name inside `your ... code`, a code of six characters or more; the code right behind the phrase when it has six characters or more; or a code of five characters or more alone on the next line that is not empty, where one line that asks to enter it may stand between;
+- the code, then `is your`, then up to three words, then `code`, `OTP`, `passcode`, `PIN` or `one-time password`, unless the words go on to a piece of a program (`your code coverage`);
 - `your code is`, then the code;
-- `enter` or `use`, the code, then `to sign in`, `to log in` or `to verify`;
+- `enter` or `use`, a code of six characters or more, then `to sign in`, `to log in` or `to verify`, or the code after `enter this code to sign in:`;
 - a last line that binds a code to a site (`@example.com #482913`), which needs no words.
 
-`code` alone binds nothing, so an error code, a discount code and a postal code stay. A year, the name of a standard or an algorithm (`RFC6238`, `SHA256`) and a number after `line` or `PR` are no codes.
+`code` alone binds nothing, so an error code, a discount code and a postal code stay. A year, the name of a standard or an algorithm (`RFC6238`, `SHA256`), of an error or a ticket (`TS2345`, `JIRA1234`), a number of up to five digits before a counted word (`1200 lines`) and a number after `line` or `PR` are no codes. A ticket such as `ABC-123` looks like a code of two groups and stays.
 
-A login link has a path segment that names the action (`magic-link`, `login`, `reset-password`, `verify-email`, `confirm`, `invite`) and an opaque value in a later segment or a query field: at least 16 characters of letters, digits, `-`, `_` or `.` with a letter and a digit in it. Scheme and host stay. A link ends at white space, a quote, a closing bracket or `<`.
+A login link has a path segment that names the action (`magic-link`, `login`, `reset-password`, `verify-email`, `confirm`, `invite`), in any spelling (`reset_password`, `resetPassword`), and an opaque value in a later segment or a query field: at least 16 characters that mix letters and digits as random text does. Fields that say where to go, who asks or where a visit came from (`next`, `client_id`, `utm_source`), the files of a page and the hashes of a source repository are no such value. Scheme and host stay. A link ends at white space, a quote, a closing bracket or `<`.
 
 Where it runs:
 
@@ -80,7 +86,7 @@ Where it runs:
 | An activity row, a stored session payload | with the text pass; this includes compaction extracts, host memory writes and session summaries |
 | An ingested source | the summary, the derived section and the archived copy |
 
-Digests of a text (`text_hash`, the id of a capture) are computed after the strip.
+Digests of a text (`text_hash`, the id of a capture, the content hash of an extract or a summary, the hash of a prompt) are computed after the strip: a digest of the original would let a short code be found by trying.
 
 What stays as it is: a file of the user in the vault, which the search reads as it stands; a quote on the task board and in a distilled source, which has to match its original; the address a source is known by.
 
@@ -88,7 +94,7 @@ What stays as it is: a file of the user in the vault, which the search reads as 
 
 These readings stand beside the cookie rules and run on what those left.
 
-1. **Names.** A name whose words hold `cookie`, followed at most by `header`, `string`, `value` or `jar`, is read like the header: `SESSION_COOKIE`, `cookie_header`, `requestCookie`, a `cookieJar` list. Its value is hidden when it holds a `name=` pair or is a random value. `SESSION_COOKIE=laravel_session`, `cookie_name` and `COOKIE_DOMAIN` stay.
+1. **Names.** A name whose words hold `cookie`, followed at most by `header`, `string`, `value` or `jar`, is read like the header: `SESSION_COOKIE`, `cookie_header`, `requestCookie`, a `cookieJar` list. Its value is hidden when it holds a `name=` pair or is a random value. A name that tells something about a cookie (`hasCookie`) and an attribute alone (`SameSite=Lax`) stay. `SESSION_COOKIE=laravel_session`, `cookie_name` and `COOKIE_DOMAIN` stay.
 2. **Layouts.** The name in bold or code marks, in the cell of a table before the value, on a line of its own before the value (a copied header list, a YAML block), and the lines a folded header goes on with. curl's `-H` with the header glued to it.
 3. **Trees.** `redactStructured` and the stored rows read a pair and a flat list of headers, the cookie glued to curl's `-b`, and the entries of a cookie list named by `key`. Both use one function for an item that is a value by the item before it.
 
@@ -96,7 +102,7 @@ XML, url-encoded text, printed objects of programs, a map of names to values and
 
 ## Decision 9: one redactor for the `--json` envelope
 
-The envelope around the output of a command without a JSON form of its own used a list of words of its own. It now uses the common redactor, with URL credentials and the vendor token shapes, but without the pass for long mixed runs, since a caller reads ids and file names from that output. A new option of the redactor, `redactVendorTokens`, selects that. The words of the common list are also read at the end of a longer word there, as the envelope did before. The redactor is loaded only when such output is written, so no start loads more. The script `o2b completions` prints is made from the command manifest alone and passes unread: its list of flag names would read as a credential flag with its value.
+The envelope around the output of a command without a JSON form of its own used a list of words of its own. It now uses the common redactor, with URL credentials and the vendor token shapes, but without the pass for long mixed runs, since a caller reads ids and file names from that output. A new option of the redactor, `redactVendorTokens`, selects that. The words of the common list are also read at the end of a longer word there, as the envelope did before. The redactor is loaded only when such output is written, so no start loads more. Where a flag is followed by another flag, as in help and completion scripts, the second is no value of the first there.
 
 ## Modules
 

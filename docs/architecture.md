@@ -428,8 +428,10 @@ Three more readings hold for all text the redactor sees:
 3. Token redaction only adds: what is hidden without it is hidden with it.
 
 A table that lists settings (CSV or TSV) has the value of a setting named as a
-credential replaced, in the note and in the archived copy. A stored activity row
-has the whole value of such a field replaced, whatever its type.
+credential replaced, in the note and in the archived copy. Under a name that only
+ends in `key`, a long value with letters and digits is replaced, and an id stays.
+A stored activity row has the whole value of a field named as a credential
+replaced, whatever its type; a flag such as `has_password` stays.
 
 Text that comes from outside also loses its one-time codes and login links
 before it is stored: a captured message, a session transcript with the notes,
