@@ -41,6 +41,12 @@ const CATALOGUE = {
     { name: "core/notes", layer: "domain" },
   ),
 };
+const SESSIONS_MODULE = {
+  "docs/module-catalogue.json": catalogue(FS_ROW, { name: "core/sessions", layer: "domain" }),
+  "src/core/sessions/module.json": declaration("domain"),
+  "src/core/sessions/index.ts": `export { open } from "./open.ts";\n`,
+  "src/core/sessions/open.ts": `export const open = 1;\n`,
+};
 
 const takes = (target: string, names: string): string =>
   `import { ${names} } from "../${target.slice("src/".length)}";\nexport const taken = [${names}];\n`;
@@ -169,10 +175,7 @@ describe("a declaration records only what a caller took before", () => {
     const relay = "src/core/loose/relay.ts";
     const moved = "src/core/loose/moved-relay.ts";
     const base = recorded({
-      "docs/module-catalogue.json": catalogue(FS_ROW, { name: "core/sessions", layer: "domain" }),
-      "src/core/sessions/module.json": declaration("domain"),
-      "src/core/sessions/index.ts": `export { open } from "./open.ts";\n`,
-      "src/core/sessions/open.ts": `export const open = 1;\n`,
+      ...SESSIONS_MODULE,
       [relay]: `export * from "../fs/index.ts";\n`,
       [OWN]: `import * as relay from "../core/loose/relay.ts";\nexport const taken = relay;\n`,
     });
@@ -189,6 +192,28 @@ describe("a declaration records only what a caller took before", () => {
     );
     expect(findings).toHaveLength(1);
     expect(findings[0]).toContain("the name of the whole file has no origin in the base");
+  });
+
+  test("a caller that follows two whole files merged into one is accepted", () => {
+    const left = "src/core/loose/left.ts";
+    const right = "src/core/loose/right.ts";
+    const merged = "src/core/loose/merged.ts";
+    const base = recorded({
+      ...SESSIONS_MODULE,
+      [left]: `export * from "../fs/index.ts";\n`,
+      [right]: `export * from "../sessions/index.ts";\n`,
+      [OWN]: `import * as left from "../core/loose/left.ts";\nimport * as right from "../core/loose/right.ts";\nexport const taken = [left, right];\n`,
+    });
+    const root = copyOf(base);
+    remove(root, left);
+    remove(root, right);
+    write(root, {
+      [merged]: `export * from "../fs/index.ts";\nexport * from "../sessions/index.ts";\n`,
+      [OWN]: `import * as merged from "../core/loose/merged.ts";\nexport const taken = merged;\n`,
+    });
+    expect(update(root, base).code).toBe(0);
+    expect(read(root, LIST)).toContain(`${merged}\n`);
+    expect(check(root, base).findings).toEqual([]);
   });
 
   test("a moved file whose star crosses a module the base did not declare is refused", () => {

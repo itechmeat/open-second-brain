@@ -205,7 +205,13 @@ export class CallerOrigins {
       const from = new Set<string>();
       const lost: string[] = [];
       for (const name of names) {
-        const origins = listed.filter((file) => this.lostName(file, name, target));
+        if (name === WHOLE_FILE) {
+          const whole = this.wholeOrigins(listed, target);
+          if (whole.lost) lost.push(name);
+          for (const file of whole.origins) from.add(file);
+          continue;
+        }
+        const origins = listed.filter((file) => this.lostName(file, name));
         if (origins.length === 0) lost.push(name);
         for (const file of origins) from.add(file);
       }
@@ -338,19 +344,36 @@ export class CallerOrigins {
       });
   }
 
+  /** Whether `file` held `name` in the base and holds it no longer. */
+  private lostName(file: string, name: string): boolean {
+    return this.baseFinder.holds(file, name) && !this.tree.holds(file, name);
+  }
+
+  /** Whether `file` held the star over the declared module `star` in the base and holds it no longer. */
+  private hasLostStar(file: string, star: string): boolean {
+    return (
+      this.baseFinder.declaredStarTargets(file).includes(star) &&
+      !this.tree.declaredStarTargets(file).includes(star)
+    );
+  }
+
   /**
-   * Whether `file` held `name` in the base and holds it no longer, with
-   * `target` the file the name is taken from in the tree.
+   * The listed files that account for every declared module star of `target`,
+   * each star from a file that held it in the base and holds it no longer.
    */
-  private lostName(file: string, name: string, target: string): boolean {
-    if (name !== WHOLE_FILE) {
-      return this.baseFinder.holds(file, name) && !this.tree.holds(file, name);
+  private wholeOrigins(
+    listed: ReadonlyArray<string>,
+    target: string,
+  ): { readonly origins: ReadonlyArray<string>; readonly lost: boolean } {
+    const stars = this.tree.declaredStarTargets(target);
+    const origins = new Set<string>();
+    let lost = stars.length === 0;
+    for (const star of stars) {
+      const found = listed.filter((file) => this.hasLostStar(file, star));
+      if (found.length === 0) lost = true;
+      for (const file of found) origins.add(file);
     }
-    const wanted = this.tree.declaredStarTargets(target);
-    if (wanted.length === 0) return false;
-    const before = new Set(this.baseFinder.declaredStarTargets(file));
-    const after = new Set(this.tree.declaredStarTargets(file));
-    return wanted.every((star) => before.has(star) && !after.has(star));
+    return { origins: [...origins], lost };
   }
 
   /** The files on the base list of `caller` that are gone or changed. */
