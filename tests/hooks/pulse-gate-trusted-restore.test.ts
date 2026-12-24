@@ -31,6 +31,9 @@ const REFUSED: ReadonlyArray<string> = [
   `bun src/cli/main.ts brain bank-import bank.json ${TRUST}`,
   `npx open-second-brain brain bank-import bank.json ${TRUST}`,
   `${IMPORT} "$FILE" --trusted-$REST`,
+  // An unquoted value that is empty is no word: the flag takes the next one.
+  `${IMPORT} bank.json --agent $X -- ${TRUST}`,
+  `${IMPORT} bank.json --agent $X --help ${TRUST}`,
   `F=${TRUST}; ${IMPORT} bank.json $F`,
   `ARGS="bank.json ${TRUST}"; ${IMPORT} $ARGS`,
   `ARGS=(bank.json ${TRUST}); ${IMPORT} "\${ARGS[@]}"`,
@@ -52,6 +55,7 @@ const PASSES: ReadonlyArray<string> = [
   // The parser takes no flag here: a value, an operand, a call for help.
   `${IMPORT} bank.json --agent ${TRUST}`,
   `${IMPORT} -- ${TRUST}`,
+  `${IMPORT} bank.json --agent "$X" -- ${TRUST}`,
   `${IMPORT} --help`,
   `${IMPORT} ${TRUST} --help`,
   // The flag on another command.

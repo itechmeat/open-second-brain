@@ -2620,7 +2620,11 @@ function importIsTrusted(
     else if (certain && IMPORT_VALUE_FLAGS.has(word.value)) {
       i += 1;
       const value = words[i];
-      if (value?.computed && value.spreads && holdsTrust(value, evidence)) return true;
+      if (value?.computed && value.spreads) {
+        if (holdsTrust(value, evidence)) return true;
+        // Empty, it is no word, and the flag takes the word behind it.
+        certain = false;
+      }
     } else if (word.value === TRUSTED_RESTORE_FLAG) trusted = true;
     else if (word.value === "--help") help = true;
   }
