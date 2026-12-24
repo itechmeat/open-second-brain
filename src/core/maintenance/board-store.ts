@@ -9,8 +9,7 @@
  */
 
 import { resolveDeviceId } from "../config.ts";
-import { DEVICE_ID_ENV } from "../paths/index.ts";
-import { readerRequestRuns } from "../runtime/index.ts";
+import { DEVICE_ID_ENV, readerRequestRuns } from "../paths/index.ts";
 import { storeFor } from "../store/dual-write.ts";
 import { assertStoreIdentityForWrite } from "../store/store-identity.ts";
 import { inspectStore, type StoreHandle } from "../store/store-open.ts";

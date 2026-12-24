@@ -49,7 +49,7 @@ import {
   type SearchVerbFlags,
 } from "../helpers.ts";
 import { parseFlags } from "../../argparse.ts";
-import { runAsReader } from "../../../core/runtime/index.ts";
+import { runAsReader } from "../../../core/paths/index.ts";
 import type { ResolvedSearchConfig } from "../../../core/search/index.ts";
 
 /**

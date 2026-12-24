@@ -12,8 +12,7 @@ import {
   appendContinuityRecord,
   listContinuityRecords,
 } from "../../src/core/audit/continuity/store.ts";
-import { TRANSPORT_REACH, withConfigFile } from "../../src/core/paths/index.ts";
-import { runAsReader } from "../../src/core/runtime/index.ts";
+import { runAsReader, TRANSPORT_REACH, withConfigFile } from "../../src/core/paths/index.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
 import { ADVISORY_KEY_VAR, decisionEntries, setKey } from "../helpers/advisory-decision-harness.ts";
 import { startFakeSystemOne, type SystemOneRequestLog } from "../helpers/fake-decision-provider.ts";

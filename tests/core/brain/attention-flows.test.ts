@@ -9,7 +9,7 @@ import {
   listAttentionFlows,
   renderAttentionFlow,
 } from "../../../src/core/delivery/attention-flows.ts";
-import { runAsReader } from "../../../src/core/runtime/index.ts";
+import { runAsReader } from "../../../src/core/paths/index.ts";
 import { applyRecurrenceEvidence } from "../../../src/core/commitments/recurrence.ts";
 import { reconcileProceduralMemory } from "../../../src/core/surface/procedural-memory.ts";
 import { writeFrontmatterAtomic } from "../../../src/core/vault.ts";

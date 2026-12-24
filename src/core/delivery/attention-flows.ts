@@ -23,7 +23,7 @@ import { isStoreOnly } from "../store/store-only.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import { foldIncomplete } from "../store/lane-entry-store.ts";
-import { readerRequestRuns } from "../runtime/index.ts";
+import { readerRequestRuns } from "../paths/index.ts";
 
 export type AttentionFlowAction =
   | "open_proposals"

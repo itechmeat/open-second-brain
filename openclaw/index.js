@@ -77,15 +77,11 @@ function callerCwd() {
   const connection = storage.getStore();
   return connection === undefined ? realCwd() : connection.cwd;
 }
-function readerRequestRuns() {
-  return readerRequest.getStore() === true;
-}
-var storage, realEnv, realCwd, readerRequest, SHARED_SESSION_ONLY_ENV;
+var storage, realEnv, realCwd, SHARED_SESSION_ONLY_ENV;
 var init_connection_context = __esm(() => {
   storage = new AsyncLocalStorage;
   realEnv = process.env;
   realCwd = process.cwd.bind(process);
-  readerRequest = new AsyncLocalStorage;
   SHARED_SESSION_ONLY_ENV = Object.freeze([
     "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
     "OPEN_SECOND_BRAIN_SESSION_ID",
@@ -775,7 +771,11 @@ var init_frontmatter_block = __esm(() => {
 });
 
 // src/core/paths/transport-reach.ts
-var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH;
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+function readerRequestRuns() {
+  return readerRequest.getStore() === true;
+}
+var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, readerRequest;
 var init_transport_reach = __esm(() => {
   TRANSPORT_REACH = Object.freeze({
     local: "local",
@@ -786,6 +786,7 @@ var init_transport_reach = __esm(() => {
     TRANSPORT_REACH.remote
   ]);
   MAINTENANCE_LANE_REACH = TRANSPORT_REACH.local;
+  readerRequest = new AsyncLocalStorage2;
 });
 
 // src/core/paths/visibility.ts
@@ -1363,7 +1364,7 @@ var init_platform_dirs = __esm(() => {
 });
 
 // src/core/paths/config-file.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 import { readFileSync as readFileSync3, statSync as statSync5 } from "node:fs";
 import { join as join4 } from "node:path";
 function operationConfigPath() {
@@ -1463,8 +1464,8 @@ var init_config_file = __esm(() => {
       this.path = path;
     }
   };
-  operationConfig = new AsyncLocalStorage2;
-  commandLine = new AsyncLocalStorage2;
+  operationConfig = new AsyncLocalStorage3;
+  commandLine = new AsyncLocalStorage3;
   BRAIN_VERBS_WITH_CONFIG = new Set(["claims", "init"]);
 });
 
@@ -12080,7 +12081,7 @@ function gateHolderLiveness(gate, judge, probes) {
 var QUERY_TIMEOUT_MS2 = 15000;
 
 // src/core/migration-gate.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 import { mkdirSync as mkdirSync17, readFileSync as readFileSync22, realpathSync as realpathSync6, statSync as statSync20, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute10, join as join34, relative as relative12, resolve as resolve21, sep as sep9 } from "node:path";
 function gateRunKind(gate) {
@@ -12356,8 +12357,8 @@ var init_migration_gate = __esm(() => {
   });
   NAMES = new Map;
   HOLDERS = new Map;
-  JUDGE = new AsyncLocalStorage3;
-  REFUSALS = new AsyncLocalStorage3;
+  JUDGE = new AsyncLocalStorage4;
+  REFUSALS = new AsyncLocalStorage4;
 });
 
 // src/core/brain/vault-identity.ts
@@ -13498,13 +13499,13 @@ var init_fold_signals = __esm(() => {
 });
 
 // src/core/store/caller-reach.ts
-import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
 function privateWithheld() {
   return storage2.getStore() === true;
 }
 var storage2;
 var init_caller_reach = __esm(() => {
-  storage2 = new AsyncLocalStorage4;
+  storage2 = new AsyncLocalStorage5;
 });
 
 // src/core/store/read/read-view.ts
@@ -15584,13 +15585,13 @@ var init_origin_channel = __esm(() => {
 });
 
 // src/core/store/operation-scope.ts
-import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage6 } from "node:async_hooks";
 function activeOperationPrivate() {
   return storage3.getStore()?.() ?? false;
 }
 var storage3;
 var init_operation_scope = __esm(() => {
-  storage3 = new AsyncLocalStorage5;
+  storage3 = new AsyncLocalStorage6;
 });
 
 // src/core/store/dual-write.ts

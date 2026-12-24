@@ -21,8 +21,7 @@ import {
   type ShardedRow,
 } from "../../brain/ledger-shards.ts";
 import { withReferenceFold } from "../../brain/artifact-ref-resolve.ts";
-import { shardedFileName } from "../../paths/index.ts";
-import { runAsRecorder } from "../../runtime/index.ts";
+import { runAsRecorder, shardedFileName } from "../../paths/index.ts";
 import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import {

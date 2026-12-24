@@ -32,14 +32,13 @@ import {
   resolveAppendShardId,
   type LedgerShardGrammar,
 } from "../brain/ledger-shards.ts";
-import { shardedFileName } from "../paths/index.ts";
+import { readerRequestRuns, shardedFileName } from "../paths/index.ts";
 import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../store/dual-write-records.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
-import { readerRequestRuns } from "../runtime/index.ts";
 
 /** On-disk schema version stamped on every metric record. */
 export const METRICS_SCHEMA_VERSION = "o2b.metrics.v1";

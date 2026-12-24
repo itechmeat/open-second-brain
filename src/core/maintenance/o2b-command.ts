@@ -19,7 +19,8 @@
  * the CLI, which finds Bun on PATH or in `~/.bun/bin`, and `bun` on PATH
  * for any other entry script and on Windows.
  */
-import { callerCwd, callerSpawnCwd, readerRequestRuns } from "../runtime/index.ts";
+import { readerRequestRuns } from "../paths/index.ts";
+import { callerCwd, callerSpawnCwd } from "../runtime/index.ts";
 import { closeSync, mkdirSync, openSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";

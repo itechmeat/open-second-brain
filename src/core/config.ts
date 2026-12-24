@@ -7,7 +7,7 @@
  * via parallel suites in tests/core/config.test.ts.
  */
 
-import { callerCwd, readerRequestRuns } from "./runtime/connection-context.ts";
+import { callerCwd } from "./runtime/connection-context.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
@@ -16,7 +16,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
 import { processDirsEnv } from "./runtime/platform-dirs.ts";
-import { isSecretReferenceValue, SecretReferenceError } from "./paths/index.ts";
+import { isSecretReferenceValue, readerRequestRuns, SecretReferenceError } from "./paths/index.ts";
 import {
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
