@@ -1781,7 +1781,8 @@ volunteers.
 Workspace reach: a `.o2b-vault.json` pointer file written by
 `o2b brain project link` binds any project directory (repo, monorepo
 package, worktree) to its owning vault; `resolveVault` walks up from
-the working directory and honours the nearest pointer after the
+the working directory and follows the nearest pointer linked on this
+machine (one that came with the project counts as absent) after the
 `VAULT_DIR` env override and before the profile chain, so commands run
 from a linked tree resolve the right Brain with zero per-command
 flags. External vaults attach as read-only recall sources

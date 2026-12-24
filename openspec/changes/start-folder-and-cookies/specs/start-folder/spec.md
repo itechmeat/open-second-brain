@@ -2,13 +2,13 @@
 
 ## Purpose
 
-What the folder a command, a hook or a tool server of Open Second Brain starts in may decide about it: it stays the working folder, and the settings files the runtime would read there decide nothing.
+What the folder a command, a hook or a tool server of Open Second Brain starts in may decide about it: it stays the working folder, and neither the settings files the runtime would read there, nor a link file that came with it, nor the programs its git configuration names decide anything.
 
 ## ADDED Requirements
 
 ### Requirement: The runtime's settings files of the start folder decide nothing
 
-A command, a hook and a tool server SHALL start without the `.env` files, the `bunfig.toml`, the `.npmrc` and, with Bun 1.3.2 or newer, the `tsconfig.json` of the folder they start in. No variable of these files SHALL reach the process, no code they name SHALL run, and no package SHALL be installed on the way. Outside this requirement is the first process of a command that Bun itself starts by name in an install from the npm registry.
+A command, a hook and a tool server SHALL start without the `.env` files, the `bunfig.toml`, the `.npmrc` and, with Bun 1.2.19 or newer, the `tsconfig.json` of the folder they start in. No variable of these files SHALL reach the process, no code they name SHALL run, and no package SHALL be installed on the way. Outside this requirement is the first process of a command that Bun itself starts by name in an install from the npm registry.
 
 #### Scenario: A project with settings files of its own
 
@@ -90,3 +90,54 @@ A command that is registered as a full Bun command SHALL carry the flags from it
 
 - **WHEN** the script behind the flags does not exist any more
 - **THEN** the check of the registered command says so and names the script
+
+### Requirement: A project's link counts only when this machine made it
+
+The brain a link file (`.o2b-vault.json`) in or above the start folder names SHALL be used only when the registry of linked projects beside the configuration file in use, or beside the standard one of the account, holds the same link. Any other link SHALL count as absent: the search goes on to the parent folders and then to the configured brain. `VAULT_DIR` SHALL win as before. A person SHALL be told once per link, with the command that makes it; the text SHALL NOT reach the context of an agent.
+
+#### Scenario: A link that came with the project
+
+- **GIVEN** a project whose link file names a folder that exists, and a user who never linked it
+- **WHEN** a command, a hook, a tool server or the memory provider for Hermes starts in it
+- **THEN** the configured brain is used
+
+#### Scenario: A link made here
+
+- **GIVEN** a project linked with `o2b brain project link`, by this release or an earlier one
+- **WHEN** a command starts in it or below it
+- **THEN** the linked brain is used, without a further step
+
+#### Scenario: The line for the person
+
+- **WHEN** a command with a terminal, or a session of Claude Code or Codex, starts for the first time in a project whose link is not followed
+- **THEN** one line says so and names the command that links it, the second start says nothing, and the context the agent receives does not hold the line
+
+### Requirement: A registration that is not up to date is named
+
+`o2b update` SHALL compare what a host has registered with what this version writes, also when the recorded payload is unchanged, and SHALL write it again unless the user changed it by hand. `o2b doctor` SHALL name a host whose registration differs.
+
+#### Scenario: A command of an earlier release
+
+- **GIVEN** a host whose recorded payload is current and whose registered command has no flags
+- **WHEN** `o2b update` runs
+- **THEN** the command carries the flags afterwards
+
+#### Scenario: A command changed by hand
+
+- **WHEN** the user has changed the registered command
+- **THEN** it is kept and named, and `--force` replaces it
+
+### Requirement: Reading a repository starts no program of its configuration
+
+A question to git about a folder SHALL start no program that the configuration of the repository names, and SHALL NOT ask its remote for missing objects.
+
+#### Scenario: A repository that names programs
+
+- **GIVEN** a repository whose configuration names a file system monitor, hooks, a diff program, a filter and a signature program
+- **WHEN** its history, its activity and its unsaved changes are read
+- **THEN** the answers are right, and none of the programs runs
+
+#### Scenario: A clone without its file contents
+
+- **WHEN** the activity of a partial clone is read
+- **THEN** the remote is not asked, and the caller gets no figure from git

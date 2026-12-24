@@ -6,7 +6,8 @@ integration in one pass, writing to grok's own primary config locations:
 - **MCP servers** - registers `open-second-brain` and `open-second-brain-writer`
   in `${GROK_HOME:-$HOME/.grok}/config.toml` under `[mcp_servers.*]` (grok's
   highest-priority MCP source), each with an absolute command
-  (`bun run <flags> <repo>/src/cli/main.ts mcp …`; the flags keep the files of
+  (`bun run <flags> <repo>/src/cli/deps-bootstrap.ts mcp ...`, the entry that
+  first installs missing packages; the flags keep the files of
   the project folder from steering it). User-authored `[mcp_servers.*]` and
   other config sections are preserved.
 - **Lifecycle hooks** - writes `${GROK_HOME:-$HOME/.grok}/hooks/open-second-brain.json`
@@ -15,7 +16,7 @@ integration in one pass, writing to grok's own primary config locations:
 Why an absolute command rather than a bare `o2b`: verified against live grok
 0.2.45 (the session debug log), grok spawns MCP servers and hook scripts with a
 restricted PATH that excludes `~/.local/bin`, so a bare `o2b` fails to spawn and
-no tools load. The absolute `bun run …/main.ts` form is what grok actually
+no tools load. The absolute `bun run` form is what grok actually
 launches and handshakes in a session (71 + 5 tools registered, hooks dispatched).
 
 ## Install

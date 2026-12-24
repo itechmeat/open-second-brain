@@ -343,7 +343,7 @@ install of an earlier version):
    window, terminal session and background session. A reconnect or a
    resume is not enough.
 2. The first session of the installed version moves the commands on PATH
-   (`o2b`, `o2b-hook`, `vault-log`) to that version: `o2b --version` shows
+   (`o2b`, `o2b-hook`, `o2b-mcp`, `vault-log`) to that version: `o2b --version` shows
    it from then on.
 3. On a machine that runs the pulse board's watch service, run
    `o2b update` once after that session, so the service runs the installed
@@ -417,8 +417,8 @@ commands on PATH, its session start can also point them back at its own
 folder. Quitting those processes is the only protection.
 
 **The commands on PATH follow a launcher.** For a plugin-cache install,
-`~/.local/bin/o2b`, `o2b-hook` and `vault-log` (the `.cmd` files of that
-folder on Windows) now lead to a launcher of the same name in
+`~/.local/bin/o2b`, `o2b-hook`, `o2b-mcp` and `vault-log` (the `.cmd` files
+of that folder on Windows) now lead to a launcher of the same name in
 `open-second-brain/launcher` of the user data folder (`$XDG_DATA_HOME`, by
 default `~/.local/share`, on Linux and macOS; `%LOCALAPPDATA%` on
 Windows). The launcher runs `scripts/<name>` of the version folder its
@@ -1822,7 +1822,7 @@ scan `caution` under Hermes 0.23, so their update asks for a confirmation
 
 A Codex marketplace add or upgrade replaces the clone wholesale, so the
 clone arrives without `node_modules`. No step follows: the first `o2b`
-call notices the missing dependency tree and runs
+call, tool server or hook notices the missing dependency tree and runs
 `bun install --frozen-lockfile` inside the clone once, announced by a
 one-line notice on stderr. If that install cannot run - no network, or a
 clone the launcher cannot write - the launcher exits nonzero and names the
@@ -1831,8 +1831,8 @@ yourself is the fallback. See [`install/codex.md`](../install/codex.md).
 
 You do **not** need to delete or re-create any `~/.local/bin` symlink by hand.
 The hooks of a new host process run the installed version on their own. For
-a plugin-cache install the global `o2b`/`o2b-hook`/`vault-log` entries lead
-to the launcher, whose pointer the first session start of the installed
+a plugin-cache install the global `o2b`/`o2b-hook`/`o2b-mcp`/`vault-log`
+entries lead to the launcher, whose pointer the first session start of the installed
 version moves; entries of an earlier release that still lead into a cache
 folder are moved to the launcher at that start. If you ever want to force
 it explicitly, run it from the installed version's folder:
@@ -2149,7 +2149,7 @@ version — never assume a clean prior state.**
    vault. It must never throw and never block startup - slow work (reindex) runs
    detached in the background. Any new manual-after-upgrade step a future change
    introduces must be folded into `ensureVaultCurrent` so the user never runs it.
-6. **The start folder steers nothing.** Every start of our own code hands Bun
+6. **The settings files of the start folder steer nothing.** Every start of our own code hands Bun
    the flags of `scripts/_bun-precheck.sh` right after `run`, so no `.env`,
    `bunfig.toml`, `tsconfig.json` or `.npmrc` of the project a host opened is
    read. Use only flags the lowest supported Bun accepts, in the

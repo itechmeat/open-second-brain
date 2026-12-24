@@ -7,6 +7,12 @@
 - [x] 1.3 Hold the list equal in every file that starts Bun, and carry it into the processes the product starts itself (third requirement: `tests/scripts/start-folder-flags.test.ts`, `tests/core/maintenance/o2b-command.test.ts`, `tests/python/test_memory_provider.py`).
 - [x] 1.4 Register Grok Build and the hosts of a registry install with the flags, and read registrations with and without them (fourth requirement: `tests/core/install/grok-asset.test.ts`, `tests/core/install/grok-hook-timeout.test.ts`, `tests/core/install/registry-command.test.ts`, `tests/core/install/registry-install.test.ts`, `tests/scripts/registry-install.test.ts`, `tests/core/install/command-probe.test.ts`).
 
+- [x] 1.5 Follow a project's link only where this machine made it, in the product and in the memory provider for Hermes, and tell a person once (fifth requirement: `tests/core/brain/pointer.test.ts`, `tests/python/test_resolver_parity.py`, `tests/cli/start-folder-notices.test.ts`).
+- [x] 1.6 Name a registration that is not the one this version writes, in the update and in the doctor (sixth requirement: `tests/core/install/update.test.ts`, `tests/cli/start-folder-notices.test.ts`).
+- [x] 1.7 Ask git about a folder through one call that starts no program of the folder (seventh requirement: `tests/core/brain/git/folder-programs.test.ts`).
+- [x] 1.8 Link `o2b-mcp` with the other commands, and keep the linked commands of a registry install from the folder's files (first requirement: `tests/cli/install-cli.test.ts`, `tests/scripts/registry-install.test.ts`).
+- [x] 1.9 Install missing packages once, from every launcher, hook and registered command (`checkout-packages`: `tests/scripts/cold-checkout-start.test.ts`, `tests/core/maintenance/dependency-tree.test.ts`, `tests/python/test_memory_provider.py`).
+
 ## 2. The redactor
 
 - [x] 2.1 Hide a login cookie by its place, in text and in structured data (`secret-redaction`, first requirement: `tests/core/redactor-cookies.test.ts`).
@@ -21,5 +27,4 @@
 
 ## 4. Open
 
-- [ ] 4.1 Settle the findings that are still open on the code.
-- [ ] 4.2 Merge the change into `main`.
+- [ ] 4.1 Merge the change into `main`.

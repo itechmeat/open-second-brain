@@ -514,12 +514,15 @@ r="$CLAUDE_PLUGIN_ROOT"; if [ -n "$r" ] && [ -x "$r/scripts/o2b-hook" ]; then ex
 `scripts/o2b-hook` itself resolves the checkout root in the same order
 (`$CLAUDE_PLUGIN_ROOT` → its own realpath → `$O2B_PLUGIN_ROOT`) and is
 **fail-soft**: any unresolved hook, missing Bun, or other internal
-error prints a warning to stderr and exits `0`. It must never `exit 2`
-— that is the only hook exit code Claude Code treats as blocking. It starts
+error prints a warning to stderr and exits `0`. It must never `exit 2`:
+that is the only hook exit code Claude Code treats as blocking. It starts
 Bun with flags that keep the `.env` files, `bunfig.toml`, `tsconfig.json`
-and `.npmrc` of the project folder from steering a hook.
+and `.npmrc` of the project folder from steering a hook. When the packages
+of the checkout are missing it starts one installation in the background and
+waits for it up to seven seconds, two for a hook that also runs at the end
+of a session, then runs the hook either way.
 
-The global `~/.local/bin/{o2b,o2b-hook,vault-log}` entries of a
+The global `~/.local/bin/{o2b,o2b-hook,o2b-mcp,vault-log}` entries of a
 Claude Code plugin-cache install lead to a launcher outside the cache that
 follows one pointer; the `SessionStart` `active-inject` hook calls
 `keepCliLauncher()`, which moves that pointer to the running folder only
