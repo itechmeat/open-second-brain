@@ -619,7 +619,6 @@
 {"rule":"D1","file":"tests/core/search/embedding-model-gate.test.ts","target":"src/core/search/store/state.ts"}
 {"rule":"D1","file":"tests/core/search/embedding-model-gate.test.ts","target":"src/core/search/store/vectors.ts"}
 {"rule":"D1","file":"tests/core/search/embedding-model-gate.test.ts","target":"src/core/search/types.ts"}
-{"rule":"D1","file":"tests/core/search/embedding-spend-preview.test.ts","target":"src/core/search/embedding-spend.ts"}
 {"rule":"D1","file":"tests/core/search/embedding-spend-preview.test.ts","target":"src/core/search/embeddings/pricing.ts"}
 {"rule":"D1","file":"tests/core/search/embedding-spend-preview.test.ts","target":"src/core/search/embeddings/signature.ts"}
 {"rule":"D1","file":"tests/core/search/embedding-spend-preview.test.ts","target":"src/core/search/indexer.ts"}

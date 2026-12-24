@@ -283,6 +283,64 @@ function declinedUnreadable(
   });
 }
 
+/** The environment a caller handed over, or the one of this process. */
+function environmentOf(env: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv {
+  return env ?? process.env;
+}
+
+/** The variables that send a request to a loopback address through a proxy. */
+const PROXY_VARIABLES: ReadonlyArray<string> = Object.freeze([
+  "http_proxy",
+  "https_proxy",
+  "all_proxy",
+]);
+const NO_PROXY_VARIABLE = "no_proxy";
+const NO_PROXY_ALL = "*";
+
+/** The set values of a variable whose name is read in any case. */
+function setValues(env: NodeJS.ProcessEnv, name: string): string[] {
+  return Object.keys(env)
+    .filter((key) => key.toLowerCase() === name)
+    .map((key) => env[key]?.trim() ?? "")
+    .filter((value) => value !== "");
+}
+
+/** Whether a proxy may stand between this process and `host`; in doubt it does. */
+function proxyMayApply(env: NodeJS.ProcessEnv, host: string): boolean {
+  if (PROXY_VARIABLES.every((name) => setValues(env, name).length === 0)) return false;
+  const exempt = setValues(env, NO_PROXY_VARIABLE);
+  return (
+    exempt.length === 0 ||
+    !exempt.every((list) => {
+      const entries = list.split(",").map((entry) => entry.trim().toLowerCase());
+      return entries.includes(NO_PROXY_ALL) || entries.includes(host);
+    })
+  );
+}
+
+/**
+ * Whether a text handed to the configured embedding provider leaves this
+ * machine.
+ *
+ * It stays only for the local provider, which computes in this process, and
+ * for an endpoint on a loopback host that no proxy variable applies to: the
+ * runtime hands a loopback request to the proxy too. Every other address is
+ * outside, one in a private network included, and so is an address that
+ * cannot be read. The providers refuse redirects, so the configured address
+ * is the one that gets the text.
+ */
+export function embeddingTextLeavesMachine(
+  semantic: Pick<ResolvedEmbeddingConfig, "provider" | "baseUrl">,
+  env?: NodeJS.ProcessEnv,
+): boolean {
+  if (semantic.provider === "local") return false;
+  if (!semantic.baseUrl || !URL.canParse(semantic.baseUrl)) return true;
+  // The same hosts as the endpoint rule of `../egress/http-endpoint.ts`.
+  const host = new URL(semantic.baseUrl).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1") return true;
+  return proxyMayApply(environmentOf(env), host);
+}
+
 /**
  * Resolve what the operator's configuration says about the embedding
  * provider.
@@ -295,7 +353,7 @@ function declinedUnreadable(
 export function resolveProviderConsent(request: ProviderConsentRequest): ProviderConsent {
   const capability =
     request.semantic === undefined ? null : resolveSemanticCapability(request.semantic);
-  const env = request.env ?? process.env;
+  const env = environmentOf(request.env);
 
   // The record. An unreadable one is a decline, never an absence: the
   // operator's settings exist and are not the ones in force, which is

@@ -18,14 +18,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   EMBEDDING_GATE_REASON,
   evaluateCostGate,
-  planEmbeddingSpend,
 } from "../../../src/core/search/embedding-spend.ts";
 import {
   EMBEDDING_PRICE_SOURCE,
   resolveEmbeddingPrice,
 } from "../../../src/core/search/embeddings/pricing.ts";
 import { LOCAL_EMBEDDING_MODEL } from "../../../src/core/search/embeddings/signature.ts";
-import { indexVault } from "../../../src/core/search/indexer.ts";
+import { indexVault, planEmbeddingSpend } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { ResolvedEmbeddingConfig } from "../../../src/core/search/types.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";

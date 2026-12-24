@@ -54,6 +54,15 @@ releases have none, so this step reports nothing to do.
 
 ## Upgrading from 2.6.4
 
+**A remote embedding provider no longer gets private pages.** This concerns
+you only when semantic search is on and its provider is on another machine.
+Private pages, pages whose visibility cannot be told, the logs and the
+records of the brain store are found by words from now on, not by meaning;
+vectors that exist are kept. `o2b search status` prints how many pages stay
+out. Text that earlier releases sent cannot be called back: ask the provider
+about deletion. A provider on this machine works as before. Details:
+[Private text and embeddings](cli-reference.md#private-text-and-embeddings).
+
 This release takes retired rules off the Rules page. Up to 2.6.4 a rule
 with any record in the private partition (the private history a brain
 gathers beside the shared version the pages show) was retired, confirmed

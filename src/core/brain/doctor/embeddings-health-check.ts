@@ -20,12 +20,13 @@
  * check inherits the context clock (`ctx.now`) the age clause is
  * computed against rather than reading a clock of its own.
  *
- * ## The four answers, and why three of them are not silence
+ * ## The answers, and why most of them are not silence
  *
  * | state                        | outcome                                     |
  * |------------------------------|---------------------------------------------|
  * | measured, embedded, current  | nothing - the condition does not hold       |
  * | measured, backlog            | warning naming both counts and the commands |
+ * | text kept from the provider  | advice in the uncertain stream, as a count  |
  * | census unrecorded            | uncertain: NO statement was made            |
  * | anything else unmeasurable   | uncertain, naming which half could not run  |
  *
@@ -54,7 +55,11 @@
 
 import { MissingOperationError } from "../../paths/index.ts";
 import type { ChunkHoldExclusion } from "../../search/index.ts";
-import type { PendingVectorCensus, ResolvedEmbeddingConfig } from "../../search/index.ts";
+import type {
+  PendingVectorCensus,
+  ResolvedEmbeddingConfig,
+  ResolvedSearchConfig,
+} from "../../search/index.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings, DoctorPolicy } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
@@ -67,6 +72,9 @@ export const EMBEDDINGS_CENSUS_UNRECORDED_CODE = "embeddings-census-unrecorded";
 
 /** The check ran and could observe too little to say anything at all. */
 export const EMBEDDINGS_HEALTH_UNMEASURED_CODE = "embeddings-health-unmeasured";
+
+/** Text stays out of embedding on purpose; advice, never a backlog. */
+export const EMBEDDING_TEXT_WITHHELD_CODE = "embedding-text-withheld";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -119,6 +127,7 @@ export type EmbeddingsHealthProbe = (
   semantic: EmbeddingsHealthSemantic,
   hold: ChunkHoldExclusion | null,
   policy: EmbeddingsHealthReads,
+  search: ResolvedSearchConfig,
 ) => EmbeddingsHealthProbeSnapshot;
 
 /**
@@ -139,8 +148,9 @@ function indexProbe(
   semantic: EmbeddingsHealthSemantic,
   hold: ChunkHoldExclusion | null,
   policy: EmbeddingsHealthReads,
+  search: ResolvedSearchConfig,
 ): EmbeddingsHealthProbeSnapshot {
-  const census = policy.readPendingVectorCensus(dbPath, hold ?? undefined);
+  const census = policy.readPendingVectorCensus(dbPath, hold ?? undefined, search);
   if (census.verdict !== "measured") {
     return { census, staleEmbeddings: null, lastIndexedAt: null };
   }
@@ -266,7 +276,13 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
       }
       let snap;
       try {
-        snap = probe(dbPath, search.semantic, ctx.policy.chunkHoldExclusion(search), ctx.policy);
+        snap = probe(
+          dbPath,
+          search.semantic,
+          ctx.policy.chunkHoldExclusion(search),
+          ctx.policy,
+          search,
+        );
       } catch (err) {
         if (err instanceof MissingOperationError) throw err;
         pushUncertain(out.uncertain, {
@@ -303,7 +319,14 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
         });
         return;
       }
-      const { pending, chunks } = snap.census;
+      const { pending, chunks, withheld } = snap.census;
+      // How many pages are private is told to a local caller only.
+      if (withheld !== undefined && ctx.withholdsPrivate !== true) {
+        out.uncertain.push({
+          code: EMBEDDING_TEXT_WITHHELD_CODE,
+          message: `${withheld.detail}. This is as intended, and nothing is left to run.`,
+        });
+      }
       if (pending === 0 && stale === 0) return;
       out.issues.push({
         severity: "warning",

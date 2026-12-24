@@ -48,6 +48,7 @@ import {
 } from "../result-filters.ts";
 import {
   isPathReadableAtReach,
+  pageTextForRemote,
   readCachedFrontmatterEntry,
   storedMemoryPageText,
 } from "../../sources/provenance/reach-read.ts";
@@ -365,6 +366,35 @@ export function pageSendRules(
       return regions;
     },
   };
+}
+
+/**
+ * The keyword hits that have no vector because their text may not reach an
+ * embedding provider on another machine: the page is withheld from it whole
+ * (`pageTextForRemote`), or holds a private region. A hit that merely waits
+ * for the next index run is not among them.
+ */
+export function chunksWithheldFromEmbedding(
+  hits: ReadonlyArray<{ readonly chunkId: number }>,
+  hydrated: ReadonlyMap<number, HydratedChunk>,
+  store: Pick<Store, "chunkIdsWithoutVector">,
+  vault: string | null,
+  frontmatterCache: FrontmatterCache,
+): ReadonlySet<number> {
+  const withheld = new Map<string, boolean>();
+  const out = new Set<number>();
+  for (const id of store.chunkIdsWithoutVector(hits.map((hit) => hit.chunkId))) {
+    const path = hydrated.get(id)?.path;
+    if (path === undefined) continue;
+    let stays = withheld.get(path);
+    if (stays === undefined) {
+      const page = pageTextForRemote(vault, path, [], frontmatterCache);
+      stays = page.refusal !== null || privateRegionTexts(page.text).length > 0;
+      withheld.set(path, stays);
+    }
+    if (stays) out.add(id);
+  }
+  return out;
 }
 
 /**

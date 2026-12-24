@@ -557,6 +557,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "fully embedded index, which is precisely the failed-read-as-healthy the check refuses",
   },
   {
+    code: "embedding-text-withheld",
+    reason:
+      "text stays out of embedding on purpose: the embedding provider is on another machine, and " +
+      "the pages counted are private, or do not say clearly that they are not. Nothing is broken " +
+      "and no command is owed; search finds these pages by words. Whether a page should stop being " +
+      "private, or the provider run on this machine, is the owner's choice",
+  },
+  {
     code: "vault-freeze-unexamined",
     reason:
       "the place of the freeze marker could not be examined, so whether the vault is frozen is " +

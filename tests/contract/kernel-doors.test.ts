@@ -349,6 +349,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "pathCovers",
       "resolveNotePath",
       "hasPrivacyDenyMarker",
+      "declaresVisibilityUnclearly",
       "hasPrivacyMarkerKey",
       "markerDenyTokens",
       "PRIVACY_DENY_MARKER_VALUES",

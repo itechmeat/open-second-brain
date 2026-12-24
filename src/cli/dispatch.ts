@@ -592,6 +592,8 @@ async function writeSearchInitBlock(
       "  OPEN_SECOND_BRAIN_EMBEDDING_MODEL=...",
       "  OPEN_SECOND_BRAIN_EMBEDDING_KEY=...",
       "",
+      "A provider on another machine is sent the text of your pages, private ones excepted.",
+      "",
       "Then:",
       "  o2b search check",
       "  o2b search index --embeddings",

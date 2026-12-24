@@ -85,6 +85,8 @@ export interface AssemblyInput {
   readonly hydrateContents?: (chunkIds: ReadonlyArray<number>) => ReadonlyMap<number, string>;
   readonly signals: CandidateSignals;
   readonly relationalRankedChunkIds: ReadonlyArray<number>;
+  /** Keyword hits whose text may not reach the embedding provider (`RankerInputs`). */
+  readonly semanticStandInChunkIds?: ReadonlySet<number>;
   readonly weightProfile: WeightProfile | undefined;
   readonly sessionFocus: SearchSessionFocus | null;
   readonly semanticEnabled: boolean;
@@ -591,6 +593,9 @@ function rankCandidates(input: AssemblyInput, rankCap: number): BrainSearchResul
         ? { eventTimeMsByChunk: signals.eventTimeMsByChunk }
         : {}),
       ...(signals.pinnedDocIds !== undefined ? { pinnedDocIds: signals.pinnedDocIds } : {}),
+      ...(input.semanticStandInChunkIds !== undefined
+        ? { semanticStandInChunkIds: input.semanticStandInChunkIds }
+        : {}),
     },
     {
       keywordWeight: opts.keywordWeight ?? config.keywordWeight,

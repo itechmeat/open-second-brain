@@ -38,7 +38,11 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
+import { recordEmbeddingRequests } from "../../helpers/embedding-recorder.ts";
+import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 
 const SAMPLE = join("tests", "fixtures", "bench", "longmemeval-sample.json");
 const OFFICIAL_SAMPLE = join("tests", "fixtures", "bench", "longmemeval-official-sample.json");
@@ -667,6 +671,38 @@ describe("the longmemeval suite", () => {
     expect(second.cache_hits).toBe(first.cache_misses);
     expect(second.cache_misses).toBe(0);
   }, 30_000);
+
+  test.skipIf(!sqliteVecLoadable())(
+    "a hosted provider gets no private page of the benchmark vault",
+    async () => {
+      const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
+      const vault = mkdtempSync(join(tmpdir(), "o2b-longmemeval-vault-"));
+      dirs.push(runsDir, vault);
+      writeMd(vault, "notes/open.md", "openmark\n");
+      writeMd(vault, "notes/locked.md", "---\nvisibility: private\n---\nlockedmark\n");
+      const config = makeConfig({
+        vault,
+        dbPath: join(vault, "index.sqlite"),
+        semantic: {
+          enabled: true,
+          provider: "openai-compat",
+          baseUrl: "https://embeddings.invalid/v1",
+          model: "fake-model",
+          apiKey: FAKE_PROVIDER_KEY,
+          dimension: 4,
+        },
+      });
+      const { sent, fetchDouble } = recordEmbeddingRequests();
+      try {
+        await embedBenchVaultIndex({ config, runsDir });
+      } finally {
+        fetchDouble.mockRestore();
+      }
+      expect(sent.join("\n")).toContain("openmark");
+      expect(sent.join("\n")).not.toContain("lockedmark");
+    },
+    30_000,
+  );
 
   test("the index of a disposable vault keeps no metric in the configured store", async () => {
     const lane = makeLaneEnv("store");

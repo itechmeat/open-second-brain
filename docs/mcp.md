@@ -4471,7 +4471,9 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `o2b brain orphan-repair`, and an embeddings-health verdict
   (`embeddings-backlog`, `embeddings-census-unrecorded`,
   `embeddings-health-unmeasured`) that is fail-soft: an unrecorded census
-  lands in `uncertain`, never in healthy.
+  lands in `uncertain`, never in healthy. For a caller on this machine,
+  `embedding-text-withheld` counts there the pages whose text is not sent
+  to an embedding provider on another machine; it asks for nothing.
 - Since v1.63.0 `brain_write_batch` accepts an optional string `request_id`
   (at most 256 characters after trimming) that makes a retried batch apply
   once. With it, the result gains `request_id` and `receipt`:

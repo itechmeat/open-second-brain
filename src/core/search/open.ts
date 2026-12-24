@@ -208,6 +208,7 @@ export interface SearchIndexGroup
     Pick<
       typeof import("./indexer.ts"),
       | "embeddingSpendOf"
+      | "embeddingTextGate"
       | "estimatePendingEmbeddingSpend"
       | "indexBehindCount"
       | "indexCheck"
@@ -868,6 +869,7 @@ export function openSearch(): SearchHandle {
       ]);
       return {
         embeddingSpendOf: indexer.embeddingSpendOf,
+        embeddingTextGate: indexer.embeddingTextGate,
         estimatePendingEmbeddingSpend: indexer.estimatePendingEmbeddingSpend,
         indexBehindCount: indexer.indexBehindCount,
         indexCheck: indexer.indexCheck,

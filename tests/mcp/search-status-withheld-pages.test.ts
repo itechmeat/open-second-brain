@@ -1,0 +1,59 @@
+/**
+ * How many pages stay out of a remote embedding provider is told to a caller
+ * on this machine alone: the count says how many private pages the vault has.
+ */
+
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { join } from "node:path";
+
+import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
+import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts";
+import { openSearch } from "../../src/core/search/index.ts";
+import { buildSearchStatusBlock } from "../../src/mcp/search-tools.ts";
+import { FAKE_PROVIDER_KEY } from "../helpers/fake-credentials.ts";
+import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
+
+const { indexVault, resolveSearchConfig } = await openSearch().groups("index", "diagnostics");
+
+let tmp: ReturnType<typeof createTempVault>;
+let configPath: string;
+
+beforeEach(() => {
+  tmp = createTempVault("mcp-withheld");
+  configPath = join(tmp.vault, "config.yaml");
+  atomicWriteFileSync(
+    configPath,
+    `vault: ${tmp.vault}\n` +
+      "search_semantic_enabled: true\n" +
+      "embedding_provider: openai-compat\n" +
+      "embedding_base_url: https://mcp-withheld.invalid/v1\n" +
+      "embedding_model: some-model\n" +
+      `embedding_api_key: ${FAKE_PROVIDER_KEY}\n` +
+      "embedding_dimension: 4\n",
+  );
+});
+
+afterEach(() => tmp.cleanup());
+
+test("the status block counts the pages left out for a local caller only", async () => {
+  writeMd(tmp.vault, "notes/open.md", "An open page.\n");
+  writeMd(tmp.vault, "notes/locked.md", "---\nvisibility: private\n---\nA private page.\n");
+  await indexVault(
+    resolveSearchConfig({
+      searchOperations,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp.vault,
+      configPath,
+    }),
+  );
+  const block = async (reach: "local" | "remote") =>
+    await buildSearchStatusBlock({ vault: tmp.vault, configPath, reach } as never);
+  const local = await block("local");
+  expect(local["embedding_withheld"]).toMatchObject({ pages: 1, reasons: { private: 1 } });
+  expect(JSON.stringify(local)).not.toContain("locked");
+  const remote = await block("remote");
+  expect(remote["exists"]).not.toBe(false);
+  expect("embedding_withheld" in remote).toBe(false);
+});

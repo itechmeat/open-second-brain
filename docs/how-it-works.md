@@ -1423,6 +1423,16 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   `signature.ts` kernel canonicalises `<provider>:<model>:<dimension>`
   and prices it; `embedding_cost_gate_usd` refuses an over-budget run
   unless `--force-cost`.
+- **Private text stays here.** A provider on another machine gets what a
+  remote reader may read: no private page, no page whose visibility
+  cannot be told, no log, digest or store record, and no `<private>`
+  region. The rule stands at the one place that sends page text and asks
+  the page itself, again right before each batch. Such chunks are not
+  pending, are not priced and are reported as a count. In a hybrid search
+  they take the semantic share from their own keyword score, so a missing
+  vector does not push them down. A loopback endpoint and the `local`
+  provider get every page. See
+  [Private text and embeddings](cli-reference.md#private-text-and-embeddings).
 - **Embedding spend (v1.72.0).** A price quote names its source:
   `builtin` (the frozen table; the local embedder is builtin and free),
   `operator` (the `embedding_price_model` / `embedding_price_usd_per_mtok`

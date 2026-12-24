@@ -54,6 +54,7 @@ export { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./front
 export { normalisePathSegments, pathCovers, resolveNotePath } from "./note-path.ts";
 export type { ResolveNotePathOptions } from "./note-path.ts";
 export {
+  declaresVisibilityUnclearly,
   hasPrivacyDenyMarker,
   hasPrivacyMarkerKey,
   markerDenyTokens,

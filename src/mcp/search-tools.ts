@@ -24,7 +24,7 @@ import {
   type SearchGroupsOf,
   type SearchOutcome,
 } from "../core/search/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH, normToken } from "../core/paths/index.ts";
 import { rethrowVaultUnreadable } from "./vault-unreachable.ts";
 import {
   defaultConfigPath,
@@ -2270,9 +2270,15 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
       embedding_signature: _embeddingSignature,
       estimated_refresh_cost_usd: _estimatedRefreshCostUsd,
       refresh_price_source: _refreshPriceSource,
+      embedding_withheld: embeddingWithheld,
       warnings,
-      ...rest
-    } = serializeIndexStatus(snap);
+      ...open
+    } = serializeIndexStatus(snap) as Record<string, unknown>;
+    // How many pages are private is itself told to a local caller only.
+    const rest: Record<string, unknown> =
+      embeddingWithheld === undefined || contextReach(ctx) !== TRANSPORT_REACH.local
+        ? open
+        : { ...open, embedding_withheld: embeddingWithheld };
     // Held chunks travel as a COUNT, never as the item list: the items'
     // paths are an operator diagnostic (`o2b search status`, the doctor),
     // while this block reaches callers a transport may serve at `remote`

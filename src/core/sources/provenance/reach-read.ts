@@ -7,6 +7,7 @@
  * by the caller and keyed by vault-relative path.
  */
 
+import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
 import {
@@ -20,7 +21,11 @@ import { pathIsInside, posixRel } from "../../path-safety.ts";
 import { isBrainLogRel, isCompiledDigestRel } from "../../brain/path-constants.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../paths/index.ts";
+import {
+  declaresVisibilityUnclearly,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  isRemotelyReadable,
+} from "../../paths/index.ts";
 import { isOwnerVisible, pageOwner, remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
 import { storeRecordPages } from "../../rules/memory-pages.ts";
@@ -293,6 +298,49 @@ export function sendableVisibility(
   if (entry.unreadable) return null;
   if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache)) return null;
   return remoteDenyVisibilityTokens(entry.meta);
+}
+
+/** Why a page's text stays: the page is no page of the vault, is reserved, or its reservation is unknown. */
+export type RemoteTextRefusal = "internal" | "private" | "unreadable";
+
+/**
+ * The text of the page at `path` for a service on another machine that
+ * stores what it is sent, or why it stays here. The page rule is the one of
+ * every remote reader ({@link isPathReadableAtReach}); a page whose
+ * reservation cannot be told is refused as well. `indexed` are the tokens an
+ * index measured for text it captured earlier, `null` when it measured none.
+ * Private regions are the caller's to cut.
+ */
+export function pageTextForRemote(
+  vault: string | null,
+  path: string,
+  indexed: ReadonlyArray<string> | null,
+  cache: FrontmatterCache,
+): { readonly refusal: RemoteTextRefusal } | { readonly refusal: null; readonly text: string } {
+  if (isStoreRecordPath(path)) return { refusal: "internal" };
+  if (indexed === null || readCachedFrontmatterEntry(cache, vault, path).unreadable) {
+    return { refusal: "unreadable" };
+  }
+  if (!isPathReadableAtReach(vault, path, TRANSPORT_REACH.remote, cache, indexed)) {
+    const tokens = sendableVisibility(vault, path, cache);
+    const open = tokens !== null && ![...tokens, ...indexed].includes(REMOTE_DENY_VISIBILITY_TOKEN);
+    return { refusal: open ? "internal" : "private" };
+  }
+  const text = pageTextAt(vault, path, cache);
+  if (text === null || declaresVisibilityUnclearly(text)) return { refusal: "unreadable" };
+  return { refusal: null, text };
+}
+
+function pageTextAt(vault: string | null, path: string, cache: FrontmatterCache): string | null {
+  const stored = storedMemoryPageText(cache, vault, path);
+  if (stored !== null) return stored;
+  if (vault === null) return null;
+  try {
+    // Strict, and without a leading byte order mark: the text as the indexer reads it.
+    return new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(join(vault, path)));
+  } catch {
+    return null;
+  }
 }
 
 /** The notes of a vault by the `id:` they declare, read once per call (one cache) and vault. */

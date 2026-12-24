@@ -600,6 +600,29 @@ export class Store {
     return chunks.countChunksWithoutEmbeddings(this.db, scope, hold);
   }
 
+  /** The scoped census above with the page of each chunk and no text. */
+  findPendingChunkPages(
+    scope?: chunks.PendingVectorScope,
+    hold?: chunks.ChunkHoldExclusion,
+  ): chunks.PendingChunkPage[] {
+    return chunks.findPendingChunkPages(this.db, scope, hold);
+  }
+
+  /** Whether any indexed page may be open to a service on another machine. */
+  hasPageForRemote(withheld: { readonly token: string; readonly pathPrefix: string }): boolean {
+    return chunks.hasPageForRemote(this.db, withheld);
+  }
+
+  /** Which of `chunkIds` have no vector in the index. */
+  chunkIdsWithoutVector(chunkIds: ReadonlyArray<number>): ReadonlySet<number> {
+    return chunks.chunkIdsWithoutVector(this.db, chunkIds);
+  }
+
+  /** The text of one chunk, or `null` when it is gone. */
+  chunkContent(chunkId: number): string | null {
+    return chunks.chunkContent(this.db, chunkId);
+  }
+
   /** Persist embedding-phase hold decisions under one (model, signature) stamp. */
   recordChunkHolds(
     entries: ReadonlyArray<chunks.ChunkHoldEntry>,

@@ -27,7 +27,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { assertHttpEgressEndpoint } from "../../../src/core/egress/http-endpoint.ts";
 import {
+  embeddingTextLeavesMachine,
   PROVIDER_CONSENT_KEY,
   PROVIDER_CONSENT_REENABLE_KEYS,
   PROVIDER_CONSENT_STATE,
@@ -342,4 +344,29 @@ describe("the config surface of the record is declared", () => {
     expect(omission!.reason).toContain(PROVIDER_CONSENT_KEY.semantic);
     expect(omission!.reason).toContain(PROVIDER_CONSENT_KEY.provider);
   });
+});
+
+/** Whether the endpoint rule takes plain http to be a hop inside this machine. */
+function plainHttpAccepted(url: string): boolean {
+  try {
+    assertHttpEgressEndpoint(url, "embedding_base_url");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test("the hosts of this machine are those that may use plain http", () => {
+  for (const host of ["localhost", "127.0.0.1", "[::1]", "127.0.0.2", "10.0.0.1", "a.localhost"]) {
+    const baseUrl = `http://${host}:8080/v1`;
+    const leaves = embeddingTextLeavesMachine({ provider: "openai-compat", baseUrl }, {});
+    expect(`${host}: ${leaves}`).toBe(`${host}: ${!plainHttpAccepted(baseUrl)}`);
+  }
+});
+
+test("an address that is missing or cannot be read is another machine", () => {
+  for (const baseUrl of [null, "", "not an address"]) {
+    expect(embeddingTextLeavesMachine({ provider: "openai-compat", baseUrl }, {})).toBe(true);
+  }
+  expect(embeddingTextLeavesMachine({ provider: "local", baseUrl: null }, {})).toBe(false);
 });

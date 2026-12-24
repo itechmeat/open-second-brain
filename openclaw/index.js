@@ -862,8 +862,9 @@ function remoteDenyVisibilityTokens(meta) {
   }
   return Object.freeze(out);
 }
-var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS;
+var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, RESERVING_KEYS, DECLARED_KEY_RE, MAPPED_KEY_RE;
 var init_privacy_markers = __esm(() => {
+  init_frontmatter_block();
   init_visibility();
   PRIVACY_MARKER_KEYS = Object.freeze([
     "access",
@@ -876,6 +877,9 @@ var init_privacy_markers = __esm(() => {
     "confidential"
   ]);
   PRIVACY_MARKER_KEY_TOKENS = Object.freeze(new Set(PRIVACY_MARKER_KEYS.map((key) => normToken(key))));
+  RESERVING_KEYS = Object.freeze(["visibility", ...PRIVACY_MARKER_KEYS]);
+  DECLARED_KEY_RE = new RegExp(`^([-?]\\s+)?(["']?)(${RESERVING_KEYS.join("|")})\\2(?:\\s*([:=])\\s*(.*))?$`, "i");
+  MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_KEYS.join("|")})\\b["']?\\s*:`, "i");
 });
 
 // src/core/paths/scoped-rule-axis.ts
@@ -17398,14 +17402,14 @@ var EGRESS_SITES = Object.freeze({
     verb: "o2b search index (embedding provider)",
     module: "src/core/search/embeddings/openai-compat.ts",
     redaction: R.unscannedNetworkPayload,
-    reason: "the largest and most continuous egress in this product: every indexed chunk BODY " + "is POSTed verbatim to whichever endpoint the operator configured, for every " + "reindex, and nothing scans it. It is declared unscanned rather than wired to the " + "guard because redaction here would corrupt the thing being built - a vector " + "computed over a placeholder is a vector for the placeholder, so the chunk would " + "come back unfindable while the index reported success, which is a silent failure " + "where this one is at least a stated exposure. The controls that do exist are " + "the operator's: semantic search is off until an endpoint and a key are configured, " + "and the endpoint is whichever host they name, including a local one. The request " + "also carries any extra body fields the operator declared in `embedding_extra_body`, " + "verbatim, next to the owned model, input and encoding fields."
+    reason: "the largest and most continuous egress in this product: the BODY of every indexed " + "chunk that may leave the machine is POSTed to whichever endpoint the operator " + "configured, and nothing scans it for secrets. An endpoint on another machine gets " + "no text of a private page, of a page whose visibility cannot be told, of the logs, " + "digests and store records, or of a `<private>` region: the indexer leaves those out " + "before it asks for a vector. A loopback endpoint gets every chunk. It is declared unscanned rather than wired to the " + "guard because redaction here would corrupt the thing being built - a vector " + "computed over a placeholder is a vector for the placeholder, so the chunk would " + "come back unfindable while the index reported success, which is a silent failure " + "where this one is at least a stated exposure. The controls that do exist are " + "the operator's: semantic search is off until an endpoint and a key are configured, " + "and the endpoint is whichever host they name, including a local one. The request " + "also carries any extra body fields the operator declared in `embedding_extra_body`, " + "verbatim, next to the owned model, input and encoding fields."
   },
   "search-embedding-zeroentropy": {
     id: "search-embedding-zeroentropy",
     verb: "o2b search index (zeroentropy provider)",
     module: "src/core/search/embeddings/zeroentropy.ts",
     redaction: R.unscannedNetworkPayload,
-    reason: "the same chunk bodies as the OpenAI-compatible provider, to a second vendor's " + "embed endpoint under the same operator-configured base URL. Listed separately " + "rather than folded into one 'embedding' entry because the census keys on the " + "module, and a provider that stops being reachable from the resolver would " + "otherwise leave a declaration covering a path nobody can find."
+    reason: "the same chunk bodies as the OpenAI-compatible provider, private text left out the " + "same way, to a second vendor's embed endpoint under the same operator-configured base URL. Listed separately " + "rather than folded into one 'embedding' entry because the census keys on the " + "module, and a provider that stops being reachable from the resolver would " + "otherwise leave a declaration covering a path nobody can find."
   },
   "search-rerank-cross-encoder": {
     id: "search-rerank-cross-encoder",

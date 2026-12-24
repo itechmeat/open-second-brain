@@ -1,0 +1,71 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Private text is not sent to an embedding provider on another machine
+
+Text of the vault or the store SHALL be sent to an embedding provider on another machine only when a remote reader may read the page it was taken from, and without its private regions. Where the visibility of the page cannot be read or is written in a form that is not known, the text SHALL NOT be sent. The rule SHALL hold on every path that asks for a vector of stored text. The text of a query is not stored text.
+
+#### Scenario: Every path of the index
+
+- **GIVEN** an open page, a private page and a page whose visibility cannot be told
+- **WHEN** the vault is indexed, rebuilt or backfilled with a provider on another machine
+- **THEN** the provider receives the text of the open page alone
+
+#### Scenario: A page is marked private during a run
+
+- **WHEN** a page is marked private after a run began and before its text is sent
+- **THEN** its text is not sent
+
+#### Scenario: A private region on an open page
+
+- **WHEN** an open page with a private region is embedded
+- **THEN** the provider receives the page without the text of the region
+
+### Requirement: The address used decides whether a provider is on this machine
+
+A provider SHALL count as on this machine only when it computes in the process, or when the host of its address is `localhost`, `127.0.0.1` or `::1` and no proxy of the environment applies to that host. Such a provider SHALL get every page. A request SHALL NOT follow a redirect.
+
+#### Scenario: An address of the local network
+
+- **WHEN** the provider is configured at an address of a private network
+- **THEN** private pages are not sent to it
+
+#### Scenario: A proxy before a loopback host
+
+- **GIVEN** a proxy variable is set and `NO_PROXY` does not name the host
+- **WHEN** the provider is configured at `127.0.0.1`
+- **THEN** private pages are not sent to it
+
+### Requirement: Visibility that changes takes effect at the next run
+
+A page that becomes private SHALL keep the vectors of its unchanged parts, and none of its text SHALL be sent again. A page that becomes public SHALL be embedded by the next run that computes embeddings.
+
+#### Scenario: Private, then rebuilt
+
+- **WHEN** a page is marked private and the index is rebuilt with embeddings
+- **THEN** no text of the page is sent, and search finds it by words for a reader who may see it
+
+### Requirement: Text left out on purpose is counted and is no backlog
+
+The index run, the status, the check, the backfill and the doctor SHALL state how many pages and store records stay out and why, without a name, to a caller on this machine. Such text SHALL NOT be counted as pending, SHALL NOT be priced and SHALL NOT lead to advice to compute embeddings or to an answer that calls the index unfinished. Text of a page that changed after it was indexed SHALL NOT be sent and SHALL stay counted as pending. A remote caller SHALL NOT be told the count.
+
+#### Scenario: Only private pages have no vector
+
+- **WHEN** the check runs on an index where every open page has a vector
+- **THEN** it reports no pending vector and the count of the pages left out
+
+#### Scenario: A page edited after the index run
+
+- **WHEN** a backfill meets a page whose text is no longer the text that was indexed
+- **THEN** it sends nothing of the page and names the index run that will embed it
+
+### Requirement: A page left out is not ranked lower for its missing vector
+
+In a hybrid search a keyword hit whose text may not reach the provider SHALL take its semantic share from its keyword score, in both fusion modes, and its reasons SHALL say so. The rank of every other hit SHALL be computed as before.
+
+#### Scenario: The private page answers best
+
+- **GIVEN** a private page that matches the words of a query better than the open pages
+- **WHEN** a reader who may see it runs a hybrid search
+- **THEN** it is the first result

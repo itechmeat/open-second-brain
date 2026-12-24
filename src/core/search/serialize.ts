@@ -63,7 +63,12 @@ export function serializePendingVectorCensus(census: PendingVectorCensus): Recor
   if (census.verdict === "unrecorded") {
     return { verdict: census.verdict, reason: census.reason };
   }
-  return { verdict: census.verdict, pending: census.pending, chunks: census.chunks };
+  return {
+    verdict: census.verdict,
+    pending: census.pending,
+    chunks: census.chunks,
+    ...(census.withheld === undefined ? {} : { withheld: census.withheld }),
+  };
 }
 
 /**
@@ -211,6 +216,7 @@ export function serializeIndexStatus(s: IndexStatusSnapshot): Record<string, unk
             })),
           },
         }),
+    ...(s.embeddingWithheld === undefined ? {} : { embedding_withheld: s.embeddingWithheld }),
     warnings: s.warnings,
   };
 }

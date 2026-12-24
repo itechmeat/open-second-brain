@@ -23,6 +23,7 @@ import {
 } from "../../../src/core/upkeep/hygiene/detectors/dedup.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { recordingEmbedder } from "../../helpers/embedding-recorder.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
@@ -37,7 +38,13 @@ afterEach(() => {
   rmSync(vault, { recursive: true, force: true });
 });
 
-function writePref(slug: string, topic: string, principle: string, mergedInto?: string): void {
+function writePref(
+  slug: string,
+  topic: string,
+  principle: string,
+  mergedInto?: string,
+  extra: ReadonlyArray<string> = [],
+): void {
   const lines = [
     "---",
     "kind: brain-preference",
@@ -50,7 +57,7 @@ function writePref(slug: string, topic: string, principle: string, mergedInto?: 
     "unconfirmed_until: 2026-01-15T00:00:00Z",
   ];
   if (mergedInto !== undefined) lines.push(`merged_into: ${mergedInto}`);
-  lines.push("---", "");
+  lines.push(...extra, "---", "");
   writeFileSync(join(vault, "Brain", "preferences", `pref-${slug}.md`), lines.join("\n"), "utf8");
 }
 
@@ -160,6 +167,30 @@ describe("detectSemanticDedup", () => {
     );
     expect(result.findings).toHaveLength(0);
   });
+});
+
+test("a provider on another machine gets the text of no private rule", async () => {
+  writePref("one", "one", "First open rule");
+  writePref("two", "two", "Second open rule");
+  writePref("three", "three", "Private rule", undefined, ["visibility: private"]);
+  writePref("four", "four", "Rule of unclear visibility", undefined, ['"visibility": private']);
+  const sentTo = async (textStaysOnMachine: boolean): Promise<string[]> => {
+    const provider = recordingEmbedder(textStaysOnMachine);
+    await detectSemanticDedup(
+      vault,
+      {
+        operations: hygieneScanPort,
+        searchOperations,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        provider,
+      },
+      defaultConfigPath(),
+    );
+    return provider.sent.toSorted();
+  };
+  expect(await sentTo(false)).toEqual(["First open rule", "Second open rule"]);
+  expect(await sentTo(true)).toHaveLength(4);
 });
 
 describe("detectDedup", () => {

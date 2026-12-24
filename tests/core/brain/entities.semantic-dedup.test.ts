@@ -30,6 +30,11 @@ import type { EmbeddingProvider } from "../../../src/core/search/embeddings/cont
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { resolveConfiguredEmbeddingProvider } from "../../../src/core/search/embeddings/configured-provider.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { switchDevice } from "./store-only/fixtures.ts";
+import { makeStoreEnv } from "../store/fixtures/store-env.ts";
+import { writeLanePage } from "../../../src/core/store/lane-pages.ts";
+import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
+import { recordingEmbedder } from "../../helpers/embedding-recorder.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 /** The configured provider of the search lane, bound as entry code binds it. */
@@ -273,5 +278,61 @@ describe("identity_type + evolution-chain helpers", () => {
     seed("org", "Google LLC", ["Google Inc", "Google"]);
     const entity = buildEntityIndex(vault).entities[0]!;
     expect(entityEvolutionChain(entity)).toEqual(["Google LLC", "Google Inc", "Google"]);
+  });
+});
+
+describe("a provider on another machine", () => {
+  const sentTo = async (textStaysOnMachine: boolean, root: string): Promise<string[]> => {
+    const provider = recordingEmbedder(textStaysOnMachine);
+    await detectEntityAliasCandidates(root, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      resolveConfiguredProvider: () => null,
+      provider,
+    });
+    return provider.sent.toSorted();
+  };
+
+  test("gets the name of no private entity", async () => {
+    for (const name of ["Open One", "Open Two", "Locked", "Unclear"]) seed("org", name);
+    const mark = (name: string, field: string): void => {
+      const { path } = buildEntityIndex(vault).entities.find((entity) => entity.name === name)!;
+      atomicWriteFileSync(
+        path,
+        readFileSync(path, "utf8").replace(/^name: .*$/m, (line) => `${line}\n${field}`),
+      );
+    };
+    mark("Locked", "visibility: private");
+    mark("Unclear", '"visibility": private');
+    expect(await sentTo(false, vault)).toEqual(["Open One", "Open Two"]);
+    expect(await sentTo(true, vault)).toEqual(["Locked", "Open One", "Open Two", "Unclear"]);
+  });
+
+  test("gets the name of no entity that is private by its store partition alone", async () => {
+    const env = makeStoreEnv("o2b-entity-dedup-store-");
+    try {
+      switchDevice(env.storeRoot);
+      const write = (slug: string, name: string) =>
+        writeLanePage(
+          env.vault,
+          join(env.vault, "Brain", "entities", "people", `ent-people-${slug}.md`),
+          {
+            kind: "brain-entity",
+            entity_id: `ent-people-${slug}`,
+            category: "people",
+            name,
+            status: "active",
+            created_at: "2026-01-01T00:00:00Z",
+          },
+          "",
+        );
+      write("one", "Open One");
+      write("two", "Open Two");
+      withOperationPrivacy(true, () => write("three", "Locked"));
+      expect(await sentTo(false, env.vault)).toEqual(["Open One", "Open Two"]);
+      expect(await sentTo(true, env.vault)).toEqual(["Locked", "Open One", "Open Two"]);
+    } finally {
+      env.cleanup();
+    }
   });
 });

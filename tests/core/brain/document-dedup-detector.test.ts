@@ -37,6 +37,10 @@ import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
+import { switchDevice } from "./store-only/fixtures.ts";
+import { makeStoreEnv } from "../store/fixtures/store-env.ts";
+import { writeLanePage } from "../../../src/core/store/lane-pages.ts";
+import { recordingEmbedder } from "../../helpers/embedding-recorder.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { hygieneScanPort, hygieneGate, recompileOperations } from "../../helpers/upkeep-ports.ts";
 
@@ -622,5 +626,64 @@ describe("detectSemanticDocumentDedup", () => {
     // the fabricated cosine score semantic.
     expect(result.findings).toHaveLength(1);
     expect(result.findings[0]!.evidence["method"]).toBe("lexical");
+  });
+});
+
+describe("a provider on another machine", () => {
+  const ports = {
+    searchOperations,
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+  };
+
+  test("gets the text of no private document", async () => {
+    const write = (slug: string, body: string, field = ""): void =>
+      writeFileSync(
+        join(vault, "Brain", "sources", `${slug}.md`),
+        `---\nkind: brain-source\n${field}---\n${body}\n`,
+      );
+    write("one", NEAR_A);
+    write("two", NEAR_B);
+    write("three", `lockedmark ${NEAR_A}`, "visibility: private\n");
+    write("four", `unclearmark ${NEAR_A}`, '"visibility": private\n');
+    const sentTo = async (textStaysOnMachine: boolean): Promise<string> => {
+      const provider = recordingEmbedder(textStaysOnMachine);
+      await detectSemanticDocumentDedup(vault, { ...ports, provider }, defaultConfigPath());
+      return provider.sent.join("\n");
+    };
+    const remote = await sentTo(false);
+    expect(remote).toContain(NEAR_A);
+    expect(remote).not.toMatch(/lockedmark|unclearmark/);
+    const local = await sentTo(true);
+    expect(local).toContain("lockedmark");
+    expect(local).toContain("unclearmark");
+  });
+
+  test("gets no document that is a record of the store; words still compare them", async () => {
+    const env = makeStoreEnv("o2b-document-dedup-store-");
+    try {
+      switchDevice(env.storeRoot);
+      for (const [slug, body] of [
+        ["one", NEAR_A],
+        ["two", NEAR_B],
+      ] as const) {
+        writeLanePage(
+          env.vault,
+          join(env.vault, "Brain", "sources", `${slug}.md`),
+          { kind: "brain-source", title: slug },
+          `${body}\n`,
+        );
+      }
+      const provider = recordingEmbedder(false);
+      const result = await detectSemanticDocumentDedup(
+        env.vault,
+        { ...ports, provider },
+        env.configPath,
+      );
+      expect(provider.sent).toEqual([]);
+      expect([result.method, result.findings.length]).toEqual(["lexical", 1]);
+    } finally {
+      env.cleanup();
+    }
   });
 });

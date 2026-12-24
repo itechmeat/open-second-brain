@@ -38,6 +38,7 @@
  */
 
 import type { FrontmatterMap } from "../text/index.ts";
+import { matchFrontmatterBlock } from "./frontmatter-block.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken, pageVisibility } from "./visibility.ts";
 
 /**
@@ -143,4 +144,100 @@ export function remoteDenyVisibilityTokens(meta: FrontmatterMap): ReadonlyArray<
     if (!out.includes(token)) out.push(token);
   }
   return Object.freeze(out);
+}
+
+/** The keys under which a page can reserve itself. */
+const RESERVING_KEYS: ReadonlyArray<string> = Object.freeze(["visibility", ...PRIVACY_MARKER_KEYS]);
+/**
+ * A line that declares one of {@link RESERVING_KEYS}, in the spellings a
+ * writer may use and the frontmatter reader drops without a word: quoted, an
+ * item of a list, an explicit key of YAML, an assignment of TOML.
+ */
+const DECLARED_KEY_RE = new RegExp(
+  `^([-?]\\s+)?(["']?)(${RESERVING_KEYS.join("|")})\\2(?:\\s*([:=])\\s*(.*))?$`,
+  "i",
+);
+/** The same keys inside a map written on one line, `{visibility: private}`. */
+const MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_KEYS.join("|")})\\b["']?\\s*:`, "i");
+/** Values of YAML the frontmatter reader takes for plain words: a map, a block, an alias, a tag, an escape. */
+const STRUCTURED_VALUE_RE = /^[{|>&*!]|^\[[^\]]*$|\s#|\\/;
+/** Everything between the words of a value. */
+const BETWEEN_WORDS_RE = /[^\p{L}\p{N}]+/u;
+/** The first line that is not empty opens a head, of YAML or of TOML. */
+const HEAD_OPENS_RE = /^\s*(?:---|\+\+\+)/;
+const HEAD_ENDS_RE = /^(?:---|\+\+\+|\.\.\.)/;
+const LINE_END_RE = /\r\n?|\n/;
+/** Characters that are not seen and split a word all the same. */
+const UNSEEN_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
+
+/**
+ * Whether the head of a page declares its visibility in a form this version
+ * cannot read. Asked of a page the reader takes to be open: then its answer
+ * "not reserved" proves nothing.
+ */
+export function declaresVisibilityUnclearly(raw: string): boolean {
+  const block = matchFrontmatterBlock(raw);
+  if (block === null && !HEAD_OPENS_RE.test(raw)) return false;
+  const lines = block === null ? unreadHead(raw) : block.block.split(LINE_END_RE);
+  const seen = new Set<string>();
+  for (const [at, line] of lines.entries()) {
+    const text = line.trim().replace(UNSEEN_RE, "");
+    if (MAPPED_KEY_RE.test(text)) return true;
+    const declared = DECLARED_KEY_RE.exec(text);
+    if (declared === null) continue;
+    const [, item, quote, spelled, sign, rest] = declared;
+    // A bare word is a declaration only as an explicit key, `? visibility`.
+    if (sign === undefined && item === undefined) continue;
+    // A head that never closes is no frontmatter to the reader at all.
+    if (block === null || item !== undefined || quote !== "" || sign !== ":") return true;
+    const key = spelled!.toLowerCase();
+    if (seen.has(key) || text !== line.trim()) return true;
+    if (key === "visibility" && spelled !== key) return true;
+    seen.add(key);
+    const value = rest!.trim();
+    if (unclearValue(key, value)) return true;
+    if (value === "" && !listsPlainValues(key, lines, at + 1)) return true;
+  }
+  return false;
+}
+
+/** The lines of a head the reader did not take for one, up to the fence that ends it if there is one. */
+function unreadHead(raw: string): string[] {
+  const lines = raw.split(LINE_END_RE);
+  const from = lines.findIndex((line) => line.trim() !== "" && !HEAD_OPENS_RE.test(line));
+  if (from === -1) return [];
+  const rest = lines.slice(from);
+  const end = rest.findIndex((line) => HEAD_ENDS_RE.test(line));
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
+/**
+ * A value the reader takes for plain words, and that may still reserve the
+ * page: it is a structure of YAML, it is a visibility that names the reserved
+ * token among other words, or it is a marker made of denying words alone. A
+ * marker that merely contains such a word is a different claim, as it is for
+ * {@link hasPrivacyDenyMarker}.
+ */
+function unclearValue(key: string, value: string): boolean {
+  if (STRUCTURED_VALUE_RE.test(value)) return true;
+  const words = value
+    .split(BETWEEN_WORDS_RE)
+    .filter((word) => word !== "")
+    .map(normToken);
+  return key === "visibility"
+    ? words.includes(REMOTE_DENY_VISIBILITY_TOKEN)
+    : words.length > 0 && words.every((word) => PRIVACY_DENY_MARKER_VALUES.includes(word));
+}
+
+/** Whether what follows an empty value is a list of plain words, or nothing that belongs to it. */
+function listsPlainValues(key: string, lines: ReadonlyArray<string>, from: number): boolean {
+  for (let i = from; i < lines.length; i++) {
+    const line = lines[i]!;
+    const text = line.trim();
+    if (text === "" || text.startsWith("#")) continue;
+    if (!text.startsWith("-")) return !/^\s/.test(line);
+    const item = text.slice(1).trim();
+    if (unclearValue(key, item) || /:\s/.test(item)) return false;
+  }
+  return true;
 }

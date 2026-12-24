@@ -25,7 +25,9 @@ unless they ask otherwise.
 Open Second Brain runs locally. It reads and writes Markdown in the vault it is
 configured for, keeps its state under the user's data directory, and makes
 network calls only to the embedding, rerank or research endpoints the operator
-configures. Reports about how those boundaries hold are in scope. Issues in
+configures. An embedding endpoint on another machine is not sent private pages
+or the text of `<private>` regions. Reports about how those boundaries hold are
+in scope. Issues in
 third-party agent hosts (Claude Code, Codex, Hermes, OpenClaw, opencode) belong
 with their maintainers.
 

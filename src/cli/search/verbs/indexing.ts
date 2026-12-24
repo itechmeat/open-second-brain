@@ -654,6 +654,10 @@ function jsonForStats(
       // Conditional, like the field below: a run that carried no vector
       // over emits exactly the payload it emitted before this field existed.
       ...(stats.embeddingsReused > 0 ? { embeddings_reused: stats.embeddingsReused } : {}),
+      // Conditional: a run that kept no text from the provider says nothing.
+      ...(stats.embeddingsWithheld === undefined
+        ? {}
+        : { embeddings_withheld: stats.embeddingsWithheld }),
       // Conditional: a vault with nothing pending emits exactly the
       // payload it emitted before this field existed.
       ...(stats.eventAnchorsPending > 0
@@ -723,6 +727,9 @@ function renderStatsHuman(stats: IndexStats, cfg: ResolvedSearchConfig): string 
     lines.push(
       `  embeddings: ${stats.embeddingsComputed} computed (${stats.embeddingsRetries} retries)${reused}`,
     );
+  }
+  if (stats.embeddingsWithheld !== undefined) {
+    lines.push(`  not embedded: ${stats.embeddingsWithheld.detail}`);
   }
   // Above the errors block: these documents indexed fine, under a
   // binary that had no event anchor to compute for them.

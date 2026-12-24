@@ -16,7 +16,7 @@
  */
 
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Database } from "bun:sqlite";
 
 import {
@@ -42,14 +42,17 @@ import {
   type EmbeddingSpendPlan,
   FORCE_COST_FLAG,
   formatEstimatedUsd,
-  planEmbeddingSpend,
   priceSpendPlan,
   unpricedRefusalMessage,
 } from "./embedding-spend.ts";
 import { embeddingPriceRecommendations } from "./price-recommendations.ts";
 import type { EmbeddingPriceSource } from "./embeddings/pricing.ts";
 import { makeProvider } from "./embeddings/provider.ts";
-import { resolveProviderConsent, providerConsentIsDeclined } from "./provider-consent.ts";
+import {
+  embeddingTextLeavesMachine,
+  providerConsentIsDeclined,
+  resolveProviderConsent,
+} from "./provider-consent.ts";
 import {
   embeddingSignature,
   isStaleSignature,
@@ -101,6 +104,8 @@ import {
 } from "./store/writer-lock.ts";
 import {
   describeUnreadableIndex,
+  type IndexPeek,
+  peekReadonlyIndex,
   CHUNKER_VERSION_STATE_KEY,
   EMBEDDING_PREFIX_QUERY_STATE_KEY,
   EMBEDDING_PREFIX_PASSAGE_STATE_KEY,
@@ -118,7 +123,7 @@ import {
   formatEmbedderRecordContradiction,
   readEmbedderRecordCensusSync,
 } from "./store/embedder-audit.ts";
-import { peekPendingVectorsSync } from "./store/counts.ts";
+import { peekPendingVectorsSync, type PendingVectorTally } from "./store/counts.ts";
 import { peekVisibilityColumnCensus } from "./store/visibility-tag.ts";
 import { indexedSnapshotStale, Store } from "./store.ts";
 import {
@@ -142,15 +147,32 @@ import {
 import { purgeStoreRecords } from "./brain-store/ingest.ts";
 import { STORE_INDEX_GENERATION_KEY } from "./brain-store/constants.ts";
 import { STORE_RECORD_PATH_PREFIX } from "../sources/provenance/store-record-path.ts";
+import { type FrontmatterCache, pageTextForRemote } from "../sources/provenance/reach-read.ts";
+import {
+  carriesPrivateText,
+  PRIVATE_REGION_PLACEHOLDER,
+  privateRegionTexts,
+  stripPrivateRegions,
+} from "../redactor.ts";
 import {
   callableVisibilitySurfaces,
   excludedCallableVisibilitySurfaces,
 } from "./visibility-surface-registry.ts";
 import type { ChunkInput } from "./store/chunks.ts";
 import type { LinkInput } from "./store/links.ts";
-import type { ChunkHoldExclusion, PendingVectorScope } from "./store/chunks.ts";
+import {
+  chunkContent,
+  countChunks,
+  type ChunkHoldExclusion,
+  findPendingChunkPages,
+  type PendingChunkPage,
+  type PendingVectorScope,
+} from "./store/chunks.ts";
 import {
   chunkWindowDiagnosticCode,
+  EMBEDDING_WITHHELD_REASON,
+  type EmbeddingWithheld,
+  type EmbeddingWithheldReason,
   CHUNK_HOLD_REASON,
   type ChunkWindowCensus,
   type EmbedderRecordCensus,
@@ -167,7 +189,7 @@ import {
 } from "./types.ts";
 import { SearchError } from "./search-error.ts";
 import type { ValidityWindow } from "./validity.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH } from "../paths/index.ts";
 import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { closeDatabase } from "../sqlite-close.ts";
 import { renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
@@ -270,6 +292,8 @@ interface MutableStats {
   /** Held-back-over-window chunks (F2); frozen out of the stats when zero. */
   embeddingsHeld: number;
   heldChunks: HeldChunkRecord[];
+  /** What the phase kept from a provider on another machine, when it did. */
+  embeddingsWithheld: EmbeddingWithheld | undefined;
   errors: Array<{ readonly path: string; readonly message: string }>;
   frontmatterNotices: DegradationNotice[];
   relationViolations: IndexStats["relationViolations"];
@@ -304,6 +328,7 @@ function newStats(): MutableStats {
     // zero means the frozen stats carry neither hold field at all.
     embeddingsHeld: 0,
     heldChunks: [],
+    embeddingsWithheld: undefined,
     errors: [],
     frontmatterNotices: [],
     relationViolations: [],
@@ -351,6 +376,7 @@ function freezeStats(s: MutableStats, durationMs: number): IndexStats {
     ...(s.embeddingsHeld === 0
       ? {}
       : { embeddingsHeld: s.embeddingsHeld, heldChunks: Object.freeze([...s.heldChunks]) }),
+    ...(s.embeddingsWithheld === undefined ? {} : { embeddingsWithheld: s.embeddingsWithheld }),
     errors: Object.freeze([...s.errors]),
     frontmatterNotices: Object.freeze([...s.frontmatterNotices]),
     relationViolations: Object.freeze([...s.relationViolations]),
@@ -1256,6 +1282,8 @@ export interface EmbeddingPhaseTally {
    */
   embeddingsHeld?: number;
   heldChunks?: HeldChunkRecord[];
+  /** What this phase kept from a provider on another machine; absent when nothing was. */
+  embeddingsWithheld?: EmbeddingWithheld;
   /**
    * The cost gate's own verdict for this phase's census, set just before
    * the first provider call (t_9d155d0e). `forced` is true only when a
@@ -1303,6 +1331,210 @@ export interface EmbeddingPhaseOptions {
 
 /** One entry of the embedding phase's pending census. */
 type PendingCensusEntry = EmbeddingSpendPlan["pending"][number];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Which text an embedding provider may get
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** What may leave the machine of one page: nothing, or all but its private regions. */
+type PageForProvider =
+  | { readonly reason: EmbeddingWithheldReason }
+  | { readonly reason: null; readonly hash: string; readonly regions: ReadonlyArray<string> };
+
+/**
+ * The rule: a provider on another machine gets of a page what a caller on
+ * another machine may read ({@link pageTextForRemote}), without its private
+ * regions, which are cut as they are for every other endpoint.
+ */
+function judgePage(
+  vault: string | null,
+  path: string,
+  indexed: ReadonlyArray<string> | null,
+  cache: FrontmatterCache,
+): PageForProvider {
+  const page = pageTextForRemote(vault, path, indexed, cache);
+  if (page.refusal !== null) return { reason: EMBEDDING_WITHHELD_REASON[page.refusal] };
+  return { reason: null, hash: sha256Hex(page.text), regions: privateRegionTexts(page.text) };
+}
+
+/** `text` of a page without its private regions, or `null` when a part of one would remain. */
+function textForProvider(text: string, regions: ReadonlyArray<string>): string | null {
+  const stripped = stripPrivateRegions(text);
+  if (carriesPrivateText(stripped, regions)) return null;
+  // Nothing but cut regions: no text is left to embed.
+  if (stripped !== text && stripped.split(PRIVATE_REGION_PLACEHOLDER).join("").trim() === "") {
+    return null;
+  }
+  return stripped;
+}
+
+/**
+ * The same rule for a text taken from a page and not from the index: the
+ * text to send, or `null` when it stays. `leavesMachine` is the answer of
+ * `embeddingTextLeavesMachine` for the provider that would get it.
+ */
+export function embeddingTextGate(
+  vault: string | null,
+  leavesMachine: boolean,
+): (path: string, text: string) => string | null {
+  if (!leavesMachine) return (_path, text) => text;
+  const cache: FrontmatterCache = new Map();
+  return (path, text) => {
+    const page = judgePage(vault, path, [], cache);
+    return page.reason === null ? textForProvider(text, page.regions) : null;
+  };
+}
+
+/** The tokens of a visibility column, or `null` when it holds no measurement. */
+function measuredVisibility(column: string | null): ReadonlyArray<string> | null {
+  if (column === null) return null;
+  try {
+    const tokens: unknown = JSON.parse(column);
+    return Array.isArray(tokens) && tokens.every((t) => typeof t === "string") ? tokens : null;
+  } catch {
+    return null;
+  }
+}
+
+const WITHHELD_WORDS: Readonly<Record<EmbeddingWithheldReason, string>> = Object.freeze({
+  [EMBEDDING_WITHHELD_REASON.private]: "private",
+  [EMBEDDING_WITHHELD_REASON.unreadable]: "with a visibility that cannot be read",
+  [EMBEDDING_WITHHELD_REASON.internal]: "log or digest",
+  [EMBEDDING_WITHHELD_REASON.region]: "in the part with a private region only",
+});
+
+/** The counts of what stays, frozen and with their sentence; `null` when nothing does. */
+function embeddingWithheldOf(
+  pageReasons: ReadonlyMap<string, EmbeddingWithheldReason>,
+  records: number,
+  chunks: number,
+): EmbeddingWithheld | null {
+  if (chunks === 0) return null;
+  const reasons: Partial<Record<EmbeddingWithheldReason, number>> = {};
+  for (const reason of pageReasons.values()) reasons[reason] = (reasons[reason] ?? 0) + 1;
+  const parts = Object.values(EMBEDDING_WITHHELD_REASON).flatMap((reason) =>
+    reasons[reason] === undefined ? [] : [`${reasons[reason]} ${WITHHELD_WORDS[reason]}`],
+  );
+  const who = [
+    ...(parts.length === 0 ? [] : [`${pageReasons.size} page(s) (${parts.join(", ")})`]),
+    ...(records === 0 ? [] : [`${records} brain store record(s)`]),
+  ].join(" and ");
+  return Object.freeze({
+    pages: pageReasons.size,
+    records,
+    chunks,
+    reasons: Object.freeze(reasons),
+    detail:
+      `${who} stay out of embedding, because the ` +
+      "embedding provider is on another machine; search finds them by words",
+  });
+}
+
+/** The two reads the census makes, over an open store or a bare handle. */
+interface PendingReads {
+  readonly pages: (scope?: PendingVectorScope, hold?: ChunkHoldExclusion) => PendingChunkPage[];
+  readonly content: (chunkId: number) => string | null;
+}
+
+/** The pending chunks a provider on another machine may get, and the count of the rest. */
+interface OutboundCensus {
+  readonly pending: PendingCensusEntry[];
+  readonly withheld: EmbeddingWithheld | null;
+  /** Chunks whose page changed since it was indexed: still owed a vector, by the next index run. */
+  readonly changed: number;
+  /** The page and its hash behind each pending chunk. */
+  readonly pageOf: ReadonlyMap<number, { readonly path: string; readonly hash: string }>;
+}
+
+function outboundCensus(
+  reads: PendingReads,
+  config: Pick<ResolvedSearchConfig, "vault">,
+  scope: PendingVectorScope | undefined,
+  hold: ChunkHoldExclusion | undefined,
+): OutboundCensus {
+  const cache: FrontmatterCache = new Map();
+  const verdicts = new Map<string, PageForProvider>();
+  const pending: PendingCensusEntry[] = [];
+  const pageOf = new Map<number, { path: string; hash: string }>();
+  const reasons = new Map<string, EmbeddingWithheldReason>();
+  const records = new Set<string>();
+  let chunks = 0;
+  let changed = 0;
+  for (const row of reads.pages(scope, hold)) {
+    let page = verdicts.get(row.path);
+    if (page === undefined) {
+      page = judgePage(config.vault, row.path, measuredVisibility(row.visibility), cache);
+      verdicts.set(row.path, page);
+    }
+    if (page.reason === null && page.hash !== row.documentHash) {
+      // The regions of the page as it is now say nothing of the text the
+      // index took from it before.
+      changed++;
+      continue;
+    }
+    let reason = page.reason;
+    if (page.reason === null) {
+      const content = reads.content(row.chunkId);
+      if (content === null) continue;
+      const text = textForProvider(content, page.regions);
+      if (text !== null) {
+        pending.push({ chunkId: row.chunkId, content: text });
+        pageOf.set(row.chunkId, { path: row.path, hash: page.hash });
+        continue;
+      }
+      reason = EMBEDDING_WITHHELD_REASON.region;
+    }
+    chunks++;
+    if (row.path.startsWith(STORE_RECORD_PATH_PREFIX)) records.add(row.path);
+    else reasons.set(row.path, reason!);
+  }
+  return { pending, withheld: embeddingWithheldOf(reasons, records.size, chunks), changed, pageOf };
+}
+
+function storeReads(store: Store): PendingReads {
+  return {
+    pages: (scope, hold) => store.findPendingChunkPages(scope, hold),
+    content: (chunkId) => store.chunkContent(chunkId),
+  };
+}
+
+/** Options of {@link planEmbeddingSpend}. */
+export interface EmbeddingSpendPlanOptions {
+  /** Path scope of the pending census; vault-wide when absent. */
+  readonly scope?: PendingVectorScope;
+  /** A forced plan never blocks. */
+  readonly forced?: boolean;
+}
+
+/** A spend plan with what its census kept from the provider. */
+export interface PendingSpendPlan extends EmbeddingSpendPlan {
+  readonly withheld: EmbeddingWithheld | null;
+  /** Chunks that wait for an index run first: their page changed since the last one. */
+  readonly changed: number;
+}
+
+/**
+ * Plan the spend of embedding every pending chunk in scope. Reads only:
+ * {@link runEmbeddingPhase} remains the only spender and throws on a
+ * blocked verdict. Chunks held under the config's own key are not
+ * pending, and neither is text that may not reach the provider: both leave
+ * the census before they can be priced.
+ */
+export function planEmbeddingSpend(
+  store: Store,
+  config: ResolvedSearchConfig,
+  opts: EmbeddingSpendPlanOptions = {},
+): PendingSpendPlan {
+  const hold = chunkHoldExclusion(config) ?? undefined;
+  const census = embeddingTextLeavesMachine(config.semantic)
+    ? outboundCensus(storeReads(store), config, opts.scope, hold)
+    : { pending: store.findChunksWithoutEmbeddings(opts.scope, hold), withheld: null, changed: 0 };
+  return {
+    ...priceSpendPlan(census.pending, config, opts.forced),
+    withheld: census.withheld,
+    changed: census.changed,
+  };
+}
 
 /**
  * Split a pending census into what the embedding phase may send and what
@@ -1412,12 +1644,17 @@ export async function runEmbeddingPhase(
     );
   }
 
+  // What a provider on another machine may get is decided here, at the one
+  // place that sends, whatever plan was handed in.
+  const outbound = embeddingTextLeavesMachine(config.semantic)
+    ? outboundCensus(storeReads(store), config, opts.scope, chunkHoldExclusion(config) ?? undefined)
+    : null;
+  if (outbound !== null && outbound.withheld !== null) {
+    stats.embeddingsWithheld = outbound.withheld;
+  }
   // A handed-in plan keeps its census but is priced and gated again here,
   // unforced: the verdict this phase acts on is always its own.
-  const initialPlan =
-    opts.plan !== undefined
-      ? priceSpendPlan(opts.plan.pending, config)
-      : planEmbeddingSpend(store, config, opts.scope ? { scope: opts.scope } : {});
+  const initialPlan = phasePlan(store, config, opts, outbound);
   const pending = initialPlan.pending;
   if (pending.length === 0) return;
 
@@ -1507,8 +1744,10 @@ export async function runEmbeddingPhase(
     // phase of an index run - abort between batches, never mid-batch.
     safeguard?.checkpoint();
     operations.throwIfAborted(signal, "index");
-    const batch = embeddable.slice(i, i + superBatch);
-    progress?.advance(INDEX_STAGE.embed, batch.length);
+    const judged = embeddable.slice(i, i + superBatch);
+    progress?.advance(INDEX_STAGE.embed, judged.length);
+    const batch = unchangedSinceCensus(judged, outbound, config);
+    if (batch.length === 0) continue;
     const texts = batch.map((p) => p.content);
     const vectors = await provider.embed(texts, "passage");
     stats.embeddingsRetries += provider.consumeRetryCount?.() ?? 0;
@@ -1538,6 +1777,50 @@ export async function runEmbeddingPhase(
       stats.embeddingsComputed++;
     }
   }
+}
+
+/** The plan the phase acts on: its own census, or the handed-in one cut to what may be sent. */
+function phasePlan(
+  store: Store,
+  config: ResolvedSearchConfig,
+  opts: EmbeddingPhaseOptions,
+  outbound: OutboundCensus | null,
+): EmbeddingSpendPlan {
+  if (outbound === null) {
+    return opts.plan !== undefined
+      ? priceSpendPlan(opts.plan.pending, config)
+      : planEmbeddingSpend(store, config, opts.scope ? { scope: opts.scope } : {});
+  }
+  if (opts.plan === undefined) return priceSpendPlan(outbound.pending, config);
+  const asked = new Set(opts.plan.pending.map((p) => p.chunkId));
+  return priceSpendPlan(
+    outbound.pending.filter((p) => asked.has(p.chunkId)),
+    config,
+  );
+}
+
+/**
+ * The chunks of a batch whose page still reads as it did when it was judged.
+ * A long run asks again right before it sends, so a page that was marked
+ * private meanwhile is left for the next run to judge.
+ */
+function unchangedSinceCensus(
+  batch: PendingCensusEntry[],
+  outbound: OutboundCensus | null,
+  config: Pick<ResolvedSearchConfig, "vault">,
+): PendingCensusEntry[] {
+  if (outbound === null) return batch;
+  const cache: FrontmatterCache = new Map();
+  const hashes = new Map<string, string | null>();
+  return batch.filter((chunk) => {
+    const page = outbound.pageOf.get(chunk.chunkId);
+    if (page === undefined) return false;
+    if (!hashes.has(page.path)) {
+      const now = judgePage(config.vault, page.path, [], cache);
+      hashes.set(page.path, now.reason === null ? now.hash : null);
+    }
+    return hashes.get(page.path) === page.hash;
+  });
 }
 
 /** What an embedding pass about to run on this config is predicted to spend. */
@@ -2842,10 +3125,16 @@ export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexSt
     // without loading a chunk body.
     let estimatedRefreshCostUsd: number | null = 0;
     let refreshPriceSource: EmbeddingPriceSource | null = null;
+    let embeddingWithheld: EmbeddingWithheld | null = null;
     if (config.semantic.enabled) {
       const { quote } = activeSpendQuote(config);
       refreshPriceSource = quote.source;
-      if (quote.usdPerMtok !== null && quote.usdPerMtok > 0) {
+      if (config.semantic.provider !== "disabled" && embeddingTextLeavesMachine(config.semantic)) {
+        // What stays on this machine is no refresh the index owes.
+        const plan = planEmbeddingSpend(store, config);
+        embeddingWithheld = plan.withheld;
+        estimatedRefreshCostUsd = plan.pending.length === 0 ? 0 : plan.estimatedUsd;
+      } else if (quote.usdPerMtok !== null && quote.usdPerMtok > 0) {
         estimatedRefreshCostUsd = planEmbeddingSpend(store, config).estimatedUsd;
       } else if (
         quote.usdPerMtok === null &&
@@ -2880,6 +3169,7 @@ export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexSt
       // over a curated model serializes the bytes it always has.
       ...(chunkWindowUndeclared === null ? {} : { chunkWindowUndeclared }),
       ...(heldChunks === undefined ? {} : { heldChunks }),
+      ...(embeddingWithheld === null ? {} : { embeddingWithheld }),
       warnings: Object.freeze(warnings),
     });
   } finally {
@@ -3272,6 +3562,7 @@ export async function indexCheck(
   const pendingVectors = readPendingVectorCensus(
     config.dbPath,
     config.semantic.enabled ? (chunkHoldExclusion(config) ?? undefined) : undefined,
+    config,
   );
 
   // The record-vs-data embedder audit (nothing-writes-silently, unit G).
@@ -3342,6 +3633,10 @@ export async function indexCheck(
  * plan and the backfill exclude them. Callers without a configuration
  * in hand omit it and read the raw anti-join.
  *
+ * `config` names the provider the vectors would come from: with one on
+ * another machine, text that may not reach it is counted as withheld and
+ * not as pending, since no run will ever embed it there.
+ *
  * Exported for the brain doctor's embeddings-health check, which
  * consolidates this census beside the index counts instead of deriving
  * a private copy whose unrecorded contract could drift from this one.
@@ -3349,13 +3644,24 @@ export async function indexCheck(
 export function readPendingVectorCensus(
   dbPath: string,
   hold?: ChunkHoldExclusion,
+  config?: Pick<ResolvedSearchConfig, "vault" | "semantic">,
 ): PendingVectorCensus {
-  const peek = peekPendingVectorsSync(dbPath, hold);
+  const outside =
+    config !== undefined &&
+    config.semantic.enabled &&
+    config.semantic.provider !== "disabled" &&
+    embeddingTextLeavesMachine(config.semantic);
+  const peek = outside
+    ? peekOutboundVectorsSync(dbPath, config, hold)
+    : peekPendingVectorsSync(dbPath, hold);
   if (peek.kind === "read") {
+    const withheld: EmbeddingWithheld | null =
+      "withheld" in peek.value ? (peek.value.withheld as EmbeddingWithheld | null) : null;
     return Object.freeze({
       verdict: "measured" as const,
       pending: peek.value.pending,
       chunks: peek.value.chunks,
+      ...(withheld === null ? {} : { withheld }),
     });
   }
   return Object.freeze({
@@ -3364,6 +3670,26 @@ export function readPendingVectorCensus(
       peek.kind === "absent"
         ? `no search index at ${dbPath}`
         : describeUnreadableIndex(dbPath, peek.detail),
+  });
+}
+
+/** {@link peekPendingVectorsSync} for a provider on another machine, on one read-only handle. */
+function peekOutboundVectorsSync(
+  dbPath: string,
+  config: Pick<ResolvedSearchConfig, "vault">,
+  hold: ChunkHoldExclusion | undefined,
+): IndexPeek<PendingVectorTally & { readonly withheld: EmbeddingWithheld | null }> {
+  return peekReadonlyIndex(dbPath, (_read, db) => {
+    const { pending, withheld, changed } = outboundCensus(
+      {
+        pages: (scope, held) => findPendingChunkPages(db, scope, held),
+        content: (chunkId) => chunkContent(db, chunkId),
+      },
+      config,
+      undefined,
+      hold,
+    );
+    return { pending: pending.length + changed, chunks: countChunks(db), withheld };
   });
 }
 
@@ -3496,7 +3822,10 @@ function buildRecommendations(input: BuildRecommendationsInput): string[] {
         `The pending-vector count is unrecorded, not zero (${census.reason}). ` +
           FIRST_VECTORS_RECOMMENDATION,
       );
-    } else if (census.pending === census.chunks) {
+    } else if (
+      census.pending === census.chunks ||
+      (census.pending > 0 && census.pending + (census.withheld?.chunks ?? 0) === census.chunks)
+    ) {
       // Every chunk there is - including none at all, on an index that
       // holds no chunks yet - is waiting for its first vector.
       recs.push(FIRST_VECTORS_RECOMMENDATION);

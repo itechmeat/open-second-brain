@@ -3302,6 +3302,52 @@ With neither a degradation nor a corpus statement, the line is exactly
 what it always was. The English sentences belong to the transcript alone;
 the machine surfaces carry codes.
 
+### Private text and embeddings
+
+An embedding provider on another machine is not sent private text. These
+stay here and are found by their words, not by their meaning:
+
+- pages marked `visibility: private`, or with an `access`,
+  `confidentiality` or `sensitivity` mark that says `private`, `secret` or
+  `confidential`;
+- pages whose visibility cannot be told: an unreadable file, a quoted or
+  unusually written key, a nested or unfinished value, `private` among
+  other words in one value (`visibility: private, team` without brackets);
+- a tension that quotes a note a remote reader may not see;
+- the logs, the compiled digests and the records of the brain store;
+- the text inside `<private>...</private>` on a page that is otherwise sent.
+
+Other `visibility:` words, such as `team`, and an `owner:` do not make a
+page private, here as elsewhere.
+
+The address in `embedding_base_url` decides what another machine is. Only
+`localhost`, `127.0.0.1` and `::1` are this machine; an address of the
+local network or a tailnet is not. A loopback address counts as another
+machine while a proxy variable (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`)
+is set and `NO_PROXY` does not name that host or `*`. A redirect is never
+followed. With a provider on this machine, the offline `local` one
+included, every page is embedded as before.
+
+A page that becomes private keeps the vector it has: it lies in the index
+on this machine, and search shows the page only to a reader who may see
+it. No new text of it is sent, so after an edit or a rebuild the page is
+found by words. A page that becomes public is embedded by the next run
+that computes embeddings. Text that an earlier release sent cannot be
+called back; ask the provider about deletion.
+
+`o2b search index`, `status`, `check`, `vector-backfill` and `o2b brain
+doctor` say how many pages stay out and why, as a count without names, and
+do not count them as missing. `--json` carries the count as
+`embeddings_withheld` (index), `embedding_withheld` (status) or `withheld`
+(check, backfill). A page that was edited after the last index run is not
+sent by a backfill: it waits for `o2b search index --embeddings`, and the
+backfill counts it as `changed_since_index`.
+
+In a hybrid search a page that stays out is ranked by its words in place
+of the missing vector, and its `reasons` say `semantic_stand_in`.
+
+### Embedding settings
+
 Embedding providers (since v0.36.0): `embedding_provider` accepts the
 built-in `openai-compat`, the offline `local` feature-hashing embedder
 (no cloud, no key, no model download; `embedding_dimension` default 256),
@@ -3920,8 +3966,8 @@ by the id below.
 
 | id                               | verb                                     | what leaves                                                                                                                                        | when it can happen                                                                                                                |
 | -------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `search-embedding-openai-compat` | `o2b search index` / any reindex         | every indexed chunk BODY, verbatim, plus any fields declared in `embedding_extra_body`                                                             | only once `search_embedding_endpoint` + an API key are configured; the endpoint is whichever host you name, including a local one |
-| `search-embedding-zeroentropy`   | `o2b search index` (zeroentropy profile) | the same chunk bodies, to a second vendor's embed endpoint                                                                                         | same gate, when that provider profile is selected                                                                                 |
+| `search-embedding-openai-compat` | `o2b search index` / any reindex | the BODY of every indexed chunk that may leave the machine ([private text stays](#private-text-and-embeddings)), plus any fields declared in `embedding_extra_body` | only once `search_embedding_endpoint` + an API key are configured; the endpoint is whichever host you name, including a local one |
+| `search-embedding-zeroentropy` | `o2b search index` (zeroentropy profile) | the same chunk bodies, private text left out the same way, to a second vendor's embed endpoint | same gate, when that provider profile is selected |
 | `search-rerank-cross-encoder`    | `o2b search --rerank`                    | the QUERY plus the top-of-pool candidate DOCUMENTS - vault text the embedding path may never have seen, chosen by relevance to what you just asked | only with a reranker endpoint configured                                                                                          |
 | `brain-telegram-capture`         | `o2b brain telegram-run`                 | reply text POSTed to the Telegram Bot API; the `/catchup` reply is composed from vault content                                                     | only while the runner verb is running; an install that never starts it never reaches this path                                    |
 | `research-external-fetch`        | `o2b brain research`                     | an agent-composed search query (not a page body) to the configured research provider                                                               | key-gated: with no key set every call is a typed `disabled` error                                                                 |
