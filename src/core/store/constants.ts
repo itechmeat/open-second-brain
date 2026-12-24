@@ -400,6 +400,9 @@ function mayWrite(entry: OwnerVerb, words: ReadonlyArray<string | null>): boolea
   );
 }
 
+/** A flag that takes no word behind it as its value. */
+const VALUELESS_FLAG_RE = /^--(?:json$|[^=]+=)/;
+
 const isOneOf = (names: ReadonlyArray<string>, word: string | null | undefined): boolean =>
   typeof word === "string" && names.includes(word);
 
@@ -413,11 +416,13 @@ export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound
     const last = entry.words.length - 1;
     const names = entry.words[last]!;
     if (!entry.words.slice(0, last).every((place, at) => isOneOf(place, words[at]))) continue;
-    // A word there that is no flag is the subcommand itself: nothing behind it can be.
-    const flagsFirst =
-      entry.flagsBeforeLast && (words[last] === null || words[last]?.startsWith("--"));
+    // The first word that is no flag is the subcommand itself: nothing behind it can be. Behind
+    // a flag that may take a value, and a word its reader does not know, any later one may be.
+    let place = last;
+    while (entry.flagsBeforeLast && VALUELESS_FLAG_RE.test(words[place] ?? "")) place += 1;
+    const open = entry.flagsBeforeLast && (words[place] === null || words[place]?.startsWith("--"));
     const end = words.findIndex(
-      (word, at) => (at === last || (at > last && flagsFirst)) && isOneOf(names, word),
+      (word, at) => (at === place || (at > place && open)) && isOneOf(names, word),
     );
     if (end === -1) continue;
     const { onlyWith, operand } = entry;

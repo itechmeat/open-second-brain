@@ -363,6 +363,8 @@ describe("the table", () => {
     for (const line of [
       "dream queue cancel i --reason reject",
       "dream queue retry i --reason approve",
+      "dream queue --json cancel i --reason reject",
+      "dream queue --vault=v --json cancel i --reason reject",
       "brain repair run --rule undo",
       "brain rules list --topic classify",
     ]) {
@@ -412,14 +414,15 @@ describe("every way in", () => {
     expect(wroteNothing()).toBe(true);
   });
 
-  test("a call with a stripped environment", () => {
+  test("a call with an environment that holds nothing but the place of the brain", () => {
+    const { CODEX_CI: _mark, OPEN_SECOND_BRAIN_SESSION_ROLE: _role, ...place } = env;
     // Windows starts no program without its system folder.
     const system = process.env["SystemRoot"];
     const child = Bun.spawnSync(
       [process.execPath, join(ROOT, "src", "cli", "main.ts"), "view", "accept", "x", "--apply=y"],
       {
         cwd: folder,
-        env: system === undefined ? {} : { SystemRoot: system },
+        env: system === undefined ? place : { ...place, SystemRoot: system },
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
@@ -427,6 +430,7 @@ describe("every way in", () => {
     );
     expect(child.stderr.toString()).toContain("error: owner-only: o2b view accept");
     expect(child.exitCode).toBe(1);
+    expect(wroteNothing()).toBe(true);
   });
 
   // The gate passes each of these, since the shell computes a word of the
