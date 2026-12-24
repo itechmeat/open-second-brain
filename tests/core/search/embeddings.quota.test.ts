@@ -157,3 +157,18 @@ test("classifyEmbeddingError carries the parsed Retry-After through", () => {
   });
   expect(classifyEmbeddingError(e).retryAfterMs).toBe(1500);
 });
+
+test("an empty body is a typed provider error, not a crash on null", async () => {
+  const empty = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("") });
+  try {
+    const p = new OpenAICompatProvider(
+      cfg({ baseUrl: `http://127.0.0.1:${empty.port}/empty`, maxRetries: 1 }),
+    );
+    const err = await p.embed(["x"]).catch((e) => e);
+    expect(err).toBeInstanceOf(SearchError);
+    expect((err as SearchError).code).toBe("EMBEDDING_PROVIDER_HTTP");
+    expect((err as SearchError).message).toContain("expected 1 vectors, got none");
+  } finally {
+    await empty.stop(true);
+  }
+});
