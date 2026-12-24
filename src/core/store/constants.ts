@@ -370,7 +370,8 @@ export interface OwnerVerbFound {
 /**
  * Whether `words` hold the flag `name` where the command reads it as a flag:
  * before a `--`, and not behind another flag, whose value it may be. Only
- * `--json` and `plain` are known to take none.
+ * `--json` and `plain` are known to take none. A word its reader does not
+ * know, behind such a flag, may be empty and leave the flag this one.
  */
 const holdsFlag = (
   words: ReadonlyArray<string | null>,
@@ -380,7 +381,7 @@ const holdsFlag = (
   const end = words.indexOf("--");
   return words.some((word, at) => {
     if (word !== name || (end !== -1 && at > end)) return false;
-    const before = words[at - 1];
+    const before = words[at - 1] === null ? words[at - 2] : words[at - 1];
     return (
       !before?.startsWith("--") || before === "--json" || before === plain || before.includes("=")
     );

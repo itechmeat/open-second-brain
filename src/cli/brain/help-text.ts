@@ -933,7 +933,7 @@ export const VERB_HELP: Record<string, string> = {
     "confidence, with a new trial period. A rule this brain holds as\n" +
     "confirmed, in quarantine or pinned is not changed: with the same words\n" +
     "it is listed as kept, with other words as failed. A rule you retired\n" +
-    "stays retired and is listed as failed.\n" +
+    "or that was tombstoned stays so and is listed as failed.\n" +
     "--trusted-restore takes the status, pin and words of the bundle, as your\n" +
     "own decision, for a backup you vouch for. A field that stays although the bundle gives no value for\n" +
     "it is named. A rule you forgot in a brain on the store stays forgotten\n" +

@@ -45,6 +45,9 @@ const REFUSED_WITH_THE_FLAG_ELSEWHERE: ReadonlyArray<string> = [
   `${IMPORT} -- ${TRUST}`,
   // With `X` unset the `--` is the value, and the flag behind it is one.
   `${IMPORT} bank.json --agent $X -- ${TRUST}`,
+  `${IMPORT} bank.json --agent "$X" -- ${TRUST}`,
+  // Likewise a `--help`: it is the value where `X` is empty.
+  `${IMPORT} bank.json --agent $X --help ${TRUST}`,
 ];
 
 /** The flag comes of the shell: the hook cannot read it, the program can. */
@@ -131,6 +134,7 @@ describe("the import with the owner's flag", () => {
     [[TRUST, "bank.json"]],
     [["bank.json", "--mode", "merge", TRUST, "--json"]],
     [["bank.json", "--agent", "--", TRUST]],
+    [["bank.json", "--agent", "--help", TRUST]],
     [["bank.json", "--mode", "--", TRUST]],
     [["bank.json", "--vault", "--", TRUST]],
   ])("the program finds the owner's command in %j", (args) => {
