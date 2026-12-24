@@ -1670,9 +1670,11 @@ once, and starts no shared process. Otherwise the forwarder:
 
 Any failure before the session's first byte is read (no folder, no lock,
 no start within the bound, a refused or unanswered hello) replaces the
-forwarder with the old command, `bun run src/cli/main.ts mcp ...`, with
-one line on its standard error naming why. A session never fails to start
-because of the shared process.
+forwarder with the old command, `bun run <flags> src/cli/main.ts mcp ...`,
+with one line on its standard error naming why. A session never fails to
+start because of the shared process. The flags keep the files of the folder
+a session starts in away from Bun, for the shared process as for a session's
+own server (see [Machine-local config](architecture.md#machine-local-config)).
 
 ### What a connection gets
 
@@ -2977,7 +2979,8 @@ from the device id, the session when the host exposes one. The project is,
 in this order:
 
 1. the linked project: the folder holding the nearest `.o2b-vault.json`
-   that names the serving vault (a folder that is no repository too);
+   that names the serving vault, where this machine made the link
+   (a folder that is no repository too);
 2. the repository: its root folder, and for a linked worktree the main
    repository, found by reading files (no `git` process).
 

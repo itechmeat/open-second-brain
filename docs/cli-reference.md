@@ -4,6 +4,8 @@ The full set of `o2b` verbs. After `o2b install-cli` they are on PATH; the local
 
 Most verbs accept `--vault <path>` and `--config <path>`; the values default to the active profile from `o2b init`. JSON output is available via `--json` on every read verb. Commands that do not own a semantic JSON contract return a redacted fallback envelope when `--json` is passed.
 
+No command takes a setting from a `.env` file of the folder it is run in. Export the variable, or name the file with `BUN_OPTIONS="--env-file=<file>"` (Bun 1.2.15 or newer); see [Machine-local config](architecture.md#machine-local-config), also for the two gaps that remain and the steps that close them.
+
 A command given `--config` works under that file, whatever `OPEN_SECOND_BRAIN_CONFIG` names, so on a machine with two brains it reads and writes only the brain the file describes. `OPEN_SECOND_BRAIN_STORE_ROOT`, `VAULT_DIR` and a project pointer still win over the store root and the vault in the file. A verb of `o2b topic` that writes does so in that brain too, but records the agent name of the configuration the environment names.
 
 When the given file is not the one the environment names, the next step a command prints carries it: with `--config`, or, for a command that takes no `--config`, behind `OPEN_SECOND_BRAIN_CONFIG=<path>`. A sentence that names a command cannot carry it; the run then ends with one `note:` line on standard error that says what to set. On Windows no one form of the variable serves every shell, so a next step that takes no `--config` is printed plain there, as is a next step when cmd.exe and PowerShell read the path differently (one that holds `%` or `$`, for example), unless it can name a form for each shell, and the `note:` line says what to set. A line that would name two different files, because another flag takes `--` or `--config` as its value, is refused before anything is written; write such a value as `--<flag>=<value>`.
@@ -17,7 +19,7 @@ o2b init --interactive        Guided first-time setup wizard
 o2b onboarding                The guided first-run checklist: vault config, the Brain scaffold, the first index, the agent identity, an optional embedding key, a first feedback signal, importing existing sessions and a health check, each marked done or open with the command that does it, then the runtime notices. With no vault it walks the store instead and names the vault as an optional step. Reads state only. --vault, --config
 o2b setup --target <host>     Configure the brain, connect an agent host and verify; --vault <path> or --no-vault, --agent-name, --timezone, --apply, --yes, --config, --json
 o2b install                   Runtime installer: bare form detects, --target <name> plans, --target <name> --apply writes (consent-gated), --check verifies (see "Exit codes" below); --friction reports what each host costs instead of acting on one; --apply for a target whose host reads an agent-instruction file also writes the Open Second Brain write-gate managed block into that file at the vault root under the same consent verdict (codex, opencode and aider read AGENTS.md; gemini-cli reads GEMINI.md, name-implied only; copilot-cli, grok, kiro, pi and generic install no instruction step and the plan says so), preserving every byte outside the block, refusing a hand-edited block with exit 4 unless --force, and recording the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json
-o2b install-cli               Put o2b, o2b-hook and vault-log on PATH (~/.local/bin on Linux and macOS, %USERPROFILE%\.local\bin as .cmd launchers on Windows). From a Claude Code plugin cache the entries lead to a launcher that follows one pointer; from a checkout or a registry package they link to that install's scripts (see "The launcher of a plugin-cache install"). --bindir <dir>
+o2b install-cli               Put o2b, o2b-hook, o2b-mcp and vault-log on PATH (~/.local/bin on Linux and macOS, %USERPROFILE%\.local\bin as .cmd launchers on Windows). From a Claude Code plugin cache the entries lead to a launcher that follows one pointer; from a checkout or a registry package they link to that install's scripts (see "The launcher of a plugin-cache install"). --bindir <dir>
 o2b aider wrap [--session-id ID] [--aider-bin PATH] [--chat-history PATH] [-- <aider args...>]
                               Run an interactive Aider session bracketed by memory (Aider has no MCP client): before it the live context sidecar is regenerated and handed to Aider with `--read`; after it the new tail of the chat history (default `<cwd>/.aider.chat.history.md`) is written to the brain through the pre-compact extraction, flagged `interrupted` when Aider exits non-zero or on a signal. Everything after `--` goes to Aider unchanged. The exit code is Aider's own (127 when it cannot be started); a usage error exits 2. --vault, --config
 o2b-mcp                       Console-script alias for `o2b mcp`, forwards all flags
@@ -130,7 +132,7 @@ table:
 | `1`  | I/O or runtime error during `--apply`                                                                                                                                                                             |
 | `2`  | Usage error: unknown `--target`, a bad `--format` value, or a vault that is not configured                                                                                                                        |
 | `3`  | `--check` found drift in at least one target                                                                                                                                                                      |
-| `4`  | `--apply` hit a user-modified managed block; re-run with `--force` to overwrite it                                                                                                                                |
+| `4`  | `--apply` hit a managed block or a registration changed by hand; re-run with `--force` to overwrite it                                                                                                            |
 | `5`  | `--check` found a runtime it proved unreachable (since v1.46.0)                                                                                                                                                   |
 | `6`  | `--apply` refused for want of consent in a non-interactive run (`--json`, CI, no TTY), or the prompt of an interactive run was answered no; nothing was written, and the headless refusal names `--yes` on stderr |
 
@@ -227,8 +229,8 @@ The commands on PATH of a Claude Code plugin install do not lead into the
 cache, where the host replaces a version folder at every update. They lead
 to a launcher in `open-second-brain/launcher` of the data folder
 (`${XDG_DATA_HOME:-~/.local/share}` on Linux and macOS, `%LOCALAPPDATA%` on
-Windows): three scripts, `o2b`, `o2b-hook` and `vault-log` (`.cmd` on
-Windows), that run `scripts/<name>` of the one root their `pointer` file
+Windows): four scripts, `o2b`, `o2b-hook`, `o2b-mcp` and `vault-log` (`.cmd`
+on Windows), that run `scripts/<name>` of the one root their `pointer` file
 names and nothing else. The pointer is moved only by the code of the folder
 it comes to name, under one rule:
 
@@ -247,7 +249,7 @@ it comes to name, under one rule:
   version after an update, or of a newer one after a rollback, never moves
   the commands on PATH. After an update they follow at the first session of
   the installed version; when the host removed the pointed folder first,
-  `o2b` and `vault-log` print one line saying so and exit 127 (`9009` on
+  `o2b`, `o2b-mcp` and `vault-log` print one line saying so and exit 127 (`9009` on
   Windows) and `o2b-hook` prints it and exits 0, until that session starts.
 
 The pointer holds exactly one absolute path on one line, at most 4096
@@ -1281,7 +1283,7 @@ Every subcommand also takes `--vault`, `--agent` and `--session`.
 ### Workspace reach and proactive insight (since v0.38.0)
 
 ```text
-o2b brain project             link <path> [--vault V] | list | remove <path> | status [path] [--json] - .o2b-vault.json pointer files; resolveVault honours the nearest pointer (env override still wins). A pointer is read only as a regular file that is itself no symbolic link, opened without waiting: a link, folder, FIFO, socket or device at the name is no pointer, and the walk goes on to the parent; a regular file over 64 KiB is not read and counts as a malformed pointer
+o2b brain project             link <path> [--vault V] | list | remove <path> | status [path] [--json] - .o2b-vault.json pointer files; the nearest pointer that this machine linked names the vault (VAULT_DIR still wins). A pointer counts only when `projects.json` beside the config file holds the same link, as `link` records it; one that came with the project is not followed, `status` shows it, and a terminal names once the command that links it. A pointer is read only as a regular file that is itself no symbolic link, opened without waiting: a link, folder, FIFO, socket or device at the name is no pointer, and the walk goes on to the parent; a regular file over 64 KiB is not read and counts as a malformed pointer
 o2b brain source              add <vault> --alias <name> | list | remove <alias> [--json] - read-only recall sources of the active vault; BROKEN flag for missing targets
 o2b brain links               normalize [path-prefix] [--mode preserve|full|short] [--write] [--json] - wikilink path format rewrite; dry-run by default; config key wiki_link_format
 o2b brain profile             [--stale-seconds N] [--force] [--json] - materialize Brain/profile.md digest + .o2bfs root marker (age-gated)

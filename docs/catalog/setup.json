@@ -51,7 +51,7 @@
         "`aider wrap` passes a live context sidecar via `--read`, then saves the new chat-history tail as a capture",
         "`brain mcp-landscape` lists MCP servers declared in vault config files: packages and env names, never values",
         "Reports linked projects or each host's verify state (`second_brain_wiring`)",
-        "`install-cli` links `o2b`, `vault-log` and `o2b-hook` into `~/.local/bin`, via a launcher from a plugin cache",
+        "`install-cli` links the CLI, hook and MCP launchers and `vault-log` into `~/.local/bin`",
         "`completions <shell>` prints a completion script for bash, zsh, fish, elvish, nushell or powershell"
       ],
       "limits": [

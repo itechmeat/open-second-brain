@@ -42,9 +42,10 @@
  */
 
 import { realpathSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
-import { findVaultPointer, MissingOperationError, requireOperationFacts } from "../paths/index.ts";
+import { MissingOperationError, requireOperationFacts } from "../paths/index.ts";
+import { inLinkedFolder } from "../brain/scope-identity.ts";
 import type { PulsePlaceHost } from "./host-facts.ts";
 import { pulseProjectAt } from "./identity.ts";
 import type { OutdatedServerFacts } from "./types.ts";
@@ -167,7 +168,7 @@ export function serverProjectName(
 ): string | null {
   requireOperationFacts(
     host,
-    ["homeDir", "tempRoots", "repositoryRoot", "repositoryRootNameBefore"],
+    ["homeDir", "tempRoots", "linkConfigPaths", "repositoryRoot", "repositoryRootNameBefore"],
     "serverProjectName",
   );
   try {
@@ -184,33 +185,19 @@ export function serverProjectName(
 }
 
 /**
- * Whether real folder `dir` lies in a folder associated with a vault (a
- * `.o2b-vault.json` that names one, up the tree). The project such a
- * folder belongs to depends on the vault its server serves, which the
- * process table does not tell.
- */
-function inAssociatedFolder(dir: string): boolean {
-  let probe = findVaultPointer(dir);
-  while (probe !== null) {
-    if (probe.pointer !== null) return true;
-    const parent = dirname(probe.dir);
-    if (parent === probe.dir) return false;
-    probe = findVaultPointer(parent);
-  }
-  return false;
-}
-
-/**
  * The project of server folder `dir` when the vault the server serves is
- * unknown: the repository's, and none inside an associated folder, which
- * names its project only for the vault it is associated with.
+ * unknown: the repository's, and none inside a linked folder, which names
+ * its project only for the vault it is linked to. The process table does
+ * not tell that vault.
  */
 function projectWithoutVault(
   dir: string | null,
   home: string,
   host: PulsePlaceHost,
 ): string | null {
-  if (dir === null || attempt(() => inAssociatedFolder(realFolder(dir))) !== false) return null;
+  requireOperationFacts(host, ["linkConfigPaths"], "serverProjectName");
+  const linked = (): boolean => inLinkedFolder(realFolder(dir ?? ""), host.linkConfigPaths());
+  if (dir === null || attempt(linked) !== false) return null;
   return serverProjectName(dir, null, home, host);
 }
 

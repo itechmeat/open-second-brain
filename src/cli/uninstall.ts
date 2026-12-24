@@ -213,7 +213,7 @@ export function renderPlan(plan: UninstallPlan): string {
       `  ${step++}. Re-run with --apply-local to remove the machine-local config directory.`,
     );
     lines.push(
-      `  ${step++}. Add --remove-cli to also remove the o2b/vault-log symlinks from ~/.local/bin.`,
+      `  ${step++}. Add --remove-cli to also remove the o2b, o2b-hook, o2b-mcp and vault-log symlinks from ~/.local/bin.`,
     );
     lines.push(
       `  ${step}. Delete the vault yourself if and only if you really want to lose your notes.`,

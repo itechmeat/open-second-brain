@@ -159,6 +159,7 @@ describe("o2b update from the installed cache folder", () => {
       expect(links.entries.map((e) => [e.name, e.outcome])).toEqual([
         ["o2b", "moved"],
         ["o2b-hook", "moved"],
+        ["o2b-mcp", "moved"],
         ["vault-log", "moved"],
       ]);
       expect(links.entries[0]?.target).toBe(join(machine.launcherDir, "o2b"));
@@ -177,7 +178,7 @@ describe("o2b update from the installed cache folder", () => {
       expect(run.code).toBe(0);
       const line = run.stdout.split("\n").find((l) => l.startsWith("cli links:")) ?? "";
       expect(line).toBe(
-        `cli links: pointer set (${installed}); o2b moved, o2b-hook moved, vault-log moved`,
+        `cli links: pointer set (${installed}); o2b moved, o2b-hook moved, o2b-mcp moved, vault-log moved`,
       );
     },
     SPAWN_MS,

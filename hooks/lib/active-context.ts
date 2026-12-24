@@ -54,7 +54,7 @@ import {
 import { projectKeyOf } from "../../src/core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../../src/core/brain/scope-identity.ts";
 import { ConfigReadError } from "../../src/core/paths/index.ts";
-import { resolveDeviceId } from "../../src/core/config.ts";
+import { callerLinkConfigPaths, resolveDeviceId } from "../../src/core/config.ts";
 import {
   collectRuntimeNotices,
   renderRuntimeNotices,
@@ -309,7 +309,11 @@ export function renderScopedBlock(
     }
     block = readScopedRules(
       vault,
-      { project: projectKeyOf(workspaceDir, vault), harness: null, host: host.host },
+      {
+        project: projectKeyOf(workspaceDir, vault, { configPaths: callerLinkConfigPaths() }),
+        harness: null,
+        host: host.host,
+      },
       { platformDirsEnv: processDirsEnv(), maxChars, hostUnreadable: host.unreadable },
     ).text;
   } catch {

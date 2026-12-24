@@ -20,7 +20,7 @@ import {
   pulseGroupOf,
   pulseProjectOf,
 } from "../../../src/core/pulse/identity.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -48,7 +48,7 @@ describe("pulseProjectOf", () => {
     const { root, vault } = setup("o2b-project-linked-plain-");
     const project = join(root, "Research Notes");
     mkdirSync(join(project, "drafts"), { recursive: true });
-    writeVaultPointer(project, vault);
+    linkProject(project, vault);
     expect(pulseProjectOf(join(project, "drafts"), vault, PULSE_HOST_FACTS)).toEqual({
       origin: "association",
       name: "Research Notes",
@@ -62,7 +62,7 @@ describe("pulseProjectOf", () => {
     mkdirSync(join(repo, ".git"), { recursive: true });
     const project = join(repo, "packages", "Alpha");
     mkdirSync(join(project, "src"), { recursive: true });
-    writeVaultPointer(project, vault);
+    linkProject(project, vault);
     expect(pulseProjectOf(join(project, "src"), vault, PULSE_HOST_FACTS)).toEqual({
       origin: "association",
       name: "Alpha",
@@ -78,7 +78,7 @@ describe("pulseProjectOf", () => {
     mkdirSync(join(repo, ".git"), { recursive: true });
     const project = join(repo, "Gamma");
     mkdirSync(project, { recursive: true });
-    writeVaultPointer(project, other);
+    linkProject(project, other);
     expect(pulseProjectOf(project, vault, PULSE_HOST_FACTS)).toEqual({
       origin: "repository",
       name: "Outer Repo",
@@ -158,7 +158,7 @@ describe("pulseProjectOf", () => {
     const { root, vault } = setup("o2b-project-link-linked-");
     const project = join(root, "Research Notes");
     mkdirSync(join(project, "drafts"), { recursive: true });
-    writeVaultPointer(project, vault);
+    linkProject(project, vault);
     const alias = join(root, "drafts-link");
     symlinkSync(join(project, "drafts"), alias, "junction");
     expect(pulseProjectOf(alias, vault, PULSE_HOST_FACTS)).toEqual({

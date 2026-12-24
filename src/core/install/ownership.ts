@@ -241,8 +241,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     id: "cli_symlinks",
     label: "CLI entries and the launcher",
     location: WINDOWS
-      ? "%USERPROFILE%\\.local\\bin\\o2b.cmd, vault-log.cmd, o2b-hook.cmd (.cmd launchers, not symlinks), leading to the launcher %LOCALAPPDATA%\\open-second-brain\\launcher (o2b.cmd, o2b-hook.cmd, vault-log.cmd and its pointer file) when the install is a Claude Code plugin cache"
-      : "~/.local/bin/o2b, ~/.local/bin/vault-log, ~/.local/bin/o2b-hook, leading to the launcher ${XDG_DATA_HOME:-~/.local/share}/open-second-brain/launcher (o2b, o2b-hook, vault-log and its pointer file) when the install is a Claude Code plugin cache",
+      ? "%USERPROFILE%\\.local\\bin\\o2b.cmd, vault-log.cmd, o2b-hook.cmd, o2b-mcp.cmd (.cmd launchers, not symlinks), leading to the launcher %LOCALAPPDATA%\\open-second-brain\\launcher (o2b.cmd, o2b-hook.cmd, o2b-mcp.cmd, vault-log.cmd and its pointer file) when the install is a Claude Code plugin cache"
+      : "~/.local/bin/o2b, ~/.local/bin/vault-log, ~/.local/bin/o2b-hook, ~/.local/bin/o2b-mcp, leading to the launcher ${XDG_DATA_HOME:-~/.local/share}/open-second-brain/launcher (o2b, o2b-hook, o2b-mcp, vault-log and its pointer file) when the install is a Claude Code plugin cache",
     carries_memory: false,
     created_by:
       "`o2b install-cli`; the SessionStart hook keeps the launcher's pointer and entries of a plugin-cache install",

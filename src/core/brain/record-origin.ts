@@ -47,18 +47,20 @@ const SESSION_MAX_CHARS = 200;
 
 /**
  * The origin of a write made from `workspaceDir` into `vault`, with the
- * host's `session` id when it gave one. Never throws: a directory or
+ * host's `session` id when it gave one; the links beside `configPaths`
+ * count. Never throws: a directory or
  * pointer that cannot be read gives no project.
  */
 export function recordOriginOf(
   workspaceDir: string | null | undefined,
   vault: string | null,
-  session?: string | null,
+  session: string | null | undefined,
+  configPaths: ReadonlyArray<string>,
 ): RecordOrigin {
   let project: string | null = null;
   if (workspaceDir !== null && workspaceDir !== undefined && workspaceDir !== "") {
     try {
-      project = projectKeyOf(workspaceDir, vault);
+      project = projectKeyOf(workspaceDir, vault, { configPaths });
     } catch {
       project = null;
     }

@@ -113,6 +113,7 @@ import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { PULSE_VIEW_OPERATIONS, VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 import { renderPulsePage } from "../../helpers/pulse-page.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -295,7 +296,7 @@ describe("the view writer writes the page", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     mkdirSync(linked, { recursive: true });
     mkdirSync(join(repo, ".git"), { recursive: true });
-    writeFileSync(join(linked, ".o2b-vault.json"), JSON.stringify({ vault }));
+    linkProject(linked, vault);
     const linkedProject = pulseProjectOf(linked, vault, PULSE_HOST_FACTS);
     const repoProjectOf = pulseProjectOf(join(repo, "src"), vault, PULSE_HOST_FACTS);
     expect(linkedProject).toMatchObject({ origin: "association", key: "alpha-app" });

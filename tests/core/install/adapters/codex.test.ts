@@ -42,7 +42,7 @@ import {
   setHostProbeRunner,
 } from "../../../../src/core/install/host-probe.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
-import { readManifest } from "../../../../src/core/install/manifest.ts";
+import { readManifest, recordEntry } from "../../../../src/core/install/manifest.ts";
 import { buildPayload, launcherCommand } from "../../../../src/core/install/payload.ts";
 import type { InstallEnv, McpPayload } from "../../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
@@ -336,6 +336,150 @@ describe("codex adapter — the CLI is absent", () => {
       toml.indexOf(`[mcp_servers.${O2B_KEY_FULL}]`),
     );
   });
+
+  test("a table changed by hand is kept until it is forced, and a new payload is not such a change", () => {
+    setCodexRunner(absentCodex());
+    install();
+    const written = readFileSync(configPath(), "utf8");
+    const other = buildPayload({ vault, agent_name: "claude-other", timezone: "UTC" });
+    codexAdapter.apply(codexAdapter.plan(other, env()), other, env(), applyOpts());
+    expect(readFileSync(configPath(), "utf8")).not.toBe(written);
+    const edited = readFileSync(configPath(), "utf8").replace(
+      /^args = .*$/m,
+      (args) => `startup_timeout_sec = 60\n${args}`,
+    );
+    writeFileSync(configPath(), edited);
+    expect(() => install()).toThrow("changed by hand");
+    expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    const p = payload();
+    codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), { ...applyOpts(), force: true });
+    expect(readFileSync(configPath(), "utf8")).toBe(written);
+  });
+
+  test("the variables of a server in a table of their own are an edit, and go with --force", () => {
+    setCodexRunner(absentCodex());
+    install();
+    const written = readFileSync(configPath(), "utf8");
+    const pairs = /^env = \{ (.*) \}$/m.exec(written)![1]!.replaceAll(", ", "\n");
+    const table = `\n[mcp_servers.${O2B_KEY_FULL}.env]\n${pairs}`;
+    const edited = written.replace(/^env = .*$/m, () => table);
+    writeFileSync(configPath(), edited);
+    expect(() => install()).toThrow("changed by hand");
+    expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    const p = payload();
+    codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), { ...applyOpts(), force: true });
+    expect(readFileSync(configPath(), "utf8")).toBe(written);
+  });
+
+  test("the other brain that has the host now is told apart, while it has a record", () => {
+    setCodexRunner(absentCodex());
+    mkdirSync(join(vault, "Brain"));
+    install();
+    expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+    const second = join(home, "second");
+    mkdirSync(join(second, "Brain"), { recursive: true });
+    const theirs = buildPayload({ vault: second, agent_name: "claude-vps", timezone: "UTC" });
+    const at = { ...env(), vault: second };
+    codexAdapter.apply(codexAdapter.plan(theirs, at), theirs, at, applyOpts());
+    expect(codexAdapter.otherBrain!(env())).toMatchObject({
+      vault: second,
+      entry: { target: "codex" },
+    });
+    expect(codexAdapter.otherBrain!(at)).toBeUndefined();
+    rmSync(join(second, ".open-second-brain", "install.lock.json"));
+    expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+  });
+
+  describe("while a second brain has the host", () => {
+    let second = "";
+    const at = () => ({ ...env(), vault: second });
+    const installTheirs = () => {
+      const p = buildPayload({ vault: second, agent_name: "claude-vps", timezone: "UTC" });
+      codexAdapter.apply(codexAdapter.plan(p, at()), p, at(), applyOpts());
+    };
+    beforeEach(() => {
+      setCodexRunner(absentCodex());
+      // An apostrophe would end a literal string of TOML, a space would not.
+      second = join(home, "the second");
+      for (const brain of [vault, second]) mkdirSync(join(brain, "Brain"), { recursive: true });
+    });
+
+    test("it is told apart in the layout the Codex CLI gives the arguments", () => {
+      install();
+      installTheirs();
+      const ours = readFileSync(configPath(), "utf8");
+      const literal = ours.replace(/^args = \[(.*)\]$/gm, (_, list: string) => {
+        const args = JSON.parse(`[${list}]`) as string[];
+        return `args = [\n${args.map((arg) => `    '${arg}',\n`).join("")}]`;
+      });
+      expect(literal).toContain(`'${second}'`);
+      writeFileSync(configPath(), literal);
+      expect(codexAdapter.otherBrain!(env())).toMatchObject({ vault: second });
+    });
+
+    test("a brain without a record keeps what the user changed", () => {
+      installTheirs();
+      const edited = readFileSync(configPath(), "utf8").replace(
+        /^args = /m,
+        "startup_timeout_sec = 60\nargs = ",
+      );
+      writeFileSync(configPath(), edited);
+      expect(() => install()).toThrow("changed by hand");
+      expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    });
+
+    test("tables the Codex CLI wrote for it are no edit, whatever this brain recorded", () => {
+      install();
+      installTheirs();
+      const { installs } = readManifest(second);
+      const { written: _, ...entry } = installs["codex"]!;
+      recordEntry(at(), { ...entry, operation: "subprocess" });
+      writeFileSync(
+        configPath(),
+        readFileSync(configPath(), "utf8").replace(/^args = /gm, "enabled = true\nargs = "),
+      );
+      install();
+      expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+      expect(codexAdapter.verify(env()).status).toBe("ok");
+    });
+  });
+
+  describe.each(["v1.98.0", "v2.0.0", "v2.6.4"])(
+    "tables %s wrote, with no hash kept",
+    (version) => {
+      const fixtures = join(import.meta.dir, "../../../fixtures/install/released");
+      const old = readFileSync(join(fixtures, `${version}.codex.toml`), "utf8");
+
+      /** The tables of that version, and what Codex wrote to its file long after the install. */
+      function registered(tables: string): string {
+        setCodexRunner(absentCodex());
+        install();
+        const { written: _, ...entry } = readManifest(vault).installs["codex"]!;
+        recordEntry(env(), { ...entry, applied_at: "2026-01-01T00:00:00.000Z" });
+        const text = `${tables}\n[projects."/srv/a"]\ntrust_level = "trusted"\n`;
+        writeFileSync(configPath(), text);
+        return text;
+      }
+
+      test("are written again", () => {
+        registered(old);
+        install();
+        const text = readFileSync(configPath(), "utf8");
+        expect(text).toContain('[projects."/srv/a"]\ntrust_level = "trusted"');
+        expect(text).not.toContain("/srv/brain");
+        expect(readManifest(vault).installs["codex"]!.written).toBeDefined();
+      });
+
+      test.each([
+        ["a variable the user added", "env = { ", 'env = { HTTPS_PROXY = "http://proxy", '],
+        ["a path of the user to the command", '"o2b"', '"/home/u/bin/o2b"'],
+      ])("%s stays", (_name, from, to) => {
+        const edited = registered(old.replace(from, to));
+        expect(() => install()).toThrow("changed by hand");
+        expect(readFileSync(configPath(), "utf8")).toBe(edited);
+      });
+    },
+  );
 
   test("a second apply leaves the file byte-identical", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });

@@ -103,6 +103,7 @@ schemas/brain/monthly-review.schema.json
 schemas/brain/retention-review.schema.json
 schemas/brain/search-query.schema.json
 scripts/_bun-precheck.sh
+scripts/_empty-settings
 scripts/_macos-sqlite.sh
 scripts/_shared-forward.sh
 scripts/o2b
@@ -1227,6 +1228,7 @@ src/core/install/adapters/grok.ts
 src/core/install/adapters/kiro.ts
 src/core/install/adapters/opencode.ts
 src/core/install/adapters/pi.ts
+src/core/install/adapters/recorded.ts
 src/core/install/board-host.ts
 src/core/install/command-probe.ts
 src/core/install/doctor-hermes-parity.ts

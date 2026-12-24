@@ -1,8 +1,8 @@
 /**
  * Where the launcher lives and what its scripts say (design D2.1 to D2.3).
  *
- * The launcher of a plugin-cache install is a folder of three scripts,
- * `o2b`, `o2b-hook` and `vault-log` (`.cmd` on Windows), under
+ * The launcher of a plugin-cache install is a folder of four scripts,
+ * `o2b`, `o2b-hook`, `o2b-mcp` and `vault-log` (`.cmd` on Windows), under
  * `open-second-brain/launcher` of the user data folder: outside every
  * plugin cache and in no folder named `scripts`, so no version of the
  * product ever replaces it and no heal of an earlier release re-points
@@ -33,7 +33,13 @@ import { readSeenFile } from "./installed-version.ts";
 import { underPluginCache } from "./origin.ts";
 
 /** The names of the commands the launcher puts on PATH. */
-export const CLI_NAMES = ["o2b", "o2b-hook", "vault-log"] as const;
+export const CLI_NAMES = ["o2b", "o2b-hook", "o2b-mcp", "vault-log"] as const;
+
+/**
+ * The names an install before them did not link. The session start never
+ * creates an entry, so one of these that is absent is no fault.
+ */
+export const LATER_CLI_NAMES: ReadonlySet<string> = new Set(["o2b-mcp"]);
 
 /**
  * The format of the launcher scripts this version writes. Format 2 checks

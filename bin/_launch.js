@@ -26,6 +26,17 @@ function olderThan(actual, required) {
   return false;
 }
 
+// The files Bun would read from the folder a command starts in, each replaced
+// by an empty one (scripts/_bun-precheck.sh says why).
+const none =
+  process.platform === "win32" ? resolve(root, "scripts", "_empty-settings") : "/dev/null";
+const bunFlags = [
+  "--no-install",
+  `--config=${none}`,
+  `--env-file=${none}`,
+  `--tsconfig-override=${none}`,
+];
+
 function macosEnvironment(env, command) {
   if (command !== "o2b" && command !== "o2b-mcp") return env;
   const platform = env.O2B_MACOS_FORCE_PLATFORM || process.platform;
@@ -77,7 +88,7 @@ export function launch(command, args = process.argv.slice(2)) {
       process.exitCode = 0;
       return;
     }
-    childArgs = ["run", entry, ...args.slice(1)];
+    childArgs = ["run", ...bunFlags, entry, ...args.slice(1)];
   } else {
     const commandEntries = {
       o2b: ["src/cli/main.ts"],
@@ -89,7 +100,7 @@ export function launch(command, args = process.argv.slice(2)) {
       process.exitCode = 1;
       return;
     }
-    childArgs = ["run", resolve(root, prefix[0]), ...prefix.slice(1), ...args];
+    childArgs = ["run", ...bunFlags, resolve(root, prefix[0]), ...prefix.slice(1), ...args];
   }
 
   const env = macosEnvironment({ ...process.env }, command);

@@ -8,7 +8,7 @@
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import "../../../core/maintenance/board-dream-work.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { callerLinkConfigPaths, defaultConfigPath } from "../../../core/config.ts";
 import type { NoteTopicOutcome } from "../../../core/topics/index.ts";
 import { CliError } from "../../argparse.ts";
 import { NO_VAULT_ERROR, normalizeFlagString } from "../../helpers.ts";
@@ -57,7 +57,7 @@ export async function cmdBrainNote(argv: string[]): Promise<number> {
   const vault = servedOptionalVault(vaultFlag, config);
   const explicitAgent = normalizeFlagString(flags["agent"]);
   // The project of the directory the command runs in (`record-origin.ts`).
-  const origin = recordOriginOf(process.cwd(), vault);
+  const origin = recordOriginOf(process.cwd(), vault, null, callerLinkConfigPaths());
   // A named topic is checked before the note is written (change topics-by-project).
   const topicName = normalizeFlagString(flags["topic"]);
   // The topic operations load only for a note that names a topic.

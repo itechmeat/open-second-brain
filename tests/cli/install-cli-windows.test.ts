@@ -173,7 +173,12 @@ describe("the launcher of a plugin-cache install, on the marker form", () => {
     const atLauncher = entry("o2b", join(machine.launcherDir, "o2b.cmd"));
     const dead = entry("vault-log", join(machine.launcherDir, "gone.cmd"));
     const res = await sessionStart(installed, "2.3.1");
-    expect(res.outcomes.map(([, m]) => m)).toEqual(["unchanged", "skipped", "unchanged"]);
+    expect(res.outcomes.map(([, m]) => m)).toEqual([
+      "unchanged",
+      "skipped",
+      "skipped",
+      "unchanged",
+    ]);
     expect(launcherTarget(atLauncher)).toBe(join(machine.launcherDir, "o2b.cmd"));
     expect(launcherTarget(dead)).toBe(join(machine.launcherDir, "gone.cmd"));
   });
@@ -186,7 +191,7 @@ describe("the launcher of a plugin-cache install, on the marker form", () => {
     const real = join(machine.bin, "vault-log.cmd");
     writeFileSync(real, "@echo off\r\necho somebody else\r\n");
     const res = await sessionStart(installed, "2.3.1");
-    expect(res.outcomes.map(([, m]) => m)).toEqual(["skipped", "skipped", "skipped"]);
+    expect(res.outcomes.map(([, m]) => m)).toEqual(["skipped", "skipped", "skipped", "skipped"]);
     expect(launcherTarget(stable)).toBe(join(machine.tmp, "srv", "o2b", "scripts", "o2b.cmd"));
     expect(readFileSync(real, "utf8")).toBe("@echo off\r\necho somebody else\r\n");
   });
@@ -212,7 +217,7 @@ describe("the launcher of a plugin-cache install, on the marker form", () => {
     const dead = await sessionStart(old, "2.3.1");
     expect(dead.pointer).toBe("kept");
     expect(dead.works).toBe(false);
-    expect(dead.outcomes.map(([, m]) => m)).toEqual(["skipped", "skipped", "skipped"]);
+    expect(dead.outcomes.map(([, m]) => m)).toEqual(["skipped", "skipped", "skipped", "skipped"]);
     expect(launcherTarget(cacheEntry)).toBe(join(old, "scripts", "o2b.cmd"));
   });
 

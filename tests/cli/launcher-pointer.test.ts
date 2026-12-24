@@ -357,6 +357,7 @@ describe("serialized, atomic, never back a format", () => {
     expect(readdirSync(machine.launcherDir).toSorted()).toEqual([
       "o2b",
       "o2b-hook",
+      "o2b-mcp",
       "pointer",
       "vault-log",
     ]);
@@ -490,6 +491,7 @@ describe("serialized, atomic, never back a format", () => {
     expect(readdirSync(machine.launcherDir).toSorted()).toEqual([
       "o2b",
       "o2b-hook",
+      "o2b-mcp",
       "pointer",
       "vault-log",
     ]);
@@ -595,6 +597,7 @@ describePosix("the session start moves entries of a plugin cache to the launcher
     expect(out.entries.map((e) => [e.name, e.outcome])).toEqual([
       ["o2b", "moved"],
       ["o2b-hook", "skipped"],
+      ["o2b-mcp", "skipped"],
       ["vault-log", "moved"],
     ]);
     expect(out.entries[0]?.target).toBe(join(machine.launcherDir, "o2b"));
@@ -608,7 +611,12 @@ describePosix("the session start moves entries of a plugin cache to the launcher
     const out = await keep("session-start", installed, "2.3.1");
     expect(readlinkSync(inLauncher)).toBe(join(machine.launcherDir, "o2b"));
     expect(readlinkSync(deadInLauncher)).toBe(join(machine.launcherDir, "gone"));
-    expect(out.entries.map((e) => e.outcome)).toEqual(["unchanged", "skipped", "unchanged"]);
+    expect(out.entries.map((e) => e.outcome)).toEqual([
+      "unchanged",
+      "skipped",
+      "skipped",
+      "unchanged",
+    ]);
   });
 
   test("a checkout, a foreign link, a real file and a missing entry stay as they are", async () => {
@@ -623,7 +631,7 @@ describePosix("the session start moves entries of a plugin cache to the launcher
     const real = join(machine.bin, "vault-log");
     writeFileSync(real, "a real file\n");
     const out = await keep("session-start", installed, "2.3.1");
-    expect(out.entries.map((e) => e.outcome)).toEqual(["skipped", "skipped", "skipped"]);
+    expect(out.entries.map((e) => e.outcome)).toEqual(["skipped", "skipped", "skipped", "skipped"]);
     expect(readlinkSync(stable)).toBe(join(checkout, "scripts", "o2b"));
     expect(readlinkSync(foreign)).toBe(join(machine.tmp, "foreign.sh"));
     expect(lstatSync(real).isSymbolicLink()).toBe(false);
@@ -653,7 +661,7 @@ describePosix("the session start moves entries of a plugin cache to the launcher
     expect(out.pointer).toBe("kept");
     expect(out.works).toBe(false);
     expect(readlinkSync(cacheEntry)).toBe(join(old, "scripts", "o2b"));
-    expect(out.entries.map((e) => e.outcome)).toEqual(["skipped", "skipped", "skipped"]);
+    expect(out.entries.map((e) => e.outcome)).toEqual(["skipped", "skipped", "skipped", "skipped"]);
   });
 
   test("install-cli's step leaves the entries to the command itself", async () => {

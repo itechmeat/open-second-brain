@@ -1683,8 +1683,9 @@ export const VERB_HELP: Record<string, string> = {
   project:
     "usage: o2b brain project <link|list|remove|status> [path] [--vault <path>] [--json]\n" +
     "Link a project directory to its owning vault via a .o2b-vault.json pointer.\n" +
-    "resolveVault honours the nearest pointer above the working directory\n" +
-    "(VAULT_DIR still wins). status reports resolution mode and registry health.\n",
+    "The nearest pointer at or above the working directory names the vault, and\n" +
+    "only one linked on this machine counts (VAULT_DIR still wins). status\n" +
+    "reports resolution mode, a pointer that is not used, and registry health.\n",
   source:
     "usage: o2b brain source <add|list|remove> [path|alias] [--alias <name>] [--vault <path>] [--json]\n" +
     "Read-only recall sources of the active vault. add validates self-links,\n" +

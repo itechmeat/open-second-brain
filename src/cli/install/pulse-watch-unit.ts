@@ -44,8 +44,12 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } f
 import { dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { findVaultPointer } from "../../core/paths/index.ts";
-import { discoverConfig, machineConfiguredVault, readDeviceId } from "../../core/config.ts";
+import {
+  discoverConfig,
+  machineConfiguredVault,
+  projectPointers,
+  readDeviceId,
+} from "../../core/config.ts";
 import { atomicWriteText } from "../../core/fs-atomic.ts";
 import { isDir as isDirectory } from "../../core/fs-utils.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
@@ -1174,13 +1178,8 @@ export function unitStoreOf(
   if (!discovery.exists) return { unknown: `its machine config ${configPath} is gone` };
   try {
     // The vault its process resolves: its own `VAULT_DIR`, a pointer at or
-    // above its start folder whose vault is a folder, then the config's.
-    let vault: string | null = env["VAULT_DIR"] || null;
-    if (vault === null) {
-      const probe = findVaultPointer(start);
-      const named = probe?.pointer?.vault ?? null;
-      if (named !== null && isDirectory(at(named, false))) vault = at(named, true);
-    }
+    // above its start folder that this machine linked, then the config's.
+    let vault: string | null = env["VAULT_DIR"] || projectPointers(configPath, start).vault;
     if (vault === null) {
       const configured = machineConfiguredVault(discovery);
       vault = configured === null ? null : at(configured, true);
