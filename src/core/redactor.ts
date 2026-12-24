@@ -1894,12 +1894,17 @@ const NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
 const COOKIE_WORD_RE =
   /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:Set[-_]?)?Cookie(?:2|(s))?(?![A-Za-z0-9_-])/gi;
 
+/** A cookie name that speaks of a login, whatever its value looks like. */
+const LOGIN_NAME_RE = /^[^=]{0,256}(?:sess|auth|tok|key|csrf|login|user|pass|id=)/i;
+
 /**
- * A sentence with a `name=word` in it ("Our cookie: theme=dark setting is
- * stored"): plain words go on after the value to the end of the line, or of
- * the string, and no further pair follows. A cookie holds no white space.
+ * A sentence with a `name=word` in it ("Our cookie: theme=Dark setting is
+ * stored"): the value is one short word or a small number, plain words go
+ * on after it to the end of the line, or of the string, and no further pair
+ * follows. A cookie holds no white space.
  */
-const COOKIE_SENTENCE_RE = /^[^\s=;]{1,256}=[a-z]{1,16} [a-z][^=;"'\\\r\n]*(?:["'\\\r\n]|$)/;
+const COOKIE_SENTENCE_RE =
+  /^[^\s=;]{1,256}=(?:[A-Za-z]?[a-z]{1,7}|\d{1,3}) [a-z][^=;"'\\\r\n]*(?:["'\\\r\n]|$)/;
 
 /**
  * The plain words of an ordinary list, two or more of them ("12 g", "two
@@ -1934,19 +1939,29 @@ const COOKIE_NAME_AFTER_RE =
 /** curl's short flags that take no value, any of which may stand before `b` in one word. */
 const CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}";
 
-/** A curl command, a line break, or a cookie flag. */
+/** A curl command (`curl.exe` and `curl-8.1` too), a line break, or a cookie flag. */
 const COOKIE_FLAG_RE = new RegExp(
-  `(\\bcurl\\b)|(\\r\\n?|\\n)|(?<![A-Za-z0-9_-])(?:(--cookie)(?![A-Za-z0-9_-])|-${CURL_SWITCHES}b)`,
+  `(\\bcurl(?![A-Za-z0-9]))|(\\r\\n?|\\n)|(?<![A-Za-z0-9_-])(?:(--cookie)(?![A-Za-z0-9_-])|-${CURL_SWITCHES}b)`,
   "g",
 );
+/** The programs with a `-b` of their own that are known by name, all but `tar` by a subcommand too. */
+const PROGRAM_WITH_B =
+  "(?:(?:docker|podman)\\s{1,8}(?:run|build|create|exec|compose)|" +
+  "git\\s{1,8}(?:checkout|switch|clone|worktree|branch)|tar)";
+
 /**
- * What stands before a `-b` of another program: its name right after a `|`,
- * `;` or `&`, or two words of a sentence or a subcommand (`tar -b`, `docker
- * run -b`). In a curl command two plain words before a flag are the value
- * of an option and a host, so an option stands before them.
+ * What stands before a `-b` of another program than curl: any name right
+ * after a `|`, `;` or `&`, or one of {@link PROGRAM_WITH_B} with a few words
+ * and flags after it. Any other words before the flag leave it to curl, for
+ * a word too many hidden is less than a login shown. So does a word with
+ * `curl` in it (`docker run curlimages/curl -b`), a quote, and a name that
+ * is the value of an option or the host.
  */
-const OTHER_PROGRAM_RE =
-  /(?:[|;&]\s{1,8}(?!curl\s)[a-z][\w.-]{0,32}|(?:^|\s)(?!-)\S{1,64}\s{1,8}(?!curl\s)[a-z]{1,32}\s{1,8}(?!curl\s)[a-z]{1,32})\s{1,8}$/;
+const OTHER_PROGRAM_RE = new RegExp(
+  "(?:[|;&]\\s{1,8}(?!\\S{0,32}curl)[a-z][\\w.-]{0,32}|" +
+    `(?<![^\\s|;&]|(?:^|\\s)(?:-\\S{0,32}|\\S{0,32}curl(?:[-_.][\\w.]{1,16})?)\\s{1,8})${PROGRAM_WITH_B}` +
+    "(?:\\s{1,8}(?!\\S{0,64}curl)[^\\s|;&\"'`]{1,64}){0,6})\\s{1,8}$",
+);
 /** The most of the text before a flag that {@link OTHER_PROGRAM_RE} needs. */
 const OTHER_PROGRAM_WINDOW = 160;
 
@@ -2200,7 +2215,7 @@ function hideCookieHeader(text: string, out: Rewriter, word: number, from: numbe
   const start = text.slice(at, at + COOKIE_WINDOW);
   if (sign[0] === ":" && /^[^=]*\[/.test(start)) return from;
   if (sign[1] !== ":" && /^[^=]*==/.test(start)) return from;
-  if (COOKIE_SENTENCE_RE.test(start)) return from;
+  if (COOKIE_SENTENCE_RE.test(start) && !LOGIN_NAME_RE.test(start)) return from;
   const end = bareCookieEnd(text, at, false);
   // On a line of its own the value is quoted, as every `key: value` is: bare, the
   // placeholder would not parse as YAML.
@@ -2291,7 +2306,7 @@ function redactCookieFlags(text: string): string {
 
 /** Every reading of a login cookie, over what the rules for labelled values left. */
 function redactCookies(text: string): string {
-  if (!/cookie|\bcurl\b/i.test(text)) return text;
+  if (!/cookie|curl/i.test(text)) return text;
   return redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
 }
 
@@ -2983,6 +2998,13 @@ function argvValueOfCookieFlag(flag: unknown, item: unknown): boolean {
   return match !== null && match[0] === flag && match[1] === undefined && item.includes("=");
 }
 
+/** True when `item` of the argv array of `program` is curl's cookie flag with the cookie glued to it. */
+function argvGluedCookie(program: unknown, item: unknown): boolean {
+  if (typeof program !== "string" || !/curl/i.test(program) || typeof item !== "string")
+    return false;
+  return COOKIE_FLAG_ITEM_RE.exec(item)?.[1] !== undefined;
+}
+
 /** An entry of a `cookies` list: `value` is the cookie, whatever its name. */
 function isCookieEntry(item: unknown): item is Record<string, unknown> {
   return (
@@ -3130,7 +3152,8 @@ export function redactStructured(
           index > 0 &&
           !valueTaken &&
           (argvValueOfSecretFlag(value[index - 1], item) ||
-            argvValueOfCookieFlag(value[index - 1], item));
+            argvValueOfCookieFlag(value[index - 1], item) ||
+            argvGluedCookie(value[0], item));
         valueTaken = isValue;
         if (isValue) return walk(item, itemLocation, true, false);
         if (!siblingPairDeclaresSecret(item)) {

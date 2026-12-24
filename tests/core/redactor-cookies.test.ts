@@ -110,6 +110,45 @@ describe("a login cookie is hidden", () => {
       `curl -A 'x (X11; Linux y)' -b sid=v1`,
       `curl -A 'x (X11; Linux y)' -b ${HIDDEN}`,
     ],
+    ["-b of curl.exe", `& curl.exe -b "sid=v1" ${URL_END}`, `& curl.exe -b "${HIDDEN}" ${URL_END}`],
+    ...["cd x && curl.exe", "cd x; curl.exe", "echo | curl-8.1", "a && curl_chrome116"].map(
+      (start) =>
+        [
+          `-b after "${start}"`,
+          `${start} -b sid=v1 ${URL_END}`,
+          `${start} -b ${HIDDEN} ${URL_END}`,
+        ] as const,
+    ),
+    [
+      "-b in a sentence about curl",
+      "run curl with the flag -b sid=v1",
+      `run curl with the flag -b ${HIDDEN}`,
+    ],
+    [
+      "-b of a curl in a container",
+      `docker run --rm curlimages/curl -b sid=v1 ${URL_END}`,
+      `docker run --rm curlimages/curl -b ${HIDDEN} ${URL_END}`,
+    ],
+    [
+      "-b after an option that quotes another program",
+      `curl -A "git clone" -b sid=v1 ${URL_END}`,
+      `curl -A "git clone" -b ${HIDDEN} ${URL_END}`,
+    ],
+    [
+      "-b after an option or a host with the name of another program",
+      "curl -o tar -b sid=v1 -s tar -b sid=v2",
+      `curl -o tar -b ${HIDDEN} -s tar -b ${HIDDEN}`,
+    ],
+    [
+      "a header line in a sentence, its value a long run of letters",
+      `Cookie: lang=${"qhzkwvbn"}mtrplxsd from client`,
+      `Cookie: "${HIDDEN}"`,
+    ],
+    [
+      "a header line in a sentence, its name one of a login",
+      "Cookie: session=qhzkwvb from client",
+      `Cookie: "${HIDDEN}"`,
+    ],
     [
       "a cookie of plain words with a further pair",
       "got Cookie: theme=dark; sid=v1 from it",
@@ -159,7 +198,11 @@ describe("what is no cookie stays", () => {
     "curl -O x.tar && tar -b size=20",
     "use curl or docker run -b a=b",
     "we dropped curl for tar -b size=20",
+    "curl x && docker build -t y -b a=b",
+    "after curl, docker run -it -b a=b",
     "Our cookie: theme=dark setting is stored",
+    "Our Cookie: theme=Dark setting is stored",
+    "My cookie: count=3 is stored",
     '{"note":"Our cookie: theme=dark setting is stored","n":1}',
     'cookies: [{name: "oat", value: "12 g"}, {name: "rye", value: "two cups"}]',
     "A cookie recipe: 2 cups of flour; bake = 12 min",
@@ -177,6 +220,12 @@ describe("what is no cookie stays", () => {
 });
 
 describe("redactStructured hides a cookie by its place", () => {
+  test("a cookie glued to the flag", () => {
+    const hidden = (args: string[]) => redactStructured(args).value;
+    expect(hidden(["/usr/bin/curl", "-sbsid=v1", "x"])).toEqual(["/usr/bin/curl", HIDDEN, "x"]);
+    expect(hidden(["ld", "-bsid=v1"])).toEqual(["ld", "-bsid=v1"]);
+  });
+
   test("argument lists, headers, archives", () => {
     const input = {
       args: ["curl", "-b", "sid=v1", "-b", "jar.txt", "--cookie", "t=v2"],
