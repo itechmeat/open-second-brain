@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { redactSecrets } from "../../src/cli/json-helpers.ts";
-import { redactRawOutput } from "../../src/core/redactor.ts";
+import { REDACTION_PLACEHOLDER, redactRawOutput } from "../../src/core/redactor.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -91,13 +92,13 @@ describe("inherited CLI --json contract", () => {
     const parsed = JSON.parse(result.stdout);
     const serialized = JSON.stringify(parsed);
     expect(serialized).not.toContain("super-secret-value");
-    expect(serialized).toContain("[REDACTED]");
+    expect(serialized).toContain(REDACTION_PLACEHOLDER);
   });
 
   test("the envelope hands a signal id back verbatim", async () => {
     // The knock-on of the egress guard's signal-id carve-out, pinned on
-    // the OTHER redactor. `redactSecrets` here is assignment-shaped only -
-    // it has no high-entropy pass at all - so this envelope never ate a
+    // the JSON envelope. `redactSecrets` leaves out the high-entropy pass of
+    // the common redactor, so this envelope never eats a
     // `sig-<date>-<slug>`, while the shared redactor behind
     // `redactForEgress` did. The two surfaces now agree, and that
     // agreement is what this asserts: the same identifier survives both,
@@ -109,7 +110,7 @@ describe("inherited CLI --json contract", () => {
     expect(result.returncode).toBe(0);
     const parsed = JSON.parse(result.stdout) as { stdout: string };
     expect(parsed.stdout).toContain(SIGNAL_ID);
-    expect(JSON.stringify(parsed)).not.toContain("[REDACTED]");
+    expect(JSON.stringify(parsed)).not.toContain(REDACTION_PLACEHOLDER);
     // And the shared egress redactor, which is the one that used to
     // rewrite it, leaves the same string alone.
     expect(redactRawOutput(`_evidenced_by: [[${SIGNAL_ID}]]`, { redactTokens: true })).toBe(
@@ -117,11 +118,25 @@ describe("inherited CLI --json contract", () => {
     );
   });
 
-  test("redactSecrets still replaces an assignment wearing a signal id", () => {
+  test("redactSecrets still replaces an assignment wearing a signal id", async () => {
     // The complement: the carve-out is about a BARE identifier, so a
     // credential assigned under a secret-shaped key is still replaced
     // whatever its value looks like.
-    const redacted = redactSecrets({ note: `token=${SIGNAL_ID}` }) as { note: string };
-    expect(redacted.note).toBe("token=[REDACTED]");
+    expect(await redactSecrets(`token=${SIGNAL_ID}`)).toBe(`token=${REDACTION_PLACEHOLDER}`);
+  });
+
+  test("redactSecrets hides what the common redactor hides, and keeps ids and file names", async () => {
+    const secret = fakeCredential("q7", "Zz", "81", "kk");
+    for (const line of [
+      `Cookie: sid=${secret}`,
+      `authtoken=${secret}`,
+      `${fakeCredential("ghp", "_")}${secret}abcdef`,
+      `https://ann:${secret}@example.com/`,
+    ]) {
+      expect(await redactSecrets(line)).not.toContain(secret);
+    }
+    const plain =
+      "wrote notes/garden-plan-2026-08-16-long-name.md 3f2b8c9d-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
+    expect(await redactSecrets(plain)).toBe(plain);
   });
 });
