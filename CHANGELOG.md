@@ -74,6 +74,7 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **A graph import in `merge` mode adds to an existing page.** It no longer replaces the text of the page.
 - **A note with an impossible date or duration is indexed.** A duration such as `P999999Y`, or a date that does not exist, kept the whole note out of search and could stop a dream pass.
 - **A rebuild of the search index no longer fails when someone searches at that moment.** A search that opened the index just as the new one took its place could stop the rebuild with `could not swap its index in`, or leave an empty file there, after which every search failed until the next rebuild. The rebuild now finishes, and a search caught in between opens the new index.
+- **Previous search indexes no longer block a rebuild.** When searches ran all the time, or the index was damaged or of an older release, two previous indexes could stay beside it, `.bak` and `.old`, and every further rebuild was refused. A rebuild now checks the index it built and then frees one of the names, so a machine that has both files needs no step by hand. A previous index that holds more stored embeddings, or that cannot be read, is still kept.
 - **A long run of spaces at the top of a page no longer holds up its reading.** A page with 64 KB of them could take seconds or more each time.
 
 **Rules, topics and dreams**

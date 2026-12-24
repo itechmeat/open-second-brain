@@ -15,7 +15,7 @@ import { Database } from "bun:sqlite";
 import { statSync } from "node:fs";
 
 import { closeDatabase } from "../sqlite-close.ts";
-import { SQLITE_SIBLING_SUFFIXES } from "../sqlite-file-set.ts";
+import { sqliteJournalsPresent, SQLITE_SIBLING_SUFFIXES } from "../sqlite-file-set.ts";
 import { shellWord, windowsShellWords } from "../shell-quote.ts";
 import { formatEstimateBytes } from "./index-estimate.ts";
 import { STORE_PARK_MARKER_SUFFIX } from "../sqlite-file-set.ts";
@@ -36,6 +36,11 @@ export function parkedIndexPaths(dbPath: string): [string, string] {
  * be read is neither deleted as empty nor rebuilt over as if it held none.
  * A plain read-only open with no extension loaded: the count reads the
  * embeddings table's rows, not the vectors.
+ *
+ * A database without a single table holds none for certain: it is the
+ * empty file an earlier release could leave at the live path when a search
+ * opened the index in the middle of a swap. Kept as unknown, it would hold
+ * a parked name for good.
  */
 export function countStoredEmbeddings(dbPath: string): number | null {
   let present: boolean;
@@ -54,9 +59,21 @@ export function countStoredEmbeddings(dbPath: string): number | null {
   try {
     return db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM embeddings").get()?.n ?? null;
   } catch {
-    return null;
+    return holdsNoTable(db, dbPath) ? 0 : null;
   } finally {
     closeDatabase(db);
+  }
+}
+
+/** Whether `db`, open on `dbPath`, is readable, has no table and no journal with content. */
+function holdsNoTable(db: Database, dbPath: string): boolean {
+  try {
+    return (
+      db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM sqlite_schema").get()?.n === 0 &&
+      sqliteJournalsPresent(dbPath).every((p) => statSync(p).size === 0)
+    );
+  } catch {
+    return false;
   }
 }
 
