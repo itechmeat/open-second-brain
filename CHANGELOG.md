@@ -73,6 +73,7 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **Deleting, moving or renaming a note no longer strands links unseen.** While a page that may link to the note cannot be read, the change is refused and that page is named. A batch of note changes is refused when one of the notes changed since it was read.
 - **A graph import in `merge` mode adds to an existing page.** It no longer replaces the text of the page.
 - **A note with an impossible date or duration is indexed.** A duration such as `P999999Y`, or a date that does not exist, kept the whole note out of search and could stop a dream pass.
+- **A rebuild of the search index no longer fails when someone searches at that moment.** A search that opened the index just as the new one took its place could stop the rebuild with `could not swap its index in`, or leave an empty file there, after which every search failed until the next rebuild. The rebuild now finishes, and a search caught in between opens the new index.
 - **A long run of spaces at the top of a page no longer holds up its reading.** A page with 64 KB of them could take seconds or more each time.
 
 **Rules, topics and dreams**

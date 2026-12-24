@@ -8,7 +8,7 @@
  */
 
 import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
 import {
@@ -595,14 +595,65 @@ function runWriteOpenIntegrityGate(db: Database, dbPath: string): void {
 }
 
 /**
+ * How often a read open that met a rebuild's swap starts again. One swap
+ * moves the live path once, so the second attempt answers; the third is
+ * for a rebuild right behind it.
+ */
+const READ_OPEN_ATTEMPTS = 3;
+
+/** Which file `path` names now (device and inode), or null when that cannot be told. */
+function fileIdentity(path: string): string | null {
+  try {
+    const stat = statSync(path, { bigint: true });
+    return `${stat.dev}:${stat.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Open the index for reading: no lock, no migration. An index at an
  * older schema is refused rather than upgraded, because a reader holds
  * no writer lock and must not migrate under a concurrent writer.
+ *
+ * A rebuild may swap its index in at any moment of the open. SQLite opens
+ * the main file first and finds its journals by name at the first
+ * statement, so a connection caught in between holds the previous index
+ * and would use the journals of the new one, where a write of its own
+ * (a cached query) would damage the new index. So the open is only good
+ * when the path still names the same file after the first reads; otherwise
+ * the connection is dropped before anything is written through it, the
+ * swap is waited for, and the open starts again.
  */
 export function openReadDatabase(
   config: ResolvedSearchConfig,
   loadVec: boolean,
   opts: OpenWriteDatabaseOptions = {},
+): OpenedDatabase {
+  for (let attempt = 1; ; attempt++) {
+    const before = fileIdentity(config.dbPath);
+    let opened: OpenedDatabase | null = null;
+    let failure: unknown = null;
+    try {
+      opened = openReadDatabaseOnce(config, loadVec, opts);
+    } catch (e) {
+      failure = e;
+    }
+    // An absent file is asked for once more: the swap leaves none for a moment.
+    const settled = fileIdentity(config.dbPath) === before && (before !== null || attempt > 1);
+    if (settled || attempt === READ_OPEN_ATTEMPTS) {
+      if (opened !== null) return opened;
+      throw failure;
+    }
+    closeDatabase(opened?.db);
+    restoreFromBakIfMissing(config.dbPath);
+  }
+}
+
+function openReadDatabaseOnce(
+  config: ResolvedSearchConfig,
+  loadVec: boolean,
+  opts: OpenWriteDatabaseOptions,
 ): OpenedDatabase {
   if (!existsSync(config.dbPath)) {
     throw new SearchError(
@@ -612,7 +663,9 @@ export function openReadDatabase(
   }
   let db: Database;
   try {
-    db = new Database(config.dbPath);
+    // Never created here: a read that meets the moment without a file in a
+    // rebuild's swap would leave an empty database at the live path.
+    db = new Database(config.dbPath, { readwrite: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`);

@@ -1942,9 +1942,11 @@ async function reindexInto(
       // and the crash restore reunites them by this record, not by name.
       lease.assertHeld();
       writeParkMarker(config.dbPath, park);
+      const held = holdForPark(config.dbPath);
       try {
         parkSqliteFileSet(config.dbPath, park, SWAP_RENAME_SEAMS, () => lease.assertHeld());
       } catch (err) {
+        closeDatabase(held);
         clearMarkerIfLiveWhole(config.dbPath, lease);
         throw new SearchError(
           "INDEX_LOCKED",
@@ -1952,7 +1954,7 @@ async function reindexInto(
         );
       }
       try {
-        const stray = sqliteJournalsPresent(config.dbPath);
+        const stray = clearStrayJournals(config.dbPath, lease);
         if (stray.length > 0) {
           throw new SearchError(
             "INDEX_LOCKED",
@@ -1986,6 +1988,8 @@ async function reindexInto(
           `${what}; the previous index could not be put back (${rollback}) and stays at ` +
             `${park}, where the next open of the index restores it`,
         );
+      } finally {
+        closeDatabase(held);
       }
     });
     lease.assertHeld();
@@ -2533,8 +2537,73 @@ function clearMarkerIfLiveWhole(dbPath: string, lease: WriterLease): void {
 function discardSiblings(path: string, lease: WriterLease): void {
   for (const sibling of sqliteSiblingsPresent(path)) {
     lease.assertHeld();
-    unlinkWithRetry(sibling);
+    try {
+      unlinkWithRetry(sibling);
+    } catch (err) {
+      // A connection that closes removes its own journals.
+      if ((err as NodeJS.ErrnoException | null)?.code !== "ENOENT") throw err;
+    }
   }
+}
+
+/**
+ * Hold the live index at `dbPath` with a read of its own while the swap
+ * moves it, so that no search can change its journal mode meanwhile. A
+ * search turns an index in DELETE mode into a WAL one, and that writes a
+ * rollback journal at the live path, which the new index would roll back.
+ * The index is put in DELETE mode first when nothing else has it open: a
+ * search that opened it before the swap and reads it after creates no file
+ * then. With other searches on it the index stays in WAL mode, and
+ * {@link clearStrayJournals} removes what they may still create.
+ *
+ * Null on Windows, where an open handle refuses the rename and a rename
+ * that worked proves that nobody has the file open; and for a live index
+ * that cannot be read, which no search can change either.
+ */
+function holdForPark(dbPath: string): Database | null {
+  if (process.platform === "win32" || !existsSync(dbPath)) return null;
+  let db: Database | null = null;
+  try {
+    db = new Database(dbPath, { readwrite: true });
+    db.exec("PRAGMA busy_timeout = 5000");
+    try {
+      db.exec("PRAGMA journal_mode = DELETE");
+    } catch {
+      // another connection has it open: it stays in WAL mode
+    }
+    db.exec("BEGIN");
+    db.query("SELECT count(*) FROM sqlite_schema").get();
+    return db;
+  } catch {
+    closeDatabase(db);
+    return null;
+  }
+}
+
+/** Passes {@link clearStrayJournals} makes; each search creates its files at most once. */
+const STRAY_JOURNAL_PASSES = 100;
+
+/**
+ * Remove the journals a search left at the live path after the previous
+ * index was moved aside. SQLite checks that the main file is there and
+ * then creates its `-wal` and `-shm`; a search caught between the two
+ * creates them once the file has gone, and nobody would remove them. An
+ * empty log holds no commit, and a `-shm` is only the index of a log, so
+ * both can go; the search keeps reading through the handles it has.
+ *
+ * Returns the files that stay, for the caller's refusal: a journal with
+ * content is never removed, because it may hold what someone committed.
+ */
+function clearStrayJournals(dbPath: string, lease: WriterLease): string[] {
+  for (let pass = 0; pass < STRAY_JOURNAL_PASSES; pass++) {
+    const written = sqliteJournalsPresent(dbPath).filter(
+      (p) => (statSync(p, { throwIfNoEntry: false })?.size ?? 0) > 0,
+    );
+    if (written.length > 0) return written;
+    if (sqliteSiblingsPresent(dbPath).length === 0) return [];
+    discardSiblings(dbPath, lease);
+  }
+  return sqliteSiblingsPresent(dbPath);
 }
 
 /** {@link discardSqliteFileSet} that leaves what it cannot remove for the next rebuild. */
@@ -2557,11 +2626,11 @@ const STAGING_SWAP_BUDGET_MS = 30_000;
  * The most file operations one swap can make, each retried for at most
  * {@link STAGING_SWAP_BUDGET_MS} on Windows: removing journals of nothing
  * at the parked name and beside the staging file (3 + 3), parking the live
- * set (4 renames) and undoing a park that failed part way (4), renaming
- * the new index in (1), and putting the previous index back after a failed
+ * set (4 renames) and undoing a park that failed part way (4), removing
+ * what a search left at the live path (3), renaming the new index in (1), and putting the previous index back after a failed
  * swap (4) with that move's own undo (4).
  */
-const SWAP_MAX_FILE_OPERATIONS = 23;
+const SWAP_MAX_FILE_OPERATIONS = 26;
 
 /**
  * How long the lease is kept fresh through the swap: every retry budget the
