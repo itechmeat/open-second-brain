@@ -36,6 +36,7 @@ An import without `--trusted-restore` SHALL NOT change the status, the pin or th
 
 - **WHEN** a rule was tombstoned, by the owner or by an agent, and a bundle that holds it is imported without `--trusted-restore`
 - **THEN** the rule stays tombstoned and the row is listed as failed with `rule_retired_by_owner`
+- **AND** where the revision of the tombstoned rule is ahead of the row, the row fails with `revision_conflict` and names no `--trusted-restore`, which is refused for the same reason
 
 #### Scenario: A rule a dream pass retired
 

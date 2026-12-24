@@ -461,7 +461,8 @@ export function noRevisionRewind(incoming: number): WritePreferenceExpectation {
  *     them from anyone, else as `RuleHeld`;
  *   - a rule the owner retired stays retired (`RuleRetiredByOwner`),
  *     whatever the words, and so does a tombstoned one: neither its page nor
- *     a migrated record says who tombstoned it;
+ *     a migrated record says who tombstoned it. Where the tombstoned rule
+ *     is ahead of the record, the refusal is {@link noRevisionRewind}'s;
  *   - a rule the owner forgot stays forgotten ({@link noForgottenReturn}).
  *
  * A rule the brain does not hold, holds unconfirmed and not pinned, or
@@ -480,6 +481,8 @@ export function noUntrustedReplace(
     // The loader also returns a tombstoned rule, whose status is no trial status.
     const status: string | null = existing?.status ?? null;
     if (status === BRAIN_TOMBSTONE_STATUS) {
+      // First what a trusted restore is refused for too: it is no way out then.
+      noRewind(ctx);
       throw new BrainCollisionError(
         BRAIN_COLLISION_KIND.ruleRetiredByOwner,
         `${id} is tombstoned (path=${ctx.path})`,
