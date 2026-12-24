@@ -95,10 +95,24 @@ A line the base lacks SHALL be accepted when the base held an entry under D1 or 
 
 #### Scenario: A new import hidden in a revert
 
-- **WHEN** a change removes the declaration of a module and a command also takes a name of it that no command took before
+- **WHEN** a change removes the declaration of a module, and a command also takes a name no command took before from a file of it for which the base held no entry of a command
 - **THEN** the gate with the base fails and names it
 
 #### Scenario: An import comes back
 
 - **WHEN** a revert brings back an import whose line or entry the base has lost
 - **THEN** the gate with the base fails and names it
+
+### Requirement: A revert opens no other file
+
+While a declaration is taken back, a file that existed in the base SHALL be accounted for only by names taken from that same file, and a file that declares no name only by itself. A change that also declares a module SHALL NOT count as taking a declaration back.
+
+#### Scenario: A name moved into an existing file during a revert
+
+- **WHEN** a change removes the declaration of a module, moves a name into another file that existed in the base and is on no list, and a command follows it
+- **THEN** the gate with the base fails and names that file
+
+#### Scenario: A module gets another path
+
+- **WHEN** a change moves a declared module to another path and a command takes a name that left it from a new undeclared file
+- **THEN** the gate with the base fails and names that file

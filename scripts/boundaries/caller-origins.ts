@@ -115,7 +115,10 @@ export class CallerOrigins {
   private readonly tree: TargetFinder;
   /** The tree as if the modules this change declares were not declared. */
   private readonly undeclared: TargetFinder;
-  /** The modules of the base whose declaration this change takes back. */
+  /**
+   * The modules of the base whose declaration this change takes back. A change
+   * that also declares a module moves or joins modules, and takes none back.
+   */
   private readonly takenBack: ReadonlySet<string>;
   /** The base as if those modules had not been declared. */
   private readonly baseReopened: TargetFinder;
@@ -156,8 +159,11 @@ export class CallerOrigins {
       ...analysis.tree,
       declared: new Set([...analysis.tree.declared].filter((name) => this.baseModules.has(name))),
     });
+    const declaresAnother = [...analysis.tree.declared].some((name) => !this.baseModules.has(name));
     this.takenBack = new Set(
-      [...this.baseModules].filter((name) => !analysis.tree.declared.has(name)),
+      declaresAnother
+        ? []
+        : [...this.baseModules].filter((name) => !analysis.tree.declared.has(name)),
     );
     this.baseReopened = new TargetFinder({
       ...this.baseSource,
@@ -217,7 +223,9 @@ export class CallerOrigins {
    * Whether the callers took in the base what they take of `target` now, once
    * the modules whose declaration this change takes back are read as open.
    * The base has passed the gate, so what the same file reached there was
-   * on its list, had an entry, or lay behind the door of such a module.
+   * on its list, had an entry, or lay behind the door of such a module. A
+   * file the base held accounts only for itself: a name that moves into it
+   * would open the rest of that file.
    */
   private reopened(target: string, files: ReadonlyArray<string>): Origin {
     const { analysis, snapshot } = this.inputs;
@@ -227,10 +235,10 @@ export class CallerOrigins {
     const known = files.filter((file) => snapshot.inventory.has(file));
     return this.base.settle(() => {
       const before = known.flatMap((file) => this.takenBefore(file, this.baseReopened));
-      const lost = this.lostOf(now, before, this.tree);
+      const lost = this.lostOf(now, before, snapshot.inventory.has(target) ? null : this.tree);
       return lost.length === 0
         ? ACCEPTED_AS_BEFORE
-        : { accepted: false, why: this.refusal(namesOf(lost), known) };
+        : { accepted: false, why: this.whyLost(lost, known) };
     });
   }
 
@@ -267,15 +275,9 @@ export class CallerOrigins {
       );
       const lost = this.lostOf(now, before, this.undeclared);
       if (lost.length === 0) return ACCEPTED_AS_BEFORE;
-      if (lost.every(({ name }) => name === WHOLE_FILE)) {
-        return { accepted: false, why: NOTHING_SHOWN };
-      }
       return {
         accepted: false,
-        why: this.refusal(namesOf(lost), [
-          file,
-          ...this.rawOfBase(file).map((entry) => entry.file),
-        ]),
+        why: this.whyLost(lost, [file, ...this.rawOfBase(file).map((entry) => entry.file)]),
       };
     });
   }
@@ -296,18 +298,31 @@ export class CallerOrigins {
     );
   }
 
-  /** The names of `now` that no name of `before` accounts for: of the same file, or of one that holds it no longer. */
+  /**
+   * The names of `now` that no name of `before` accounts for: the same name of
+   * the same file, or with `follows`, the tree, of a file that holds it no
+   * longer. A file without a name of its own accounts only for itself.
+   */
   private lostOf(
     now: ReadonlyArray<DeclaredName>,
     before: ReadonlyArray<DeclaredName>,
-    tree: TargetFinder,
+    follows: TargetFinder | null,
   ): DeclaredName[] {
     return now.filter(
       ({ file, name }) =>
         !before.some(
-          (old) => old.name === name && (old.file === file || !tree.holds(old.file, name)),
+          (old) =>
+            old.name === name &&
+            (old.file === file ||
+              (follows !== null && name !== WHOLE_FILE && !follows.holds(old.file, name))),
         ),
     );
+  }
+
+  private whyLost(lost: ReadonlyArray<DeclaredName>, files: ReadonlyArray<string>): string {
+    return lost.every(({ name }) => name === WHOLE_FILE)
+      ? NOTHING_SHOWN
+      : this.refusal(namesOf(lost), files);
   }
 
   /**

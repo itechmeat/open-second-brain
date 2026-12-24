@@ -179,6 +179,41 @@ describe("a declaration records only what a caller took before", () => {
   });
 });
 
+test("a declaration takes no import of a file without a name for that of another", () => {
+  const effect = "src/core/loose/effect.ts";
+  const boot = "src/core/notes/boot.ts";
+  const base = undeclared({ [effect]: `void 1;\n`, [OWN]: `import "../core/loose/effect.ts";\n` });
+  const root = declaring(
+    {
+      [boot]: `void 2;\n`,
+      [OWN]: `import "../core/loose/effect.ts";\nimport "../core/notes/boot.ts";\n`,
+    },
+    [],
+    base,
+  );
+  expect(update(root, base).code).toBe(0);
+  const { findings } = check(root, base);
+  expect(findings).toHaveLength(1);
+  expect(findings[0]).toStartWith(`new D1 ${OWN} -> ${boot}: `);
+  expect(findings[0]).toContain("it declares no name, so nothing shows its origin");
+});
+
+test("a file without a name moves once an earlier change gave it one", () => {
+  const [old, moved] = ["src/core/loose/effect.ts", "src/core/loose/moved.ts"];
+  const base = undeclared({
+    [old]: `export const effect = 1;\n`,
+    [OWN]: `import "../core/loose/effect.ts";\n`,
+  });
+  const root = copyOf(base);
+  remove(root, old);
+  write(root, {
+    [moved]: `export const effect = 1;\n`,
+    [OWN]: `import "../core/loose/moved.ts";\n`,
+  });
+  expect(update(root, base).code).toBe(0);
+  expect(check(root, base).findings).toEqual([]);
+});
+
 describe("a revert", () => {
   const declared = declaring();
   update(declared, BASE);
@@ -272,6 +307,82 @@ describe("a revert", () => {
       refusedLine(OWN, STORE, "load"),
       refusedLine(PEER, fresh, "fresh"),
     ]);
+  });
+
+  describe("lets a name follow no other file than a new one", () => {
+    const HELD = "src/core/loose/held.ts";
+    const EFFECT = "src/core/loose/effect.ts";
+    const BOOT = "src/core/loose/boot.ts";
+    const base = undeclared({
+      [LOOSE]: `export const loose = 1;\n`,
+      [HELD]: `export const held = 1;\n`,
+      [EFFECT]: `void 1;\n`,
+      [BOOT]: `void 2;\n`,
+      [OWN]: `${takes(DOOR, "save")}import { loose } from "../core/loose/a.ts";\nimport "../core/loose/effect.ts";\nvoid loose;\n`,
+    });
+    const from = declaring({}, [], base);
+    update(from, base);
+    const intoHeld = {
+      [LOOSE]: `export const rest = 1;\n`,
+      [HELD]: `export const held = 1;\nexport const loose = 1;\n`,
+      [OWN]: takes(HELD, "loose"),
+    };
+    /** The change without the declaration of `core/notes`, or with the module at another path. */
+    const without = (moved: boolean, files: Record<string, string>): string => {
+      const root = copyOf(from);
+      remove(root, "src/core/notes/module.json");
+      if (moved) {
+        for (const path of [DOOR, STORE]) {
+          write(root, { [path.replace("/notes/", "/memo/")]: read(root, path) });
+          remove(root, path);
+        }
+        write(root, {
+          "src/core/memo/module.json": declaration("domain"),
+          "docs/module-catalogue.json": catalogue(
+            FS_ROW,
+            { name: "core/paths", layer: "domain", groups: ["core/config.ts", "core/fresh.ts"] },
+            { name: "core/memo", layer: "domain" },
+          ),
+        });
+      }
+      write(root, files);
+      expect(update(root, from).code).toBe(0);
+      return root;
+    };
+
+    test.each([
+      ["a declaration is taken back", false],
+      ["a module gets another path", true],
+    ])("when %s", (_, moved) => {
+      const root = without(moved, intoHeld);
+      expect(read(root, LIST)).not.toContain(HELD);
+      const { findings } = check(root, from);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toStartWith(`new D7 ${OWN} -> ${HELD}: `);
+    });
+
+    test("and none out of a module that only gets another path", () => {
+      const out = "src/core/loose/out.ts";
+      const root = without(true, {
+        "src/core/memo/index.ts": `export { load } from "./store.ts";\n`,
+        "src/core/memo/store.ts": `export const load = 2;\n`,
+        [out]: `export const save = 1;\n`,
+        [OWN]: takes(out, "save"),
+      });
+      const { findings } = check(root, from);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toStartWith(`new D7 ${OWN} -> ${out}: `);
+    });
+
+    test("and no file without a name stand for another", () => {
+      const root = without(false, { [OWN]: `import "../core/loose/boot.ts";\n` });
+      expect(read(root, LIST)).not.toContain(BOOT);
+      const { findings } = check(root, from);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toContain(
+        `${OWN} -> ${BOOT}: the list of cli does not hold this file; it declares no name`,
+      );
+    });
   });
 
   test("of a declaration rests on no text that does not parse", () => {

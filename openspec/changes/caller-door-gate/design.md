@@ -74,7 +74,7 @@ So a target the base list lacks is accepted when all of this holds:
 | A name is renamed in the same change | refused; rename in another change |
 | A name moves into a file that existed in the base and is not on the list | refused; it would open the rest of that file |
 
-An import of the whole new file is accepted only when every name the file declares meets 2 and 3. The same holds for an `await import` that is not taken apart and for a `require`. A new file that declares no name and is taken whole, for what it does when it loads or because it only forwards, is refused: nothing shows where it comes from. A file that forwards a name of a door counts as the file that declares it, since the lists count it so.
+An import of the whole new file is accepted only when every name the file declares meets 2 and 3. The same holds for an `await import` that is not taken apart and for a `require`. A new file that declares no name and is taken whole, for what it does when it loads or because it only forwards, is refused: nothing shows where it comes from. Before such a file moves, a change of its own exports a name from it; the import may stay one of the whole file. A file that forwards a name of a door counts as the file that declares it, since the lists count it so.
 
 The unit of the new file does not count. L4 forbids a new flat file, so a cut of a flat file lands in a unit, and a condition on the owner would refuse a cut whose new file belongs to another row.
 
@@ -106,6 +106,8 @@ Entries under R4, recorded when a shim is created, are not judged by this rule.
 The last row is so for D1 today. No way around it is built, since it would be one for new imports too. The repair keeps the callers at the door and reverts what lies behind it. If that is not possible, the maintainer decides about the red check by hand.
 
 The entry alone is not enough. A caller that reaches a module through its door leaves no entry in the base, and without the declaration the same import names the inner files again: in a trial, the revert of a declaration without this rule gave a finding for each such caller. So the names the same caller files took in the base count too, followed as if the base had not declared the module, also to a file of another unit the module forwards. A file the declaring change moved into the module returns the same way.
+
+Three limits keep this from being a way for new imports. A file the base held is accounted for only by names taken from that same file: a name that moves into an existing unlisted file is refused here as in Decision 3, since it would open the rest of that file. A file without a name accounts only for itself. And a change that also declares a module takes no declaration back: a module that gets another path is a move, and its callers stay at the door. A revert that declares one module and takes back another is therefore split.
 
 This table speaks of the lists. L4 lets no file return to a flat root, and M1 lets no module lose its declaration while another one allows it.
 
