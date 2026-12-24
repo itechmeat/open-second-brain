@@ -6,9 +6,9 @@
  * fault per sentence shows that the sentence is looked at.
  */
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import type { SettledRow } from "../../../src/core/brain/notes/index.ts";
 import {
@@ -45,15 +45,32 @@ interface Outcome {
   readonly files: number;
 }
 
+const WRITE = stagedWrite();
+
+/**
+ * The interest the staging leaves, recorded once and put into the folder of
+ * each run as it stands: recording one syncs it to the disk, and thousands
+ * of runs would take a slow disk minutes.
+ */
+const recorded = (() => {
+  const folder = newInterestFolder(join(ROOT, "recorded"));
+  settlement.recordPendingInterest(folder, WRITE);
+  const [path] = interestFiles(folder);
+  if (path === undefined) throw new Error("the staging left no interest");
+  return { name: basename(path), bytes: readFileSync(path) };
+})();
+
 let runs = 0;
 
 function run(schedule: ReadonlyArray<Action>, consent: boolean, fault?: Fault): Outcome {
   const folder = newInterestFolder(join(ROOT, `${runs++}`));
   let now = STAGED_AT + 60 * 60_000;
   let settled = false;
-  const write = stagedWrite();
-  const verdict: SettledRow[] = [settledRow(write.id, 30)];
-  if (consent || fault === "ask-nobody") settlement.recordPendingInterest(folder, write);
+  const verdict: SettledRow[] = [settledRow(WRITE.id, 30)];
+  if (consent || fault === "ask-nobody") {
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, recorded.name), recorded.bytes);
+  }
 
   const counts = { printed: 0, printedBeforeVerdict: 0, unmarked: 0, misjudged: 0 };
   const starts = new Map<"a" | "b", { steps: ReturnType<typeof begin>; at: string }>();
@@ -152,42 +169,43 @@ function schedules(): Action[][] {
   return out;
 }
 
-const all = (consent: boolean, fault?: Fault): Outcome[] =>
-  schedules().map((schedule) => run(schedule, consent, fault));
+const all = (consent: boolean): Outcome[] => schedules().map((schedule) => run(schedule, consent));
 
-/** The sentences of the model, each as the outcomes that break it. */
-const early = (outcomes: Outcome[]): Outcome[] =>
-  outcomes.filter((o) => o.printedBeforeVerdict > 0);
-const repeated = (outcomes: Outcome[]): Outcome[] =>
-  outcomes.filter((o) => o.printedAtLast > 1 + o.unmarked + o.misjudged);
-const lost = (outcomes: Outcome[]): Outcome[] => outcomes.filter((o) => o.printedAtLast === 0);
-const unasked = (outcomes: Outcome[]): Outcome[] =>
-  outcomes.filter((o) => o.printedAtLast > 0 || o.files > 0);
+/** The sentences of the model, each as whether an outcome breaks it. */
+type Breaks = (outcome: Outcome) => boolean;
+const early: Breaks = (o) => o.printedBeforeVerdict > 0;
+const repeated: Breaks = (o) => o.printedAtLast > 1 + o.unmarked + o.misjudged;
+const lost: Breaks = (o) => o.printedAtLast === 0;
+const unasked: Breaks = (o) => o.printedAtLast > 0 || o.files > 0;
+
+/** Whether an order of the steps breaks the sentence once `fault` is seeded; the first one is enough. */
+const caught = (breaks: Breaks, consent: boolean, fault: Fault): boolean =>
+  schedules().some((schedule) => breaks(run(schedule, consent, fault)));
 
 describe("two session starts and one settled write", () => {
   const asked = all(true);
 
   test("a report is given only after the entry settled", () => {
     expect(asked.filter((o) => o.printed > 0).length).toBeGreaterThan(500);
-    expect(early(asked)).toEqual([]);
-    expect(early(all(true, "skip-verdict"))).not.toEqual([]);
+    expect(asked.filter(early)).toEqual([]);
+    expect(caught(early, true, "skip-verdict")).toBe(true);
   });
 
   test("one settlement is reported once, and again only after a death past the report or a holder taken for dead", () => {
     expect(asked.some((o) => o.unmarked === 1 && o.printedAtLast === 2)).toBe(true);
     expect(asked.some((o) => o.misjudged === 1 && o.printedAtLast === 2)).toBe(true);
-    expect(repeated(asked)).toEqual([]);
-    expect(repeated(all(true, "mark-after"))).not.toEqual([]);
+    expect(asked.filter(repeated)).toEqual([]);
+    expect(caught(repeated, true, "mark-after")).toBe(true);
   });
 
   test("a settlement nobody was told of is never lost", () => {
     expect(asked.some((o) => o.printed === 0 && o.printedAtLast === 1)).toBe(true);
-    expect(lost(asked)).toEqual([]);
-    expect(lost(all(true, "drop-first"))).not.toEqual([]);
+    expect(asked.filter(lost)).toEqual([]);
+    expect(caught(lost, true, "drop-first")).toBe(true);
   });
 
   test("nothing is recorded and nothing is reported where nobody asked", () => {
-    expect(unasked(all(false))).toEqual([]);
-    expect(unasked(all(false, "ask-nobody"))).not.toEqual([]);
+    expect(all(false).filter(unasked)).toEqual([]);
+    expect(caught(unasked, false, "ask-nobody")).toBe(true);
   });
 });

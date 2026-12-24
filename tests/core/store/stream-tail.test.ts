@@ -6,14 +6,22 @@
  * nothing to the list of shards this machine has seen.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import * as fc from "fast-check";
 
-import { partitionDir } from "../../../src/core/store-engine/index.ts";
+import { bodyChecksum, partitionDir } from "../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { newUlid } from "../../../src/core/store/ulid.ts";
 import { checkProperty } from "../../helpers/check-property.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
@@ -72,31 +80,51 @@ const linesOf = (of: StoreEnv): ReadonlyArray<Buffer> =>
     .slice(0, -1)
     .map((line) => Buffer.from(line, "utf8"));
 
+/** The line the store writes for `text`, as the `at`th of its shard. */
+function lineText(text: string, at: number): string {
+  const body = { text };
+  return `${JSON.stringify({
+    v: 1,
+    id: newUlid(NOV + at),
+    hlc: `${NOV + at}.0`,
+    device: DEVICE,
+    agent: "t",
+    kind: "note",
+    scope: null,
+    topic: null,
+    sum: bodyChecksum(body),
+    body,
+  })}\n`;
+}
+
 type Take = (of: StoreEnv, bytes: number) => ReadonlyArray<unknown>;
 
-const law = (take: Take) =>
+/**
+ * One store serves every run and its shard is written in one piece: a store
+ * syncs what it sets up and appends, and hundreds of runs would take a slow
+ * disk most of a minute.
+ */
+const law = (take: Take, made: StoreEnv) =>
   fc.property(
     fc.array(fc.string({ unit: "binary", maxLength: 60 }), { minLength: 1, maxLength: 6 }),
     fc.nat(6),
     fc.integer({ min: -2, max: 2 }),
     (texts, from, off) => {
-      const made = storeWith(texts);
-      try {
-        const lines = linesOf(made);
-        const sizes = lines.map((line) => line.length + 1);
-        // A bound at the start of a line, and one byte to each side, is where it can go wrong.
-        const bytes = Math.max(1, sizes.slice(from).reduce((sum, size) => sum + size, 0) + off);
-        expect(take(made, bytes)).toEqual(lastWhole(lines, bytes));
-      } finally {
-        made.cleanup();
-      }
+      mkdirSync(dirname(shardPath(made)), { recursive: true });
+      writeFileSync(shardPath(made), texts.map(lineText).join(""));
+      const lines = linesOf(made);
+      const sizes = lines.map((line) => line.length + 1);
+      // A bound at the start of a line, and one byte to each side, is where it can go wrong.
+      const bytes = Math.max(1, sizes.slice(from).reduce((sum, size) => sum + size, 0) + off);
+      expect(take(made, bytes)).toEqual(lastWhole(lines, bytes));
     },
   );
 
 describe("the end of a stream", () => {
   test("a read of a bound returns exactly the records of the last whole lines inside it, in order", async () => {
+    env = storeWith([]);
     const run = await checkProperty(
-      law((of, bytes) => tail(of, bytes).texts),
+      law((of, bytes) => tail(of, bytes).texts, env),
       { numRuns: 60 },
     );
     expect({ counterexample: run.counterexample, error: run.errorInstance }).toEqual({
@@ -116,7 +144,9 @@ describe("the end of a stream", () => {
         .filter((line) => line !== "")
         .map((line) => (JSON.parse(line) as { body: { text: string } }).body.text);
     };
-    expect((await checkProperty(law(naive), { numRuns: 200 })).failed).toBe(true);
+    env = storeWith([]);
+    const run = await checkProperty(law(naive, env), { numRuns: 200, endOnFailure: true });
+    expect(run.failed).toBe(true);
   });
 
   test("names the shards it did not read whole, and no other", () => {

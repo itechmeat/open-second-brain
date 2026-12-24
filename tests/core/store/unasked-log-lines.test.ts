@@ -6,7 +6,7 @@
  * the same unreadable shards and the same receive floor.
  */
 import * as fc from "fast-check";
-import { appendFileSync, mkdirSync, truncateSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
@@ -36,6 +36,8 @@ afterEach(() => {
 
 const DEVICE = "dev-b";
 const SHARD = `log/${DEVICE}/2026-11.jsonl`;
+/** The runs of a law write and sync a few small files each, which a loaded disk answers slowly. */
+const LAW_BUDGET_MS = 60_000;
 const ASKED: ReadonlySet<string> = new Set(["dream", "apply-evidence"]);
 const BASE_MS = Date.UTC(2026, 10, 5);
 
@@ -154,9 +156,12 @@ function readAs(root: string, peek: Peek | null) {
   return { ...rest, pendingKinds: [...pendingKinds], floor: observedClockFloor(root) };
 }
 
-function storeWith(verified: ReadonlyArray<Line>, tail: ReadonlyArray<Line>): StoreEnv {
-  const e = makeStoreEnv("o2b-unasked-lines-", { legacyTree: false });
-  const path = join(e.storeRoot, "shared", ...SHARD.split("/"));
+const newStore = (): StoreEnv => makeStoreEnv("o2b-unasked-lines-", { legacyTree: false });
+const shardPath = (e: StoreEnv): string => join(e.storeRoot, "shared", ...SHARD.split("/"));
+
+/** Write the shard of `e`: `verified` read and remembered, then `tail` appended. */
+function fill(e: StoreEnv, verified: ReadonlyArray<Line>, tail: ReadonlyArray<Line>): StoreEnv {
+  const path = shardPath(e);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, verified.map((l) => `${lineText(l)}\n`).join(""));
   readAs(e.storeRoot, null);
@@ -165,48 +170,84 @@ function storeWith(verified: ReadonlyArray<Line>, tail: ReadonlyArray<Line>): St
   return e;
 }
 
+const storeWith = (verified: ReadonlyArray<Line>, tail: ReadonlyArray<Line>): StoreEnv =>
+  fill(newStore(), verified, tail);
+
+/**
+ * Whether the law holds for `peek` over `numRuns` generated shards, up to the
+ * first that breaks it. One store serves every run, with the state of a new
+ * one put back before each: setting a store up syncs its files, and hundreds
+ * of them take a slow disk most of a minute.
+ */
+async function lawRun(peek: Peek, numRuns: number) {
+  env = newStore();
+  const state = join(env.parent, "state");
+  const untouched = join(env.parent, "state-of-a-new-store");
+  mkdirSync(state, { recursive: true });
+  cpSync(state, untouched, { recursive: true });
+  const fresh = (e: StoreEnv): StoreEnv => {
+    rmSync(state, { recursive: true, force: true });
+    cpSync(untouched, state, { recursive: true });
+    rmSync(shardPath(e), { force: true });
+    return e;
+  };
+  const store = env;
+  return await checkProperty(
+    law(peek, () => fresh(store)),
+    { numRuns, endOnFailure: true },
+  );
+}
+
 const verifiedShapes = SHAPES.filter((shape) => shape !== "foreign-device");
-const law = (peek: Peek) =>
+const law = (peek: Peek, store: () => StoreEnv) =>
   fc.property(
     fc.array(line(verifiedShapes), { minLength: 1, maxLength: 12 }),
     fc.array(line(SHAPES), { maxLength: 4 }),
     fc.integer({ min: 0, max: 60 }),
     (verified, tail, cut) => {
-      const e = storeWith(verified, tail);
-      try {
-        // The end of the shard may still be arriving.
-        const path = join(e.storeRoot, "shared", ...SHARD.split("/"));
-        if (tail.length > 0 && cut > 0) truncateSync(path, Bun.file(path).size - cut);
-        expect(readAs(e.storeRoot, peek)).toEqual(readAs(e.storeRoot, null));
-      } finally {
-        e.cleanup();
-      }
+      const e = fill(store(), verified, tail);
+      // The end of the shard may still be arriving.
+      const path = shardPath(e);
+      if (tail.length > 0 && cut > 0) truncateSync(path, Bun.file(path).size - cut);
+      expect(readAs(e.storeRoot, peek)).toEqual(readAs(e.storeRoot, null));
     },
   );
 
 describe("a typed read of the store log", () => {
-  test("returns what a read that parses every line returns", async () => {
-    const run = await checkProperty(law(unaskedLogLine), { numRuns: 80 });
-    expect({ counterexample: run.counterexample, error: run.errorInstance }).toEqual({
-      counterexample: null,
-      error: null,
-    });
-  });
+  test(
+    "returns what a read that parses every line returns",
+    async () => {
+      const run = await lawRun(unaskedLogLine, 80);
+      expect({ counterexample: run.counterexample, error: run.errorInstance }).toEqual({
+        counterexample: null,
+        error: null,
+      });
+    },
+    LAW_BUDGET_MS,
+  );
 
   const HEAD = /"hlc":"([^"]+)".*?"event_type":"([^"]+)"/;
-  test("the law catches a peek that ignores a repeated key", async () => {
-    const naive: Peek = (text, _device, asked) => {
-      const head = HEAD.exec(text);
-      return head === null || asked.has(head[2]!) ? null : head[1]!;
-    };
-    expect((await checkProperty(law(naive), { numRuns: 200 })).failed).toBe(true);
-  });
+  test(
+    "the law catches a peek that ignores a repeated key",
+    async () => {
+      const naive: Peek = (text, _device, asked) => {
+        const head = HEAD.exec(text);
+        return head === null || asked.has(head[2]!) ? null : head[1]!;
+      };
+      expect((await lawRun(naive, 200)).failed).toBe(true);
+    },
+    LAW_BUDGET_MS,
+  );
 
-  test("the law catches a peek that does not raise the floor", async () => {
-    const still: Peek = (text, device, asked) =>
-      unaskedLogLine(text, device, asked) === null ? null : "0.0";
-    expect((await checkProperty(law(still), { numRuns: 200 })).failed).toBe(true);
-  });
+  test(
+    "the law catches a peek that does not raise the floor",
+    async () => {
+      const still: Peek = (text, device, asked) =>
+        unaskedLogLine(text, device, asked) === null ? null : "0.0";
+      expect((await lawRun(still, 200)).failed).toBe(true);
+    },
+    LAW_BUDGET_MS,
+  );
 
   test("parses no verified line nobody asked for, and every one when all are asked for", () => {
     env = storeWith(
