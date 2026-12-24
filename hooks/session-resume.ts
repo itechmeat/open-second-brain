@@ -116,13 +116,15 @@ async function projectBlock(
     { isStoreOnly },
     { readResumeFacts },
     { sessionKey, sessionStamp },
-    { existsSync },
+    { existsSync, realpathSync },
+    { relative, sep },
   ] = await Promise.all([
     import("../src/core/project-history/index.ts"),
     import("../src/core/store/store-only.ts"),
     import("./lib/resume-reads.ts"),
     import("../src/core/text/index.ts"),
     import("node:fs"),
+    import("node:path"),
   ]);
   const history = await openProjectHistory().groups("repository", "resume");
   const project = place.identity;
@@ -137,8 +139,19 @@ async function projectBlock(
     timeoutMs: Math.max(0, gitUntil - Date.now()),
   });
   const identity = inRepository ? history.readGitWorkspaceIdentity(cwd, left()) : null;
+  // A project linked below the top of the checkout may have neighbours in it:
+  // only commits that touch its own folder are its own.
+  const folder =
+    checkout === null
+      ? ""
+      : relative(realpathSync.native(checkout), place.root).replaceAll(sep, "/");
+  const linkedBelow = folder !== "" && !/^(?:\.\.(?:\/|$)|\/|[A-Za-z]:)/.test(folder);
   const commits = inRepository
-    ? history.readNewestCommitSubjects(cwd, { ...left(), limit: COMMITS_SHOWN })
+    ? history.readNewestCommitSubjects(cwd, {
+        ...left(),
+        limit: COMMITS_SHOWN,
+        ...(linkedBelow ? { folder } : {}),
+      })
     : [];
 
   const now = new Date();

@@ -517,11 +517,13 @@ export interface GitCommitSubject {
 /**
  * The newest `limit` commits reachable from `HEAD`, newest first; none for a
  * folder in no repository, one without commits, or a run that failed or took
- * longer than its bound. `dir` may be any folder of the working tree.
+ * longer than its bound. `dir` may be any folder of the working tree. With
+ * `folder`, a path from the top of the working tree, only commits that touch
+ * something in that folder.
  */
 export function readNewestCommitSubjects(
   dir: string,
-  opts: BoundedGitRead & { readonly limit: number },
+  opts: BoundedGitRead & { readonly limit: number; readonly folder?: string },
 ): ReadonlyArray<GitCommitSubject> {
   const raw = boundedRun(
     dir,
@@ -531,6 +533,7 @@ export function readNewestCommitSubjects(
       "--no-color",
       `--max-count=${Math.max(1, Math.floor(opts.limit))}`,
       "--pretty=format:%x01%h%x00%cs%x00%s",
+      ...(opts.folder === undefined ? [] : ["--", `:(top,literal)${opts.folder}`]),
     ],
     opts,
   );

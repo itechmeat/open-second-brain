@@ -22,6 +22,10 @@ A session that starts or is cleared in a folder that belongs to a project SHALL 
 - **WHEN** two projects of one brain each have commits and a handoff, and a session starts in the first
 - **THEN** no commit subject, request or next step of the second appears
 
+#### Scenario: Two projects linked to folders of one repository
+- **WHEN** two folders of one repository are linked as projects, each has commits, and a session starts in the first
+- **THEN** only commits that touch the folder of the first appear
+
 #### Scenario: Text that is too long
 - **WHEN** the subjects, the request and the next steps are longer than the block may be
 - **THEN** the block is cut at whole lines and is at most 1200 characters

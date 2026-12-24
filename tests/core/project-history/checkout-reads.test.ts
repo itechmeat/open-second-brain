@@ -4,7 +4,7 @@
  * its branches, and whether it holds a commit.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -42,6 +42,20 @@ describe("the newest commits of a checkout", () => {
     expect(read.map((c) => c.subject)).toEqual([5, 4, 3, 2, 1].map((i) => `change ${i}`));
     expect(git(repo, "rev-parse", "HEAD").startsWith(read[0]!.id)).toBe(true);
     expect(read[0]!.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  test("are those that touch one folder, when a folder is named", () => {
+    for (const folder of ["alpha", "beta", "[beta]"]) {
+      mkdirSync(join(repo, folder));
+      writeFileSync(join(repo, folder, "a.txt"), folder);
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", `work on ${folder}`);
+    }
+    const of = (dir: string, folder: string): ReadonlyArray<string> =>
+      readNewestCommitSubjects(dir, { ...BOUND, limit: 5, folder }).map((c) => c.subject);
+    expect(of(repo, "alpha")).toEqual(["work on alpha"]);
+    expect(of(join(repo, "beta"), "beta")).toEqual(["work on beta"]);
+    expect(of(repo, "[beta]")).toEqual(["work on [beta]"]);
   });
 
   test("are none without a repository, without a commit and with no time left", () => {
