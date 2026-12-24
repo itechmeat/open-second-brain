@@ -1,0 +1,39 @@
+# The check
+
+Taken on 2026-12-24, version 2.6.4 with the unreleased changes, before the release that condition 9 names. This is a rehearsal: the check of the end is taken again on the released commit.
+
+**The outcome is no.** Condition 5 does not hold and condition 9 is open. The end is not recorded while that is so.
+
+| # | Command | Expected | Measured | Outcome |
+| --- | --- | --- | --- | --- |
+| 1 | `bun run boundaries:report`, `fileCycles`, `edges.unresolvedDynamic`, `callers.*.unresolvedLoads` | 0; no more than recorded | 0 in each of the three sets; 2 below the callers; 3 in the callers, all recorded in `boundaries/callers/loads.jsonl` | holds |
+| 2 | `bun run boundaries:cycles`; the report, `cuts.unlisted`; `tests/core/architecture/module-cycles.test.ts` | policy, secrets, runtime, store engine; at most 2 | the same four; 2; the test passes | holds |
+| 3 | the report, `directionFaults` | 0 from the core, 3 between entry units | 0; 3, all from `src/cli` to `src/mcp` | holds |
+| 4 | the report, `modules.declared`, `modules.invalid` | 29 less the rows without room, 0 | 29, 0; no row is excused | holds |
+| 5 | the report, `recorded.flatRoots`, `recorded.units`, the sum of `callers.*.innerEdges`; the lines of `boundaries/callers/reasons.jsonl` in the commit that added it | true, true; 193 to 240, and not above the file | true, false; 457, against 488 lines | does not hold |
+| 6 | `bun run boundaries:cycles`, `unassignedFiles`; the report, `flatRootFiles`; the table of the flat files | 0; 82 to 89 | 0; 89, the files of the table | holds |
+| 7 | `bun run verify:models` | 6 protocols pass | the 6 protocols and the sample, 160 checks, each with its expected word | holds |
+| 8 | `python3 -I openspec/changes/modularity-stop-rule/coverage.py origin/main 2026-09-24T00:00:00Z 2026-12-23T00:00:00Z` | at least 80, forecast 83.5; at least 67.6 | 84.8 by owner, 67.6 inside a declared root | holds |
+| 9 | the release, its whole-suite run, the archive | yes | no release; 48871 tests passed, 75 skipped, none failed on this code; `caller-door-gate` is not carried out | open |
+
+## Condition 5
+
+The report says that the lists of the callers do not cover the units. The change that makes them do so is `caller-door-gate`. Its specification is written and none of its tasks is done. The repair is to carry it out. No figure of another condition depends on it.
+
+The callers have 457 recorded imports past a door: 332 from the commands, 74 from the hooks, 47 from the tools and 4 from the OpenClaw entry. Each has a reason. The file began with 488 lines, so the bound is kept. When the change that added it reaches the main branch as one commit, the file begins with the number of lines it has on that day, and the bound is that number.
+
+## Condition 8
+
+The window holds 157 commits and 5419 touches, of which 4193 lie below the entry units. 3556 of these belong to a row with a declaration, and 2835 lie in files inside a declared root. The first count says that the subject has an owner with a contract. It does not say that the change lies behind a door.
+
+The strict share is 67.61 percent against a floor of 67.6. The margin is less than one touch. A file that leaves a declared root before the check can end it.
+
+The 90 days from 2026-09-25 to 2026-12-24 hold 159 commits with 4470 touches below the entry units. The shares are 84.7 and 67.8 percent.
+
+## Differences from the expected figures
+
+1. **457 imports and not 193 to 240.** The forecast is too low by more than 200. The rewrite of the caller imports kept each import with a recorded reason; why the forecast missed was not examined.
+2. **4193 touches and not 4194.** One touch is no longer counted below the entry units. The cause was not examined.
+3. **84.8 percent and not 83.5.** 120 of the 141 touches that had no owner have one now. 21 remain without one.
+4. **One declared module is graduated.** The design says that none is. `core/integrity` reached the level.
+5. **89 flat files, the upper end.** Install, runtime and serving are declared, and none of the 7 files that waited for that has moved. They stay with the reason of the others: the door has to offer the names without a load point gaining a file. Whether it can was not measured for each file.
