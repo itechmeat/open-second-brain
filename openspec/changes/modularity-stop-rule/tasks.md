@@ -28,7 +28,7 @@ Two pull requests, the last of the planned work. Documents only. Section 1 is th
 ## 4. Acceptance
 
 - [ ] 4.1 `openspec validate --strict`, format, both path checks, the two language tests, `boundaries:check`, `boundaries:catalogue`, `catalog:check` and the tests that read the two pages pass: `tests/contract/relocation-rules.test.ts`, `tests/contract/module-pages.test.ts` and `tests/scripts/relocation-tool-contract.test.ts`.
-- [ ] 4.2 No file under `src/`, `hooks/`, `plugins/`, `scripts/` or `tests/` differs from the base.
+- [ ] 4.2 No file under `src/`, `hooks/`, `plugins/`, `scripts/` or `tests/` differs from the base, apart from two comments in `tests/core/view/pulse-page.test.ts` that quote the title of a requirement.
 - [ ] 4.3 The changelog, the version by its command, and this change archived with `check.md` in the same pull request.
 
 ## 5. The review, no part of this pull request

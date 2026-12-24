@@ -7,7 +7,7 @@ Every exception with an end condition, every date and every promised follow-up o
 | Open end | Where it is recorded | Ends when | Verdict |
 | --- | --- | --- | --- |
 | 82 to 89 flat files | The graduation page, with a table read from the tree on the day of the check; until then `flat-files.md` of `caller-report-and-flat-gate` | The door of the owner can take the file; for 7 of them the row is declared first, by `host-group-doors` | Keep |
-| Imports of callers past a door, 193 to 240 | `boundaries/callers/reasons.jsonl` | Per reason: room, load, condition, shim | Keep |
+| Imports of callers past a door, 457 | `boundaries/callers/reasons.jsonl` | Per reason: room, load, condition, shim | Keep |
 | Undeclared files the callers reach | `boundaries/callers/*.txt` | The last caller takes the names elsewhere | Keep |
 | The `exceptions` of the declarations | each `module.json` | The fixed condition of each line | Keep |
 | The cycle of policy, secrets, runtime and store engine, with its cut list | `boundaries/cycle-cuts.jsonl` | The storage code receives the facts of the host | Keep |

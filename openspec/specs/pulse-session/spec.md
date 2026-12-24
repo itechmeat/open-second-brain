@@ -8,7 +8,7 @@ What an agent session sees of the pulse board without asking for it, and how a r
 
 ### Requirement: The session start context carries the group's board
 
-On a machine on the brain store, the session start context of a session SHALL carry one pulse block for the session's project (resolved from the session's working directory as `pulse-board` "A session's group is its project, with no setup" states, "Outside projects" included, together with the group 2.2.0 wrote for the same folder while no write has adopted it yet) when that project has open or answered items or work lines of other sessions.
+On a machine on the brain store, the session start context of a session SHALL carry one pulse block for the session's project (resolved from the session's working directory as `pulse-board` "A session's group is its project, with no setup" states, "Outside projects" included, together with the group 2.2.0 wrote for the same folder while no write has adopted it yet) when that project has open or answered items.
 
 #### Scenario: A project with items
 - **WHEN** a session starts in project `alpha`, which holds two open items and one answered item
@@ -18,12 +18,16 @@ On a machine on the brain store, the session start context of a session SHALL ca
 - **WHEN** a session starts on a machine without a store
 - **THEN** the session start context is as it was before the pulse board
 
-### Requirement: A project without board content adds no pulse block
+### Requirement: A project without open or answered items gets the reminder block alone
 
-A project without open or answered items and without work lines of other sessions, and a session with no project, SHALL add no pulse block to the session start context, not even a header.
+While `pulse.turn_reminder` is on, a project without open or answered items, work lines or not, SHALL get the block with its header and its footer and nothing else of the board. While the setting is off, such a project SHALL add no pulse block, not even a header. A session with no project SHALL add none in either case, and neither SHALL an answer of `brain_context` that finds no such item on a board it could not read whole.
 
 #### Scenario: A project with no items
-- **WHEN** a session starts in project `beta`, whose project holds only closed items
+- **WHEN** a session starts in project `beta`, whose project holds only closed items, and `pulse.turn_reminder` is on
+- **THEN** the session start context holds the block with its header and its footer, and no item line
+
+#### Scenario: A project with no items and the reminder off
+- **WHEN** the same session starts and `pulse.turn_reminder` is `false`
 - **THEN** the session start context holds no pulse block and is otherwise unchanged
 
 ### Requirement: The pulse block has English fixed words and names no language
@@ -476,7 +480,7 @@ The header of the session block SHALL count the open items that are not notices,
 
 ### Requirement: The session block's footer carries the notice rule
 
-The closing line of the session block SHALL carry the notice rule's duty, in English and in the wording the rule's one definition gives, with the list of the outcome kinds and `brain_pulse` named. The replies line SHALL carry the same sentence, and the ask rule's clause SHALL follow it in both. The block SHALL be injected also on an empty board, carrying the footer and nothing else of the board, and SHALL stay within its budget.
+The closing line of the session block SHALL carry the notice rule's duty, in English and in the wording the rule's one definition gives, with the list of the outcome kinds and `brain_pulse` named. The replies line SHALL carry the same sentence, and the ask rule's clause SHALL follow it in both. While `pulse.turn_reminder` is on, the block SHALL be injected also on an empty board, carrying its header, the footer and nothing else of the board, and SHALL stay within its budget.
 
 #### Scenario: The footer in English
 - **WHEN** a session starts in a project with one open item and no answered item
@@ -495,7 +499,7 @@ The closing line of the session block SHALL carry the notice rule's duty, in Eng
 - **THEN** the block, its footer included, stays within its budget
 
 #### Scenario: A project with nothing live
-- **WHEN** a session starts in a project that holds only closed items
+- **WHEN** a session starts in a project that holds only closed items and `pulse.turn_reminder` is on
 - **THEN** the session start context holds the block with the footer, and no item line and no address of the web page
 
 ### Requirement: A prompt without an item token carries the turn reminder

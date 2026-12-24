@@ -371,9 +371,18 @@ The document SHALL name the lists of the callers as the third form of a recorded
 
 ### Requirement: Callers and their lists
 
-The document SHALL hold rule D7: what an entry unit, a hook or a plugin takes from `src/core` comes from the door of a declared module, by an edge recorded in the baseline, or from a file that the list of its caller holds, where a name counts for the file that declares it. It SHALL state which part of `src/core` the rule judges so far.
+The document SHALL hold rule D7: what an entry unit, a hook or a plugin takes from `src/core` comes from the door of a declared module, by an edge recorded in the baseline, or from a file that the list of its caller holds, where a name counts for the file that declares it.
 
 #### Scenario: Writing a new command
 
 - **WHEN** a contributor writes a command that needs product code
 - **THEN** the document says to use the door of the owner, which existing files may still be used, and that a list is not edited by hand
+
+### Requirement: Rule D7 reaches every undeclared file
+
+The document SHALL state that rule D7 judges every undeclared file under `src/core`, that a file which moves or is cut keeps its place in a list by the names it declares, and that a declaration records for a caller only the imports it had before. It SHALL state which reverts the gate accepts.
+
+#### Scenario: Preparing a door by a cut
+
+- **WHEN** a contributor cuts a listed file so that a door can be made
+- **THEN** the document says that the callers may follow the moved names and may not take new ones in the same change
