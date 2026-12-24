@@ -785,7 +785,7 @@ const DREAM_OWNER_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
 /** The protocol of the secret custody model. */
 const SECRET_CUSTODY_PROTOCOL = "secret-custody";
 
-/** The 9 secret custody checks (`verification/secret-custody/checks.json`) as the runner reports them. */
+/** The 13 secret custody checks (`verification/secret-custody/checks.json`) as the runner reports them. */
 const SECRET_CUSTODY_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["secret-custody", "invocationAuthority", "invariant", "invocationAuthority", 8, "PASS", "PASS"],
   [
@@ -836,6 +836,10 @@ const SECRET_CUSTODY_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
     "FAIL",
     "FAIL",
   ],
+  ["secret-custody", "credentialAuthority-end", "witness", "tokenEndUnreached", 8, "FAIL", "FAIL"],
+  ["secret-custody", "credentialScope", "invariant", "credentialScope", 8, "PASS", "PASS"],
+  ["secret-custody", "credentialScope-control", "control", "credentialScope", 8, "FAIL", "FAIL"],
+  ["secret-custody", "credentialScope-witness", "witness", "scopeUnreached", 8, "FAIL", "FAIL"],
 ];
 
 /** The pulse matrix (`tests/verification/pulse/matrix.ts`) as the runner reports it when every word is expected. */
