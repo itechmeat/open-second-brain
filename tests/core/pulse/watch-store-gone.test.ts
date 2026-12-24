@@ -27,6 +27,8 @@ import {
 } from "./fixtures/watch.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
+setDefaultTimeout(30_000);
+
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
 const services: PulseWatchService[] = [];
@@ -37,8 +39,6 @@ afterEach(async () => {
   for (const restore of leave.splice(0).toReversed()) restore();
   for (const s of stores.splice(0).toReversed()) s.cleanup();
 });
-
-setDefaultTimeout(30_000);
 
 const MINUTE = 60_000;
 
