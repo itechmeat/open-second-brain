@@ -2643,12 +2643,7 @@ export const PROJECT_RESUME_ENV = "OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED";
  * environment says `"false"` or `"0"`; any other value keeps it on.
  */
 export function resolveProjectResumeEnabled(configPath?: string): boolean {
-  const raw = readSetting(
-    PROJECT_RESUME_ENV,
-    "project_resume_enabled",
-    () => discoverConfig(configPath).data,
-  );
-  return raw !== "false" && raw !== "0";
+  return resolveConfigSwitchDefaultOn(PROJECT_RESUME_ENV, "project_resume_enabled", configPath);
 }
 
 /**

@@ -6,7 +6,16 @@
  * a test file of its own holds its case there (`LANES_ELSEWHERE`).
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -252,6 +261,23 @@ describe("the memory of the prompt side, deferred", () => {
     expect(await contextOf("active-inject", START, { [SWITCH]: "deferred" })).toBeNull();
   });
 
+  test("a session start still drops the state files of sessions long gone", async () => {
+    seedStart(true);
+    const states = (): string[] =>
+      readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((path) => /hook-state[\\/][^\\/]+\.json$/u.test(path))
+        .map((path) => join(root, path));
+    await contextOf("active-inject", START, { [SWITCH]: "deferred" });
+    const [old, ...more] = states();
+    expect(more).toEqual([]);
+    const lastMonth = Date.now() / 1000 - 30 * 86_400;
+    utimesSync(old!, lastMonth, lastMonth);
+    const next = { ...START, session_id: "start-2" };
+    await contextOf("active-inject", next, { [SWITCH]: "deferred" });
+    expect(states()).toHaveLength(1);
+    expect(states()).not.toContain(old);
+  });
+
   test("a subagent gets the operator's rules and no memory", async () => {
     seedStart(true);
     const payload = {
@@ -287,6 +313,7 @@ const LANES_ELSEWHERE: Readonly<Record<string, string>> = {
   "recall-inject": "recall-inject-dedupe.test.ts",
   "reground-deliver": "reground-deliver.test.ts",
   "session-resume": "session-resume.test.ts",
+  "stop-advisory-deliver": "stop-advisory-handover.test.ts",
 };
 
 /** The hooks that put no memory into a prompt, with what they do. */
@@ -298,7 +325,6 @@ const NOT_ASKED: Readonly<Record<string, string>> = {
   "pulse-gate": "refuses a write",
   "pulse-session-end": "records the end, says nothing",
   "session-capture": "captures, says nothing",
-  "stop-advisory-deliver": "hands over what a stop hook decided to say",
   "stop-log-guardrail": "a check of the finished turn",
   "view-render": "starts a render, says nothing",
 };

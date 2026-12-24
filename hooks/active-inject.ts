@@ -811,7 +811,7 @@ async function deliverRulesAlone(rules: {
     );
   }
   if (hookEventName !== "SessionStart") return;
-  recordInjectionEpoch(
+  const ledgerWritten = recordInjectionEpoch(
     vault,
     {
       sessionId: payload.session_id,
@@ -825,6 +825,9 @@ async function deliverRulesAlone(rules: {
     },
     delivery,
   );
+  if (ledgerWritten && startSourceOf(payload.source) === "startup") {
+    pruneHookStateFilesSafe(vault);
+  }
 }
 
 // ----- injection ledger (recall-injection-lifecycle) -----------------------
