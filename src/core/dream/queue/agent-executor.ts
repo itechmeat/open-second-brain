@@ -33,6 +33,8 @@ import type { DreamAgentEnd, DreamAgentHost, DreamDecisionReads, DreamPlace } fr
 import type { OwnerProtection } from "../../paths/index.ts";
 import { dreamSessionTask } from "./dream-session.ts";
 import { resolveDreamAgentConfig, type DreamAgentCommand } from "./agent-config.ts";
+import { DREAM_AGENT_MIN_MS } from "./constants.ts";
+export { DREAM_AGENT_MIN_MS };
 import {
   dreamAgentStateDir,
   dreamAgentVerification,
@@ -67,8 +69,6 @@ import {
 
 /** Time kept back from the caller's deadline for the pass that follows. */
 export const DREAM_AGENT_RESERVE_MS = 90_000;
-/** Below this, no session starts in this pass. */
-export const DREAM_AGENT_MIN_MS = 30_000;
 /** Below this, what is left of a run's budget starts no fallback. */
 export const DREAM_AGENT_FALLBACK_MIN_MS = 10_000;
 /** Below this, what is left of a run's budget starts no next session after one that met its item budget. */

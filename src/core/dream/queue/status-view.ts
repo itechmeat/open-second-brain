@@ -12,6 +12,7 @@
 import "./rollup-work.ts";
 import type { ClosedUse, ResolvedDecisionModelConfig } from "../../decision-model/index.ts";
 import {
+  DREAM_AGENT_MIN_MS,
   DREAM_QUEUE_COMMAND,
   RELEASE_COST_GATE,
   RELEASE_EGRESS_REFUSED,
@@ -24,7 +25,6 @@ import {
 } from "./queue.ts";
 import { dreamWorkAsk, isTextOperation } from "./operations.ts";
 import { resolveDreamAgentConfig } from "./agent-config.ts";
-import { DREAM_AGENT_MIN_MS } from "./agent-executor.ts";
 import {
   dreamAgentStateDir,
   dreamAgentVerification,

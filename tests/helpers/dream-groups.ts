@@ -170,6 +170,7 @@ export const DREAM_GROUPS: Readonly<
       "answerWork",
       "answerWorkBatch",
       "dreamQueueOn",
+      "failWork",
       "readDreamWork",
       "releaseRunWork",
       "releaseWork",

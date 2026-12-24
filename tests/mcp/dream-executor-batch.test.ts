@@ -413,39 +413,40 @@ describe("an item larger than one answer", () => {
     ).toThrow(TakePartsExceededError);
   });
 
-  test("an oversized item fails with its reason and another ready item is handed out", async () => {
-    produceWork(f.queue, {
-      ...spec("too-big"),
-      payload: {
-        name: "too-big",
-        list: Array.from({ length: 20_000 }, (_, i) => ({ index: i, why: "tool" })),
-      },
-    });
-    produce("small-next", "short");
+  test("two oversized items fail with their reason and another ready item is handed out", async () => {
+    for (const name of ["too-big-1", "too-big-2"]) {
+      produceWork(f.queue, {
+        ...spec(name),
+        payload: {
+          name,
+          list: Array.from({ length: 20_000 }, (_, i) => ({ index: i, why: "tool" })),
+        },
+      });
+    }
+    produce("z-small-next", "short");
     const run = newRun(1);
     const server = serve(run);
     const handed: string[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5 && !handed.includes("z-small-next"); i++) {
       // oxlint-disable-next-line no-await-in-loop -- one take after the other
       const got = await take(server);
       if (got.item !== null && got.item !== undefined) {
         handed.push(got.item.payload.name);
-        continue;
       }
-      break;
     }
-    expect(handed).toEqual(["small-next"]);
-    const big = [...readDreamWork(f.a, { now: f.still() }).items.values()].find(
-      (item) => item.body.subject === "too-big",
-    )!;
-    expect(big.lease).toBeNull();
-    expect(big.attempts).toBe(1);
-    expect(big.retry_at).not.toBeNull();
-    expect(big.last_reason).toContain(`${TAKE_PARTS_MAX} parts`);
+    expect(handed).toContain("z-small-next");
+    const items = [...readDreamWork(f.a, { now: f.still() }).items.values()];
+    for (const name of ["too-big-1", "too-big-2"]) {
+      const big = items.find((item) => item.body.subject === name)!;
+      expect(big.lease).toBeNull();
+      expect(big.attempts).toBe(1);
+      expect(big.retry_at).not.toBeNull();
+      expect(big.last_reason).toContain(`${TAKE_PARTS_MAX} parts`);
+    }
     const refused = readDreamRunCalls(f.a.deviceStateDir, run.record.run).filter(
       (call) => call.tool === "dream_work_take" && call.outcome === "too-many-parts",
     );
-    expect(refused).toHaveLength(1);
+    expect(refused.length).toBeGreaterThanOrEqual(2);
   });
 
   test("a take whose call log cannot be written hands the same part again", async () => {

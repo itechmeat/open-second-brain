@@ -1003,7 +1003,7 @@ export class DreamExecutorServer {
       // The recheck refused all of it, and it kept other work out of the walk: without it, again.
       if (walked && turn === null && items.length === 0 && reason !== "busy") {
         for (const id of this.#walked) this.#refused.add(id);
-        this.#again = this.#walked.size > 0;
+        this.#again = this.#walked.size > 0 || refusal !== null;
         if (this.#again) return result({});
       }
     }
