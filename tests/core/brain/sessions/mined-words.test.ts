@@ -100,6 +100,8 @@ const tag = fc
 const secret = fc.constantFrom(
   "password=",
   "password: ",
+  'password="',
+  "_tail12",
   "token:\n",
   "secret: |\n  ",
   "Authorization: Bearer ",

@@ -3838,7 +3838,8 @@ function redactPart(text: string): string {
  * end stays as it is, so a tag behind it stands where it stood in its line.
  * `before` is what stands in front of a private tag, as received: a label or
  * an open quote at its end has its value here, and so has a value the tag cut
- * in two, which `hiddenBefore` shows.
+ * in two, which `hiddenBefore` shows: it goes to the next white space, as a
+ * value does, and punctuation alone is none of it.
  */
 function hidePart(text: string, before = "", hiddenBefore = ""): string {
   const core = text.trimEnd();
@@ -3855,14 +3856,39 @@ function hidePart(text: string, before = "", hiddenBefore = ""): string {
             .at(-1)!} `
         : `password=${label.unfinished}`;
     const read = redactPart(`${context}${body}`);
+    // A whole quoted value loses its quotes, and the one behind the tag has to stay.
+    const closed = `password=${PLACEHOLDER}`;
+    if (read.startsWith(context)) body = read.slice(context.length);
+    else if (label.unfinished !== null && read.startsWith(closed)) {
+      body = `${PLACEHOLDER}${label.unfinished}${read.slice(closed.length)}`;
+    }
     // Where the reading leaves the label otherwise than it stands, the line goes whole.
-    body = read.startsWith(context)
-      ? read.slice(context.length)
-      : body.replace(/^[^\r\n]*/, PLACEHOLDER);
-  } else if (lead === "" && hiddenBefore.endsWith(PLACEHOLDER)) {
-    body = body.replace(/^[A-Za-z0-9]\S*/, PLACEHOLDER);
+    else body = body.replace(/^[^\r\n]*/, PLACEHOLDER);
+  } else if (lead === "" && endsInHiddenValue(before, hiddenBefore)) {
+    body = body.replace(/^[^\sA-Za-z0-9]*[A-Za-z0-9]\S*/, PLACEHOLDER);
   }
   return `${redactPart(lead + body).trimEnd()}${text.slice(core.length)}`;
+}
+
+/**
+ * Whether a value was hidden at the end of a part and may go on behind the tag
+ * there. The colon rule sets quotes round what it hides; a quote that stood
+ * there as received has closed the value.
+ */
+function endsInHiddenValue(before: string, hiddenBefore: string): boolean {
+  return (
+    hiddenBefore.endsWith(PLACEHOLDER) ||
+    (hiddenBefore.endsWith(`${PLACEHOLDER}"`) && !before.endsWith('"'))
+  );
+}
+
+/** What the part behind `received` is read after: an open quote runs on until a part closes it. */
+function readBehind(before: string, received: string): string {
+  const quote = before === "" ? null : labelEnding(before, RECEIVED_TEXT_REDACTION)?.unfinished;
+  if (quote === null || quote === undefined) return received;
+  const open = `password=${quote}`;
+  const still = labelEnding(open + received, RECEIVED_TEXT_REDACTION)?.unfinished === quote;
+  return still ? open : received;
 }
 
 function hideOnce(text: string): string {
@@ -3879,7 +3905,7 @@ function hideOnce(text: string): string {
     }
     const received = coded.slice(cursor, end);
     const hidden = hidePart(received, before, hiddenBefore);
-    if (received.trim() !== "") [before, hiddenBefore] = [received, hidden];
+    if (received.trim() !== "") [before, hiddenBefore] = [readBehind(before, received), hidden];
     out += hidden;
   };
   for (const tag of coded.matchAll(PARTING_TAG_RE)) {

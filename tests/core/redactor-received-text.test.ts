@@ -49,6 +49,38 @@ describe("a private region keeps its tags and its place", () => {
     expect(hidden).toBe(`password=${HIDDEN}<private>${HIDDEN}</private>`);
   });
 
+  test("a cut value is hidden on both sides, whatever its label and its second half begin with", () => {
+    for (const label of ["password=", "password: ", "--token "]) {
+      for (const second of [SECRET, `_${SECRET}`, `-${SECRET}`, `/+${SECRET}`, `==${SECRET}`]) {
+        for (const text of [
+          `${label}${SECRET}<private>${second}</private>`,
+          `<private>${label}${SECRET}</private>${second}`,
+        ]) {
+          expect([text, hideCredentials(text).includes(SECRET)]).toEqual([text, false]);
+        }
+      }
+    }
+  });
+
+  test("an open quote runs on over every tag until it closes", () => {
+    for (const quote of ['"', "'"]) {
+      for (const text of [
+        `password=${quote}correct <private>horse</private> battery staple${quote} fix the port`,
+        `password=${quote}<private>correct horse</private> battery staple${quote} fix the port`,
+        `password=${quote}correct <private>horse</private> and <private>battery</private> staple${quote} fix the port`,
+      ]) {
+        const hidden = hideCredentials(text);
+        expect(hidden).not.toMatch(/correct|horse|battery|staple/);
+        expect(hidden.endsWith(" fix the port")).toBe(true);
+      }
+    }
+  });
+
+  test("a quoted value that was closed in front of the tag does not run on", () => {
+    const hidden = hideCredentials(`password: "${SECRET}"<private>note</private>`);
+    expect(hidden).toBe(`password: "${HIDDEN}"<private>note</private>`);
+  });
+
   test("what follows a region that ends in a credential stays", () => {
     const link = "https://mine.example/a";
     expect(hideCredentials(`<private>token=${SECRET}</private>, then ${link}`)).toBe(
