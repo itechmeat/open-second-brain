@@ -1448,7 +1448,9 @@ var init_regular_file = __esm(() => {
 });
 
 // src/core/fs/repository-root.ts
-var init_repository_root = () => {};
+var init_repository_root = __esm(() => {
+  init_path_inside();
+});
 
 // src/core/fs/index.ts
 var init_fs = __esm(() => {
