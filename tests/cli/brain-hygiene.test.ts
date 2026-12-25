@@ -23,6 +23,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
+import { hashBytes } from "../../src/core/sources/ingest/content-manifest.ts";
 import { ingestSource as ingestCore } from "../../src/core/sources/ingest/ingest.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
@@ -245,6 +246,72 @@ describe("o2b brain hygiene apply", () => {
     const out = await runCli(["brain", "hygiene", "sniff", "--vault", vault], { env: env() });
     expect(out.returncode).not.toBe(0);
     expect(out.stderr).toContain("scan|apply");
+  });
+});
+
+describe("the pages whose source changed on the CLI scan", () => {
+  const digestOf = (text: string): string => hashBytes(Buffer.from(text, "utf8"));
+
+  /** A source page about `source`, with the digest of `text` when there is one. */
+  function writeSourcePage(name: string, source: string, text?: string): string {
+    const rel = `Brain/sources/${name}.md`;
+    const digest = text === undefined ? [] : [`source_content_hash: ${digestOf(text)}`];
+    mkdirSync(join(vault, "Brain/sources"), { recursive: true });
+    writeFileSync(
+      join(vault, rel),
+      [
+        "---",
+        "kind: brain-source",
+        `source_path: ${source}`,
+        ...digest,
+        "---",
+        "",
+        "Text.",
+        "",
+      ].join("\n"),
+    );
+    return rel;
+  }
+
+  test("the default sweep names a changed, a missing and an undigested source, and writes nothing", async () => {
+    mkdirSync(join(vault, "Articles"), { recursive: true });
+    for (const name of ["changed", "same", "old"]) {
+      writeFileSync(join(vault, `Articles/${name}.txt`), `${name} now\n`);
+    }
+    const changed = writeSourcePage("changed", "Articles/changed.txt", "changed before\n");
+    writeSourcePage("same", "Articles/same.txt", "same now\n");
+    writeSourcePage("old", "Articles/old.txt");
+    const missing = writeSourcePage("missing", "Articles/missing.txt", "gone\n");
+
+    const before = digestVaultTree(vault);
+    const res = await runCli(["brain", "hygiene", "scan", "--json"], { env: env() });
+    expect(res.returncode).toBe(0);
+    const report = JSON.parse(res.stdout) as ScanJson;
+    expect(report.errors).toEqual([]);
+    expect(report.findings.filter(({ detector }) => detector === "freshness")).toMatchObject([
+      {
+        targets: [changed],
+        severity: "warning",
+        proposed_action: "review",
+        evidence: {
+          source: "Articles/changed.txt",
+          page_digest: digestOf("changed before\n"),
+          source_digest: digestOf("changed now\n"),
+        },
+      },
+      {
+        targets: [missing],
+        severity: "warning",
+        proposed_action: "review",
+        evidence: { source: "Articles/missing.txt", page_digest: digestOf("gone\n") },
+      },
+      { targets: [], severity: "info", evidence: { without_digest: 1, not_checked: 0 } },
+    ]);
+
+    const printed = await runCli(["brain", "hygiene", "scan"], { env: env() });
+    expect(printed.stdout).toContain(changed);
+    expect(printed.stdout).toContain("an ingest of the source adds the digest");
+    expect(digestVaultTree(vault)).toEqual(before);
   });
 });
 

@@ -300,6 +300,27 @@ describe("the manifest row owes the disposition verdict too", () => {
     expect(recorded).toBe(false);
   });
 
+  test("every spelling of a source meets its one open entry", () => {
+    seed(SOURCE);
+    const [first, again] = [`./${SOURCE}`, SOURCE].map((sourcePath) =>
+      ingestSource(
+        vault,
+        { sourcePath, summary: "A summary.", extraction: { entities: [] } },
+        SNAPSHOT_GATE,
+        {
+          policy: testRulePolicy,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          agent: "ingest-agent",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+      ),
+    );
+    expect(again!.pendingId).toBe(first!.pendingId!);
+    const { entries } = listPendingLane(vault, REVIEW_LANE.ingest, testRulePolicy);
+    expect(entries.map((entry) => entry.publishTarget)).toEqual([first!.summaryPath]);
+  });
+
   test("a staged ingest stages its created entity pages too - nothing publishes", () => {
     seed(SOURCE);
     const res = ingestSource(

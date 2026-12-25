@@ -2270,6 +2270,31 @@ names the same condition (and which the retrieval trust gate excludes
 under `search_trust_gate_mode: enforce` or the legacy
 `search_trust_gate_enabled: true`; `shadow` only measures).
 
+## What a page says about its source
+
+A summary or a distillation stands in for a document, so Open Second Brain says
+where the two part. Five things do that, none of them with a model.
+
+- **One document, one page.** The path of a file in the vault is evened out
+  before it names a page, so every way to write it leads to the same summary
+  and the same distillation. A write session cannot add a second summary page,
+  and forgetting the document finds what was written under any spelling.
+- **When it was written.** An agent may give the date of the source
+  (`event_time`). The page keeps it beside the day it was taken in, so a search
+  over that month finds an article of an earlier year.
+- **Read in full.** An agent may say how many lines it read (`lines_read`).
+  Fewer than the file has, and nothing is stored; the next batch plan still
+  offers a file that is new or has changed.
+- **What was left out.** For a source with marked blocks a distillation answers
+  which share of them its claims cite, and names the blocks that no claim
+  cites.
+- **What changed since.** The page keeps the digest of the file it was written
+  from. The hygiene scan names pages whose source has changed or is gone, two
+  pages of one source, and how many pages carry no digest yet.
+
+The checks only report or refuse. None rewrites a page, merges two, or marks a
+claim as wrong. See "Source ingest" in `docs/mcp.md`.
+
 ## Non-Markdown sources (since v1.69.0)
 
 Ingest used to be text only: a file that was not Markdown or plain text

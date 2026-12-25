@@ -264,7 +264,7 @@ function inspectArchiveStamp(
  * (design D14 item 1), where the folder is absent or stale, the tree on an
  * unswitched one.
  */
-function lanePageRels(vault: string, dir: string): string[] {
+export function lanePageRels(vault: string, dir: string): string[] {
   const abs = join(vault, dir);
   if (lanePagesInStore(vault)) {
     return listLaneTree(vault, abs).map((path) => relative(abs, path).split(sep).join("/"));

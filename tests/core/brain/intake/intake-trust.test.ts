@@ -105,6 +105,8 @@ const GOLDEN_TRUSTED_SUMMARY_PAGE =
   "source_path: Articles/primer.md\n" +
   "source_hash: 51b0f811072b41378ce56e723de332a315cd3c2841915c355606b294f1304019\n" +
   "provenance: stated\n" +
+  // The digest of the whole source, by which a later change of it is seen.
+  `source_content_hash: ${TRUSTED_SOURCE_HASH}\n` +
   // The two lines the answer-trust wave adds to a trusted-local summary
   // page: the content-addressed archive entry the trusted branch persisted
   // (its address IS the digest of the redacted source bytes, so it equals
@@ -280,7 +282,7 @@ describe("intakeExtraction - the untrusted path", () => {
 describe("ingestSource derives trust from the source identity", () => {
   const INPUT = { summary: "An overview.", extraction: EXTRACTION };
 
-  test("a vault-relative source writes the summary bytes with the archive stamp", () => {
+  test("a vault-relative source writes the summary bytes with the digest and the archive stamp", () => {
     seed(TRUSTED_SOURCE);
     const res = ingestSource(vault, { ...INPUT, sourcePath: TRUSTED_SOURCE }, SNAPSHOT_GATE, {
       policy: testRulePolicy,

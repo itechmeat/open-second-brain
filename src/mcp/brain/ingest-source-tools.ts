@@ -32,7 +32,11 @@ import type {
   StorageGatePort,
   UpkeepAdmissionGroup,
 } from "../../core/upkeep/index.ts";
-import { ingestSource } from "../../core/sources/ingest/ingest.ts";
+import {
+  ingestSource,
+  SourceEventTimeError,
+  SourceReadCountError,
+} from "../../core/sources/ingest/ingest.ts";
 import type { PartsOutcome, TableOutcome } from "../../core/sources/ingest/extract-source.ts";
 import type { CodeEdgeSeed } from "../../core/sources/ingest/pre-extract-seeds.ts";
 import type { PreExtractResult } from "../../core/sources/ingest/pre-extract.ts";
@@ -56,15 +60,20 @@ import { normalizeAgentScope } from "../../core/paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
 import { isPathOwnerVisible } from "../../core/sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
-import { coerceAgentScope, coerceBoolOptional, coerceStr } from "../coerce.ts";
+import { coerceAgentScope, coerceBoolOptional, coercePastIsoDate, coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { codeForError } from "../tool-error-codes.ts";
+import { codeForError, TOOL_ERROR_CODE, type GenericToolErrorCode } from "../tool-error-codes.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { parseExtractionIntakeArgs } from "./intake-args.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { nextCommandField } from "../../core/answers/next-step.ts";
-import { enforceCountGuard, readCountGuardArgs, wrapToolErrors } from "./shared.ts";
+import {
+  coerceNonNegativeInteger,
+  enforceCountGuard,
+  readCountGuardArgs,
+  wrapToolErrors,
+} from "./shared.ts";
 import type { IngestSourceResult } from "../../core/sources/ingest/ingest.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import {
@@ -199,6 +208,19 @@ export function capacityRefusalEnvelope(err: StorageCapacityError): MCPError {
   });
 }
 
+/** The argument that says how many lines of the source were read. */
+const LINES_READ = "lines_read";
+
+/** The argument that says when the source was written. */
+const EVENT_TIME = "event_time";
+
+/** The registered wire code of each refusal of a count. */
+const READ_COUNT_WIRE_CODE: Readonly<Record<SourceReadCountError["code"], GenericToolErrorCode>> =
+  Object.freeze({
+    source_read_short: TOOL_ERROR_CODE.sourceReadShort,
+    source_not_countable: TOOL_ERROR_CODE.sourceNotCountable,
+  });
+
 export async function toolBrainIngestSource(
   ctx: ServerContext,
   args: Record<string, unknown>,
@@ -219,6 +241,13 @@ export async function toolBrainIngestSource(
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${(err as Error).message}`);
     }
   }
+  const linesRead = coerceNonNegativeInteger(TOOL, LINES_READ, args[LINES_READ]);
+  // A whole number past the safe range is no count a file can have.
+  if (linesRead !== undefined && !Number.isSafeInteger(linesRead)) {
+    throw new MCPError(INVALID_PARAMS, `${TOOL}: ${LINES_READ} must be a non-negative integer`);
+  }
+  const now = new Date();
+  const eventTime = coercePastIsoDate(args, EVENT_TIME, now);
   const preExtract = coerceBoolOptional(args, "pre_extract") ?? false;
   // This tool names its source as `source_path` and hands it to the pipeline
   // itself, so `source` is not part of its contract. Declaring that stops the
@@ -275,7 +304,13 @@ export async function toolBrainIngestSource(
     try {
       res = ingestSource(
         ctx.vault,
-        { sourcePath, summary, extraction: parsed.intake },
+        {
+          sourcePath,
+          summary,
+          extraction: parsed.intake,
+          ...(linesRead !== undefined ? { linesRead } : {}),
+          ...(eventTime !== null ? { eventTime } : {}),
+        },
         defaultConfigSnapshotGate(),
         {
           agent,
@@ -283,7 +318,7 @@ export async function toolBrainIngestSource(
             ...(await openRulePolicy()),
             ...(await (await import("../rule-claims-operations.ts")).intakeReviewOperations()),
           },
-          now: new Date(),
+          now,
           // A page the caller may not read at its reach answers as an absent one.
           readable: readableAtContextReach(ctx),
           // The review disposition answers for the credential-minted
@@ -309,6 +344,18 @@ export async function toolBrainIngestSource(
           next_command: err.nextCommand,
         });
       }
+      // The count of lines was refused before the first write.
+      if (err instanceof SourceReadCountError) {
+        throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, {
+          code: READ_COUNT_WIRE_CODE[err.code],
+          [LINES_READ]: err.linesRead,
+          ...(err.lines !== undefined ? { lines: err.lines } : {}),
+        });
+      }
+      // So was the date, by what the page of the source already says.
+      if (err instanceof SourceEventTimeError) {
+        throw new MCPError(INVALID_PARAMS, `argument '${EVENT_TIME}': ${err.message}`);
+      }
       // An ingest retried while its first run is still staged: the queue
       // refuses by name, so the answer names the queue entry holding the
       // summary target instead of an internal error a caller would retry
@@ -332,6 +379,9 @@ export async function toolBrainIngestSource(
       // it. Always present: absence would read as "full-local" to a caller
       // that never learned the key exists.
       capture_scope: res.captureScope,
+      // Only for an ingest that gave a count; null when the source changed
+      // after it was counted, so the page states none.
+      ...(res.sourceLinesRead !== undefined ? { source_lines_read: res.sourceLinesRead } : {}),
       // The durable archive stamp (answer trust, Task C4), following the
       // capture_scope pattern: the hash is ALWAYS present, null when the
       // source was not archived, so absence never reads as a missing key.
