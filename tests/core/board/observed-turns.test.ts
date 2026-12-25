@@ -78,49 +78,45 @@ describe("which calls are work", () => {
     expect(titles()).toEqual([]);
   });
 
-  test("git commit under options, in a chain and with .exe; no other command that names it", async () => {
-    for (const [command, counts] of [
-      ["git -C sub commit -m x", true],
-      ["git -c user.name=a commit", true],
-      ["git --no-pager commit -am x", true],
-      ["npm test && git commit -m x", true],
-      ["git.exe commit -m x", true],
-      ["git add a.ts; git commit", true],
-      ["git commit-tree abc", false],
-      ["git log --grep commit", false],
-      ["echo commit", false],
-      ["mygit commit", false],
-      ['git -c user.name="First Last" commit -m x', true],
-      ["git -c 'user.name=First Last' -C sub commit", true],
-      ["/usr/bin/git commit -m x", true],
-      ['& "C:\\Program Files\\Git\\cmd\\git.exe" commit -m x', true],
-      ["& 'C:\\Program Files\\Git\\cmd\\git.exe' commit -m x", true],
-      ['"git" commit -m x', true],
-      ['grep "git commit -m" docs', false],
-      ['grep "git commit" docs', false],
-      ['grep -c "git commit" docs', false],
-      ['bash -c "git commit -m x"', true],
-      ["sh -c 'git commit --amend'", true],
-      ['bash -c "git commit"', true],
-      ['cd sub && /bin/bash -euo pipefail -lc "git -C lib commit -m x"', true],
-      ['& "C:\\Program Files\\Git\\bin\\bash.exe" -lc "git commit -m x"', true],
-      ["pwsh -NoProfile -Command 'git commit -m x'", true],
-      ['bash -c "git log --grep commit"', false],
-      ['bash -x "git commit"', false],
-      ["/opt/mygit commit", false],
-      ['git -c alias.x="log commit" status', false],
-    ] as const) {
-      const at = setup();
-      at.session.ask("save the work");
-      at.session.call("Bash", { command }, "ok", () => {
-        at.repository.write("a.ts", "new");
-        at.repository.commit("saved", ["a.ts"]);
-      });
-      // oxlint-disable-next-line no-await-in-loop -- one store after the other
-      await at.session.event("turn-over");
-      expect([command, titles().length]).toEqual([command, counts ? 1 : 0]);
-      at.e.cleanup();
-    }
+  test.each([
+    ["git -C sub commit -m x", true],
+    ["git -c user.name=a commit", true],
+    ["git --no-pager commit -am x", true],
+    ["npm test && git commit -m x", true],
+    ["git.exe commit -m x", true],
+    ["git add a.ts; git commit", true],
+    ["git commit-tree abc", false],
+    ["git log --grep commit", false],
+    ["echo commit", false],
+    ["mygit commit", false],
+    ['git -c user.name="First Last" commit -m x', true],
+    ["git -c 'user.name=First Last' -C sub commit", true],
+    ["/usr/bin/git commit -m x", true],
+    ['& "C:\\Program Files\\Git\\cmd\\git.exe" commit -m x', true],
+    ["& 'C:\\Program Files\\Git\\cmd\\git.exe' commit -m x", true],
+    ['"git" commit -m x', true],
+    ['grep "git commit -m" docs', false],
+    ['grep "git commit" docs', false],
+    ['grep -c "git commit" docs', false],
+    ['bash -c "git commit -m x"', true],
+    ["sh -c 'git commit --amend'", true],
+    ['bash -c "git commit"', true],
+    ['cd sub && /bin/bash -euo pipefail -lc "git -C lib commit -m x"', true],
+    ['& "C:\\Program Files\\Git\\bin\\bash.exe" -lc "git commit -m x"', true],
+    ["pwsh -NoProfile -Command 'git commit -m x'", true],
+    ['bash -c "git log --grep commit"', false],
+    ['bash -x "git commit"', false],
+    ["/opt/mygit commit", false],
+    ['git -c alias.x="log commit" status', false],
+  ] as const)("a call counts as a commit or not: %s", async (command, counts) => {
+    const at = setup();
+    at.session.ask("save the work");
+    at.session.call("Bash", { command }, "ok", () => {
+      at.repository.write("a.ts", "new");
+      at.repository.commit("saved", ["a.ts"]);
+    });
+    await at.session.event("turn-over");
+    expect(titles().length).toBe(counts ? 1 : 0);
   });
 });
 

@@ -474,105 +474,116 @@ describe("the rule for observed work, over generated histories", () => {
       ),
     );
 
-  test("beside a move of the rule the order changes nothing: not the card, its claims and proposals, nor what is written later", async () => {
-    const reached = new Reached();
-    await fc.assert(
-      fc.property(
-        fc.constantFrom(...WAYS),
-        fc.boolean(),
-        fc.boolean(),
-        fc.constantFrom<"human" | "agent">("human", "agent"),
-        fc.nat(besideAsks("human").length - 1),
-        fc.constantFrom(...RULE_RUNS),
-        fc.array(later, { maxLength: 4 }),
-        fc.boolean(),
-        (way, claimed, proposed, by, which, rule, then, isRead) => {
-          const base = [at(0, "card-create", observedCreate(OWN), "worker")];
-          let head = base[0]!.id;
-          for (const [index, ask] of way.entries()) {
-            const record = asked(1 + index, OWN, ask, [head]);
-            base.push(record);
-            if (ask.kind === "card-move") head = record.id;
-          }
-          const from = fold(base).cards.get(OWN)!.state;
-          const before = by === "agent" ? "other-agent" : "agent";
-          if (claimed && from === "doing") {
-            const ask: Ask = { kind: "card-claim", body: { authority: "agent" } };
-            base.push(asked(10, OWN, ask, [head], before));
-          }
-          if (proposed) base.push(asked(11, OWN, PROPOSAL, [head], before));
-          const wanted = besideAsks(by)[which]!;
-          const note = base.findLast((record) => record.kind === "card-note");
-          if (wanted === "ack" && !proposed) return;
-          if (wanted === "undo" && note === undefined) return;
-          const relayed: RecordBody = { authority: by, relay: "not yet" };
-          const special: Readonly<Record<"ack" | "undo", Ask>> = {
-            ack: { kind: "card-ack", body: { ...relayed, proposal: base.at(-1)!.id } },
-            undo: { kind: "board-undo", body: { ...relayed, target: note?.id } },
-          };
-          const ask = typeof wanted === "string" ? special[wanted] : wanted;
-          const own = rule.map((r, index) => asked(30 + index, OWN, r, [head]));
-          const unopposed = fold([...base, ...own]);
-          const move = own.findLast(
-            (r) => r.kind !== "card-note" && outcomeOf(unopposed, r) === "applied",
-          );
-          // Another agent that has read the move of the rule claims the card.
-          if (isRead && move !== undefined) {
-            const claim: Ask = { kind: "card-claim", body: { authority: "agent" } };
-            own.push(asked(35, OWN, claim, [move.id], "reader"));
-            reached.add(`${ask.kind} beside a move another hand read`);
-          }
-          const { id } = asked(60, OWN, ask, [head], by);
-          const laterIds = then.map((_, index) => asked(70 + index, OWN, RULE_NOTE, [head]).id);
-          const orders = [20, 40].map((time) => {
-            const records = [...base, { ...asked(time, OWN, ask, [head], by), id }, ...own];
-            let f = fold(records);
-            const states = [shown(f)];
-            for (const [index, step] of then.entries()) {
-              const inOrder = f.history.get(OWN)!.map((entry) => entry.record);
-              const applied = records
-                .filter((record) => outcomeOf(f, record) === "applied")
-                .toSorted((a, b) => inOrder.indexOf(a.id) - inOrder.indexOf(b.id));
-              const target = applied.findLast((record) => record.kind !== "card-create")?.id;
-              if (step.ask === "undo" && target === undefined) continue;
-              const next: Ask =
-                step.ask === "undo"
-                  ? {
-                      kind: "board-undo",
-                      body: { authority: step.by, relay: "take it back", target },
-                    }
-                  : step.ask;
-              const heads = headsOf(applied);
-              const ofEdit =
-                step.ask === "undo" &&
-                records.some((r) => r.id === target && r.kind === "card-edit");
-              records.push({
-                ...asked(70 + index, OWN, next, heads, step.by, ofEdit),
-                id: laterIds[index]!,
-              });
-              f = fold(records);
-              states.push(shown(f));
-              if (outcomeOf(f, records.at(-1)!) === "applied") reached.add(`then ${next.kind}`);
+  /** Four parts, each with histories of its own: one test of them all takes seconds on a busy machine. */
+  const PARTS = [1, 2, 3, 4] as const;
+  const PART_RUNS = 500;
+  const besideReached = new Reached();
+
+  test.each(PARTS)(
+    "beside a move of the rule the order changes nothing: not the card, its claims and proposals, nor what is written later, part %i",
+    async (part) => {
+      const reached = besideReached;
+      await fc.assert(
+        fc.property(
+          fc.constantFrom(...WAYS),
+          fc.boolean(),
+          fc.boolean(),
+          fc.constantFrom<"human" | "agent">("human", "agent"),
+          fc.nat(besideAsks("human").length - 1),
+          fc.constantFrom(...RULE_RUNS),
+          fc.array(later, { maxLength: 4 }),
+          fc.boolean(),
+          (way, claimed, proposed, by, which, rule, then, isRead) => {
+            const base = [at(0, "card-create", observedCreate(OWN), "worker")];
+            let head = base[0]!.id;
+            for (const [index, ask] of way.entries()) {
+              const record = asked(1 + index, OWN, ask, [head]);
+              base.push(record);
+              if (ask.kind === "card-move") head = record.id;
             }
-            return states;
-          });
-          expect(orders[1]).toEqual(orders[0]);
-          const first = fold([...base, { ...asked(40, OWN, ask, [head], by), id }, ...own]);
-          const ruled = own.some(
-            (r) =>
-              r.body["rule"] !== undefined &&
-              r.kind !== "card-note" &&
-              outcomeOf(first, r) === "applied",
-          );
-          reached.add(`${ask.kind} ${ruled ? "beside" : "over"} ${rule.at(-1)!.kind}`);
-          if (claimed && from === "doing") reached.add("claimed before");
-          if (proposed) reached.add("proposed before");
-        },
-      ),
-      { ...RUNS, numRuns: 2000 },
-    );
+            const from = fold(base).cards.get(OWN)!.state;
+            const before = by === "agent" ? "other-agent" : "agent";
+            if (claimed && from === "doing") {
+              const ask: Ask = { kind: "card-claim", body: { authority: "agent" } };
+              base.push(asked(10, OWN, ask, [head], before));
+            }
+            if (proposed) base.push(asked(11, OWN, PROPOSAL, [head], before));
+            const wanted = besideAsks(by)[which]!;
+            const note = base.findLast((record) => record.kind === "card-note");
+            if (wanted === "ack" && !proposed) return;
+            if (wanted === "undo" && note === undefined) return;
+            const relayed: RecordBody = { authority: by, relay: "not yet" };
+            const special: Readonly<Record<"ack" | "undo", Ask>> = {
+              ack: { kind: "card-ack", body: { ...relayed, proposal: base.at(-1)!.id } },
+              undo: { kind: "board-undo", body: { ...relayed, target: note?.id } },
+            };
+            const ask = typeof wanted === "string" ? special[wanted] : wanted;
+            const own = rule.map((r, index) => asked(30 + index, OWN, r, [head]));
+            const unopposed = fold([...base, ...own]);
+            const move = own.findLast(
+              (r) => r.kind !== "card-note" && outcomeOf(unopposed, r) === "applied",
+            );
+            // Another agent that has read the move of the rule claims the card.
+            if (isRead && move !== undefined) {
+              const claim: Ask = { kind: "card-claim", body: { authority: "agent" } };
+              own.push(asked(35, OWN, claim, [move.id], "reader"));
+              reached.add(`${ask.kind} beside a move another hand read`);
+            }
+            const { id } = asked(60, OWN, ask, [head], by);
+            const laterIds = then.map((_, index) => asked(70 + index, OWN, RULE_NOTE, [head]).id);
+            const orders = [20, 40].map((time) => {
+              const records = [...base, { ...asked(time, OWN, ask, [head], by), id }, ...own];
+              let f = fold(records);
+              const states = [shown(f)];
+              for (const [index, step] of then.entries()) {
+                const inOrder = f.history.get(OWN)!.map((entry) => entry.record);
+                const applied = records
+                  .filter((record) => outcomeOf(f, record) === "applied")
+                  .toSorted((a, b) => inOrder.indexOf(a.id) - inOrder.indexOf(b.id));
+                const target = applied.findLast((record) => record.kind !== "card-create")?.id;
+                if (step.ask === "undo" && target === undefined) continue;
+                const next: Ask =
+                  step.ask === "undo"
+                    ? {
+                        kind: "board-undo",
+                        body: { authority: step.by, relay: "take it back", target },
+                      }
+                    : step.ask;
+                const heads = headsOf(applied);
+                const ofEdit =
+                  step.ask === "undo" &&
+                  records.some((r) => r.id === target && r.kind === "card-edit");
+                records.push({
+                  ...asked(70 + index, OWN, next, heads, step.by, ofEdit),
+                  id: laterIds[index]!,
+                });
+                f = fold(records);
+                states.push(shown(f));
+                if (outcomeOf(f, records.at(-1)!) === "applied") reached.add(`then ${next.kind}`);
+              }
+              return states;
+            });
+            expect(orders[1]).toEqual(orders[0]);
+            const first = fold([...base, { ...asked(40, OWN, ask, [head], by), id }, ...own]);
+            const ruled = own.some(
+              (r) =>
+                r.body["rule"] !== undefined &&
+                r.kind !== "card-note" &&
+                outcomeOf(first, r) === "applied",
+            );
+            reached.add(`${ask.kind} ${ruled ? "beside" : "over"} ${rule.at(-1)!.kind}`);
+            if (claimed && from === "doing") reached.add("claimed before");
+            if (proposed) reached.add("proposed before");
+          },
+        ),
+        { numRuns: PART_RUNS, seed: RUNS.seed + part },
+      );
+    },
+  );
+
+  test("the histories of the four parts reach every situation", () => {
     expect(
-      reached.short([
+      besideReached.short([
         "card-claim beside card-close",
         "card-claim beside card-move",
         "card-release beside card-close",
