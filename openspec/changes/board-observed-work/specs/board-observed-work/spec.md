@@ -92,6 +92,25 @@ A card from observed work SHALL go to Done when the turn that did the work is ov
 - **WHEN** the commit is amended or rebased before the board looks
 - **THEN** the card still goes to Done
 
+### Requirement: A removed folder or a slow git loses no card
+
+When the folder of the work is gone, the commits SHALL be asked in the repository's common folder, nothing SHALL count as uncommitted, and a commit since the request that touches a file of the work SHALL close the card. All that git is asked in one run SHALL share one time budget; when it is used up nothing SHALL move, and the next run SHALL begin with the sessions not looked at.
+
+#### Scenario: A linked working tree was committed, merged and removed
+
+- **WHEN** the work was committed in a linked working tree and the tree was removed before the board looks
+- **THEN** the card is in Done with the commit's subject as evidence
+
+#### Scenario: A linked working tree was removed without a commit
+
+- **WHEN** a linked working tree with uncommitted work was removed and the session ends
+- **THEN** the card is in To do and its note says that the folder is gone
+
+#### Scenario: Git takes too long
+
+- **WHEN** git used up the time of a run before every session was looked at
+- **THEN** no card moves without an answer, and the next run looks at the sessions left out first
+
 ### Requirement: The rule has a narrow permission
 
 The permission table SHALL let the rule of observed work create only a request in Doing with a checked quote, move only between Doing and To do, and close only as done with evidence. It SHALL refuse the rule every other transition and every card the rule did not create, whoever wrote the record.
@@ -122,9 +141,14 @@ The rule SHALL change only cards it made whose column nobody else changed. A ses
 
 ### Requirement: Observed work stays on the device
 
-The record of a session's work SHALL lie in this device's state, SHALL hold no text of a request, at most 64 paths, and SHALL go seven days after its last change. Without the private partition nothing SHALL be recorded. With capture off nothing SHALL be observed.
+The record of a session's work SHALL lie in this device's state, SHALL hold no text of a request, at most 64 paths, and SHALL go seven days after its last change. Without the private partition nothing SHALL be recorded, and leaving the partition SHALL remove the records. With capture off nothing SHALL be observed.
 
 #### Scenario: A machine without the private partition
 
 - **WHEN** a session works on a machine that holds no private partition
 - **THEN** neither a card nor a record is written
+
+#### Scenario: The device leaves the private partition
+
+- **WHEN** the private partition is taken off a machine that observed work
+- **THEN** no record of observed work is left on it

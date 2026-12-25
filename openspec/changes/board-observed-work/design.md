@@ -27,7 +27,7 @@ Of 160 typed turns read for this design 39 met the first and 22 more the second;
 
 **Decision 2: who counts.** Only turns with the mark `typed`. A child session, a delegated agent, an automated run, a headless session and a session the capture boundary ignores make no card. Hosts whose adapter cannot set the mark make none; that is every host except Claude Code at the time of this change.
 
-**Decision 3: where it runs.** In the outbox worker, after the capture. No hook loads a file more, and no new hook exists. For each session with a typed turn the worker keeps a small device-local record: session, transcript path, position, checkout, time of the prompt, at most 64 changed paths, the card. No prompt text. Each worker run looks at the open records of this device, at most 16, each at most once a minute, and reads a transcript on from its position, at most 8 MiB in one look. A quarter of the working turns measured ran for more than an hour and a half; their card appears as soon as any session on the machine has an event, and at the latest at the end of the turn.
+**Decision 3: where it runs.** In the outbox worker, after the capture. No hook loads a file more, and no new hook exists. For each session with a typed turn the worker keeps a small device-local record: session, transcript path, position, checkout, time of the prompt, at most 64 changed paths, the card. No prompt text. Each worker run looks at the open records of this device, at most 16, each at most once a minute, and reads a transcript on from its position, at most 8 MiB in one look. All that git is asked in one run shares one time budget of 30 seconds (`OBSERVED_GIT_BUDGET_MS`): when it is used up nothing moves, and the next run asks again, beginning with the sessions not looked at. A session that ended is looked at until its transcript was read to the end. A quarter of the working turns measured ran for more than an hour and a half; their card appears as soon as any session on the machine has an event, and at the latest at the end of the turn.
 
 **Decision 4: one card for one piece of work.** The first working turn makes a `request` card in Doing. Its title is the first line of the prompt after `personWords` and after its private regions are taken out, cut at a word; its quote is one span of that line, checked against the transcript before the write. A line that held a credential or a sign-in secret is not used. Later working turns of the session join the card while it is open; after it is Done, the next working turn makes a new one. A prompt of one word cannot be quoted ("continue"): it joins the open card, or the last typed prompt that can be quoted is used, or no card is made.
 
@@ -37,7 +37,8 @@ Of 160 typed turns read for this design 39 met the first and 22 more the second;
 2. A commit counts as made since the prompt by its author's date, so a rebase of older work does not count. A commit of the session itself that replaces an earlier one (`--amend`) counts by the date of the replacement.
 3. To To do, with a note of what is open: the session ended, or its transcript was still for 12 hours, and the work is not Done. The note counts files; it names none.
 4. Back to Doing from To do: the session works again.
-5. A record is looked at for 7 days after its last change, so a commit made by hand the next day still closes the card. Then the card stays where it is.
+5. The device record keeps the repository's common folder. When the folder of the work is gone, as a linked working tree is after its removal, the commits are asked there, nothing counts as uncommitted, and a commit since the request that touches a file of the work closes the card. Without such a commit the card goes to To do when its session ends, and its note says that the folder is gone.
+6. A record is looked at for 7 days after its last change, so a commit made by hand the next day still closes the card. Then the card stays where it is.
 
 Done means that the work is committed. A merge, a release and a deploy are not awaited, because the board cannot see them on every project; the evidence says what was seen.
 
@@ -60,7 +61,7 @@ Done means that the work is committed. A merge, a release and a deploy are not a
 | `core/project-history` | one bounded read in the group `repository`: commits since a time with their paths, on branches, and which of some paths have uncommitted changes | its own git reader |
 | `hooks/session-capture.ts` | the worker opens the group after a capture | the short route does not change |
 
-The device record is a new write to disk and enters the census of writes. The transcript is read by the worker of the same user on the same device; no reader of private pages is added.
+The device record is a new write to disk and enters the census of writes. Leaving the private partition removes it with the other device records of the board. The transcript is read by the worker of the same user on the same device; no reader of private pages is added.
 
 ## Windows and macOS
 
@@ -76,9 +77,12 @@ The device record is a new write to disk and enters the census of writes. The tr
 | Rebase, amend, squash | judged by commits since the prompt and by paths, not by ancestry, so they count |
 | Two sessions in one checkout | each has its own paths; a file both changed closes both cards once it is committed |
 | Worker killed between the card and the device record | the card is found by its retry identity, no second one is made; the identity holds the working turn, so a later turn with the same title gets its own card |
+| Two workers at once, because one was wrongly judged dead | every event and every look counts the record on; a look that finds another count at its end keeps nothing, and the lines are read again |
+| The working tree of the work was removed | the commits are asked in the repository's common folder (decision 5) |
+| The whole repository was removed | To do at the end of the session, with that note |
 | Session started in a folder below the top of the checkout | the top is resolved first |
 | File names outside ASCII | git gives them unquoted, ended by a zero byte |
-| Git does not answer in time | nothing moves; the next run asks again |
+| Git does not answer within the budget of the run | nothing moves; the next run asks again, the sessions not looked at first |
 
 ## Verification
 
