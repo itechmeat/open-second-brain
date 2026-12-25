@@ -42,6 +42,7 @@ import {
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
 import { TRACE_TIMEOUT_MS, traceHookEntry } from "../helpers/route-load-trace.ts";
+import { pathWithoutClaude } from "../helpers/without-claude.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -496,7 +497,7 @@ async function prepareOutbox(
   }
   const written = await handOverEvent(outbox, JSON.parse(payload), {
     cwd: f.root,
-    env: { ...env, PATH: process.env["PATH"] },
+    env: { ...env, PATH: pathWithoutClaude() },
     now: new Date(),
     suppressed: () => false,
   });
