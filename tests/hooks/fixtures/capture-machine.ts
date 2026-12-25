@@ -173,8 +173,12 @@ export async function processesEnded(
   await waitFor(() => workerGone(outbox));
 }
 
-/** Whether no worker holds the outbox `outbox`. */
-export function workerGone(outbox: string): boolean {
+/**
+ * Whether no worker holds the outbox `outbox`. One that has not taken its
+ * lock yet is not seen: a test that needs its end waits for
+ * {@link processesEnded}.
+ */
+function workerGone(outbox: string): boolean {
   return captureWorkerWanted(outbox);
 }
 

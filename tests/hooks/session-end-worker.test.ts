@@ -35,7 +35,6 @@ import {
   settled,
   SILENT,
   waitFor,
-  workerGone,
 } from "./fixtures/capture-machine.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -262,7 +261,7 @@ describe("a part the store refuses", () => {
     const at = machine();
     const release = holdBoard(at);
     await runHook(at, end(at));
-    await waitFor(() => workerGone(at.outbox));
+    await processesEnded(at.env);
     for (let run = 0; run < 3; run++) {
       // oxlint-disable-next-line no-await-in-loop -- one worker after the other
       await runHook(at, null, WORKER);
@@ -291,7 +290,7 @@ describe("a part the store refuses", () => {
     // A file where the board keeps its folder on this device.
     writeFileSync(join(storeOf(at).deviceStateDir, PULSE_STATE_DIR), "a file is in the way");
     await runHook(at, end(at));
-    await waitFor(() => workerGone(at.outbox));
+    await processesEnded(at.env);
     for (let run = 0; run < 2; run++) {
       // oxlint-disable-next-line no-await-in-loop -- one worker after the other
       await runHook(at, null, WORKER);

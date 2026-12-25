@@ -44,7 +44,6 @@ import {
   settled,
   SILENT,
   waitFor,
-  workerGone,
 } from "./fixtures/capture-machine.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -162,7 +161,7 @@ describe("the hand-over", () => {
     await Bun.sleep(5_000 - ms);
     release();
     // Taken by the waiting worker, or refused and taken by the next hook run.
-    await waitFor(() => workerGone(at.outbox));
+    await processesEnded(at.env);
     await runHook(at, prompt("fix the port"));
     expect(await waitFor(() => settled(at))).toBe(true);
     expect(topics(at)).toEqual(["tabs"]);
@@ -180,7 +179,7 @@ describe("the hand-over", () => {
       try {
         for (const topic of ["one", "two"]) {
           expect(seenByHost(await runHook(at, prompt(marker(topic))))).toEqual(SILENT);
-          expect(await waitFor(() => workerGone(at.outbox))).toBe(true);
+          await processesEnded(at.env);
         }
         for (let run = 0; run < 3; run++) await runHook(at, null, WORKER);
         expect(waitingIn(at.outbox).filter((name) => /-a\d/.test(name))).toEqual([]);
@@ -224,7 +223,7 @@ describe("the hand-over", () => {
           // It has ended already.
         }
         await hook.exited;
-        await waitFor(() => workerGone(at.outbox));
+        await processesEnded(at.env);
         await runHook(at, null, WORKER);
       }
       expect(await waitFor(() => settled(at))).toBe(true);
@@ -368,7 +367,7 @@ describe("whose event it is", () => {
     const before = filesBelow(at.vault);
     const release = holdMigration(at);
     await runHook(at, prompt(marker("tabs")));
-    await waitFor(() => workerGone(at.outbox));
+    await processesEnded(at.env);
     for (let run = 0; run < 3; run++) await runHook(at, null, WORKER);
     // No attempt is spent, however long the migration takes.
     expect(waitingIn(at.outbox)).toEqual([expect.not.stringMatching(/-a\d\.json$/)]);
@@ -390,7 +389,7 @@ describe("whose event it is", () => {
 
     renameSync(at.storeRoot, `${at.storeRoot}-away`);
     await runHook(at, prompt(marker("spaces")));
-    await waitFor(() => workerGone(at.outbox));
+    await processesEnded(at.env);
     for (let run = 0; run < 3; run++) await runHook(at, null, WORKER);
     expect(waitingIn(at.outbox)).toEqual([]);
     expect(parkedIn(at.outbox)).toHaveLength(2);
