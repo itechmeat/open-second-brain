@@ -223,6 +223,18 @@ describe("a command of the owner that is written out is refused", () => {
       'cmd /c "if exist a (o2b brain pulse done 5) else (git --help)"',
     ],
     ["a separator in a Windows shell's operand", 'cmd /c "o2b view accept a^&b --apply x"'],
+    [
+      "a flag's value with a space before the subcommand in a Windows shell",
+      "powershell -Command \"o2b dream queue --reason 'not needed' reject q1\"",
+    ],
+    [
+      "a flag's empty value before the subcommand in a Windows shell",
+      "pwsh -Command \"o2b dream queue --reason '' approve q1\"",
+    ],
+    [
+      "a folder with a space before the subcommand in a Windows shell",
+      'cmd /c o2b dream queue --vault "C:\\Users\\Ada Smith\\vault" approve q1',
+    ],
     ["the end of a line of prose", "`a`, `b`, `c`\no2b view accept --apply x"],
     [
       "a case that picks the binary",

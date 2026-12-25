@@ -1419,7 +1419,8 @@ function windowsOwnerVerb(text: string): VerbMatch | null {
     // this one's, and whole, since a separator may stand inside a quoted operand.
     for (const text of [after.split(WINDOWS_COMMAND_END_RE, 1)[0]!, after]) {
       const words = text.split(WINDOWS_SEPARATORS_RE);
-      const found = ownerVerbIn(words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null));
+      const plainWords = words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null);
+      const found = ownerVerbIn(plainWords, true);
       if (found?.writes) return { words: `o2b ${found.name}`, computed: false, at: null };
     }
   }
