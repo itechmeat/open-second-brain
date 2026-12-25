@@ -353,7 +353,9 @@ function closedHead(lines: ReadonlyArray<string>, from = 0): string[] {
  */
 function valueOf(key: string, rest: string | undefined): string {
   const value = rest?.trim() ?? "";
-  return value.startsWith("#") && !unclearValue(key, value) ? "" : value;
+  if (!value.startsWith("#")) return value;
+  // Its words alone count: a `#` or a backslash in a comment is no structure.
+  return unclearValue(key, value.replace(/[#\\]/g, " ")) ? value : "";
 }
 
 /**

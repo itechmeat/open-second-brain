@@ -67,6 +67,14 @@ export const PLAIN_HEADS: ReadonlyArray<readonly [string, string]> = [
   ["no value", "---\nvisibility:\ntitle: Plain\n---\nplainmark\n"],
   ["a comment and no value", "---\nvisibility: # later\ntitle: Plain\n---\nplainmark\n"],
   ["other words under a comment", "---\nvisibility: # us\n  - team\n---\nplainmark\n"],
+  [
+    "other words under a comment with a number",
+    "---\nvisibility: # see #12\n  - team\n---\nplainmark\n",
+  ],
+  [
+    "other words under a comment with a path",
+    "---\nvisibility: # C:\\notes\n  - team\n---\nplainmark\n",
+  ],
   ["a marker that is a sentence", "---\nsensitivity: not confidential\n---\nplainmark\n"],
   ["the word in the text", "---\ntitle: Plain\n---\nvisibility: private\nplainmark\n"],
   [

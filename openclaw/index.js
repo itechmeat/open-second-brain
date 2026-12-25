@@ -1006,7 +1006,9 @@ function closedHead(lines, from = 0) {
 }
 function valueOf(key, rest) {
   const value = rest?.trim() ?? "";
-  return value.startsWith("#") && !unclearValue(key, value) ? "" : value;
+  if (!value.startsWith("#"))
+    return value;
+  return unclearValue(key, value.replace(/[#\\]/g, " ")) ? value : "";
 }
 function unclearValue(key, value) {
   if (STRUCTURED_VALUE_RE.test(value))
@@ -15549,6 +15551,21 @@ var init_dual_write_records = __esm(() => {
   });
 });
 
+// src/core/origin-channel.ts
+var ORIGIN_CHANNEL, ORIGIN_CHANNELS, CONTENT_CLASS, CONTENT_CLASSES;
+var init_origin_channel = __esm(() => {
+  ORIGIN_CHANNEL = Object.freeze({
+    mcpTool: "mcp-tool",
+    cli: "cli",
+    import: "import"
+  });
+  ORIGIN_CHANNELS = Object.freeze(Object.values(ORIGIN_CHANNEL));
+  CONTENT_CLASS = Object.freeze({
+    promptDerived: "prompt-derived"
+  });
+  CONTENT_CLASSES = Object.freeze(Object.values(CONTENT_CLASS));
+});
+
 // src/core/record-path.ts
 function recordRelPathProblem(rel) {
   if (typeof rel !== "string" || rel === "")
@@ -15647,12 +15664,15 @@ function foldLaneEntries(input) {
 }
 var LANE_ENTRY_KIND = "lane-entry", LANE_ENTRY_REMOVE_KIND = "lane-entry-remove", LANE_RECORD_KINDS, LANE_NAME_RE, LANE_ENTRY_ID_MAX = 512;
 var init_lane_records = __esm(() => {
+  init_origin_channel();
   init_record_path();
   init_store_engine();
   init_constants();
   init_store_engine();
   init_fold();
+  init_fold_preferences();
   init_store_paths();
+  init_ulid();
   LANE_RECORD_KINDS = Object.freeze([LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND]);
   LANE_NAME_RE = LEDGER_NAME_RE2;
 });
@@ -17115,21 +17135,6 @@ function foreignVaultProblem(vault, configPath) {
 var init_vault_of_store = __esm(() => {
   init_platform_dirs2();
   init_vault_binding();
-});
-
-// src/core/origin-channel.ts
-var ORIGIN_CHANNEL, ORIGIN_CHANNELS, CONTENT_CLASS, CONTENT_CLASSES;
-var init_origin_channel = __esm(() => {
-  ORIGIN_CHANNEL = Object.freeze({
-    mcpTool: "mcp-tool",
-    cli: "cli",
-    import: "import"
-  });
-  ORIGIN_CHANNELS = Object.freeze(Object.values(ORIGIN_CHANNEL));
-  CONTENT_CLASS = Object.freeze({
-    promptDerived: "prompt-derived"
-  });
-  CONTENT_CLASSES = Object.freeze(Object.values(CONTENT_CLASS));
 });
 
 // src/core/store/operation-scope.ts
