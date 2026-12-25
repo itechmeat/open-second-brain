@@ -4,8 +4,16 @@ export {
   closedFencedSpans,
   endsInsideOpenFence,
   fencedLineMask,
+  HEADING_LINE_RE,
+  headingBreadcrumb,
+  headingMark,
+  headingsAt,
+  headingSections,
   nonProseSpans,
+  noteSections,
+  sectionsNamed,
 } from "./fenced-lines.ts";
+export type { HeadingMark, HeadingSection } from "./fenced-lines.ts";
 export type { FrontmatterMap, FrontmatterValue } from "./frontmatter.ts";
 export { nearestName } from "./nearest-name.ts";
 export {

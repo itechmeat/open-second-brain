@@ -7,15 +7,12 @@
 import { parseAuthoredAtSeconds, usableAuthoredAtSeconds } from "./authored-at.ts";
 import { storeRecordJudge } from "./brain-store/entity-filter.ts";
 import {
-  documentSections,
-  headingBreadcrumb,
-  headingsAt,
   replayChunks,
   sharedHeadings,
   type DocumentReplay,
-  type HeadingMark,
   type StoredChunkText,
 } from "./chunker.ts";
+import { headingBreadcrumb, headingSections, headingsAt, type HeadingMark } from "../text/index.ts";
 import { EVENT_ANCHOR_SOURCE, resolveEventAnchor, type EventAnchor } from "./event-anchor.ts";
 import { normalizeAgentScope } from "../paths/index.ts";
 import { formatLinePointer } from "./line-numbering.ts";
@@ -307,7 +304,7 @@ export function sectionsOfHit(
   const { replay, hidden } = note;
   const chunk = replay.chunks[index]!;
   const named: LineSpan[] = [];
-  for (const { path, to } of documentSections(replay)) {
+  for (const { path, to } of headingSections(replay.headings, replay.lines.length)) {
     const heading = path.at(-1)!;
     // A path cut to its length can name a section and one inside it.
     if (heading.line < (named.at(-1)?.to ?? 0) || hidden.has(heading)) continue;

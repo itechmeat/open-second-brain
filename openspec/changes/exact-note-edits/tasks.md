@@ -4,8 +4,8 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 
 ## 1. One rule for headings (line A)
 
-- [ ] 1.1 `tests/core/text/heading-sections.test.ts`: levels, indented and longer fences, repeated headings, a heading that holds `/`, CRLF, the last line of a section; the headings of ordinary generated pages equal those of the index.
-- [ ] 1.2 The rule of a heading line, its level and its path move from `src/core/search/chunker.ts` into `src/core/text/fenced-lines.ts`; the chunker uses them. Its tests and the stored chunks stay as they are.
+- [x] 1.1 `tests/core/text/heading-sections.test.ts`: levels, indented and longer fences, repeated headings, a heading that holds `/`, CRLF, the last line of a section; the headings of ordinary generated pages equal those of the index.
+- [x] 1.2 The rule of a heading line, its level and its path move from `src/core/search/chunker.ts` into `src/core/text/fenced-lines.ts`; the chunker uses them. Its tests and the stored chunks stay as they are.
 
 ## 2. Reading a part (line A, after 1)
 

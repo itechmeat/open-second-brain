@@ -1,0 +1,92 @@
+/**
+ * Where a section of a note begins and ends. A read answers it and an edit
+ * replaces it, so a line too many or too few damages a page.
+ */
+import { describe, expect, test } from "bun:test";
+import * as fc from "fast-check";
+
+import {
+  headingBreadcrumb,
+  headingsAt,
+  noteSections,
+  sectionsNamed,
+} from "../../../src/core/text/index.ts";
+
+const sectionsOf = (text: string, firstLine = 1) => noteSections(text.split("\n"), firstLine);
+const spans = (text: string) =>
+  sectionsOf(text).map((s) => [headingBreadcrumb(s.path), s.path.at(-1)!.line, s.to - 1]);
+
+describe("noteSections", () => {
+  test("a section ends before the next heading of its level or above", () => {
+    expect(spans("intro\n# A\none\n## B\ntwo\n### C\n## D\n# E")).toEqual([
+      ["A", 2, 7],
+      ["A > B", 4, 6],
+      ["A > B > C", 6, 6],
+      ["A > D", 7, 7],
+      ["E", 8, 8],
+    ]);
+  });
+
+  test("lines are counted from the line the text begins at", () => {
+    const [only] = sectionsOf("# A\none", 5);
+    expect([only!.path.at(-1), only!.to]).toEqual([{ line: 5, level: 1, text: "A" }, 7]);
+  });
+
+  for (const [name, open, close] of [
+    ["backticks", "```", "```"],
+    ["tildes", "~~~", "~~~"],
+    ["an indented fence", "   ```sh", "  ```"],
+    ["a longer fence", "````", "````"],
+  ] as const) {
+    test(`a line in a code block is no heading: ${name}`, () => {
+      expect(spans(`# A\n${open}\n# no\n\`\`\`x\n# no\n${close}\n# B`)).toEqual([
+        ["A", 1, 6],
+        ["B", 7, 7],
+      ]);
+    });
+  }
+
+  test("a fence that is never closed hides no heading", () => {
+    expect(spans("# A\n```\n# B")).toEqual([
+      ["A", 1, 2],
+      ["B", 3, 3],
+    ]);
+  });
+
+  test("CRLF ends change nothing, in a fence line either", () => {
+    const text = "# A\n```\n# no\n```\ntwo\n## B\nthree";
+    expect(spans(text.replaceAll("\n", "\r\n"))).toEqual(spans(text));
+  });
+
+  test("a mark without a text opens no section", () => {
+    expect(spans("# A\n## \nx\n#tag\n    # code\n# B")).toEqual([
+      ["A", 1, 5],
+      ["B", 6, 6],
+    ]);
+  });
+});
+
+describe("sectionsNamed", () => {
+  const text = "# Auth\n## Decisions\n# Search\n## Decisions\n# Read/write\n## #tag";
+  const lines = (name: string) =>
+    sectionsNamed(sectionsOf(text), name).map((s) => s.path.at(-1)!.line);
+
+  test("by its text, by the end of its path in both forms, with its marks", () => {
+    expect(lines("Auth")).toEqual([1]);
+    expect(lines("Auth/Decisions")).toEqual([2]);
+    expect(lines("Search > Decisions")).toEqual([4]);
+    expect(lines("## Decisions")).toEqual([2, 4]);
+    expect(lines("  Auth  ")).toEqual([1]);
+  });
+
+  test("a name that holds the separator is compared whole", () => {
+    expect(lines("Read/write")).toEqual([5]);
+    expect(lines("Read/write/#tag")).toEqual([6]);
+  });
+
+  test("a part of a name, another case and an empty name find nothing", () => {
+    for (const name of ["Decision", "auth", "th/Decisions", "", "##", "write"]) {
+      expect(lines(name)).toEqual([]);
+    }
+  });
+});

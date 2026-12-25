@@ -72,6 +72,123 @@ export function fencedLineMask(lines: ReadonlyArray<string>): boolean[] {
   return mask;
 }
 
+/** A heading line: one to six marks at its very start and a space. */
+export const HEADING_LINE_RE = /^#{1,6}\s/;
+
+/** A heading with the place of its line: a line number of the note, or a line of a text read again from its chunks. */
+export interface HeadingMark {
+  readonly line: number;
+  readonly level: number;
+  readonly text: string;
+}
+
+/** The mark of a heading line, or `null` for a heading without a text, which opens no section. */
+export function headingMark(raw: string, line: number): HeadingMark | null {
+  const hashes = raw.match(/^#{1,6}/);
+  const level = hashes ? hashes[0].length : 1;
+  const text = raw.replace(/^#{1,6}\s+/, "").trim();
+  return text ? { line, level, text } : null;
+}
+
+/**
+ * The headings in effect at `atLine`, outermost first: replay heading
+ * marks at or before the line, maintaining a level-stack (a heading pops
+ * every entry at its level or deeper).
+ */
+export function headingsAt(
+  headings: ReadonlyArray<HeadingMark>,
+  atLine: number,
+): ReadonlyArray<HeadingMark> {
+  const stack: HeadingMark[] = [];
+  for (const h of headings) {
+    if (h.line > atLine) break;
+    while (stack.length > 0 && stack[stack.length - 1]!.level >= h.level) stack.pop();
+    stack.push(h);
+  }
+  return stack;
+}
+
+/** What joins the headings of a breadcrumb. */
+const HEADING_JOIN = " > ";
+
+/** The breadcrumb of a run of headings: their texts joined " > ". */
+export function headingBreadcrumb(headings: ReadonlyArray<HeadingMark>): string {
+  return headings.map((h) => h.text).join(HEADING_JOIN);
+}
+
+/** The section a heading opens, its subsections included. */
+export interface HeadingSection {
+  /** The headings its lines stand under, outermost first; the last one opens it. */
+  readonly path: ReadonlyArray<HeadingMark>;
+  /** Its end (exclusive): the next heading of its level or above. */
+  readonly to: number;
+}
+
+/** The sections `headings` open in a text that ends before the line `end`, one for each and in their order. */
+export function headingSections(
+  headings: ReadonlyArray<HeadingMark>,
+  end: number,
+): ReadonlyArray<HeadingSection> {
+  const sections: { path: HeadingMark[]; to: number }[] = [];
+  let open: typeof sections = [];
+  for (const heading of headings) {
+    const above = open.filter(({ path }) => path.at(-1)!.level < heading.level);
+    for (const ended of open.slice(above.length)) ended.to = heading.line;
+    const section = { path: [...(above.at(-1)?.path ?? []), heading], to: end };
+    sections.push(section);
+    open = [...above, section];
+  }
+  return sections;
+}
+
+/**
+ * The sections of the body of a note, whose first line has the number
+ * `firstLine`. An edit replaces what this finds, so a line in a code block is
+ * told by the exact walk of {@link fencedLineMask}; the search index reads an
+ * indented or a longer fence more loosely.
+ */
+export function noteSections(
+  lines: ReadonlyArray<string>,
+  firstLine: number,
+): ReadonlyArray<HeadingSection> {
+  const texts = lines.map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
+  const fenced = fencedLineMask(texts);
+  const headings: HeadingMark[] = [];
+  for (const [i, text] of texts.entries()) {
+    if (fenced[i] === true || !HEADING_LINE_RE.test(text)) continue;
+    const mark = headingMark(text, firstLine + i);
+    if (mark !== null) headings.push(mark);
+  }
+  return headingSections(headings, firstLine + lines.length);
+}
+
+/** What joins the headings of a path in a request: the breadcrumb of a search hit, or a slash. */
+const SECTION_PATH_JOINS = [HEADING_JOIN, "/"];
+
+/**
+ * The sections a request names: by the text of the heading, or by the end of
+ * its path. Names are compared whole, so a heading that holds a slash is
+ * found by its own text too.
+ */
+export function sectionsNamed(
+  sections: ReadonlyArray<HeadingSection>,
+  name: string,
+): ReadonlyArray<HeadingSection> {
+  const wanted = name.trim().replace(/^#{1,6}\s+/, "");
+  if (wanted === "") return [];
+  return sections.filter(({ path }) =>
+    path.some((_, from) =>
+      SECTION_PATH_JOINS.some(
+        (join) =>
+          path
+            .slice(from)
+            .map((h) => h.text)
+            .join(join) === wanted,
+      ),
+    ),
+  );
+}
+
 /** Opening fence with no indentation limit, for code spanning later lines of a list item. */
 const INDENTED_FENCE_RE = /^ *(`{3,}|~{3,})(.*)$/;
 
