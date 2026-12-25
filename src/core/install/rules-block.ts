@@ -26,13 +26,12 @@
  *     false`), so producers can run on every render;
  *   - CRLF files keep CRLF line endings, detected and restored by the
  *     editor;
- *   - the first write to an existing file takes an exclusive-create,
- *     collision-laddered backup beside the file and returns its path; a
- *     no-op takes none;
+ *   - every change of an existing file keeps its bytes from before in a
+ *     copy beside it and returns the path (`replaceHostFile`); a no-op
+ *     takes none;
  *   - a block whose body diverges from the canonical body on a file
  *     NEWER than the recorded install time is a hand edit: refused with
- *     kind `user-modified-block` unless `force` (the aider adapter's
- *     safety net, generalised here so both producers share it). A
+ *     kind `user-modified-block` unless `force`. A
  *     diverged block on a file OLDER than the install time is a canonical
  *     body that moved under an untouched file: rewritten, not refused.
  *     No install time at all refuses too - a block nobody recorded cannot
@@ -43,8 +42,8 @@
  *   - the bytes the merge was based on are re-checked before anything is
  *     written, and again inside the atomic writer immediately before the
  *     rename. A mid-flight edit elsewhere refuses with kind
- *     `concurrent-modification`, leaving the file and any backup
- *     untouched; `force` is the deliberate overwrite;
+ *     `concurrent-modification`, leaving the file untouched; `force` is
+ *     the deliberate overwrite;
  *   - symbolic links are refused before any read or write: a writer that
  *     follows a link has left the file the audit measures;
  *   - multiple, unpaired or reversed markers of the block's OWN spelling
@@ -62,13 +61,7 @@
 
 import { lstatSync, readFileSync, statSync } from "node:fs";
 
-import {
-  atomicCreateFileSyncExclusive,
-  atomicWriteFileSync,
-  fileMatchesExpected,
-  isFileAlreadyExists,
-  isFileDrift,
-} from "../fs-atomic.ts";
+import { HostCopyError, fileMatchesExpected, isFileDrift, replaceHostFile } from "../fs-atomic.ts";
 import { ManagedBlockError, insertManagedBlock, removeManagedBlock } from "./managed-block.ts";
 import { extractManagedBlock, type BlockOpts } from "../paths/index.ts";
 import { RULES_BLOCK_MARKERS, type RulesBlockId } from "../paths/index.ts";
@@ -389,19 +382,13 @@ export interface RulesBlockSeams {
 export interface RulesBlockWriteResult {
   /** True when the file's bytes changed (or would, under `dryRun`). */
   readonly changed: boolean;
-  /** The exclusive-create backup of the prior bytes; null when none was taken. */
+  /** The copy of the file as it was before; null when none was taken. */
   readonly backupPath: string | null;
 }
 
 /**
- * Bound on distinct backup names one stamp tries (`<file>.bak.<ms>`,
- * `-2`, ...). Exhaustion is a typed refusal, never an overwrite.
- */
-export const RULES_BLOCK_BACKUP_MAX_ATTEMPTS = 128;
-
-/**
  * Clock slack between the recorded install time and the file mtime, in
- * ms. The aider adapter's precedent: a write that lands within a second
+ * ms: a write that lands within a second
  * of its own record must not read as a later hand edit.
  */
 const MTIME_SLACK_MS = 1000;
@@ -417,33 +404,35 @@ const MTIME_SLACK_MS = 1000;
  */
 export const FUTURE_ANCHOR_ALLOWANCE_MS = 5 * 60 * 1000;
 
-/** Candidate `attempt` of the backup-name ladder. */
-function collisionCandidate(base: string, attempt: number): string {
-  return attempt === 1 ? base : `${base}-${attempt}`;
-}
-
 /**
- * Back the current bytes up beside `file` before the first rewrite.
- * Exclusive create (`link(2)`, `src/core/fs-atomic.ts`), private 0600,
- * same-millisecond collisions ladder the name, and an exhausted ladder is
- * a typed refusal rather than a silent overwrite.
+ * Give `file` the text `next` with its bytes from before kept beside it, and
+ * return the path of that copy, null when there was no file. `expected` is
+ * the text the caller read; without it the current bytes are replaced.
  */
-function backupRulesFile(file: string, before: string): string {
-  const base = `${file}.bak.${Date.now()}`;
-  for (let attempt = 1; attempt <= RULES_BLOCK_BACKUP_MAX_ATTEMPTS; attempt++) {
-    try {
-      atomicCreateFileSyncExclusive(collisionCandidate(base, attempt), before, { mode: 0o600 });
-      return collisionCandidate(base, attempt);
-    } catch (err) {
-      if (!isFileAlreadyExists(err)) throw err;
+function replaceRulesFile(
+  file: string,
+  next: string,
+  expected: string | null | undefined,
+  concurrentMessage: string,
+): string | null {
+  try {
+    return replaceHostFile(file, next, { expectBefore: expected });
+  } catch (err) {
+    if (isFileDrift(err)) {
+      throw new RulesBlockError(
+        concurrentMessage,
+        RULES_BLOCK_ERROR_KIND.concurrentModification,
+        file,
+        { cause: err },
+      );
     }
+    if (err instanceof HostCopyError) {
+      throw new RulesBlockError(err.message, RULES_BLOCK_ERROR_KIND.unreadable, file, {
+        cause: err,
+      });
+    }
+    throw err;
   }
-  throw new RulesBlockError(
-    `backup allocation exhausted for ${file} (${RULES_BLOCK_BACKUP_MAX_ATTEMPTS} candidates ` +
-      "taken); refusing to overwrite",
-    RULES_BLOCK_ERROR_KIND.unreadable,
-    file,
-  );
 }
 
 /**
@@ -453,8 +442,7 @@ function backupRulesFile(file: string, before: string): string {
  * Absent file: the file is created with just the rendered block - no
  * backup, because there are no prior bytes. Existing file: the editor
  * inserts or replaces the pair of this spelling, every byte outside it
- * preserved; the first byte-changing write takes an exclusive-create
- * backup of the current bytes and returns its path. A byte-identical
+ * preserved; the current bytes are kept in a copy beside it and its path is returned. A byte-identical
  * re-apply reports `changed: false` and takes no backup.
  *
  * Refusals, all named: symlinks (`symlink`), unreadable paths
@@ -534,23 +522,8 @@ export function writeRulesBlock(
   if (opts.dryRun) {
     return { changed: true, backupPath: null };
   }
-  const backupPath = absent ? null : backupRulesFile(file, read.content);
-  try {
-    atomicWriteFileSync(file, next, opts.force ? {} : { expectBefore: expected });
-  } catch (err) {
-    if (isFileDrift(err)) {
-      throw new RulesBlockError(
-        concurrentMessage,
-        RULES_BLOCK_ERROR_KIND.concurrentModification,
-        file,
-        {
-          cause: err,
-        },
-      );
-    }
-    throw err;
-  }
-  return { changed: true, backupPath };
+  const before = opts.force ? undefined : expected;
+  return { changed: true, backupPath: replaceRulesFile(file, next, before, concurrentMessage) };
 }
 
 function fileMtimeMs(path: string): number | null {
@@ -574,6 +547,8 @@ export interface RulesBlockRemoveResult {
    * spelling existed and the file is rewritten without it.
    */
   readonly removed: boolean;
+  /** The copy of the file as it was before; null when nothing was rewritten. */
+  readonly backupPath: string | null;
 }
 
 /**
@@ -593,9 +568,9 @@ export function removeRulesBlock(
 ): RulesBlockRemoveResult {
   const read = readRulesFile(file, blockId);
   const state = blockStateIn(read.content, blockId, file);
-  if (!state.present) return { removed: false };
+  if (!state.present) return { removed: false, backupPath: null };
   const next = removeManagedBlock(read.content, blockOpts(blockId));
-  if (next === read.content) return { removed: false };
+  if (next === read.content) return { removed: false, backupPath: null };
   const concurrentMessage =
     `${file} changed while the ${blockId} block removal was being prepared; refusing to ` +
     "overwrite bytes this run never saw. Re-run the removal to converge";
@@ -606,21 +581,7 @@ export function removeRulesBlock(
       file,
     );
   }
-  if (opts.dryRun) return { removed: true };
-  try {
-    atomicWriteFileSync(file, next, { expectBefore: read.content });
-  } catch (err) {
-    if (isFileDrift(err)) {
-      throw new RulesBlockError(
-        concurrentMessage,
-        RULES_BLOCK_ERROR_KIND.concurrentModification,
-        file,
-        {
-          cause: err,
-        },
-      );
-    }
-    throw err;
-  }
-  return { removed: true };
+  if (opts.dryRun) return { removed: true, backupPath: null };
+  const backupPath = replaceRulesFile(file, next, read.content, concurrentMessage);
+  return { removed: true, backupPath };
 }

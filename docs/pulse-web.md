@@ -54,7 +54,8 @@ How the service gets started:
    stops the store's service (asked to end, killed after ten seconds; a
    service that still runs, or a process that may be it and whose start
    identity cannot be confirmed, which gets no signal, keeps the
-   configuration folder and the command exits 1); `o2b uninstall --target <t>` leaves both, which are
+   configuration folder and the command exits 1; on macOS so does an agent
+   whose end launchd does not confirm, with the command to run first); `o2b uninstall --target <t>` leaves both, which are
    machine-wide. A machine whose user service manager does not answer
    (no systemd user session, no launchd domain for the user) gets no unit
    and no error.

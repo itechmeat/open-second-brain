@@ -35,7 +35,7 @@ doctor
   flag --config string
   flag --repo string
   flag --readiness boolean
-  flag --json boolean inherited
+  flag --json boolean
 doctor selftest
   summary Init, index, write, search and concurrent writes on a throwaway vault and search store
   flag --json boolean inherited

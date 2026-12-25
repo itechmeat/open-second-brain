@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { runCli as baseRunCli, type RunCliOptions, type RunResult } from "../helpers/run-cli.ts";
 import { auditWritebackContractFile } from "../../src/core/brain/notes/writeback-contract.ts";
 import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../src/core/paths/index.ts";
@@ -57,6 +58,7 @@ afterEach(() => {
 function envBase(extra: Record<string, string> = {}) {
   return {
     HOME: home,
+    PATH: pathWithLauncher(),
     OPEN_SECOND_BRAIN_CONFIG: configPath,
     VAULT_DIR: vault,
     VAULT_AGENT_NAME: "claude-vps",

@@ -14,6 +14,9 @@ o2b_shared_forward() {
   local root=$1
   shift
   [[ "${OPEN_SECOND_BRAIN_SHARED_SERVER:-}" == "on" ]] || return 0
+  # A server started only to see whether it answers starts and joins no
+  # shared process (CONNECTION_CHECK_ENV in src/core/runtime/connection-context.ts).
+  [[ "${OPEN_SECOND_BRAIN_CONNECTION_CHECK:-}" != "1" ]] || return 0
   # The shared process itself (the watch service's start, or a start by
   # hand) runs with the runtime's repeating heap timer off
   # (SHARED_GC_TIMER_ENV in src/core/serving/shared-socket.ts), then returns to

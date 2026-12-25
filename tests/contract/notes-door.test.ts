@@ -199,10 +199,11 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: [
       "WRITEBACK_CONTRACT_FINDING",
       "WRITEBACK_CONTRACT_RECOVERY",
+      "auditClaudeCodeInstructions",
       "auditWorkspaceWritebackContract",
       "resolveShadowedInstructionContracts",
     ],
-    types: ["WritebackContractFinding", "WritebackContractShadow"],
+    types: ["ClaudeCodeInstructionRow", "WritebackContractFinding", "WritebackContractShadow"],
   },
 };
 
@@ -245,8 +246,8 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 82;
-const TYPE_COUNT = 64;
+const MEMBER_COUNT = 83;
+const TYPE_COUNT = 65;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;
 /** The compiler codes of an import of a name a module does not export. */

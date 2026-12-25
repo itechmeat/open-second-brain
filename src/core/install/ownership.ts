@@ -238,6 +238,26 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     sources: ["src/core/install/adapters/", "src/core/install/grok-asset.ts", "src/cli/aider.ts"],
   },
   {
+    id: "host_file_copies",
+    label: "copies of an agent's changed config files",
+    location:
+      "<file>.bak.<milliseconds> beside each config or instruction file, and beside the file a " +
+      "link of that name leads to; the same name for a plugin entry of opencode that was moved " +
+      "aside, and beside the skill folder of Pi for a folder that stood where our link goes",
+    carries_memory: false,
+    created_by:
+      "`o2b install --apply`, `o2b setup --apply`, `o2b update`, `o2b uninstall --apply`, " +
+      "`o2b bootstrap`, `o2b brain lessons approve --apply` and `o2b brain lessons " +
+      "refresh-blocks --apply`, each time one of them changes such a file",
+    removed_by: "deleting the copies yourself - nothing in this tool prunes them",
+    note:
+      "A copy is the file as it was before the change, with everything in it, a key of another " +
+      "server included, so only its owner can read it (mode 0600). Copying it back undoes the " +
+      "change. What was moved aside is the entry or the folder itself and keeps its own " +
+      "permissions.",
+    sources: ["src/core/install/adapters/", "src/core/install/rules-block.ts"],
+  },
+  {
     id: "cli_symlinks",
     label: "CLI entries and the launcher",
     location: WINDOWS
@@ -596,6 +616,16 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  * belongs in {@link OUT_OF_VAULT_STATE} instead, no matter how small.
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
+  [
+    "src/cli/install/install.ts",
+    "it hands the home folder to the check of a connection, for `o2b setup` too, which starts " +
+      "the registered server there as the host would; it builds no path from it and writes nothing there",
+  ],
+  [
+    "src/core/paths/host-memory-facts.ts",
+    "it resolves the `~` of an import in a CLAUDE.md only to learn which file Claude Code reads " +
+      "there; that file is read and compared, and nothing outside the vault is written",
+  ],
   [
     "src/core/serving/shared/protocol.ts",
     "it names the XDG variables only in the lists of environment a shared session carries or " +
@@ -988,6 +1018,11 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
     "src/core/install/launcher-layout.ts",
     "the launcher folder is `join(dataBaseDir(dirs), ...)` of core/runtime/platform-dirs.ts, which IS swept " +
       "and holds the XDG tokens; this module only appends the product's folder names to that root",
+  ],
+  [
+    "src/core/install/rules-block.ts",
+    "the copy is made beside the instruction file its caller hands it, in the folder of that file; " +
+      "the folder's root arrives from the caller, so there is no home or XDG token in this file's own source",
   ],
   [
     "src/core/pages/render-html.ts",

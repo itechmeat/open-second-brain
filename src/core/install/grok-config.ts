@@ -14,20 +14,17 @@
  * a second one - a change here changes both hosts.
  *
  * The project ships `dependencies = []`, so rather than pull in a TOML
- * library this edits by line-section: it only ever writes/removes the exact
+ * library this edits by line-section: it only ever writes/removes the
  * `[mcp_servers.open-second-brain]` / `[mcp_servers.open-second-brain-writer]`
- * tables and leaves every other section (`[cli]`, `[marketplace]`,
+ * tables, an uninstall also what the host keeps below them, and leaves every
+ * other section (`[cli]`, `[marketplace]`,
  * `[[marketplace.sources]]`, foreign `[mcp_servers.*]`, ...) byte-for-byte
  * intact. It handles only the value shapes we emit: a string `command`, a
  * string-array `args`, and an optional inline-table `env`.
  */
 
-import { basename } from "node:path";
-
-import { HOST_TARGET_FLAG, TOOL_PROFILE_FLAG } from "./payload-host.ts";
-
-/** Names the brain a registered server works with. */
-const VAULT_FLAG = "--vault";
+import { OWN_VARIABLES, ownCommand, vaultNamedBy } from "./payload-host.ts";
+import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 
 export interface GrokMcpEntry {
   readonly command: string;
@@ -40,13 +37,42 @@ function tomlString(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+/**
+ * The keys Codex and Grok Build keep in a table of ours themselves: the
+ * switch of a server. No comparison looks at their lines, nor at the tables
+ * they keep below ours, such as the approval of a single tool.
+ * https://learn.chatgpt.com/docs/config-file/config-reference
+ */
+export const TABLE_HOST_KEYS: ReadonlyArray<string> = ["enabled"];
+const HOST_LINE_RE = new RegExp(`^\\s*(?:${TABLE_HOST_KEYS.join("|")})\\s*=`);
+
 function tableHeader(name: string): string {
   return `[mcp_servers.${name}]`;
 }
 
-/** The variables of a server as a table of its own, another form of its `env` line. */
-function envHeader(name: string): string {
-  return `[mcp_servers.${name}.env]`;
+const HEADER_RE = /^\s*\[/;
+const KEY = String.raw`(?:[\w-]+|"[^"\\]*"|'[^']*')`;
+const KEYS_RE = new RegExp(KEY, "g");
+const TABLE_RE = new RegExp(
+  String.raw`^\s*\[{1,2}\s*(${KEY}(?:\s*\.\s*${KEY})*)\s*\]{1,2}\s*(?:#.*)?$`,
+);
+/** The table of the variables of a server, another form of its `env` line. */
+const ENV_PART = "env";
+
+/** A table of a server: of the entry itself, whose part is "", or below it, by its key there. */
+interface ServerTable {
+  readonly name: string;
+  readonly part: string;
+}
+
+/**
+ * The table of a server a line opens. Spaces, a comment behind the header
+ * and quotes around a key change nothing. Undefined for every other line.
+ */
+function serverTable(line: string): ServerTable | undefined {
+  const keys = TABLE_RE.exec(line.trimEnd())?.[1]?.match(KEYS_RE) ?? [];
+  const [root, name, ...part] = keys.map((key) => key.replace(/^(["'])(.*)\1$/, "$2"));
+  return root === "mcp_servers" && name !== undefined ? { name, part: part.join(".") } : undefined;
 }
 
 /** Render one `[mcp_servers.<name>]` table (no leading/trailing blank lines). */
@@ -62,74 +88,188 @@ export function serializeMcpServerTable(name: string, entry: GrokMcpEntry): stri
   return lines.join("\n") + "\n";
 }
 
+/**
+ * Every string and comment of a text: the strings over several lines first,
+ * for their quotes begin like an empty one. Up to two quotes of the text may
+ * stand right before the three that end it.
+ */
+const STRING_OR_COMMENT_RE =
+  /"""(?:[^"\\]|\\[\s\S]|"(?!""))*"{3,5}|'''(?:[^']|'(?!''))*'{3,5}|"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|#[^\n]*/g;
+
+/** A line, and whether it begins inside a string, where nothing in it is a header, a key or a comment. */
+interface TomlLine {
+  readonly line: string;
+  readonly inString: boolean;
+}
+
+function linesOf(toml: string): ReadonlyArray<TomlLine> {
+  const inside = new Set<number>();
+  let at = 0;
+  let last = 0;
+  for (const { 0: found, index } of toml.matchAll(STRING_OR_COMMENT_RE)) {
+    const breaks = found.split("\n").length - 1;
+    if (breaks === 0) continue;
+    at += toml.slice(last, index).split("\n").length - 1;
+    last = index;
+    for (let next = 1; next <= breaks; next += 1) inside.add(at + next);
+  }
+  return toml.split("\n").map((line, i) => ({ line, inString: inside.has(i) }));
+}
+
 /** A line of a comment, or an empty one. */
 const COMMENT_RE = /^\s*(?:#.*)?$/;
 
 /**
- * Remove the named `[mcp_servers.<name>]` sections: a section runs from its
- * header line to the line before the next table/array-of-table header (a line
- * starting with `[`) or end of file, and the table of its variables goes
- * with it. Other sections are preserved verbatim, and so are comments
- * between the last line of a removed section and the next header: they
- * speak of what follows.
+ * A line of the text and whose it is: of our entry; of the host, which are
+ * its keys in our table ({@link TABLE_HOST_KEYS}) and its own tables below
+ * ours, each with the comments right above it; or of the rest of the file.
+ */
+interface OwnedLine extends ServerTable {
+  readonly line: string;
+  readonly of: "entry" | "host" | "rest";
+}
+
+/**
+ * Every line of the text with its owner. A table runs from its header to the
+ * line before the next one or to the end. Comments behind its last line
+ * speak of what follows: they are of the rest, unless that is of the host.
+ */
+function ownedLines(toml: string, names: ReadonlyArray<string>): ReadonlyArray<OwnedLine> {
+  const out: OwnedLine[] = [];
+  let table: ServerTable | undefined;
+  let comments: string[] = [];
+  const give = (lines: ReadonlyArray<string>, of: OwnedLine["of"]): void => {
+    for (const line of lines) out.push({ line, of, name: "", part: "", ...table });
+    comments = [];
+  };
+  const giveComments = (): void => {
+    const empty = comments.every((line) => line.trim() === "");
+    give(comments, empty ? ownerOf(table) : "rest");
+  };
+  for (const { line, inString } of linesOf(toml)) {
+    if (inString) {
+      give([line], ownerOf(table));
+      continue;
+    }
+    if (COMMENT_RE.test(line.trimEnd())) {
+      comments.push(line);
+      continue;
+    }
+    if (HEADER_RE.test(line)) {
+      const opened = serverTable(line);
+      const next = opened && names.includes(opened.name) ? opened : undefined;
+      if (ownerOf(next) !== "host") giveComments();
+      else {
+        // The block right above the header is of that table, an earlier one is not.
+        const above = comments.slice(comments.findLastIndex((text) => text.trim() === "") + 1);
+        const earlier = comments.slice(0, comments.length - above.length);
+        if (earlier.some((text) => text.trim() !== "")) {
+          give(earlier, "rest");
+          comments = above;
+        }
+      }
+      table = next;
+    }
+    const key = table?.part === "" && HOST_LINE_RE.test(line);
+    give([...comments, line], key ? "host" : ownerOf(table));
+  }
+  giveComments();
+  return out;
+}
+
+const ownerOf = (table: ServerTable | undefined): OwnedLine["of"] =>
+  table === undefined ? "rest" : table.part === "" || table.part === ENV_PART ? "entry" : "host";
+
+const textOf = (lines: ReadonlyArray<OwnedLine>): string =>
+  lines
+    .map(({ line }) => line)
+    .join("\n")
+    .trimEnd();
+
+/** Whether the text has the table of the server itself; one in a comment is none. */
+export function declaresServer(toml: string, name: string): boolean {
+  return linesOf(toml).some(({ line, inString }) => {
+    const table = inString ? undefined : serverTable(line);
+    return table?.name === name && table.part === "";
+  });
+}
+
+/**
+ * The text without the named servers, the lines of the host included. Other
+ * sections stay as they are, and so do the comments between the last line of
+ * a removed table and what follows it.
  */
 export function removeMcpServers(toml: string, names: ReadonlyArray<string>): string {
-  const targets = new Set(names.flatMap((name) => [tableHeader(name), envHeader(name)]));
-  const out: string[] = [];
-  let skipping = false;
-  let after: string[] = [];
-  const keepComments = () => {
-    if (after.some((line) => line.trim() !== "")) out.push(...after);
-    after = [];
-  };
-  for (const line of toml.split("\n")) {
-    if (/^\s*\[/.test(line)) {
-      keepComments();
-      skipping = targets.has(line.trim());
-      if (skipping) continue;
-    }
-    if (!skipping) out.push(line);
-    else if (COMMENT_RE.test(line)) after.push(line);
-    else after = [];
-  }
-  keepComments();
-  return out.join("\n");
+  return ownedLines(toml, names)
+    .filter(({ of }) => of === "rest")
+    .map(({ line }) => line)
+    .join("\n");
 }
 
 /**
  * The named tables as they stand in the text, each with the table of its
- * variables if it has one, in the order of `names` and without the
- * comments after their last line; empty when none stands there.
+ * variables if it has one, in the order of `names`, without the lines of
+ * the host and the comments after their last line; empty when none stands
+ * there.
  */
 export function mcpServerTables(toml: string, names: ReadonlyArray<string>): string {
-  const headers = names.flatMap((name) => [tableHeader(name), envHeader(name)]);
-  const lines = new Map(headers.map((header) => [header, [] as string[]]));
-  let own: string[] | undefined;
-  for (const line of toml.split(/\r?\n/)) {
-    if (/^\s*\[/.test(line)) own = lines.get(line.trim());
-    own?.push(line);
-  }
-  return [...lines.values()]
-    .map((table) => table.slice(0, table.findLastIndex((line) => !COMMENT_RE.test(line)) + 1))
-    .filter((table) => table.length > 0)
-    .map((table) => table.join("\n"))
+  const own = ownedLines(toml.replaceAll("\r\n", "\n"), names).filter(({ of }) => of === "entry");
+  return names
+    .flatMap((name) => ["", ENV_PART].map((part) => ({ name, part })))
+    .map((table) => textOf(own.filter((l) => l.name === table.name && l.part === table.part)))
+    .filter((text) => text !== "")
     .join("\n\n");
 }
 
+/** Whether the tables {@link mcpServerTables} found carry a comment. */
+export function haveComment(tables: string): boolean {
+  return tables.replace(/"(?:[^"\\\n]|\\.)*"|'[^'\n]*'/g, "").includes("#");
+}
+
 /**
- * Ensure the config text declares exactly the given servers: drop any existing
- * copies of our tables, then append fresh ones. Idempotent - re-running with
- * the same entries returns byte-identical text.
+ * `next` with the lines of the host that the named servers have in `before`
+ * and not in `next`: its keys below the header of the table, its own tables
+ * at the end.
+ */
+export function withHostLines(next: string, before: string, names: ReadonlyArray<string>): string {
+  const own = ownedLines(next, names).filter(({ of }) => of === "host");
+  const lost = ownedLines(before.replaceAll("\r\n", "\n"), names).filter(
+    ({ of, name, part }) =>
+      of === "host" && !own.some((there) => there.name === name && there.part === part),
+  );
+  if (lost.length === 0) return next;
+  const text = linesOf(next)
+    .flatMap(({ line, inString }) => {
+      const table = inString ? undefined : serverTable(line);
+      const keys = lost.filter(({ name, part }) => part === "" && name === table?.name);
+      return table?.part === "" ? [line, ...keys.map((key) => key.line)] : [line];
+    })
+    .join("\n");
+  const tables = textOf(lost.filter(({ part }) => part !== "")).trimStart();
+  return tables === "" ? text : `${text.trimEnd()}\n\n${tables}\n`;
+}
+
+/**
+ * Ensure the config text declares exactly the given servers: a text whose
+ * tables are these already is returned as it is, wherever they stand in it;
+ * otherwise existing copies are dropped and fresh ones appended, with the
+ * keys of the host that stood in them. The tables of the host stay in place.
  */
 export function upsertMcpServers(
   toml: string,
   entries: Readonly<Record<string, GrokMcpEntry>>,
 ): string {
-  const base = removeMcpServers(toml, Object.keys(entries)).replace(/\s*$/, "");
   const tables = Object.entries(entries)
     .map(([name, entry]) => serializeMcpServerTable(name, entry).trimEnd())
     .join("\n\n");
-  return (base.length > 0 ? `${base}\n\n` : "") + tables + "\n";
+  const names = Object.keys(entries);
+  if (mcpServerTables(toml, names) === tables) return toml;
+  const base = ownedLines(toml, names)
+    .filter(({ of, part }) => of === "rest" || (of === "host" && part !== ""))
+    .map(({ line }) => line)
+    .join("\n")
+    .trimEnd();
+  return withHostLines(`${base.length > 0 ? `${base}\n\n` : ""}${tables}\n`, toml, names);
 }
 
 /**
@@ -140,8 +280,9 @@ export function hasMcpServers(
   toml: string,
   entries: Readonly<Record<string, GrokMcpEntry>>,
 ): boolean {
-  return Object.entries(entries).every(([name, entry]) =>
-    toml.includes(serializeMcpServerTable(name, entry).trimEnd()),
+  return Object.entries(entries).every(
+    ([name, entry]) =>
+      mcpServerTables(toml, [name]) === serializeMcpServerTable(name, entry).trimEnd(),
   );
 }
 
@@ -149,31 +290,10 @@ export function hasMcpServers(
 const OWN_TABLE_RE =
   /^\[mcp_servers\.([\w-]+)\]\ncommand = (".*")\nargs = (\[.*\])(?:\nenv = \{ (.+) \})?$/;
 
-/** The variables a version of ours writes into a table, and no other. */
-const OWN_ENV_RE =
-  /^(?:(?:VAULT_AGENT_NAME|VAULT_TIMEZONE|OPEN_SECOND_BRAIN_CONFIG|NoDefaultCurrentDirectoryInExePath) = "(?:[^"\\]|\\.)*"(?:, |$))+$/;
-
-const ENTRY_FILE_RE = /^[^-].*[\\/](?:src[\\/]cli[\\/]main\.ts|bin[\\/]o2b\.js)$/;
-
-/** The flags of `o2b mcp` a registration holds: one alone, the others with a value. */
-const WRITER_FLAG = "--writer-only";
-const VALUE_FLAGS: ReadonlySet<string> = new Set([VAULT_FLAG, TOOL_PROFILE_FLAG, HOST_TARGET_FLAG]);
-
-/** Whether a version that wrote no start flags wrote this command. */
-function ownCommand(command: string, args: ReadonlyArray<string>): boolean {
-  const bun = /^bun[\w-]*(?:\.exe)?$/.test(basename(command.replaceAll("\\", "/")));
-  let own = args;
-  if (bun && args[0] === "run" && ENTRY_FILE_RE.test(args[1] ?? "")) own = args.slice(2);
-  else if (command === "cmd" && args.slice(0, 3).join(" ") === "/d /c o2b") own = args.slice(3);
-  else if (command !== "o2b") return false;
-  if (own[0] !== "mcp") return false;
-  for (let at = 1; at < own.length; at += 1) {
-    if (own[at] === WRITER_FLAG) continue;
-    if (!VALUE_FLAGS.has(own[at]!) || own[at + 1] === undefined) return false;
-    at += 1;
-  }
-  return true;
-}
+/** The variables of a table, each of ours, as {@link serializeMcpServerTable} writes them. */
+const OWN_ENV_RE = new RegExp(
+  `^(?:(?:${OWN_VARIABLES.join("|")}) = "(?:[^"\\\\]|\\\\.)*"(?:, |$))+$`,
+);
 
 function parsedJson(text: string): unknown {
   try {
@@ -203,22 +323,26 @@ export function ownServerTables(text: string, names: ReadonlyArray<string>): boo
 }
 
 /**
- * The brain the commands of the tables name, if they name one. Read as
- * TOML: a host lays out what it writes itself in its own way, a Windows
- * path between single quotes for one.
+ * The named tables as TOML reads them, whoever laid them out; empty when
+ * the text is none. A host writes a Windows path between single quotes,
+ * for one.
  */
-export function serverTablesVault(text: string): string | undefined {
-  let servers: Record<string, { args?: unknown }>;
+export function parsedServerTables(
+  text: string,
+  names: ReadonlyArray<string>,
+): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
+  let servers: Record<string, Record<string, unknown>>;
   try {
-    const parsed = Bun.TOML.parse(text) as { mcp_servers?: typeof servers };
-    servers = parsed.mcp_servers ?? {};
+    servers = (Bun.TOML.parse(text) as { mcp_servers?: typeof servers }).mcp_servers ?? {};
   } catch {
-    return undefined;
+    return {};
   }
-  for (const { args } of Object.values(servers)) {
-    if (!Array.isArray(args) || !args.includes(VAULT_FLAG)) continue;
-    const vault: unknown = args[args.indexOf(VAULT_FLAG) + 1];
-    if (typeof vault === "string") return vault;
-  }
-  return undefined;
+  return Object.fromEntries(
+    names.filter((name) => Object.hasOwn(servers, name)).map((name) => [name, servers[name]!]),
+  );
+}
+
+/** The brain the commands of the tables {@link mcpServerTables} found name, if they name one. */
+export function serverTablesVault(text: string): string | undefined {
+  return vaultNamedBy(Object.values(parsedServerTables(text, [O2B_KEY_FULL, O2B_KEY_WRITER])));
 }

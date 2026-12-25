@@ -72,7 +72,7 @@ import {
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
-import { fail, ok, okJson, writeJson } from "../../output.ts";
+import { afterChange, copyLines, fail, ok, okJson, tellCopies, writeJson } from "../../output.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
 
 /**
@@ -428,14 +428,13 @@ function writeBlock(
     readonly force: boolean;
     readonly installedAtMs: number | null;
   },
-): { readonly changed: boolean } {
+): { readonly changed: boolean; readonly backupPath: string | null } {
   if (!opts.dryRun) assertVaultIdentityForWrite(vault);
-  const result = writeRulesBlock(file, RULES_BLOCK_ID.lessons, body, {
+  return writeRulesBlock(file, RULES_BLOCK_ID.lessons, body, {
     dryRun: opts.dryRun,
     force: opts.force,
     ...(opts.installedAtMs !== null ? { installedAtMs: opts.installedAtMs } : {}),
   });
-  return { changed: result.changed };
 }
 
 // ----- candidates -------------------------------------------------------------
@@ -656,6 +655,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   }
 
   const written: string[] = [];
+  const copies: string[] = [];
   try {
     for (const target of targets.targets) {
       const body = canonicalBodyFor(blocks, sim.promotable, simulated, target, vault, policy);
@@ -666,8 +666,10 @@ async function lessonsApprove(argv: string[]): Promise<number> {
         installedAtMs: installedAtMsFor(ledger, target),
       });
       if (result.changed) written.push(target);
+      if (result.backupPath !== null) copies.push(result.backupPath);
     }
   } catch (err) {
+    tellCopies(copies);
     return fail(rulesBlockErrorLine(err));
   }
 
@@ -675,16 +677,18 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // lifts nothing, and a denial that was on disk stays on disk.
   const now = new Date();
   const consent = consentVerdict(yes);
-  rules.recordLessonApproval(vault, {
-    prefId,
-    decision: "approved",
-    decidedAt: isoSecond(now),
-    decidedBy: consent,
-    approvedContentHash: liveHash,
-    targets: targets.targets,
-    blockId: RULES_BLOCK_ID.lessons,
-    lastPromotedAt: written.length > 0 ? isoSecond(now) : (previous?.lastPromotedAt ?? null),
-  });
+  afterChange(copies, () =>
+    rules.recordLessonApproval(vault, {
+      prefId,
+      decision: "approved",
+      decidedAt: isoSecond(now),
+      decidedBy: consent,
+      approvedContentHash: liveHash,
+      targets: targets.targets,
+      blockId: RULES_BLOCK_ID.lessons,
+      lastPromotedAt: written.length > 0 ? isoSecond(now) : (previous?.lastPromotedAt ?? null),
+    }),
+  );
   appendLessonsEvent(vault, BRAIN_LOG_EVENT_KIND.lessonsApproved, {
     pref: renderPrefLink({ id: prefId }),
     targets: targets.targets.join(", "),
@@ -703,14 +707,16 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // Name the cap's shortfall: a just-approved lesson that sorts past the
   // `lessons.limit` cut stays approved and recorded, and the result says
   // so by name instead of going quiet while the block omits it.
-  const limit = rules.lessonsBlockLimit(vault, defaultConfigPath(), policy);
   const dropped: string[] = [];
-  for (const target of targets.targets) {
-    const render = canonicalRenderFor(blocks, sim.promotable, simulated, target, vault, policy);
-    for (const id of render?.droppedIds ?? []) {
-      if (!dropped.includes(id)) dropped.push(id);
+  const limit = afterChange(copies, () => {
+    for (const target of targets.targets) {
+      const render = canonicalRenderFor(blocks, sim.promotable, simulated, target, vault, policy);
+      for (const id of render?.droppedIds ?? []) {
+        if (!dropped.includes(id)) dropped.push(id);
+      }
     }
-  }
+    return rules.lessonsBlockLimit(vault, defaultConfigPath(), policy);
+  });
   const droppedLines = dropped.map(
     (id) =>
       `capped: ${id} did not fit the lessons block (lessons.limit ${limit}); it stays ` +
@@ -726,13 +732,14 @@ async function lessonsApprove(argv: string[]): Promise<number> {
       written: written.length > 0,
       targets: targets.targets,
       changed: written,
+      copies,
       dropped,
     });
   } else {
     ok(
       `approved: ${prefId} (targets: ${targets.targets.join(", ")}; ` +
         `${written.length > 0 ? `wrote ${written.join(", ")}` : "block already current"})` +
-        (droppedLines.length > 0 ? `\n${droppedLines.join("\n")}` : ""),
+        [...copyLines(copies), ...droppedLines].map((line) => `\n${line}`).join(""),
     );
   }
   return LESSONS_EXIT.ok;
@@ -1031,9 +1038,11 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
   }
 
   let real: RefreshPassResult;
+  const copies: string[] = [];
   try {
-    real = runRefreshPass(vault, actions, { dryRun: false, force });
+    real = runRefreshPass(vault, actions, { dryRun: false, force, copies });
   } catch (err) {
+    tellCopies(copies);
     process.stderr.write(`error: ${rulesBlockErrorLine(err)}\n`);
     return LESSONS_EXIT.runtimeError;
   }
@@ -1043,14 +1052,16 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
   // derived-state maintenance, not a delivery.
   const now = new Date();
   const stamped = new Set<string>();
-  for (const target of real.changed) {
-    for (const candidate of qualifiedForFile(blocks, promotable, ledger, target)) {
-      stamped.add(candidate.prefId);
+  afterChange(copies, () => {
+    for (const target of real.changed) {
+      for (const candidate of qualifiedForFile(blocks, promotable, ledger, target)) {
+        stamped.add(candidate.prefId);
+      }
     }
-  }
-  for (const prefId of stamped) {
-    rules.markLessonPromoted(vault, prefId, now);
-  }
+    for (const prefId of stamped) {
+      rules.markLessonPromoted(vault, prefId, now);
+    }
+  });
   if (real.changed.length > 0) {
     appendLessonsEvent(vault, BRAIN_LOG_EVENT_KIND.lessonsPromoted, {
       targets: real.changed.join(", "),
@@ -1066,6 +1077,7 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
       changed: real.changed,
       removed: real.removed,
       current: real.unchanged,
+      copies,
       skips,
       stale,
       dropped: droppedByTarget,
@@ -1075,6 +1087,7 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
     const lines = [
       ...real.changed.map((target) => `wrote: ${target}`),
       ...real.removed.map((target) => `removed the lessons block from: ${target}`),
+      ...copyLines(copies),
       ...real.unchanged.map((target) => `already current: ${target}`),
       ...dropLines,
       ...skips.map((skip) => `skipped: ${skip.target} (${skip.reason})`),
@@ -1093,11 +1106,11 @@ interface RefreshPassResult {
   readonly removed: string[];
 }
 
-/** One pass over the planned actions, dry or real; refusals propagate. */
+/** One pass over the planned actions, dry or real; refusals propagate. Each copy it makes goes into `copies`. */
 function runRefreshPass(
   vault: string,
   actions: ReadonlyArray<RefreshAction>,
-  opts: { readonly dryRun: boolean; readonly force: boolean },
+  opts: { readonly dryRun: boolean; readonly force: boolean; readonly copies?: string[] },
 ): RefreshPassResult {
   const changed: string[] = [];
   const unchanged: string[] = [];
@@ -1112,11 +1125,13 @@ function runRefreshPass(
       });
       if (result.changed) changed.push(action.target);
       else unchanged.push(action.target);
+      if (result.backupPath !== null) opts.copies?.push(result.backupPath);
     } else {
       if (!opts.dryRun) assertVaultIdentityForWrite(vault);
       const result = removeRulesBlock(file, RULES_BLOCK_ID.lessons, { dryRun: opts.dryRun });
       if (result.removed) removed.push(action.target);
       else unchanged.push(action.target);
+      if (result.backupPath !== null) opts.copies?.push(result.backupPath);
     }
   }
   return { changed, unchanged, removed };

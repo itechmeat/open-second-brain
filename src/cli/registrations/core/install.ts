@@ -46,6 +46,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
         flag("config", "string"),
         flag("repo", "string"),
         flag("readiness", "boolean"),
+        flag("json", "boolean"),
       ],
       [
         command(

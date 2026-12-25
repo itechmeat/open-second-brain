@@ -37,7 +37,7 @@ import {
   toolProfileNames,
   type ToolScope,
 } from "../core/serving/index.ts";
-import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type {
@@ -88,7 +88,7 @@ import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
 import { CliError, parseFlags, readRoutedConfigFrom } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
-import { callerCwd } from "../core/runtime/connection-context.ts";
+import { callerCwd, runInConnection, startedForCheck } from "../core/runtime/connection-context.ts";
 import {
   assertDestinationOutsideView,
   NoVaultConfiguredError,
@@ -648,11 +648,26 @@ export function doctorExitCode(
   return DOCTOR_EXIT.ok;
 }
 
+/** The program an entry of a host starts, as the entry states it. */
+interface RegisteredProgram {
+  readonly command: string;
+  readonly args: ReadonlyArray<string>;
+}
+
+function realPathOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
 /**
  * The hosts registered from this vault whose entry is not the one this
  * version writes, or null when there is none: a healthy doctor prints what
  * it did before. An old entry can lack what a release changed in the
- * command itself, which the host starts as it stands. Registrations that
+ * command itself, which the host starts as it stands. An entry the user
+ * changed stays, and is a fault once the program it names is gone. Registrations that
  * cannot be read are named as not checked, and are no fault of this check:
  * the `installed_runtimes` probe of `--readiness` counts them as one it
  * could not measure.
@@ -677,14 +692,20 @@ async function checkHostRegistrations(
     const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe });
     const found = driftedRegistrations(await registerRecordedAdapters(vault), env);
     if (found.length === 0) return null;
+    const absent = await absentPrograms(found, env);
     const { platformWord } = await import("../core/shell-quote.ts");
-    const command = ({ target, brain }: (typeof found)[number]) =>
-      brain === undefined
+    // An update works on the configured brain; for another one the command names it.
+    const configured = resolveVault(configPath);
+    const updated = configured !== null && realPathOf(configured) === realPathOf(vault);
+    const command = ({ target, brain, byHand }: (typeof found)[number]) =>
+      brain === undefined && updated
         ? `o2b update --target ${target} --force`
-        : `o2b install --target ${target} --vault ${platformWord(brain)} --apply`;
+        : `o2b install --target ${target} --vault ${platformWord(brain ?? vault)} --apply` +
+          (brain === undefined && byHand ? " --force" : "");
     const message = found
       .map((host) => {
-        const { target, reason, byHand, unprotected, brain } = host;
+        const { target, reason, byHand, unprotected, brain, unreadable } = host;
+        if (unreadable) return `${target}: could not be checked: ${reason.replace(/\s+/g, " ")}`;
         const again = `\`${command(host)}\` writes it again`;
         if (brain !== undefined) {
           return (
@@ -693,23 +714,57 @@ async function checkHostRegistrations(
           );
         }
         if (!byHand) return `${target}: ${reason}`;
+        const gone = absent.get(target);
+        if (gone !== undefined) {
+          return `${target}: changed by hand and kept, but it cannot start: ${gone}; ${again}`;
+        }
         return unprotected
           ? `${target}: changed by hand and kept, but it still starts commands that read the ` +
               `settings files of the project you are in; ${again}`
           : `${target}: changed by hand, so \`o2b update\` keeps it; ${again}`;
       })
       .join("; ");
-    // What the user changed and keeps is no fault while its commands carry the start flags.
-    const faults = found.filter(({ byHand, unprotected }) => !byHand || unprotected);
+    // What the user changed and keeps is no fault while its programs are there
+    // and its commands carry the start flags.
+    const faults = found.filter(
+      ({ target, byHand, unprotected, unreadable }) =>
+        !unreadable && (!byHand || unprotected || absent.has(target)),
+    );
     if (faults.length === 0) return { name, ok: true, message };
     const plain = faults.some(({ byHand, brain }) => !byHand && brain === undefined);
-    const fix = plain ? "o2b update" : command(faults[0]!);
+    // One that needs no --force goes first.
+    const first = faults.find(({ byHand }) => !byHand) ?? faults[0]!;
+    const fix = plain && updated ? "o2b update" : command(first);
     return { name, ok: false, message, fix };
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
     const why = (exc as Error).message.replace(/\s+/g, " ");
     return { name, ok: true, message: `could not check the commands your hosts start: ${why}` };
   }
+}
+
+/**
+ * By host, what is missing of the program that a registration kept as the
+ * user changed it starts. Only a path that is not there counts: a bare name
+ * may still be found by the host itself.
+ */
+async function absentPrograms(
+  found: ReadonlyArray<{ target: string; commands?: ReadonlyArray<RegisteredProgram> }>,
+  { env, cwd }: { env: Readonly<Record<string, string | undefined>>; cwd: string },
+): Promise<ReadonlyMap<string, string>> {
+  const absent = new Map<string, string>();
+  // Loaded only for a changed registration: every other doctor run needs no probe.
+  if (!found.some(({ commands }) => commands !== undefined && commands.length > 0)) return absent;
+  const { openInstall } = await import("../core/install/index.ts");
+  const { COMMAND_PROBE_VERDICT, probeCommandResolvability } = await openInstall().commandProbe();
+  for (const { target, commands = [] } of found) {
+    for (const { command, args } of commands) {
+      if (absent.has(target) || command.trim() === "") continue;
+      const { verdict, detail } = probeCommandResolvability(command, args, { env, cwd });
+      if (verdict === COMMAND_PROBE_VERDICT.absent) absent.set(target, detail);
+    }
+  }
+  return absent;
 }
 
 async function cmdDoctor(argv: string[]): Promise<number> {
@@ -807,6 +862,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         vault,
         config,
         cwd: process.cwd(),
+        expectedTools,
         // The probes resolve `config`, so its needs decide what is composed.
         searchOperations: await searchConfigOperations(config),
       });
@@ -1528,6 +1584,64 @@ export async function resolveMcpLaunch(
   };
 }
 
+/** The tool surface of a server started this way. */
+async function toolSurfaceOf(
+  launch: Pick<
+    Extract<McpLaunch, { kind: "serve" }>,
+    "scope" | "serverName" | "capabilityWindow" | "hostTarget"
+  >,
+) {
+  const { evaluateToolSurface } = await import("../mcp/tools.ts");
+  return evaluateToolSurface({
+    scope: launch.scope,
+    serverName: launch.serverName,
+    window: launch.capabilityWindow,
+    hostTarget: launch.hostTarget,
+  });
+}
+
+const CONFIG_FLAG = "--config";
+
+/**
+ * The tools a server of this version lists when it is started as
+ * `o2b mcp <args>` in `env` and in the folder `cwd`, or null when it refuses that start. Every
+ * setting is read from `env`, the config file it names included, a relative
+ * one below `cwd`, and the environment of this process stays as it is.
+ */
+async function expectedTools(
+  args: ReadonlyArray<string>,
+  env: Readonly<Record<string, string>>,
+  cwd: string,
+): Promise<ReadonlyArray<string> | null> {
+  const machine = processDirsEnv();
+  // A program takes its home folder from the environment it is started in.
+  const home = env[machine.platform === "win32" ? "USERPROFILE" : "HOME"] || machine.home;
+  const config = resolve(cwd, configPathFromEnv({ ...machine, home, env }));
+  const own = args.map((arg, at) => {
+    // An empty value names no file in either form.
+    if (args[at - 1] === CONFIG_FLAG) return arg === "" ? arg : resolve(cwd, arg);
+    const inline = arg.startsWith(`${CONFIG_FLAG}=`) ? arg.slice(CONFIG_FLAG.length + 1) : "";
+    return inline === "" ? arg : `${CONFIG_FLAG}=${resolve(cwd, inline)}`;
+  });
+  const connection = { id: "connection-check", env: { ...env }, cwd };
+  const listed = async (): Promise<ReadonlyArray<string> | null> => {
+    try {
+      // The file of the arguments counts over that of the environment.
+      const launch = await resolveMcpLaunch([CONFIG_FLAG, config, ...own], () => {});
+      if (typeof launch === "number" || launch.kind !== "serve") return null;
+      const { tools } = await toolSurfaceOf(launch);
+      return tools.filter((tool) => tool.hidden !== true).map((tool) => tool.name);
+    } catch (exc) {
+      // A server started this way ends with the same words.
+      const refusals = [CliError, ConfigReadError, NoVaultConfiguredError];
+      if (refusals.some((refusal) => exc instanceof refusal)) return null;
+      throw exc;
+    }
+  };
+  // The `--config` of the command running now is none of the server's.
+  return runInConnection(connection, () => withCommandLineConfig(undefined, listed));
+}
+
 async function cmdMcp(argv: string[]): Promise<number> {
   // `o2b mcp token` is a management sub-dispatcher, not the server: it
   // mints, rotates, revokes and lists the named per-agent tokens in the
@@ -1608,11 +1722,15 @@ async function runMcpServer(
     // answer to the first `tools/list`, a 10 s timer, or - added back for
     // a client that reaches neither - the server's normal end of input
     // (below), where the verb also waits for the hand-off to complete.
+    //
+    // A server started only to see whether it answers leaves the vault as
+    // it is: none of the three starts anything.
+    const onlyAnswers = startedForCheck();
     let vaultRefreshStarted = false;
     let vaultRefresh: Promise<void> = Promise.resolve();
     let vaultRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     const startVaultRefresh = (): void => {
-      if (scope !== "full" || vault === null) return;
+      if (scope !== "full" || vault === null || onlyAnswers) return;
       if (vaultRefreshStarted) return;
       vaultRefreshStarted = true;
       clearTimeout(vaultRefreshTimer);
@@ -1837,13 +1955,7 @@ export async function runMcpProbe(args: {
     return 1;
   }
   try {
-    const { evaluateToolSurface } = await import("../mcp/tools.ts");
-    const evaluated = evaluateToolSurface({
-      scope: args.scope,
-      serverName: args.serverName,
-      window: args.capabilityWindow,
-      hostTarget: args.hostTarget,
-    });
+    const evaluated = await toolSurfaceOf(args);
     if (args.json) {
       process.stdout.write(
         JSON.stringify(
@@ -2273,6 +2385,7 @@ async function routeCommand(command: string, given: string[]): Promise<number> {
         ).cmdSetup(rest, {
           cmdInit: (argv) => asCommandLine("init", argv, () => cmdInit(argv, runCommandLine)),
           runMcpProbe,
+          expectedTools,
           runMain: runCommandLine,
         });
       case "doctor":
@@ -2288,7 +2401,7 @@ async function routeCommand(command: string, given: string[]): Promise<number> {
       case "install-cli":
         return await cmdInstallCli(rest);
       case "install":
-        return await (await import("./install/install.ts")).cmdInstall(rest);
+        return await (await import("./install/install.ts")).cmdInstall(rest, { expectedTools });
       case "bootstrap":
         return await (await import("./bootstrap/run.ts")).cmdBootstrap(rest);
       case "update":

@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { Writable } from "node:stream";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { runCli as baseRunCli } from "../helpers/run-cli.ts";
 import {
   runWizard,
@@ -342,7 +343,11 @@ describe("init wizard", () => {
     ];
     try {
       const r = await baseRunCli(["init", "--interactive"], {
-        env: { HOME: setupHome, OPEN_SECOND_BRAIN_CONFIG: configPath },
+        env: {
+          HOME: setupHome,
+          PATH: pathWithLauncher(),
+          OPEN_SECOND_BRAIN_CONFIG: configPath,
+        },
         stdin: answers.join(""),
         subprocess: true,
       });

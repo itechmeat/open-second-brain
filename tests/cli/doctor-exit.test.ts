@@ -25,6 +25,7 @@ import { READINESS_STATUS, type ReadinessReport } from "../../src/core/install/d
 import { manifestPath } from "../../src/core/install/manifest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { pathWithoutClaude } from "../helpers/without-claude.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -100,6 +101,7 @@ describe("o2b doctor --readiness end to end", () => {
     VAULT_DIR: "",
     OPEN_SECOND_BRAIN_SEARCH_SEMANTIC: "false",
     HOME: tmp,
+    PATH: pathWithoutClaude(),
   });
 
   test("an install manifest that will not parse exits 6, not 0 and not 1", async () => {
@@ -138,12 +140,11 @@ describe("o2b doctor --readiness end to end", () => {
     const r = await runCli(["doctor", "--vault", tmp, "--readiness", "--json"], { env: env() });
     expect(r.returncode).toBe(DOCTOR_EXIT.probeIncomplete);
     const parsed = JSON.parse(r.stdout);
-    // All three readiness probes honestly report unknown for the same
-    // unreadable manifest: installed_runtimes, registered_commands and,
-    // since v1.95.0, client_versions - its detection source is the same
-    // install manifest, so a manifest nobody can read is a version
-    // nobody can ask (an absent manifest would read skipped instead).
-    expect(parsed.readiness_summary.unknown).toBe(3);
+    // All four probes that read the hosts from the manifest report unknown
+    // when nobody can read it: installed_runtimes, registered_commands,
+    // client_versions and connections (an absent manifest would read skipped
+    // instead).
+    expect(parsed.readiness_summary.unknown).toBe(4);
     expect(parsed.readiness_summary.failed).toBe(0);
     expect(
       parsed.readiness.some(

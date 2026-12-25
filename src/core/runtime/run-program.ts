@@ -61,6 +61,17 @@ export type ProgramInvocation =
 
 const CMD_SAFE = /^[A-Za-z0-9_ .:\\/-]*$/;
 
+/**
+ * The command interpreter `env` names. Windows spells the variable `ComSpec`
+ * and compares names in any case; a copied environment does not.
+ */
+function commandInterpreter(env: Readonly<Record<string, string | undefined>>): string {
+  for (const [name, value] of Object.entries(env)) {
+    if (value !== undefined && name.toUpperCase() === "COMSPEC") return value;
+  }
+  return "cmd.exe";
+}
+
 /** Build the launch command without consulting the host platform. */
 export function programInvocation(
   program: string,
@@ -78,7 +89,7 @@ export function programInvocation(
   }
   const command = `"${program}"${args.map((arg) => ` "${arg}"`).join("")}`;
   return {
-    command: env["COMSPEC"] ?? "cmd.exe",
+    command: commandInterpreter(env),
     args: ["/d", "/s", "/c", `"${command}"`],
     windowsVerbatimArguments: true,
   };
@@ -93,9 +104,10 @@ function isFile(path: string): boolean {
 }
 
 /**
- * The absolute path of `name` on `env`'s `PATH` (on Windows through
- * `PATHEXT`), or `name` itself when it is already absolute and exists;
- * `null` when it cannot be found.
+ * The absolute path of `name` on `env`'s `PATH`, or `name` itself when it is
+ * already absolute and exists; `null` when it cannot be found. On Windows a
+ * name without an extension of `PATHEXT` is tried with each of them first: npm
+ * puts a script without one beside its launcher, and Windows cannot start it.
  */
 export function findProgram(
   name: string,
@@ -106,10 +118,12 @@ export function findProgram(
   if (isAbsolute(name)) return isFile(name) ? name : null;
   if (name.includes("/") || (platform === "win32" && name.includes("\\"))) return null;
   const path = env["PATH"] ?? env["Path"] ?? "";
-  const exts =
+  const known =
     platform === "win32"
-      ? ["", ...(env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";").filter((e) => e !== "")]
-      : [""];
+      ? (env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";").filter((e) => e !== "")
+      : [];
+  const complete = known.some((ext) => name.toLowerCase().endsWith(ext.toLowerCase()));
+  const exts = complete ? ["", ...known] : [...known, ""];
   for (const dir of path.split(platform === "win32" ? ";" : delimiter)) {
     if (dir === "") continue;
     for (const ext of exts) {
@@ -130,11 +144,16 @@ export function treeKillInvocation(
   return null;
 }
 
-function endTree(
+/**
+ * End the program `pid` with everything it started: on POSIX its process
+ * group, which it must lead, gets `signal`; on Windows its tree is ended,
+ * which is found only while the program itself still runs.
+ */
+export function endTree(
   pid: number,
   signal: NodeJS.Signals,
-  platform: NodeJS.Platform,
-  spawnSync: typeof nodeSpawnSync,
+  platform: NodeJS.Platform = process.platform,
+  spawnSync: typeof nodeSpawnSync = nodeSpawnSync,
 ): void {
   const invocation = treeKillInvocation(pid, platform);
   if (invocation !== null) {

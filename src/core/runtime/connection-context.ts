@@ -209,3 +209,20 @@ export const SHARED_SESSION_ONLY_ENV: readonly string[] = Object.freeze([
   "OPEN_SECOND_BRAIN_WORK_ID",
   "VAULT_AGENT_NAME",
 ]);
+
+/**
+ * The mark of a server started only to see whether it answers (the check of
+ * a registered connection, `src/core/install/wire-probe.ts`). A server that
+ * sees it answers and does nothing else: no upkeep, no migration, no dream,
+ * no repair, no shared process. `scripts/_shared-forward.sh` reads the same
+ * name. It is no setting: only the check sets it.
+ */
+export const CONNECTION_CHECK_ENV = "OPEN_SECOND_BRAIN_CONNECTION_CHECK";
+
+/** The value the check gives {@link CONNECTION_CHECK_ENV}. */
+export const CONNECTION_CHECK_ON = "1";
+
+/** Whether this server was started only to see whether it answers. */
+export function startedForCheck(): boolean {
+  return callerEnv()[CONNECTION_CHECK_ENV] === CONNECTION_CHECK_ON;
+}

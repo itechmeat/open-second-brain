@@ -61,8 +61,7 @@
  * manifest recorded and asks one question per registered client config:
  * does the Open Second Brain command it registered still resolve to an
  * executable? It is read-only - a registration that stopped resolving is
- * reported with the `o2b install <target> --apply` recovery line, never
- * rewritten.
+ * reported with the command that writes it again, never rewritten.
  *
  * The `client_versions` probe (t_8e49ec96) slots beside it and reads the
  * SAME manifest: one fail-soft, read-only, async version ask per recorded
@@ -80,18 +79,34 @@
  * built here, so a file without the block is skipped, not failed. Since
  * t_00b617b6 the probe also grades placement shadowing: a host reading a
  * contract-free file while another candidate carries the contract is a
- * proved `fail`, because the operative host never sees the gate.
+ * proved `fail`, because the operative host never sees the gate. For Claude
+ * Code it also grades the files above the vault, the user's setting and the
+ * version, each of which can keep `AGENTS.md` unread.
+ *
+ * The `host_skills` probe names the shipped skills Claude Code does not offer
+ * in the vault. What its list of plugins says is judged in
+ * `skill-visibility.ts`; every other recorded host gets a line that says
+ * "unknown" and why, and no part in the verdict.
+ *
+ * The `connections` probe starts every registered server and asks it for its
+ * tools (`connection-check.ts`). It ends what it started before its own
+ * budget is over.
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { providerProducesVectors } from "../egress/provider-vectors.ts";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve as resolvePath } from "node:path";
 
-import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
+import {
+  defaultConfigPath,
+  discoverConfig,
+  resolveConfiguredSecret,
+  resolveVault,
+} from "../config.ts";
 import { homedir } from "node:os";
 import { openDecisionModel } from "../decision-model/index.ts";
-import { processDirsEnv } from "../runtime/index.ts";
+import { loadAgentPrograms, processDirsEnv } from "../runtime/index.ts";
 import {
   COMMAND_PROBE_VERDICT,
   CommandProbeError,
@@ -99,27 +114,38 @@ import {
   type CommandProbeContext,
   type CommandProbeOutcome,
 } from "./command-probe.ts";
-import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
-import { parseJsoncObject } from "./jsonc.ts";
 import { readManifest } from "./manifest.ts";
 import { buildInstallEnv, openInstallBlockReader } from "./env.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
-import { buildPayload } from "./payload.ts";
+import { buildPayload, WINDOWS_LAUNCHER_ENV } from "./payload.ts";
 import { defaultRegistry } from "./registry.ts";
 import { registerAllAdapters } from "./adapters/all.ts";
-import { looksLikeServerEntry } from "./adapters/opencode.ts";
+import { realOrResolved, samePath } from "./launcher-layout.ts";
+import { installOrigin } from "./origin.ts";
+import {
+  claudeCodeSkills,
+  PLUGIN_LIST_COMMAND,
+  skillTextLine,
+  type SkillVisibility,
+} from "./skill-visibility.ts";
+// The reader of the entries and the check of the connections are loaded once a host is recorded.
+import type { readRegisteredEntries, RegisteredCommandEntry } from "./registered-entries.ts";
+import type { ConnectionStatus, ExpectedTools } from "./connection-check.ts";
 import type {
+  ClaudeCodeInstructionRow,
   NotesWritebackContractGroup,
   WritebackContractFinding,
   WritebackContractShadow,
 } from "../brain/notes/index.ts";
-import type { InstallBlockReader, InstallEnv, ManifestEntry } from "./types.ts";
+import type { InstallAdapter, InstallBlockReader, InstallEnv, ManifestEntry } from "./types.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import {
   resolveDefaultConfigPath,
   type PlatformDirsEnv,
   AGENT_INSTRUCTION_FILES,
+  CLAUDE_CODE_AGENTS_MIN_VERSION,
   MissingOperationError,
+  requireMembers,
 } from "../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
@@ -137,6 +163,8 @@ export const READINESS_PROBE = {
   registeredCommands: "registered_commands",
   clientVersions: "client_versions",
   writebackContract: "writeback_contract",
+  hostSkills: "host_skills",
+  connections: "connections",
   decisionModel: "decision_model",
 } as const;
 
@@ -383,15 +411,29 @@ export interface ReadinessOptions {
    */
   readonly loadInstallBlockSafe?: InstallBlockReader;
   /**
-   * Ask one client binary its version. Injected only by tests, which
-   * cannot install clients; the product spawns `argv` asynchronously
-   * (see {@link probeClientVersions} for why async). A throw reads
-   * `unknown`, never `fail` - the same contract
+   * The tools a server of this version lists for given arguments. The
+   * `connections` probe refuses to go on without it once a host is recorded.
+   */
+  readonly expectedTools?: ExpectedTools;
+  /**
+   * Ask one client binary something, its version in most cases. Injected
+   * only by tests, which cannot install clients; the product spawns `argv`
+   * asynchronously (see {@link probeClientVersions} for why async). A throw
+   * reads `unknown`, never `fail` - the same contract
    * {@link isWriterLockHeld}-style probes observe.
    */
   readonly clientVersionRunner?: (
     argv: ReadonlyArray<string>,
+    how?: ClientAsk,
   ) => Promise<{ readonly exitCode: number; readonly stdout: string }>;
+}
+
+/** What an ask of a client program needs beside its command. */
+export interface ClientAsk {
+  /** The folder the program is started in; that of this process by default. */
+  readonly cwd?: string;
+  /** Read the answer to its end and not only its first line. */
+  readonly whole?: boolean;
 }
 
 // ----- Timeout wrapper ------------------------------------------------------
@@ -909,7 +951,9 @@ export async function probeInstalledRuntimes(opts: ReadinessOptions): Promise<Re
         break;
       case "drift":
       case "mcp-unreachable":
-        broken.push(result.fix_hint === null ? reason : `${reason} - fix: ${result.fix_hint}`);
+        broken.push(
+          result.fix_hint === null ? reason : `${reason} - fix: ${withForce(result.fix_hint)}`,
+        );
         break;
       case "not-installed":
         absent.push(adapter.target);
@@ -958,50 +1002,18 @@ export async function probeInstalledRuntimes(opts: ReadinessOptions): Promise<Re
   };
 }
 
+/** An install without --force refuses an entry the user changed, so the hint says it. */
+function withForce(hint: string): string {
+  const refuses = /^o2b install .*--apply$/.test(hint);
+  return refuses ? `${hint}, with --force also what was changed by hand` : hint;
+}
+
 /** One-line an error message so a multi-line reason stays one probe detail. */
 function flattenReason(message: string): string {
   return message.replace(/\s+/g, " ").trim();
 }
 
 // ----- Registered-command probe (t_3477c9e8) --------------------------------
-
-/**
- * Top-level JSON objects an Open Second Brain MCP registration may live under: the
- * json-merge default (`mcpServers` - cursor, kiro, gemini-cli and the
- * generic printout), opencode's legacy `mcp`, and opencode V2's native
- * `mcp.servers` - the one dotted key, resolved through nested objects,
- * so a healthy V2 install is probed instead of reported as having no
- * entry.
- */
-const JSON_MCP_TOP_LEVEL_KEYS: ReadonlyArray<string> = ["mcpServers", "mcp", "mcp.servers"];
-
-/** The Open Second Brain entry names, as JSON keys and as `[mcp_servers.<name>]` tables. */
-const O2B_ENTRY_KEYS: ReadonlySet<string> = new Set([O2B_KEY_FULL, O2B_KEY_WRITER]);
-
-/** Matches exactly the `[mcp_servers.<name>]` table header grok/codex write. */
-const TOML_MCP_SERVER_HEADER = /^\[mcp_servers\.([^[\]]+)\]$/;
-
-/**
- * One registered command extracted from a client config: the Open Second Brain entry
- * name plus the `command`/`args` exactly as the config records them.
- */
-interface RegisteredCommandEntry {
-  readonly key: string;
-  readonly command: string;
-  readonly args: ReadonlyArray<string>;
-}
-
-/**
- * What one recorded config file yielded. `none` and `malformed` are
- * distinct on purpose: a config with no Open Second Brain command entry has nothing to
- * probe (and registration drift is the installed-runtimes probe's
- * finding), while Open Second Brain entries that exist but carry no usable command stop
- * the measurement - which is the `unknown` vocabulary, not a skip.
- */
-type CommandExtraction =
-  | { readonly kind: "entries"; readonly entries: ReadonlyArray<RegisteredCommandEntry> }
-  | { readonly kind: "none" }
-  | { readonly kind: "malformed"; readonly reason: string };
 
 /** Worst-first severity order over the readiness statuses. */
 const READINESS_SEVERITY: ReadonlyArray<ReadinessStatus> = [
@@ -1044,17 +1056,18 @@ function statusForProbeOutcome(outcome: CommandProbeOutcome): ReadinessStatus {
  * (`fail` > `unknown` > `skipped` > `pass`), with the full per-target
  * table in the detail and the counts travelling with the winning bucket -
  * the same shape {@link probeInstalledRuntimes} reports in. Every row is
- * read-only: the only command printed is the recovery line
- * `o2b install <target> --apply`.
+ * read-only: the only command printed is the one that writes the entry
+ * again ({@link registrationRepair}).
  *
  * Grading follows the false-alarm bound the design settles. A
  * proved-absent path-form command is a `fail` carrying the recovery line.
  * A bare name this process's PATH does not carry is `unknown` - the host
  * client spawns with its own PATH, which may still resolve it. A recorded
  * config that is gone, or that cannot be read into a command, is
- * `unknown` (unmeasured, not broken); a config with no Open Second Brain command entry
+ * `unknown` (unmeasured, not broken), and so is an entry that cannot be read
+ * beside one that can; a config with no Open Second Brain command entry
  * at all is `skipped` by name - nothing-to-probe is a verdict, not
- * silence.
+ * silence. An entry the host has switched off is named and not judged.
  */
 export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   let manifest;
@@ -1081,7 +1094,23 @@ export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<R
   }
   const env = installEnvFor(opts, opts.loadInstallBlockSafe ?? (await openInstallBlockReader()));
   const context: CommandProbeContext = { env: env.env, cwd: env.cwd };
-  const rows = installs.map((entry) => registeredCommandRow(entry, context));
+  const { readRegisteredEntries } = await import("./registered-entries.ts");
+  registerAllAdapters();
+  // The brain `o2b update` works on.
+  const configured = (): string | null => {
+    try {
+      return resolveVault(opts.configPath, { cwd: env.cwd });
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
+      // A configuration that cannot be read names none; the repair then names the brain itself.
+      return null;
+    }
+  };
+  const rows = await Promise.all(
+    installs.map((entry) =>
+      registeredCommandRow(entry, env, context, readRegisteredEntries, configured),
+    ),
+  );
   const counts = countByStatus(rows.map((row) => row.status));
   // Worst rows lead the detail; toSorted is stable, so within one bucket
   // the manifest's own order stands.
@@ -1126,10 +1155,13 @@ interface RegisteredCommandRow {
   readonly detail: string;
 }
 
-function registeredCommandRow(
+async function registeredCommandRow(
   entry: ManifestEntry,
+  env: InstallEnv,
   context: CommandProbeContext,
-): RegisteredCommandRow {
+  readEntries: typeof readRegisteredEntries,
+  configured: () => string | null,
+): Promise<RegisteredCommandRow> {
   const target = entry.target;
   if (entry.config_path === null) {
     return {
@@ -1149,7 +1181,7 @@ function registeredCommandRow(
         status: READINESS_STATUS.unknown,
         detail:
           `recorded config ${configPath} does not exist; ` +
-          `'o2b install ${target} --check' answers whether the registration is gone`,
+          `'o2b install --target ${target} --check' answers whether the registration is gone`,
       };
     }
     return {
@@ -1159,34 +1191,93 @@ function registeredCommandRow(
         `recorded config ${configPath} could not be read: ` + flattenReason((err as Error).message),
     };
   }
-  const extraction = extractRegisteredCommands(raw);
-  switch (extraction.kind) {
-    case "none":
-      return {
-        target,
-        status: READINESS_STATUS.skipped,
-        detail: `no Open Second Brain command entry found in ${configPath} - nothing to probe`,
-      };
-    case "malformed":
-      return {
-        target,
-        status: READINESS_STATUS.unknown,
-        detail:
-          `registered Open Second Brain entry in ${configPath} is not a usable command: ` +
-          flattenReason(extraction.reason),
-      };
-    case "entries":
-      return probeRegisteredEntries(target, configPath, extraction.entries, context, entry.origin);
+  const adapter = defaultRegistry.get(target);
+  const entries = readEntries(raw, adapter?.hostKeys);
+  const on = entries.filter((found) => found.off === null);
+  const commands = on.filter((found) => found.kind === "command");
+  const unreadable = on.filter((found) => found.kind === "unreadable");
+  let status: ReadinessStatus = READINESS_STATUS.skipped;
+  const details: string[] = [];
+  if (commands.length > 0) {
+    const repair = () => registrationRepair(target, configPath, adapter, env, configured());
+    const probed = await probeRegisteredEntries(
+      target,
+      configPath,
+      commands,
+      context,
+      entry.origin,
+      repair,
+    );
+    status = probed.status;
+    details.push(probed.detail);
   }
+  if (unreadable.length > 0) {
+    if (status !== READINESS_STATUS.fail) status = READINESS_STATUS.unknown;
+    details.push(
+      `registered Open Second Brain entry in ${configPath} is not a usable command: ` +
+        unreadable.map(({ place, reason }) => `${place}: ${reason}`).join(", "),
+    );
+  }
+  for (const { place, off } of entries) {
+    if (off !== null) details.push(`${place} in ${configPath} is switched off (${off})`);
+  }
+  if (details.length > 0) return { target, status, detail: details.join("; ") };
+  return {
+    target,
+    status,
+    detail:
+      entries.length > 0
+        ? `the Open Second Brain entries in ${configPath} are addresses, which start no program - nothing to probe`
+        : `no Open Second Brain command entry found in ${configPath} - nothing to probe`,
+  };
 }
 
-function probeRegisteredEntries(
+/**
+ * The command that writes the registration in `configPath` again, also where
+ * the user changed it. An update passes over a file made with `--out` and
+ * over a host that works with another brain, and it knows the `configured`
+ * brain alone: there the command is an install that names the brain.
+ */
+async function registrationRepair(
+  target: string,
+  configPath: string,
+  adapter: InstallAdapter | undefined,
+  env: InstallEnv,
+  configured: string | null,
+): Promise<string> {
+  const installFor = async (vault: string): Promise<string> =>
+    `o2b install --target ${target} --vault ${await printedWord(vault)}`;
+  if (target === "generic") {
+    return `${await installFor(env.vault)} --out ${await printedWord(configPath)} --apply --force`;
+  }
+  let other: ReturnType<NonNullable<InstallAdapter["otherBrain"]>>;
+  try {
+    other = adapter?.otherBrain?.({ ...env, recordedFiles: true });
+  } catch (err) {
+    // The update names what keeps it from reading the file.
+    if (err instanceof MissingOperationError) throw err;
+  }
+  const reached =
+    configured !== null && samePath(realOrResolved(configured), realOrResolved(env.vault));
+  return other === undefined && reached
+    ? `o2b update --target ${target} --force`
+    : `${await installFor(other?.vault ?? env.vault)} --apply --force`;
+}
+
+/** `value` as one word of a printed command; the quoting is loaded when one is printed. */
+async function printedWord(value: string): Promise<string> {
+  const { platformWord } = await import("../shell-quote.ts");
+  return platformWord(value);
+}
+
+async function probeRegisteredEntries(
   target: string,
   configPath: string,
   entries: ReadonlyArray<RegisteredCommandEntry>,
   context: CommandProbeContext,
   origin: ManifestEntry["origin"],
-): RegisteredCommandRow {
+  repairOf: () => Promise<string>,
+): Promise<RegisteredCommandRow> {
   const summaries: string[] = [];
   let worst: ReadinessStatus = READINESS_STATUS.pass;
   for (const entry of entries) {
@@ -1205,15 +1296,24 @@ function probeRegisteredEntries(
       }
       throw err;
     }
+    if (outcome.missing !== undefined && entry.filledWords?.includes(outcome.missing)) {
+      // The file does not say which path the host starts, so this one missing is no proof.
+      const why = `${outcome.missing} was not checked, because the host fills in a part of it`;
+      outcome = { verdict: COMMAND_PROBE_VERDICT.unresolved, detail: why };
+    }
     const status = statusForProbeOutcome(outcome);
     // The recovery line rides exactly the rows that proved their fault.
+    const absent = outcome.verdict === COMMAND_PROBE_VERDICT.absent;
+    // One entry after the other: the lines keep the order of the file.
+    // oxlint-disable-next-line no-await-in-loop
+    const repair = absent ? await repairOf() : "";
     const setupFix = `o2b setup --target ${target} --apply --yes`;
     const summary =
       `command '${entry.command}': ${outcome.detail}` +
-      (outcome.verdict === COMMAND_PROBE_VERDICT.absent
+      (absent
         ? origin?.kind === "registry"
-          ? `; stale_registration: fix: ${setupFix}`
-          : ` - fix: o2b install ${target} --apply`
+          ? `; stale_registration: fix: ${repair}`
+          : ` - fix: ${repair}`
         : "") +
       (isOlderVersion(origin?.version, OPEN_SECOND_BRAIN_VERSION)
         ? `; registration_version: ${origin!.version} is older than running ${OPEN_SECOND_BRAIN_VERSION}; fix: ${setupFix}`
@@ -1305,14 +1405,27 @@ const CLIENT_VERSION_COMMANDS: Readonly<Record<string, ReadonlyArray<string> | n
 const CLIENT_VERSION_MAX_LENGTH = 200;
 
 /**
- * The product runner: an ASYNC spawn, not `spawnSync`.
+ * The environment a client is started in: on Windows its launcher finds the
+ * programs it calls on the path alone, never in the folder it is started in.
+ */
+export function clientEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string | undefined> {
+  return platform === "win32" ? { ...env, ...WINDOWS_LAUNCHER_ENV } : { ...env };
+}
+
+/**
+ * The product runner: an ASYNC spawn, not `spawnSync`. The program is found
+ * on the PATH of `how.env`, a missing one rejects with `ENOENT`, and a `.cmd`
+ * launcher of Windows is started through the command interpreter.
  *
  * `probeInstalledRuntimes`' docblock records the cost of the synchronous
  * kind: it blocks the event loop, so the timeout timer that is meant to
  * cut a hung probe off cannot fire behind it. This probe's version ask is
  * exactly the kind of subprocess a hung binary would wedge, so it runs on
  * the promise machinery the per-probe budget already covers. Read-only and
- * fail-soft: the child inherits the environment and writes nothing.
+ * fail-soft: the child gets the environment of the caller.
  *
  * The ask carries a child-level budget of its own (defaulting to the
  * per-probe budget, {@link DEFAULT_READINESS_TIMEOUT_MS}): the probe-level
@@ -1330,15 +1443,46 @@ const CLIENT_VERSION_MAX_LENGTH = 200;
  * update checker, a daemon) prints its version and exits 0 while the
  * helper keeps the pipe open, so an EOF-await would time out an ask that
  * was actually answered. The drain settles at the first newline - the
- * only thing the grader reads - or at EOF, or, once the child has
- * exited, at a short bounded window ({@link STDOUT_DRAIN_WINDOW_MS})
- * over whatever stdout has already buffered.
+ * only thing the grader of a version reads, and passed over with
+ * `how.whole` - or at EOF, or, once the child has exited, at a short
+ * bounded window ({@link STDOUT_DRAIN_WINDOW_MS}) over whatever stdout has
+ * already buffered. An answer longer than {@link CLIENT_ANSWER_MAX_CHARS}
+ * ends the child and rejects.
  */
-export async function spawnClientVersion(
+export async function askClient(
   argv: ReadonlyArray<string>,
-  timeoutMs: number = DEFAULT_READINESS_TIMEOUT_MS,
+  timeoutMs: number,
+  how: ClientAsk & { readonly env: Readonly<Record<string, string | undefined>> },
 ): Promise<{ exitCode: number; stdout: string }> {
-  const child = Bun.spawn({ cmd: [...argv], stdout: "pipe", stderr: "ignore" });
+  const { AGENT_PROGRAMS, endTree, programInvocation } = await loadAgentPrograms();
+  const { env } = how;
+  const program = AGENT_PROGRAMS.findProgram(argv[0]!, env);
+  if (program === null) {
+    throw Object.assign(new Error(`${argv[0]} was not found`), { code: "ENOENT" });
+  }
+  const invocation = programInvocation(program, argv.slice(1), env, process.platform);
+  if ("error" in invocation) throw new Error(invocation.error);
+  let child: Bun.Subprocess<"ignore", "pipe", "ignore">;
+  try {
+    child = Bun.spawn({
+      cmd: [invocation.command, ...invocation.args],
+      env: clientEnvironment(env),
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+      windowsHide: true,
+      ...(how.cwd === undefined ? {} : { cwd: how.cwd }),
+      ...(invocation.windowsVerbatimArguments === true ? { windowsVerbatimArguments: true } : {}),
+    });
+  } catch (err) {
+    // Without its code: a folder that is gone must not read as a missing program.
+    throw new Error(`it could not be started: ${(err as Error).message}`, { cause: err });
+  }
+  // A launcher of Windows has the client as a child of its own.
+  const end = (signal: NodeJS.Signals): void => {
+    if (process.platform === "win32") endTree(child.pid, signal);
+    else child.kill(signal);
+  };
   let exited = false;
   void child.exited.then(() => {
     exited = true;
@@ -1347,7 +1491,7 @@ export async function spawnClientVersion(
   const budget = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       try {
-        child.kill();
+        end("SIGTERM");
       } catch {
         /* already gone */
       }
@@ -1358,13 +1502,13 @@ export async function spawnClientVersion(
       setTimeout(() => {
         if (!exited) {
           try {
-            child.kill("SIGKILL");
+            end("SIGKILL");
           } catch {
             /* already gone */
           }
         }
       }, CLIENT_KILL_GRACE_MS);
-      reject(new ReadinessTimeoutError(`client version ${argv[0]}`, timeoutMs));
+      reject(new ReadinessTimeoutError(argv.join(" "), timeoutMs));
     }, timeoutMs);
   });
   try {
@@ -1373,13 +1517,15 @@ export async function spawnClientVersion(
         // The drain starts immediately so a child writing past the pipe
         // buffer is consumed rather than wedged on write, but the ask
         // settles on the child's EXIT, not on the pipe closing.
-        const drained = drainVersionStdout(child.stdout, child.exited);
-        const exitCode = await child.exited;
-        const stdout = await drained;
+        const drained = drainClientStdout(child.stdout, child.exited, how.whole === true);
+        const [exitCode, stdout] = await Promise.all([child.exited, drained]);
         return { exitCode, stdout };
       })(),
       budget,
     ]);
+  } catch (err) {
+    if (err instanceof ClientAnswerTooLongError) end("SIGKILL");
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -1395,20 +1541,33 @@ export async function spawnClientVersion(
  */
 const STDOUT_DRAIN_WINDOW_MS = 250;
 
+/** The longest answer of a client that is read, far above any list of plugins. */
+const CLIENT_ANSWER_MAX_CHARS = 4 * 1024 * 1024;
+
+/** Raised when a client writes more than {@link CLIENT_ANSWER_MAX_CHARS}. */
+class ClientAnswerTooLongError extends Error {
+  constructor() {
+    super(`it wrote more than ${CLIENT_ANSWER_MAX_CHARS} characters`);
+    this.name = "ClientAnswerTooLongError";
+  }
+}
+
 /** The gap between the budget's SIGTERM and its SIGKILL follow-up. */
 const CLIENT_KILL_GRACE_MS = 250;
 
 /**
  * Read the child's stdout incrementally, settling at the first newline
- * (the version is graded from the raw first line and nothing beyond it),
+ * unless the `whole` answer is wanted (a version is graded from the raw
+ * first line and nothing beyond it),
  * at EOF, or - once `exited` resolves - at the bounded window, returning
  * whatever has buffered by then. A read that rejects (the stream erroring
  * while a helper still holds the pipe) returns what buffered too, never
  * rejects the ask.
  */
-async function drainVersionStdout(
+async function drainClientStdout(
   stream: ReadableStream<Uint8Array>,
   exited: Promise<unknown>,
+  whole: boolean,
 ): Promise<string> {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
@@ -1430,7 +1589,8 @@ async function drainVersionStdout(
     if (settled === null) return text;
     if (settled.chunk.done || settled.chunk.value === undefined) return text;
     text += decoder.decode(settled.chunk.value, { stream: true });
-    if (text.includes("\n")) return text;
+    if (text.length > CLIENT_ANSWER_MAX_CHARS) throw new ClientAnswerTooLongError();
+    if (!whole && text.includes("\n")) return text;
   }
 }
 
@@ -1458,6 +1618,30 @@ export function clientAskBudgetMs(probeBudgetMs: number, elapsedMs: number = 0):
       Math.max(50, Math.floor(probeBudgetMs * 0.8)),
     ),
   );
+}
+
+/**
+ * How a probe that started at `startedAtMs` asks a client, its version in
+ * most cases.
+ *
+ * Each ask's budget is read at ask time against the probe's own start, so
+ * what the probe read before and the time spawning earlier children took
+ * come off the later asks' share, never off the wrapper's margin. A budget
+ * with nothing left spawns nothing: a child started only to be killed on a
+ * zero timer would race its own first tick.
+ */
+function clientVersionAsk(
+  opts: ReadinessOptions,
+  startedAtMs: number,
+): NonNullable<ReadinessOptions["clientVersionRunner"]> {
+  if (opts.clientVersionRunner !== undefined) return opts.clientVersionRunner;
+  const probeBudgetMs = opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS;
+  return (argv, how) => {
+    const budgetMs = clientAskBudgetMs(probeBudgetMs, Date.now() - startedAtMs);
+    return budgetMs <= 0
+      ? Promise.reject(new ReadinessTimeoutError(argv.join(" "), 0))
+      : askClient(argv, budgetMs, { ...how, env: readinessEnv(opts) });
+  };
 }
 
 /** First stdout line, trimmed and length-capped - the raw line, never parsed. */
@@ -1594,20 +1778,7 @@ export async function probeClientVersions(opts: ReadinessOptions): Promise<Readi
   // whole probe budget on the first slow client - the cutoff would then
   // replace every answered row with a bare timeout while the loop kept
   // spawning children nobody awaited any more.
-  const probeBudgetMs = opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS;
-  // Each ask's budget is read at ask time against the probe's own start,
-  // so the manifest read and the time spawning the earlier children took
-  // come off the later asks' share, never off the wrapper's margin. A
-  // budget with nothing left spawns nothing: a child started only to be
-  // killed on a zero timer would race its own first tick.
-  const ask =
-    opts.clientVersionRunner ??
-    ((argv: ReadonlyArray<string>) => {
-      const budgetMs = clientAskBudgetMs(probeBudgetMs, Date.now() - startedAtMs);
-      return budgetMs <= 0
-        ? Promise.reject(new ReadinessTimeoutError(`client version ${argv[0]}`, 0))
-        : spawnClientVersion(argv, budgetMs);
-    });
+  const ask = clientVersionAsk(opts, startedAtMs);
   // Promise.all preserves the manifest's order, whichever ask settles first.
   const rows: ReadinessVersionRow[] = await Promise.all(
     installs.map((entry) => clientVersionRow(entry.target, ask)),
@@ -1638,192 +1809,6 @@ export async function probeClientVersions(opts: ReadinessOptions): Promise<Readi
     status: READINESS_STATUS.pass,
     detail: `${counts.pass} client version(s) answered ${census}`,
   };
-}
-
-function extractRegisteredCommands(raw: string): CommandExtraction {
-  const fromJson = extractFromJsonConfig(raw);
-  if (fromJson !== null) return fromJson;
-  return extractFromTomlConfig(raw);
-}
-
-/** Walk a (possibly dotted) key path through parsed JSON objects; null when any hop is missing or not an object. */
-function resolveJsonKeyPath(root: Record<string, unknown>, dottedKey: string): unknown {
-  let current: unknown = root;
-  for (const segment of dottedKey.split(".")) {
-    if (current === null || typeof current !== "object" || Array.isArray(current)) return null;
-    current = (current as Record<string, unknown>)[segment] ?? null;
-  }
-  return current;
-}
-
-/**
- * Read the Open Second Brain entries out of a JSON client config. Returns `null` when
- * the text is not JSON at all, so the TOML reader gets its turn - grok
- * and codex record the very same Open Second Brain names as `[mcp_servers.*]` tables.
- * A JSONC config (opencode V2's `.jsonc`, comments and trailing commas)
- * parses through the vendored editor; text neither reader accepts is
- * not JSON.
- */
-function extractFromJsonConfig(raw: string): CommandExtraction | null {
-  // Editors may save a BOM at the head; JSON.parse refuses it (the same
-  // tolerance json-merge applies when writing these files).
-  const stripped = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripped);
-  } catch {
-    try {
-      parsed = parseJsoncObject(raw);
-    } catch {
-      return null;
-    }
-  }
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { kind: "none" };
-  }
-  const root = parsed as Record<string, unknown>;
-  const entries: RegisteredCommandEntry[] = [];
-  const malformed: string[] = [];
-  // The resolved shape's key owns the probe: a V2 file that still holds
-  // legacy top-level copies would otherwise have the same entry name
-  // scanned twice, and a stale legacy copy reported as a broken command
-  // beside its healthy native twin. The native block is scanned alone
-  // when it is present AND is the native map - the same judgment the
-  // opencode adapter's `shapeIsV2` makes (its `looksLikeServerEntry`,
-  // shared here so both readers resolve one file to one shape): a block
-  // carrying type/command/url directly on it is a legacy user server
-  // that happens to be named `servers`, the file keeps the legacy shape,
-  // and the legacy keys are scanned (entry names deduped, first block
-  // wins) instead.
-  const native = resolveJsonKeyPath(root, "mcp.servers");
-  const scanKeys =
-    native !== null &&
-    typeof native === "object" &&
-    !Array.isArray(native) &&
-    !looksLikeServerEntry(native)
-      ? ["mcp.servers"]
-      : JSON_MCP_TOP_LEVEL_KEYS.filter((topKey) => topKey !== "mcp.servers");
-  const seen = new Set<string>();
-  for (const topKey of scanKeys) {
-    const block = resolveJsonKeyPath(root, topKey);
-    if (block === null || typeof block !== "object" || Array.isArray(block)) continue;
-    for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
-      if (!O2B_ENTRY_KEYS.has(key) || seen.has(key)) continue;
-      seen.add(key);
-      const normalized = normalizeOnDiskEntry(value);
-      if (normalized === null) malformed.push(`${topKey}.${key}`);
-      else entries.push({ key, ...normalized });
-    }
-  }
-  if (entries.length > 0) return { kind: "entries", entries };
-  if (malformed.length > 0) {
-    return {
-      kind: "malformed",
-      reason: `Open Second Brain entries ${malformed.join(", ")} carry no usable command/args`,
-    };
-  }
-  return { kind: "none" };
-}
-
-/**
- * The two on-disk entry shapes this repo writes: `{command, args}` and
- * opencode's whole-argv form `{command: [bin, ...args]}`. Anything else
- * is not a command this probe can judge.
- */
-function normalizeOnDiskEntry(
-  value: unknown,
-): { command: string; args: ReadonlyArray<string> } | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
-  if (typeof record["command"] === "string" && record["command"].length > 0) {
-    const args = stringArgsOrEmpty(record["args"]);
-    return args === null ? null : { command: record["command"], args };
-  }
-  const argv = stringArgsOrEmpty(record["command"]);
-  if (argv !== null && argv.length > 0 && argv[0]!.length > 0) {
-    return { command: argv[0]!, args: argv.slice(1) };
-  }
-  return null;
-}
-
-/** A string array as stored, `[]` when absent, `null` when malformed. */
-function stringArgsOrEmpty(candidate: unknown): ReadonlyArray<string> | null {
-  if (candidate === undefined) return [];
-  if (!Array.isArray(candidate) || !candidate.every((a) => typeof a === "string")) return null;
-  return candidate as string[];
-}
-
-/**
- * Read the Open Second Brain entries out of a grok/codex-style TOML config, by
- * line-section and only for the value shapes `grok-config.ts` writes: a
- * quoted-string `command` and a single-line string-array `args`. Codex's
- * CLI-serialized layout has no published grammar and is not guessed at -
- * a table whose values do not parse reports `malformed`, naming it.
- */
-function extractFromTomlConfig(raw: string): CommandExtraction {
-  const tables = new Map<string, { command: string | null; args: ReadonlyArray<string> | null }>();
-  let current: string | null = null;
-  for (const rawLine of raw.split("\n")) {
-    const line = rawLine.trim();
-    if (line.startsWith("[")) {
-      const header = TOML_MCP_SERVER_HEADER.exec(line);
-      current = header !== null && O2B_ENTRY_KEYS.has(header[1]!) ? header[1]! : null;
-      continue;
-    }
-    if (current === null || line.length === 0 || line.startsWith("#")) continue;
-    const eq = line.indexOf("=");
-    if (eq <= 0) continue;
-    const field = line.slice(0, eq).trim();
-    const value = line.slice(eq + 1).trim();
-    const table = tables.get(current) ?? { command: null, args: null };
-    tables.set(current, table);
-    if (field === "command") table.command = parseTomlBasicString(value);
-    else if (field === "args") table.args = parseTomlStringArray(value);
-  }
-  const entries: RegisteredCommandEntry[] = [];
-  const malformed: string[] = [];
-  for (const [name, table] of tables) {
-    if (typeof table.command === "string" && table.command.length > 0) {
-      entries.push({ key: name, command: table.command, args: table.args ?? [] });
-    } else {
-      malformed.push(name);
-    }
-  }
-  if (entries.length > 0) return { kind: "entries", entries };
-  if (malformed.length > 0) {
-    return {
-      kind: "malformed",
-      reason: `Open Second Brain tables ${malformed.join(", ")} declare no parseable command`,
-    };
-  }
-  return { kind: "none" };
-}
-
-/** TOML basic string, or a literal string (no escapes) between single quotes. */
-function parseTomlBasicString(value: string): string | null {
-  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
-    try {
-      const parsed: unknown = JSON.parse(value);
-      return typeof parsed === "string" ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1);
-  }
-  return null;
-}
-
-function parseTomlStringArray(value: string): ReadonlyArray<string> | null {
-  if (value.length < 2 || !value.startsWith("[") || !value.endsWith("]")) return null;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) return null;
-    return parsed as ReadonlyArray<string>;
-  } catch {
-    return null;
-  }
 }
 
 // ----- Write-back contract probe (t_7c01bb39) -------------------------------
@@ -1893,6 +1878,103 @@ function writebackShadowRowDetail(
   );
 }
 
+/** What a row about Claude Code does to the result: one that is only noted leaves it alone. */
+const CLAUDE_CODE_ROW_STATUS: Readonly<
+  Record<ClaudeCodeInstructionRow["outcome"], ReadinessStatus>
+> = Object.freeze({
+  hidden: READINESS_STATUS.fail,
+  undecided: READINESS_STATUS.unknown,
+  noted: READINESS_STATUS.skipped,
+});
+
+/** Where Claude Code can hold a setting this probe does not see. */
+const CLAUDE_CODE_UNREAD_SETTINGS =
+  "managed settings of Claude Code and the --settings file of one session were not read";
+
+const CLAUDE_CODE_VERSION_COMMAND: ReadonlyArray<string> = Object.freeze(["claude", "--version"]);
+
+/** One graded finding of {@link probeWritebackContract}, keyed by what it is about. */
+interface WritebackContractRow {
+  readonly path: string;
+  readonly status: ReadinessStatus;
+  readonly detail: string;
+}
+
+/** Whether `claude` is on the path the probes resolve commands against. */
+function claudeCodeOnPath(opts: ReadinessOptions): boolean {
+  const { verdict } = probeCommandResolvability(CLAUDE_CODE_VERSION_COMMAND[0]!, [], {
+    env: readinessEnv(opts),
+  });
+  return verdict === COMMAND_PROBE_VERDICT.resolves;
+}
+
+/**
+ * What keeps the contract of `AGENTS.md` from Claude Code, as rows of the
+ * probe. The version is asked only when no other file shows it the contract.
+ */
+async function claudeCodeContractRows(
+  opts: ReadinessOptions,
+  notes: Pick<NotesWritebackContractGroup, "auditClaudeCodeInstructions">,
+  audits: Parameters<NotesWritebackContractGroup["auditClaudeCodeInstructions"]>[0],
+  startedAtMs: number,
+): Promise<ReadonlyArray<WritebackContractRow>> {
+  const home = opts.home ?? homedir();
+  const configured = readinessEnv(opts)["CLAUDE_CONFIG_DIR"]?.trim();
+  const settingsFolder = configured ? resolvePath(configured) : join(home, ".claude");
+  const onPath = claudeCodeOnPath(opts);
+  const audit = notes.auditClaudeCodeInstructions(audits, {
+    vault: opts.vault,
+    home,
+    settingsFolder,
+    present: onPath || existsSync(settingsFolder),
+  });
+  if (audit === null) return [];
+  const rows: WritebackContractRow[] = audit.rows.map((row) => ({
+    path: row.path,
+    status: CLAUDE_CODE_ROW_STATUS[row.outcome],
+    detail: row.detail,
+  }));
+  if (audit.agentsFileAlone && onPath) {
+    const version = await claudeCodeVersionRow(clientVersionAsk(opts, startedAtMs));
+    if (version !== null) rows.push(version);
+  }
+  return rows;
+}
+
+/**
+ * A row when the installed Claude Code is too old to read `AGENTS.md` or does
+ * not tell its version; `null` when it reads it, or is gone from the path.
+ */
+async function claudeCodeVersionRow(
+  ask: ReturnType<typeof clientVersionAsk>,
+): Promise<WritebackContractRow | null> {
+  const command = CLAUDE_CODE_VERSION_COMMAND.join(" ");
+  const needed = `Claude Code reads AGENTS.md from ${CLAUDE_CODE_AGENTS_MIN_VERSION} on`;
+  const unknown = (why: string): WritebackContractRow => ({
+    path: command,
+    status: READINESS_STATUS.unknown,
+    detail: `${why}, and ${needed}`,
+  });
+  let answered: { readonly exitCode: number; readonly stdout: string };
+  try {
+    answered = await ask(CLAUDE_CODE_VERSION_COMMAND);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return null;
+    return unknown(`the version could not be asked: ${flattenReason((err as Error).message)}`);
+  }
+  if (answered.exitCode !== 0) return unknown(`it ended with ${answered.exitCode}`);
+  const version = /^v?(\d+\.\d+\.\d+)/.exec(firstVersionLine(answered.stdout) ?? "")?.[1];
+  if (version === undefined) return unknown("it answered without a version");
+  if (!isOlderVersion(version, CLAUDE_CODE_AGENTS_MIN_VERSION)) return null;
+  return {
+    path: command,
+    status: READINESS_STATUS.fail,
+    detail:
+      `${version} is installed, and ${needed}; the contract stands in AGENTS.md alone; ` +
+      "fix: update Claude Code",
+  };
+}
+
 /**
  * Does the vault's workspace agent-instruction file(s) carry the same-turn
  * atomic-fact memory write gate? Reads the candidates
@@ -1927,14 +2009,18 @@ function writebackShadowRowDetail(
  * not read is. Each shadow triple becomes one `fail` row keyed by the file
  * the host reads, naming the host, both files and the read-only recovery
  * clause; shadow-free multi-file workspaces and absent-only workspaces
- * grade exactly as before. Shadow rows enter the census and the worst-of
+ * grade exactly as before. Claude Code follows rules of its own and gets its
+ * rows from {@link claudeCodeContractRows}. All rows enter the census and the worst-of
  * aggregate like any other row, which is why the fail header counts
  * findings, not files.
  */
 export async function probeWritebackContract(opts: ReadinessOptions): Promise<ReadinessVerdict> {
+  // What the files take comes off the time of the version ask.
+  const startedAtMs = Date.now();
   const {
     WRITEBACK_CONTRACT_FINDING,
     WRITEBACK_CONTRACT_RECOVERY,
+    auditClaudeCodeInstructions,
     auditWorkspaceWritebackContract,
     resolveShadowedInstructionContracts,
   } = await (await import("../brain/notes/index.ts")).openNotes().writebackContract();
@@ -1953,7 +2039,13 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
       shadow,
     ),
   }));
-  const graded = [...rows, ...shadowRows];
+  const claudeRows = await claudeCodeContractRows(
+    opts,
+    { auditClaudeCodeInstructions },
+    audits,
+    startedAtMs,
+  );
+  const graded = [...rows, ...shadowRows, ...claudeRows];
   const counts = countByStatus(graded.map((row) => row.status));
   // Worst rows lead the detail; toSorted is stable, so within one bucket
   // the candidate list's priority order stands.
@@ -1965,13 +2057,17 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
   if (counts.fail > 0) {
     return {
       status: READINESS_STATUS.fail,
-      detail: `${counts.fail} agent-instruction finding(s) fail the write-back contract ${census}: ${rowText}`,
+      detail:
+        `${counts.fail} agent-instruction finding(s) fail the write-back contract ${census}: ${rowText}` +
+        (claudeRows.some((row) => row.status === READINESS_STATUS.fail)
+          ? `; ${CLAUDE_CODE_UNREAD_SETTINGS}`
+          : ""),
     };
   }
   if (counts.unknown > 0) {
     return {
       status: READINESS_STATUS.unknown,
-      detail: `could not measure ${counts.unknown} agent-instruction file(s) ${census}: ${rowText}`,
+      detail: `could not measure ${counts.unknown} agent-instruction finding(s) ${census}: ${rowText}`,
     };
   }
   if (counts.pass === 0 && audits.some((a) => a.finding !== WRITEBACK_CONTRACT_FINDING.absent)) {
@@ -1995,6 +2091,124 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
   };
 }
 
+// ----- Host skills probe ------------------------------------------------------
+
+/** What the skills Claude Code offers do to the result. */
+const SKILL_STATE_STATUS: Readonly<Record<SkillVisibility["state"], ReadinessStatus>> =
+  Object.freeze({
+    offered: READINESS_STATUS.pass,
+    hidden: READINESS_STATUS.fail,
+    unknown: READINESS_STATUS.unknown,
+  });
+
+/**
+ * Which shipped skills the hosts offer in the vault. Claude Code is asked for
+ * its plugins and alone decides the status; without it, or without an
+ * installation of ours there, it has no line. No other host is asked, so each
+ * recorded one is named as unknown, which leaves the result alone.
+ */
+export async function probeHostSkills(opts: ReadinessOptions): Promise<ReadinessVerdict> {
+  const startedAtMs = Date.now();
+  const lines: string[] = [];
+  let status: ReadinessStatus = READINESS_STATUS.skipped;
+  if (claudeCodeOnPath(opts)) {
+    const ask = clientVersionAsk(opts, startedAtMs);
+    const skills = await claudeCodeSkills({
+      vault: opts.vault,
+      packageRoot: installOrigin().root,
+      ask: () => ask(PLUGIN_LIST_COMMAND, { cwd: opts.vault, whole: true }),
+    });
+    if (skills !== null) {
+      status = SKILL_STATE_STATUS[skills.state];
+      lines.push(`claude-code: ${skills.detail}`);
+    }
+  }
+  try {
+    for (const target of Object.keys(readManifest(opts.vault).installs)) {
+      lines.push(
+        `${skillTextLine(target)}: unknown, because this check knows no way to ask that host ` +
+          "which skills it offers",
+      );
+    }
+  } catch (err) {
+    lines.push(
+      "other hosts: unknown, because the install manifest could not be read: " +
+        skillTextLine((err as Error).message),
+    );
+  }
+  return {
+    status,
+    detail:
+      lines.join("; ") ||
+      "Claude Code holds no installation of the plugin for this vault and no other host is recorded",
+  };
+}
+
+// ----- Connections probe -----------------------------------------------------
+
+/** What one connection does to the result. */
+const CONNECTION_READINESS: Readonly<Record<ConnectionStatus, ReadinessStatus>> = Object.freeze({
+  passed: READINESS_STATUS.pass,
+  failed: READINESS_STATUS.fail,
+  silent: READINESS_STATUS.unknown,
+  // The host may have another search path than this command.
+  "not-found": READINESS_STATUS.unknown,
+  "not-checked": READINESS_STATUS.skipped,
+});
+
+/** What the check leaves of the budget of its probe, so that its answer comes before the cutoff. */
+const CONNECTION_MARGIN_MS = 250;
+
+/**
+ * Whether the registered servers answer and list their tools, all recorded
+ * hosts at once. A server that does not answer inside the budget is unknown,
+ * and one that could not be tried is skipped with its reason.
+ */
+export async function probeConnections(opts: ReadinessOptions): Promise<ReadinessVerdict> {
+  const startedAtMs = Date.now();
+  let recorded: number;
+  try {
+    recorded = Object.keys(readManifest(opts.vault).installs).length;
+  } catch (err) {
+    return {
+      status: READINESS_STATUS.unknown,
+      detail:
+        "install manifest could not be read, so no connection could be tried: " +
+        flattenReason((err as Error).message),
+    };
+  }
+  if (recorded === 0) {
+    return {
+      status: READINESS_STATUS.skipped,
+      detail: "install manifest records no installs; no connection to try",
+    };
+  }
+  requireMembers(opts, ["expectedTools"], "probeConnections");
+  const { checkConnections } = await import("./connection-check.ts");
+  const results = await checkConnections({
+    vault: opts.vault,
+    env: readinessEnv(opts),
+    home: opts.home ?? homedir(),
+    deadlineMs:
+      startedAtMs + (opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS) - CONNECTION_MARGIN_MS,
+    expectedTools: opts.expectedTools!,
+  });
+  const counted = (status: ConnectionStatus): number =>
+    results.filter((result) => result.status === status).length;
+  const rows = results
+    .map((result) => ({ ...result, status: CONNECTION_READINESS[result.status] }))
+    .toSorted((a, b) => readinessRank(a.status) - readinessRank(b.status));
+  const census =
+    `of ${rows.length} connection(s) ${counted("passed")} answered with every tool, ` +
+    `${counted("failed")} failed, ${counted("silent")} did not answer in time, ` +
+    `${counted("not-found")} not found on this search path, ${counted("not-checked")} not checked`;
+  const lines = rows.map(({ target, entry, status, detail }) => {
+    const said = status === READINESS_STATUS.skipped ? `not checked: ${detail}` : detail;
+    return `${target}${entry === null ? "" : ` ${entry}`}: ${flattenReason(said)}`;
+  });
+  return { status: rows[0]!.status, detail: `${census}: ${lines.join("; ")}` };
+}
+
 // ----- Runner ---------------------------------------------------------------
 
 export interface NamedProbe {
@@ -2012,6 +2226,8 @@ export const DEFAULT_PROBES: ReadonlyArray<NamedProbe> = [
   { name: READINESS_PROBE.registeredCommands, fn: probeRegisteredCommands },
   { name: READINESS_PROBE.clientVersions, fn: probeClientVersions },
   { name: READINESS_PROBE.writebackContract, fn: probeWritebackContract },
+  { name: READINESS_PROBE.hostSkills, fn: probeHostSkills },
+  { name: READINESS_PROBE.connections, fn: probeConnections },
   { name: READINESS_PROBE.decisionModel, fn: probeDecisionModel },
 ];
 

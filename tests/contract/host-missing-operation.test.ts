@@ -118,11 +118,10 @@ const SETTING_ENTRIES: ReadonlyArray<{ name: string; call: () => Promise<unknown
   ...INSTALL_FORMS.map((argv) => ({
     name: `the install command with ${argv.join(" ") || "no flag"}`,
     call: async () =>
-      (await import("../../src/cli/install/install.ts")).cmdInstall([
-        ...argv,
-        "--config",
-        configPath,
-      ]),
+      (await import("../../src/cli/install/install.ts")).cmdInstall(
+        [...argv, "--config", configPath],
+        { expectedTools: neverCalled },
+      ),
   })),
   {
     name: "the removal of a target",
@@ -153,7 +152,12 @@ const SETTING_ENTRIES: ReadonlyArray<{ name: string; call: () => Promise<unknown
     call: async () =>
       (await import("../../src/cli/setup.ts")).cmdSetup(
         ["--target", "cursor", "--config", configPath],
-        { cmdInit: neverCalled, runMcpProbe: neverCalled, runMain: neverCalled },
+        {
+          cmdInit: neverCalled,
+          runMcpProbe: neverCalled,
+          expectedTools: neverCalled,
+          runMain: neverCalled,
+        },
       ),
   },
   {

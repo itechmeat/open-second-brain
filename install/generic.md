@@ -53,6 +53,11 @@ o2b install --target generic --apply --yes --out - --format yaml
 o2b install --target generic --apply --yes --out /path/to/snippet.json
 ```
 
+A JSON file that is there keeps its other servers and settings. An
+entry of ours that you changed, and a YAML file that holds anything
+else, are replaced with `--force` only. What stood there goes into a
+copy beside the file first, and the copy's path is printed.
+
 The path is recorded in the sidecar manifest so `o2b install
 --check --target generic` can confirm the file still exists.
 `o2b uninstall --target generic --apply` will _not_ delete the
