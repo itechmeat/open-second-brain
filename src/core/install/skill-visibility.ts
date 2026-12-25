@@ -30,6 +30,9 @@ export const PLUGIN_LIST_COMMAND: ReadonlyArray<string> = Object.freeze([
 /** The id of our plugin, from whichever marketplace: `name@marketplace`. */
 const PLUGIN_ID_RE = /^open-second-brain@[\w.-]{1,64}$/;
 
+/** The scopes Claude Code installs a plugin in; an update is told which one it is for. */
+const PLUGIN_SCOPES: ReadonlySet<unknown> = new Set(["user", "project", "local", "managed"]);
+
 const SKILLS_FOLDER = "skills";
 const SKILL_FILE = "SKILL.md";
 
@@ -60,6 +63,8 @@ export interface SkillVisibilityRequest {
 /** One installation of our plugin that counts for the vault. */
 interface Installation {
   readonly id: string;
+  /** Where it is installed; null when the list names no scope this check knows. */
+  readonly scope: string | null;
   readonly enabled: boolean;
   /** Where the plugin is loaded from. */
   readonly folder: string;
@@ -131,10 +136,11 @@ function comparedSkills(
     else if (held.some((there) => there !== true)) open.push(skill);
   }
   if (missing.length > 0) {
-    const { id, inPlace } = enabled[0]!;
+    const { id, scope, inPlace } = enabled[0]!;
+    const update = `claude plugin update ${id}${scope === null ? "" : ` --scope ${scope}`}`;
     const fix = inPlace
       ? `bring the plugin in ${skillTextLine(folders[0]!)} up to date`
-      : `run "claude plugin update ${id}" in ${vault}, or install the plugin again when it is current`;
+      : `run "${update}" in ${vault}, or install the plugin again when it is current`;
     return {
       state: "hidden",
       detail:
@@ -156,9 +162,13 @@ function comparedSkills(
 
 /** The skills of the package at `root`: the folders of `skills` that hold a `SKILL.md`. */
 function shippedSkills(root: string): ReadonlyArray<string> {
-  return readdirSync(join(root, SKILLS_FOLDER))
-    .filter((name) => holdsSkill(root, name) === true)
-    .toSorted();
+  let names: ReadonlyArray<string>;
+  try {
+    names = readdirSync(join(root, SKILLS_FOLDER));
+  } catch {
+    return [];
+  }
+  return names.filter((name) => holdsSkill(root, name) === true).toSorted();
 }
 
 /** Whether the plugin folder `root` holds the skill; `null` when it cannot be looked at. */
@@ -186,9 +196,8 @@ function installationsFor(vault: string, answer: string): ReadonlyArray<Installa
   const found: Installation[] = [];
   for (const entry of list as ReadonlyArray<unknown>) {
     if (entry === null || typeof entry !== "object") return null;
-    const { id, enabled, installPath, readFromFolder, projectPath, errors } = entry as Readonly<
-      Record<string, unknown>
-    >;
+    const { id, scope, enabled, installPath, readFromFolder, projectPath, errors } =
+      entry as Readonly<Record<string, unknown>>;
     if (typeof id !== "string") return null;
     if (!PLUGIN_ID_RE.test(id)) continue;
     if (projectPath !== undefined) {
@@ -201,9 +210,10 @@ function installationsFor(vault: string, answer: string): ReadonlyArray<Installa
     }
     found.push({
       id,
+      scope: PLUGIN_SCOPES.has(scope) ? (scope as string) : null,
       enabled,
       folder,
-      inPlace: readFromFolder !== undefined,
+      inPlace: typeof readFromFolder === "string",
       failed: Array.isArray(errors) && errors.length > 0,
     });
   }

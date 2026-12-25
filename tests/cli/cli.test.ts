@@ -295,10 +295,8 @@ describe("doctor", () => {
     );
     const r = await runCli(["doctor", "--vault", tmp, "--readiness"], {
       env: {
+        ...readinessEnv(),
         OPEN_SECOND_BRAIN_CONFIG: cfg,
-        XDG_CONFIG_HOME: "",
-        VAULT_DIR: "",
-        HOME: tmp,
         // Fall through to the config file (empty = unset), and make sure no
         // developer-shell embedding key leaks in to rescue the probe.
         OPEN_SECOND_BRAIN_SEARCH_SEMANTIC: "",

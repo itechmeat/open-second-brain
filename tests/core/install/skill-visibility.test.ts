@@ -6,7 +6,8 @@
  * on a path of its own.
  */
 
-import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   chmodSync,
   mkdirSync,
@@ -36,7 +37,8 @@ const { manifestPath, READINESS_STATUS, runReadinessProbes } = await openInstall
 
 const ID = "open-second-brain@open-second-brain";
 /** The skills of this checkout, which is the package under test. */
-const SKILLS = readdirSync(join(import.meta.dir, "..", "..", "..", "skills")).toSorted();
+const SHIPPED = realpathSync(join(import.meta.dir, "..", "..", "..", "skills"));
+const SKILLS = readdirSync(SHIPPED).toSorted();
 const [FIRST, SECOND, ...OTHERS] = SKILLS as [string, string, ...string[]];
 /** Long enough for a cold start of a small program on a loaded machine. */
 const PATIENT_MS = 30_000;
@@ -143,7 +145,7 @@ describe("the skills Claude Code offers", () => {
     const verdict = await report(listed(row()));
     expect([verdict.status, named(verdict.detail)]).toEqual([READINESS_STATUS.fail, [SECOND]]);
     expect(verdict.detail).toContain(copy);
-    expect(verdict.detail).toContain(`claude plugin update ${ID}`);
+    expect(verdict.detail).toContain(`claude plugin update ${ID} --scope user`);
     rmSync(copy, { recursive: true });
     expect(await judged(row())).toEqual([READINESS_STATUS.fail, SKILLS]);
   });
@@ -152,6 +154,51 @@ describe("the skills Claude Code offers", () => {
     const verdict = await report(listed(row({ enabled: false })));
     expect([verdict.status, named(verdict.detail)]).toEqual([READINESS_STATUS.fail, SKILLS]);
     expect(verdict.detail).toContain(`claude plugin enable ${ID}`);
+  });
+
+  test("the update names the scope of the installation, and none that is not known", async () => {
+    without(copy, FIRST);
+    const update = `"claude plugin update ${ID}`;
+    const cases: ReadonlyArray<readonly [Row, string]> = [
+      [{ scope: "project", projectPath: vault }, `${update} --scope project"`],
+      [{ scope: "local", projectPath: vault }, `${update} --scope local"`],
+      [{ scope: "managed" }, `${update} --scope managed"`],
+      [{ scope: "user; true" }, `${update}"`],
+      [{ scope: undefined }, `${update}"`],
+    ];
+    for (const [over, command] of cases) {
+      expect((await report(listed(row(over)))).detail).toContain(command);
+    }
+  });
+
+  test("a folder of the marketplace that is told as null is none", async () => {
+    without(copy, FIRST);
+    const { status, detail } = await report(listed(row({ readFromFolder: null })));
+    expect([status, named(detail)]).toEqual([READINESS_STATUS.fail, [FIRST]]);
+    expect(detail).toContain(`claude plugin update ${ID}`);
+  });
+
+  test("a package whose folder of skills cannot be read leaves the other hosts their lines", async () => {
+    const cursor = {
+      target: "cursor",
+      applied_at: "2026-01-01T00:00:00Z",
+      operation: "manual",
+      config_path: null,
+    };
+    put(manifestPath(vault), JSON.stringify({ schema_version: 1, installs: { cursor } }));
+    const real = fs.readdirSync;
+    const reads = spyOn(fs, "readdirSync").mockImplementation(((...args: [string]) => {
+      if (args[0] === SHIPPED) throw Object.assign(new Error("gone"), { code: "ENOENT" });
+      return real(...args);
+    }) as typeof real);
+    try {
+      const { status, detail } = await report(listed(row()));
+      expect(status).toBe(READINESS_STATUS.unknown);
+      expect(detail).toContain("holds no skills to compare with");
+      expect(detail).toContain("cursor: unknown, because ");
+    } finally {
+      reads.mockRestore();
+    }
   });
 
   test("a plugin loaded in place is judged by the folder it is loaded from", async () => {

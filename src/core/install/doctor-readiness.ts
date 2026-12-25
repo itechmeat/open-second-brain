@@ -61,8 +61,7 @@
  * manifest recorded and asks one question per registered client config:
  * does the Open Second Brain command it registered still resolve to an
  * executable? It is read-only - a registration that stopped resolving is
- * reported with the `o2b update --target <target> --force` recovery line, never
- * rewritten.
+ * reported with the command that writes it again, never rewritten.
  *
  * The `client_versions` probe (t_8e49ec96) slots beside it and reads the
  * SAME manifest: one fail-soft, read-only, async version ask per recorded
@@ -113,7 +112,7 @@ import {
 import { readManifest } from "./manifest.ts";
 import { buildInstallEnv, openInstallBlockReader } from "./env.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
-import { buildPayload } from "./payload.ts";
+import { buildPayload, WINDOWS_LAUNCHER_ENV } from "./payload.ts";
 import { defaultRegistry } from "./registry.ts";
 import { registerAllAdapters } from "./adapters/all.ts";
 import { installOrigin } from "./origin.ts";
@@ -124,7 +123,7 @@ import {
   type SkillVisibility,
 } from "./skill-visibility.ts";
 // The reader of the entries and the check of the connections are loaded once a host is recorded.
-import type { RegisteredCommandEntry, RegisteredEntry } from "./registered-entries.ts";
+import type { readRegisteredEntries, RegisteredCommandEntry } from "./registered-entries.ts";
 import type { ConnectionStatus, ExpectedTools } from "./connection-check.ts";
 import type {
   ClaudeCodeInstructionRow,
@@ -132,7 +131,7 @@ import type {
   WritebackContractFinding,
   WritebackContractShadow,
 } from "../brain/notes/index.ts";
-import type { InstallBlockReader, InstallEnv, ManifestEntry } from "./types.ts";
+import type { InstallAdapter, InstallBlockReader, InstallEnv, ManifestEntry } from "./types.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import {
   resolveDefaultConfigPath,
@@ -946,7 +945,9 @@ export async function probeInstalledRuntimes(opts: ReadinessOptions): Promise<Re
         break;
       case "drift":
       case "mcp-unreachable":
-        broken.push(result.fix_hint === null ? reason : `${reason} - fix: ${result.fix_hint}`);
+        broken.push(
+          result.fix_hint === null ? reason : `${reason} - fix: ${withForce(result.fix_hint)}`,
+        );
         break;
       case "not-installed":
         absent.push(adapter.target);
@@ -993,6 +994,12 @@ export async function probeInstalledRuntimes(opts: ReadinessOptions): Promise<Re
     status: READINESS_STATUS.skipped,
     detail: `no runtime installed: all ${absent.length} registered target(s) report not-installed`,
   };
+}
+
+/** An install without --force refuses an entry the user changed, so the hint says it. */
+function withForce(hint: string): string {
+  const refuses = /^o2b install .*--apply$/.test(hint);
+  return refuses ? `${hint}, with --force also what was changed by hand` : hint;
 }
 
 /** One-line an error message so a multi-line reason stays one probe detail. */
@@ -1043,18 +1050,18 @@ function statusForProbeOutcome(outcome: CommandProbeOutcome): ReadinessStatus {
  * (`fail` > `unknown` > `skipped` > `pass`), with the full per-target
  * table in the detail and the counts travelling with the winning bucket -
  * the same shape {@link probeInstalledRuntimes} reports in. Every row is
- * read-only: the only command printed is the recovery line
- * `o2b update --target <target> --force`, which writes an entry again also
- * where the user changed it.
+ * read-only: the only command printed is the one that writes the entry
+ * again ({@link registrationRepair}).
  *
  * Grading follows the false-alarm bound the design settles. A
  * proved-absent path-form command is a `fail` carrying the recovery line.
  * A bare name this process's PATH does not carry is `unknown` - the host
  * client spawns with its own PATH, which may still resolve it. A recorded
  * config that is gone, or that cannot be read into a command, is
- * `unknown` (unmeasured, not broken); a config with no Open Second Brain command entry
+ * `unknown` (unmeasured, not broken), and so is an entry that cannot be read
+ * beside one that can; a config with no Open Second Brain command entry
  * at all is `skipped` by name - nothing-to-probe is a verdict, not
- * silence.
+ * silence. An entry the host has switched off is named and not judged.
  */
 export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   let manifest;
@@ -1082,7 +1089,10 @@ export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<R
   const env = installEnvFor(opts, opts.loadInstallBlockSafe ?? (await openInstallBlockReader()));
   const context: CommandProbeContext = { env: env.env, cwd: env.cwd };
   const { readRegisteredEntries } = await import("./registered-entries.ts");
-  const rows = installs.map((entry) => registeredCommandRow(entry, context, readRegisteredEntries));
+  registerAllAdapters();
+  const rows = await Promise.all(
+    installs.map((entry) => registeredCommandRow(entry, env, context, readRegisteredEntries)),
+  );
   const counts = countByStatus(rows.map((row) => row.status));
   // Worst rows lead the detail; toSorted is stable, so within one bucket
   // the manifest's own order stands.
@@ -1127,11 +1137,12 @@ interface RegisteredCommandRow {
   readonly detail: string;
 }
 
-function registeredCommandRow(
+async function registeredCommandRow(
   entry: ManifestEntry,
+  env: InstallEnv,
   context: CommandProbeContext,
-  readEntries: (raw: string) => ReadonlyArray<RegisteredEntry>,
-): RegisteredCommandRow {
+  readEntries: typeof readRegisteredEntries,
+): Promise<RegisteredCommandRow> {
   const target = entry.target;
   if (entry.config_path === null) {
     return {
@@ -1161,24 +1172,40 @@ function registeredCommandRow(
         `recorded config ${configPath} could not be read: ` + flattenReason((err as Error).message),
     };
   }
-  const entries = readEntries(raw);
-  const commands = entries.filter((found) => found.kind === "command");
+  const adapter = defaultRegistry.get(target);
+  const entries = readEntries(raw, adapter?.hostKeys);
+  const on = entries.filter((found) => found.off === null);
+  const commands = on.filter((found) => found.kind === "command");
+  const unreadable = on.filter((found) => found.kind === "unreadable");
+  let status: ReadinessStatus = READINESS_STATUS.skipped;
+  const details: string[] = [];
   if (commands.length > 0) {
-    return probeRegisteredEntries(target, configPath, commands, context, entry.origin);
-  }
-  const unreadable = entries.filter((found) => found.kind === "unreadable");
-  if (unreadable.length > 0) {
-    return {
+    const repair = () => registrationRepair(target, configPath, adapter, env);
+    const probed = await probeRegisteredEntries(
       target,
-      status: READINESS_STATUS.unknown,
-      detail:
-        `registered Open Second Brain entry in ${configPath} is not a usable command: ` +
-        unreadable.map(({ place, reason }) => `${place}: ${reason}`).join(", "),
-    };
+      configPath,
+      commands,
+      context,
+      entry.origin,
+      repair,
+    );
+    status = probed.status;
+    details.push(probed.detail);
   }
+  if (unreadable.length > 0) {
+    if (status !== READINESS_STATUS.fail) status = READINESS_STATUS.unknown;
+    details.push(
+      `registered Open Second Brain entry in ${configPath} is not a usable command: ` +
+        unreadable.map(({ place, reason }) => `${place}: ${reason}`).join(", "),
+    );
+  }
+  for (const { place, off } of entries) {
+    if (off !== null) details.push(`${place} in ${configPath} is switched off (${off})`);
+  }
+  if (details.length > 0) return { target, status, detail: details.join("; ") };
   return {
     target,
-    status: READINESS_STATUS.skipped,
+    status,
     detail:
       entries.length > 0
         ? `the Open Second Brain entries in ${configPath} are addresses, which start no program - nothing to probe`
@@ -1186,13 +1213,47 @@ function registeredCommandRow(
   };
 }
 
-function probeRegisteredEntries(
+/**
+ * The command that writes the registration in `configPath` again, also where
+ * the user changed it: an update passes over a file made with `--out` and
+ * over a host that works with another brain.
+ */
+async function registrationRepair(
+  target: string,
+  configPath: string,
+  adapter: InstallAdapter | undefined,
+  env: InstallEnv,
+): Promise<string> {
+  const install = `o2b install --target ${target}`;
+  if (target === "generic") {
+    return `${install} --out ${await printedWord(configPath)} --apply`;
+  }
+  let other: ReturnType<NonNullable<InstallAdapter["otherBrain"]>>;
+  try {
+    other = adapter?.otherBrain?.({ ...env, recordedFiles: true });
+  } catch (err) {
+    // The update names what keeps it from reading the file.
+    if (err instanceof MissingOperationError) throw err;
+  }
+  return other === undefined
+    ? `o2b update --target ${target} --force`
+    : `${install} --vault ${await printedWord(other.vault)} --apply --force`;
+}
+
+/** `value` as one word of a printed command; the quoting is loaded when one is printed. */
+async function printedWord(value: string): Promise<string> {
+  const { platformWord } = await import("../shell-quote.ts");
+  return platformWord(value);
+}
+
+async function probeRegisteredEntries(
   target: string,
   configPath: string,
   entries: ReadonlyArray<RegisteredCommandEntry>,
   context: CommandProbeContext,
   origin: ManifestEntry["origin"],
-): RegisteredCommandRow {
+  repairOf: () => Promise<string>,
+): Promise<RegisteredCommandRow> {
   const summaries: string[] = [];
   let worst: ReadinessStatus = READINESS_STATUS.pass;
   for (const entry of entries) {
@@ -1212,13 +1273,15 @@ function probeRegisteredEntries(
       throw err;
     }
     const status = statusForProbeOutcome(outcome);
-    // The recovery line rides exactly the rows that proved their fault. An
-    // entry the user changed is written again only with --force.
-    const repair = `o2b update --target ${target} --force`;
+    // The recovery line rides exactly the rows that proved their fault.
+    const absent = outcome.verdict === COMMAND_PROBE_VERDICT.absent;
+    // One entry after the other: the lines keep the order of the file.
+    // oxlint-disable-next-line no-await-in-loop
+    const repair = absent ? await repairOf() : "";
     const setupFix = `o2b setup --target ${target} --apply --yes`;
     const summary =
       `command '${entry.command}': ${outcome.detail}` +
-      (outcome.verdict === COMMAND_PROBE_VERDICT.absent
+      (absent
         ? origin?.kind === "registry"
           ? `; stale_registration: fix: ${repair}`
           : ` - fix: ${repair}`
@@ -1313,6 +1376,17 @@ const CLIENT_VERSION_COMMANDS: Readonly<Record<string, ReadonlyArray<string> | n
 const CLIENT_VERSION_MAX_LENGTH = 200;
 
 /**
+ * The environment a client is started in: on Windows its launcher finds the
+ * programs it calls on the path alone, never in the folder it is started in.
+ */
+export function clientEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string | undefined> {
+  return platform === "win32" ? { ...env, ...WINDOWS_LAUNCHER_ENV } : { ...env };
+}
+
+/**
  * The product runner: an ASYNC spawn, not `spawnSync`. The program is found
  * on the PATH of `how.env`, a missing one rejects with `ENOENT`, and a `.cmd`
  * launcher of Windows is started through the command interpreter.
@@ -1363,7 +1437,7 @@ export async function askClient(
   try {
     child = Bun.spawn({
       cmd: [invocation.command, ...invocation.args],
-      env: { ...env },
+      env: clientEnvironment(env),
       stdin: "ignore",
       stdout: "pipe",
       stderr: "ignore",
@@ -1813,8 +1887,8 @@ async function claudeCodeContractRows(
   opts: ReadinessOptions,
   notes: Pick<NotesWritebackContractGroup, "auditClaudeCodeInstructions">,
   audits: Parameters<NotesWritebackContractGroup["auditClaudeCodeInstructions"]>[0],
+  startedAtMs: number,
 ): Promise<ReadonlyArray<WritebackContractRow>> {
-  const startedAtMs = Date.now();
   const home = opts.home ?? homedir();
   const configured = readinessEnv(opts)["CLAUDE_CONFIG_DIR"]?.trim();
   const settingsFolder = configured ? resolvePath(configured) : join(home, ".claude");
@@ -1912,6 +1986,8 @@ async function claudeCodeVersionRow(
  * findings, not files.
  */
 export async function probeWritebackContract(opts: ReadinessOptions): Promise<ReadinessVerdict> {
+  // What the files take comes off the time of the version ask.
+  const startedAtMs = Date.now();
   const {
     WRITEBACK_CONTRACT_FINDING,
     WRITEBACK_CONTRACT_RECOVERY,
@@ -1934,7 +2010,12 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
       shadow,
     ),
   }));
-  const claudeRows = await claudeCodeContractRows(opts, { auditClaudeCodeInstructions }, audits);
+  const claudeRows = await claudeCodeContractRows(
+    opts,
+    { auditClaudeCodeInstructions },
+    audits,
+    startedAtMs,
+  );
   const graded = [...rows, ...shadowRows, ...claudeRows];
   const counts = countByStatus(graded.map((row) => row.status));
   // Worst rows lead the detail; toSorted is stable, so within one bucket
@@ -1957,7 +2038,7 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
   if (counts.unknown > 0) {
     return {
       status: READINESS_STATUS.unknown,
-      detail: `could not measure ${counts.unknown} agent-instruction file(s) ${census}: ${rowText}`,
+      detail: `could not measure ${counts.unknown} agent-instruction finding(s) ${census}: ${rowText}`,
     };
   }
   if (counts.pass === 0 && audits.some((a) => a.finding !== WRITEBACK_CONTRACT_FINDING.absent)) {
