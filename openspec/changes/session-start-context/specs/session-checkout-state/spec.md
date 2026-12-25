@@ -20,7 +20,7 @@ A session digest and a handoff written from a repository SHALL record the reposi
 
 ### Requirement: The recorded checkout stays private and changes no identity
 
-The repository SHALL be stored as its project name with a fingerprint of its remote, and the branch as a fingerprint, so that the record names neither a host, a path nor a branch. The values SHALL NOT enter a content hash, a dedupe key or an idempotency check, SHALL be stored in the partition of their record, and SHALL NOT appear in the answer of a tool.
+The repository SHALL be stored as its project name with a fingerprint of its remote, and the branch as a fingerprint, so that the record names neither a host, a path nor a branch. The values SHALL NOT enter a content hash, a dedupe key or an idempotency check, SHALL be stored in the partition of their record, and SHALL NOT appear in an answer about a digest. A search at local reach MAY show them with the handoff it finds, as it shows any field of a page.
 
 #### Scenario: A retry after a commit
 - **WHEN** the same digest is written again after a commit was made

@@ -24,7 +24,7 @@ import { join, resolve } from "node:path";
 
 import { atomicCreateFileSyncExclusive } from "../../../fs-atomic.ts";
 import { REVIEW_LANE, isReviewLane, type ReviewLane } from "../../../paths/index.ts";
-import { stripPrivateAndSignIn } from "../../../redactor.ts";
+import { redactRawOutput, stripPrivateAndSignIn } from "../../../redactor.ts";
 import { fenceUntrustedContent, neutralizeSingleLine } from "../../../text/index.ts";
 import type { DecisionLedgerRow } from "../../policy/index.ts";
 
@@ -275,10 +275,18 @@ function holds(judge: () => boolean): boolean {
   }
 }
 
-/** The reason the operator gave, without the head the review door writes before it. */
+/**
+ * The reason the operator gave, on one line, without the head the review door
+ * writes before it, its private regions and its secrets. Hidden twice: on the
+ * one line no invisible character parts a secret any longer.
+ */
 function rejectionReason(row: SettledRow): string {
   const given = `${row.reason ?? ""}`.replace(/^pending "(?:[^"\\]|\\.)*" rejected: /, "");
-  return stripPrivateAndSignIn(given).trim();
+  return hidden(neutralizeSingleLine(hidden(given))).trim();
+}
+
+function hidden(text: string): string {
+  return redactRawOutput(stripPrivateAndSignIn(text));
 }
 
 /** `value` on one line of at most `max` characters, never cut inside one. */

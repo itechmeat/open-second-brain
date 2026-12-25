@@ -183,17 +183,19 @@ for (const over of ["store", "vault"] as const) {
       expect(said).not.toContain("of nobody");
     });
 
-    test("a rejection is told without the sign-in code and the login link in its reason", async () => {
+    test("a rejection is told without the sign-in code, the login link and the password in its reason", async () => {
       askForReports();
       const token = fakeCredential("Zk3vQ8", "xT5mW2nR7pL4");
+      const login = fakeCredential("hunter2", "-pass-value");
       reject(
         await stage("Notes/Draft.md"),
-        `it holds mail: your sign-in code is 482913, https://app.example/magic-link/${token} too`,
+        `it holds mail: your sign-in code is 482913, https://app.example/magic-link/${token} and password=${login} too`,
       );
       const said = (await start()) ?? "";
       expect(said).toMatch(/was rejected: it holds mail: .* too/);
       expect(said).not.toContain("482913");
       expect(said).not.toContain(token);
+      expect(said).not.toContain(login);
     });
 
     test("a start after a compaction takes nothing", async () => {

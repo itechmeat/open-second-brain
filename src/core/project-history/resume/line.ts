@@ -1,6 +1,6 @@
 /** One value of a record, an event or a commit as part of one line. */
 
-import { stripSignInSecrets } from "../../redactor.ts";
+import { redactRawOutput, stripSignInSecrets } from "../../redactor.ts";
 import { neutralizeSingleLine } from "../../text/index.ts";
 
 const CUT = "...";
@@ -14,12 +14,18 @@ export function clip(value: string, max: number): string {
 }
 
 /**
- * What a person or an agent wrote, as {@link clip} shows it, without the
- * sign-in codes and login links in it: a record of an older release and one
- * no tool wrote may still hold them.
+ * What a person or an agent wrote, as {@link clip} shows it, with its secrets
+ * hidden: a handoff keeps passwords, a record of an older release may hold
+ * sign-in codes, and a commit passed no tool that hides either. Hidden once
+ * in the lines as they were written and once more on the one line, where no
+ * invisible character parts a secret any longer.
  */
 export function clipSaid(value: string, max: number): string {
-  return clip(stripSignInSecrets(value), max);
+  return clip(hidden(neutralizeSingleLine(hidden(value))), max);
+}
+
+function hidden(value: string): string {
+  return redactRawOutput(stripSignInSecrets(value));
 }
 
 /** The end of a path on one line, at most `max` characters: its last part names it. */

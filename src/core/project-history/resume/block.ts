@@ -5,7 +5,6 @@
  * origin with a hard cap, cut at whole lines from its end.
  */
 
-import { redactRawOutput } from "../../redactor.ts";
 import { fenceUntrustedContent } from "../../text/index.ts";
 import { checkoutDrift, recordedOn } from "./drift.ts";
 import type { ResumeFacts, ResumeRecord } from "./facts.ts";
@@ -59,9 +58,8 @@ export function resumeBlock(facts: ResumeFacts): string | null {
   }
   sections.push({
     heading: "Newest commits:",
-    // Unlike a record, a commit was never stored by a tool that hides secrets.
     lines: checkout.commits.map((commit) =>
-      `- ${clip(commit.id, 40)} ${commit.date} ${clipSaid(redactRawOutput(commit.subject), SUBJECT_MAX_CHARS)}`.trim(),
+      `- ${clip(commit.id, 40)} ${commit.date} ${clipSaid(commit.subject, SUBJECT_MAX_CHARS)}`.trim(),
     ),
   });
   const branch =

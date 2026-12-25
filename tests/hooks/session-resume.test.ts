@@ -347,16 +347,23 @@ for (const over of ["store", "vault"] as const) {
       expect(block).not.toContain("secret");
     });
 
-    test("a sign-in code, a login link and a password in a note, a commit or an older handoff are not told", async () => {
+    test("a sign-in code, a login link and a password in a note, a commit or a handoff are not told", async () => {
       const code = "your sign-in code is 482913";
       const token = fakeCredential("Zk3vQ8", "xT5mW2nR7pL4");
       const link = `https://app.example/magic-link/${token}`;
       const login = fakeCredential("hunter2", "-pass-value");
       commit(app, `try it, ${code} password=${login}`);
+      // An invisible character does not carry a code past the hiding.
+      await note(91, "read out: your sign-in code is 482\u200b913 at noon");
       await note(90, `mail said ${code}, open ${link} then`);
       const noted = (await start()) ?? "";
       expect(noted).toMatch(/note: mail said .*then/);
+      expect(noted).toMatch(/note: read out: .* at noon/);
       expect(noted).toContain("try it, ");
+
+      await handoff(70, `log in with password=${login} now`);
+      const fresh = (await start()) ?? "";
+      expect(fresh).toMatch(/Request: log in with .* now/);
 
       // As a release before this one stored it.
       const path = await handoff(60, "the gate");
@@ -369,7 +376,7 @@ for (const over of ["store", "vault"] as const) {
       const recorded = (await start()) ?? "";
       expect(recorded).toContain("Request: the gate, ");
       expect(recorded).toMatch(/- Next step: open .*for the gate/);
-      for (const block of [noted, recorded]) {
+      for (const block of [noted, fresh, recorded]) {
         for (const held of ["482913", token, login]) expect(block).not.toContain(held);
       }
     });
