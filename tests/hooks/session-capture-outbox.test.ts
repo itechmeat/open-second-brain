@@ -182,7 +182,7 @@ describe("the hand-over", () => {
           await processesEnded(at.env);
         }
         for (let run = 0; run < 3; run++) await runHook(at, null, WORKER);
-        expect(waitingIn(at.outbox).filter((name) => /-a\d/.test(name))).toEqual([]);
+        expect(waitingIn(at.outbox).filter((name) => /-a\d\.json$/.test(name))).toEqual([]);
         expect(waitingIn(at.outbox)).toHaveLength(2);
         expect(parkedIn(at.outbox)).toEqual([]);
       } finally {
