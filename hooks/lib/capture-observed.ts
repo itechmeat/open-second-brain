@@ -31,14 +31,25 @@ function mayShowRequests(
   return adapter === null || adapter.readOn !== undefined;
 }
 
+/** What the worker can spare for a look. */
+type LookLimits = Pick<ObservedContext, "gitBudgetMs">;
+
 /** Bring the cards of this device in line after `event` was captured in `target`. */
-export async function observeAfter(event: ObservedEvent, target: HookTarget): Promise<void> {
-  const failed = await observe(event, target);
+export async function observeAfter(
+  event: ObservedEvent,
+  target: HookTarget,
+  limits: LookLimits = {},
+): Promise<void> {
+  const failed = await observe(event, target, limits);
   if (failed.length > 0) auditCapture("observed_work_failed", { errors: failed });
 }
 
 /** Returns why sessions were not looked at, each as a code or the name of an error. */
-async function observe(event: ObservedEvent, target: HookTarget): Promise<string[]> {
+async function observe(
+  event: ObservedEvent,
+  target: HookTarget,
+  limits: LookLimits,
+): Promise<string[]> {
   const configPath = defaultConfigPath();
   const [board, install, maintenance, history, rules, sessions] = await Promise.all([
     import("../../src/core/board/index.ts"),
@@ -65,6 +76,7 @@ async function observe(event: ObservedEvent, target: HookTarget): Promise<string
       configPath,
     );
     const context: ObservedContext = {
+      ...limits,
       agent: resolveAgentName(),
       now: new Date(),
       homeDir: homedir(),

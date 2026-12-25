@@ -670,6 +670,21 @@ describe("one budget for what git is asked", () => {
     expect(only().column).toBe("done");
   });
 
+  test("a caller with less time gives git less, never more; with none left only the event is kept", async () => {
+    const at = setup();
+    await worked(at);
+    const { host } = observedContext(at.clock);
+    const { git, given } = slowGit(1);
+    const spent = await at.session.event("turn-over", { host: { ...host, git }, gitBudgetMs: 0 });
+    expect([spent.looked, spent.postponed, given, board()]).toEqual([0, 1, [], []]);
+    await at.session.event("turn-over", { host: { ...host, git }, gitBudgetMs: 5_000 });
+    expect(given[0]! > 4_000 && given[0]! <= 5_000).toBe(true);
+    expect(only().column).toBe("doing");
+    const before = given.length;
+    await at.session.event("turn-over", { host: { ...host, git }, gitBudgetMs: 90_000 });
+    expect(given[before]! > 29_000 && given[before]! <= 30_000).toBe(true);
+  });
+
   test("each read gets what those before it left; used up, nothing moves, and the next run begins with the others", async () => {
     const at = setup();
     const sessions = ["m-1", "m-2", "m-3"].map((id) => {

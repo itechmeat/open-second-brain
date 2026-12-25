@@ -148,10 +148,11 @@ class GitBudgetSpentError extends Error {
 
 /** The reads of git of one run, which share one budget: each gets what those before it left. */
 class BudgetedGit {
-  #left = OBSERVED_GIT_BUDGET_MS;
+  #left: number;
   readonly #git: ObservedGit;
-  constructor(git: ObservedGit) {
+  constructor(git: ObservedGit, budgetMs: number) {
     this.#git = git;
+    this.#left = budgetMs;
   }
   get spent(): boolean {
     return this.#left < GIT_LEAST_MS;
@@ -217,6 +218,8 @@ export interface ObservedContext {
   readonly source: BoardStoreSource;
   readonly boardHost: BoardHost;
   readonly host: ObservedHost;
+  /** What the caller has left for git, when that is less than {@link OBSERVED_GIT_BUDGET_MS}. */
+  readonly gitBudgetMs?: number;
 }
 
 /** Why the look at a session wrote nothing, or not all: a code or the name of an error, never a text. */
@@ -729,7 +732,10 @@ export async function observeWork(
   if (store === null || !boardHeld(store) || !boardCaptureOn(store)) return answer;
   const storeId = store.storeId;
   const now = context.now.getTime();
-  const git = new BudgetedGit(context.host.git);
+  const git = new BudgetedGit(
+    context.host.git,
+    Math.min(OBSERVED_GIT_BUDGET_MS, context.gitBudgetMs ?? OBSERVED_GIT_BUDGET_MS),
+  );
   const run: ObservedRun = { vault, store, git, context };
   let own: string | null = null;
   if (event !== null) {
