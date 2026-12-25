@@ -76,7 +76,10 @@ const PLACEHOLDER = REDACTION_PLACEHOLDER;
 const PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***";
-const PRIVATE_PLACEHOLDER_PATTERN = PRIVATE_REGION_PLACEHOLDER.replace(/\*/g, "\\*");
+const PRIVATE_PLACEHOLDER_PATTERN = PRIVATE_REGION_PLACEHOLDER.replace(
+  /[.*+?^${}()|[\]\\]/g,
+  "\\$&",
+);
 
 /**
  * Maximum input size scanned by `redactRawOutput`. Receipts have no
