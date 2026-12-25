@@ -202,10 +202,14 @@ function checkpointPayloadFields(input: SessionCheckpointInput): Record<string, 
       raw: s.raw,
       source: s.source ? [...s.source] : undefined,
     })),
-    request: input.request,
-    decisions: input.decisions ? [...input.decisions] : undefined,
-    learnings: input.learnings ? [...input.learnings] : undefined,
-    next_steps: input.nextSteps ? [...input.nextSteps] : undefined,
+    // Hashed as the summary stores them, without one-time codes and login
+    // links: a digest of the original beside it would tell a short code.
+    ...stripSignInSecretsIn({
+      request: input.request,
+      decisions: input.decisions ? [...input.decisions] : undefined,
+      learnings: input.learnings ? [...input.learnings] : undefined,
+      next_steps: input.nextSteps ? [...input.nextSteps] : undefined,
+    }),
     diary: input.diary,
     // `host` and `sourceTurnIds` are written to disk (appendSessionSummary), so
     // a retry with the same session id but different provenance must raise the
@@ -268,9 +272,7 @@ function saveUnderConfig(
 
   const createdAt = input.createdAt ?? isoSecond(new Date());
   const key = checkpointKey(sessionId);
-  // Hashed without one-time codes and login links, as the summary is stored:
-  // the digest of the original beside it would tell a short code.
-  const contentHash = computePayloadHash(stripSignInSecretsIn(checkpointPayloadFields(input)));
+  const contentHash = computePayloadHash(checkpointPayloadFields(input));
 
   // Whole-checkpoint idempotency consult BEFORE any write: a matching
   // retry short-circuits to a deduped no-op; a differing payload for the

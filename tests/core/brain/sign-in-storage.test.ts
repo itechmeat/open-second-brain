@@ -14,6 +14,7 @@ import { safeContinuityPayload } from "../../../src/core/audit/continuity/redact
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { sanitizePayloadText } from "../../../src/core/brain/payload-registry.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
+import { IdempotencyPayloadMismatchError } from "../../../src/core/brain/idempotency-ledger.ts";
 import { saveSessionCheckpoint } from "../../../src/core/brain/session-checkpoint.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { appendSessionSummary } from "../../../src/core/brain/session-summary.ts";
@@ -285,6 +286,18 @@ describe("received text is stored without sign-in secrets", () => {
       }).deduped;
     expect(checkpoint("482913")).toBe(false);
     expect(checkpoint("731946")).toBe(true);
+    // What is stored as it was given still tells two checkpoints apart.
+    const withDiary = (code: string) =>
+      saveSessionCheckpoint(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+        sessionId: "diary-session",
+        agent: "test-agent",
+        diary: `Your sign-in code is ${code}`,
+      });
+    withDiary("482913");
+    expect(() => withDiary("731946")).toThrow(IdempotencyPayloadMismatchError);
   });
 
   test("a cut of a long text parts no code from the words that name it", () => {

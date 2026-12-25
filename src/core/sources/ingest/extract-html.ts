@@ -25,6 +25,7 @@ import {
   PRIVATE_REGION_PLACEHOLDER,
   redactRawOutput,
   stripPrivateRegions,
+  stripSignInSecrets,
 } from "../../redactor.ts";
 import { oneLine } from "./one-line.ts";
 import { SOURCE_HASH_MAX_BYTES } from "../intake/source-trust.ts";
@@ -341,7 +342,7 @@ const CUT_MARK = "…";
 function keptHeading(folded: string): string {
   const windowCut = folded.length > HEADING_SCAN_MAX_CHARS;
   const window = windowCut ? codePointPrefix(folded, HEADING_SCAN_MAX_CHARS) : folded;
-  const kept = oneLine(redactRawOutput(window, HEADING_REDACTION));
+  const kept = oneLine(redactRawOutput(stripSignInSecrets(window), HEADING_REDACTION));
   return capCodePoints(windowCut ? `${kept}${CUT_MARK}` : kept, HTML_HEADING_MAX_CHARS);
 }
 
