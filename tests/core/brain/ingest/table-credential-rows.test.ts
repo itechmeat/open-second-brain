@@ -166,6 +166,26 @@ describe("a settings table", () => {
     }
   });
 
+  test("a code in any cell is hidden in the note and in the archived copy, the cells beside it stay", () => {
+    for (const body of [
+      "Your verification code\n\n482913",
+      "Your verification code\r\nPlease enter it below\r\n482913",
+      'Your ""Example"" code is 482913',
+    ]) {
+      const rows = (cell: string) => `subject,body,city\nhello,"${cell}",Oslo\nbye,"a, b",Paris\n`;
+      const out = stored(rows(body));
+      expect(out.archive).toBe(rows(body.replace("482913", REDACTION_PLACEHOLDER)));
+      expect(out.note).not.toContain("482913");
+      expect(out.note).toContain(" | Oslo");
+    }
+    // The word in the next cell is no part of the text.
+    expect(stored("body\tunit\nYour code is 48291\tlines\n", "a.tsv").archive).toBe(
+      `body\tunit\nYour code is ${REDACTION_PLACEHOLDER}\tlines\n`,
+    );
+    const plain = 'subject,body,city\ninvoice,"Paid\n\n482913",Oslo\n';
+    expect(stored(plain).archive).toBe(plain);
+  });
+
   test("a setting whose name starts like a task or holds an interface word is a setting", () => {
     for (const name of [
       "TEST_API_KEY",

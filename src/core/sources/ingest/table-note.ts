@@ -627,7 +627,7 @@ function placedRecords(text: string, delimiter: string, csv: boolean): PlacedRec
  * The text of the CSV or TSV source at `path` with the cells that hold a
  * credential by their name replaced: the value of a setting named as one,
  * and the column headed as one, with the cells past the header under a last
- * heading. A login link and the code of a site go out of their cell. Every other character stays,
+ * heading. One-time codes and login links go out of their cell. Every other character stays,
  * quoting and line ends included. Private regions are expected to be taken
  * out already.
  */
@@ -660,12 +660,14 @@ export function hideTableCredentials(path: string, text: string): string {
           isHeader || isName ? null : columnNames[Math.min(column, layout.width - 1)]!;
         if (holdsValue(column) || heading === "credential" || hidesValue(heading, cell)) {
           edits.push({ span, text: REDACTION_PLACEHOLDER });
-        } else if (readings.length === 1 && /:\/\/|#/u.test(cell)) {
+        } else if (readings.length === 1) {
           // Without its quotes, since a code may have to end the text it is
           // in; text may follow the closing quote.
           const close = csv && text[span.start] === '"' ? text.lastIndexOf('"', span.end - 1) : -1;
           const inner = close > span.start ? { start: span.start + 1, end: close } : span;
-          edits.push({ span: inner, text: stripSignInSecrets(text.slice(inner.start, inner.end)) });
+          const given = text.slice(inner.start, inner.end);
+          const kept = stripSignInSecrets(given);
+          if (kept !== given) edits.push({ span: inner, text: kept });
         }
       }
     }
