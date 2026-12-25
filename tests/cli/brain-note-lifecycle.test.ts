@@ -509,3 +509,19 @@ test("a folder move that leaves a held note behind names it and exits 1", async 
     letGo();
   }
 });
+
+test("a folder move names a note whose links it could not rewrite", async () => {
+  note("Projects/Old/a.md", "alpha\n");
+  note("Ref.md", "see [[Projects/Old/a]]\n");
+  const letGo = holdNote(join(vault, "Ref.md"));
+  try {
+    const args = ["brain", "note-lifecycle", "rename-folder", "Projects/Old", "New"];
+    const res = await runCli([...args, "--vault", vault, "--apply"], {
+      env: { OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "40" },
+    });
+    expect(res.stdout).toContain("NOT rewritten (still naming Projects/Old):");
+    expect(res.stdout).toContain("Ref.md: Ref.md was left as it is");
+  } finally {
+    letGo();
+  }
+});
