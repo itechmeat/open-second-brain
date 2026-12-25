@@ -302,7 +302,7 @@ An event leaves the outbox when its capture is complete:
 
 1. While the store is busy, read-only, full or out of reach, the event waits, and the next hook run tries again.
 2. When a worker is killed, the next one repeats the event. Nothing is stored twice: facts and signals are recognised by their content, and the line in the log by the event's id.
-3. An event whose capture failed three times is set aside in `parked`, with the kind of error and its time. `o2b brain doctor` and the next session start name how many there are, never their text.
+3. An event whose capture failed three times is set aside in `parked`, with the kind of error and its time. `o2b brain doctor` and the next session start name how many there are, never their text. Doctor also says how old the oldest is, and names waiting events once one has waited for more than ten minutes, longer than any capture takes.
 4. Waiting and parked events are kept for 14 days, 256 of each at most. When the outbox is full, or a worker cannot be started, the hook captures the event itself.
 
 At the end of a session the same worker writes the handoff note when it is on, ends the session's lines on the pulse board and promotes knowledge gaps when that is on. So a host that stops its end hooks early, as Codex does after 3 seconds, loses none of them once the event is written. A session that ends and is resumed at once keeps its lines. `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` turns the hand-over off: the hook then does all of it before it returns, and no card comes from the work itself, because a host would wait for git.
@@ -900,7 +900,11 @@ the log and the newest handoff pages), shows nothing recorded more than
 30 days ago, and stops after 1.2 seconds
 (`OPEN_SECOND_BRAIN_PROJECT_RESUME_BUDGET_MS` sets another limit): a part
 that was not read in time is left out, and without knowing whether the
-last session left a handoff or digest the block shows no notes of it. It
+last session left a handoff or digest the block shows no notes of it. A
+session that ended a moment ago is shown as ended also while its end still
+waits to be captured. With handoff notes on (`session_handoff`) the start
+waits for the note of such a session, half a second at most and beside the
+limit above; with them off it does not wait. The block
 is on by default; `project_resume_enabled: "false"` in the machine config
 (environment `OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED`) turns it off. A
 child session (`OPEN_SECOND_BRAIN_SESSION_ROLE=child`), an automated run

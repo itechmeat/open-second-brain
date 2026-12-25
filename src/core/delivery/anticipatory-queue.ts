@@ -56,7 +56,7 @@ import { join, posix, win32 } from "node:path";
 
 import { type PlatformDirsEnv, stateRootDir } from "../paths/index.ts";
 import { processAlive, processDirsEnv, processStartIdentity } from "../runtime/index.ts";
-import { CAPTURE_OUTBOX_DIR, STORE_STATE_DIR } from "../store/constants.ts";
+import { CAPTURE_OUTBOX_DIR, CAPTURE_PARKED_DIR, STORE_STATE_DIR } from "../store/constants.ts";
 import {
   gateHolderLiveness,
   type HolderProbes,
@@ -116,7 +116,6 @@ const TMP_STALE_MS = 10 * 60_000;
 const ENTRY_SUFFIX = ".json";
 const TMP_SUFFIX = ".tmp";
 const LOCKS_DIR = "locks";
-const PARKED_DIR = "parked";
 const OUTBOX_WORKER_LOCK = "worker";
 const NOTE_SUFFIX = ".note";
 const NO_SESSION = "none";
@@ -338,7 +337,7 @@ function resumedAfter(end: Slot, slots: ReadonlyArray<Slot>): boolean {
 /** Look at the outbox `dir`. Throws when a folder is there and cannot be listed. */
 export function inspectCaptureOutbox(dir: string): CaptureOutboxState {
   const waiting = slotsIn(dir);
-  const parked = slotsIn(join(dir, PARKED_DIR));
+  const parked = slotsIn(join(dir, CAPTURE_PARKED_DIR));
   return {
     waiting: waiting.length,
     parked: parked.length,
@@ -536,7 +535,7 @@ function errorClass(error: unknown): string {
 
 /** Set an entry aside. The note is written first: an entry is never parked without its reason. */
 function parkEntry(run: Run, slot: Slot, reason: string): void {
-  const parked = join(run.dir, PARKED_DIR);
+  const parked = join(run.dir, CAPTURE_PARKED_DIR);
   mkdirSync(parked, { recursive: true, mode: 0o700 });
   const note = JSON.stringify({ error: reason, at: new Date(run.now()).toISOString() });
   writeFileSync(join(parked, `${slot.key}${NOTE_SUFFIX}`), note, { mode: 0o600 });
@@ -558,7 +557,7 @@ function readSlot({ form }: Tools, path: string): ReadCaptureEntry | null {
 function contextOf(dir: string, slot: Slot): CaptureContext {
   const othersAt = (): number[] => {
     if (slot.session === null) return [];
-    return [...slotsIn(dir), ...slotsIn(join(dir, PARKED_DIR))]
+    return [...slotsIn(dir), ...slotsIn(join(dir, CAPTURE_PARKED_DIR))]
       .filter((other) => other.session === slot.session && other.kind === "event")
       .filter((other) => other.key !== slot.key)
       .map((other) => other.at)
@@ -877,7 +876,7 @@ export async function captureClaimedEntry(
  */
 async function keepHouse(run: Run): Promise<number> {
   const { dir, tools } = run;
-  const parkedDir = join(dir, PARKED_DIR);
+  const parkedDir = join(dir, CAPTURE_PARKED_DIR);
   // An event from the future (the clock was moved back) has not expired.
   const over = (slot: Slot): boolean => run.now() - slot.at > CAPTURE_ENTRY_MAX_AGE_MS;
   let expired = 0;

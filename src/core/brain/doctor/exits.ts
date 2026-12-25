@@ -271,6 +271,18 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "partition must first be added on one; the finding names which of the two applies",
   },
   {
+    code: "capture-events-parked",
+    reason:
+      "the capture of the event failed at every attempt, and the kind of error is in the note " +
+      "beside it; nothing takes a given-up event back, so what is left is to read the note",
+  },
+  {
+    code: "capture-events-waiting",
+    reason:
+      "the events are tried again by the next event of a session; what keeps them back is a " +
+      "refusal of the store, which has a finding and an exit of its own",
+  },
+  {
     code: "store-clock-unreadable",
     reason:
       "the file that holds this device's saved clock is there and could not be read (permissions, " +

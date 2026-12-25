@@ -32,8 +32,8 @@ import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const { readRulesBlock, RulesBlockError } = await openInstall().rulesBlock();
 
-/** The members one owner exports as they are; `migrationSite` is composed of three. */
-const OWNED: Omit<DoctorHost, "migrationSite"> = {
+/** The members one owner exports as they are; the two left out are composed. */
+const OWNED: Omit<DoctorHost, "migrationSite" | "captureOutbox"> = {
   discoverConfig: config.discoverConfig,
   readDeviceId: config.readDeviceId,
   resolveAgentName: config.resolveAgentName,
@@ -52,7 +52,7 @@ const OWNED: Omit<DoctorHost, "migrationSite"> = {
 };
 
 const EXPORTED = Object.keys(OWNED) as ReadonlyArray<keyof typeof OWNED>;
-const MEMBERS: ReadonlyArray<keyof DoctorHost> = [...EXPORTED, "migrationSite"];
+const MEMBERS: ReadonlyArray<keyof DoctorHost> = [...EXPORTED, "migrationSite", "captureOutbox"];
 
 let vault: string;
 
@@ -84,7 +84,7 @@ test("the file of the record imports no entry unit", () => {
   const source = readFileSync("src/core/serving/diagnostic-host.ts", "utf8");
   const targets = [...source.matchAll(/from "([^"]+)"/gu)].map((match) => match[1]!);
   expect(targets.length).toBeGreaterThan(0);
-  expect(targets.filter((target) => !/^\.\.\/(?!\.)/u.test(target))).toEqual([]);
+  expect(targets.filter((target) => !/^(?:node:|\.\.\/(?!\.))/u.test(target))).toEqual([]);
 });
 
 test("a pass and a repair refuse a record that lacks a member, and touch nothing", () => {

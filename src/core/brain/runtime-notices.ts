@@ -27,7 +27,7 @@
 
 import { pathPresent } from "../fs/index.ts";
 import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { relocationSurface } from "../store-migration/relocation-surface.ts";
@@ -71,7 +71,8 @@ import {
   type PlatformDirsEnv,
 } from "../paths/index.ts";
 import { storeMachinePlace } from "../config.ts";
-import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { CAPTURE_OUTBOX_DIR, CAPTURE_PARKED_DIR } from "../store/constants.ts";
+import { resolveConfiguredStoreRoot, storesStateDir } from "../store/store-paths.ts";
 import { processFacts } from "../runtime/process-identity.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
 import type {
@@ -290,6 +291,23 @@ function collectRuntimeNoticesJudged(
     // best-effort
   }
 
+  // Session events whose capture was given up: what they held is not in the
+  // brain. The names in one folder are counted and no file is opened.
+  try {
+    const events = opts.withholdsPrivate === true ? 0 : parkedCaptureEvents(opts.platformDirsEnv);
+    if (events > 0) {
+      notices.push(
+        notice(
+          "capture_events_parked",
+          "warning",
+          `${events} session event(s) could not be captured and were set aside, so what they held is not in the brain.`,
+        ),
+      );
+    }
+  } catch {
+    // best-effort
+  }
+
   // The update's own lines: the automatic store migration (change
   // auto-store-migration, design D6), the store's move into the vault and
   // the automatic removal of the legacy tree (patch 2.0.1). Status and
@@ -427,6 +445,12 @@ function collectRuntimeNoticesJudged(
   }
 
   return notices;
+}
+
+function parkedCaptureEvents(platformDirsEnv: PlatformDirsEnv): number {
+  const parked = join(storesStateDir(platformDirsEnv), CAPTURE_OUTBOX_DIR, CAPTURE_PARKED_DIR);
+  if (!existsSync(parked)) return 0;
+  return readdirSync(parked).filter((name) => name.endsWith(".json")).length;
 }
 
 /** Longest the quoted failure reason may be, so the line stays short. */

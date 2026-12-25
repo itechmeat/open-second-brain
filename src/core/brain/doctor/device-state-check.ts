@@ -1,7 +1,8 @@
 /**
  * Doctor findings on this machine's device-local state directory: a saved
- * clock that is damaged or cannot be read, and another device's entries
- * (design D1, task 2.12).
+ * clock that is damaged or cannot be read, another device's entries (design
+ * D1, task 2.12), and captured session events that are not in the brain
+ * (change capture-own-words, design 2.6).
  *
  * Every store write needs this device's saved clock. One that does not
  * read as a clock refuses them all until it is set again, so the finding
@@ -19,6 +20,13 @@
  * Silent when no store is known on this machine, when its state directory
  * does not exist, and when this machine has no device id (nothing then
  * tells its own entries from another's). Read-only.
+ *
+ * The captured events lie beside the directories of the stores and belong
+ * to none of them, so they are looked at with no store too. A finding names
+ * how many there are and how old the oldest is, never what one holds, and a
+ * caller below local reach gets none. Events that wait are named only once
+ * the oldest waits longer than a worker takes: a few that wait are the
+ * usual state of a machine in use.
  */
 
 import { foreignDeviceEntries } from "../../store/device-state-scan.ts";
@@ -26,6 +34,7 @@ import { clockFilePath } from "../../store/clock-store.ts";
 import { configuredStoreLocationFacts } from "../../store/store-location.ts";
 import { readSavedClock, StoreClockDamagedError } from "../../store-engine/index.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 
 /** The device-local state directory holds entries keyed by another device id. */
 export const STORE_DEVICE_STATE_FOREIGN_CODE = "store-device-state-foreign";
@@ -35,6 +44,12 @@ export const STORE_CLOCK_DAMAGED_CODE = "store-clock-damaged";
 
 /** The saved clock of this device is there and cannot be read. */
 export const STORE_CLOCK_UNREADABLE_CODE = "store-clock-unreadable";
+
+/** Captured session events were given up after their last attempt. */
+export const CAPTURE_EVENTS_PARKED_CODE = "capture-events-parked";
+
+/** Captured session events wait longer than a worker needs. */
+export const CAPTURE_EVENTS_WAITING_CODE = "capture-events-waiting";
 
 /** Entries named per device before the rest are only counted. */
 const SAMPLE = 3;
@@ -82,9 +97,55 @@ function checkClock(where: { stateDir: string; device: string }, out: DoctorFind
   }
 }
 
+const HOUR_MS = 60 * 60_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** An age in the largest unit it fills. */
+function age(ms: number): string {
+  if (ms >= DAY_MS) return `${Math.floor(ms / DAY_MS)} day(s)`;
+  if (ms >= HOUR_MS) return `${Math.floor(ms / HOUR_MS)} hour(s)`;
+  return `${Math.max(0, Math.floor(ms / 60_000))} minute(s)`;
+}
+
+function checkCaptureOutbox(ctx: StoreSideCheckContext, out: DoctorFindings): void {
+  if (withholdsPrivate(ctx)) return;
+  const outbox = ctx.host.captureOutbox();
+  if (outbox === null) return;
+  const now = ctx.now.getTime();
+  const kept = `${Math.round(outbox.keptMs / DAY_MS)} days`;
+  if (outbox.oldestParkedAt !== null) {
+    out.issues.push({
+      severity: "warning",
+      code: CAPTURE_EVENTS_PARKED_CODE,
+      path: outbox.parkedDir,
+      message:
+        `${outbox.parked} session event(s) could not be captured and were set aside, the oldest ` +
+        `${age(now - outbox.oldestParkedAt)} ago: what they held is not in the brain. The note ` +
+        `beside each names the kind of error. They are deleted ${kept} after they were recorded`,
+    });
+  }
+  if (outbox.oldestWaitingAt !== null && now - outbox.oldestWaitingAt > outbox.workerMs) {
+    out.issues.push({
+      severity: "warning",
+      code: CAPTURE_EVENTS_WAITING_CODE,
+      path: outbox.dir,
+      message:
+        `${outbox.waiting} session event(s) wait to be captured, the oldest for ` +
+        `${age(now - outbox.oldestWaitingAt)}. They are tried again at each event of a session; ` +
+        "when they stay, the store refuses their writes, and its own findings say why. An event " +
+        `that waits longer than ${kept} is dropped and counted as a skipped write`,
+    });
+  }
+}
+
 export const deviceStateCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
+    try {
+      checkCaptureOutbox(ctx, out);
+    } catch {
+      // A folder that cannot be listed hides no finding on the clock.
+    }
     const where = located(ctx);
     if (where === null) return;
     checkClock(where, out);

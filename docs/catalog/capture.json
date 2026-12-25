@@ -116,7 +116,7 @@
       "limits": [
         "Text a host or Open Second Brain put into a user turn is left out; assistant output gives no fact",
         "Records nothing for a dream session, and only the audit row for an ignored session",
-        "The hook exits 0; doctor and the next session start name parked events by number and age"
+        "The hook exits 0; doctor and the next session start count parked events, doctor also ones waiting over 10 min"
       ],
       "surfaces": {
         "cli": ["brain session-hook"],
