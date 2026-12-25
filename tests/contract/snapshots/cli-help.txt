@@ -534,7 +534,7 @@ o2b search - Search the vault index:
   search index                  Incrementally update the search index
       flags: --vault --config --db --embeddings --force --force-cost --concurrency --verbose --progress --freshen --freshen-state --unrecorded
   search reindex                Rebuild the search index
-      flags: --vault --config --db --embeddings --force-cost --concurrency --verbose --progress --cron-template --interval --format --self-heal --unrecorded
+      flags: --vault --config --db --embeddings --force-cost --concurrency --verbose --progress --cron-template --interval --format --self-heal --unrecorded --skip-unreadable
   search watch                  Watch the vault and incrementally sync the index on .md edits
   search status                 Print search index status
   search check                  Run search pre-flight diagnostics; --integrity adds a full structural scan of the index file, --no-probe skips the live embedding-provider call

@@ -7,6 +7,7 @@ import type {
   EventTimeStatus,
   FreshenStatus,
   IndexCensus,
+  IndexStats,
   IndexStatusSnapshot,
   ParkedIndexStatus as ParkedIndexReport,
   SearchGroupsOf,
@@ -61,6 +62,9 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
   const { openPolicy } = await import("../../../core/brain/policy/index.ts");
   const scope = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
   const behind = status.exists ? await indexBehindCount(cfg, scope) : null;
+  // Only this command names them: they are local paths, and finding them
+  // takes a walk of the vault.
+  const unread = behind?.unread ?? [];
   const freshen = status.exists
     ? freshenStatus(cfg, status.lastIndexedAt, undefined, behind?.behind ?? null)
     : null;
@@ -82,6 +86,11 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
         ...(serializeIndexStatus(status) as Record<string, unknown>),
         ...(eventTime !== null ? { event_time: serializeEventTimeStatus(eventTime) } : {}),
         ...(freshen !== null ? { freshen: serializeFreshenStatus(freshen) } : {}),
+        // Conditional: with every indexed note's path readable the payload
+        // is the one emitted before this field existed.
+        ...(unread.length > 0
+          ? { unread: unread.map(({ path, kept, message }) => ({ path, kept, message })) }
+          : {}),
         ...(census !== null ? censusJson(census, { estimateIndexBuild }) : {}),
         // Conditional: an index with nothing parked beside it emits
         // exactly the payload it emitted before this field existed.
@@ -107,6 +116,7 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
         renderEventTimeStatus,
       },
       parked,
+      unread,
     ),
   );
   // no-dead-ends, phase 3: the pointer used to be spliced into the
@@ -173,6 +183,21 @@ function renderParkedIndexes(
   return lines;
 }
 
+type UnreadPaths = NonNullable<IndexStats["unread"]>;
+
+/** How many unread paths the text output names; `--json` names all. */
+const UNREAD_PATH_CAP = 20;
+
+/** The paths that cannot be read now, whose indexed notes the next run keeps. */
+function renderUnread(unread: UnreadPaths): string {
+  const named = unread
+    .slice(0, UNREAD_PATH_CAP)
+    .map((u) => `${u.path} (${u.kept} indexed note(s) kept)`);
+  const more = unread.length - named.length;
+  if (more > 0) named.push(`and ${more} more (--json names all)`);
+  return `unread:              ${named.join(", ")}`;
+}
+
 function renderStatusHuman(
   s: IndexStatusSnapshot,
   eventTime: EventTimeStatus | null,
@@ -193,6 +218,7 @@ function renderStatusHuman(
     | "renderEventTimeStatus"
   >,
   parked: ReadonlyArray<ParkedIndexReport> = [],
+  unread: UnreadPaths = [],
 ): string {
   if (!s.exists) {
     // A parked index beside no live index is the index: the next open of
@@ -229,6 +255,7 @@ function renderStatusHuman(
   lines.push(`last_indexed_at:     ${s.lastIndexedAt ?? "(never)"}`);
   lines.push(`last_full_index_at:  ${s.lastFullIndexAt ?? "(never)"}`);
   if (freshen !== null) lines.push(...renderFreshenStatus(freshen));
+  if (unread.length > 0) lines.push(renderUnread(unread));
   if (eventTime !== null) lines.push(`event_time:          ${renderEventTimeStatus(eventTime)}`);
   // The oversize-chunk census when it could NOT run. Above the warnings
   // and not among them, deliberately: this line reports a check that did

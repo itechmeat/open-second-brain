@@ -407,6 +407,10 @@ async function runFreshenChild(
  * which is the only place such a run can be read from afterwards and the
  * only thing its two rows pair on. `--unrecorded` marks a run started for a
  * request that may only read: it heals the same and records nothing.
+ *
+ * `--skip-unreadable` publishes the rebuilt index also when notes of the
+ * live one are missing from it because they could not be read; without it
+ * such a rebuild is refused and the live index stays.
  */
 export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<number> {
   const { flags } = parseFlags(argv, {
@@ -422,6 +426,7 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
     format: { type: "string" },
     "self-heal": { type: "string" },
     unrecorded: { type: "boolean" },
+    "skip-unreadable": { type: "boolean" },
   });
   return runAsReader(flagBoolean(flags, "unrecorded"), () => runSearchReindex(argv, flags));
 }
@@ -494,6 +499,7 @@ async function runSearchReindex(
       safeguard: reindexSafeguard(flags),
       embeddings: flagBoolean(flags, "embeddings"),
       forceCost: flagBoolean(flags, "force-cost"),
+      skipUnreadable: flagBoolean(flags, "skip-unreadable"),
       signal: interrupt.signal,
       // The release step the rebuild prints names the index this rebuild
       // acts on: the target the caller resolved, carried in.
@@ -534,6 +540,15 @@ async function runSearchReindex(
     }
     if (err instanceof SafeguardAbortError) {
       return reportInterrupted(interrupt, err, flagBoolean(flags, "json"));
+    }
+    // The message names no path, because it travels further than this
+    // console (`SearchErrorOptions.unread`).
+    if (err instanceof SearchError) {
+      for (const u of err.unread ?? []) {
+        process.stderr.write(
+          `could not be read: ${u.path} (${u.notes} indexed note(s)): ${u.message}\n`,
+        );
+      }
     }
     throw err;
   } finally {
@@ -698,6 +713,18 @@ function jsonForStats(
           }),
     },
     errors: stats.errors.map((e) => ({ path: e.path, message: e.message })),
+    // Conditional: a run that read every path emits the payload it emitted
+    // before this field existed.
+    ...(stats.unread === undefined
+      ? {}
+      : {
+          unread: stats.unread.map((u) => ({
+            path: u.path,
+            kept: u.kept,
+            ...(u.leftOut === undefined ? {} : { left_out: u.leftOut }),
+            message: u.message,
+          })),
+        }),
     // Unit F. Conditional so a vault with no malformed frontmatter emits
     // exactly the payload it emitted before this field existed.
     ...(stats.frontmatterNotices.length > 0
@@ -732,6 +759,22 @@ function jsonForStats(
   };
 }
 
+/** How many unread paths the text report lists; `--json` lists all. */
+const UNREAD_PATH_CAP = 20;
+
+/** The paths the run could not read, with what became of the notes under each. */
+function renderUnread(unread: NonNullable<IndexStats["unread"]>): string[] {
+  const lines = [`  could not be read: ${unread.length} path(s)`];
+  for (const u of unread.slice(0, UNREAD_PATH_CAP)) {
+    const left = u.leftOut === undefined ? "" : `, ${u.leftOut} left out`;
+    lines.push(`    - ${u.path}: ${u.kept} indexed note(s) kept${left}`);
+  }
+  if (unread.length > UNREAD_PATH_CAP) {
+    lines.push(`    - and ${unread.length - UNREAD_PATH_CAP} more (--json lists all)`);
+  }
+  return lines;
+}
+
 function renderStatsHuman(stats: IndexStats, cfg: ResolvedSearchConfig): string {
   const lines: string[] = [];
   // With no vault the index holds the brain store's records only.
@@ -764,6 +807,7 @@ function renderStatsHuman(stats: IndexStats, cfg: ResolvedSearchConfig): string 
   if (stats.chunkWindow !== undefined) {
     lines.push(`  chunk window: ${describeChunkWindow(stats.chunkWindow)}`);
   }
+  if (stats.unread !== undefined) lines.push(...renderUnread(stats.unread));
   if (stats.errors.length > 0) {
     lines.push(`  errors:`);
     for (const e of stats.errors) lines.push(`    - ${e.path}: ${e.message}`);

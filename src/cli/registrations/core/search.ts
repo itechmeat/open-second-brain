@@ -150,6 +150,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
           flag("format", "string"),
           flag("self-heal", "string"),
           flag("unrecorded", "boolean"),
+          flag("skip-unreadable", "boolean"),
         ]),
         command("watch", "Watch the vault and incrementally sync the index on .md edits"),
         command("status", "Print search index status"),
