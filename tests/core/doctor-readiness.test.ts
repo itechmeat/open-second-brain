@@ -31,7 +31,7 @@ import {
   probeRuntimeAdapterWiring,
   probeWritebackContract,
   runReadinessProbes,
-  spawnClientVersion,
+  askClient,
   withReadinessTimeout,
 } from "../../src/core/install/doctor-readiness.ts";
 import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/dispatch.ts";
@@ -89,6 +89,11 @@ afterEach(() => {
 function writeConfig(body: string): void {
   writeFileSync(configPath, `vault: "${tmp}"\n${body}`);
 }
+
+/** No client program is on this machine, whatever the developer has installed. */
+const noClients = async (): Promise<never> => {
+  throw Object.assign(new Error("not here"), { code: "ENOENT" });
+};
 
 /** The install-state probe's fixed inputs: this vault, this fake HOME. */
 function installedRuntimeOpts() {
@@ -417,6 +422,7 @@ describe("runReadinessProbes", () => {
       config: configPath,
       home,
       cwd: tmp,
+      clientVersionRunner: noClients,
       configPath: defaultConfigPath(),
     });
     expect(report.probes.length).toBe(Object.keys(READINESS_PROBE).length);
@@ -1039,6 +1045,7 @@ describe("probeRegisteredCommands", () => {
       vault: tmp,
       config: configPath,
       home,
+      clientVersionRunner: noClients,
       configPath: defaultConfigPath(),
     });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.registeredCommands);
@@ -1308,6 +1315,7 @@ describe("probeWritebackContract", () => {
       config: configPath,
       home,
       cwd: tmp,
+      clientVersionRunner: noClients,
       configPath: defaultConfigPath(),
     });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.writebackContract);
@@ -1470,7 +1478,7 @@ describe("probeClientVersions", () => {
         `setTimeout(() => {}, ${hangMs});`,
       ].join("\n");
       const v = await probeClientVersions(
-        versionsOpts(() => spawnClientVersion([process.execPath, "-e", source], budgetMs)),
+        versionsOpts(() => askClient([process.execPath, "-e", source], budgetMs)),
       );
       expect(v.rows![0]!.status).toBe(READINESS_STATUS.unknown);
       expect(v.rows![0]!.detail).toContain("timed out");
@@ -1506,9 +1514,7 @@ describe("probeClientVersions", () => {
     // child answered - the ask must settle on the child's exit and read
     // what stdout buffered, not on the pipe closing.
     const v = await probeClientVersions(
-      versionsOpts(() =>
-        spawnClientVersion(["sh", "-c", "printf 'codex-cli 9.9.9\\n'; sleep 5 &"], 1000),
-      ),
+      versionsOpts(() => askClient(["sh", "-c", "printf 'codex-cli 9.9.9\\n'; sleep 5 &"], 1000)),
     );
     expect(v.status).toBe(READINESS_STATUS.pass);
     expect(v.rows![0]!.status).toBe(READINESS_STATUS.pass);

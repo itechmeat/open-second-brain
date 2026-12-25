@@ -80,7 +80,8 @@ async function report(
     searchOperations,
     platformDirsEnv: processDirsEnv(),
     clientVersionRunner: async (argv) => {
-      asked.push(argv.join(" "));
+      // The other probes of the report ask as well, for the plugins.
+      if (argv.includes("--version")) asked.push(argv.join(" "));
       if (answer instanceof Error) throw answer;
       return answer;
     },

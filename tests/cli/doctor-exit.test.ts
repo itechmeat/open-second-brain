@@ -25,6 +25,7 @@ import { READINESS_STATUS, type ReadinessReport } from "../../src/core/install/d
 import { manifestPath } from "../../src/core/install/manifest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { pathWithoutClaude } from "../helpers/without-claude.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -100,6 +101,7 @@ describe("o2b doctor --readiness end to end", () => {
     VAULT_DIR: "",
     OPEN_SECOND_BRAIN_SEARCH_SEMANTIC: "false",
     HOME: tmp,
+    PATH: pathWithoutClaude(),
   });
 
   test("an install manifest that will not parse exits 6, not 0 and not 1", async () => {

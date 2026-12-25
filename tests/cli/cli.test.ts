@@ -20,6 +20,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { FAKE_GITHUB_SECRET } from "../helpers/fake-credentials.ts";
 import { makeTestStore } from "../helpers/test-store.ts";
 import { pinHome } from "../helpers/temp-dir.ts";
+import { pathWithoutClaude } from "../helpers/without-claude.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -231,6 +232,7 @@ describe("doctor", () => {
     VAULT_DIR: "",
     OPEN_SECOND_BRAIN_SEARCH_SEMANTIC: "false",
     HOME: tmp,
+    PATH: pathWithoutClaude(),
   });
 
   test("without --readiness the output has no readiness section (byte-identical opt-out)", async () => {

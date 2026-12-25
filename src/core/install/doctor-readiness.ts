@@ -83,6 +83,11 @@
  * proved `fail`, because the operative host never sees the gate. For Claude
  * Code it also grades the files above the vault, the user's setting and the
  * version, each of which can keep `AGENTS.md` unread.
+ *
+ * The `host_skills` probe names the shipped skills Claude Code does not offer
+ * in the vault. What its list of plugins says is judged in
+ * `skill-visibility.ts`; every other recorded host gets a line that says
+ * "unknown" and why, and no part in the verdict.
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -93,7 +98,7 @@ import { delimiter, join, resolve as resolvePath } from "node:path";
 import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
 import { homedir } from "node:os";
 import { openDecisionModel } from "../decision-model/index.ts";
-import { processDirsEnv } from "../runtime/index.ts";
+import { loadAgentPrograms, processDirsEnv } from "../runtime/index.ts";
 import {
   COMMAND_PROBE_VERDICT,
   CommandProbeError,
@@ -109,6 +114,13 @@ import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import { buildPayload } from "./payload.ts";
 import { defaultRegistry } from "./registry.ts";
 import { registerAllAdapters } from "./adapters/all.ts";
+import { installOrigin } from "./origin.ts";
+import {
+  claudeCodeSkills,
+  PLUGIN_LIST_COMMAND,
+  skillTextLine,
+  type SkillVisibility,
+} from "./skill-visibility.ts";
 import { looksLikeServerEntry } from "./adapters/opencode.ts";
 import type {
   ClaudeCodeInstructionRow,
@@ -141,6 +153,7 @@ export const READINESS_PROBE = {
   registeredCommands: "registered_commands",
   clientVersions: "client_versions",
   writebackContract: "writeback_contract",
+  hostSkills: "host_skills",
   decisionModel: "decision_model",
 } as const;
 
@@ -387,15 +400,24 @@ export interface ReadinessOptions {
    */
   readonly loadInstallBlockSafe?: InstallBlockReader;
   /**
-   * Ask one client binary its version. Injected only by tests, which
-   * cannot install clients; the product spawns `argv` asynchronously
-   * (see {@link probeClientVersions} for why async). A throw reads
-   * `unknown`, never `fail` - the same contract
+   * Ask one client binary something, its version in most cases. Injected
+   * only by tests, which cannot install clients; the product spawns `argv`
+   * asynchronously (see {@link probeClientVersions} for why async). A throw
+   * reads `unknown`, never `fail` - the same contract
    * {@link isWriterLockHeld}-style probes observe.
    */
   readonly clientVersionRunner?: (
     argv: ReadonlyArray<string>,
+    how?: ClientAsk,
   ) => Promise<{ readonly exitCode: number; readonly stdout: string }>;
+}
+
+/** What an ask of a client program needs beside its command. */
+export interface ClientAsk {
+  /** The folder the program is started in; that of this process by default. */
+  readonly cwd?: string;
+  /** Read the answer to its end and not only its first line. */
+  readonly whole?: boolean;
 }
 
 // ----- Timeout wrapper ------------------------------------------------------
@@ -1309,14 +1331,16 @@ const CLIENT_VERSION_COMMANDS: Readonly<Record<string, ReadonlyArray<string> | n
 const CLIENT_VERSION_MAX_LENGTH = 200;
 
 /**
- * The product runner: an ASYNC spawn, not `spawnSync`.
+ * The product runner: an ASYNC spawn, not `spawnSync`. The program is found
+ * on the PATH of `how.env`, a missing one rejects with `ENOENT`, and a `.cmd`
+ * launcher of Windows is started through the command interpreter.
  *
  * `probeInstalledRuntimes`' docblock records the cost of the synchronous
  * kind: it blocks the event loop, so the timeout timer that is meant to
  * cut a hung probe off cannot fire behind it. This probe's version ask is
  * exactly the kind of subprocess a hung binary would wedge, so it runs on
  * the promise machinery the per-probe budget already covers. Read-only and
- * fail-soft: the child inherits the environment and writes nothing.
+ * fail-soft: the child gets the environment of the caller.
  *
  * The ask carries a child-level budget of its own (defaulting to the
  * per-probe budget, {@link DEFAULT_READINESS_TIMEOUT_MS}): the probe-level
@@ -1334,15 +1358,46 @@ const CLIENT_VERSION_MAX_LENGTH = 200;
  * update checker, a daemon) prints its version and exits 0 while the
  * helper keeps the pipe open, so an EOF-await would time out an ask that
  * was actually answered. The drain settles at the first newline - the
- * only thing the grader reads - or at EOF, or, once the child has
- * exited, at a short bounded window ({@link STDOUT_DRAIN_WINDOW_MS})
- * over whatever stdout has already buffered.
+ * only thing the grader of a version reads, and passed over with
+ * `how.whole` - or at EOF, or, once the child has exited, at a short
+ * bounded window ({@link STDOUT_DRAIN_WINDOW_MS}) over whatever stdout has
+ * already buffered. An answer longer than {@link CLIENT_ANSWER_MAX_CHARS}
+ * ends the child and rejects.
  */
-export async function spawnClientVersion(
+export async function askClient(
   argv: ReadonlyArray<string>,
   timeoutMs: number = DEFAULT_READINESS_TIMEOUT_MS,
+  how: ClientAsk & { readonly env?: Readonly<Record<string, string | undefined>> } = {},
 ): Promise<{ exitCode: number; stdout: string }> {
-  const child = Bun.spawn({ cmd: [...argv], stdout: "pipe", stderr: "ignore" });
+  const { AGENT_PROGRAMS, endTree, programInvocation } = await loadAgentPrograms();
+  const env = how.env ?? process.env;
+  const program = AGENT_PROGRAMS.findProgram(argv[0]!, env);
+  if (program === null) {
+    throw Object.assign(new Error(`${argv[0]} was not found`), { code: "ENOENT" });
+  }
+  const invocation = programInvocation(program, argv.slice(1), env, process.platform);
+  if ("error" in invocation) throw new Error(invocation.error);
+  let child: Bun.Subprocess<"ignore", "pipe", "ignore">;
+  try {
+    child = Bun.spawn({
+      cmd: [invocation.command, ...invocation.args],
+      env: { ...env },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+      windowsHide: true,
+      ...(how.cwd === undefined ? {} : { cwd: how.cwd }),
+      ...(invocation.windowsVerbatimArguments === true ? { windowsVerbatimArguments: true } : {}),
+    });
+  } catch (err) {
+    // Without its code: a folder that is gone must not read as a missing program.
+    throw new Error(`it could not be started: ${(err as Error).message}`, { cause: err });
+  }
+  // A launcher of Windows has the client as a child of its own.
+  const end = (signal: NodeJS.Signals): void => {
+    if (process.platform === "win32") endTree(child.pid, signal);
+    else child.kill(signal);
+  };
   let exited = false;
   void child.exited.then(() => {
     exited = true;
@@ -1351,7 +1406,7 @@ export async function spawnClientVersion(
   const budget = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       try {
-        child.kill();
+        end("SIGTERM");
       } catch {
         /* already gone */
       }
@@ -1362,13 +1417,13 @@ export async function spawnClientVersion(
       setTimeout(() => {
         if (!exited) {
           try {
-            child.kill("SIGKILL");
+            end("SIGKILL");
           } catch {
             /* already gone */
           }
         }
       }, CLIENT_KILL_GRACE_MS);
-      reject(new ReadinessTimeoutError(`client version ${argv[0]}`, timeoutMs));
+      reject(new ReadinessTimeoutError(argv.join(" "), timeoutMs));
     }, timeoutMs);
   });
   try {
@@ -1377,13 +1432,15 @@ export async function spawnClientVersion(
         // The drain starts immediately so a child writing past the pipe
         // buffer is consumed rather than wedged on write, but the ask
         // settles on the child's EXIT, not on the pipe closing.
-        const drained = drainVersionStdout(child.stdout, child.exited);
-        const exitCode = await child.exited;
-        const stdout = await drained;
+        const drained = drainClientStdout(child.stdout, child.exited, how.whole === true);
+        const [exitCode, stdout] = await Promise.all([child.exited, drained]);
         return { exitCode, stdout };
       })(),
       budget,
     ]);
+  } catch (err) {
+    if (err instanceof ClientAnswerTooLongError) end("SIGKILL");
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -1399,20 +1456,33 @@ export async function spawnClientVersion(
  */
 const STDOUT_DRAIN_WINDOW_MS = 250;
 
+/** The longest answer of a client that is read, far above any list of plugins. */
+const CLIENT_ANSWER_MAX_CHARS = 4 * 1024 * 1024;
+
+/** Raised when a client writes more than {@link CLIENT_ANSWER_MAX_CHARS}. */
+class ClientAnswerTooLongError extends Error {
+  constructor() {
+    super(`it wrote more than ${CLIENT_ANSWER_MAX_CHARS} characters`);
+    this.name = "ClientAnswerTooLongError";
+  }
+}
+
 /** The gap between the budget's SIGTERM and its SIGKILL follow-up. */
 const CLIENT_KILL_GRACE_MS = 250;
 
 /**
  * Read the child's stdout incrementally, settling at the first newline
- * (the version is graded from the raw first line and nothing beyond it),
+ * unless the `whole` answer is wanted (a version is graded from the raw
+ * first line and nothing beyond it),
  * at EOF, or - once `exited` resolves - at the bounded window, returning
  * whatever has buffered by then. A read that rejects (the stream erroring
  * while a helper still holds the pipe) returns what buffered too, never
  * rejects the ask.
  */
-async function drainVersionStdout(
+async function drainClientStdout(
   stream: ReadableStream<Uint8Array>,
   exited: Promise<unknown>,
+  whole: boolean,
 ): Promise<string> {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
@@ -1434,7 +1504,8 @@ async function drainVersionStdout(
     if (settled === null) return text;
     if (settled.chunk.done || settled.chunk.value === undefined) return text;
     text += decoder.decode(settled.chunk.value, { stream: true });
-    if (text.includes("\n")) return text;
+    if (text.length > CLIENT_ANSWER_MAX_CHARS) throw new ClientAnswerTooLongError();
+    if (!whole && text.includes("\n")) return text;
   }
 }
 
@@ -1465,7 +1536,8 @@ export function clientAskBudgetMs(probeBudgetMs: number, elapsedMs: number = 0):
 }
 
 /**
- * How a probe that started at `startedAtMs` asks a client its version.
+ * How a probe that started at `startedAtMs` asks a client, its version in
+ * most cases.
  *
  * Each ask's budget is read at ask time against the probe's own start, so
  * what the probe read before and the time spawning earlier children took
@@ -1479,11 +1551,11 @@ function clientVersionAsk(
 ): NonNullable<ReadinessOptions["clientVersionRunner"]> {
   if (opts.clientVersionRunner !== undefined) return opts.clientVersionRunner;
   const probeBudgetMs = opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS;
-  return (argv) => {
+  return (argv, how) => {
     const budgetMs = clientAskBudgetMs(probeBudgetMs, Date.now() - startedAtMs);
     return budgetMs <= 0
-      ? Promise.reject(new ReadinessTimeoutError(`client version ${argv[0]}`, 0))
-      : spawnClientVersion(argv, budgetMs);
+      ? Promise.reject(new ReadinessTimeoutError(argv.join(" "), 0))
+      : askClient(argv, budgetMs, { ...how, env: readinessEnv(opts) });
   };
 }
 
@@ -2113,6 +2185,59 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
   };
 }
 
+// ----- Host skills probe ------------------------------------------------------
+
+/** What the skills Claude Code offers do to the result. */
+const SKILL_STATE_STATUS: Readonly<Record<SkillVisibility["state"], ReadinessStatus>> =
+  Object.freeze({
+    offered: READINESS_STATUS.pass,
+    hidden: READINESS_STATUS.fail,
+    unknown: READINESS_STATUS.unknown,
+  });
+
+/**
+ * Which shipped skills the hosts offer in the vault. Claude Code is asked for
+ * its plugins and alone decides the status; without it, or without an
+ * installation of ours there, it has no line. No other host is asked, so each
+ * recorded one is named as unknown, which leaves the result alone.
+ */
+export async function probeHostSkills(opts: ReadinessOptions): Promise<ReadinessVerdict> {
+  const startedAtMs = Date.now();
+  const lines: string[] = [];
+  let status: ReadinessStatus = READINESS_STATUS.skipped;
+  if (claudeCodeOnPath(opts)) {
+    const ask = clientVersionAsk(opts, startedAtMs);
+    const skills = await claudeCodeSkills({
+      vault: opts.vault,
+      packageRoot: installOrigin().root,
+      ask: () => ask(PLUGIN_LIST_COMMAND, { cwd: opts.vault, whole: true }),
+    });
+    if (skills !== null) {
+      status = SKILL_STATE_STATUS[skills.state];
+      lines.push(`claude-code: ${skills.detail}`);
+    }
+  }
+  try {
+    for (const target of Object.keys(readManifest(opts.vault).installs)) {
+      lines.push(
+        `${skillTextLine(target)}: unknown, because this check knows no way to ask that host ` +
+          "which skills it offers",
+      );
+    }
+  } catch (err) {
+    lines.push(
+      "other hosts: unknown, because the install manifest could not be read: " +
+        skillTextLine((err as Error).message),
+    );
+  }
+  return {
+    status,
+    detail:
+      lines.join("; ") ||
+      "Claude Code holds no installation of the plugin for this vault and no other host is recorded",
+  };
+}
+
 // ----- Runner ---------------------------------------------------------------
 
 export interface NamedProbe {
@@ -2130,6 +2255,7 @@ export const DEFAULT_PROBES: ReadonlyArray<NamedProbe> = [
   { name: READINESS_PROBE.registeredCommands, fn: probeRegisteredCommands },
   { name: READINESS_PROBE.clientVersions, fn: probeClientVersions },
   { name: READINESS_PROBE.writebackContract, fn: probeWritebackContract },
+  { name: READINESS_PROBE.hostSkills, fn: probeHostSkills },
   { name: READINESS_PROBE.decisionModel, fn: probeDecisionModel },
 ];
 
