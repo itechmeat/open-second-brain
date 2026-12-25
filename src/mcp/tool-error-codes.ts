@@ -243,6 +243,7 @@ const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
 ]);
 
 const CREATE_NOTE_CODES = exhaustiveMembers<CreateNoteErrorCode>()([
+  "reserved_frontmatter_key",
   "invalid_path",
   "excluded",
   "exists",

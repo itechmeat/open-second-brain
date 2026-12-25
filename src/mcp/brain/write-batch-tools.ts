@@ -45,6 +45,7 @@ import {
   loadWriteLint,
   noteWriteResult,
   parseFrontmatterArg,
+  parseFrontmatterChangesArg,
   writeBatchErrorToMcp,
 } from "./notes-tools.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
@@ -117,7 +118,7 @@ function mapOperation(
           : {}),
       };
     case "update_note": {
-      const frontmatter = parseFrontmatterArg(obj["frontmatter"], "brain_write_batch");
+      const frontmatter = parseFrontmatterChangesArg(obj["frontmatter"], "brain_write_batch");
       const content = optionalStr(obj, "content");
       const allowEmpty = optionalBool(obj, "allow_empty");
       if (frontmatter === undefined && content === undefined) {
@@ -367,8 +368,8 @@ export const WRITE_BATCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
               frontmatter: {
                 type: "object",
                 description:
-                  "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array.",
-                additionalProperties: { type: ["string", "number", "boolean", "array"] },
+                  "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array; in update_note null removes a key.",
+                additionalProperties: { type: ["string", "number", "boolean", "array", "null"] },
               },
               content: {
                 type: "string",

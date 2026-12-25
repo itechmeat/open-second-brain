@@ -48,7 +48,12 @@ import {
   toolBrainUpdateNote,
 } from "./notes-write-tools.ts";
 
-export { advisoryFields, parseFrontmatterArg, writeBatchErrorToMcp } from "./notes-shared.ts";
+export {
+  advisoryFields,
+  parseFrontmatterArg,
+  parseFrontmatterChangesArg,
+  writeBatchErrorToMcp,
+} from "./notes-shared.ts";
 export { loadWriteLint, noteWriteResult } from "./notes-write-tools.ts";
 
 const READ_TOOL = "brain_read_note";
@@ -226,8 +231,8 @@ export const NOTES_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
         frontmatter: {
           type: "object",
           description:
-            "Frontmatter keys to merge into the note; values are strings, numbers, booleans, or string arrays.",
-          additionalProperties: { type: ["string", "number", "boolean", "array"] },
+            "Frontmatter keys to merge into the note; values are strings, numbers, booleans, or string arrays; null removes a key.",
+          additionalProperties: { type: ["string", "number", "boolean", "array", "null"] },
         },
         content: {
           type: "string",

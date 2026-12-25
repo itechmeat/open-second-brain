@@ -4643,13 +4643,14 @@
           },
           "frontmatter": {
             "type": "object",
-            "description": "Frontmatter keys to merge into the note; values are strings, numbers, booleans, or string arrays.",
+            "description": "Frontmatter keys to merge into the note; values are strings, numbers, booleans, or string arrays; null removes a key.",
             "additionalProperties": {
               "type": [
                 "string",
                 "number",
                 "boolean",
-                "array"
+                "array",
+                "null"
               ]
             }
           },
@@ -4730,13 +4731,14 @@
                 },
                 "frontmatter": {
                   "type": "object",
-                  "description": "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array.",
+                  "description": "Frontmatter map to write or merge (create_note, update_note). Values: string, number, boolean, or string array; in update_note null removes a key.",
                   "additionalProperties": {
                     "type": [
                       "string",
                       "number",
                       "boolean",
-                      "array"
+                      "array",
+                      "null"
                     ]
                   }
                 },

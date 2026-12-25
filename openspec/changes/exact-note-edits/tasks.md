@@ -25,14 +25,14 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 
 ## 4. One field (line B)
 
-- [ ] 4.1 `tests/core/frontmatter-edit.test.ts`: the property of the design, a type change alone, dates, lists, removal, removal of a commented field.
-- [ ] 4.2 `tests/mcp/brain-update-append-note.test.ts`: `null` removes, reserved fields in any spelling, a creation refuses `null`.
-- [ ] 4.3 `src/core/vault.ts`, `write-batch.ts`, `create-note.ts`, the argument parser of the tools. The recorded store `tests/contract/snapshots/store-golden.txt` stays equal.
+- [x] 4.1 `tests/core/frontmatter-edit.test.ts`: the property of the design, a type change alone, dates, lists, removal, removal of a commented field.
+- [x] 4.2 `tests/mcp/brain-update-append-note.test.ts`: `null` removes, reserved fields in any spelling, a creation refuses `null`.
+- [x] 4.3 `src/core/vault.ts`, `write-batch.ts`, `create-note.ts`, the argument parser of the tools. The recorded store `tests/contract/snapshots/store-golden.txt` stays equal.
 
 ## 5. Only the changed lines (line B)
 
-- [ ] 5.1 `tests/core/brain/write-batch.test.ts`: the property of the design, both kinds of line ends, a byte-order mark, a plain page without a block. The two tests that expect one empty pair change; the one for a page with a leading blank line stays.
-- [ ] 5.2 `write-batch.ts`, `src/core/vault.ts`.
+- [x] 5.1 `tests/core/brain/write-batch.test.ts`: the property of the design, both kinds of line ends, a byte-order mark, a plain page without a block. The three tests that expect one empty pair change; the page with a leading blank line keeps its first bytes and stays open.
+- [x] 5.2 `write-batch.ts`, `src/core/vault.ts`.
 
 ## 6. Editing a part (line B, after 1 and 5)
 

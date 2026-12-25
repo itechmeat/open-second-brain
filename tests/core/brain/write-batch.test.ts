@@ -30,6 +30,7 @@ import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import * as fc from "fast-check";
 import {
   existsSync,
   chmodSync,
@@ -888,11 +889,78 @@ describe("applyWriteBatch note operations", () => {
     };
     writeFileSync(plain, "Text.\r\n\r\n");
     applyWriteBatch(vault, [update], io);
-    expect(readFileSync(plain, "utf8")).toBe("---\r\nreviewed: yes\r\n---\r\n\r\nText.\r\n\r\n");
+    expect(readFileSync(plain, "utf8")).toBe('---\r\nreviewed: "yes"\r\n---\r\n\r\nText.\r\n\r\n');
     // A block that is never closed may hold fields the write cannot see.
     writeFileSync(plain, "---\ntitle: Open\n\nText.\n");
     expect(() => applyWriteBatch(vault, [update], io)).toThrow("no closing line");
     expect(readFileSync(plain, "utf8")).toBe("---\ntitle: Open\n\nText.\n");
+  });
+
+  test("an edit keeps the kind of line end and every line it does not name", () => {
+    const abs = seedNote("Notes/Lines.md", "seed");
+    const io = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    const words = fc.stringMatching(/^[a-z#][a-z #]{0,8}[a-z]$/);
+    const lines = fc.array(fc.oneof(words, fc.constant("")), { minLength: 1, maxLength: 5 });
+    fc.assert(
+      fc.property(
+        fc.constantFrom("\n", "\r\n"),
+        fc.boolean(),
+        fc.constantFrom([], ["---", "a: 1", "# mine", "b:", "  - x", "---"]),
+        lines,
+        lines,
+        (end, marked, block, held, sent) => {
+          const mark = marked ? "\uFEFF" : "";
+          const page = mark + [...block, ...held, "end", ""].join(end);
+          const text = sent.join("\n");
+
+          writeFileSync(abs, page);
+          applyWriteBatch(
+            vault,
+            [{ kind: "append_note", path: "Notes/Lines.md", content: `x${text}x` }],
+            io,
+          );
+          expect(readFileSync(abs, "utf8")).toBe(
+            `${page}${end}${`x${text}x`.replaceAll("\n", end)}${end}`,
+          );
+
+          writeFileSync(abs, page);
+          applyWriteBatch(
+            vault,
+            [{ kind: "update_note", path: "Notes/Lines.md", body: `x${text}x` }],
+            io,
+          );
+          const updated = readFileSync(abs, "utf8");
+          expect(updated.startsWith(mark + block.map((line) => line + end).join(""))).toBe(true);
+          expect(updated.replaceAll("\r\n", "").includes("\n")).toBe(end === "\n");
+          expect(parseFrontmatterText(updated)[1].replaceAll("\r\n", "\n")).toBe(`x${text}x`);
+
+          if (block.length === 0) return;
+          writeFileSync(abs, page);
+          applyWriteBatch(
+            vault,
+            [{ kind: "update_note", path: "Notes/Lines.md", frontmatter: { a: "2" } }],
+            io,
+          );
+          expect(readFileSync(abs, "utf8")).toBe(page.replace("a: 1", 'a: "2"'));
+        },
+      ),
+      { numRuns: 60 },
+    );
+  });
+
+  test("a page with both kinds of line end takes a text as it was sent", () => {
+    const abs = seedNote("Notes/Mixed.md", "seed");
+    writeFileSync(abs, "One.\r\nTwo.\n");
+    applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Mixed.md", content: "a\nb" }], {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
+    expect(readFileSync(abs, "utf8")).toBe("One.\r\nTwo.\n\na\nb\n");
   });
 
   test("an append keeps a first line that looks like a field above a rule as text", () => {
@@ -960,7 +1028,7 @@ describe("applyWriteBatch note operations", () => {
     );
     applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Rich.md", content: "tail" }], io);
     const text = readFileSync(abs, "utf8");
-    expect(text).toContain("title: Rich\n# mine\nplace:\n  city: Lyon\nreviewed: yes\n---\n");
+    expect(text).toContain('title: Rich\n# mine\nplace:\n  city: Lyon\nreviewed: "yes"\n---\n');
     expect(text).toContain("body\n\ntail");
     // Replacing the nested value itself would lose it.
     let code = "";
@@ -1727,7 +1795,7 @@ describe("applyWriteBatch under a permissions document", () => {
  * could not read that pair back, so the next append nested a second empty
  * pair and the one after was refused as `target_frontmatter_lossy`. The
  * route is pinned here end to end: three appends in a row over every note
- * shape the issue showed, each adding at most one fence pair.
+ * shape the issue showed, none of which adds a pair the text does not need.
  */
 describe("append_note over a note whose frontmatter block is empty or absent", () => {
   function threeAppends(rel: string): string {
@@ -1745,12 +1813,12 @@ describe("append_note over a note whose frontmatter block is empty or absent", (
     return md.split("---\n---\n\n").length - 1;
   }
 
-  test("three appends to a note without frontmatter add exactly one empty pair", () => {
+  test("three appends to a note without frontmatter add no empty pair", () => {
     seedNote("Notes/Bare.md", "# Example\n\nSome text.");
     const md = threeAppends("Notes/Bare.md");
     expect(md).toContain("# Example\n\nSome text.");
     expect(md).toContain("first\n\nsecond\n\nthird");
-    expect(countEmptyPairs(md)).toBe(1);
+    expect(countEmptyPairs(md)).toBe(0);
     // The result parses back cleanly: no dropped line, no nested pair.
     const [meta, body, notices] = parseFrontmatterTextWithNotices(md);
     expect([meta, notices]).toEqual([{}, []]);
@@ -1763,7 +1831,7 @@ describe("append_note over a note whose frontmatter block is empty or absent", (
     expect(md).toContain("# Example\n\nSome text.");
     expect(md).toContain("---\n\nMore text.");
     expect(md).toContain("first\n\nsecond\n\nthird");
-    expect(countEmptyPairs(md)).toBe(1);
+    expect(countEmptyPairs(md)).toBe(0);
     const [meta, body, notices] = parseFrontmatterTextWithNotices(md);
     expect([meta, notices]).toEqual([{}, []]);
     expect(body).toContain("third");
@@ -1781,9 +1849,9 @@ describe("append_note over a note whose frontmatter block is empty or absent", (
     const md = threeAppends("Notes/Leading.md");
     const after = parseFrontmatterText(md)[0];
     expect(after["visibility"]).toBeUndefined();
-    expect(md).toContain("text");
+    expect(md.startsWith("\n---\nvisibility: private\n---\ntext\n")).toBe(true);
     expect(md).toContain("first\n\nsecond\n\nthird");
-    expect(countEmptyPairs(md)).toBe(1);
+    expect(countEmptyPairs(md)).toBe(0);
   });
 
   test("three appends to an already damaged note add no pair and read the body back", () => {

@@ -58,6 +58,7 @@ import {
   NOTE_WRITE_OP,
   CreateNoteError,
   type CreateNoteIfExists,
+  normToken,
   NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
@@ -664,6 +665,9 @@ function assertValidDocument(
  */
 export const NOTE_OWNER_FRONTMATTER_KEY = "owner";
 
+/** The field an owner writes into a page to keep every writer away from it. */
+export const LOCKED_FIELD = "locked";
+
 /** The outcome of the note-lane owner gate. `refused` carries `reason`. */
 export interface NoteOwnerGateResult {
   readonly refused: boolean;
@@ -889,6 +893,14 @@ function createNoteInScope(
       `note create at ${relPath}: ${ownerGate.reason}`,
     );
   }
+  const lockKey = Object.keys(callerFrontmatter).find((key) => normToken(key) === LOCKED_FIELD);
+  if (lockKey !== undefined) {
+    throw new CreateNoteError(
+      "reserved_frontmatter_key",
+      `note create at ${relPath}: frontmatter key "${lockKey}" is reserved: only the owner ` +
+        "locks a page, by writing the line in the file",
+    );
+  }
   const body = resolveBody(input);
   // Validation judges the INPUT, so it runs before the target is
   // consulted: a caller must not learn that its document is invalid
@@ -970,7 +982,7 @@ function createNoteInScope(
     if (existsSync(abs)) {
       throw new CreateNoteError("exists", `note already exists: ${relPath}`);
     }
-    const bytes = formatFrontmatter(frontmatter, body);
+    const bytes = formatFrontmatter(frontmatter, body, true);
     const staged = stageForReview(vault, REVIEW_LANE.notes, relPath, () => bytes, input.onStaged);
     return {
       path: relPath,
@@ -988,6 +1000,7 @@ function createNoteInScope(
         overwrite: false,
         existsErrorKind: "note",
         vaultForRelativePath: vault,
+        asNote: true,
       }),
     );
   } catch (err) {
@@ -1014,7 +1027,7 @@ function createNoteInScope(
       op: NOTE_WRITE_OP.create,
       target: relPath,
       before: null,
-      after: { bytes: formatFrontmatter(frontmatter, body) },
+      after: { bytes: formatFrontmatter(frontmatter, body, true) },
       platformDirsEnv: input.platformDirsEnv,
       ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
       ...(input.storePrivate !== undefined ? { storePrivate: input.storePrivate } : {}),

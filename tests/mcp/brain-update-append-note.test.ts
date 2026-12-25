@@ -317,6 +317,57 @@ describe("brain_update_note", () => {
     expect(md).not.toContain("old body");
   });
 
+  test("null removes a field and leaves every other line", async () => {
+    seedNote("Notes/N.md", "Body.", "status: open\n# mine\ntags: [a, b]");
+    await updateTool.handler(ctx, { path: "Notes/N.md", frontmatter: { status: null, due: "42" } });
+    expect(readFileSync(join(vault, "Notes/N.md"), "utf8")).toBe(
+      '---\n# mine\ntags: [a, b]\ndue: "42"\n---\n\nBody.\n',
+    );
+    await updateTool.handler(ctx, { path: "Notes/N.md", frontmatter: { due: 42, gone: null } });
+    expect(readFileSync(join(vault, "Notes/N.md"), "utf8")).toContain("\ndue: 42\n");
+  });
+
+  test("a field that says who may read or write the page is not removed, however it is spelled", async () => {
+    const fields =
+      "owner: claude\nVisibility: public\naccess: public\nlocked: false\ncontent_class: x\norigin_channel: cli";
+    seedNote("Notes/N.md", "Body.", fields);
+    const before = readFileSync(join(vault, "Notes/N.md"), "utf8");
+    for (const key of [
+      "owner",
+      "OWNER",
+      "visibility",
+      "Visibility",
+      "access",
+      "Locked",
+      "content_class",
+      "origin_channel",
+    ]) {
+      const error = await rejectedMcpError(
+        updateTool.handler(ctx, { path: "Notes/N.md", frontmatter: { [key]: null } }),
+      );
+      expect(error.data).toMatchObject({ code: "reserved_frontmatter_key", key });
+      expect(error.message).toContain("cannot be removed");
+    }
+    expect(readFileSync(join(vault, "Notes/N.md"), "utf8")).toBe(before);
+  });
+
+  test("no write of the agent locks a page, and a creation takes no null", async () => {
+    seedNote("Notes/N.md", "Body.", "title: N");
+    const locking = await rejectedMcpError(
+      updateTool.handler(ctx, { path: "Notes/N.md", frontmatter: { LOCKED: true } }),
+    );
+    expect(locking.data).toMatchObject({ code: "reserved_frontmatter_key", key: "LOCKED" });
+    const create = NOTES_TOOLS.find((t) => t.name === "brain_create_note")!;
+    const born = await rejectedMcpError(
+      create.handler(ctx, { path: "Notes/New.md", content: "x", frontmatter: { Locked: true } }),
+    );
+    expect(born.data).toMatchObject({ code: "reserved_frontmatter_key" });
+    await rejectedMcpError(
+      create.handler(ctx, { path: "Notes/New.md", content: "x", frontmatter: { status: null } }),
+    );
+    expect(existsSync(join(vault, "Notes/New.md"))).toBe(false);
+  });
+
   test("a missing target is rejected with INVALID_PARAMS and writes nothing", async () => {
     const err = await rejectedMcpError(
       updateTool.handler(ctx, { path: "Notes/Ghost.md", content: "x" }),

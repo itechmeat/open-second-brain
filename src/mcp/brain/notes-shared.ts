@@ -15,7 +15,7 @@ import {
 import type { FrontmatterMap, FrontmatterValue } from "../../core/text/index.ts";
 import { nextCommandField } from "../../core/answers/next-step.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../../core/brain/policy/write-binding/index.ts";
-import { isFrontmatterKey } from "../../core/vault.ts";
+import { type FrontmatterChanges, isFrontmatterKey } from "../../core/vault.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { MCPError } from "../protocol.ts";
@@ -161,6 +161,22 @@ export function parseFrontmatterArg(
     out[key] = coerced;
   }
   return out;
+}
+
+/** {@link parseFrontmatterArg} for an update, where `null` removes a field. */
+export function parseFrontmatterChangesArg(
+  value: unknown,
+  tool: string,
+): FrontmatterChanges | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return parseFrontmatterArg(value, tool);
+  }
+  const removed = Object.entries(value).filter(([, sent]) => sent === null);
+  const asked = Object.entries(value).map(([key, sent]) => [key, sent ?? ""]);
+  return {
+    ...parseFrontmatterArg(Object.fromEntries(asked), tool),
+    ...Object.fromEntries(removed),
+  };
 }
 
 /**

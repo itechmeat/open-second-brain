@@ -50,6 +50,7 @@ import {
   TEMPLATE_MAX_LEN,
   advisoryFields,
   parseFrontmatterArg,
+  parseFrontmatterChangesArg,
   rpcCodeFor,
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
@@ -270,7 +271,7 @@ export async function toolBrainUpdateNote(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const path = coerceStr(args, "path", true)!;
-  const frontmatter = parseFrontmatterArg(args["frontmatter"], "brain_update_note");
+  const frontmatter = parseFrontmatterChangesArg(args["frontmatter"], "brain_update_note");
   const content = updateBodyArgument(args);
   const allowEmpty = coerceBoolOptional(args, "allow_empty");
   if (frontmatter === undefined && content === undefined) {

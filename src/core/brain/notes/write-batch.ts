@@ -47,6 +47,8 @@ import { dirname, join, relative } from "node:path";
 import type { FrontmatterMap } from "../../text/index.ts";
 import { atomicWriteFileSync, FileDriftError, fileMatchesExpected } from "../../fs-atomic.ts";
 import {
+  LOCKED_FIELD,
+  NOTE_OWNER_FRONTMATTER_KEY,
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
   logWatchedNoteOwnerWrite,
@@ -56,14 +58,13 @@ import {
 import { refuseBlankOverwrite } from "./blank-overwrite-guard.ts";
 import { recordNoteWrite, storeBeforeImage } from "./write-record.ts";
 import {
+  editNoteBody,
+  editNoteText,
+  type FrontmatterChanges,
   FrontmatterEditError,
-  editFrontmatterText,
-  formatFrontmatter,
-  matchFrontmatterBlock,
-  parseFrontmatterText,
-  OPENING_FENCE_RE,
   parseFrontmatterTextWithNotices,
   readPageForEdit,
+  withLineEndsOf,
 } from "../../vault.ts";
 import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../paths/index.ts";
 import { normToken } from "../../paths/index.ts";
@@ -107,9 +108,6 @@ export {
 /** The run memo the note target resolver takes: one per batch, owned by the batch. */
 type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[5]>;
 
-/** Separator inserted between the existing body and appended text. */
-const APPEND_SEPARATOR = "\n\n";
-
 /**
  * The idempotency-ledger key space of write-batch request IDs. Request IDs
  * come from a different client vocabulary than the `idempotency_key` of
@@ -137,7 +135,8 @@ export interface CreateNoteOperation {
 export interface UpdateNoteOperation {
   readonly kind: "update_note";
   readonly path: string;
-  readonly frontmatter?: FrontmatterMap;
+  /** Fields to set; `null` removes one. */
+  readonly frontmatter?: FrontmatterChanges;
   readonly body?: string;
   /**
    * Permit `body` to be blank, clearing the note's contents. Default
@@ -818,6 +817,7 @@ function projectCreateNote(
  */
 const RESERVED_UPDATE_FRONTMATTER_KEYS: ReadonlySet<string> = new Set([
   "visibility",
+  LOCKED_FIELD,
   ORIGIN_CHANNEL_FIELD,
   CONTENT_CLASS_FIELD,
 ]);
@@ -865,6 +865,17 @@ function mutationChannelStamp(existing: FrontmatterMap): FrontmatterMap {
 const PRIVACY_MARKER_UPDATE_KEYS: ReadonlySet<string> = new Set(PRIVACY_MARKER_KEYS);
 
 /**
+ * The keys an update never removes: they say who may read or write the note.
+ * The value of an owner or a marker may change, within the rules above, but a
+ * field that is gone says nothing any more.
+ */
+const KEPT_FRONTMATTER_KEYS: ReadonlySet<string> = new Set([
+  ...RESERVED_UPDATE_FRONTMATTER_KEYS,
+  ...PRIVACY_MARKER_UPDATE_KEYS,
+  NOTE_OWNER_FRONTMATTER_KEY,
+]);
+
+/**
  * The first key of `frontmatter` whose normalised spelling is in
  * `reserved`, or `null`. Keys are compared through {@link normToken} - the
  * same NFC + trim + lower-case normalisation the visibility layer gives a
@@ -872,7 +883,7 @@ const PRIVACY_MARKER_UPDATE_KEYS: ReadonlySet<string> = new Set(PRIVACY_MARKER_K
  * cannot slip a boundary claim past a guard that reads the lower-case form.
  */
 function reservedFrontmatterKey(
-  frontmatter: FrontmatterMap | undefined,
+  frontmatter: FrontmatterChanges | undefined,
   reserved: ReadonlySet<string>,
 ): string | null {
   if (frontmatter === undefined) return null;
@@ -880,6 +891,15 @@ function reservedFrontmatterKey(
     if (reserved.has(normToken(key))) return key;
   }
   return null;
+}
+
+/** The fields `changes` sets, without the ones it removes. */
+function fieldsSet(changes: FrontmatterChanges | undefined): FrontmatterMap {
+  return Object.fromEntries(
+    Object.entries(changes ?? {}).flatMap(([key, value]) =>
+      value === null || value === undefined ? [] : [[key, value]],
+    ),
+  );
 }
 
 function projectUpdateNote(
@@ -940,9 +960,10 @@ function projectUpdateNote(
   // projection must stay row-free so a later operation's refusal never
   // leaves a row for a write that never happened, and a byte-identical
   // skip is such a write too.
+  const setFields = fieldsSet(op.frontmatter);
   const ownerGate = noteOwnerGateVerdict(
     vault,
-    op.frontmatter,
+    setFields,
     opts.configPath,
     opts.platformDirsEnv,
     opts.policy,
@@ -957,14 +978,15 @@ function projectUpdateNote(
     );
   }
   const state = readExistingNote(target.abs, target.relPath, index, opts.readable);
+  const newBody = op.body === undefined ? undefined : withLineEndsOf(state.raw, op.body);
   // The one seam the blank-overwrite guard is wired at - it covers both
   // callers, `brain_update_note` and `brain_write_batch`'s update op,
   // because both project through here.
   if (
-    op.body !== undefined &&
+    newBody !== undefined &&
     refuseBlankOverwrite({
       existingBody: state.body,
-      nextBody: op.body,
+      nextBody: newBody,
       allowEmpty: op.allowEmpty === true,
     })
   ) {
@@ -981,7 +1003,7 @@ function projectUpdateNote(
   const replaced: Array<readonly [string, string]> = Object.entries(op.frontmatter ?? {}).map(
     ([key, value]) => [JSON.stringify(state.frontmatter[key]) ?? "", JSON.stringify(value) ?? ""],
   );
-  if (op.body !== undefined) replaced.push([state.body, op.body]);
+  if (newBody !== undefined) replaced.push([state.body, newBody]);
   for (const [held, next] of replaced) {
     const lost = privatePartsRefusal(held, next, KEEP_PRIVATE_PART.write);
     if (lost === null) continue;
@@ -999,19 +1021,25 @@ function projectUpdateNote(
   // note's deny status (a marker the note's deny status does not move -
   // `access: read-only`, or `access: public` becoming `access: team` -
   // writes exactly as any other content key does).
-  const reservedKey = reservedFrontmatterKey(op.frontmatter, RESERVED_UPDATE_FRONTMATTER_KEYS);
-  if (reservedKey !== null) {
+  const removed = Object.fromEntries(
+    Object.entries(op.frontmatter ?? {}).filter(([, value]) => value === null),
+  );
+  for (const [what, key] of [
+    ["set", reservedFrontmatterKey(setFields, RESERVED_UPDATE_FRONTMATTER_KEYS)],
+    ["removed", reservedFrontmatterKey(removed, KEPT_FRONTMATTER_KEYS)],
+  ] as const) {
+    if (key === null) continue;
     throw new WriteBatchError(
       "reserved_frontmatter_key",
       index,
-      `operation ${index}: frontmatter key "${reservedKey}" is reserved and cannot be set ` +
+      `operation ${index}: frontmatter key "${key}" is reserved and cannot be ${what} ` +
         `through an update of ${target.relPath}; edit the note directly`,
-      { path: target.relPath, key: reservedKey },
+      { path: target.relPath, key },
     );
   }
-  const markerKey = reservedFrontmatterKey(op.frontmatter, PRIVACY_MARKER_UPDATE_KEYS);
+  const markerKey = reservedFrontmatterKey(setFields, PRIVACY_MARKER_UPDATE_KEYS);
   if (markerKey !== null) {
-    const merged: FrontmatterMap = { ...state.frontmatter, ...op.frontmatter };
+    const merged: FrontmatterMap = { ...state.frontmatter, ...setFields };
     if (hasPrivacyDenyMarker(merged) !== hasPrivacyDenyMarker(state.frontmatter)) {
       throw new WriteBatchError(
         "reserved_frontmatter_key",
@@ -1026,8 +1054,9 @@ function projectUpdateNote(
   // The caller's map wins over the file's; the mutation's own channel
   // correction wins over both (see {@link mutationChannelStamp}).
   const frontmatter = { ...op.frontmatter, ...mutationChannelStamp(state.frontmatter) };
-  const body = op.body !== undefined ? op.body : state.body;
-  const contents = editExistingNote(state, frontmatter, body, target.relPath, index);
+  const contents = editing(target.relPath, index, () =>
+    editNoteText(state.raw, frontmatter, newBody),
+  );
   return {
     check: unchangedSince(target, index, state.raw, contents),
     commit: () => {
@@ -1126,17 +1155,15 @@ function projectAppendNote(
     },
   );
   const state = readExistingNote(target.abs, target.relPath, index, opts.readable);
-  const appended = op.content.trim();
-  const body = state.body.length > 0 ? `${state.body}${APPEND_SEPARATOR}${appended}` : appended;
+  const appended = withLineEndsOf(state.raw, op.content.trim());
   // The appended text is this process's authorship, so the same channel
   // correction the update arm applies holds here ({@link mutationChannelStamp}).
-  const contents = editExistingNote(
-    state,
-    mutationChannelStamp(state.frontmatter),
-    body,
-    target.relPath,
-    index,
-  );
+  const contents = editing(target.relPath, index, () => {
+    const stamped = editNoteText(state.raw, mutationChannelStamp(state.frontmatter));
+    // A note without text gets it as a new body: one blank line below its block.
+    if (state.body === "") return editNoteText(stamped, {}, appended);
+    return editNoteBody(stamped, (text) => textBelow(state.raw, text, appended));
+  });
   return {
     check: unchangedSince(target, index, state.raw, contents),
     commit: () => {
@@ -1520,30 +1547,20 @@ function refuseReadOnlyAttribute(abs: string, relPath: string, index: number): v
   );
 }
 
-/** The note's bytes with `fields` and `body` changed and everything else kept. */
-function editExistingNote(
-  state: ExistingNote,
-  fields: FrontmatterMap,
-  body: string,
-  relPath: string,
-  index: number,
-): string {
-  // A page with no block has no field to lose. It gets one, empty when no
-  // field is set, so what follows is always read as text.
-  const mark = state.raw.startsWith("\uFEFF") ? "\uFEFF" : "";
-  const text = state.raw.slice(mark.length);
-  if (
-    matchFrontmatterBlock(text) === null &&
-    !OPENING_FENCE_RE.test(text) &&
-    body.trim() !== state.body
-  ) {
-    const page = formatFrontmatter(fields, body.trim());
-    // Text that opens like a field above a rule would be read as a block
-    // after an empty one; such a page is edited without it.
-    if (parseFrontmatterText(page)[1] === body.trim()) return mark + page;
-  }
+/**
+ * `text` of the page `raw` with `added` below it. Every byte of `text` stays;
+ * one blank line stands between the two, and the last line ends as it did.
+ */
+function textBelow(raw: string, text: string, added: string): string {
+  const eol = withLineEndsOf(raw, "\n");
+  const ends = text.slice(text.trimEnd().length).split("\n").length - 1;
+  return text + eol.repeat(Math.max(0, 2 - ends)) + added + (ends > 0 ? eol : "");
+}
+
+/** Run an edit of the note at `relPath`; one that would lose something is refused by name. */
+function editing(relPath: string, index: number, edit: () => string): string {
   try {
-    return editFrontmatterText(state.raw, fields, body, true);
+    return edit();
   } catch (err) {
     if (!(err instanceof FrontmatterEditError)) throw err;
     throw new WriteBatchError(

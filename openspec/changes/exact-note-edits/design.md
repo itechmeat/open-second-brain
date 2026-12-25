@@ -69,7 +69,7 @@ The edit is a function from text to text (`section-edit.ts`) without access to f
 ## 5. Only the changed lines
 
 1. When the page has a line end and every one is CRLF, the text of the caller is turned to CRLF, `find` included. On a page with both kinds it is written as sent.
-2. A page without front matter stays without. The empty pair is added only when the page would otherwise read differently. Both attempts exist and are tested by reading the result back; their order is turned round. Two tests that expect the empty pair are changed with it.
+2. A page without front matter stays without. The empty pair is added only when the page would otherwise read differently. Both attempts exist and are tested by reading the result back; their order is turned round. Three tests that expect the empty pair are changed with it.
 3. An append keeps every byte in front of it.
 
 ## 6. Locked pages

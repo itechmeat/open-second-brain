@@ -148,6 +148,8 @@ export type CreateNoteErrorCode =
   | "outside_vault"
   | "invalid_document"
   | "invalid_template"
+  // A field only the owner writes, in the file itself.
+  | "reserved_frontmatter_key"
   // provenance-at-the-boundary, unit B. The operator's declared
   // boundary over caller-named destinations, kept distinct from
   // `excluded` on purpose: vault scope says a path is not part of the
