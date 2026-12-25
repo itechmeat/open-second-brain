@@ -297,7 +297,7 @@ async function toolBrainNoteLifecycle(
     // the whole of the remedy.
     if (err instanceof NoteLifecycleError) {
       // A busy note is answered as the note tools answer it.
-      const busy = err.code === "note_busy" ? { path, operations_written: 0 } : {};
+      const busy = err.code === "note_busy" ? { path: err.path, operations_written: 0 } : {};
       const data = { code: err.code, ...busy };
       throw new MCPError(rpcCodeFor(err.code), `${TOOL}: ${err.message}`, data);
     }

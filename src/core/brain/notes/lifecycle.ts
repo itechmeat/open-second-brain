@@ -821,6 +821,7 @@ function relocateBytes(
       "note_busy",
       `${source.relPath} was left as it is: another writer on this machine holds it; ` +
         "try again shortly",
+      source.relPath,
     );
   }
 }
@@ -972,7 +973,8 @@ export function takeBackName(fromAbs: string, toAbs: string, toRel: string): str
   try {
     if (lstatSync(toAbs, { throwIfNoEntry: false }) === undefined) return "";
     return withBothNames(fromAbs, toAbs, () => {
-      // Asked under both locks: a repeat of the move may have dropped the old name.
+      // Asked under both locks: another move may have dropped either name.
+      if (lstatSync(toAbs, { throwIfNoEntry: false }) === undefined) return "";
       if (!existsSync(fromAbs)) return `; the destination name ${toRel} holds the moved bytes`;
       if (!holdsNothingOfItsOwn(toAbs, fromAbs)) {
         return `; ${toRel} was changed meanwhile, so it stays as well`;

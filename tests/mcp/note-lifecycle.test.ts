@@ -107,7 +107,7 @@ describe("a note another writer holds", () => {
     const remote = { ...ctx, reach: TRANSPORT_REACH.remote };
     try {
       const to = "Projects/Old/b.md";
-      const move = { action: "rename", path: "Projects/Old/a.md", to, apply: true };
+      const move = { action: "rename", path: "./Projects/Old/a.md", to, apply: true };
       const refused = (await Promise.resolve(tool.handler(remote, move)).then(
         () => null,
         (err: unknown) => err,
@@ -115,6 +115,7 @@ describe("a note another writer holds", () => {
       expect(refused).toBeInstanceOf(MCPError);
       expect(refused.data).toEqual({
         code: "note_busy",
+        // As the note tools name it, not as the caller spelled it.
         path: "Projects/Old/a.md",
         operations_written: 0,
       });

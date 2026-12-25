@@ -37,6 +37,7 @@ import {
   BASENAME_REWRITE,
   NOTE_ARCHIVE_ROOT,
   noteLifecycle,
+  takeBackName,
 } from "../../../../src/core/brain/notes/lifecycle.ts";
 import {
   INDEX_EVIDENCE,
@@ -675,6 +676,19 @@ describe("a rename beside another writer", () => {
     },
     CLI_SPAWN_BUDGET_MS,
   );
+
+  test("the cleanup of a failed move says nothing of a name that is gone by its turn", async () => {
+    note("Projects/Old.md", "body\n");
+    note("Projects/New.md", "body\n");
+    const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));
+    const says = await withStepBeforeLock(
+      from!,
+      () => rmSync(to!),
+      () => takeBackName(from!, to!, "Projects/New.md"),
+    );
+    expect(says).toBe("");
+    expect(read("Projects/Old.md")).toBe("body\n");
+  });
 
   test("a linking note that is gone before its rewrite is no failure", async () => {
     note("Projects/Old.md", "body\n");

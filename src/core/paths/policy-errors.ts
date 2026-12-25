@@ -219,10 +219,13 @@ export type NoteLifecycleErrorCode =
 
 export class NoteLifecycleError extends Error {
   readonly code: NoteLifecycleErrorCode;
-  constructor(code: NoteLifecycleErrorCode, message: string) {
+  /** The note a `note_busy` is about, relative to the vault. */
+  readonly path: string | undefined;
+  constructor(code: NoteLifecycleErrorCode, message: string, path?: string) {
     super(message);
     this.name = "NoteLifecycleError";
     this.code = code;
+    this.path = path;
   }
 }
 
