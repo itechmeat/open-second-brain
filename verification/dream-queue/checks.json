@@ -1,0 +1,91 @@
+{
+  "checks": [
+    {
+      "id": "applyFresh",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "applyFresh",
+      "maxSteps": 10
+    },
+    {
+      "id": "applyFresh-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "recheckControl",
+      "name": "applyFresh",
+      "maxSteps": 10,
+      "guards": "applyFresh"
+    },
+    {
+      "id": "applyFresh-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "goneAtApplyUnreached",
+      "maxSteps": 10,
+      "guards": "applyFresh"
+    },
+    {
+      "id": "applyFresh-between",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "removedBetweenUnreached",
+      "maxSteps": 10,
+      "guards": "applyFresh"
+    },
+    {
+      "id": "applyOnce",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "applyOnce",
+      "maxSteps": 10
+    },
+    {
+      "id": "applyOnce-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "orderControl",
+      "name": "applyOnce",
+      "maxSteps": 10,
+      "guards": "applyOnce"
+    },
+    {
+      "id": "applyOnce-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "finishedAgainUnreached",
+      "maxSteps": 10,
+      "guards": "applyOnce"
+    },
+    {
+      "id": "privateNote",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "privateNote",
+      "maxSteps": 10
+    },
+    {
+      "id": "privateNote-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "privacyControl",
+      "name": "privateNote",
+      "maxSteps": 10,
+      "guards": "privateNote"
+    },
+    {
+      "id": "privateNote-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "sharedBeforeUnreached",
+      "maxSteps": 10,
+      "guards": "privateNote"
+    }
+  ]
+}

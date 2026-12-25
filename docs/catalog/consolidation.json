@@ -205,7 +205,8 @@
         "Holds text answers in awaiting-review when dream.apply_drafts is review; auto, the default, applies them",
         "Applies an approved held answer at the next pass (`dream queue approve`)",
         "Closes a rejected held answer with its reason and writes nothing (`dream queue reject`)",
-        "Skips the rollup write on a re-apply when the note's written_by_item already names that queue item"
+        "Skips the rollup write on a re-apply when the note's written_by_item already names that queue item",
+        "Reads an answer's sources again before the write: a lost source leaves it out, an unreadable one waits"
       ],
       "limits": [
         "Review covers text work only (rollup summaries, topic wording); closed-question answers apply directly",
@@ -247,7 +248,7 @@
       ],
       "limits": [
         "Merge takes only confirmed or quarantined rules of one topic and scope, and takes no snapshot",
-        "Merge refuses a pinned drop into an unpinned keep; the pinned rule must be the keep",
+        "Merge refuses a pinned drop into an unpinned keep, and losing its numbers, dates or names (--drop-details)",
         "Merge leaves confidence to the next dream pass; `--force` skips only the name-aware entity guard",
         "Pin, unpin, reject, merge and history are CLI verbs; MCP has query, expire and audit"
       ],

@@ -95,6 +95,7 @@ import {
 import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { laneEntryInPrivate } from "../store/lane-entry-store.ts";
 import { readLaneText } from "../store/lane-pages.ts";
+import { inheritedVisibility } from "../store/private-page.ts";
 
 /**
  * The most items one brief may carry. Three dated lines is the injection
@@ -477,7 +478,7 @@ function pledgeItem(
     if (!isRegularFile(sourceAbs)) return null;
     const [sourceMeta, , sourceNotices] = parseFrontmatterWithNotices(sourceAbs);
     if (sourceNotices.length > 0) return null;
-    tagLists.push([...remoteDenyVisibilityTokens(sourceMeta)]);
+    tagLists.push(inheritedVisibility(sourceAbs, vault, remoteDenyVisibilityTokens(sourceMeta)));
     sourceRel = source;
   }
   const folded = strictestVisibilityOf(tagLists);

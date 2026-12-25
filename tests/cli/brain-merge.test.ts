@@ -218,3 +218,35 @@ describe("o2b brain merge — happy paths", () => {
     expect(payload.plan.violated_sum).toBe(1);
   });
 });
+
+describe("o2b brain merge: details only the dropped rule holds", () => {
+  const run = (...flags: string[]) =>
+    runCli(["brain", "merge", "pref-keep", "pref-drop", "--vault", vault, ...flags], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: config },
+    });
+
+  beforeEach(async () => {
+    await bootstrap();
+    makePref("keep", { principle: "Ask before a release" });
+    makePref("drop", { principle: "Ask Ada Lovelace before a release above 7500 rows" });
+  });
+
+  test("--force alone is refused and names them, the dry run too", async () => {
+    for (const flag of ["--force", "--dry-run"]) {
+      const r = await run(flag);
+      expect(r.returncode).toBe(1);
+      expect(r.stderr).toContain("'Ask Ada Lovelace', '7500'");
+      expect(r.stderr).toContain("--drop-details");
+    }
+    expect(existsSync(join(vault, "Brain", "preferences", "pref-drop.md"))).toBe(true);
+  });
+
+  test("--drop-details merges and says what was dropped", async () => {
+    const planned = await run("--drop-details", "--dry-run", "--json");
+    expect(JSON.parse(planned.stdout).plan.dropped_details).toEqual(["Ask Ada Lovelace", "7500"]);
+    const r = await run("--force", "--drop-details");
+    expect(r.returncode).toBe(0);
+    expect(r.stdout).toContain("dropped details: Ask Ada Lovelace, 7500");
+    expect(existsSync(join(vault, "Brain", "retired", "ret-drop.md"))).toBe(true);
+  });
+});

@@ -13,6 +13,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import {
+  type ArtifactRef,
+  type ArtifactRefView,
+  UNFILTERED_ARTIFACT_REFS,
+} from "../../../../src/core/brain/artifact-ref-view.ts";
 import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
@@ -221,6 +226,28 @@ describe("buildConceptCluster - unlinked mentions toggle", () => {
     });
     expect(r.unlinkedMentions.length).toBe(1);
     expect(r.unlinkedMentions[0]?.source).toBe("pref-linker");
+  });
+
+  test("a mention the reader may not see takes no place of the limit", () => {
+    const rule = { kind: "preference", topic: "t", status: "confirmed", principle: "p" };
+    writePref("pref-tgt", { ...rule, title: "Subject Line" });
+    for (const slug of ["pref-one", "pref-two"]) {
+      writePref(slug, rule, "I mention Subject Line in prose.");
+    }
+    // The folder lists its pages in any order: the reader may not see the first.
+    const mentions = (refs?: ArtifactRefView): string[] =>
+      buildConceptCluster(vault, "pref-tgt", {
+        policy: testRulePolicy,
+        nowMs: NOW_MS,
+        includeUnlinked: true,
+        unlinkedLimit: 1,
+        ...(refs === undefined ? {} : { refs }),
+      }).unlinkedMentions.map(({ source }) => source);
+    const [first] = mentions();
+    const visible = (ref: ArtifactRef): boolean => ref !== first;
+    expect(mentions({ ...UNFILTERED_ARTIFACT_REFS, filtersNothing: false, visible })).toEqual(
+      first === "pref-one" ? ["pref-two"] : ["pref-one"],
+    );
   });
 });
 

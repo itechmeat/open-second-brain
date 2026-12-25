@@ -441,7 +441,7 @@ export function acceptBridge(
     return Object.freeze({ changed: false, related: Object.freeze([...items]) });
   }
 
-  if (isPrivatePageFile(targetAbs) && !isPrivatePageFile(sourceAbs)) {
+  if (isPrivatePageFile(targetAbs, vault) && !isPrivatePageFile(sourceAbs, vault)) {
     throw new Error(
       `nothing was linked, because ${target} is private and ${source} is not: ` +
         `mark ${source} \`visibility: private\` as well, or write the link yourself`,

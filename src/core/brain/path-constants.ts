@@ -78,6 +78,10 @@ export const BRAIN_TRUTH_REL = posix.join(BRAIN_ROOT_REL, "truth");
  * of a switched machine, in the device state of a machine with no vault.
  */
 export const SWITCHED_SKILLS_DIR = "skills";
+/** Vault-relative folder of the skills on a machine whose brain is kept as files. */
+export const BRAIN_SKILLS_REL = posix.join(BRAIN_ROOT_REL, "skills");
+/** The file that makes a folder a skill. */
+export const SKILL_FILE_NAME = "SKILL.md";
 /**
  * Knowledge-gap task notes: `Brain/gap-tasks/gap-<hash>.md` (A3 /
  * t_67d38036). Plain durable note files - never on the Hermes kanban board.

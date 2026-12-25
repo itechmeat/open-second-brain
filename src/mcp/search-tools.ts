@@ -24,7 +24,7 @@ import {
   type SearchGroupsOf,
   type SearchOutcome,
 } from "../core/search/index.ts";
-import { PRIVATE_REGION_PLACEHOLDER, withoutPrivateParts } from "../core/redactor.ts";
+import { PRIVATE_REGION_PLACEHOLDER } from "../core/redactor.ts";
 import { type FrontmatterCache, pageTextAt } from "../core/sources/provenance/reach-read.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH, normToken } from "../core/paths/index.ts";
 import { rethrowVaultUnreadable } from "./vault-unreachable.ts";
@@ -34,7 +34,7 @@ import {
   resolveRecallGateTelemetry,
 } from "../core/config.ts";
 import { CURSOR_SCHEMA, cursorOffsetArg } from "./brain/pagination.ts";
-import { deliveryView, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
+import { deliveryView, textFromAfar, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
 import { encodeOffsetCursor } from "../core/answers/offset-cursor.ts";
 import { LOCAL_ORIGIN, MissingOperationError } from "../core/paths/index.ts";
 import { MCPError } from "./protocol.ts";
@@ -814,7 +814,7 @@ async function foreignBodies(
   return (text, { path, origin }) => {
     if (origin === undefined || origin === LOCAL_ORIGIN) return text;
     const page = pageOf(path, origin);
-    return page === null ? PRIVATE_REGION_PLACEHOLDER : withoutPrivateParts(text, page);
+    return page === null ? PRIVATE_REGION_PLACEHOLDER : textFromAfar(text, page);
   };
 }
 

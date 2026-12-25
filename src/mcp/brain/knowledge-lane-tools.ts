@@ -43,7 +43,7 @@ import { coerceAgentScope, coerceStr, coerceBool, unknownOperationError } from "
 import { coercePositiveInteger, toolSafeguard } from "./shared.ts";
 import { lanePageExists, listLaneFiles, parseLanePage } from "../../core/store/lane-pages.ts";
 import { lanePagesInStore } from "../../core/store/lane-entry-store.ts";
-import { sourceRefShown } from "./reach-events.ts";
+import { requestRefView, sourceRefShown } from "./reach-events.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { withPrivateShown } from "../../core/store/caller-reach.ts";
 import { assertLaneWriteAtReach } from "../../core/store/lane-reach-guard.ts";
@@ -636,6 +636,7 @@ export async function toolBrainMocAudit(
     // `fragile[].id`, `bodyChars` and the exists-vs-missing verdict all
     // describe cluster members; unscoped they described another owner's
     // (a-label-is-not-a-boundary, U3, recon C4).
+    const refs = requestRefView(ctx);
     const report = auditMoc(ctx.vault, targetId, {
       policy: { storePageInPreferenceFolders, storePagesIn },
       configPath: ctx.configPath ?? defaultConfigPath(),
@@ -652,7 +653,7 @@ export async function toolBrainMocAudit(
         OWNER_SCOPE_DELIVERY_POLICY,
       ).scope,
       readable: readableAtContextReach(ctx),
-      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      ...(refs.withholdsPrivate === true ? { refs } : {}),
     });
     return {
       vault_path: vaultPathField(ctx),

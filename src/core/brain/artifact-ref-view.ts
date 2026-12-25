@@ -37,8 +37,11 @@ import {
   artifactRefScope,
   type LaneRefMatch,
   laneRefMatch,
+  listedOnce,
   memoryRecordRel,
+  type NamedPages,
   resolveArtifactRef,
+  vaultNamedPages,
   withReferenceFold,
 } from "./artifact-ref-resolve.ts";
 
@@ -113,6 +116,12 @@ export interface ArtifactRefView {
     rows: ReadonlyArray<T>,
     refsOf: (row: T) => ReadonlyArray<ArtifactRef>,
   ) => ReadonlyArray<T>;
+  /**
+   * The pages a text can call by another name than a reference resolves
+   * by: a declared id, a topic, the name of a note. Absent on a view that
+   * hides nothing.
+   */
+  readonly pages?: NamedPages;
 }
 
 /** A view that hides nothing, allocated once. */
@@ -156,17 +165,16 @@ export function artifactRefView(
   const cache: FrontmatterCache = new Map();
   // Per-response memo over the REFERENCE, beside the one over the path.
   // Rows name the same artifact repeatedly - a log day's events about one
-  // preference, a backlink list's sources - and `artifactPath` costs one
-  // `existsSync` per Brain directory for every id-shaped string that
-  // resolves to nothing, which is the common case now that the whole
-  // payload is offered rather than four named keys.
+  // preference, a backlink list's sources. A string that resolves to
+  // nothing is the common case now that the whole payload is offered
+  // rather than four named keys, so the Brain folders are listed once
+  // ({@link listedOnce}) instead of asked for each.
   const verdicts = new Map<string, boolean>();
-  let scope: ReturnType<typeof artifactRefScope> | undefined;
+  const scope = listedOnce(vault, artifactRefScope(vault));
   const judge = (ref: string): boolean => {
     // A bare id with no artifact on disk names nothing that could be
     // hidden - see `artifact-ref-resolve.ts` for why that reading is only
     // true while its directory list is complete.
-    scope ??= artifactRefScope(vault);
     let match: LaneRefMatch | undefined;
     if (withholdsPrivate) {
       match = laneRefMatch(vault, ref, scope);
@@ -213,6 +221,7 @@ export function artifactRefView(
     row: (...refs: ReadonlyArray<ArtifactRef>) => refs.every(visible),
     keep: <T>(rows: ReadonlyArray<T>, refsOf: (r: T) => ReadonlyArray<ArtifactRef>) =>
       rows.filter((r) => refsOf(r).every(visible)),
+    pages: vaultNamedPages(vault, scope),
   });
 }
 
@@ -227,6 +236,8 @@ export function everyArtifactRefView(...views: ReadonlyArray<ArtifactRefView>): 
   const live = views.filter((v) => !v.filtersNothing);
   if (live.length === 0) return UNFILTERED_ARTIFACT_REFS;
   const visible = (ref: ArtifactRef): boolean => live.every((v) => v.visible(ref));
+  // Which pages a name stands for is the same for every rule over one vault.
+  const pages = live.find((v) => v.pages !== undefined)?.pages;
   return Object.freeze({
     filtersNothing: false,
     ...(live.some((v) => v.withholdsPrivate === true) ? { withholdsPrivate: true } : {}),
@@ -234,6 +245,7 @@ export function everyArtifactRefView(...views: ReadonlyArray<ArtifactRefView>): 
     row: (...refs: ReadonlyArray<ArtifactRef>) => refs.every(visible),
     keep: <T>(rows: ReadonlyArray<T>, refsOf: (r: T) => ReadonlyArray<ArtifactRef>) =>
       rows.filter((r) => refsOf(r).every(visible)),
+    ...(pages !== undefined ? { pages } : {}),
   });
 }
 

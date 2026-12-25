@@ -481,6 +481,7 @@ export async function doctorReadOperations(): Promise<
     buildEntityIndex: claims.buildEntityIndex,
     conflictClaimants: claims.conflictClaimants,
     entityIndexOver: claims.entityIndexOver,
+    heldApart: claims.heldApart,
     ENTITY_CONFLICT_KIND: claims.ENTITY_CONFLICT_KIND,
     ENTITY_QUOTE_VARIANT_CAUSE: claims.ENTITY_QUOTE_VARIANT_CAUSE,
     ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
@@ -777,9 +778,11 @@ export async function hygieneScanOperations(): Promise<HygieneScanPort> {
   };
 }
 
-/** The hygiene scan of an operator snapshot, bound to its operations. */
-export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
-  const operations = await hygieneScanOperations();
+/** The hygiene scan of an operator snapshot, bound to its operations as `forReader` gives them. */
+export async function snapshotHygieneScan(
+  forReader: (operations: HygieneScanPort) => Promise<HygieneScanPort>,
+): Promise<SnapshotHygieneScan> {
+  const operations = await forReader(await hygieneScanOperations());
   const { runHygieneScan } = await (
     await import("../core/upkeep/index.ts")
   )

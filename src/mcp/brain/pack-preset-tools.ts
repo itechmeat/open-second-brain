@@ -33,7 +33,7 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
-import { sourceLinksShown } from "./reach-events.ts";
+import { requestRefView, rulesShown, sourceLinksShown } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
@@ -170,6 +170,8 @@ export async function toolBrainPreCompressPack(
   )
     .openSearch()
     .recallTelemetry();
+  const restricted = contextReach(ctx) !== TRANSPORT_REACH.local;
+  const refs = requestRefView(ctx);
   const pack = buildPreCompressPack(
     ctx.vault,
     {
@@ -178,7 +180,9 @@ export async function toolBrainPreCompressPack(
       // head and from the top-K walk alike; a caller from whom nothing can
       // be withheld is handed no filter.
       ...(readable !== undefined ? { readable } : {}),
-      restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
+      restricted,
+      refs,
+      ...(await rulesShown(!restricted, refs, ctx.vault)),
       ...(agentScope !== undefined ? { agentScope } : {}),
       ...(effMaxCharsPerMemory !== undefined ? { maxCharsPerMemory: effMaxCharsPerMemory } : {}),
       ...(effMaxTotalChars !== undefined ? { maxTotalChars: effMaxTotalChars } : {}),

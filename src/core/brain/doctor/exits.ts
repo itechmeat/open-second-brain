@@ -346,7 +346,8 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
     reason:
       "a nomination, never a drop: the finding is that two names MIGHT denote one entity. " +
       "Confirming it means adding an alias to the surviving entity, which is a claim about the " +
-      "world the lexical detector is not entitled to make",
+      "world the lexical detector is not entitled to make. When they denote two, the " +
+      "`distinct` subcommand of the entity verb records it, and no scan names that pair again",
   },
   {
     code: "id-filename-mismatch",

@@ -4,7 +4,7 @@ import type {
   EntityMergePlan,
 } from "../../../core/claims/index.ts";
 /**
- * `o2b brain entity <set|get|list|relate|archive|merge>` - canonical entity
+ * `o2b brain entity <set|get|list|relate|archive|distinct|merge>` - canonical entity
  * registry verbs (Memory Integrity Suite). Writes stay on the CLI;
  * the MCP surface exposes the read-only subset (`brain_entity`).
  */
@@ -19,7 +19,20 @@ import { readSingleLine } from "../rollback-prompt.ts";
 import { shellWord } from "../../cron-recipe.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 
-function entityPayload(entity: BrainEntity): Record<string, unknown> {
+/** The ids each entity is held apart from, whichever page of the pair holds the record. */
+async function apartIdsIn(vault: string): Promise<(entity: BrainEntity) => ReadonlyArray<string>> {
+  const { heldApartIds } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entityIndex");
+  return heldApartIds(vault);
+}
+
+function entityPayload(
+  entity: BrainEntity,
+  notSameAs: ReadonlyArray<string>,
+): Record<string, unknown> {
   return {
     id: entity.id,
     category: entity.category,
@@ -32,13 +45,15 @@ function entityPayload(entity: BrainEntity): Record<string, unknown> {
     updated_at: entity.updated_at,
     ...(entity.archived_at !== undefined ? { archived_at: entity.archived_at } : {}),
     relations: entity.relations.map((r) => ({ relation: r.relation, target: r.target })),
+    ...(notSameAs.length > 0 ? { not_same_as: notSameAs } : {}),
     path: entity.path,
   };
 }
 
-function entityLine(entity: BrainEntity): string {
+function entityLine(entity: BrainEntity, notSameAs: ReadonlyArray<string>): string {
   const aliases = entity.aliases.length > 0 ? `  aliases: ${entity.aliases.join(", ")}` : "";
-  return `${entity.id}  [${entity.status}]  ${entity.category}/${entity.name}${aliases}`;
+  const apart = notSameAs.length > 0 ? `  not the same as: ${notSameAs.join(", ")}` : "";
+  return `${entity.id}  [${entity.status}]  ${entity.category}/${entity.name}${aliases}${apart}`;
 }
 
 export async function cmdBrainEntity(argv: string[]): Promise<number> {
@@ -55,6 +70,8 @@ export async function cmdBrainEntity(argv: string[]): Promise<number> {
       return await entityRelate(rest);
     case "archive":
       return await entityArchive(rest);
+    case "distinct":
+      return await entityDistinct(rest);
     case "prune":
       return await entityPrune(rest);
     case "lexicon":
@@ -65,6 +82,7 @@ export async function cmdBrainEntity(argv: string[]): Promise<number> {
       return usageError(
         "brain entity requires a subcommand: set <category> <name> | get <name> | list | " +
           "relate <from> <relation> <to> | archive <name> [--restore] | " +
+          "distinct <a> <b> [--undo] | " +
           "prune [--confirm] [--include-advisory] | lexicon rebuild [--apply] | " +
           "merge <keep> <drop> [--dry-run] [--expect-hash <hash>]",
       );
@@ -103,7 +121,8 @@ async function entitySet(argv: string[]): Promise<number> {
       ...(confidence !== null ? { confidence } : {}),
     });
     if (flags["json"]) {
-      okJson({ ...entityPayload(out.entity), created: out.created });
+      const apart = await apartIdsIn(vault);
+      okJson({ ...entityPayload(out.entity, apart(out.entity)), created: out.created });
     } else {
       ok(`${out.created ? "created" : "updated"}: ${out.entity.id}`);
     }
@@ -136,10 +155,11 @@ async function entityGet(argv: string[]): Promise<number> {
       process.stderr.write(`entity not found: ${positional[0]!}\n`);
       return 2;
     }
+    const apart = (await apartIdsIn(vault))(entity);
     if (flags["json"]) {
-      okJson(entityPayload(entity));
+      okJson(entityPayload(entity, apart));
     } else {
-      ok(entityLine(entity));
+      ok(entityLine(entity, apart));
       if (entity.body.trim().length > 0) ok(entity.body.trim());
     }
     return 0;
@@ -183,12 +203,16 @@ async function entityList(argv: string[]): Promise<number> {
       ...(category !== null ? { category } : {}),
       ...(status !== null ? { status } : {}),
     });
+    const apart = await apartIdsIn(vault);
     if (flags["json"]) {
-      okJson({ entities: entities.map(entityPayload), total: entities.length });
+      okJson({
+        entities: entities.map((entity) => entityPayload(entity, apart(entity))),
+        total: entities.length,
+      });
     } else if (entities.length === 0) {
       ok("no entities");
     } else {
-      for (const entity of entities) ok(entityLine(entity));
+      for (const entity of entities) ok(entityLine(entity, apart(entity)));
     }
     return 0;
   } catch (exc) {
@@ -222,7 +246,7 @@ async function entityRelate(argv: string[]): Promise<number> {
       now: new Date(),
     });
     if (flags["json"]) {
-      okJson(entityPayload(entity));
+      okJson(entityPayload(entity, (await apartIdsIn(vault))(entity)));
     } else {
       ok(`${entity.id} ${positional[1]!} -> ${positional[2]!}`);
     }
@@ -407,7 +431,7 @@ async function entityArchive(argv: string[]): Promise<number> {
       { now: new Date(), ...(flags["restore"] ? { restore: true } : {}) },
     );
     if (flags["json"]) {
-      okJson(entityPayload(entity));
+      okJson(entityPayload(entity, (await apartIdsIn(vault))(entity)));
     } else {
       ok(`${entity.id} -> ${entity.status}`);
     }
@@ -422,6 +446,53 @@ async function entityArchive(argv: string[]): Promise<number> {
   }
 }
 
+/**
+ * `o2b brain entity distinct <a> <b> [--undo]`: record that two entities are
+ * not the same, so no scan names the pair again and no merge folds it, or take
+ * the record back. Safe to repeat.
+ */
+async function entityDistinct(argv: string[]): Promise<number> {
+  const { flags, positional } = parse(argv, {
+    vault: { type: "string" },
+    undo: { type: "boolean" },
+    json: { type: "boolean" },
+  });
+  if (positional.length !== 2) {
+    return fail("brain entity distinct requires <a> and <b> (ids, names or aliases)");
+  }
+  const vault = brainVerbContext(flags).vault;
+  const undo = flags["undo"] === true;
+  const { setEntitiesApart } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entityPairs");
+  try {
+    const { a, b, changed } = setEntitiesApart(vault, {
+      a: positional[0]!,
+      b: positional[1]!,
+      undo,
+      now: new Date(),
+    });
+    if (flags["json"]) {
+      okJson({ a: a.id, b: b.id, held_apart: !undo, changed });
+    } else {
+      ok(
+        `${a.id} and ${b.id} are ${undo ? "no longer " : ""}held apart` +
+          (changed ? "" : " (nothing to change)"),
+      );
+    }
+    return 0;
+  } catch (exc) {
+    const message = (exc as Error).message;
+    if (message.startsWith("entity not found")) {
+      process.stderr.write(`${message}\n`);
+      return 2;
+    }
+    return fail(`brain entity distinct failed: ${message}`);
+  }
+}
+
 /** One plan line an operator (or a TTY prompt) reads before consenting. */
 function mergePlanLines(plan: EntityMergePlan, hash: string, applyCommand: string): string[] {
   return [
@@ -432,6 +503,11 @@ function mergePlanLines(plan: EntityMergePlan, hash: string, applyCommand: strin
     `  body: ${plan.body_folded ? "folded into the survivor" : "archived (nothing to fold)"}`,
     `  relations absorbed: ${plan.relations_absorbed}; inbound edges retargeted: ` +
       `${plan.inbound_edges_retargeted}; cyclic edges removed: ${plan.cyclic_edges_removed}`,
+    ...(plan.pairs_held_apart.length > 0
+      ? [
+          `  held apart from the dropped entity, and so from the survivor: ${plan.pairs_held_apart.join(", ")}`,
+        ]
+      : []),
     // The bypass is a fact about this plan, stated where the consent is
     // given - never left to be inferred from a flag in the echo.
     ...(plan.guard_bypassed
@@ -636,8 +712,15 @@ async function runEntityMerge(
     }
   }
 
+  // Loaded by the merge that writes alone: the preview needs none of its files.
+  const { recordNotSame } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entityPairs");
   try {
     const result = applyEntityMerge(vault, refs, {
+      recordNotSame,
       withDestructiveSnapshot: defaultConfigSnapshotGate(),
       expectHash,
       bypassEntityGuard: force,

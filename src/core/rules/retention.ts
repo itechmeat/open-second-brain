@@ -6,6 +6,7 @@ import { memoryFromStore } from "../store/read/memory-ids.ts";
 import { storeRetiredRecords, storeSignalRecords } from "./memory-page-records.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { vaultRelative } from "../path-safety.ts";
+import type { RuleShown } from "./confidence.ts";
 import { parseRetired } from "./preference.ts";
 import { parseSignal } from "./signal.ts";
 import type { BrainRetired, BrainSignal } from "../brain/types.ts";
@@ -37,6 +38,8 @@ export interface RetentionReviewReport {
 
 export interface BuildRetentionReviewOptions {
   readonly now?: Date;
+  /** Gives a rule the figures the reader may see: they decide what is recommended. */
+  readonly ruleShown?: RuleShown;
 }
 
 /** The signal state a page in `inbox/processed/` stands for. */
@@ -51,7 +54,7 @@ export function buildRetentionReview(
 ): RetentionReviewReport {
   const now = options.now ?? new Date();
   const recommendations = [
-    ...collectRetiredPreferences(vault, now),
+    ...collectRetiredPreferences(vault, now, options.ruleShown),
     ...collectProcessedSignals(vault, now),
   ].toSorted((left, right) => left.id.localeCompare(right.id));
 
@@ -63,11 +66,15 @@ export function buildRetentionReview(
   });
 }
 
-function collectRetiredPreferences(vault: string, now: Date): RetentionRecommendation[] {
+function collectRetiredPreferences(
+  vault: string,
+  now: Date,
+  ruleShown: RuleShown = (rule) => rule,
+): RetentionRecommendation[] {
   if (memoryFromStore(vault)) {
     // Store-only (task 2.10): the retired preferences of the fold.
     return storeRetiredRecords(vault).records.map(({ path, retired }) =>
-      recommendRetired(vault, path, retired, now),
+      recommendRetired(vault, path, ruleShown(retired), now),
     );
   }
   const retiredDir = brainDirs(vault).retired;
@@ -78,7 +85,7 @@ function collectRetiredPreferences(vault: string, now: Date): RetentionRecommend
     const path = join(retiredDir, name);
     try {
       const retired = parseRetired(path);
-      recommendations.push(recommendRetired(vault, path, retired, now));
+      recommendations.push(recommendRetired(vault, path, ruleShown(retired), now));
     } catch {
       continue;
     }

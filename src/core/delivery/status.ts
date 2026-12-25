@@ -73,7 +73,7 @@ import { BRAIN_LOG_REL } from "../brain/path-constants.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { storeLogDays, withLogReadPass } from "../audit/log-days.ts";
 import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
-import { logEntriesAtReach, recordRefs } from "../brain/log-events-at-reach.ts";
+import { logEntriesAtReach, recordShown } from "../brain/log-events-at-reach.ts";
 import { readStoreLogEvents } from "../store/read/log-events.ts";
 import {
   listLogDates,
@@ -197,7 +197,7 @@ function lessonsCountsSafe(
   try {
     return refs === undefined
       ? lessonApprovalCounts(vault)
-      : lessonApprovalCounts(vault, (prefId) => refs.row(...recordRefs(prefId)));
+      : lessonApprovalCounts(vault, (prefId) => recordShown(refs, prefId));
   } catch {
     return { ...LESSONS_COUNTS_ABSENT, read_error: LESSONS_LEDGER_READ_ERROR };
   }

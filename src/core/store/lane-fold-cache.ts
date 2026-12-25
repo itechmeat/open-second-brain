@@ -36,9 +36,12 @@
 
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 
+import { SKILL_FILE_NAME } from "../brain/path-constants.ts";
 import { privateWithheld } from "./caller-reach.ts";
+import { brainRelOfEntry } from "./lane-paths.ts";
+import { isPrivateFrontmatter } from "./private-page.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import type { Authority } from "./constants.ts";
 import type { StoreRecord } from "../store-engine/index.ts";
@@ -63,8 +66,17 @@ export interface LaneFolded {
   readonly entries: ReadonlyMap<string, LaneEntryValue>;
   /** Physical ms of the newest record of each live entry (its "mtime"). */
   readonly clocks: ReadonlyMap<string, number>;
-  /** Keys of the live entries whose winning record is in `private`. */
+  /**
+   * Keys of the live entries that are private: the winning record is in
+   * `private`, or the entry is a file of a private skill ({@link ofPrivateSkill}).
+   */
   readonly privateKeys: ReadonlySet<string>;
+  /**
+   * Those of {@link LaneFolded.privateKeys} whose winning record is in `shared`
+   * all the same: written before their skill was marked private. A tombstone
+   * of one goes to `shared`, where the entry lives.
+   */
+  readonly privateInShared: ReadonlySet<string>;
   /**
    * Keys whose winning record is a removal held in `private`: the entry
    * was private when it went, so a `shared` value of the key is stale.
@@ -138,6 +150,7 @@ const EMPTY_FOLD: LaneFolded = {
   entries: new Map(),
   clocks: new Map(),
   privateKeys: new Set(),
+  privateInShared: new Set(),
   privateRemovals: new Set(),
   authorities: new Map(),
   unreadable: [],
@@ -214,7 +227,8 @@ const views = new Map<string, LaneFolded>();
  * still the `shared` ones only. Otherwise every key whose winning record
  * in `whole` is held in `private` (a live entry, or a removal) is left
  * out: a `shared` value of it is stale (a raise or a removal whose
- * `shared` tombstone this machine has not read). The verdict is part of
+ * `shared` tombstone this machine has not read). So is a file of a skill
+ * marked private after the file was stored. The verdict is part of
  * the view's fingerprint, so a memo keyed by it never serves a value
  * built before the verdict changed.
  */
@@ -253,6 +267,7 @@ function sharedView(narrow: LaneFolded, whole: LaneFolded): LaneFolded {
     entries: keep(narrow.entries),
     clocks: keep(narrow.clocks),
     privateKeys: new Set(),
+    privateInShared: new Set(),
     privateRemovals: new Set(),
     authorities: keep(narrow.authorities),
     unreadable: narrow.unreadable,
@@ -370,6 +385,8 @@ function foldOf(
     for (const h of state.history) newest = Math.max(newest, parseHlc(h.record.hlc)?.physical ?? 0);
     clocks.set(key, newest);
   }
+  const privateInShared = narrow ? new Set<string>() : ofPrivateSkill(entries, privateKeys);
+  for (const key of privateInShared) privateKeys.add(key);
   // The fold is cached against the availability of every blob it skipped,
   // stamped now: a blob absent after the build was absent during it, so
   // the skip was correct and those lines belong with the shard stamp. A
@@ -392,6 +409,7 @@ function foldOf(
     entries,
     clocks,
     privateKeys,
+    privateInShared,
     privateRemovals,
     authorities,
     unreadable,
@@ -402,6 +420,31 @@ function foldOf(
   if (unreadable.length === 0 && blobLines !== null) cache.set(cacheKey, folded);
   else cache.delete(cacheKey);
   return folded;
+}
+
+/**
+ * The keys of `entries` in the folder of a private `SKILL.md` entry, or below
+ * it, that `inPrivate` does not hold: the mark of a skill holds for its whole
+ * folder, and may have come after the files. Judged on every build and never
+ * written, so a machine that holds only `shared` keeps those files.
+ */
+function ofPrivateSkill(
+  entries: ReadonlyMap<string, LaneEntryValue>,
+  inPrivate: ReadonlySet<string>,
+): Set<string> {
+  const rels = [...entries].map(
+    ([key, { lane, entry, fields }]) => [key, brainRelOfEntry(lane, entry), fields] as const,
+  );
+  const folders = rels.flatMap(([key, rel, fields]) =>
+    posix.basename(rel) === SKILL_FILE_NAME && (inPrivate.has(key) || isPrivateFrontmatter(fields))
+      ? [rel.slice(0, -SKILL_FILE_NAME.length)]
+      : [],
+  );
+  return new Set(
+    rels.flatMap(([key, rel]) =>
+      !inPrivate.has(key) && folders.some((folder) => rel.startsWith(folder)) ? [key] : [],
+    ),
+  );
 }
 
 /**

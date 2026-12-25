@@ -186,6 +186,61 @@ describe("a settings table", () => {
     expect(stored(plain).archive).toBe(plain);
   });
 
+  test("a code under words in the private part of its cell is hidden, whatever separates the cells", () => {
+    const words = "<private>Your verification code</private>";
+    for (const delimiter of [",", ";"]) {
+      for (const head of ["", "---\ntitle: a\n---\n", "\ufeff---\ntitle: a\n---\n"]) {
+        const rows = (cell: string) =>
+          `${head}${["subject", "body", "city"].join(delimiter)}\n` +
+          `${["<private>x</private>", `"${cell}"`, "Oslo"].join(delimiter)}\n` +
+          `${["bye", '"a, b; c\n482913"', "Paris"].join(delimiter)}\n`;
+        const out = stored(rows(`${words}\n731946`));
+        expect(out.archive).toBe(
+          rows(`${PRIVATE_REGION_PLACEHOLDER}\n${REDACTION_PLACEHOLDER}`).replace(
+            "<private>x</private>",
+            PRIVATE_REGION_PLACEHOLDER,
+          ),
+        );
+        // The note is made from the text behind the frontmatter.
+        if (head !== "") continue;
+        expect(out.note).not.toContain("731946");
+        expect(out.note).toContain("Oslo");
+      }
+    }
+  });
+
+  test("a code under a long login link behind the private part of its cell is hidden", () => {
+    const link = `https://x.example/login?token=${fakeCredential("a1B2c3D4".repeat(30))}`;
+    const out = stored(
+      `s,b,c\nx,"<private>Your verification code</private> ${link}\n731946",Oslo\n`,
+    );
+    expect(out.archive).toBe(
+      `s,b,c\nx,"${PRIVATE_REGION_PLACEHOLDER} https://x.example/${REDACTION_PLACEHOLDER}\n${REDACTION_PLACEHOLDER}",Oslo\n`,
+    );
+    expect(out.note).not.toContain("731946");
+  });
+
+  test("a row keeps the cells behind a login link that holds an encoded one", () => {
+    const inner = encodeURIComponent("https://x.example/reset?token=abc12345");
+    for (const [path, delimiter] of [
+      ["Clips/a.csv", ","],
+      ["Clips/a.csv", ";"],
+      ["Clips/a.tsv", "\t"],
+    ] as const) {
+      for (const outer of ["login?continue=", "signin?returnTo=", "verify?next="]) {
+        const text = [
+          ["name", "link", "city"],
+          ["Ann", `https://app.example/${outer}${inner}`, "Oslo"],
+          ["Bob", "https://app.example/", "Paris"],
+        ]
+          .map((row) => `${row.join(delimiter)}\n`)
+          .join("");
+        expect(stored(text, path).archive).toBe(text);
+        expect(stored(text, path).note).toContain("Oslo");
+      }
+    }
+  });
+
   test("a setting whose name starts like a task or holds an interface word is a setting", () => {
     for (const name of [
       "TEST_API_KEY",

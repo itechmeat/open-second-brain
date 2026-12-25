@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../core/config.ts";
 import { existsSync } from "node:fs";
 import { openRules } from "../core/rules/index.ts";
 import { renderDigest } from "../core/delivery/digest.ts";
+import { rulesShown } from "./brain/reach-events.ts";
 import type { RenderDigestOptions } from "../core/delivery/digest-types.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
 import { openUpkeep, type MaintenanceCollectPolicy } from "../core/upkeep/index.ts";
@@ -84,6 +85,8 @@ export async function readActive(
     ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
     ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
     restricted: view.reach !== TRANSPORT_REACH.local,
+    refs: view.refs,
+    ...(await rulesShown(view.reach === TRANSPORT_REACH.local, view.refs, ctx.vault)),
   };
   let text: string;
   if (ctx.readOnly === true) {
@@ -204,6 +207,7 @@ export async function readDigestLatest(
       // vault-wide sections (the maintenance actions) are scoped by the
       // render itself rather than by which rows an id happens to name.
       ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
+      ...(await rulesShown(view.reach === TRANSPORT_REACH.local, view.refs, ctx.vault)),
       boardStore: await boardStoreSource(ctx.configPath ?? undefined),
     },
     defaultConfigPath(),

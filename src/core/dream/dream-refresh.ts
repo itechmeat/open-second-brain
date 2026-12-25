@@ -21,6 +21,8 @@ import {
   BRAIN_APPLY_RESULT,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
+  OUTCOME_REGRESSION_MIN_FAILURES,
+  OUTCOME_REGRESSION_PENALTY,
 } from "../brain/types.ts";
 
 export interface RefreshUpdate {
@@ -75,20 +77,7 @@ export interface RefreshUpdate {
   readonly visibility?: ReadonlyArray<string>;
 }
 
-/**
- * Pref → recorded band drop within the current dream pass. Captured
- * during refresh so the digest can render a `## Confidence drops`
- * section without re-deriving transitions from the log.
- */
-/**
- * Outcome regression (t_d478df53): minimum applied-with-failure events
- * before a preference is flagged, and the multiplicative confidence
- * penalty a flagged preference receives. The penalty is part of the
- * deterministic confidence derivation, so reruns stay no-ops.
- */
-export const OUTCOME_REGRESSION_MIN_FAILURES = 2;
-export const OUTCOME_REGRESSION_PENALTY = 0.8;
-
+/** A preference the outcome regression rule flagged in this pass. */
 export interface DreamOutcomeRegression {
   readonly id: string;
   readonly principle: string;
@@ -96,6 +85,11 @@ export interface DreamOutcomeRegression {
   readonly successes: number;
 }
 
+/**
+ * Pref → recorded band drop within the current dream pass. Captured
+ * during refresh so the digest can render a `## Confidence drops`
+ * section without re-deriving transitions from the log.
+ */
 export interface RefreshBandDrop {
   readonly id: string;
   readonly principle: string;

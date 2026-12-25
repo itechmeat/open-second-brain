@@ -3139,9 +3139,25 @@ export function absentMark(text: string): string {
 /** A slash of a link, as it is, escaped in JSON or percent-encoded. */
 const LINK_SLASH = "(?:\\\\?/|%2F)";
 /** One part of a share link's fragment: an id, a key, or what a pass left of it. */
-const LINK_PART = "[A-Za-z0-9_*%=+.~-]{4,256}";
-/** Up to the fragment: an optional slash and query. */
-const LINK_QUERY = `${LINK_SLASH}?(?:\\?[^\\s#"'<>]{0,512})?`;
+const LINK_PART_CHARS = "[A-Za-z0-9_*%=+.~-]";
+const LINK_PART = `${LINK_PART_CHARS}{4,256}`;
+/** What a query before the fragment may hold. */
+const LINK_QUERY_REST = "[^\\s#\"'<>]{0,512}";
+/**
+ * How the address of a share link runs up to a sign that starts its fragment:
+ * an optional slash and query, and how far an id before them reaches.
+ */
+interface LinkReach {
+  readonly query: string;
+  readonly lazy: "" | "?";
+}
+/** Up to the last sign that fits. */
+const LAST_SIGN: LinkReach = { query: `${LINK_SLASH}?(?:\\?${LINK_QUERY_REST})?`, lazy: "" };
+/** Up to the first one, with an encoded query too; a token can take the digits of its sign. */
+const FIRST_SIGN: LinkReach = {
+  query: `${LINK_SLASH}?(?:(?:\\?|%3F|%(?=${PLACEHOLDER_PATTERN}))${LINK_QUERY_REST}?)??`,
+  lazy: "?",
+};
 /** What a link in running text may hold after its `#`. */
 const LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]";
 
@@ -3154,25 +3170,30 @@ const LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]";
  *   - Keeper One-Time Share (docs.keeper.io, One-Time Share).
  *   - Yopass (github.com/jhaals/yopass, website/src).
  */
-const SHARE_LINKS: ReadonlyArray<readonly [address: string, fragment: string]> = [
-  [`share\\.1password\\.(?:com|eu|ca)${LINK_SLASH}s${LINK_QUERY}`, ""],
-  [`send\\.bitwarden\\.com${LINK_QUERY}`, `${LINK_SLASH}?${LINK_PART}${LINK_SLASH}${LINK_PART}`],
+const shareLinks = ({
+  query,
+  lazy,
+}: LinkReach): ReadonlyArray<readonly [address: string, fragment: string]> => [
+  [`share\\.1password\\.(?:com|eu|ca)${LINK_SLASH}s${query}`, ""],
+  [`send\\.bitwarden\\.com${query}`, `${LINK_SLASH}?${LINK_PART}${LINK_SLASH}${LINK_PART}`],
   [
-    `vault\\.(?:bitwarden\\.(?:com|eu)|bitwarden-gov\\.com)${LINK_QUERY}`,
+    `vault\\.(?:bitwarden\\.(?:com|eu)|bitwarden-gov\\.com)${query}`,
     `${LINK_SLASH}send${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}`,
   ],
   [
-    // The id in the path can go for a token, and the end of the host with it.
-    `pass\\.proton\\.(?:me${LINK_SLASH}(?:s|secure-link)${LINK_SLASH}${LINK_PART}|${PLACEHOLDER_PATTERN}[A-Za-z0-9_-]{0,256})${LINK_QUERY}`,
+    // The id in the path can go for a token, and with it the end of the host,
+    // the last word of the path or the digits of an encoded slash.
+    `pass\\.proton\\.(?:me${LINK_SLASH}(?:s|secure-link)${LINK_SLASH}${LINK_PART}${lazy}|` +
+      `(?:me${LINK_SLASH}(?:secure-|(?:s|secure-link)%))?${PLACEHOLDER_PATTERN}${LINK_PART_CHARS}{0,256}${lazy})${query}`,
     "",
   ],
   [
     `(?:keepersecurity\\.(?:com|eu|com\\.au|ca|jp)|govcloud\\.keepersecurity\\.us)` +
-      `${LINK_SLASH}vault${LINK_SLASH}share${LINK_QUERY}`,
+      `${LINK_SLASH}vault${LINK_SLASH}share${query}`,
     "",
   ],
   [
-    `(?:share\\.)?yopass\\.se${LINK_QUERY}`,
+    `(?:share\\.)?yopass\\.se${query}`,
     `${LINK_SLASH}(?:[sf]${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}|r${LINK_SLASH}${LINK_PART})`,
   ],
 ];
@@ -3180,17 +3201,27 @@ const SHARE_LINKS: ReadonlyArray<readonly [address: string, fragment: string]> =
 const LINK_PART_HIDDEN = `(?:(?!#)${LINK_REST_CHARS}){0,256}?${PLACEHOLDER_PATTERN}`;
 /** The sign before the fragment; of an encoded one a token can take the digits. */
 const LINK_SIGN = `(?:#|%23|%(?=${PLACEHOLDER_PATTERN}))`;
-const SHARE_LINK_RE = new RegExp(
-  `(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${SHARE_LINKS.map(
-    ([address, fragment]) =>
-      `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`,
-  ).join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`,
-  "gi",
-);
+const shareLinkRegExp = (reach: LinkReach): RegExp =>
+  new RegExp(
+    `(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${shareLinks(reach)
+      .map(
+        ([address, fragment]) =>
+          `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`,
+      )
+      .join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`,
+    "gi",
+  );
+const SHARE_LINK_LAST_RE = shareLinkRegExp(LAST_SIGN);
+const SHARE_LINK_FIRST_RE = shareLinkRegExp(FIRST_SIGN);
 
-/** Replace the fragment of a password share link; its address stays. */
+/**
+ * Replace the fragment of a password share link; its address stays. A mark such
+ * as a bracket ends a fragment, so of several signs both ends are read: the key
+ * can stand behind the first, and more of the link behind the last.
+ */
 function redactShareLinks(text: string): string {
-  return text.replace(SHARE_LINK_RE, (_match, address: string) => `${address}${PLACEHOLDER}`);
+  const hide = (_match: string, address: string): string => `${address}${PLACEHOLDER}`;
+  return text.replace(SHARE_LINK_LAST_RE, hide).replace(SHARE_LINK_FIRST_RE, hide);
 }
 
 /** Tags and marks that may stand around a code or its label in a message. */
@@ -3448,6 +3479,16 @@ function stripSignInCodes(text: string): string {
   return out.replace(SITE_BOUND_CODE_RE, `$1${PLACEHOLDER}`);
 }
 
+/** `text` with the rest of every login link, all that follows its host, put through `hide`; text after the link stays. */
+function cutLoginLinks(text: string, hide: (rest: string) => string): string {
+  return text.replace(LINK_RE, (match: string, origin: string, rest: string) => {
+    const tail = textAfterSignIn(rest);
+    return tail === null
+      ? match
+      : `${origin}${hide(rest.slice(0, rest.length - tail.length))}${tail}`;
+  });
+}
+
 /**
  * Take one-time codes and login links out of a text the product received
  * from outside. A code goes only where the sentence binds it to a sign-in,
@@ -3458,23 +3499,71 @@ function stripSignInCodes(text: string): string {
  */
 export function stripSignInSecrets(text: string): string {
   const coded = stripSignInCodes(text);
-  const out = coded.replace(LINK_RE, (match: string, origin: string, rest: string) => {
-    const tail = textAfterSignIn(rest);
-    return tail === null ? match : `${origin}/${PLACEHOLDER}${tail}`;
-  });
+  const out = cutLoginLinks(coded, () => `/${PLACEHOLDER}`);
   // A link cut short can bring a code into the reach of the words that name
   // it. They may stand in the link too, so the codes are read before it as well.
   return out === coded ? out : stripSignInCodes(out);
+}
+
+/** {@link stripSignInCodes}, also past a long login link, as {@link stripSignInSecrets} reads them; the links stay whole. */
+function stripCodesPastLinks(text: string): string {
+  const coded = stripSignInCodes(text);
+  const mark = absentMark(coded);
+  const rests: string[] = [];
+  const short = cutLoginLinks(coded, (rest) => {
+    rests.push(rest);
+    return mark;
+  });
+  if (rests.length === 0) return coded;
+  // A code holds no mark, so each mark is still there, in the same order.
+  let next = 0;
+  return stripSignInCodes(short).replaceAll(mark, () => rests[next++]!);
+}
+
+/** A place in a text: `[start, end)`. */
+export interface TextPlace {
+  readonly start: number;
+  readonly end: number;
 }
 
 /**
  * `text` without its private regions, the one-time codes read before: the words
  * that name a code can stand in a region while the code stands outside it. The
  * links stay, because one can take the separators of a table with it: they are
- * for the caller, cell by cell.
+ * for the caller, cell by cell. `cellsOf` gives the places of the cells in the
+ * text without its regions, in order: each cell that held a region is read once
+ * more by itself with the region in it, since a code may have to end its cell.
  */
-export function stripPrivateAfterCodes(text: string): string {
-  return stripPrivateRegions(stripSignInCodes(text));
+export function stripPrivateAfterCodes(
+  text: string,
+  cellsOf?: (visible: string) => Iterable<TextPlace>,
+): string {
+  const coded = stripCodesPastLinks(text);
+  const visible = stripPrivateRegions(coded);
+  if (cellsOf === undefined || visible === coded) return visible;
+  const regions = privateRegionSpans(coded);
+  let out = "";
+  let copied = 0;
+  let region = 0;
+  // How much further a place stands in `coded` than in `visible`.
+  let shift = 0;
+  const passRegions = (end: number): void => {
+    for (; region < regions.length && regions[region]!.start - shift < end; region++) {
+      const { start, end: close } = regions[region]!;
+      shift += close - start - PRIVATE_REGION_PLACEHOLDER.length;
+    }
+  };
+  for (const { start, end } of cellsOf(visible)) {
+    passRegions(start);
+    const from = start + shift;
+    const before = region;
+    passRegions(end);
+    if (region === before) continue;
+    const cell = stripPrivateRegions(stripCodesPastLinks(coded.slice(from, end + shift)));
+    out += visible.slice(copied, start) + cell;
+    copied = end;
+  }
+  return out + visible.slice(copied);
 }
 
 /** Received text without its private regions, one-time codes and login links. */
@@ -3482,25 +3571,60 @@ export function stripPrivateAndSignIn(text: string): string {
   return stripSignInSecrets(stripPrivateAfterCodes(text));
 }
 
-/** {@link stripSignInSecrets} over every string of a JSON-shaped value; a value without any is returned as it is. */
+/** An object or list on the way down of {@link stripSignInSecretsIn}: its entries, read up to `next`. */
+interface OpenContainer {
+  readonly source: object;
+  readonly entries: [key: string, child: unknown][];
+  next: number;
+  changed: boolean;
+}
+
+/**
+ * {@link stripSignInSecrets} over every string of a JSON-shaped value; a value
+ * without any is returned as it is. The walk keeps its own stack, so no depth
+ * of a received value stops it; one that holds itself is refused.
+ */
 export function stripSignInSecretsIn<T>(value: T): T {
-  if (typeof value === "string") return stripSignInSecrets(value) as T;
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !(Array.isArray(value) || isPlainContainer(value))
-  ) {
-    return value;
+  const open: OpenContainer[] = [];
+  const inside = new Set<object>();
+  const enter = (source: object): void => {
+    open.push({ source, entries: Object.entries(source), next: 0, changed: false });
+    inside.add(source);
+  };
+  const settle = (frame: OpenContainer, kept: unknown): void => {
+    const entry = frame.entries[frame.next++]!;
+    frame.changed ||= entry[1] !== kept;
+    entry[1] = kept;
+  };
+  enter([value]);
+  for (;;) {
+    const frame = open.at(-1)!;
+    if (frame.next < frame.entries.length) {
+      const child = frame.entries[frame.next]![1];
+      if (typeof child === "string") settle(frame, stripSignInSecrets(child));
+      else if (
+        typeof child !== "object" ||
+        child === null ||
+        !(Array.isArray(child) || isPlainContainer(child))
+      ) {
+        settle(frame, child);
+      } else if (inside.has(child)) {
+        throw new TypeError("a value that holds itself cannot be read for sign-in secrets");
+      } else enter(child);
+      continue;
+    }
+    open.pop();
+    inside.delete(frame.source);
+    const parent = open.at(-1);
+    if (parent === undefined) return frame.entries[0]![1] as T;
+    let kept = frame.source;
+    if (frame.changed) {
+      kept = Array.isArray(frame.source)
+        ? frame.entries.map(([, child]) => child)
+        : Object.fromEntries(frame.entries);
+    }
+    settle(parent, kept);
   }
-  const entries = Object.entries(value).map(([key, child]) => [key, stripSignInSecretsIn(child)]);
-  if (
-    entries.every(([key, child]) => (value as Record<string, unknown>)[key as string] === child)
-  ) {
-    return value;
-  }
-  return (
-    Array.isArray(value) ? entries.map(([, child]) => child) : Object.fromEntries(entries)
-  ) as T;
 }
 
 /**

@@ -45,17 +45,18 @@ import type { DualWriteRecord } from "./dual-write.ts";
 import { foldedAt, laneRemovalRecords } from "./lane-dual-moves.ts";
 import {
   brainRelOf,
+  entryReservedInFold,
   heldInStore,
-  insideBrain,
+  isLaneEntryPath,
   isPrivateEntry,
   laneEntryInPrivate,
   lanePagesInStore,
+  laneSkillJudge,
   storedEntryPrivate,
 } from "./lane-entry-store.ts";
 import { laneFoldIncomplete, wholeLaneStoreFold, type LaneFolded } from "./lane-fold-cache.ts";
 import { lanePlaceOf } from "./lane-paths.ts";
 import { laneEntryKey } from "./lane-records.ts";
-import { isPrivateFrontmatter } from "./private-page.ts";
 
 /** The fixed answer of a lane write refused below local reach. */
 export const LANE_ENTRY_WITHHELD_MESSAGE = "this entry cannot be written at this reach";
@@ -78,7 +79,7 @@ function storeKeyOf(vault: string, path: string, configPath?: string): string | 
   return place === null ? null : laneEntryKey(place.lane, place.entry);
 }
 
-/** Whether the key is live in the `private` partition of `fold`. */
+/** Whether the key is live and private in `fold`. */
 function liveInPrivate(fold: LaneFolded, key: string): boolean {
   return fold.entries.has(key) && fold.privateKeys.has(key);
 }
@@ -153,6 +154,7 @@ export function assertEntryShareableAtReach(
   if (!privateWithheld() || !heldInStore(vault, path, configPath)) return;
   if (
     storedEntryPrivate(vault, path, configPath) ||
+    laneSkillJudge(vault, wholeLaneStoreFold(configPath), configPath)(path) ||
     isPrivateEntry(vault, fields, body, undefined, configPath)
   ) {
     throw new LaneEntryWithheldError();
@@ -249,9 +251,10 @@ export function moveSourceAtReach(
 /**
  * Whether the record a lane write builds at `path` goes to `private`,
  * judged from `fold` (the fold the write builds its records from): the
- * entry there lives in `private` or reserves it by its fields, or the fold
- * may miss a record (fail closed). The rule of `storedEntryPrivate`, read
- * from one fold (design R5). A key whose winning record is a removal held
+ * entry there is private or reserves it by its fields, or the fold may miss
+ * a record (fail closed); a page of a private skill that is not there yet is
+ * judged by `entryRecord`. The rule of `storedEntryPrivate`, read from one
+ * fold (design R5). A key whose winning record is a removal held
  * in `private` holds no entry, so it follows the ordinary rule at local
  * reach (the operator's way to make a private entry shared: remove it,
  * then write it anew); below local reach the write was refused before
@@ -259,13 +262,8 @@ export function moveSourceAtReach(
  * entry.
  */
 export function entryPrivateInFold(vault: string, fold: LaneFolded, path: string): boolean {
-  if (!insideBrain(vault, path)) return false;
-  const place = lanePlaceOf(brainRelOf(vault, path));
-  if (place === null) return false;
-  if (laneFoldIncomplete(fold)) return true;
-  const key = laneEntryKey(place.lane, place.entry);
-  const value = fold.entries.get(key);
-  return value !== undefined && (fold.privateKeys.has(key) || isPrivateFrontmatter(value.fields));
+  if (!isLaneEntryPath(vault, path)) return false;
+  return laneFoldIncomplete(fold) || entryReservedInFold(vault, fold, path);
 }
 
 /**

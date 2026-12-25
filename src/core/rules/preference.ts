@@ -602,7 +602,7 @@ export function writePreference(
     inherit: [
       () =>
         preferencePrivacy(vault, storeFieldsOf(preferenceFrontmatter(input, id)), [
-          callerInput(input, PREFERENCE_OPAQUE_FIELDS),
+          callerInput(input, PREFERENCE_INPUT_OPAQUE),
         ])(),
       () =>
         vault !== null &&
@@ -698,7 +698,7 @@ function writeJudgedPreference(
       const prev = readFileSync(path, "utf8");
       if (next === prev) {
         const unchanged = preferencePrivacy(vault, storeFieldsOf(metadata), [
-          callerInput(input, PREFERENCE_OPAQUE_FIELDS),
+          callerInput(input, PREFERENCE_INPUT_OPAQUE),
         ]);
         recordPreferenceKey(
           vault,
@@ -728,7 +728,7 @@ function writeJudgedPreference(
   // idempotency receipt and the preference's human and derived records,
   // judged from the fields they carry and the caller's whole input.
   const written = withGuidance(storeFieldsOf(metadata), owned, metadata, body);
-  const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_OPAQUE_FIELDS)]);
+  const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_INPUT_OPAQUE)]);
   recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
   // Brain store dual write (task 1.11): off by default, never fails this write.
   dualWrite(
@@ -779,7 +779,7 @@ function writeStorePreference(
   );
   // A scope that only stays is not written: its record keeps its place.
   if (whole !== owned) delete written["scope"];
-  const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_OPAQUE_FIELDS)]);
+  const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_INPUT_OPAQUE)]);
   if (live !== undefined && options.overwrite !== true) {
     // The records and the receipt of a keyed create are two writes. A
     // create whose records landed and whose receipt did not (a crash or a
@@ -1539,6 +1539,18 @@ function linksPrivateRule(vault: string | null, link: string): boolean {
   }
   return logRefsNamePrivatePage(vault, [link]);
 }
+
+/**
+ * The recent uses a caller hands over are drawn on the page alone, which leaves
+ * out the rows that name a private page ({@link evidenceForPage}); no record
+ * holds them. So the page one use names says nothing of where the rule belongs:
+ * judged with the rest, it would take an open rule from every other machine.
+ */
+const PREFERENCE_INPUT_OPAQUE: ReadonlySet<string> = new Set([
+  ...PREFERENCE_OPAQUE_FIELDS,
+  "recentApplied",
+  "recentViolated",
+]);
 
 /** What an evidence row says beside the page and the words it carries: neither names a page. */
 const EVIDENCE_ROW_OPAQUE_FIELDS = opaqueFields("timestamp", "agent", "result");

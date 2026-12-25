@@ -22,6 +22,7 @@ import { posix } from "node:path";
 import { type ArtifactRefView, readerRefView } from "../artifact-ref-view.ts";
 import { BRAIN_PREFERENCES_REL } from "../path-constants.ts";
 import { brainDirs } from "../paths.ts";
+import type { RuleShown } from "../../rules/index.ts";
 import { collectPreferences, resolveOwnerScopeDelivery } from "../../rules/preferences-collect.ts";
 import { applyCharBudget } from "../../audit/receipts/char-budget.ts";
 import { logDayReader } from "../../audit/log-days.ts";
@@ -86,6 +87,8 @@ export interface MorningBriefOptions {
    * every preference is a candidate.
    */
   readonly readable?: (rel: string) => boolean;
+  /** Gives a rule as this reader may see it: its words, its state and its confidence. */
+  readonly ruleShown?: RuleShown;
   /**
    * The caller is below local reach: log events of the store's `private`
    * partition are left out of the open questions and the notes.
@@ -120,15 +123,17 @@ function collectConfirmed(
   readable: ((rel: string) => boolean) | undefined,
   configPath: string,
   policy: import("../../brain/policy/index.ts").RulePolicyPort,
+  ruleShown: RuleShown | undefined,
 ): ConfirmedPref[] {
   const dir = brainDirs(vault).preferences;
   const out: ConfirmedPref[] = [];
   // Listing and parse come from the shared delivery-path walk
   // (context-integrity-gates, Unit A); the confirmed-status filter is
   // this surface's own and stays here.
-  for (const { name, pref } of collectPreferences(dir, {
+  for (const { name, pref: stored } of collectPreferences(dir, {
     ownerScope: resolveOwnerScopeDelivery(vault, agentScope, configPath, policy),
   }).entries) {
+    const pref = ruleShown?.(stored) ?? stored;
     if (pref.status !== BRAIN_PREFERENCE_STATUS.confirmed) continue;
     if (readable !== undefined && !readable(posix.join(BRAIN_PREFERENCES_REL, name))) continue;
     out.push({
@@ -237,6 +242,7 @@ export function buildMorningBrief(
     opts.readable,
     configPath,
     opts.policy,
+    opts.ruleShown,
   ).toSorted((a, b) => {
     if (b.confidence !== a.confidence) return b.confidence - a.confidence;
     if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;

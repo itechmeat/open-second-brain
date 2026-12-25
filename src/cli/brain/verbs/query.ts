@@ -36,6 +36,10 @@ const SHOW_EXPIRED_FLAG = "--show-expired";
 /** Accepted `--at` forms, named in every refusal so the exit is actionable. */
 const AS_OF_FORMS = "an ISO-8601 instant or YYYY-MM-DD date";
 
+/** An answer as JSON, without the paths its records were read from: those are for the readers of a page. */
+const jsonOf = (answer: { readonly readFrom: unknown }): string =>
+  JSON.stringify({ ...answer, readFrom: undefined }, null, 2);
+
 export async function cmdBrainQuery(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
@@ -100,7 +104,7 @@ export async function cmdBrainQuery(argv: string[]): Promise<number> {
         await recordReadOperations(),
       );
       if (flags["json"]) {
-        process.stdout.write(JSON.stringify(out, null, 2) + "\n");
+        process.stdout.write(jsonOf(out) + "\n");
       } else {
         renderQueryPreferenceText(out);
       }
@@ -123,7 +127,7 @@ export async function cmdBrainQuery(argv: string[]): Promise<number> {
         topicOptions,
       );
       if (flags["json"]) {
-        process.stdout.write(JSON.stringify(out, null, 2) + "\n");
+        process.stdout.write(jsonOf(out) + "\n");
       } else {
         renderQueryRuleTopicText(out, String(flags["topic"]));
       }

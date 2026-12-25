@@ -110,7 +110,7 @@ function preferenceIdIsPrivate(
   } catch {
     return true; // a slug no page can carry: nothing to judge
   }
-  return paths.length === 0 || paths.some((p) => isPrivatePageFile(p));
+  return paths.length === 0 || paths.some((p) => isPrivatePageFile(p, vault));
 }
 
 /** The folders a preference page lives in, vault-relative. */
@@ -370,14 +370,15 @@ function refsNamePrivatePage(
     const rel = resolveArtifactRef(vault, ref, refScope);
     if (rel === null || !existsSync(resolve(vault, rel))) {
       const named = notes === undefined ? [] : linkedNotes(notes, ref);
-      if (named.some((path) => isPrivatePageFile(resolve(vault, path)))) return true;
+      if (named.some((path) => isPrivatePageFile(resolve(vault, path), vault))) return true;
     }
     if (rel === null) continue;
     // A path outside the vault names no page anyone may be shown. `resolve`,
     // not `join`: a relative path stays under the vault either way, and an
     // absolute one is judged where it is rather than glued onto the vault.
     const abs = resolve(vault, rel);
-    if (!pathIsInside(abs, vault) || (existsSync(abs) && isPrivatePageFile(abs))) return true;
+    if (!pathIsInside(abs, vault) || (existsSync(abs) && isPrivatePageFile(abs, vault)))
+      return true;
   }
   return false;
 }
@@ -436,7 +437,7 @@ export function claimSourceIsPrivate(
     } catch {
       continue;
     }
-    return isPrivatePageFile(path);
+    return isPrivatePageFile(path, vault);
   }
   return absent;
 }

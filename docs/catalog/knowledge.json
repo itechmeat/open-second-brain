@@ -81,6 +81,7 @@
         "Matches person names by first initial plus surname, reversed word order and an operator nickname file",
         "Relates entities with tokens of the relation vocabulary",
         "Merges two entities under a plan hash: the old name becomes an alias, its page is archived, edges retargeted",
+        "Holds two entities apart for good (`entity distinct`): no scan nominates the pair, no merge folds it",
         "Takes agent-extracted entities and relations, quarantined unless their source exists (`brain_intake_entities`)",
         "Lists an entity's documents, a stated-versus-evidenced gap and a needs-llm-step envelope (`diarize`)",
         "Rebuilds an upsert, relation or archive from the entity read again under its page lock, not from the index"
