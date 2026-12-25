@@ -240,12 +240,13 @@ describe("brain_search rows at remote reach", () => {
     expect(remote.total).toBe(0);
   });
 
-  test("no output schema change: the delivered row keeps the pre-wave field set", async () => {
+  test("the fence adds no field: the delivered row has the fields of every row", async () => {
     const remote = await search(AGENT_WORD, TRANSPORT_REACH.remote);
     const row = rowFor(remote, "notes/agent.md");
     expect(Object.keys(row).toSorted()).toEqual(
       [
         "content",
+        "dates",
         "endLine",
         "path",
         "reasons",

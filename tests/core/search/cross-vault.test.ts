@@ -409,3 +409,29 @@ test("chain-stop off (default) runs every origin bit-identically and records no 
   expect(labels).toEqual(new Set(["local", "source/team"]));
   expect(outcome.chainStop).toBeUndefined();
 });
+
+test("every origin gives the section and the dates of its own notes, on rows and on cards", async () => {
+  addRecallSource(configPath, active, "team", external);
+  for (const disclosure of ["full", "cards"] as const) {
+    const outcome = await searchAcrossVaults(configPath, active, {
+      searchOperations,
+      backgroundBuild: hostReindexStartInput(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      query: "griffin",
+      limit: 10,
+      disclosure,
+      details: true,
+    });
+    const hits = (outcome.cards ?? outcome.results).map((hit) => [
+      hit.path,
+      hit.headingPath,
+      hit.dates?.filed_source,
+      hit.dates?.authored,
+    ]);
+    expect(hits.toSorted()).toEqual([
+      ["Brain/notes/external-note.md", "External", "file_time", "unknown"],
+      ["Brain/notes/local-note.md", "Local", "file_time", "unknown"],
+    ]);
+  }
+});

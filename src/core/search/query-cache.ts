@@ -165,6 +165,9 @@ export function buildCacheKey(
     // `full` outcome must not collide. Folded in only for `cards`, so the
     // default `full` key (and every pre-D3 cached row) stays byte-identical.
     disclosure: opts.disclosure === DISCLOSURE_MODE.cards ? DISCLOSURE_MODE.cards : undefined,
+    // The section and the dates of each hit are part of the stored answer.
+    // Folded in only when asked for, so every other key stays as it was.
+    details: opts.details === true ? true : undefined,
     // Match mode partitions the cache: an `any` (OR) outcome holds rows
     // the strict `all` default drops. Folded in only for `any`, so the
     // default key (and every row cached before the mode existed) stays

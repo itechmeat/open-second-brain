@@ -102,6 +102,15 @@ const COVERED: ReadonlyArray<CoveredVerb> = Object.freeze([
     minFlags: 6,
     witness: ["progress", "boolean"],
   },
+  {
+    // The card names a section and this flag asks for it: undeclared, the
+    // name would lead nowhere.
+    verb: "expand",
+    source: "expand.ts",
+    marker: "export async function cmdSearchExpand",
+    minFlags: 10,
+    witness: ["section", "string"],
+  },
 ]);
 
 /**

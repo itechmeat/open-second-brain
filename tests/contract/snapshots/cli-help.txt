@@ -541,6 +541,7 @@ o2b search - Search the vault index:
       flags: --vault --config --db --integrity --no-probe
   search provider               Manage embedding provider profiles
   search expand                 Drill a search card into the fuller note and its raw chunk transcript
+      flags: --vault --config --db --chunk --raw-limit --cursor --section --agent-scope --visibility --session-scope --project-scope
   search focus                  Set, show, or clear the session recall focus bias
   search feedback               Record a relevance verdict for one recall result
   search weights                Show or reset the learned hybrid ranking weights

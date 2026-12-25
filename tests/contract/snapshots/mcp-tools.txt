@@ -6980,6 +6980,37 @@
                 "authoredAt": {
                   "type": "integer"
                 },
+                "headingPath": {
+                  "type": "string"
+                },
+                "dates": {
+                  "type": "object",
+                  "required": [
+                    "filed",
+                    "filed_source",
+                    "authored"
+                  ],
+                  "properties": {
+                    "filed": {
+                      "type": "string"
+                    },
+                    "filed_source": {
+                      "type": "string"
+                    },
+                    "authored": {
+                      "type": "string"
+                    },
+                    "authored_source": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "content_source": {
+                      "type": "string"
+                    }
+                  }
+                },
                 "score_breakdown": {
                   "type": "object",
                   "properties": {
@@ -7141,6 +7172,37 @@
                   "type": "array",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "heading_path": {
+                  "type": "string"
+                },
+                "dates": {
+                  "type": "object",
+                  "required": [
+                    "filed",
+                    "filed_source",
+                    "authored"
+                  ],
+                  "properties": {
+                    "filed": {
+                      "type": "string"
+                    },
+                    "filed_source": {
+                      "type": "string"
+                    },
+                    "authored": {
+                      "type": "string"
+                    },
+                    "authored_source": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "content_source": {
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -7423,6 +7485,11 @@
             "type": "string",
             "maxLength": 32,
             "description": "Pagination cursor returned as next_cursor by a prior expand call."
+          },
+          "section": {
+            "type": "string",
+            "maxLength": 480,
+            "description": "The heading_path of the card: return that section with its subsections, not the whole note."
           },
           "agent_scope": {
             "type": "string",

@@ -34,7 +34,12 @@ import type { DegreePredicate } from "./property-filter.ts";
 import type { TemporalIntent } from "./temporal-intent.ts";
 import type { FtsMatchMode } from "./fts-match-mode.ts";
 import type { DisclosureMode } from "./disclosure-mode.ts";
-import type { BrainSearchResult, ScoreBreakdown, TrustMetadata } from "./search-result.ts";
+import type {
+  BrainSearchResult,
+  HitDates,
+  ScoreBreakdown,
+  TrustMetadata,
+} from "./search-result.ts";
 import type { RulesRetrievalGroup } from "../rules/index.ts";
 import type { SearchTrustGateMode } from "./trust-gate-mode.ts";
 import type { RetrievalTrail } from "./retrieval-trail.ts";
@@ -824,6 +829,10 @@ export interface SearchCard {
    * byte-identical to pre-merge ones. Never empty when present.
    */
   readonly duplicatePointers?: ReadonlyArray<string>;
+  /** Mirrored from {@link BrainSearchResult.headingPath}, on the same terms. */
+  readonly headingPath?: string;
+  /** Mirrored from {@link BrainSearchResult.dates}, on the same terms. */
+  readonly dates?: HitDates;
 }
 
 export interface ExpandHitInput {
@@ -832,6 +841,13 @@ export interface ExpandHitInput {
   readonly rawLimit?: number;
   /** Opaque pagination cursor returned as `next_cursor` by a prior call. */
   readonly cursor?: string;
+  /**
+   * The heading path a hit gave ({@link SearchCard.headingPath}). The answer
+   * then holds that section with its subsections instead of the note, and
+   * only the chunks that hold some of it. A path the note does not have is
+   * refused.
+   */
+  readonly section?: string;
   /**
    * Owner-scope isolation (context-integrity-gates, Unit A). `chunkId`
    * is a sequential integer, so an unchecked drill-down enumerates whole
@@ -1276,6 +1292,13 @@ export interface SearchOptions {
    * `expandHit`. Distinct from the query-lane `expand` flag above.
    */
   readonly disclosure?: DisclosureMode;
+  /**
+   * Give each row and card the section of its match and its dates
+   * ({@link BrainSearchResult.headingPath}, {@link BrainSearchResult.dates}).
+   * The command line and `brain_search` set it; the hooks do not, and absent
+   * leaves the outcome byte-identical.
+   */
+  readonly details?: boolean;
   /**
    * Optional named recall profile (Recall & Working-Memory Quality Suite,
    * t_98c39dd6): `fast | balanced | thorough` expand to a fixed knob tuple

@@ -135,6 +135,20 @@ export const SEARCH_NEGATIVE_STATES: ReadonlyArray<NegativeRecallState> = Object
   NEGATIVE_RECALL_STATE.unknown,
 ]);
 
+/** The dates of a hit, the same on a row and on a card. */
+const HIT_DATES_SCHEMA = {
+  type: "object",
+  required: ["filed", "filed_source", "authored"],
+  properties: {
+    filed: { type: "string" },
+    filed_source: { type: "string" },
+    authored: { type: "string" },
+    authored_source: { type: "string" },
+    content: { type: "string" },
+    content_source: { type: "string" },
+  },
+} as const;
+
 const SEARCH_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
   type: "object",
   required: ["results", "warnings", "total"],
@@ -166,6 +180,8 @@ const SEARCH_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
           searchType: { type: "string" },
           reasons: { type: "array", items: { type: "string" } },
           authoredAt: { type: "integer" },
+          headingPath: { type: "string" },
+          dates: HIT_DATES_SCHEMA,
           score_breakdown: {
             type: "object",
             properties: {
@@ -259,6 +275,8 @@ const SEARCH_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
           // undeclared field would validate silently and stay invisible
           // to a caller reading the contract.
           duplicate_pointers: { type: "array", items: { type: "string" } },
+          heading_path: { type: "string" },
+          dates: HIT_DATES_SCHEMA,
         },
       },
     },
@@ -1126,6 +1144,7 @@ async function toolBrainSearch(
     ...(matchMode !== undefined ? { matchMode } : {}),
     ...(profile !== undefined ? { profile } : {}),
     ...(disclosure === DISCLOSURE_MODE.cards ? { disclosure } : {}),
+    details: true,
     ...(properties !== undefined ? { properties } : {}),
     ...(kind !== undefined ? { kind } : {}),
     ...(degreeFilters !== undefined ? { degreeFilters } : {}),
@@ -1275,6 +1294,8 @@ async function toolBrainSearch(
       // Conversation chronology (S1): present only for a note carrying an
       // authored_at instant, so the shape stays byte-identical otherwise.
       ...(r.authoredAt !== undefined ? { authoredAt: r.authoredAt } : {}),
+      ...(r.headingPath !== undefined ? { headingPath: r.headingPath } : {}),
+      ...(r.dates !== undefined ? { dates: r.dates } : {}),
       ...(explain ? { score_breakdown: projectScoreBreakdown(r) } : {}),
       ...(r.trust !== undefined ? { trust: r.trust } : {}),
       ...(r.origin !== undefined ? { origin: r.origin } : {}),
@@ -2044,6 +2065,9 @@ function coerceIntInRange(
   return raw;
 }
 
+/** The longest `section` an expand takes: a card's heading path in characters of two UTF-16 units. */
+const SECTION_MAX_CHARS = 480;
+
 const SEARCH_EXPAND_INPUT_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
@@ -2062,6 +2086,12 @@ const SEARCH_EXPAND_INPUT_SCHEMA: Record<string, unknown> = {
       type: "string",
       maxLength: 32,
       description: "Pagination cursor returned as next_cursor by a prior expand call.",
+    },
+    section: {
+      type: "string",
+      maxLength: SECTION_MAX_CHARS,
+      description:
+        "The heading_path of the card: return that section with its subsections, not the whole note.",
     },
     agent_scope: AGENT_SCOPE_SCHEMA,
     visibility: {
@@ -2141,6 +2171,7 @@ async function toolBrainSearchExpand(
   }
   const rawLimit = coerceIntInRange(args, "raw_limit", 1, MCP_LIMIT_MAX);
   const cursor = coerceStringOptional(args, "cursor", 32);
+  const section = coerceStringOptional(args, "section", SECTION_MAX_CHARS);
   const expandScope = coerceAgentScope(ctx, args, false);
   // The same visibility and session/project arguments brain_search takes,
   // parsed the same way: the drill-down withholds what that search did.
@@ -2177,6 +2208,7 @@ async function toolBrainSearchExpand(
           : {}),
         ...(rawLimit !== undefined ? { rawLimit } : {}),
         ...(cursor !== undefined ? { cursor } : {}),
+        ...(section !== undefined ? { section } : {}),
       }),
       SEARCH_TIMEOUT_MS,
       searchTimeoutError,

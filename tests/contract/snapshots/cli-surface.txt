@@ -1513,6 +1513,17 @@ search provider
   flag --json boolean inherited
 search expand
   summary Drill a search card into the fuller note and its raw chunk transcript
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --chunk string
+  flag --raw-limit string
+  flag --cursor string
+  flag --section string
+  flag --agent-scope string
+  flag --visibility string-array
+  flag --session-scope string
+  flag --project-scope string
   flag --json boolean inherited
 search focus
   summary Set, show, or clear the session recall focus bias

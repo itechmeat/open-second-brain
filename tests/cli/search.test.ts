@@ -381,3 +381,43 @@ test("search status without an index carries no event-time block", async () => {
   });
   expect(JSON.parse(out.stdout)).not.toHaveProperty("event_time");
 });
+
+test("search names the section and the dates of a hit, and search expand --section returns that section", async () => {
+  const env = { OPEN_SECOND_BRAIN_CONFIG: config };
+  writeVaultFile(
+    "guide.md",
+    "---\ncreated_at: 2026-04-02\ndate: 2026-03-15\n---\n\n# Guide\n\n## Install\n\nRun the zeppelin.\n\n## Usage\n\nOpen the window.\n",
+  );
+  await runCli(["search", "index"], { env });
+  const dates = {
+    filed: "2026-04-02",
+    filed_source: "created_at",
+    authored: "unknown",
+    content: "2026-03-15",
+    content_source: "date",
+  };
+  const shown = [
+    "    section: Guide > Install",
+    "    dates: filed 2026-04-02 (created_at)  •  authored unknown  •  content 2026-03-15 (date)",
+  ];
+  let chunkId = 0;
+  for (const mode of [[], ["--disclosure", "cards"]]) {
+    const json = await runCli(["search", "zeppelin", "--json", ...mode], { env });
+    const answer = JSON.parse(json.stdout);
+    const hit = (answer.cards ?? answer.results)[0];
+    expect([hit.heading_path, hit.dates]).toEqual(["Guide > Install", dates]);
+    chunkId = hit.chunk_id;
+    const human = await runCli(["search", "zeppelin", ...mode], { env });
+    expect(human.stdout).toContain(`${shown.join("\n")}\n`);
+  }
+
+  const expand = ["search", "expand", "--chunk", String(chunkId), "--section"];
+  const part = await runCli([...expand, "Guide > Install"], { env });
+  expect(part.returncode).toBe(0);
+  expect(part.stdout).toContain("## Install\nRun the zeppelin.");
+  expect(part.stdout).not.toContain("Usage");
+  const unknown = await runCli([...expand, "Guide > Removal"], { env });
+  expect(unknown.returncode).toBe(2);
+  expect(unknown.stderr).toContain("has no section: Guide > Removal");
+  expect(unknown.stdout).toBe("");
+});

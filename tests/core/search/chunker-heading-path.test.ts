@@ -99,6 +99,8 @@ function generatedNote(seed: number): string[] {
     Array.from({ length: count }, () => `w${word++}`).join(" ");
   if (below(3) === 0) {
     out.push("---", "title: A note", "# a comment of the front matter", "kind: note", "---");
+    // A rule right behind it is no repeated line of it.
+    if (below(2) === 0) out.push("---", "");
   } else if (below(4) === 0) {
     out.push("---", "an opening line without its end");
   }

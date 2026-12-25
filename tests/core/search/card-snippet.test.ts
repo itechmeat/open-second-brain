@@ -175,10 +175,11 @@ describe("the dates of a hit", () => {
     ({ startMs, endMs, source }) as const;
   const inText = span(MARCH_15, MARCH_15 + DAY - 1, "body");
 
-  test("a note that states nothing is filed by the time of its file, and has no known author's time", () => {
+  test("a note that states nothing is filed by the time of its file, and its author's time is unknown", () => {
     expect(dates({})).toEqual({
-      filed: { date: "2026-05-06T07:08:09Z", source: "file_time" },
-      authored: null,
+      filed: "2026-05-06T07:08:09Z",
+      filed_source: "file_time",
+      authored: "unknown",
     });
   });
 
@@ -186,38 +187,43 @@ describe("the dates of a hit", () => {
     const anchor = { startMs: 1, endMs: 1, source: "created_at" } as const;
     const created_at = "2026-04-02T10:00:00+02:00";
     expect(dates({ anchor, frontmatter: { created_at, date: "2026-03-15" } })).toEqual({
-      filed: { date: "2026-04-02T08:00:00Z", source: "created_at" },
-      authored: null,
-      content: { date: "2026-03-15", source: "date" },
+      filed: "2026-04-02T08:00:00Z",
+      filed_source: "created_at",
+      authored: "unknown",
+      content: "2026-03-15",
+      content_source: "date",
     });
     expect(dates({ anchor, frontmatter: { created_at: "2026-04-02" } })).toEqual({
-      filed: { date: "2026-04-02", source: "created_at" },
-      authored: null,
+      filed: "2026-04-02",
+      filed_source: "created_at",
+      authored: "unknown",
     });
   });
 
   test("a created_at that cannot be read is no date", () => {
-    expect(dates({ frontmatter: { created_at: "last spring" } }).filed.source).toBe("file_time");
+    expect(dates({ frontmatter: { created_at: "last spring" } }).filed_source).toBe("file_time");
   });
 
   test("the declared validity goes before the date, and the date before the text", () => {
     const frontmatter = { date: "2026-03-20" };
-    const content = (anchor: HitDatesInput["anchor"], rest: Partial<HitDatesInput> = {}) =>
-      dates({ anchor, ...rest }).content;
-    expect(content(span(MARCH_15, null, "validity"), { frontmatter })).toEqual({
-      date: "2026-03-15/..",
-      source: "validity",
-    });
-    expect(content(inText, { frontmatter })).toEqual({ date: "2026-03-20", source: "date" });
-    expect(content(inText)).toEqual({ date: "2026-03-15", source: "body" });
+    const content = (anchor: HitDatesInput["anchor"], rest: Partial<HitDatesInput> = {}) => {
+      const { content: date, content_source: source } = dates({ anchor, ...rest });
+      return [date, source];
+    };
+    const validity = span(MARCH_15, null, "validity");
+    expect(content(validity, { frontmatter })).toEqual(["2026-03-15/..", "validity"]);
+    expect(content(inText, { frontmatter })).toEqual(["2026-03-20", "date"]);
+    expect(content(inText)).toEqual(["2026-03-15", "body"]);
     // A date only the text states may stand in a private region alone.
-    expect(content(inText, { withoutBodyDate: true })).toBeUndefined();
-    expect(content(inText, { withoutBodyDate: true, frontmatter })?.source).toBe("date");
+    const withoutBodyDate = true;
+    expect(content(inText, { withoutBodyDate })).toEqual([undefined, undefined]);
+    expect(content(inText, { withoutBodyDate, frontmatter })).toEqual(["2026-03-20", "date"]);
+    expect(content(validity, { withoutBodyDate })).toEqual(["2026-03-15/..", "validity"]);
   });
 
   test("an interval keeps its open side and its times", () => {
     const content = (startMs: number | null, endMs: number | null) =>
-      dates({ anchor: span(startMs, endMs, "validity") }).content?.date;
+      dates({ anchor: span(startMs, endMs, "validity") }).content;
     expect(content(null, MARCH_15 + DAY - 1)).toBe("../2026-03-15");
     expect(content(MARCH_15 + 1000, MARCH_15 + 3 * DAY - 1)).toBe(
       "2026-03-15T00:00:01Z/2026-03-17",
@@ -225,17 +231,17 @@ describe("the dates of a hit", () => {
   });
 
   test("a stored authoring instant is given, one after the reading clock is not", () => {
-    expect(dates({ authoredAt: MARCH_15 / 1000 }).authored).toEqual({
-      date: "2026-03-15T00:00:00Z",
-      source: "authored_at",
-    });
-    expect(dates({ authoredAt: Date.UTC(2999, 0, 1) / 1000 }).authored).toBeNull();
+    const stated = dates({ authoredAt: MARCH_15 / 1000 });
+    expect([stated.authored, stated.authored_source]).toEqual([
+      "2026-03-15T00:00:00Z",
+      "authored_at",
+    ]);
+    const later = dates({ authoredAt: Date.UTC(2999, 0, 1) / 1000 });
+    expect([later.authored, later.authored_source]).toEqual(["unknown", undefined]);
   });
 
   test("a store record has no file: it is filed by its own clock", () => {
-    expect(dates({ path: ".brain-store/events/01ABC" }).filed).toEqual({
-      date: "2026-05-06T07:08:09Z",
-      source: "record_time",
-    });
+    const { filed, filed_source } = dates({ path: ".brain-store/events/01ABC" });
+    expect([filed, filed_source]).toEqual(["2026-05-06T07:08:09Z", "record_time"]);
   });
 });

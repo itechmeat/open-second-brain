@@ -238,6 +238,7 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
     ...(structuredQuery !== undefined ? { structuredQuery } : {}),
     ...(flagBoolean(flags, "expand") ? { expand: true } : {}),
     ...(disclosureRaw === DISCLOSURE_MODE.cards ? { disclosure: disclosureRaw } : {}),
+    details: true,
     ...(profile !== undefined ? { profile } : {}),
     ...(flagBoolean(flags, "evidence-pack") ? { evidencePack: true } : {}),
     ...(flagBoolean(flags, "include-superseded") ? { includeSuperseded: true } : {}),

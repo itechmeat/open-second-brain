@@ -267,7 +267,7 @@ test("brain_search evidence_pack returns missing terms and why_retrieved", async
     evidence_pack: true,
     limit: 5,
   });
-  const body = extractToolResult(resp);
+  const body = extractFullBody(resp);
   const evidencePack = body["evidence_pack"] as { missing_terms: string[] };
   const results = body["results"] as Array<{ why_retrieved: string[] }>;
 
