@@ -417,7 +417,7 @@ function foldHandoffs(
 
 /**
  * Whether a record is a text an import kept as an earlier version of its page
- * (`keptAsEarlier` of the lanes): newer by its clock than the present version
+ * (`keptAsEarlier` in `import-batch.ts`): newer by its clock than the present version
  * or the removal, and weaker. Where it is the best that was read, the page as
  * it stands lies in what was not.
  */
