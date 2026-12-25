@@ -158,7 +158,6 @@ for (const platform of PLATFORMS) {
       expect(said()).toContain("pid 1001 still runs");
       expect(said()).toContain("`o2b mcp http stop`");
       expect(machine.manager.pid).toBe(1001);
-      // The state folder is what an uninstall looks for before it asks the manager.
       expect(existsSync(machine.state)).toBe(true);
       const kept = await removeNetworkServer(machine.host);
       expect(kept.stillRuns).toBe(true);
@@ -386,6 +385,43 @@ for (const platform of PLATFORMS) {
       expect(machine.manager.pid).toBe(1001);
       expect(process.env).toBe(before);
       expect(process.cwd()).toBe(folder);
+    });
+
+    test("a restart that cannot write its files leaves the running server alone", async () => {
+      expect(await http("start")).toBe(0);
+      const before = readFileSync(machine.recordPath, "utf8");
+      // A folder in the place of the file: no user, the superuser included, writes it.
+      const start = join(machine.state, "start.json");
+      rmSync(start, { force: true });
+      mkdirSync(join(start, "in-the-way"), { recursive: true });
+      machine.out.length = 0;
+      expect(await http("restart")).toBe(1);
+      expect(machine.manager.stops).toEqual([]);
+      expect(machine.manager.pid).toBe(1001);
+      expect(readFileSync(machine.recordPath, "utf8")).toBe(before);
+      expect(machine.out).toEqual([]);
+      expect(machine.err).toHaveLength(1);
+      expect(machine.err[0]).toContain("start.json");
+      expect(machine.err[0]).toContain("(pid 1001) still runs");
+    });
+
+    test("a start that cannot write its files says so in one line, and nothing runs", async () => {
+      mkdirSync(join(machine.state, "start.json", "in-the-way"), { recursive: true });
+      expect(await http("start")).toBe(1);
+      expect(machine.manager.starts).toEqual([]);
+      expect(machine.err).toHaveLength(1);
+      expect(machine.err[0]).toContain("no background network server runs");
+    });
+
+    test("a running server whose files are gone is shown, and uninstall stops it", async () => {
+      expect(await http("start")).toBe(0);
+      rmSync(machine.state, { recursive: true });
+      machine.out.length = 0;
+      expect(await http("status")).toBe(0);
+      expect(machine.out.join("\n")).toContain("pid 1001 runs");
+      expect(checkNetworkMcp(machine.host)).toMatchObject({ ok: false, fix: "o2b mcp http stop" });
+      expect((await removeNetworkServer(machine.host)).stillRuns).toBe(false);
+      expect(machine.manager.pid).toBeNull();
     });
 
     test("a failed restart keeps what the server was started with for the next one", async () => {

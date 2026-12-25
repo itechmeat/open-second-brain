@@ -448,7 +448,12 @@ async function tokenList(argv: string[]): Promise<number> {
   }
   const vault = vaultFromFlags(flags);
   if (vault === "") return usage(`o2b mcp token list: ${VAULT_NOT_CONFIGURED_REASON}`);
-  const records = listAgentTokens(vault, configFlag(flags) ?? defaultConfigPath(), restrictToOwner);
+  let records: McpTokenRecord[];
+  try {
+    records = listAgentTokens(vault, configFlag(flags) ?? defaultConfigPath(), restrictToOwner);
+  } catch (e) {
+    return storeFailure(e);
+  }
   if (records.length === 0) {
     process.stdout.write("tokens: no tokens minted\n");
     return TOKEN_EXIT.ok;

@@ -437,6 +437,13 @@ function writeOwnerOnly(path: string, text: string): void {
   atomicWriteText(path, text, { mode: 0o600 });
 }
 
+/** Keep what the server is started with. */
+function writeDefinition(host: McpHttpHost, definition: Definition): void {
+  const files = networkServerFiles(host.dirs, host.names);
+  ensureFolder(files.folder);
+  writeOwnerOnly(files.start, networkServerRecordText(definition));
+}
+
 /** Remove the server's files but those of `keep`. */
 function removeFiles(host: McpHttpHost, ...keep: ReadonlyArray<"log" | "start">): void {
   const files = networkServerFiles(host.dirs, host.names);
@@ -647,8 +654,7 @@ async function bringUp(
   const drainMs = drainDeadlineMs(definition.environment);
   const files = networkServerFiles(host.dirs, host.names);
   const forget = (): void => removeFiles(host, "log", ...(again ? (["start"] as const) : []));
-  ensureFolder(files.folder);
-  writeOwnerOnly(files.start, networkServerRecordText(definition));
+  writeDefinition(host, definition);
   // What an earlier run left must not be taken for this one's by a later restart.
   rmSync(files.record, { force: true });
   const refusal = manager.start({
@@ -843,15 +849,16 @@ async function restart(ops: McpHttpOps, host: McpHttpHost): Promise<number> {
     host.err("o2b mcp http: the server would not start again; nothing was changed");
     return refused;
   }
-  // The definition stays, so a restart cut off here is made good by the next one.
+  const next: Definition = {
+    arguments: args,
+    folder: definition.folder,
+    environment: definition.environment,
+  };
+  // Written while the server still runs: a folder or a disk that takes no file
+  // ends the restart here. It stays, so one cut off later is made good by the next.
+  writeDefinition(host, next);
   if (state.running && !(await takeDown(host, manager, state, "start"))) return 1;
-  const code = await bringUp(
-    host,
-    manager,
-    { arguments: args, folder: definition.folder, environment: definition.environment },
-    command.path,
-    true,
-  );
+  const code = await bringUp(host, manager, next, command.path, true);
   if (code !== 0) {
     host.err(
       `it was started with: o2b mcp http start ${args.join(" ")} (in ${definition.folder})` +
@@ -868,14 +875,13 @@ function readoutOf(host: McpHttpHost, manager: Manager): NetworkServerReadout {
     service: manager.state(),
     record: readNetworkServerRecord(host.dirs),
     installed: OPEN_SECOND_BRAIN_VERSION,
-    started: existsSync(networkServerFiles(host.dirs, host.names).start),
   });
 }
 
 /** What is known of a server that runs without a record of itself. */
 const silentServer = (readout: NetworkServerReadout): string =>
-  `background network server: pid ${readout.pid} runs and has not said that it listens; a start ` +
-  "takes up to a minute, so end it only when this stays so";
+  `background network server: pid ${readout.pid} runs and has not said that it listens, or its ` +
+  "record is gone; a start takes up to a minute, so end it only when this stays so";
 
 function status(argv: string[], host: McpHttpHost): number {
   const { flags } = parseFlags(argv, { json: { type: "boolean" } });
@@ -990,6 +996,25 @@ const USAGE =
   "  status [--json]\n" +
   "  logs [--lines <n>] [--follow]";
 
+/** `run`, with an error of a file as one line that says what runs. */
+async function withFileErrors(host: McpHttpHost, run: () => Promise<number>): Promise<number> {
+  try {
+    return await run();
+  } catch (err) {
+    if (!(err instanceof Error) || typeof (err as { syscall?: unknown }).syscall !== "string") {
+      throw err;
+    }
+    const state = managerOf(host)?.state();
+    host.err(
+      `o2b mcp http: ${err.message}; ` +
+        (state?.running === true
+          ? `the background network server (pid ${state.pid ?? "unknown"}) still runs`
+          : "no background network server runs"),
+    );
+    return 1;
+  }
+}
+
 /** `o2b mcp http <verb>`. */
 export async function cmdMcpHttp(
   argv: string[],
@@ -999,7 +1024,7 @@ export async function cmdMcpHttp(
   const [verb, ...rest] = argv;
   switch (verb) {
     case "start":
-      return await start(rest, ops, host);
+      return await withFileErrors(host, () => start(rest, ops, host));
     case "status":
       return status(rest, host);
     case "logs":
@@ -1010,7 +1035,7 @@ export async function cmdMcpHttp(
     case "restart": {
       const { positional } = parseFlags(rest, {});
       if (positional.length > 0) throw new CliError(`o2b mcp http ${verb} takes no argument`);
-      return verb === "stop" ? await stop(host) : await restart(ops, host);
+      return await withFileErrors(host, () => (verb === "stop" ? stop(host) : restart(ops, host)));
     }
     default:
       host.err(USAGE);
@@ -1022,7 +1047,7 @@ export async function cmdMcpHttp(
 // The doctor and the removal
 // ---------------------------------------------------------------------------
 
-/** The `network_mcp` check of a machine with a record or a start. Starts and stops nothing. */
+/** The `network_mcp` check of a machine that has or had the server. Starts and stops nothing. */
 export function checkNetworkMcp(host: McpHttpHost = thisMcpHttpHost()): CheckResult {
   const name = "network_mcp";
   const manager = managerOf(host);

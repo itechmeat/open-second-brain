@@ -15,23 +15,14 @@ import { constants } from "node:os";
 import { join } from "node:path";
 
 import { stateRootDir, type PlatformDirsEnv } from "../paths/index.ts";
-import { NETWORK_SERVER_RECORD } from "./shared-socket.ts";
+import { NETWORK_SERVER_RECORD, NETWORK_SERVICE } from "./shared-socket.ts";
 
 export { resolveDrainDeadlineMs } from "./drain.ts";
 
 /** The names a service manager knows the server by. */
-export interface NetworkServiceNames {
-  /** The transient unit of systemd, without its suffix. */
-  readonly unit: string;
-  /** The label of the launchd agent. */
-  readonly label: string;
-}
+export type NetworkServiceNames = typeof NETWORK_SERVICE;
 
-/** The product's own service. */
-export const NETWORK_SERVICE: NetworkServiceNames = Object.freeze({
-  unit: "open-second-brain-mcp-http",
-  label: "open-second-brain.mcp-http",
-});
+export { NETWORK_SERVICE } from "./shared-socket.ts";
 
 /**
  * Set to `1` in the service's environment. `o2b mcp http serve` refuses
@@ -269,23 +260,21 @@ export interface NetworkServerReadout {
 
 /**
  * The record counts only while it names the main process the manager names.
- * Without one that counts, a service that was `started` (its definition is
- * there) and has a process runs all the same: the server has not said that
- * it listens, so its address and version are not known.
+ * Without one that counts, a service that has a process runs all the same:
+ * the server has not said that it listens, or its files are gone, so its
+ * address and version are not known.
  */
 export function networkServerReadout(input: {
   readonly service: NetworkServiceState;
   readonly record: NetworkServerRecord | null;
   readonly installed: string;
-  readonly started?: boolean;
 }): NetworkServerReadout {
   const { service, installed } = input;
   const record =
     service.running && service.pid !== null && input.record?.pid === service.pid
       ? input.record
       : null;
-  const silent = record === null && input.started === true && service.running;
-  const pid = record?.pid ?? (silent ? service.pid : null);
+  const pid = record?.pid ?? (service.running ? service.pid : null);
   return {
     running: pid !== null,
     pid,

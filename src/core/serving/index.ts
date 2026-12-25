@@ -34,7 +34,7 @@ export {
   fnv1a64Hex,
   HANDED_OVER_SOCKET_NAME,
   handedOverSocketPath,
-  NETWORK_SERVER_RECORD,
+  networkServerKnown,
   pathsBeside,
   privateFolder,
   SHARED_GC_TIMER_ENV,

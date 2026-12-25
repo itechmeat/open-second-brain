@@ -41,7 +41,7 @@ A rollback of the store migration hands the map of the device back to the vault.
 
 `mint` and `limit` refuse to set a limit while `mcp_tokens_required` is off, and name the setting and the restart of a running HTTP server, which reads it once when it starts. This leaves the rule for requests without a credential as it is: who limits nothing sees no change, and the way back is the setting.
 
-`hasAnyAgentTokenAt` counts a map as holding tokens when a token is active, as today, or when any record carries a limit, whatever its status. Else the end or the revocation of the only limited token would open the server to its former holder.
+`hasAnyAgentTokenAt` counts a map as holding tokens when it holds a record, whatever its status, so a server that requires tokens keeps requiring one after the last token ended or was revoked. A revoked token keeps its limit: a release that does not know limits then still refuses the map, and does not serve requests without a credential from one it takes for empty.
 
 When the requirement is switched off later while limited tokens exist, the server says so on standard error at its start, where it serves requests without a credential (on loopback without a shared key), and `mcp token list` says it beside the token. It is the owner's switch and is obeyed.
 
@@ -79,9 +79,9 @@ Why not a lock and a record of our own: who holds the server, whether it lives a
 
 ### D6. The server records itself, the manager proves it
 
-`serve` writes `mcp-http/server.json` in the device-local state folder once it listens: process id, version, address, start instant, and the arguments, folder and variables it was started with. It removes an older one before it listens. `status` believes the record only when its process id is the one the manager names as the running main process. Without such a record, but with the definition of a start (`mcp-http/start.json`) and a process the manager names, it says that this process runs and has not said that it listens, with no address and no version. Else it says that no server runs, and after a crash how the last one ended. The version in the record is the one the server itself runs, so it is as good as its handshake, which needs a credential the command does not hold. `/health` stays as it is, so the network learns no version.
+`serve` writes `mcp-http/server.json` in the device-local state folder once it listens: process id, version, address, start instant, and the arguments, folder and variables it was started with. It removes an older one before it listens. `status` believes the record only when its process id is the one the manager names as the running main process. Without such a record, but with a process the manager names, it says that this process runs and has not said that it listens, or that its record is gone, with no address and no version. Else it says that no server runs, and after a crash how the last one ended. The version in the record is the one the server itself runs, so it is as good as its handshake, which needs a credential the command does not hold. `/health` stays as it is, so the network learns no version.
 
-`status` prints the running and the installed version and `restart needed` exactly when they differ (`running_version`, `installed_version`, `restart_needed` with `--json`). `o2b doctor` adds the check `network_mcp` only when a record or the definition of a start exists. A server started in a terminal is not listed, and the text says so.
+`status` prints the running and the installed version and `restart needed` exactly when they differ (`running_version`, `installed_version`, `restart_needed` with `--json`). `o2b doctor` adds the check `network_mcp` only when the state folder of the server exists or the service manager knows the service, and the uninstall asks the same question. A server started in a terminal is not listed, and the text says so.
 
 ### D7. The forwarder falls back instead of ending
 
@@ -107,7 +107,7 @@ Task numbers are those of `tasks.md`.
 | 2 | An access value that is not known gives no more than reading, and an end that cannot be read gives no access. | law | the same file |
 | 3 | With a read token every writing call is refused by name before its handler runs, and its reads are answered. | law | `tests/mcp/token-access-property.test.ts` |
 | 3 | No call made with a read token changes a page, a record or the configuration. | example | `tests/mcp/token-access-reads.test.ts`, `tests/mcp/token-access-read-tools.test.ts` and `tests/mcp/token-access-refresh.test.ts` |
-| 3 | A limited token is refused while `mcp_tokens_required` is off, and a map whose only limited token ended or was revoked still asks for a credential. | example | `tests/cli/mcp-token-limits.test.ts` and `tests/mcp/http-token-limits.test.ts` |
+| 3 | A limited token is refused while `mcp_tokens_required` is off, and a map whose only token ended or was revoked still asks for a credential. | example | `tests/cli/mcp-token-limits.test.ts` and `tests/mcp/http-token-limits.test.ts` |
 | 4 | A second start while the background server runs exits non-zero naming its process id and address, and starts nothing. | example | `tests/cli/mcp-http.test.ts` |
 | 4 | Stop lets requests in flight finish up to the drain deadline before the server is forced, and afterwards the port is free. | example | `tests/cli/mcp-http-serve.test.ts` and a run under the real manager |
 | 4 | After the server ended on its own, status says it does not run and never shows the recorded process id as alive. | example | `tests/cli/mcp-http.test.ts` |

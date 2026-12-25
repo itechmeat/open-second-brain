@@ -314,9 +314,7 @@ function runHistory(minted: number, steps: ReadonlyArray<Step>): void {
     // A map is in the newer version exactly when a record carries a limit.
     const limited = [...tokens.values()].some(carries);
     if (wrote) expect([s.act, after.version]).toEqual([s.act, limited ? 2 : 1]);
-    expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(
-      limited || [...tokens.values()].some((t) => t.active),
-    );
+    expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(tokens.size > 0);
     expect(hasLimitedAgentTokenAt(path, restrictToOwner)).toBe(
       [...tokens.values()].some((t) => t.active && carries(t)),
     );

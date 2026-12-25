@@ -1147,7 +1147,9 @@ stat, which re-reads the file while that stat is younger than two seconds
 key keeps its launch-time capture. The gate
 `mcp_tokens_required` (device config key or
 `OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED`, default `false`) makes the endpoint
-refuse credential-less requests whenever a non-empty token map exists; with
+refuse credential-less requests whenever the token map holds a token, a
+revoked or an ended one included: a server that requires tokens keeps
+requiring one after the last token is revoked; with
 the key absent every credential-less posture - loopback keyless, non-loopback
 keyed - is unchanged, and one corner tightens everywhere: a presented
 credential that matches neither the token map nor the shared key is refused
@@ -1234,7 +1236,9 @@ already open. A call that already runs is not cut off.
 
 **What a limit does not cover.** It binds the holder of a token over HTTP. It
 is no boundary for a stdio server, for the shared process or for the shared
-key: whoever starts those already acts as the user of this machine.
+key: whoever starts those already acts as the user of this machine. Nor does
+it bind a program with a shell of this user, an agent on this machine
+included: such a program can run `o2b mcp token` itself.
 
 **Older releases.** While any token of the file has a limit, or had one and
 was revoked, the file is written in a new version of its format. A release
@@ -1283,13 +1287,14 @@ foreground command, `o2b mcp --transport http --port <port>`.
 - **`restart`** stops the server and starts the `o2b` command installed now,
   with the arguments, folder and variables of the first start. What can be
   known in advance is checked first: the installed command, the folder, the
-  arguments and the configuration. When one of them refuses the new start, the
-  running server is left alone. A start that fails later, on a taken port for
+  arguments, the configuration and that its files can be written. When one of
+  them refuses the new start, the running server is left alone. A start that fails later, on a taken port for
   example, leaves no server; the settings are kept, and the next `restart`
   uses them.
 - **`status`** shows the process id, the address, the running and the
   installed version, and `restart needed` when the two differ. A server that
-  runs but has not said that it listens is shown with its process id alone,
+  runs but has not said that it listens, or whose files are gone, is shown
+  with its process id alone,
   and `stop` ends it; a start takes up to a minute, so end it only when it
   stays so. After a crash it says how the server ended. `--json`
   prints the same as one object. It
@@ -1297,7 +1302,7 @@ foreground command, `o2b mcp --transport http --port <port>`.
   a terminal. `o2b doctor` shows the same as `network_mcp`.
 - **`logs`** prints the last 50 lines by default.
 
-**Only you start it.** Nothing brings the server up at a login, a boot, after
+**It starts only by this command.** Nothing brings the server up at a login, a boot, after
 a crash or after an update, and no command restarts it for you. On Linux it
 ends with your last login session unless lingering is on
 (`loginctl enable-linger`); `start` says so.

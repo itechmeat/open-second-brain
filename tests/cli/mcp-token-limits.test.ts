@@ -278,4 +278,12 @@ describe("the limits in the other verbs", () => {
     expect((await token("list")).stdout).toBe(off.stdout);
     expect(off.stdout).not.toContain("limits");
   });
+
+  test("list of a map that cannot be read says so in one line", async () => {
+    planted();
+    writeFileSync(path, "{ not a map");
+    const r = await token("list");
+    expect([r.returncode, r.stdout]).toEqual([1, ""]);
+    expect(r.stderr).toMatch(/^error: [^\n]*mcp-tokens\.json[^\n]*\n$/);
+  });
 });

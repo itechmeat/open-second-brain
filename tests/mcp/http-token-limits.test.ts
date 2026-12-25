@@ -278,6 +278,19 @@ describe("a limit changed while the server runs", () => {
     revoke("reader");
     expect(await verdict(rpc("ping"))).toBe(401);
   });
+
+  test("the only token without a limit revoked: a request without a credential is refused", async () => {
+    const only = mint("only");
+    await start();
+    expect(await verdict(append("one"), only)).toBe("answered");
+    revoke("only");
+    const between = note();
+    expect(await verdict(append("two"), only)).toBe(401);
+    expect(await verdict(append("three"))).toBe(401);
+    expect(note()).toBe(between);
+    // The next token opens the server again, to its holder.
+    expect(await verdict(append("four"), mint("next"))).toBe("answered");
+  });
 });
 
 /** One TCP connection that carries one HTTP request after the other. */

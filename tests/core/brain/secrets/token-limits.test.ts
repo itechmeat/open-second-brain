@@ -250,7 +250,7 @@ describe("the version of the map", () => {
   });
 });
 
-describe("a map that held a limited token", () => {
+describe("a map whose only token was revoked", () => {
   for (const [how, change] of [
     ["access", { access: "read" }],
     ["end", { expiresAt: END }],
@@ -265,10 +265,10 @@ describe("a map that held a limited token", () => {
     });
   }
 
-  test("a map whose only token never had one counts as empty after its revocation, as before", () => {
+  test("a map counts as holding tokens after its only token, without a limit, was revoked", () => {
     mint();
     revokeAgentToken(vault, NAME, config, restrictToOwner);
-    expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(false);
+    expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(true);
   });
 
   test("no map holds no token and no limit", () => {
