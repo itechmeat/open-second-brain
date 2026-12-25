@@ -61,7 +61,12 @@ When a call of `brain_query` holds more than one of `preference`, `ids`, `topic`
 #### Scenario: One selector
 
 - **WHEN** a call holds one selector, the others absent or empty
-- **THEN** the answer is what it was before, without `selector`
+- **THEN** the answer is what it was before, without `selector`, but for a topic under an owner scope
+
+#### Scenario: A topic whose rule belongs to another owner
+
+- **WHEN** a call under an owner scope holds a topic whose first rule belongs to another owner
+- **THEN** that rule and its log rows are absent as for an unknown topic, and a readable rule of the topic is answered in its place
 
 #### Scenario: Nothing finds anything
 

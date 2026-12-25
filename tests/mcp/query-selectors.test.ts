@@ -419,21 +419,19 @@ describe("the narrowest selector that finds something", () => {
   });
 
   test("a topic whose rule belongs to another owner is passed over as an unknown one", async () => {
-    const scoped = { reach: TRANSPORT_REACH.local, scope: SCOPE };
-    const foreign = await ask(scoped, { topic: "owned", since: SINCE });
-    const unknown = await ask(scoped, { topic: "never-written", since: SINCE });
+    const foreign = await ask(SCOPED, { topic: "owned", since: SINCE });
+    const unknown = await ask(SCOPED, { topic: "never-written", since: SINCE });
     expect(foreign["mode"]).toBe("since");
     expect(foreign).toEqual(unknown);
-    expect(await ask(scoped, { topic: "owned" })).toEqual({
-      ...(await ask(scoped, { topic: "never-written" })),
+    expect(await ask(SCOPED, { topic: "owned" })).toEqual({
+      ...(await ask(SCOPED, { topic: "never-written" })),
       topic: "owned",
     });
     expect((await ask(LOCAL, { topic: "owned" }))["preference"]).toMatchObject({ id: PREF_OWNED });
   });
 
   test("a rule of another owner does not hide the readable one of its topic", async () => {
-    const scoped = { reach: TRANSPORT_REACH.local, scope: SCOPE };
-    const { preference } = await ask(scoped, { topic: "shared" });
+    const { preference } = await ask(SCOPED, { topic: "shared" });
     expect(preference).toMatchObject({ id: "pref-shared-b" });
   });
 
