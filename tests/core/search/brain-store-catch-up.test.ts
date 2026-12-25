@@ -605,6 +605,20 @@ describe("replaced texts an index still holds", () => {
     expect(await hits(config, "sandword")).toBe(1);
   });
 
+  test("leaves an index that was settled by other rules, with no new record", async () => {
+    const first = rule({ principle: "oldword", scope: "sandword" });
+    rule({ principle: "newword" });
+    const config = fx.config();
+    await reindexVault(config);
+    await holdWhole(config, [first], (index) => {
+      index.deleteState(STORE_LEFT_OUT_KEY);
+      const settled = index.getState(STORE_FOLD_SETTLED_KEY)!;
+      index.setState(STORE_FOLD_SETTLED_KEY, settled.replace(/^\d+:/, ""));
+    });
+    expect(await hits(config, "oldword")).toBe(0);
+    expect(await hits(config, "sandword")).toBe(1);
+  });
+
   test("leaves again when it was written whole after the index said it was left out", async () => {
     const first = rule({ principle: "oldword", scope: "sandword" });
     rule({ principle: "newword" });

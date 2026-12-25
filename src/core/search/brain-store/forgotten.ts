@@ -114,6 +114,8 @@ const VIEW_ADDITION_KIND = "view-addition";
 const ADDITION_KEY_PREFIX = "add:";
 /** The key of a line of a topic page starts with this and the topic's id. */
 const TOPIC_KEY_PREFIX = "t:";
+/** The key of a heading or a fixed paragraph: each page has its own under the same key. */
+const PAGE_OWN_KEY_RE = /^[hp]:/;
 const TOPIC_CREATE = "topic-create";
 const TOPIC_RENAME = "topic-rename";
 const TOPIC_GOAL = "topic-goal";
@@ -596,8 +598,7 @@ function viewLinesReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedT
       const { page, key, hidden } = r.body;
       if (typeof page !== "string" || typeof key !== "string") continue;
       if (hidden !== true && typeof r.body["text"] !== "string") continue;
-      // An added line and a line of a topic keep their key when the page moves;
-      // any other key is the page's own.
+      // An added line and a line of a topic keep their key when the page moves.
       const moves = key.startsWith(ADDITION_KEY_PREFIX) || key.startsWith(TOPIC_KEY_PREFIX);
       const line = `view\u0000${moves ? key : `${page}\u0000${key}`}`;
       text.offer(line, r, hidden === true ? null : "text");
@@ -605,6 +606,8 @@ function viewLinesReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedT
         corrected.add(key);
         continue;
       }
+      // Of the other keys only a decision's goes along to its year page.
+      if (PAGE_OWN_KEY_RE.test(key)) continue;
       if (page.startsWith(`${VIEW_DECISIONS_DIR}/`)) onYearPage.add(key);
       else if (page === VIEW_DECISIONS_PAGE) text.showWhile(line, () => !onYearPage.has(key));
     }

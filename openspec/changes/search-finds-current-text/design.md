@@ -10,7 +10,7 @@ A later version of a rule may change its scope and keep its principle. The recor
 
 ## Decision 3. The index says what was left out
 
-The list of the fields left out is kept in the state table of the index, each entry with the hash of the text written that way. A text with another hash was written whole since, by a pass that stopped or by an earlier release, and is written anew. Beside it stands how far the files were indexed when a pass last settled every record. Where the index has moved on since, or never said so, it owes one pass over the store. That is the case for an index of an earlier release, and for one a server of an earlier release, still running after the update, has read new records into. The pass removes or shortens documents and computes no embedding for a text that stays, so no rebuild is needed.
+The list of the fields left out is kept in the state table of the index, each entry with the hash of the text written that way. A text with another hash was written whole since, by a pass that stopped or by an earlier release, and is written anew. Beside it stands how far the files were indexed when a pass last settled every record. Where the index has moved on since, was settled by other rules, or never said so, it owes one pass over the store. That is the case for an index of an earlier release, and for one a server of an earlier release, still running after the update, has read new records into. The pass removes or shortens documents and computes no embedding for a text that stays, so no rebuild is needed.
 
 A field that says where a rule stands (its status, its dates, its counts) holds no words. A later value does not shorten the earlier record, or every change of a status would write the text of the rule anew and compute its embedding again.
 
@@ -21,6 +21,8 @@ A search that may not write to the index, or that runs before the pass, still re
 ## Decision 5. Every order of arrival ends the same
 
 A version can arrive before the one it replaced, a file can arrive cut and grow later, and a long body can arrive after its record, or go and come back. So a pass that read any record the folds read, or lost one, owes the fold again. The debt is written into the index before the pass moves its reading marks, and it is cleared by a fold that ran to the end, so a pass that stopped is made good by the next one.
+
+A body that is lost while no record arrives starts no pass, because noticing it would mean looking for every long body before every search. The lost text is not shown from then on. The version before it is found again after the next pass, which any new page, rule, topic or pin starts, and nothing is to be made good when the body comes back first.
 
 A damaged line decides nothing and holds nothing up: the lines that can be read decide, as they do for every reader of the brain, and a pass over them is complete. Waiting for the damaged line would hide a whole stream for good. A record its readers reject as malformed replaces nothing for the same reason.
 

@@ -183,6 +183,16 @@ const VIEW_LINES: ReadonlyArray<
     [],
   ],
   [
+    "the intro of the decisions and that of a year page",
+    [line("decisions.md", "p:intro", "word1x"), line(YEAR_PAGE, "p:intro", "word2x")],
+    ["word1x", "word2x"],
+  ],
+  [
+    "a heading of the decisions kept while the same one of a year page is deleted",
+    [line("decisions.md", "h:month:2026-10", "word1x"), line(YEAR_PAGE, "h:month:2026-10", null)],
+    ["word1x"],
+  ],
+  [
     "the same key on two pages of other kinds",
     [line("about-me.md", "k", "word1x"), line("lanes.md", "k", "word2x")],
     ["word1x", "word2x"],
@@ -421,6 +431,21 @@ describe("the text a later version replaced", () => {
     writeFileSync(blob, bytes);
     expect([await hits(config, "oldword"), await hits(config, "newword")]).toEqual([0, 1]);
     expect(await hits(config, "keepword")).toBe(1);
+  });
+
+  test("of a long body that is lost with no other change is not found until it is back", async () => {
+    write(rule({ principle: "oldword" }));
+    const later = write(rule({ principle: `newword ${"sand ".repeat(5000)}` }));
+    const config = fx.config();
+    await reindexVault(config);
+    expect(await hits(config, "newword")).toBe(1);
+    const blob = blobPath(join(fx.root, "shared"), later.sum);
+    const bytes = readFileSync(blob);
+    rmSync(blob);
+    // No record arrived, so the index is not settled again: the earlier text waits for that.
+    expect([await hits(config, "oldword"), await hits(config, "newword")]).toEqual([0, 0]);
+    writeFileSync(blob, bytes);
+    expect([await hits(config, "oldword"), await hits(config, "newword")]).toEqual([0, 1]);
   });
 
   /** A valid text, and a later record of the same thing that its readers reject. */

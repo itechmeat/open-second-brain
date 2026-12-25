@@ -68,6 +68,7 @@ import {
   STORE_CATCH_UP_INTERVAL_ENV,
   STORE_CATCH_UP_INTERVAL_MS,
   STORE_FOLD_CLEANUP_KEY,
+  STORE_FOLD_REVISION,
   STORE_FOLD_SETTLED_KEY,
 } from "./constants.ts";
 import {
@@ -266,8 +267,8 @@ function peekIndex(
 }
 
 /**
- * How far the shards the folds read are indexed, and which of their bodies
- * are still awaited (`STORE_FOLD_SETTLED_KEY`).
+ * The rules the folds follow, how far the shards they read are indexed, and
+ * which of their bodies are still awaited (`STORE_FOLD_SETTLED_KEY`).
  */
 function foldPosition(db: Database, marks: ReadonlyMap<string, StoreWatermark>): string {
   const read = [...marks.values()]
@@ -276,7 +277,8 @@ function foldPosition(db: Database, marks: ReadonlyMap<string, StoreWatermark>):
   const awaited = pendingRecords(db)
     .filter((r) => isFoldInput(r.stream, r.kind))
     .map((r) => r.id);
-  return sha256Hex([...read.toSorted(), "", ...awaited.toSorted()].join("\n"));
+  const at = sha256Hex([...read.toSorted(), "", ...awaited.toSorted()].join("\n"));
+  return `${STORE_FOLD_REVISION}:${at}`;
 }
 
 /**

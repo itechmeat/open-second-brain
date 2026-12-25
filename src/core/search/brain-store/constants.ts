@@ -86,8 +86,13 @@ export const STORE_LEFT_OUT_KEY = "store_left_out_fields";
  * record. A pass that finds another state owes that fold: the index was
  * built before versions were told apart, or a process of such a release,
  * which moves the reading marks and settles nothing, read records since.
+ * It starts with {@link STORE_FOLD_REVISION}, so a change of the rules
+ * settles an index once more too.
  */
 export const STORE_FOLD_SETTLED_KEY = "store_fold_settled_at";
+
+/** The rules of `forgotten.ts`, raised by a change that lets them leave out or keep another text. */
+export const STORE_FOLD_REVISION = 1;
 
 /** `index_state` key of the index generation the change probe's watermarks are bound to. */
 export const STORE_INDEX_GENERATION_KEY = "store_index_generation";
