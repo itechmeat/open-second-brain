@@ -3798,8 +3798,9 @@ export function labelEnding(
 /**
  * Every tag that parts a received text: those of a private region and those
  * of the blocks `personWords` of the text module takes out of a user turn.
- * The names stand here again because this file imports nothing; the law of
- * tests/core/brain/sessions/mined-words.test.ts fails when one is missing.
+ * The names stand here again because this file imports nothing. A tag added
+ * there is added here and to tests/core/brain/sessions/mined-words.test.ts,
+ * whose law fails when one it lists is missing here.
  */
 const PARTING_TAG_RE =
   /(<\/?(?:private|untrusted_source|system-reminder|task-notification|command-(?:name|message|args)|local-command-(?:caveat|stdout|stderr)|bash-(?:input|stdout|stderr)|pasted_content)\b)([^<>]*)(>|(?=<)|$)/gi;

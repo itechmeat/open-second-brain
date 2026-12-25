@@ -46,7 +46,10 @@ export function fenceUntrustedContent(text: string, origin: string): string {
 
 // ----- The person's words of a user turn ------------------------------------
 
-/** The blocks a host or Open Second Brain writes into a user turn; they go with their content. */
+/**
+ * The blocks a host or Open Second Brain writes into a user turn; they go with
+ * their content. `PARTING_TAG_RE` of `core/redactor.ts` names each of them too.
+ */
 const HOST_BLOCK_TAGS = [
   UNTRUSTED_SOURCE_TAG,
   "system-reminder",
