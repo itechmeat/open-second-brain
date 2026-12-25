@@ -174,8 +174,8 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 
   Many of the single files that lay directly in `src/core/brain` moved too, most of them to `src/core/rules`, `src/core/delivery`, `src/core/dream`, `src/core/claims` and `src/core/audit`.
 
-- **A refused tool call shows the call to send.** The refusal of an unknown, missing or mistyped argument ends with a call of the same tool with placeholders for its values, or with the names the tool accepts. No value you sent is repeated in it. The sentence that only counted the names is gone; a program should read the structured part of the refusal, which stays as it was.
-- **`brain_query` answers a call with more than one selector.** It was refused before. The first of `preference`, `ids`, `topic` and `since` that finds something is used, and `selector` in the answer names it and what was ignored. A call with one selector is answered as before.
+- **A refused tool call shows the call to send.** The refusal of an unknown, missing or mistyped argument ends with a call of the same tool with placeholders for its values, or with the names the tool accepts. No value you sent is repeated in that added part. The sentence that only counted the names is gone; a program should read the structured part of the refusal, which stays as it was.
+- **`brain_query` answers a call with more than one selector.** It was refused before. The first of `preference`, `ids`, `topic` and `since` that finds something is used, and `selector` in the answer names it and what was ignored. A call with one selector is answered as before, except that a `topic` read under an owner scope (`agent_scope` with `owner_scoped_facts` on) treats a rule of another owner as absent: it no longer hides a rule you may read, and its log rows are left out.
 
 ## [2.6.4] - 2026-12-12
 

@@ -55,8 +55,9 @@ brain_search {"query":"<string>"}
 The message ends with a call to send. It is built from the tool's schema
 and from the names of the refused call: a name the tool knows stays, a
 mistyped one takes the suggested name, and a missing required one is
-added. Every value is a placeholder of its type, such as `"<string>"`, `1`
-or `"positive|negative"`; no value of the refused call is repeated there.
+added. Every value is a placeholder of its type, such as `"<string>"`,
+`"<true|false>"`, `1` or `"positive|negative"`; no value of the refused call
+is repeated there, so a flag you had switched off has to be set again.
 When such a call would be empty, the message lists the names the tool
 accepts instead (`Arguments: ...`). The same sentence follows the refusal
 of a missing required argument, of a wrong type and of a value outside its
@@ -681,9 +682,12 @@ and signals), `topic` or `since`. With `ids` the answer holds `items`, one row f
 each asked id in the asked order, each with what the read of that id alone
 gives. An id that does not exist, is malformed or may not be read by the
 caller gives `{id, found: false}` in its place, and the others are still
-answered; a page that cannot be read as a memory adds
-`reason: "unparseable"`. Reading by id hides nothing for its age, so an
-expired memory is returned with its `expiration_date`.
+answered. So does a signal the answer for its topic leaves out: one that was
+corrected away, or that still waits in `Brain/pending/`. A page that cannot
+be read as a memory adds `reason: "unparseable"`, except under an owner
+scope, where its owner is unknown and the row is a plain miss. Reading by id
+hides nothing for its age, so an expired memory is returned with its
+`expiration_date`.
 
 A call with more than one selector is answered by the first that finds
 something, in the order `preference`, `ids`, `topic`, `since`. The answer
@@ -691,7 +695,10 @@ then holds `selector`, with the `applied` one and the `ignored` ones, each
 with the reason `lower_precedence` or `not_found`. `at` and `show_expired`
 go with `topic`: the entry of an ignored `topic` names them under
 `arguments`, and without a `topic` they are refused. When nothing finds
-anything, the first selector sent answers as if it stood alone.
+anything, the first sent selector in that order answers: a `preference` with
+its refusal, the others with their empty answer and `selector`. A
+`preference` whose page is damaged ends the call with the error of its read,
+and no other selector is tried.
 
 `second_brain_query` accepts `pattern` (string) and `limit` (1–500, default 50).
 `vault_health` accepts `repo` (string) for plugin manifest validation.

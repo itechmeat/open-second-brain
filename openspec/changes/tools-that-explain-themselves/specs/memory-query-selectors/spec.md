@@ -8,7 +8,7 @@ How `brain_query` reads several memories by id in one call, and which selector a
 
 ### Requirement: Memories by id in one call
 
-`brain_query` SHALL take `ids`, one to twenty ids of preferences, retired rules and signals, and SHALL answer one row for each in the asked order. A row SHALL hold what the read of that id alone holds, under the same rules of owner and reach. The read of one signal id SHALL be the row the answer for its topic holds for it, expired or not, so only a signal that was corrected away is not found.
+`brain_query` SHALL take `ids`, one to twenty ids of preferences, retired rules and signals, and SHALL answer one row for each in the asked order. A row SHALL hold what the read of that id alone holds, under the same rules of owner and reach. The read of one signal id SHALL be the row the answer for its topic holds for it, expired or not. A signal that answer leaves out for another reason than its age, because it was corrected away or still waits to be accepted, is not found.
 
 #### Scenario: A preference and a signal
 
