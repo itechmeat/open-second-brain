@@ -316,14 +316,17 @@ async function toolBrainQuery(
       transportReach: contextReach(ctx),
       ...(asOf !== null ? { now: asOf } : {}),
     });
-    // The signals come judged by their pages. The log rows are filtered
-    // BEFORE the count, as the `since` read below does. The
+    // Filter BEFORE the count, as the `since` read below does. The
     // count is written to the vault's recall-telemetry log and handed
     // back verbatim by `brain_recall_telemetry`, so a pre-filter number
     // tells the caller how many rows it was not shown - a count oracle
     // reached through a second tool rather than this one.
+    // The signals come judged by their own pages. The id is asked as well:
+    // the text of a signal is shaped for the page its id names, so a copy
+    // behind a page this caller may not read is left out.
+    const signals = queryView.keep(res.signals, (sig) => [sig.id]);
     const logEvents = logEntriesAtReach(queryView, res.all_log_events);
-    const count = res.signals.length + logEvents.length;
+    const count = signals.length + logEvents.length;
     const rule =
       res.preference !== null && isOwnedInScope(res.preference)
         ? shapePreferencePayload(delivery, res.preference)
@@ -334,7 +337,7 @@ async function toolBrainQuery(
       answer: {
         mode: "topic",
         topic: slug,
-        signals: res.signals.map((s) => shapeSignalPayload(delivery, vault, s)),
+        signals: signals.map((s) => shapeSignalPayload(delivery, vault, s)),
         preference: rule,
         all_log_events: logEvents.map(serializeLogEntry),
       },

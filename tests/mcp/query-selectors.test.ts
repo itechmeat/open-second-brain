@@ -363,15 +363,17 @@ describe("memories by id", () => {
         await ask(LOCAL, { ids: [`${id}.md`] }),
       );
     }
-    const single = ask(REMOTE, { preference: `${PREF_RESERVED}.md` });
-    await expect(single).rejects.toThrow("no preference or retired entry found");
+    const single = await outcome(REMOTE, { preference: `${PREF_RESERVED}.md` });
+    const byTopic = await outcome(REMOTE, { topic: "reserved" });
     // The other tests read the same brain.
     for (const page of new Set(made)) rmSync(page);
     const found = answers.map((answer) => (answer["items"] as Answer[])[0]!["found"]);
     expect(found).toEqual([false, true, false, true]);
+    expect(single).toContain("no preference or retired entry found");
+    expect(byTopic).toMatchObject({ mode: "topic", preference: null });
   });
 
-  test("a topic keeps an open signal behind a private page of its name", async () => {
+  test("a topic leaves out an open signal behind a private page of its name", async () => {
     const { inbox, processed } = brainDirs(vault);
     const copy = join(processed, `${SIG_RESERVED}.md`);
     const text = readFileSync(join(inbox, `${SIG_RESERVED}.md`), "utf8");
@@ -384,7 +386,8 @@ describe("memories by id", () => {
     const answer = JSON.stringify(await ask(REMOTE, { topic: TOPIC }));
     // The other tests read the same brain.
     rmSync(copy);
-    expect(answer).toContain("Open words of");
+    // Its text would be shaped for the private page.
+    expect(answer).not.toContain("Open words of");
     expect(answer).not.toContain("Principle of reserved");
   });
 

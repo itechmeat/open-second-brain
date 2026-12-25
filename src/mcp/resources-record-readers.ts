@@ -123,9 +123,14 @@ export async function readPreference(
   // existed and was withheld, against "...for id 'pref-acme'" when it did
   // not - the presence of the prefix a one-bit existence oracle over the
   // whole reserved population.
-  if (!view.refs.visible(resolvedId)) throw notFound(normalized, { BrainNotFoundError });
+  // The path is asked beside the id: an id that ends like a file name can
+  // resolve to another page than the one returned here.
+  const fileRel = vaultRelative(filePath, ctx.vault);
+  if (!view.refs.visible(resolvedId) || !view.refs.visible(fileRel)) {
+    throw notFound(normalized, { BrainNotFoundError });
+  }
   // On a store-only machine the page is the one the fold rebuilds (task 2.10).
-  const stored = storeMemoryPageAt(ctx.vault, vaultRelative(filePath, ctx.vault));
+  const stored = storeMemoryPageAt(ctx.vault, fileRel);
   const file =
     stored === null
       ? readMarkdown(uri, filePath)
