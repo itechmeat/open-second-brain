@@ -52,7 +52,7 @@ import {
   VIEW_TARGET_HOST,
 } from "../config.ts";
 import type { HandoffNoteResult, WriteHandoffNoteInput } from "../delivery/handoff.ts";
-import { detectAdapterFromHead } from "./sessions/registry.ts";
+import { detectAdapterFromHead, getAdapter } from "./sessions/registry.ts";
 import { readSessionDetectHead } from "../paths/index.ts";
 import type { SessionTurn } from "../paths/index.ts";
 import {
@@ -1078,6 +1078,21 @@ async function readTranscriptTurns(path: string): Promise<SessionTurn[]> {
   } catch {
     return [];
   }
+}
+
+/**
+ * Whether a person typed a request in the transcript at `path`; the reading
+ * stops at the first one. `false` for a transcript that is gone, and for a
+ * host whose transcripts do not say who wrote a prompt. A first line no
+ * adapter knows is read as Claude Code's, whose files begin in many ways.
+ */
+export async function holdsTypedRequest(path: string): Promise<boolean> {
+  if (!existsSync(path)) return false;
+  const adapter = detectAdapterFromHead(readSessionDetectHead(path));
+  if (adapter !== null && adapter.readOn === undefined) return false;
+  const turns = (adapter ?? getAdapter("claude")).iterate(path);
+  for await (const turn of turns) if (turn.typed === true) return true;
+  return false;
 }
 
 function normalizePayload(payload: unknown): NormalizedPayload {

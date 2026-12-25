@@ -123,11 +123,7 @@ interface HookOutput {
   readonly hookSpecificOutput?: { readonly additionalContext?: string };
 }
 
-/**
- * A route of the session capture, with the figures of the worker that takes
- * the same event from the outbox. They are higher by the board's look at the
- * work of the sessions, which only the worker takes.
- */
+/** A route of the session capture, with the figures of the worker that takes the same event from the outbox. */
 interface CaptureRoute extends HookPin {
   readonly worker: number;
   readonly workerDecisionPin?: number;
@@ -139,17 +135,17 @@ const CAPTURE_ROUTES: ReadonlyArray<CaptureRoute> = [
     name: "session-capture",
     event: "UserPromptSubmit",
     pin: 456,
-    worker: 525,
+    worker: 462,
     base: 647,
     decisionPin: 470,
-    workerDecisionPin: 539,
+    workerDecisionPin: 476,
     reaches: NOTES_DOOR,
   },
   {
     name: "session-capture",
     event: "UserPromptSubmit",
     pin: 456,
-    worker: 525,
+    worker: 462,
     base: 647,
     route: "marked prompt",
     extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
@@ -159,7 +155,7 @@ const CAPTURE_ROUTES: ReadonlyArray<CaptureRoute> = [
     name: "session-capture",
     event: "PostToolUse",
     pin: 469,
-    worker: 537,
+    worker: 475,
     base: 661,
     route: "replayed feedback call",
     extra: {
@@ -172,7 +168,7 @@ const CAPTURE_ROUTES: ReadonlyArray<CaptureRoute> = [
     name: "session-capture",
     event: "SessionEnd",
     pin: 419,
-    worker: 479,
+    worker: 424,
     base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
@@ -229,6 +225,18 @@ const HOOKS: ReadonlyArray<HookPin> = [
     args: ["--worker"],
     handOver: "worker",
   })),
+  // An event that names a transcript: the board looks at the work of the sessions as well.
+  {
+    name: "session-capture",
+    event: "UserPromptSubmit",
+    pin: 526,
+    base: 647,
+    route: "worker, observed work",
+    extra: { transcript_path: TRANSCRIPT },
+    args: ["--worker"],
+    handOver: "worker",
+    reaches: "src/core/board/observed-work.ts",
+  },
   ...CAPTURE_ROUTES,
   { name: "recall-inject", event: "UserPromptSubmit", pin: 282, base: 543 },
   {

@@ -17,7 +17,9 @@ import {
   captureSessionLifecycleEvent,
   type CaptureSessionLifecycleOptions,
   type CaptureSessionLifecycleResult,
+  holdsTypedRequest,
 } from "../../src/core/brain/session-lifecycle.ts";
+import type { ObservedEvent } from "../../src/core/board/index.ts";
 import { openPolicy, SafeguardTimeoutError } from "../../src/core/brain/policy/index.ts";
 import {
   defaultConfigPath,
@@ -150,6 +152,49 @@ function targetOfKept(): HookTarget | null {
 }
 
 /**
+ * What the task board may learn from an event: the session, its transcript
+ * and what the host reported. `null` for one that brings nothing to see: of a
+ * child session, of a delegated agent, without a transcript, and the end of a
+ * session nobody typed a request in.
+ */
+async function workEventOf({ payload, at, cwd }: CapturableEntry): Promise<ObservedEvent | null> {
+  const text = (name: string): string | null => {
+    const value = payload[name];
+    return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+  };
+  const session = text("session_id");
+  const transcript = text("transcript_path");
+  const event = text("hook_event_name") ?? text("event");
+  if (session === null || transcript === null || event === "SubagentStop") return null;
+  if (text("agent_id") !== null || process.env["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child") {
+    return null;
+  }
+  const sessionEnded = event === "SessionEnd";
+  // Only the end: at a prompt the host has not written the request yet.
+  if (sessionEnded && !(await holdsTypedRequest(transcript))) return null;
+  return {
+    session,
+    transcript,
+    cwd: text("cwd") ?? cwd,
+    at: Date.parse(at),
+    turnOver: event === "Stop",
+    sessionEnded,
+  };
+}
+
+/** Let the board look at the work after `entry`. A failure is one audit line, never one of the capture. */
+async function observeWorkOf(entry: CapturableEntry, target: HookTarget): Promise<void> {
+  try {
+    const event = await workEventOf(entry);
+    if (event === null) return;
+    const { observeAfter } = await import("./capture-observed.ts");
+    await observeAfter(event, target);
+  } catch (error) {
+    auditCapture("observed_work_failed", { errors: [errorName(error)] });
+  }
+}
+
+/**
  * The steps of an entry in this process, which has the settings and the
  * folder of the entry. With `observes` the cards of the task board follow
  * the work of the sessions after each capture: only where no host waits.
@@ -174,8 +219,7 @@ function stepsUntil(ceilingAt: number, { observes }: { observes: boolean }): Cap
       // one that waits they are written at its next attempt.
       if (!refused) for (const refusal of refusals) recordSkippedWrite(refusal);
       if (observes && !refused && result.boundary_decision === "capture") {
-        const { observeAfter } = await import("./capture-observed.ts");
-        await observeAfter(entry, target);
+        await observeWorkOf(entry, target);
       }
       return { refused, resumed: result.resumed === true };
     },

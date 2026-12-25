@@ -180,6 +180,18 @@ describe("no card", () => {
     });
   }
 
+  test("the end of a session nobody typed a request in: the board is not asked", async () => {
+    const on = setup();
+    on.session.call("Read", { file_path: on.repository.path("a.ts") });
+    await fire(on, "SessionEnd");
+    expect([board(), deviceRecords(on.at)]).toEqual([[], []]);
+    expect(logLines(on.at)).not.toEqual([]);
+    // The end of one with a request is recorded, whatever became of it.
+    on.session.ask("what does the port do");
+    await fire(on, "SessionEnd");
+    expect([board(), deviceRecords(on.at).length]).toEqual([[], 1]);
+  });
+
   test("a session the person excludes: it is not even recorded", async () => {
     const on = setup();
     appendFileSync(on.at.configPath, 'sessions_ignore_patterns: "s-*"\n');
