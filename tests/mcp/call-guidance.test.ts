@@ -160,12 +160,14 @@ function sampleText(schema: Schema): string {
 }
 
 /**
- * The shown value with each text placeholder replaced by a text of the
- * schema. Containers, numbers and flags stay as shown, so what the schema
+ * The shown value with each text and flag placeholder replaced by a value
+ * of the schema. Containers and numbers stay as shown, so what the schema
  * says of them is held against the placeholder itself.
  */
 function filled(schema: Schema | undefined, shown: unknown): unknown {
   if (schema === undefined) return shown;
+  if (typeof shown === "boolean") throw new Error("a flag is shown as a finished value");
+  if (schema.type === "boolean") return shown === "<true|false>" ? false : shown;
   if (typeof shown === "string") {
     if (schema.enum === undefined) return shown === "<string>" ? sampleText(schema) : shown;
     const listed = schema.enum.filter((value) => typeof value === "string");
@@ -330,6 +332,9 @@ const ARGUMENT_REFUSALS: ReadonlyArray<object | undefined> = [
   { code: TOOL_ERROR_CODE.sessionIdRequired },
   { code: "INVALID_INPUT" },
   { code: "invalid_operation" },
+  { code: "invalid_action" },
+  { code: "invalid_target" },
+  { code: "invalid_subject" },
 ];
 
 /** Refusals for another reason, whatever arguments they name. */
@@ -476,6 +481,24 @@ describe("through the server", () => {
     });
     expect(outside.isError).toBe(true);
     expect(outside.text).toEndWith(feedback);
+    const subject = await h.call("brain_feedback", {
+      topic: "tea",
+      signal: "positive",
+      principle: "Serve the tea before the meeting begins.",
+      about: "user",
+    });
+    expect(subject.text).toContain('"about":"person|project|environment"');
+    for (const wrong of [{ action: "remove" }, { target: "notes" }]) {
+      const bridged = await h.call("brain_memory_bridge", {
+        action: "add",
+        target: "memory",
+        content: CANARY,
+        ...wrong,
+      });
+      expect(bridged.text).toEndWith(
+        'Send: brain_memory_bridge {"action":"add|replace","target":"memory|user","content":"<string>"}',
+      );
+    }
     const missing = await h.call("brain_feedback", {});
     expect(missing.text).toBe(`brain_feedback missing required field: topic. ${feedback}`);
     const blank = await h.call("brain_note", { text: "  " });
@@ -483,6 +506,20 @@ describe("through the server", () => {
     const wrongType = await h.call("brain_search", { query: "tea", limit: CANARY });
     expect(wrongType.text).toEndWith('Send: brain_search {"query":"<string>","limit":1}');
     expect(wrongType.text).not.toContain(CANARY);
+  });
+
+  test("a flag the caller left off is not shown as switched on", async () => {
+    const h = mcpHarness(mkTemp);
+    const refused = await h.call("brain_delete_by_source", {
+      source_file: "notes/tea.md",
+      confirm: false,
+      include_originals: false,
+      sorce: CANARY,
+    });
+    expect(refused.text).toEndWith(
+      'Send: brain_delete_by_source {"source_file":"<string>",' +
+        '"confirm":"<true|false>","include_originals":"<true|false>"}',
+    );
   });
 
   test("a refusal is guided the same way when the route is measured", async () => {

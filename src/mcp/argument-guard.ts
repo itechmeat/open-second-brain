@@ -43,6 +43,10 @@ import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "./tool-error-codes.ts";
+import type { RulesSubjectsGroup } from "../core/rules/index.ts";
+
+/** The refusal of a rule's subject, whose code the registry does not list. */
+type SubjectRefusal = InstanceType<RulesSubjectsGroup["RuleSubjectRefusedError"]>;
 
 /** One argument the caller sent that the tool never declared. */
 export interface UnknownArgument {
@@ -142,9 +146,10 @@ function argumentsToSend(tool: ToolDefinition, names: Iterable<string>): string[
 }
 
 /**
- * A stand-in for a value of `schema`. A text is a mark to fill in; a list,
- * an object, a number and a flag are values the schema accepts as they are,
- * down to the members a nested object requires.
+ * A stand-in for a value of `schema`. A text and a flag are marks to fill
+ * in: a flag shown as `true` would turn the preview somebody asked for into
+ * the deletion itself. A list, an object and a number are values the schema
+ * accepts as they are, down to the members a nested object requires.
  */
 function placeholder(schema: unknown): unknown {
   const node = isNode(schema) ? schema : {};
@@ -156,7 +161,7 @@ function placeholder(schema: unknown): unknown {
     case "number":
       return Math.max(1, Number(node["minimum"] ?? 1));
     case "boolean":
-      return true;
+      return "<true|false>";
     case "array":
       return [placeholder(node["items"])];
     case "object": {
@@ -231,13 +236,18 @@ function faultyArguments(
  * migration, an argument of another action), and such a refusal is left as
  * it is.
  */
-const ARGUMENT_FAULT_CODES: ReadonlySet<unknown> = new Set<ToolErrorCode | undefined>([
+const ARGUMENT_FAULT_CODES: ReadonlySet<unknown> = new Set<
+  ToolErrorCode | SubjectRefusal["code"] | undefined
+>([
   undefined,
   TOOL_ERROR_CODE.unknownOperation,
   TOOL_ERROR_CODE.invalidStatus,
   TOOL_ERROR_CODE.sessionIdRequired,
   "INVALID_INPUT",
   "invalid_operation",
+  "invalid_action",
+  "invalid_target",
+  "invalid_subject",
 ]);
 
 /**
