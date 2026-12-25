@@ -68,6 +68,10 @@ export interface ObservedSettings {
   /** The session had no vault: `vault` only names the place its rules are looked for in. */
   readonly standIn?: true;
   readonly config: string;
+  /** There was no file at `config`: the session was captured without one. */
+  readonly noConfig?: true;
+  /** There was no brain folder in `vault`: the settings came from the store. */
+  readonly noTree?: true;
 }
 
 export interface WorkRecord {

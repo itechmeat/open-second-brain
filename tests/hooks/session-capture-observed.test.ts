@@ -5,7 +5,15 @@
  * rule itself is held by `tests/core/board/observed-work.test.ts`.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { cards, privateBoard } from "../core/board/fixtures/capture.ts";
@@ -20,6 +28,8 @@ import {
 } from "../core/board/fixtures/observed-session.ts";
 import { logLines } from "../core/brain/fixtures/event-capture.ts";
 import { parkedIn } from "../core/delivery/fixtures/outbox.ts";
+import { observeAfter } from "../../hooks/lib/capture-observed.ts";
+import { resolveHookTarget } from "../../hooks/lib/hook-vault.ts";
 import { captureEntryOf } from "../../src/core/delivery/capture-entry.ts";
 import { writeCaptureEntry } from "../../src/core/delivery/anticipatory-queue.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -228,6 +238,64 @@ describe("no card", () => {
     }
   });
 
+  /** What became of the settings of a session before a worker looked at it. */
+  const GONE: ReadonlyArray<readonly [string, (own: { vault: string; config: string }) => string]> =
+    [
+      ["the config is gone", ({ config }) => config],
+      ["the vault is gone", ({ vault }) => vault],
+      ["the brain folder of the vault is gone", ({ vault }) => join(vault, "Brain")],
+      ["the settings of the vault are gone", ({ vault }) => join(vault, "Brain", "_brain.yaml")],
+    ];
+  test.each(GONE)("a session whose settings cannot be read any more: %s", async (_name, of) => {
+    for (const damaged of [false, true]) {
+      const on = setup();
+      const own = { vault: join(on.at.parent, "own"), config: join(on.at.parent, "own.yaml") };
+      mkdirSync(own.vault);
+      const other = makeCaptureMachine("vault");
+      cpSync(join(other.vault, "Brain"), join(own.vault, "Brain"), { recursive: true });
+      other.cleanup();
+      writeFileSync(own.config, `vault: ${own.vault}\n`);
+      const looks = (session: Session, config: string): Promise<void> => {
+        process.env["OPEN_SECOND_BRAIN_CONFIG"] = config;
+        const { id, transcript, cwd } = session;
+        const event = { session: id, transcript, cwd, at: on.clock.tick() };
+        return observeAfter(
+          { ...event, turnOver: false, sessionEnded: false },
+          resolveHookTarget()!,
+        );
+      };
+      // oxlint-disable-next-line no-await-in-loop -- one machine after the other
+      await looks(on.session, own.config);
+      on.session.ask(REQUEST);
+      on.session.edit(on.repository);
+      const path = of(own);
+      renameSync(path, `${path}.away`);
+      // Something else stands in its place: a folder for a file, a file for the vault.
+      if (damaged && !path.endsWith("yaml")) writeFileSync(path, "");
+      else if (damaged) mkdirSync(path);
+      const second = new Session(on.at, on.clock, "s-2", on.repository.top);
+      lookedLongAgo(on.at);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await looks(second, on.at.configPath);
+      expect([damaged, board()]).toEqual([damaged, []]);
+      // They are back: the session waited for them.
+      rmSync(path, { recursive: true, force: true });
+      renameSync(`${path}.away`, path);
+      lookedLongAgo(on.at);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await looks(second, on.at.configPath);
+      expect([damaged, board()]).toEqual([damaged, [[REQUEST, "doing"]]]);
+    }
+  });
+
+  test("a machine that never had a config file is one without exclusions", async () => {
+    const on = setup();
+    rmSync(on.at.configPath);
+    await work(on);
+    await fire(on, "Stop");
+    expect(board()).toEqual([[REQUEST, "doing"]]);
+  });
+
   test("with board.capture off", async () => {
     const on = setup();
     await setBoardCapture(on.at, "off");
@@ -269,12 +337,13 @@ test("a failed look is one audit line with codes alone, and the event is capture
   expect(lines[0]).not.toContain(on.repository.top);
 });
 
-/** Let the time between two looks at the one record of the machine be over. */
+/** Let the time between two looks at the records of the machine be over. */
 function lookedLongAgo(at: CaptureMachine): void {
   const state = join(at.parent, "state");
-  const [name] = new Bun.Glob("**/observed-work/*.json").scanSync({ cwd: state });
-  const path = join(state, name!);
-  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), looked: 0 }));
+  for (const name of new Bun.Glob("**/observed-work/*.json").scanSync({ cwd: state })) {
+    const path = join(state, name);
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), looked: 0 }));
+  }
 }
 
 function auditLines(state: string): string[] {

@@ -19,8 +19,9 @@ import type {
   ShownLines,
 } from "../../src/core/board/index.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
-import { defaultConfigPath, resolveAgentName } from "../../src/core/config.ts";
+import { defaultConfigPath, discoverConfig, resolveAgentName } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
+import type { StoreOnlyMode } from "../../src/core/store/store-only.ts";
 import { auditCapture } from "./capture-audit.ts";
 import type { HookTarget } from "./hook-vault.ts";
 
@@ -39,6 +40,30 @@ function mayShowRequests(
 /** The settings of a session cannot be read, so nobody can say which of its messages may be. */
 class SettingsUnreadableError extends Error {
   override readonly name = "SettingsUnreadableError";
+}
+
+/** Whether the brain of `vault` is the store because no `Brain` folder is there. */
+const lacksTree = (mode: StoreOnlyMode): boolean => mode.reason === "no-legacy-tree";
+
+/**
+ * The boundary takes a config or a vault that is not there for one without
+ * exclusions. Of a session looked at days later that says nothing: they were
+ * there when it was captured, and what they excluded is not known any more.
+ */
+function requireReadable(
+  settings: ObservedSettings,
+  modeOf: (settings: ObservedSettings) => StoreOnlyMode,
+  readSettings: () => unknown,
+): void {
+  try {
+    const hasConfig = discoverConfig(settings.config).exists || settings.noConfig === true;
+    const hasTree = settings.noTree === true || !lacksTree(modeOf(settings));
+    readSettings();
+    if (hasConfig && hasTree) return;
+  } catch {
+    // Which of them cannot be read, and why, is for the doctor to say.
+  }
+  throw new SettingsUnreadableError();
 }
 
 /** What the worker can spare for a look. */
@@ -61,14 +86,16 @@ async function observe(
   limits: LookLimits,
 ): Promise<string[]> {
   const configPath = defaultConfigPath();
-  const [board, install, maintenance, history, rules, sessions] = await Promise.all([
-    import("../../src/core/board/index.ts"),
-    import("../../src/core/install/index.ts"),
-    import("../../src/core/maintenance/index.ts"),
-    import("../../src/core/project-history/index.ts"),
-    import("../../src/core/rules/index.ts"),
-    import("../../src/core/brain/sessions/index.ts"),
-  ]);
+  const [board, install, maintenance, history, rules, sessions, { storeOnlyMode }] =
+    await Promise.all([
+      import("../../src/core/board/index.ts"),
+      import("../../src/core/install/index.ts"),
+      import("../../src/core/maintenance/index.ts"),
+      import("../../src/core/project-history/index.ts"),
+      import("../../src/core/rules/index.ts"),
+      import("../../src/core/brain/sessions/index.ts"),
+      import("../../src/core/store/store-only.ts"),
+    ]);
   const { readOn, readTurnAt } = sessions.getAdapter("claude");
   if (readOn === undefined || readTurnAt === undefined) return [];
   const { observeWork } = await board.openBoard().observed();
@@ -78,18 +105,19 @@ async function observe(
     .openProjectHistory()
     .repository();
   const { buildCaptureBoundary } = await rules.openRules().groups("capture");
+  const modeOf = ({ vault, config }: ObservedSettings): StoreOnlyMode =>
+    storeOnlyMode({ vault, configPath: config });
   /** One answer for each vault and configuration: the sessions of a device share few. */
   const shown = new Map<string, Promise<ShownLines>>();
-  const shownUnder = async ({ vault, config }: ObservedSettings): Promise<ShownLines> => {
+  const shownUnder = async (settings: ObservedSettings): Promise<ShownLines> => {
+    const { vault, config } = settings;
     const policy = openPolicy({ vault, configPath: config });
     try {
+      const rulePolicy = await policy.rulePolicy();
+      requireReadable(settings, modeOf, () => rulePolicy.loadBrainConfigDetailedAt(vault, config));
       const boundary = buildCaptureBoundary(
         vault,
-        {
-          platformDirsEnv: processDirsEnv(),
-          policy: await policy.rulePolicy(),
-          localConfigPath: config,
-        },
+        { platformDirsEnv: processDirsEnv(), policy: rulePolicy, localConfigPath: config },
         config,
       );
       if (boundary.closed) throw new SettingsUnreadableError();
@@ -98,6 +126,13 @@ async function observe(
       policy.close();
     }
   };
+  const own: ObservedSettings = { vault: target.vault, config: configPath };
+  const settings: ObservedSettings = {
+    ...own,
+    ...(target.hasVault ? {} : { standIn: true }),
+    ...(target.config?.exists === false ? { noConfig: true } : {}),
+    ...(lacksTree(modeOf(own)) ? { noTree: true } : {}),
+  };
   const context: ObservedContext = {
     ...limits,
     agent: resolveAgentName(),
@@ -105,16 +140,12 @@ async function observe(
     homeDir: homedir(),
     source: await boardStoreSource(configPath),
     boardHost: BOARD_HOST,
-    settings: {
-      vault: target.vault,
-      ...(target.hasVault ? {} : { standIn: true }),
-      config: configPath,
-    },
+    settings,
     host: {
       readTranscript: readOn,
       readTurnAt,
       shownLines: (settings) => {
-        const key = JSON.stringify([settings.vault, settings.config]);
+        const key = JSON.stringify(settings);
         const known = shown.get(key) ?? shownUnder(settings);
         shown.set(key, known);
         return known;
