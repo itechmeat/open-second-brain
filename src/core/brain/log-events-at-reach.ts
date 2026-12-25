@@ -33,7 +33,6 @@ import {
   ANCHORED_WIKILINK_RE,
   PREF_ID_PREFIX,
   RETIRED_ID_PREFIX,
-  RICH_WIKILINK_RE,
   stripBrainIdPrefix,
   stripWikilinkDecoration,
 } from "./wikilink.ts";
@@ -111,20 +110,26 @@ const SIGNAL_ID_PREFIX = "sig-";
  */
 const RECORD_ID_RE = /(?<![\p{L}\p{N}/-])(?:pref|ret|sig)-[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]*/gu;
 
-/** One word of a text with a folder in it. */
-const PATH_RE = /[^\s[\]()<>"'`|,;]+\/[^\s[\]()<>"'`|,;]+/gu;
+// A log text can come from another machine and be of any length: each pattern
+// here begins at the first character of a run alone, and so reads it once.
+
+/** What stands between two closing brackets or line ends, when a link ends there. */
+const TO_LINK_END_RE = /(?<![^\]\n])[^\]\n]+\]\]/gu;
+
+/** One word of a text; one with a folder in it is a path. */
+const WORD_RE = /[^\s[\]()<>"'`|,;]+/gu;
 
 /** The lines a reference points at, after its page. */
 const LINE_RANGE_RE = /:[\d-]*$/u;
 
 /** What ends a word and is no part of a name. */
-const WORD_END_RE = /[.:!?-]+$/u;
+const WORD_END_RE = /(?<![.:!?-])[.:!?-]+$/u;
 
 /** {@link WORD_END_RE} with the underscores that close an emphasis, which can end a name too. */
-const EMPHASIS_END_RE = /[_.:!?-]+$/u;
+const EMPHASIS_END_RE = /(?<![_.:!?-])[_.:!?-]+$/u;
 
 /** The marks of an emphasis around a word. */
-const EMPHASIS_RE = /^[*_]+|[*_]+$/gu;
+const EMPHASIS_RE = /^[*_]+|(?<![*_])[*_]+$/gu;
 
 /** What is left of a line up to the next file name of a page: a name can hold spaces. */
 const TO_PAGE_END_RE = /[^\n]{0,255}?\.md(?![\p{L}\p{N}])/uy;
@@ -145,6 +150,11 @@ const NEXT_WORD_RE = /[^\S\n]*\S+/uy;
 const END_MARKS = 4;
 
 const END_MARK_RE = /[\p{P}\p{S}]$/u;
+
+const ALL_END_MARKS_RE = /(?<![\p{P}\p{S}])[\p{P}\p{S}]+$/u;
+
+/** The most characters a file system lets one name have. */
+const MAX_NAME_CHARS = 255;
 
 const PAGE_EXT_RE = /\.md$/u;
 
@@ -222,8 +232,11 @@ function addNames(names: TextNames, text: string): void {
   };
   addWhole(text);
   if (text.includes("[[")) {
-    for (const [, body] of text.matchAll(RICH_WIKILINK_RE)) {
-      const target = stripWikilinkDecoration(body!).replace(LINE_RANGE_RE, "");
+    for (const [part] of text.matchAll(TO_LINK_END_RE)) {
+      const open = part.indexOf("[[");
+      if (open < 0) continue;
+      const body = part.slice(open + 2, -2);
+      const target = stripWikilinkDecoration(body).replace(LINE_RANGE_RE, "");
       addWhole(target);
       if (target !== "" && !isRecordId(target)) addPage(names, target);
     }
@@ -236,7 +249,9 @@ function addNames(names: TextNames, text: string): void {
     }
   }
   if (text.includes("/")) {
-    for (const { 0: word, index } of text.matchAll(PATH_RE)) {
+    for (const { 0: word, index } of text.matchAll(WORD_RE)) {
+      const slash = word.indexOf("/", 1);
+      if (slash < 0 || slash === word.length - 1) continue;
       const spelled = stripWikilinkDecoration(word).replace(WORD_END_RE, "");
       const path = spelled.replace(LINE_RANGE_RE, "");
       addPath(names, path);
@@ -253,14 +268,19 @@ function addNames(names: TextNames, text: string): void {
   }
 }
 
-/** The pages `path` may be the start of, one word after another, when it ends without `.md`. */
+/**
+ * The pages `path` may be the start of, one word after another, when it ends
+ * without `.md`. No page is looked for beyond the length a file name can have.
+ */
 function namesFrom(text: string, index: number, path: string): ReadonlyArray<string> {
   if (!path.startsWith(BRAIN_PREFIX) || PAGE_EXT_RE.test(path)) return [];
   const pages: string[] = [];
   let name = path;
+  const isTooLong = (): boolean => name.length - name.lastIndexOf("/") - 1 > MAX_NAME_CHARS;
+  if (isTooLong()) return [];
   NEXT_WORD_RE.lastIndex = index + path.length;
   for (let count = 0; count < NAME_WORDS; count++) {
-    const word = NEXT_WORD_RE.exec(text)?.[0];
+    const word = NEXT_WORD_RE.exec(text)?.[0].slice(0, MAX_NAME_CHARS + 1);
     if (word === undefined) break;
     // The name can also end inside the word, before a quote, a bracket or a bar.
     for (const { index: cut } of word.matchAll(/["'`()[\]{}<>|]/gu)) {
@@ -274,7 +294,8 @@ function namesFrom(text: string, index: number, path: string): ReadonlyArray<str
       ended = ended.replace(END_MARK_RE, "");
       pages.push(`${ended}.md`);
     }
-    pages.push(`${ended.replace(/[\p{P}\p{S}]+$/u, "")}.md`);
+    pages.push(`${ended.replace(ALL_END_MARKS_RE, "")}.md`);
+    if (isTooLong()) break;
   }
   return pages;
 }

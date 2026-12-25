@@ -28,7 +28,7 @@ import {
   TRANSPORT_REACH,
   type TransportReach,
 } from "../../src/core/paths/index.ts";
-import { logEntriesAtReach } from "../../src/core/brain/log-events-at-reach.ts";
+import { logEntriesAtReach, textShown } from "../../src/core/brain/log-events-at-reach.ts";
 import { readLogDay } from "../../src/core/brain/log-jsonl.ts";
 import { DEFAULT_RELATION_TYPES } from "../../src/core/graph/relation-vocab.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -57,6 +57,8 @@ type Mode = (typeof MODES)[number];
 /** Every withheld page has this in its name, its topic and its text. */
 const HIDDEN = "zzhidden";
 const DAY = "2026-05-04";
+/** Far above what reading each text once takes, and far below reading it for each character. */
+const LINEAR_CEILING_MS = 10_000;
 
 /** The id of the page or the record at `path`. */
 const idOf = (path: string): string => basename(path, ".md");
@@ -1265,6 +1267,32 @@ describe("on page files", () => {
       ...open,
     ]);
     expect(await notesAt(at, REMOTE)).toEqual(open);
+  });
+
+  test("a text of any length is judged in a moment, and a name in it is found", async () => {
+    const at = brain("files");
+    pageAt(at, `Brain/entities/The ${HIDDEN}.md`, true);
+    const refs = reachView(at.vault, REMOTE);
+    const long = (part: string): string => part.repeat(200_000 / part.length);
+    const texts = [
+      ...["(", "!", "*", ".", "[["].map((part) => `see Brain/entities/The ${long(part)}x`),
+      ...["!", "*", ":", "-", "_"].map((part) => `see Brain/entities/The${long(part)}x end`),
+      ...["a", "a/", "[["].map((part) => `a/b ${long(part)}`),
+      `Brain/${long("a/")}b ${long("(")}x`,
+      `Brain/${long("a")} ${long("(")}x`,
+      `see pref-a${long(".")}x and pref-b${long("_")}x`,
+      long("Brain/entities/a((((((((((((( "),
+    ];
+    const started = performance.now();
+    for (const text of texts)
+      expect([text.slice(0, 40), textShown(refs, text)]).toEqual([text.slice(0, 40), true]);
+    expect(performance.now() - started).toBeLessThan(LINEAR_CEILING_MS);
+    for (const end of ["(", "'", "!!!!!", long("!"), ` ${long("(")}`]) {
+      expect([end.slice(0, 9), textShown(refs, `see Brain/entities/The ${HIDDEN}${end}`)]).toEqual([
+        end.slice(0, 9),
+        false,
+      ]);
+    }
   });
 
   test("a page that cannot be read may be the one a row is about", async () => {
