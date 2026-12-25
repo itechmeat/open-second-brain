@@ -4,27 +4,27 @@ The model of slice 4 comes before its code. Slices 1, 2 and 3 can be built side 
 
 ## 1. The rule in the table (side by side with 2 and 3)
 
-- [ ] 1.1 Test first: the permission tests under `tests/core/board/`: every transition for the new rule, allowed and refused, own card and foreign card, each record kind of the rule well-formed, after a move by a person and by an agent, after an undo.
-- [ ] 1.2 Test first: the present release's refusal of an unknown rule name, held as a fixture: the older fold leaves the card out and reads every other card as before.
-- [ ] 1.3 `src/core/board/constants.ts`, `permissions.ts`, `records.ts`, `fold-card.ts` for the fact "whose move was the last".
+- [x] 1.1 Test first: the permission tests under `tests/core/board/`: every transition for the new rule, allowed and refused, own card and foreign card, each record kind of the rule well-formed, after a move by a person and by an agent, after an undo.
+- [x] 1.2 Test first: the present release's refusal of an unknown rule name, held as a fixture: the older fold leaves the card out and reads every other card as before.
+- [x] 1.3 `src/core/board/constants.ts`, `permissions.ts`, `records.ts`, `fold-card.ts` for the fact "whose move was the last".
 
 ## 2. What git knows (side by side with 1 and 3)
 
-- [ ] 2.1 Test first: beside `tests/contract/project-history-door.test.ts` and `tests/contract/project-history-promises.test.ts`: commits since a time with their paths on branches, amended, rebased, a foreign older commit brought in by a rebase, a session in a subfolder, a name outside ASCII, on another branch, in a linked working tree, no repository, a git that does not answer in time, paths with uncommitted changes, a file system that ignores case, a checkout behind a link.
-- [ ] 2.2 `src/core/project-history/git/reader.ts`, the group `repository` in `open.ts`, the module page and door test.
+- [x] 2.1 Test first: beside `tests/contract/project-history-door.test.ts` and `tests/contract/project-history-promises.test.ts`: commits since a time with their paths on branches, amended, rebased, a foreign older commit brought in by a rebase, a session in a subfolder, a name outside ASCII, on another branch, in a linked working tree, no repository, a git that does not answer in time, paths with uncommitted changes, a file system that ignores case, a checkout behind a link.
+- [x] 2.2 `src/core/project-history/git/reader.ts`, the group `repository` in `open.ts`, the module page and door test.
 
 ## 3. What the transcript shows (side by side with 1 and 2)
 
-- [ ] 3.1 Test first: `tests/core/board/observed-turns.test.ts`: typed turn, edit with an error, without one and without an answer, commit command, notification, headless, reading on from a position, a rewritten file, a file larger than the limit of one look.
-- [ ] 3.2 `src/core/board/observed-turns.ts`: pure, over the turns the session door reads; the marks for failed tool calls in `src/core/paths/session-adapter.ts` and `src/core/brain/sessions/claude.ts`, and the reading on from a position in the sessions door.
+- [x] 3.1 Test first: `tests/core/board/observed-turns.test.ts`: typed turn, edit with an error, without one and without an answer, commit command, notification, headless, reading on from a position, a rewritten file, a file larger than the limit of one look.
+- [x] 3.2 `src/core/board/observed-turns.ts`: pure, over the turns the session door reads; the marks for failed tool calls in `src/core/paths/session-adapter.ts` and `src/core/brain/sessions/claude.ts`, and the reading on from a position in the sessions door.
 
 ## 4. The board from observed work
 
-- [ ] 4.1 Test first: `tests/core/board/observed-work.test.ts` for each scenario; a property test over generated orders of events of two sessions with repeated and late events: never two open cards of one session, never Done without a commit, never a move after another hand. `tests/core/board/observed-privacy.test.ts`: no private region and no secret in a card or a device record.
+- [x] 4.1 Test first: `tests/core/board/observed-work.test.ts` for each scenario; a property test over generated orders of events of two sessions with repeated and late events: never two open cards of one session, never Done without a commit, never a move after another hand. `tests/core/board/observed-privacy.test.ts`: no private region and no secret in a card or a device record.
 - [ ] 4.2 Model `verification/observed-work/` with the files the verification page asks for: `oneOpenCard`, `doneIsCommitted`, `handsOff`, each with a control and a witness, faults and traces.
-- [ ] 4.3 `src/core/board/observed-work.ts`, its device record, the group `observed` in `open.ts`, `index.ts`, `tests/helpers/board-groups.ts`, `tests/contract/board-door.test.ts`, `docs/modules/core/board.md`.
+- [x] 4.3 `src/core/board/observed-work.ts`, its device record in `observed-record.ts`, the group `observed` in `open.ts`, `index.ts`, `tests/helpers/board-groups.ts`, `tests/contract/board-door.test.ts`, `docs/modules/core/board.md`.
 - [ ] 4.4 `hooks/session-capture.ts`: the worker opens the group after a capture. The short route's figure stays; `hook-load-pins.test.ts` shows it.
-- [ ] 4.5 `src/core/board/capture-health.ts`: cards of the rule count, hosts without the mark are named.
+- [x] 4.5 `src/core/board/capture-health.ts`: cards of the rule count, hosts without the mark are named.
 
 ## 5. Records and acceptance
 

@@ -6,37 +6,37 @@ Slices 1 and 2 can be built side by side. Slice 3 needs neither. 4 needs 3. 5 ne
 
 ## 1. The person's words as text (side by side with 2 and 3)
 
-- [ ] 1.1 Test first: `tests/core/text/person-words.test.ts`: each tag, opening at a line start and in a sentence, unclosed, nested, two blocks, arguments kept, paste kept, unchanged text is the same string, idempotence as a property over generated blocks.
-- [ ] 1.2 `src/core/text/person-words.ts`, `src/core/text/index.ts`, `docs/modules/core/text.md`, the door test of the module.
-- [ ] 1.3 `hooks/lib/transcript.ts` uses it. If the figure of `hygiene-digest` or `stop-log-guardrail` would grow, the copy stays and `tests/hooks/transcript.test.ts` holds both lists equal.
+- [x] 1.1 Test first: `tests/core/text/person-words.test.ts`: each tag, opening at a line start and in a sentence, unclosed, nested, two blocks, arguments kept, paste kept, unchanged text is the same string, idempotence as a property over generated blocks.
+- [x] 1.2 `personWords` in `src/core/text/untrusted-source.ts`, beside the list of tags it asks, `src/core/text/index.ts`, `docs/modules/core/text.md`, the door test of the module.
+- [x] 1.3 `hooks/lib/transcript.ts` uses it. If the figure of `hygiene-digest` or `stop-log-guardrail` would grow, the copy stays and `tests/hooks/transcript.test.ts` holds both lists equal.
 
 ## 2. The marks of a turn (side by side with 1 and 3)
 
-- [ ] 2.1 Test first: adapter tests under `tests/core/brain/sessions/`: `origin.kind` present and not `human` gives `inserted`; `human` gives `typed`; absent gives neither.
-- [ ] 2.2 `src/core/paths/session-adapter.ts`, `src/core/brain/sessions/claude.ts`.
-- [ ] 2.3 The board's quote check and the dream queue read `inserted` already: one test each that a notification is no source of a quote.
+- [x] 2.1 Test first: adapter tests under `tests/core/brain/sessions/`: `origin.kind` present and not `human` gives `inserted`; `human` gives `typed`; absent gives neither.
+- [x] 2.2 `src/core/paths/session-adapter.ts`, `src/core/brain/sessions/claude.ts`.
+- [x] 2.3 The board's quote check and the dream queue read `inserted` already: one test each that a notification is no source of a quote.
 
 ## 3. The outbox (side by side with 1 and 2)
 
-- [ ] 3.1 Test first: rewrite `tests/core/brain/anticipatory-queue.test.ts` and its kill child for events: order, attempts, parking, refused write without an attempt, a refused fact beside an accepted one, a lasting refusal, one place out of reach beside a reachable one, a closed boundary, a session held by a child, the five orders the model found (the line looked for at the first attempt, one session captured twice at once, a parked resume between two ends, a second firing captured first, a later end that is no resume), a lost resume between two ends, a failed start, a time limit, limits, expiry, permissions of files and folder, foreign settings, a worker of a dream session. A property test kills the worker at every step and compares the store with one clean capture; it counts how often each step was hit.
-- [ ] 3.2 Test first: `tests/core/delivery/capture-entry.test.ts`: the projection of a payload is captured as the payload; no credential, code, unlisted variable or file content in an entry; the boundary's answer for a prompt that was changed; the list of settings against a recording environment.
-- [ ] 3.3 `src/core/delivery/anticipatory-queue.ts` and `src/core/delivery/capture-entry.ts`, the folder's name in `src/core/store/store-paths.ts`.
-- [ ] 3.4 Model, before the code of 3.3: `verification/capture-outbox/` with `source-packet.md`, `model.qnt`, `controls.qnt`, `checks.json`, `invariants.md`, `mapping.md`, `decisions.md`, traces. Actions: write, claim, capture, line, end parts, remove, refuse, crash, park, second worker, second firing. Invariants: `noEventLost`, `oneLinePerEvent`, `refusalParksNothing`, `endPartsRun`. Controls: removal before the capture; no look into the log; a refused write counts; a found line skips the end parts. Run `bun run verify:models`.
-- [ ] 3.5 `src/core/brain/policy/destructive-sites.ts`, `tests/core/architecture/write-site-census.test.ts`, `tests/core/brain/vault-guard-census.test.ts`.
+- [x] 3.1 Test first: rewrite `tests/core/brain/anticipatory-queue.test.ts` and its kill child for events, in `tests/core/delivery/capture-outbox.test.ts`: order, attempts, parking, refused write without an attempt, a refused fact beside an accepted one, a lasting refusal, one place out of reach beside a reachable one, a closed boundary, a session held by a child, the five orders the model found (the line looked for at the first attempt, one session captured twice at once, a parked resume between two ends, a second firing captured first, a later end that is no resume), a lost resume between two ends, a failed start, a time limit, limits, expiry, permissions of files and folder, foreign settings, a worker of a dream session. A property test kills the worker at every step and compares the store with one clean capture; it counts how often each step was hit.
+- [x] 3.2 Test first: `tests/core/delivery/capture-entry.test.ts`: the projection of a payload is captured as the payload; no credential, code, unlisted variable or file content in an entry; the boundary's answer for a prompt that was changed; the list of settings against a recording environment.
+- [x] 3.3 `src/core/delivery/anticipatory-queue.ts` and `src/core/delivery/capture-entry.ts`, the folder's name in `src/core/store/store-paths.ts`.
+- [x] 3.4 Model, before the code of 3.3: `verification/capture-outbox/` with `source-packet.md`, `model.qnt`, `controls.qnt`, `checks.json`, `invariants.md`, `mapping.md`, `decisions.md`, traces. Actions: write, claim, capture, line, end parts, remove, refuse, crash, park, second worker, second firing. Invariants: `noEventLost`, `oneLinePerEvent`, `refusalParksNothing`, `endPartsRun`. Controls: removal before the capture; no look into the log; a refused write counts; a found line skips the end parts. Run `bun run verify:models`.
+- [x] 3.5 `src/core/brain/policy/destructive-sites.ts`, `tests/core/architecture/write-site-census.test.ts`, `tests/core/brain/vault-guard-census.test.ts`.
 
 ## 4. The hook and its worker
 
 - [ ] 4.1 Test first: `tests/hooks/session-capture.test.ts` and `session-capture-anticipate.test.ts`: the hook returns while the store's lock is held; read-only store, then writable; kill after the hand-over; malformed before valid; the key in the environment; two vaults; the hand-over switched off.
 - [ ] 4.2 `hooks/session-capture.ts`: the short route imports the outbox, the reader of standard input and the starter of processes, everything else on demand in the worker. The mode `--anticipate` and the temporary spool go; old files of the exact name pattern are removed after a day.
-- [ ] 4.3 `src/core/brain/session-lifecycle.ts`: `event_id` in the lifecycle line, the look for it, a refused write told to the caller and no line after it, the cache refresh inline.
+- [ ] 4.3 `src/core/brain/session-lifecycle.ts`, `src/core/brain/lifecycle/lifecycle-line.ts` and `capture-event.ts`: `event_id` in the lifecycle line, the look for it, a refused write told to the caller and no line after it, the cache refresh inline.
 - [ ] 4.4 `tests/hooks/hook-load-pins.test.ts`: the short routes with their lower figures; the worker as routes of its own with the figures of today as their limit.
 - [ ] 4.5 `bun run scripts/store-golden.ts`, because the lifecycle line has a new field.
 
 ## 5. The miners ask for the person's words
 
-- [ ] 5.1 Test first: `tests/core/brain/sessions/mined-words.test.ts` with one turn of each kind and the counts expected by hand; `session-lifecycle.test.ts`, `session-lifecycle.interrupted.test.ts` and `session-lifecycle.boundary.test.ts` for the live path; a turn without a block gives byte-equal results.
-- [ ] 5.2 `src/core/brain/sessions/mined-words.ts`, `import.ts`, the module's door and page.
-- [ ] 5.3 `src/core/brain/session-lifecycle.ts`: prompt, interrupted end, handoff. Order: boundary, blocks, sign-in secrets, miners.
+- [x] 5.1 Test first: `tests/core/brain/sessions/mined-words.test.ts` with one turn of each kind and the counts expected by hand; `session-lifecycle.test.ts`, `session-lifecycle.interrupted.test.ts` and `session-lifecycle.boundary.test.ts` for the live path; a turn without a block gives byte-equal results.
+- [x] 5.2 `minedPrompt` and `minedWords` in `src/core/brain/sessions/dream-transcript.ts`, `import.ts`, the module's door and page.
+- [x] 5.3 `src/core/brain/session-lifecycle.ts`: prompt, interrupted end, handoff. Order: boundary, blocks, sign-in secrets, miners.
 
 ## 6. The end of a session (side by side with 7)
 
@@ -52,6 +52,6 @@ Slices 1 and 2 can be built side by side. Slice 3 needs neither. 4 needs 3. 5 ne
 
 ## 8. Records and acceptance
 
-- [ ] 8.1 `docs/how-it-works.md`, `hooks/README.md`, `docs/catalog/capture.json`, `CHANGELOG.md` under Unreleased.
+- [x] 8.1 `docs/how-it-works.md`, `hooks/README.md`, `docs/catalog/capture.json`, `CHANGELOG.md` under Unreleased.
 - [ ] 8.2 `bun run catalog:build`, `bun run boundaries:update -- --base origin/main`, `bun run scripts/pack-manifest.ts --write`, the OpenClaw bundle when its bytes change.
 - [ ] 8.3 In a scratch home: the import of eight turns gives one fact; the read-only case gives the event back; `/clear` with handoff notes shows the note.
