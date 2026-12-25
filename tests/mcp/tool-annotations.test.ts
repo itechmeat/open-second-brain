@@ -114,7 +114,7 @@ describe("the composition", () => {
 
 /** The words of a form that deletes or overwrites, as a stem: `replaced` counts too. */
 const HARMFUL =
-  /delete|remove|clear|purge|forget|reset|discard|unset|restore|overwrite|replace|^(?:edit|merge|rate|rename|update)$/i;
+  /delete|remove|clear|purge|forget|reset|discard|unset|restore|overwrite|replace|update_note|write_batch|mutations|^(?:edit|merge|rate|rename|update)$/i;
 
 /**
  * The writing tools that use such a word and still only add. Each entry
