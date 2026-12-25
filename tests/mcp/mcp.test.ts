@@ -310,6 +310,7 @@ describe("tool listing", () => {
         "brain_session_checkpoint",
         "brain_idea_lineage",
         "brain_note_history",
+        "brain_read_note",
         "brain_note_lifecycle",
         // Schema admin + watchdog recovery probes.
         "schema_apply_mutations",

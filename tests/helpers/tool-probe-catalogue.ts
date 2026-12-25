@@ -328,8 +328,10 @@ export const REASONS_REACHING_OWNER_CONTENT: ReadonlySet<string> = new Set([REAS
 // its records carry no `owner:`, and every group is in `shared`.
 // 114 -> 115, the rule subjects (change about-me): brain_rules, one
 // ownerless recipe - a subject names a rule and whom it is about.
-export const PROBE_ENTRY_COUNT = 115;
-export const PROBE_RECIPE_COUNT = 258;
+// 115 -> 116, the partial read of a note: brain_read_note, two recipes -
+// the caller names the page, and the answer holds that page alone.
+export const PROBE_ENTRY_COUNT = 116;
+export const PROBE_RECIPE_COUNT = 260;
 export const PROBE_TWO_SIDED_COUNT = 32;
 
 /**
@@ -467,6 +469,16 @@ export const UNSCOPED_CONTENT: ReadonlyArray<ProbeEntry> = [
         "filter here would announce the existence of the page it is meant to hide while the " +
         "same history stays readable through git itself.",
     ),
+  },
+  {
+    name: "brain_read_note",
+    calls: [
+      { args: { path: "notes/shared.md" }, reason: REASON.callerNamedArtifact },
+      {
+        args: { path: "notes/shared.md", line_start: 1, line_count: 1 },
+        reason: REASON.callerNamedArtifact,
+      },
+    ],
   },
   {
     name: "brain_artifact_get",

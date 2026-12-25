@@ -5,10 +5,11 @@
   "features": [
     {
       "slug": "vault-notes",
-      "name": "Vault note writing",
-      "summary": "Creates, updates, appends, renames, moves and archives vault notes atomically, alone or in validated batches.",
+      "name": "Vault notes",
+      "summary": "Reads parts of vault notes; creates, changes, moves and archives notes atomically, alone or in batches.",
       "status": "stable",
       "capabilities": [
+        "Reads a range of lines or one section of a note as it stands, with line numbers and a checksum of the page",
         "Creates a note with frontmatter and body by temp-file write and rename; an existing target is refused or kept",
         "Merges frontmatter keys or replaces the body of a note, or appends Markdown text; a missing target is refused",
         "Refuses paths that traverse, enter `Brain/`, are out of scope or outside a set `write_binding.path_prefixes`",
@@ -27,6 +28,7 @@
         "cli": ["brain note-lifecycle", "brain scaffold-stub"],
         "mcp": [
           "brain_create_note",
+          "brain_read_note",
           "brain_update_note",
           "brain_append_note",
           "brain_write_batch",
@@ -40,7 +42,7 @@
         "docs/cli-reference.md#write-binding-since-v1430"
       ],
       "code": [
-        "src/core/brain/notes/create-note.ts",
+        "src/core/brain/notes/read-note.ts",
         "src/core/brain/notes/write-batch.ts",
         "src/core/brain/notes/lifecycle.ts"
       ],

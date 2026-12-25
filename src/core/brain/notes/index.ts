@@ -22,6 +22,7 @@ export type {
   NotesPageIdsGroup,
   NotesPendingGroup,
   NotesPromptPrefixGroup,
+  NotesReadGroup,
   NotesRecordReadsGroup,
   NotesRetargetGroup,
   NotesScaffoldGroup,
@@ -65,6 +66,7 @@ export type {
   StagedWrite,
   StagedWritePort,
 } from "./pending/settlement.ts";
+export type { NotePart, ReadNotePartInput } from "./read-note.ts";
 export type { LogRecord, LogSnapshot, UnreadableLogDay } from "./record-reads.ts";
 export type { NoteRevertEntry, NoteRevertSelector } from "./revert.ts";
 export type { ScaffoldStubInput, ScaffoldStubResult } from "./scaffold-stub.ts";

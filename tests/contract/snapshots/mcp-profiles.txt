@@ -131,6 +131,7 @@ profile full scope full
   listed second_brain_wiring
   listed tool_hydrate
   listed brain_search_fields
+  listed brain_read_note
 profile writer scope writer
   listed brain_feedback
   listed brain_apply_evidence
@@ -216,6 +217,7 @@ profile catalog scope catalog
   hidden brain_procedural_graph
   hidden brain_procedural_memory
   hidden brain_query
+  hidden brain_read_note
   hidden brain_recall_feedback
   hidden brain_recall_gate
   hidden brain_recall_telemetry
@@ -349,6 +351,7 @@ profile recall scope full
   withheld brain_procedural_graph
   withheld brain_procedural_memory
   withheld brain_query
+  withheld brain_read_note
   withheld brain_recall_telemetry
   withheld brain_receipts
   withheld brain_recurrence
@@ -478,6 +481,7 @@ profile minimal scope full
   withheld brain_procedural_graph
   withheld brain_procedural_memory
   withheld brain_query
+  withheld brain_read_note
   withheld brain_recall_feedback
   withheld brain_recall_gate
   withheld brain_recall_telemetry

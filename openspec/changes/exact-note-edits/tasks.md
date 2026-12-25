@@ -9,11 +9,11 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 
 ## 2. Reading a part (line A, after 1)
 
-- [ ] 2.1 `tests/core/brain/notes/read-note.test.ts`: the pairs of the design, past the end, the cut between lines, one very long line, not found, ambiguous, CRLF, no index in the vault.
-- [ ] 2.2 `tests/mcp/brain-read-note.test.ts`: every refusal of a path the note writes have; arguments that exclude each other; a caller on another machine with a private region, a private heading, a stored key of several lines, a withheld page; a page below `Brain/` where the memories live in the store; a token that may only read.
-- [ ] 2.3 `src/core/brain/notes/create-note.ts` (guards split), `read-note.ts`, `open.ts`, `index.ts`.
-- [ ] 2.4 the definition in `src/mcp/brain/notes-tools.ts` and the call in `notes-read-tools.ts`, the filter that keeps the lines, its registration at the end of the table, the register of visible surfaces, the census of private readers, the list of tools that limit themselves.
-- [ ] 2.5 The files the tool loads are measured and pinned in `tests/mcp/notes-caller-routes.test.ts`.
+- [x] 2.1 `tests/core/brain/notes/read-note.test.ts`: the pairs of the design, past the end, the cut between lines, one very long line, not found, ambiguous, CRLF, no index in the vault.
+- [x] 2.2 `tests/mcp/brain-read-note.test.ts`: every refusal of a path the note writes have; arguments that exclude each other; a caller on another machine with a private region, a private heading, a stored key of several lines, a withheld page; a page below `Brain/` where the memories live in the store; a token that may only read.
+- [x] 2.3 `src/core/brain/notes/create-note.ts` (guards split), `read-note.ts`, `open.ts`, `index.ts`.
+- [x] 2.4 the definition and its call in `src/mcp/brain/notes-tools.ts`, the filter that keeps the lines, its registration at the end of the table, the register of visible surfaces, the census of private readers, the list of tools that limit themselves.
+- [x] 2.5 The files the tool loads are measured and pinned in `tests/mcp/notes-caller-routes.test.ts`.
 
 ## 3. The revision a caller names (line B)
 

@@ -601,6 +601,20 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "`plan_revert`, and `total_matched` counts only what the caller may see.",
   },
   {
+    surface: "brain_read_note",
+    kind: K.mcpTool,
+    category: C.covered,
+    reason:
+      "toolBrainReadNote (notes-tools.ts) asks readableAtContextReach over the one page " +
+      "it is given before it says anything of it, so a page the caller may not read answers " +
+      "like a page that is not there. Below local reach the text the caller may see " +
+      "(pageFromAfar: private regions, key blocks and credentials masked, every line in its " +
+      "place) is made first and everything of the answer is computed from that text: the " +
+      "sections, the line numbers, the counts of a refusal and the checksum. Delivery shaping " +
+      "(delivery-trust, lane A): the lines are fenced at remote reach through the shared " +
+      "delivery binding, byte-identical at local reach.",
+  },
+  {
     surface: "brain_write_destinations",
     kind: K.mcpTool,
     category: C.covered,

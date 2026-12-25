@@ -189,6 +189,35 @@ export class CreateNoteError extends Error {
   }
 }
 
+/** Machine-readable reason a part of a note could not be read. */
+export type ReadNoteErrorCode =
+  /** No such note, or one the caller may not read: the two answer alike. */
+  | "target_missing"
+  /** The note is there and its text cannot be read. */
+  | "target_unreadable"
+  /** The asked line comes after the last one. */
+  | "line_past_end"
+  /** The note has no such heading. */
+  | "section_not_found"
+  /** The note has several headings of that name. */
+  | "section_ambiguous";
+
+/** A read of a part of a note that has no answer. `details` name what would have one. */
+export class ReadNoteError extends Error {
+  readonly code: ReadNoteErrorCode;
+  readonly details: Readonly<Record<string, unknown>>;
+  constructor(
+    code: ReadNoteErrorCode,
+    message: string,
+    details: Readonly<Record<string, unknown>> = {},
+  ) {
+    super(message);
+    this.name = "ReadNoteError";
+    this.code = code;
+    this.details = details;
+  }
+}
+
 /** Machine-readable reason a `noteLifecycle` call was refused. */
 export type NoteLifecycleErrorCode =
   /** The source note does not exist. */

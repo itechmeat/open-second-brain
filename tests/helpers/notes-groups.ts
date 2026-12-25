@@ -6,6 +6,7 @@ export const NOTES_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> 
   log: ["./note.ts"],
   create: ["./create-note.ts"],
   batch: ["./write-batch.ts"],
+  read: ["./read-note.ts"],
   scaffold: ["./scaffold-stub.ts"],
   lifecycle: ["./folder-lifecycle.ts", "./lifecycle.ts"],
   session: [

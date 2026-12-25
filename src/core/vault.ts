@@ -57,6 +57,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
@@ -942,6 +943,18 @@ export function readPageForEdit(path: string): string {
   } catch (err) {
     throw new FrontmatterEditError("the page is not valid UTF-8 text", { cause: err });
   }
+}
+
+/** How many hexadecimal digits of the hash a page checksum keeps. */
+const PAGE_CHECKSUM_CHARS = 16;
+
+/**
+ * The checksum that names the state of a page: of its text as
+ * {@link readPageForEdit} gives it, which is the bytes of the file, or of the
+ * text a caller is shown when that is less.
+ */
+export function pageChecksum(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex").slice(0, PAGE_CHECKSUM_CHARS);
 }
 
 /**

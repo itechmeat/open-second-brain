@@ -354,6 +354,9 @@ export const PREVIEW_BUDGET_EXEMPT: Readonly<Record<string, string>> = Object.fr
     "write; returns the appended note path, the kernel's appended flag, and a page-lint finding list capped and self-declaring its truncation",
   brain_write_batch:
     "write; returns a bounded per-operation result list, an applied count, and one page-lint finding list capped and self-declaring its truncation",
+  brain_read_note:
+    "cuts its own text between two lines at 20000 characters and names the next line to read, " +
+    "so a preview would hide lines the caller asked for",
   brain_pinned_context: "pinned context is operator-curated and small by practice",
   brain_recall_feedback: "write; returns one event receipt plus bounded weights",
   brain_switch_vault: "write; returns a small profile ack",

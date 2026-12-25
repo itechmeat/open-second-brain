@@ -118,6 +118,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
+  "./read-note.ts": { values: ["readNotePart"], types: ["NotePart", "ReadNotePartInput"] },
   "./record-reads.ts": {
     values: ["collectAllBasenames", "readAllRetiredRecords", "readLogSnapshot"],
     types: ["LogRecord", "LogSnapshot", "UnreadableLogDay"],
@@ -238,6 +239,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "PENDING_STAGED_DIAGNOSTIC_CODE",
     "PENDING_STAGE_CONFLICT_CODE",
     "PendingStageConflictError",
+    "ReadNoteError",
     "ScaffoldStubError",
     "WRITE_BATCH_RECEIPT_STATUS",
     "WRITE_PATH_ADVISORY_KEY",
@@ -246,8 +248,8 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 83;
-const TYPE_COUNT = 65;
+const MEMBER_COUNT = 84;
+const TYPE_COUNT = 67;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;
 /** The compiler codes of an import of a name a module does not export. */

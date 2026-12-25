@@ -1958,6 +1958,44 @@ export function stripPrivateRegions(text: string): string {
   return output + text.slice(cursor);
 }
 
+/** {@link stripPrivateRegions}, with every line break of a region kept: each line keeps its number. */
+export function maskPrivateRegions(text: string): string {
+  let output = "";
+  let cursor = 0;
+  for (const { start, end } of privateRegionSpans(text)) {
+    const breaks = text.slice(start, end).replace(/[^\n]+/g, "");
+    output += text.slice(cursor, start) + PRIVATE_REGION_PLACEHOLDER + breaks;
+    cursor = end;
+  }
+  return output + text.slice(cursor);
+}
+
+/** A private key as its file holds it; one that is cut off runs to the end of the text. */
+const PRIVATE_KEY_BLOCK_RE =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)/g;
+
+/**
+ * `text` without its private regions, private keys and credentials, line by
+ * line: a line of the answer is the line of the same number, changed where it
+ * held one. A rule that takes several lines at once would move the ones below
+ * it, so then each line that did not come through whole is hidden.
+ */
+export function hiddenPartsMasked(text: string): string {
+  const masked = maskPrivateRegions(text).replace(
+    PRIVATE_KEY_BLOCK_RE,
+    (block) => PLACEHOLDER + block.replace(/[^\n]+/g, ""),
+  );
+  const redacted = redactRawOutput(masked, {
+    redactVendorTokens: true,
+    redactUrlCredentials: true,
+    maxInput: Number.POSITIVE_INFINITY,
+  }).split("\n");
+  const lines = masked.split("\n");
+  if (redacted.length === lines.length) return redacted.join("\n");
+  const whole = new Set(redacted);
+  return lines.map((line) => (whole.has(line) ? line : PLACEHOLDER)).join("\n");
+}
+
 /**
  * The text of every outermost `<private>` region in `text`, tags included,
  * using the same nesting rule as {@link stripPrivateRegions}. An unclosed

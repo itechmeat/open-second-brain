@@ -554,6 +554,7 @@ export {
   PRIVATE_PARTS_HELD_CODE,
   PendingStageConflictError,
   PrivatePartsHeldError,
+  ReadNoteError,
   ScaffoldStubError,
   WriteBatchError,
 } from "./policy-errors.ts";
@@ -564,6 +565,7 @@ export type {
   NoteRevertErrorCode,
   NoteTemplateErrorCode,
   NoteTitleResolutionErrorCode,
+  ReadNoteErrorCode,
   ScaffoldStubErrorCode,
   WriteBatchErrorCode,
 } from "./policy-errors.ts";

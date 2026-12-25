@@ -3,14 +3,8 @@
  * replaces it, so a line too many or too few damages a page.
  */
 import { describe, expect, test } from "bun:test";
-import * as fc from "fast-check";
 
-import {
-  headingBreadcrumb,
-  headingsAt,
-  noteSections,
-  sectionsNamed,
-} from "../../../src/core/text/index.ts";
+import { headingBreadcrumb, noteSections, sectionsNamed } from "../../../src/core/text/index.ts";
 
 const sectionsOf = (text: string, firstLine = 1) => noteSections(text.split("\n"), firstLine);
 const spans = (text: string) =>
@@ -24,6 +18,23 @@ describe("noteSections", () => {
       ["A > B > C", 6, 6],
       ["A > D", 7, 7],
       ["E", 8, 8],
+    ]);
+  });
+
+  test("a heading in a comment, and the text of a code span over several lines", () => {
+    expect(spans("# A\n<!--\n## draft\n-->\nend\n## B")).toEqual([
+      ["A", 1, 6],
+      ["A > B", 6, 6],
+    ]);
+    expect(spans("# A\n<!-- note -->\n## B")).toHaveLength(2);
+    // A stray mark of a code span above a heading and one below it.
+    expect(spans("# A\nit` is\n## B\nand` so")).toHaveLength(2);
+  });
+
+  test("three marks with text after them on the line open no block", () => {
+    expect(spans("# A\n```x``` text\n## B\n```\n# c\n```")).toEqual([
+      ["A", 1, 6],
+      ["A > B", 3, 6],
     ]);
   });
 
@@ -46,11 +57,8 @@ describe("noteSections", () => {
     });
   }
 
-  test("a fence that is never closed hides no heading", () => {
-    expect(spans("# A\n```\n# B")).toEqual([
-      ["A", 1, 2],
-      ["B", 3, 3],
-    ]);
+  test("a fence that is never closed runs to the end, as a reader shows it", () => {
+    expect(spans("# A\n```\n# B")).toEqual([["A", 1, 3]]);
   });
 
   test("CRLF ends change nothing, in a fence line either", () => {

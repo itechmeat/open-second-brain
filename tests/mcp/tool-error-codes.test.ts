@@ -35,6 +35,7 @@ import {
   SafeguardTimeoutError,
 } from "../../src/core/brain/policy/safeguard.ts";
 import { WriteBatchError } from "../../src/core/brain/notes/write-batch.ts";
+import { LockedPageError, UnreadablePageError } from "../../src/core/fs-atomic.ts";
 import { ConfigReadError } from "../../src/core/paths/index.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../../src/core/search/search-error.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../../src/core/brain/policy/write-binding/index.ts";
@@ -131,6 +132,12 @@ const TYPE_ONLY_MEMBERS = [
   "private_setting_value",
   "no_settings_file",
   "settings_unreadable",
+  // part of a note (brain_read_note)
+  "line_past_end",
+  "section_not_found",
+  "section_ambiguous",
+  // a page its owner locked
+  "PAGE_LOCKED",
   // write batch
   "invalid_operation",
   "invalid_path",
@@ -315,6 +322,15 @@ describe("codeForError", () => {
     expect(codeForError(new VaultBindingsUnreadableError("/state/vault-binding.json"))).toBe(
       "vault_binding_mismatch",
     );
+    expect(lines).toEqual([]);
+  });
+
+  test("names a locked page and a page that cannot be read, wrapped ones too", () => {
+    const locked = new LockedPageError("/v/Held.md");
+    expect(codeForError(locked)).toBe("PAGE_LOCKED");
+    expect(codeForError(new Error("the pass stopped", { cause: locked }))).toBe("PAGE_LOCKED");
+    const closed = Object.assign(new Error("denied"), { code: "EACCES" });
+    expect(codeForError(new UnreadablePageError("/v/Held.md", closed))).toBe("target_unreadable");
     expect(lines).toEqual([]);
   });
 

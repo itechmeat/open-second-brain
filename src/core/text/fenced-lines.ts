@@ -141,23 +141,36 @@ export function headingSections(
   return sections;
 }
 
+/** A code span: it ends before a heading, so it hides none. A longer run may open a fence. */
+const SHORT_CODE_RUN_RE = /^`{1,2}(?!`)/;
+
 /**
  * The sections of the body of a note, whose first line has the number
- * `firstLine`. An edit replaces what this finds, so a line in a code block is
- * told by the exact walk of {@link fencedLineMask}; the search index reads an
- * indented or a longer fence more loosely.
+ * `firstLine`. An edit replaces what this finds, so a line in a code block or
+ * in a comment is told by the exact walk of {@link nonProseSpans}; the search
+ * index reads an indented or a longer fence more loosely and knows no comment.
  */
 export function noteSections(
   lines: ReadonlyArray<string>,
   firstLine: number,
 ): ReadonlyArray<HeadingSection> {
-  const texts = lines.map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
-  const fenced = fencedLineMask(texts);
+  const text = lines.map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line)).join("\n");
+  const hidden = nonProseSpans(text).filter(
+    ([start]) => !SHORT_CODE_RUN_RE.test(text.slice(start, start + 3)),
+  );
   const headings: HeadingMark[] = [];
-  for (const [i, text] of texts.entries()) {
-    if (fenced[i] === true || !HEADING_LINE_RE.test(text)) continue;
-    const mark = headingMark(text, firstLine + i);
-    if (mark !== null) headings.push(mark);
+  let offset = 0;
+  let next = 0;
+  let hiddenTo = 0;
+  for (const [i, line] of text.split("\n").entries()) {
+    for (; next < hidden.length && hidden[next]![0] < offset; next++) {
+      hiddenTo = Math.max(hiddenTo, hidden[next]![1]);
+    }
+    if (offset >= hiddenTo && HEADING_LINE_RE.test(line)) {
+      const mark = headingMark(line, firstLine + i);
+      if (mark !== null) headings.push(mark);
+    }
+    offset += line.length + 1;
   }
   return headingSections(headings, firstLine + lines.length);
 }

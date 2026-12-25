@@ -8933,6 +8933,41 @@
         "readOnlyHint": true,
         "openWorldHint": false
       }
+    },
+    {
+      "name": "brain_read_note",
+      "description": "Read part of a vault note as the file stands now: lines from a start, the lines a search pointer names, or one section by its heading. Returns numbered lines, the lines before and after, and the page checksum. Needs no index. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Vault-relative path of the note, or the pointer of a search hit: `path.md:L12-L40`."
+          },
+          "line_start": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "First line to read. Default 1."
+          },
+          "line_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "How many lines. Default: to the end; a long answer is cut at `next_line`."
+          },
+          "section": {
+            "type": "string",
+            "description": "Heading of the section to read, with its subsections, or the end of its path: `Auth/Decisions`. Not with lines or a pointer."
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
     }
   ]
 }

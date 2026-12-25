@@ -95,7 +95,7 @@ A page is locked when the front matter block of the stored file holds an uninden
 | Checksum, edits, fields | `core/brain/notes` | the group that holds the batch | `section-edit.ts` for the note write tools only |
 | Fields | `src/core/vault.ts` | the existing exports | nothing |
 | Mark | `src/core/fs-atomic.ts` | the existing exports | nothing |
-| Tools | `src/mcp/brain` | the registration of the notes module | nothing for the table: the definition stands in `notes-tools.ts`, and the call loads `notes-read-tools.ts` |
+| Tools | `src/mcp/brain` | the registration of the notes module | nothing for the table: the definition stands in `notes-tools.ts` with its call |
 
 `module.json` of the notes module gains no import. The pointer grammar lies in the search module, which the notes module may not import: the tool parses the pointer and hands lines to the read. No load pin is raised.
 

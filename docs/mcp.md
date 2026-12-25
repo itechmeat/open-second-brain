@@ -727,7 +727,7 @@ empty string being the legacy un-sharded log rather than an unknown machine.
 `since`, `until`) and returns the sealed plan for undoing the writes it names:
 one entry per target with `action` (`restore`, `delete`, `refuse`), `reason`
 when refused (`drift`, `interleaved`, `image-missing`, `unrecorded`,
-`already-reverted`), the selected `writes` oldest first, and `hash_now` /
+`already-reverted`, `PAGE_LOCKED`), the selected `writes` oldest first, and `hash_now` /
 `hash_to`; plus the `digest` that seals it and `next_command`. A selector
 naming none of `agent`, `device` or `path` is refused with `INVALID_PARAMS`
 carrying `unbounded_selector` - a time window alone is a vault rollback. There
@@ -3875,6 +3875,39 @@ or removed, the page is not written while it is there, and a render pass
 file that starts with the generated line is the page, edited or not. With
 the view folder at the vault root, the note tools refuse `pulse.md`
 and its copies as they refuse the other view pages.
+
+## Reading a part of a note
+
+`brain_read_note` reads a note, or a part of it, from the page as it stands
+now. It asks no index and writes nothing. The part is named in one of three
+ways, and two of them together are refused:
+
+- `line_start` and `line_count`. Without them the note is read from its
+  first line.
+- `path` as the pointer of a search hit, such as `Notes/plan.md:L120-L159`.
+- `section`: the heading, with its level or without, or its path, such as
+  `Plan > Decisions`. The section comes with its subsections. A heading in a
+  code block or in a comment is no heading here.
+
+Each line of `content` starts with its number in the file, front matter
+included. `total_lines`, `lines_before` and `lines_after` say what stands
+around the part, `pointer` names it again, and `checksum` names the state of
+the whole page. One answer holds up to 20000 characters and ends between two
+lines; when it ends early, `next_line` and `asked_end` say how to read on. A
+line longer than that is given whole.
+
+The paths are those the note tools may touch, and pages below `Brain/` can be
+read as well; the write binding does not limit a read. The codes of a refusal
+are `target_missing`, `target_unreadable`, `line_past_end` with
+`total_lines`, `section_not_found`, and `section_ambiguous` with the paths
+and lines of up to ten headings of that name.
+
+A caller on another machine reads the page without its private parts, private
+keys and credentials. Every line keeps its number, and an empty line or a
+placeholder stands where something is held back. Numbers, headings and the
+checksum are taken from that text, so its checksum differs from the one a
+caller on this machine gets for the same page. A page it may not read answers
+like a page that is not there.
 
 ## Two writers of one note
 

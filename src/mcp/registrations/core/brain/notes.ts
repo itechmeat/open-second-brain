@@ -48,4 +48,5 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     replaces: false,
     brain: true,
   },
+  { tool: "brain_read_note", from: NOTES_TOOLS, position: 130 },
 ];
