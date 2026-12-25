@@ -58,7 +58,7 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import { removedEntryFileWaits, textKeepingPrivacy } from "../../../store/lane-entry-store.ts";
+import { removalOverWaitingFile, textKeepingPrivacy } from "../../../store/lane-entry-store.ts";
 import { writeLaneText } from "../../../store/lane-pages.ts";
 import {
   KEEP_PRIVATE_PART,
@@ -539,9 +539,10 @@ export function commitArtifact(
   // takes it in. The commit goes into the file, so the import of any machine
   // brings it along: one of an earlier release puts the file's text over what
   // the store holds by then, an entry written beside the file included.
+  const removedAt =
+    read === null && stored !== undefined ? removalOverWaitingFile(vault, absolute) : null;
   const awaitsImport =
-    read === null &&
-    (stored === undefined ? existsSync(absolute) : removedEntryFileWaits(vault, absolute));
+    removedAt !== null || (read === null && stored === undefined && existsSync(absolute));
   const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
   const held = targetText(vault, absolute);
   let text = body;
@@ -555,8 +556,17 @@ export function commitArtifact(
   // where this machine keeps its pages there, and a file elsewhere, so the
   // lists and the search that read the lane find it on both.
   try {
-    if (awaitsImport) atomicWriteFileSync(absolute, textKeepingPrivacy(vault, absolute, text));
-    else writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
+    if (awaitsImport) {
+      // The import compares the time of the file with that of the removal,
+      // which may come from a machine whose clock is ahead. Some file systems
+      // keep a time in steps of two seconds.
+      const least = removedAt === null ? 0 : removedAt + 2_000;
+      atomicWriteFileSync(
+        absolute,
+        textKeepingPrivacy(vault, absolute, text),
+        Date.now() < least ? { writtenAt: new Date(least) } : {},
+      );
+    } else writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
   } catch (exc) {
     // Another writer took the target since the check above.
     if (session.intent !== "create" || !(exc instanceof FileAlreadyExistsError)) throw exc;

@@ -339,28 +339,41 @@ describe("a page of a write session on a store machine", () => {
     expect(kept("---\nvisibility: [team, {a: b}]\n---\n\nTerns.\n")).toContain(", private]\n---\n");
   });
 
-  test("a page created where a removed one left a file keeps its text when the file is imported", () => {
-    const e = env("store");
-    const path = join(e.vault, SOURCE);
-    writeLanePage(e.vault, path, { kind: "brain-source" }, "Of another machine.\n");
-    removeLanePage(e.vault, path, SNAPSHOT_GATE);
-    leaveFile(e, SOURCE, page("the north shore"));
-    const done = commit(e, SOURCE, page("the pier"));
-    expect([done.status, done.prompt]).toEqual([
-      "done",
-      expect.stringContaining("o2b brain migrate-store"),
-    ]);
-    importLateWrites(e);
-    expect(textAt(e, SOURCE)).toBe(page("the pier"));
+  test.each([
+    ["on time", 0],
+    ["two seconds ahead", 2_000],
+    ["two hours ahead", 7_200_000],
+  ])(
+    "a page created where a removed one left a file keeps its text when the file is imported, the clock of the removal %s",
+    (_, ahead) => {
+      const e = env("store");
+      const path = join(e.vault, SOURCE);
+      const real = Date.now;
+      Date.now = () => real() + ahead;
+      try {
+        writeLanePage(e.vault, path, { kind: "brain-source" }, "Of another machine.\n");
+        removeLanePage(e.vault, path, SNAPSHOT_GATE);
+      } finally {
+        Date.now = real;
+      }
+      leaveFile(e, SOURCE, page("the north shore"));
+      const done = commit(e, SOURCE, page("the pier"));
+      expect([done.status, done.prompt]).toEqual([
+        "done",
+        expect.stringContaining("o2b brain migrate-store"),
+      ]);
+      importLateWrites(e);
+      expect(textAt(e, SOURCE)).toBe(page("the pier"));
 
-    // The file the store took in is history: once removed, the page is created in the store.
-    removeLanePage(e.vault, path, SNAPSHOT_GATE);
-    expect(commit(e, SOURCE, page("the dunes")).status).toBe("done");
-    expect(textAt(e, SOURCE)).toBe(page("the dunes"));
-    expect(readFileSync(path, "utf8")).toBe(page("the pier"));
-    importLateWrites(e);
-    expect(textAt(e, SOURCE)).toBe(page("the dunes"));
-  });
+      // The file the store took in is history: once removed, the page is created in the store.
+      removeLanePage(e.vault, path, SNAPSHOT_GATE);
+      expect(commit(e, SOURCE, page("the dunes")).status).toBe("done");
+      expect(textAt(e, SOURCE)).toBe(page("the dunes"));
+      expect(readFileSync(path, "utf8")).toBe(page("the pier"));
+      importLateWrites(e);
+      expect(textAt(e, SOURCE)).toBe(page("the dunes"));
+    },
+  );
 
   test("a page a person removed is created in the store, whatever file is left", () => {
     const e = env("store");

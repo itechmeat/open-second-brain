@@ -36,6 +36,7 @@ import {
   foldLaneEntries,
   isLaneEntryId,
   LANE_ENTRY_KIND,
+  LANE_ENTRY_REMOVE_KIND,
   laneEntryKey,
   laneEntryRecord,
   laneEntryRemoveRecord,
@@ -56,7 +57,7 @@ import { readStreamRecords } from "./read/stream-read.ts";
 import { rowNamesPrivatePage } from "./reference-privacy.ts";
 import { storeOnlyMode } from "./store-only.ts";
 import type { Authority } from "./constants.ts";
-import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
+import { parseHlc, STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { authorityFromOrigin, type DualWriteRecord } from "./dual-write.ts";
 import { strongerAuthority } from "./lane-authority.ts";
 
@@ -563,26 +564,27 @@ function filePage(path: string): { fields: Record<string, unknown>; body: string
 }
 
 /**
- * Whether the file at the lane path `path`, whose entry the store holds
- * only as removed, was never taken in by the store: no version the store
- * holds of the entry has its text. A machine of an earlier release would
- * bring it back over the removal and over whatever is written after it;
- * the import of this one takes in what was written after the removal.
- * `false` for a removal a person made, which the import never overrules,
- * and while the store cannot be read whole.
+ * When the entry of the lane path `path` was removed from the store (in
+ * milliseconds), where the store holds it only as removed and never took in
+ * the file at `path`: no version the store holds of the entry has its text.
+ * A machine of an earlier release would bring that file back over the
+ * removal and over whatever is written after it; the import of this one
+ * takes in what was written after the removal, by the clock of the machine
+ * that made it. `null` for a removal a person made, which the import never
+ * overrules, and while the store cannot be read whole.
  */
-export function removedEntryFileWaits(vault: string, path: string): boolean {
+export function removalOverWaitingFile(vault: string, path: string): number | null {
   const { whole, removed, authority } = storeEntryRead(vault, path);
-  if (!whole || !removed || authority === "human" || !existsSync(path)) return false;
+  if (!whole || !removed || authority === "human" || !existsSync(path)) return null;
   let file: ReturnType<typeof filePage>;
   try {
     file = filePage(path);
   } catch {
-    return false;
+    return null;
   }
   const store = protectionStore(undefined, { needShared: true });
   const { lane, entry } = lanePlaceOf(brainRelOf(vault, path))!;
-  if (store === null) return false;
+  if (store === null) return null;
   const versions = STORE_PARTITIONS.filter((partition) => store.partitions.has(partition)).flatMap(
     (partition) =>
       readStreamRecords(
@@ -591,14 +593,19 @@ export function removedEntryFileWaits(vault: string, path: string): boolean {
         { stream: "events" },
         {
           keep: ({ kind, body }) =>
-            kind === LANE_ENTRY_KIND && body["lane"] === lane && body["entry"] === entry,
+            (kind === LANE_ENTRY_KIND || kind === LANE_ENTRY_REMOVE_KIND) &&
+            body["lane"] === lane &&
+            body["entry"] === entry,
         },
       ).records,
   );
   const history = foldLaneEntries(versions).entries.get(laneEntryKey(lane, entry))?.history ?? [];
-  return !history.some(
+  const taken = history.some(
     ({ value }) => value !== TOMBSTONE && sameEntry(value, file.fields, file.body, file.raw),
   );
+  if (taken) return null;
+  const removals = history.filter(({ value }) => value === TOMBSTONE);
+  return Math.max(...removals.map(({ record }) => parseHlc(record.hlc)?.physical ?? 0));
 }
 
 /**

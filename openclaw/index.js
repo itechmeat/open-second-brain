@@ -109,6 +109,7 @@ import {
   fchownSync,
   fstatSync,
   fsyncSync,
+  futimesSync,
   linkSync,
   lstatSync,
   mkdirSync,
@@ -320,6 +321,8 @@ function atomicWriteFileSync(path, contents, opts = {}) {
     const owner = opts.ownerForAdministrator;
     if (owner !== undefined && fstatSync(fd).uid === 0)
       tryChown(fd, owner.uid, owner.gid);
+    if (opts.writtenAt !== undefined)
+      futimesSync(fd, opts.writtenAt, opts.writtenAt);
   }, (tmpPath) => {
     const beforeAttempt = () => {
       opts.beforeRename?.();
