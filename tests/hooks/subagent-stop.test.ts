@@ -27,6 +27,8 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifecycle.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { PROCESS_MARK_ENV } from "../helpers/process-mark.ts";
+import { processesEnded, waitFor } from "./fixtures/capture-machine.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { stampReads, searchOperations } from "../helpers/search-ports.ts";
@@ -52,9 +54,16 @@ beforeEach(() => {
   bootstrapBrain(vault);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await processesEnded(hookEnv());
   rmSync(vault, { recursive: true, force: true });
   rmSync(configHome, { recursive: true, force: true });
+});
+
+/** The home of the hook, and the mark its worker carries on. */
+const hookEnv = (): Record<string, string> => ({
+  ...homeEnv(configHome),
+  [PROCESS_MARK_ENV]: configHome,
 });
 
 async function runHook(
@@ -66,7 +75,7 @@ async function runHook(
     stderr: "pipe",
     env: {
       PATH: process.env["PATH"] ?? "",
-      ...homeEnv(configHome),
+      ...hookEnv(),
       VAULT_DIR: vault,
       VAULT_AGENT_NAME: "claude-vps-agent",
     },
@@ -115,7 +124,8 @@ describe("SubagentStop capture", () => {
     expect(result.exit).toBe(0);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe("");
-    expect(logBodies(vault)).toContain(SUBAGENT_STOP);
+    // A worker the hook started captures the event.
+    expect(await waitFor(() => logBodies(vault).includes(SUBAGENT_STOP))).toBe(true);
   });
 
   test("the observation is attributed to the delegated identity", async () => {

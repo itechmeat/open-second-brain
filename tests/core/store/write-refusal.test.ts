@@ -9,6 +9,7 @@ import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { VaultUnexaminableError } from "../../../src/core/fs/index.ts";
 import { LockDirectoryRefusedError } from "../../../src/core/fs-lock.ts";
 import { FileAlreadyExistsError } from "../../../src/core/fs-atomic.ts";
+import { MigrationInProgressError } from "../../../src/core/migration-gate.ts";
 import {
   BrainConfigError,
   BrainSettingsUnreadableError,
@@ -35,6 +36,8 @@ const errno = (code: string, more: object = {}): Error =>
 const inStore = (cause: unknown): StoreWriteError =>
   new StoreWriteError("store-error", "refused", { cause });
 
+const GATE = { vault: "/vault", run_id: "migrate-1", since: "2030-01-01T00:00:00Z", pid: 1 };
+
 describe("a refusal that passes", () => {
   const passing: ReadonlyArray<readonly [string, Error]> = [
     ["a held lock", new LockBusyError("busy", "/lock", null, undefined)],
@@ -49,6 +52,7 @@ describe("a refusal that passes", () => {
     ["a folder that refuses a lock", new LockDirectoryRefusedError("/lock", errno("EROFS"))],
     ["a vault that cannot be examined", new VaultUnexaminableError("/vault", errno("ENOTDIR"))],
     ["a partition that is gone", new HeldPartitionLostError("/store", ["private"])],
+    ["a vault its migration holds", new MigrationInProgressError(GATE)],
     ["settings that cannot be read", new BrainSettingsUnreadableError("unreadable", null)],
     ["a machine config that cannot be read", new MachineConfigUnreadableError(new Error("no"))],
     ["a config file that cannot be read", new ConfigReadError("/config.yaml", "a folder")],

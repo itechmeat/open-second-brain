@@ -192,6 +192,12 @@ export interface SelfSpawnOptions {
    * attempt's part of the log itself (`beginWorkerLogAttempt`).
    */
   readonly appendStderrLog?: boolean;
+  /**
+   * How long the start may take on POSIX, in milliseconds (default
+   * {@link REPARENT_LAUNCHER_TIMEOUT_MS}): a caller whose own host gives it
+   * less asks for less. A start past it is reported as failed.
+   */
+  readonly startLimitMs?: number;
 }
 
 /** A background process {@link spawnSelfDetached} started. */
@@ -284,6 +290,7 @@ export function spawnSelfDetached(
     return { pid: proc.pid };
   }
   const env = selfSpawnEnv(opts.env ?? process.env);
+  const limitMs = opts.startLimitMs ?? REPARENT_LAUNCHER_TIMEOUT_MS;
   const fd = openStderrLog(opts);
   try {
     const result = Bun.spawnSync({
@@ -298,7 +305,7 @@ export function spawnSelfDetached(
       stdin: "ignore",
       stdout: "pipe",
       stderr: fd ?? "ignore",
-      timeout: REPARENT_LAUNCHER_TIMEOUT_MS,
+      timeout: limitMs,
     });
     const out = result.stdout.toString();
     const pid = /^pid:(\d+)$/.exec(out)?.[1];
@@ -306,7 +313,7 @@ export function spawnSelfDetached(
     const reason = out.startsWith("error:")
       ? out.slice("error:".length)
       : result.exitedDueToTimeout === true
-        ? `the launcher did not answer within ${REPARENT_LAUNCHER_TIMEOUT_MS} ms`
+        ? `the launcher did not answer within ${limitMs} ms`
         : `the launcher exited with ${result.signalCode ?? `code ${result.exitCode}`}`;
     throw new Error(`could not start ${argv[0] ?? "the child"}: ${reason}`);
   } finally {
@@ -335,6 +342,45 @@ export function spawnSelfDetachedChild(
   } finally {
     closeQuietly(fd);
   }
+}
+
+/** What {@link runSelf} takes besides the argv. */
+export interface SelfRunOptions {
+  /** The child's environment before {@link selfSpawnEnv}. */
+  readonly env: NodeJS.ProcessEnv;
+  readonly cwd: string;
+  /** What the child reads on its standard input. */
+  readonly input: string;
+  /** The child is ended when it has not ended by itself after this, in milliseconds. */
+  readonly timeoutMs: number;
+}
+
+/** How a child {@link runSelf} waited for ended. */
+export interface SelfRun {
+  /** `null` when it was ended by its time limit or by a signal. */
+  readonly exitCode: number | null;
+  readonly stdout: string;
+}
+
+/**
+ * Run `argv` (built from {@link o2bCommand} or {@link selfCommand}) as a
+ * child of this process and wait for its end. It is no background child:
+ * for a caller that nobody waits for and that needs the answer. Throws when
+ * it cannot be started.
+ */
+export async function runSelf(argv: ReadonlyArray<string>, opts: SelfRunOptions): Promise<SelfRun> {
+  const proc = Bun.spawn([...argv], {
+    cwd: opts.cwd,
+    env: selfSpawnEnv(opts.env),
+    stdin: Buffer.from(opts.input),
+    stdout: "pipe",
+    stderr: "ignore",
+    windowsHide: true,
+    timeout: opts.timeoutMs,
+    killSignal: "SIGKILL",
+  });
+  const [stdout] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+  return { exitCode: proc.signalCode === null ? proc.exitCode : null, stdout };
 }
 
 /**

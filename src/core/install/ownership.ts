@@ -156,24 +156,27 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     sources: ["src/core/store/index-location.ts"],
   },
   {
-    id: "session_capture_spool",
-    label: "deferred session-capture spool",
+    id: "session_capture_outbox",
+    label: "session capture outbox",
     location: WINDOWS
-      ? "o2b-capture-*.json, plus one o2b-capture-<hash>.lock per vault, in the temp directory " +
-        "(%TEMP%, else %TMP%, else %SystemRoot%\\temp)"
-      : "o2b-capture-*.json, plus one o2b-capture-<hash>.lock per vault, in the temp directory " +
-        "($TMPDIR, else $TMP, else $TEMP, else /tmp)",
+      ? `(${describeBaseDir("state", "win32")})\\open-second-brain\\stores\\capture-outbox\\`
+      : "${XDG_STATE_HOME:-~/.local/state}/open-second-brain/stores/capture-outbox/",
     carries_memory: true,
-    created_by:
-      "the session-capture hook, for each prompt or tool event it hands to a background worker",
+    created_by: "the session-capture hook, for each event it hands to a background worker",
     removed_by:
-      "the worker, which deletes the spool file as it reads it and the lock when it finishes; " +
-      "a leftover after a crash can be deleted by hand",
+      "the worker, which deletes an event's file once it is captured and one that waited or was " +
+      "set aside for 14 days; deleting the folder yourself drops the events still in it",
     note:
-      "One hook payload per file, created with mode 0600: the prompt or tool call the worker is " +
-      "about to capture. It normally lives for well under a second, but a worker that dies before " +
-      "reading it leaves that text in the temp directory until the OS or you remove it.",
-    sources: ["hooks/session-capture.ts"],
+      "One file per event, readable by you alone: the fields a capture reads, with credentials " +
+      "hidden, and the settings the capture needs. It normally lives for a second. It stays while " +
+      "the brain cannot be written, and in `parked/` after three failed captures, where " +
+      "`o2b brain doctor` counts it. The worker also removes what earlier versions left: " +
+      "o2b-capture-* files in the temp directory and the anticipatory-queue folder beside this one.",
+    sources: [
+      "hooks/lib/capture-leftovers.ts",
+      "src/core/delivery/anticipatory-queue.ts",
+      "src/core/delivery/capture-entry.ts",
+    ],
   },
   {
     id: "dedup_index_cache",
@@ -536,6 +539,10 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "paths, turn numbers and hashes, no text) and the last day the session start needed no " +
       "read of the board for its quiet questions (board/quiet-notice-day: a date, nothing else, " +
       "removed when a quiet question can open or the private partition is left), and the " +
+      "record of each session whose work the board follows (board/observed-work/: identities, " +
+      "times, the paths of the transcript and of changed files, no text of a request; mode " +
+      "0600, removed seven days after its last change or when the private partition is left), " +
+      "and the " +
       "board's HTML page with its open stamp, lock and staging folder (board/board.html, " +
       "board/html-opened.json, board/html-open.lock, board/html-stage/: the whole local board, " +
       "mode 0600, removed when the private partition is left or lost), and the staged writes " +
@@ -554,6 +561,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "src/core/store-migration/auto-state.ts",
       "src/core/board/scan-ledger.ts",
       "src/core/board/quiet-notice-day.ts",
+      "src/core/board/observed-record.ts",
       "src/core/pages/render-html.ts",
       "src/core/pages/html-state.ts",
     ],
@@ -596,6 +604,17 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  * belongs in {@link OUT_OF_VAULT_STATE} instead, no matter how small.
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
+  [
+    "hooks/lib/capture-worker.ts",
+    "it names the home folder only as the working folder of a child whose recorded folder is " +
+      "gone; what it captures goes to the vault or the brain store, and the outbox it takes " +
+      "events from is built in src/core/delivery/anticipatory-queue.ts",
+  ],
+  [
+    "hooks/session-capture.ts",
+    "it names the home folder only as the folder an event is recorded under when the working " +
+      "folder is gone; the outbox it writes to is built in src/core/delivery/anticipatory-queue.ts",
+  ],
   [
     "src/core/serving/shared/protocol.ts",
     "it names the XDG variables only in the lists of environment a shared session carries or " +
@@ -945,6 +964,11 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
  */
 export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new Map([
   [
+    "src/core/delivery/anticipatory-queue.ts",
+    "the outbox is `stateRootDir(source)` from src/core/paths/platform-dirs.ts plus fixed " +
+      "names, and the folders arrive from the caller",
+  ],
+  [
     "src/core/serving/network-server.ts",
     "the folder is `mcp-http` below `stateRootDir(dirs)` of core/paths/platform-dirs.ts (swept through " +
       "core/runtime/platform-dirs.ts); this module builds no root of its own",
@@ -989,6 +1013,11 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   ],
   [
     "src/core/board/scan-ledger.ts",
+    "writes under the per-store device state through `deviceStateDirFor`, whose root the sweep " +
+      "resolves from the store",
+  ],
+  [
+    "src/core/board/observed-record.ts",
     "writes under the per-store device state through `deviceStateDirFor`, whose root the sweep " +
       "resolves from the store",
   ],

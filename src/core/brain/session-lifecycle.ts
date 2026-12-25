@@ -28,9 +28,6 @@ import { eventOriginFields, recordOriginOf, writerOrigin } from "./record-origin
 import { basename, isAbsolute, join } from "node:path";
 
 import { delegatedAgentName } from "../paths/index.ts";
-import { boardHeld, boardStillHeld, configuredBoardStore } from "../board/read.ts";
-import { readSessionPaths, recordSessionTranscriptPath } from "../board/session-paths.ts";
-import { boardStoreLook } from "../maintenance/board-store.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { appendLogEvent, isEntryLogged } from "./log.ts";
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "./audit-dirs.ts";
@@ -76,7 +73,6 @@ import {
 } from "../project-history/git/reader.ts";
 import { type DegradationNotice, formatDegradationNotice } from "../integrity/index.ts";
 import { isCompressionEvidenceEvent, type SessionLineage } from "../audit/lineage/types.ts";
-import { refreshAnticipatoryCache } from "../delivery/anticipatory-cache.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import {
   requirePolicyOperations,
@@ -130,20 +126,6 @@ export interface CaptureSessionLifecycleOptions {
    * that would outlast the host's timeout stops at a file boundary.
    */
   readonly safeguard?: Safeguard;
-  /**
-   * Hand the anticipatory cache refresh (the one at the end of the
-   * capture, same gate, same arguments) to somewhere else: returns true
-   * when it took the request, and the refresh is NOT run here. Absent, or
-   * returning false, the refresh runs inline exactly as before (the CLI
-   * verb `o2b brain session-hook`, the tests, a hand-off that failed).
-   * The session capture hook uses it to move the refresh off the prompt's
-   * path (`src/core/delivery/anticipatory-queue.ts`).
-   */
-  readonly deferAnticipatoryRefresh?: (request: {
-    readonly sessionId: string;
-    readonly signalText?: string;
-    readonly now: Date;
-  }) => boolean;
   /**
    * Told of each signal (a marker, a replayed `brain_feedback`, an
    * extracted fact) whose write was refused, a busy lock or a store
@@ -397,9 +379,7 @@ export async function captureSessionLifecycleEvent(
       options,
       nothing: nothingCaptured(normalized, "capture"),
       capture: (event) => captureEvent(vault, payload, options, event),
-      recordPath: (event) => {
-        recordTranscriptPath(vault, normalized, now, opts.configPath, event);
-      },
+      recordPath: (event) => recordTranscriptPath(vault, normalized, now, opts.configPath, event),
     });
   });
 }
@@ -844,28 +824,22 @@ async function captureEvent(
     (normalized.event === "UserPromptSubmit" || normalized.event === "PostToolUse")
   ) {
     try {
-      // The deferred request keeps its own fields; the host inputs reach
-      // only the inline refresh, which resolves the search config here.
-      const request = {
-        sessionId: normalized.sessionId,
-        ...(promptText !== undefined ? { signalText: promptText } : {}),
-        now,
-        // The time of an event that waited is in the past for the cache.
-        ...(event === undefined ? {} : { queued: true as const }),
-      };
-      if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
-        await refreshAnticipatoryCache(
-          vault,
-          {
-            ...request,
-            stampReads: opts.stampReads,
-            searchOperations: opts.searchOperations,
-            protectToOwner: opts.protectToOwner,
-            platformDirsEnv: opts.platformDirsEnv,
-          },
-          opts.configPath,
-        );
-      }
+      const { refreshAnticipatoryCache } = await import("../delivery/anticipatory-cache.ts");
+      await refreshAnticipatoryCache(
+        vault,
+        {
+          sessionId: normalized.sessionId,
+          ...(promptText !== undefined ? { signalText: promptText } : {}),
+          now,
+          // The time of an event that waited is in the past for the cache.
+          ...(event === undefined ? {} : { queued: true as const }),
+          stampReads: opts.stampReads,
+          searchOperations: opts.searchOperations,
+          protectToOwner: opts.protectToOwner,
+          platformDirsEnv: opts.platformDirsEnv,
+        },
+        opts.configPath,
+      );
     } catch (e) {
       if (e instanceof MissingOperationError) throw e;
       // The cache is an enhancement, never a capture blocker.
@@ -942,7 +916,7 @@ async function captureEvent(
   // After the session's lifecycle record above, which the dream asks for
   // before it offers an entry (review round 2, finding 11).
   if (mayWrite && !opts.dryRun) {
-    recordTranscriptPath(vault, normalized, now, opts.configPath, event);
+    await recordTranscriptPath(vault, normalized, now, opts.configPath, event);
   }
 
   return {
@@ -975,19 +949,24 @@ async function captureEvent(
  * dream. A cache the hooks learn again, and fail-soft: a store that cannot be
  * opened, a lock that is busy, a board lost in between or a write past its
  * one deadline costs the capture nothing; an event with an id is captured
- * again for it.
+ * again for it. The board is loaded here, since many events name no
+ * transcript.
  */
-function recordTranscriptPath(
+async function recordTranscriptPath(
   vault: string,
   { sessionId, transcriptPath }: NormalizedPayload,
   now: Date,
   configPath: string,
   event: EventCapture | undefined,
-): void {
+): Promise<void> {
   if (sessionId === undefined || transcriptPath === undefined || !isAbsolute(transcriptPath)) {
     return;
   }
   try {
+    const { boardStoreLook } = await import("../maintenance/board-store.ts");
+    const { boardHeld, boardStillHeld, configuredBoardStore } = await import("../board/read.ts");
+    const { readSessionPaths, recordSessionTranscriptPath } =
+      await import("../board/session-paths.ts");
     const store = configuredBoardStore(boardStoreLook(configPath));
     if (store === null || !boardHeld(store)) return;
     const home = { storeId: store.storeId, storeRoot: store.root, vault, view: VIEW_TARGET_HOST };

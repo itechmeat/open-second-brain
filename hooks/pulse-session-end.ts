@@ -1,7 +1,9 @@
 #!/usr/bin/env -S bun
 import { defaultConfigPath } from "../src/core/config.ts";
 /**
- * SessionEnd hook: the end of a session's work lines on the pulse board.
+ * The end of a session's work lines on the pulse board: a part of the end
+ * of a session, started by the worker of `session-capture.ts`, or by the
+ * host itself where an older hooks file names it.
  *
  * Work lines are kept per project and session (design D11). When a main
  * session ends, this hook appends one `pulse-session-end` record naming
@@ -28,7 +30,8 @@ import { defaultConfigPath } from "../src/core/config.ts";
  *   - FAIL-OPEN: it prints nothing (a session end carries no context) and
  *     never blocks the end. No store, or a machine not on it: nothing. Any
  *     other failure is one line in the device-local hook audit (the
- *     vault's hook audit when no store can be inspected).
+ *     vault's hook audit when no store can be inspected), and for the
+ *     worker an exit code as well (`lib/session-end-part.ts`).
  */
 
 import { sessionStamp } from "../src/core/text/index.ts";
@@ -42,7 +45,8 @@ import {
 } from "../src/core/maintenance/pulse-operations.ts";
 import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
-import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
+import { armProcessCeiling } from "./lib/process-ceiling.ts";
+import { answerFailure, endPartCeiling, runsAsEndPart } from "./lib/session-end-part.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
@@ -67,10 +71,11 @@ function audit(vault: string | null, action: string, details: Record<string, unk
 }
 
 async function main(): Promise<void> {
-  armHookLockWait("end");
+  // No host waits for a part the worker started: each lock keeps its own wait.
+  if (!runsAsEndPart()) armHookLockWait("end");
   let auditVault: string | null = null;
   const disarm = armProcessCeiling({
-    ceilingMs: resolveHookCeilingMs(),
+    ...endPartCeiling(),
     onExpire: () => audit(auditVault, "hook_ceiling_exceeded", {}),
   });
   try {
@@ -111,12 +116,12 @@ async function main(): Promise<void> {
       audit(vault, "pulse_session_end", {
         error: err instanceof Error ? err.message : String(err),
       });
+      await answerFailure(err);
     }
   } finally {
     disarm();
   }
 }
 
-main().catch(() => {
-  // Never crash the runtime; the session ends whatever this hook does.
-});
+// Never crash the runtime; the session ends whatever this hook does.
+main().catch(answerFailure);

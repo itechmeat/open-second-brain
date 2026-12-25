@@ -850,19 +850,13 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
     categories: [C.machineArtifact, C.lockPrimitive],
     calls: ["renameSync", "unlinkSync", "writeFileSync"],
     reason:
-      "the anticipatory refresh queue, device-local state under the store state " +
-      "directory and never in a vault (it lives under `src/core/brain/`, which is " +
-      "what puts it in population): one JSON request file per event, written to " +
-      "a `.tmp` and renamed into place so the worker never reads a partial file, " +
-      "renamed again by the worker to its attempt name (`.a1.json`, ...) to mark " +
-      "it in flight, and unlinked only after its refresh (or at once when it is " +
-      "not a request); its worker lock is the store's process lock " +
-      "(`process-lock.ts`, which writes the holder record), taken and released " +
-      "through that module, no lock file of its own. The capture outbox of the " +
-      "same file, device-local as well: one JSON file per event of a session, " +
-      "written to a `.tmp` and renamed into place, renamed to its attempt name " +
-      "and back, unlinked after its capture, or renamed into `parked/` beside a " +
-      "note of the error's class and the time; its locks are that process lock. " +
+      "the capture outbox, device-local state under the store state directory " +
+      "and never in a vault: one JSON file per event of a session, written to a " +
+      "`.tmp` and renamed into place so the worker never reads a partial file, " +
+      "renamed to its attempt name and back, unlinked after its capture, or " +
+      "renamed into `parked/` beside a note of the error's class and the time; " +
+      "its locks are the store's process lock (`process-lock.ts`), taken and " +
+      "released through that module. " +
       "Nothing here is vault content a shared writer could author.",
   },
   "src/core/delivery/anticipatory-prune.ts": {

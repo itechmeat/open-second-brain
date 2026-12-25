@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { IS_WINDOWS, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { PROCESS_MARK_ENV } from "../helpers/process-mark.ts";
+import { processesEnded, waitFor } from "./fixtures/capture-machine.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -29,13 +31,20 @@ beforeEach(() => {
   bootstrapBrain(vault);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await processesEnded(hookEnv());
   rmSync(vault, { recursive: true, force: true });
   rmSync(configHome, { recursive: true, force: true });
 });
 
 /** How long a hook stuck on a FIFO read is given before it is killed. */
 const FIFO_KILL_AFTER_MS = 15_000;
+
+/** The home of the hook, and the mark its worker carries on. */
+const hookEnv = (): Record<string, string> => ({
+  ...homeEnv(configHome),
+  [PROCESS_MARK_ENV]: configHome,
+});
 
 async function runHook(
   payload: unknown,
@@ -48,7 +57,7 @@ async function runHook(
     stderr: "pipe",
     env: {
       PATH: process.env["PATH"] ?? "",
-      ...homeEnv(configHome),
+      ...hookEnv(),
       VAULT_DIR: vault,
       ...env,
     },
@@ -74,16 +83,6 @@ async function runHook(
 
 /** How long a test waits for a deferred capture worker to land its writes. */
 const WORKER_WAIT_MS = 20_000;
-
-async function waitFor(check: () => boolean, timeoutMs = WORKER_WAIT_MS): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (check()) return true;
-    // oxlint-disable-next-line no-await-in-loop -- polling, sequential by design
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return check();
-}
 
 function inboxSignals(): string[] {
   return readdirSync(join(vault, "Brain", "inbox")).filter((name) => name.startsWith("sig-"));
@@ -111,8 +110,8 @@ describe("session-capture hook", () => {
     expect(result.exit).toBe(0);
     expect(result.stderr).toBe("");
     expect(result.stdout).toBe("");
-    // A marker needs the dedup index, so the capture is finished by a
-    // detached worker after the hook has already returned.
+    // The capture is finished by a detached worker, after the hook has
+    // already returned.
     expect(await waitFor(() => capturesFinished() === 1)).toBe(true);
     expect(inboxSignals()).toHaveLength(1);
   });
@@ -185,9 +184,7 @@ describe("session-capture hook", () => {
           session_id: "marker-free-session",
           prompt: "hello",
         },
-        // The anticipatory refresh stays inline, so the proof covers it
-        // too and no refresh worker outlives the test (its hand-off is
-        // `session-capture-anticipate.test.ts`).
+        // The capture stays inline: the hook that ends is the proof.
         { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" },
         FIFO_KILL_AFTER_MS,
       );
@@ -212,7 +209,7 @@ describe("session-capture hook", () => {
       prompt: "@o2b feedback positive topic=hook-dedup principle=capture-once",
     };
 
-    // Back to back: the two deferred workers run one at a time, so the
+    // Back to back: one worker takes both events in their order, so the
     // second sees the first one's signal in its dedup index.
     expect((await runHook(payload)).exit).toBe(0);
     expect((await runHook(payload)).exit).toBe(0);

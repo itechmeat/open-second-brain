@@ -4,11 +4,13 @@
  * itself or by the owner's hand; the list of those causes is closed, and it
  * is the same for a machine whose brain is the store and for one with a
  * vault: the lock is held, the place is read-only, full, unreachable or not
- * permitted, the settings cannot be read.
+ * permitted, the settings cannot be read. A vault whose migration runs
+ * is not permitted until that run ends.
  */
 
 import { isEntryLogged } from "../brain/log.ts";
 import { VaultUnexaminableError } from "../fs/index.ts";
+import { MigrationInProgressError } from "../migration-gate.ts";
 import { BrainSettingsUnreadableError, ConfigReadError } from "../paths/index.ts";
 import {
   EnvelopeError,
@@ -74,6 +76,7 @@ function isTemporaryCause(error: Error): boolean {
     error instanceof VaultUnexaminableError ||
     error instanceof HeldPartitionLostError ||
     error instanceof RelocatedStoreUnavailableError ||
+    error instanceof MigrationInProgressError ||
     error instanceof BrainSettingsUnreadableError ||
     error instanceof ConfigReadError ||
     error.name === MACHINE_CONFIG_UNREADABLE

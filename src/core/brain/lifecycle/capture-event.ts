@@ -74,7 +74,7 @@ export interface EventCaptureParts<Result extends { readonly event: string }> {
   readonly nothing: Result;
   readonly capture: (event: EventCapture) => Promise<Result>;
   /** The last part of the capture, which a repeat makes up for. */
-  readonly recordPath: (event: EventCapture) => void;
+  readonly recordPath: (event: EventCapture) => Promise<void>;
 }
 
 /**
@@ -134,7 +134,7 @@ export async function captureNamedEvent<Result extends { readonly event: string 
     if (found.byEventId) recorded = "event";
     else if (found.endedWithin && nothing.event === SESSION_END_EVENT) recorded = "end";
     if (recorded === undefined) result = await parts.capture(event);
-    else parts.recordPath(event);
+    else await parts.recordPath(event);
   } catch (error) {
     // A step that cannot go on over a refusal: the settings, a folder it reads.
     if (!isTemporaryRefusal(error)) throw error;

@@ -21,8 +21,6 @@
 {"rule":"D1","file":"src/core/delivery/anticipatory-cache.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/delivery/anticipatory-cache.ts","target":"src/core/rules/preferences-collect.ts"}
 {"rule":"D1","file":"src/core/delivery/anticipatory-cache.ts","target":"src/core/upkeep/hygiene/session-recall-search.ts"}
-{"rule":"D1","file":"src/core/delivery/anticipatory-queue.ts","target":"src/core/runtime/process-alive.ts"}
-{"rule":"D1","file":"src/core/delivery/anticipatory-queue.ts","target":"src/core/runtime/process-identity.ts"}
 {"rule":"D1","file":"src/core/delivery/attention-flows.ts","target":"src/core/rules/memory-page-records.ts"}
 {"rule":"D1","file":"src/core/delivery/attention-flows.ts","target":"src/core/rules/preference-provenance.ts"}
 {"rule":"D1","file":"src/core/delivery/attention-flows.ts","target":"src/core/rules/preference.ts"}

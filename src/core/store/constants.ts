@@ -33,6 +33,12 @@ export const STORE_RELOCATING_FILE = "relocating.json";
 /** Directory under the tool's state root that holds one device-local directory per store id. */
 export const STORE_STATE_DIR = "stores";
 
+/**
+ * Directory beside those of the stores that holds the captured events
+ * waiting for their capture (`core/delivery/anticipatory-queue.ts`).
+ */
+export const CAPTURE_OUTBOX_DIR = "capture-outbox";
+
 // ---------------------------------------------------------------------------
 // Folds of mutable entities and state digests (tasks 1.6 and 1.7, design D4
 // and D6). One block, so it merges cleanly beside other additions.

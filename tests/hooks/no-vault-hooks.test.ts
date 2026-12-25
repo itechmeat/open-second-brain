@@ -338,7 +338,8 @@ describe("hooks with no vault", () => {
     },
     "session-capture": {
       payload: () => ({ hook_event_name: "SessionEnd", reason: "exit" }),
-      flags: {},
+      // The capture itself, not a worker that outlives the test.
+      flags: { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" },
     },
     "pulse-session-end": {
       payload: () => ({ hook_event_name: "SessionEnd", reason: "exit", session_id: "s1" }),

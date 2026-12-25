@@ -21,7 +21,9 @@ import { join } from "node:path";
 import {
   CAPTURE_ENTRY_MAX_BYTES,
   CAPTURE_OUTBOX_MAX_ENTRIES,
+  CAPTURE_WORKER_CEILING_MS,
   captureClaimedEntry,
+  captureOutboxDir,
   captureSessionKey,
   type CaptureSteps,
   captureWaitingEntry,
@@ -31,7 +33,7 @@ import {
 } from "../../../src/core/delivery/anticipatory-queue.ts";
 import { readCaptureEntry } from "../../../src/core/delivery/capture-entry.ts";
 import { processStartIdentity } from "../../../src/core/runtime/index.ts";
-import { captureOutboxDir, storesStateDir } from "../../../src/core/store/store-paths.ts";
+import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { readStoreWriteStatus } from "../../../src/core/store/store-write.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
@@ -77,8 +79,14 @@ function recording(outcome: Attempt = async () => "done"): {
   };
 }
 
+interface Holder {
+  readonly pid: number;
+  readonly started: string | null;
+  readonly at: number;
+}
+
 /** Record this live process as the holder of `lock`: to the outbox, another process that runs. */
-function holdLock(lock: string): void {
+function holdLock(lock: string, holder: Partial<Holder> = {}): void {
   mkdirSync(join(outbox, "locks"), { recursive: true });
   writeFileSync(
     join(outbox, "locks", `${lock}.holder`),
@@ -87,6 +95,7 @@ function holdLock(lock: string): void {
       started: processStartIdentity(process.pid),
       at: Date.now(),
       token: "another-process",
+      ...holder,
     }),
   );
 }
@@ -210,6 +219,56 @@ describe("the worker's order", () => {
   test("an outbox that was never made is left unmade", async () => {
     await drain(outbox, { capture: refuse });
     expect(existsSync(outbox)).toBe(false);
+  });
+});
+
+describe("the worker's lock", () => {
+  const HOUR = 60 * MINUTE;
+  const ended = (): number => Bun.spawnSync([process.execPath, "-e", ""]).pid;
+
+  test("a hook starts a worker unless a live one of the last minutes holds the lock", () => {
+    expect(captureWorkerWanted(outbox)).toBe(true);
+    holdLock("worker");
+    expect(captureWorkerWanted(outbox)).toBe(false);
+    // Written where no start identity could be read: the pid runs, and nothing says it is another.
+    holdLock("worker", { started: null });
+    expect(captureWorkerWanted(outbox)).toBe(false);
+    holdLock("worker", { pid: ended() });
+    expect(captureWorkerWanted(outbox)).toBe(true);
+    holdLock("worker", { at: Date.now() - CAPTURE_WORKER_CEILING_MS - MINUTE - 1 });
+    expect(captureWorkerWanted(outbox)).toBe(true);
+    writeFileSync(join(outbox, "locks", "worker.holder"), "{not a record");
+    expect(captureWorkerWanted(outbox)).toBe(true);
+  });
+
+  // On Windows the identity is a query too slow for a hook: the pid alone decides there.
+  test.skipIf(IS_WINDOWS)("a hook starts one when the holder's pid names another process", () => {
+    holdLock("worker", { started: "another-process-entirely" });
+    expect(captureWorkerWanted(outbox)).toBe(true);
+  });
+
+  test("a live holder is never taken over by age", async () => {
+    const { name } = await put(outbox);
+    holdLock("worker", { at: Date.now() - HOUR });
+    const holder = join(outbox, "locks", "worker.holder");
+    const old = new Date(Date.now() - HOUR);
+    utimesSync(holder, old, old);
+    expect(await drain(outbox, { capture: fail })).toMatchObject({ captured: 0, failed: 0 });
+    expect(waitingIn(outbox)).toEqual([name]);
+    expect(existsSync(holder)).toBe(true);
+  });
+
+  test("a holder that is gone, or whose pid was reused, is taken over", async () => {
+    const holders = [
+      { pid: ended(), started: null, at: Date.now() },
+      { started: "another-process-entirely" },
+    ];
+    for (const holder of holders) {
+      await put(outbox);
+      holdLock("worker", holder);
+      expect(await drainWith(outbox, done)).toMatchObject({ captured: 1, faults: [] });
+      expect(existsSync(join(outbox, "locks", "worker.holder"))).toBe(false);
+    }
   });
 });
 

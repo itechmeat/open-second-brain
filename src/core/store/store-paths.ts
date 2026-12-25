@@ -458,20 +458,6 @@ export function storesStateDir(source: StateDirs = processDirsEnv()): string {
   return pathsFor(source.platform).join(stateBaseDir(source), APP_DIR_NAME, STORE_STATE_DIR);
 }
 
-/** The folder of captured events that still wait for their capture, beside the per-store directories. */
-export const CAPTURE_OUTBOX_DIR = "capture-outbox";
-
-/**
- * The capture outbox of this device
- * (`core/delivery/anticipatory-queue.ts`). One folder for every store and
- * vault: an event is written before anything is opened, and carries the
- * settings that say where it belongs.
- */
-export function captureOutboxDir(source: StateDirs = processDirsEnv()): string {
-  const platform = "platform" in source ? source.platform : process.platform;
-  return pathsFor(platform).join(storesStateDir(source), CAPTURE_OUTBOX_DIR);
-}
-
 /** The device-local state directory of store `storeId`: `<state base>/open-second-brain/stores/<id>`. */
 export function deviceStateDirFor(storeId: string, source: StateDirs = processDirsEnv()): string {
   if (!isUlid(storeId)) throw new Error(`store id "${storeId}" is not a ULID`);
