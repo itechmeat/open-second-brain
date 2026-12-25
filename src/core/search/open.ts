@@ -378,6 +378,12 @@ export interface SearchCapabilityGroup extends Pick<
 /** The expansion of a hit. */
 export interface SearchExpansionGroup extends Pick<typeof import("./cards.ts"), "expandHit"> {}
 
+/** The listings of the properties and of the comments of the notes. */
+export interface SearchAnnotationsGroup extends Pick<
+  typeof import("./annotations.ts"),
+  "listComments" | "listProperties"
+> {}
+
 /** The recall for a file. */
 export interface SearchFileRecallGroup extends Pick<
   typeof import("./file-recall.ts"),
@@ -545,6 +551,7 @@ export interface SearchGroups {
   timeRange: SearchTimeRangeGroup;
   capability: SearchCapabilityGroup;
   expansion: SearchExpansionGroup;
+  annotations: SearchAnnotationsGroup;
   fileRecall: SearchFileRecallGroup;
   readPlan: SearchReadPlanGroup;
   gates: SearchGatesGroup;
@@ -606,6 +613,7 @@ export interface SearchHandle {
   timeRange(): Promise<SearchTimeRangeGroup>;
   capability(): Promise<SearchCapabilityGroup>;
   expansion(): Promise<SearchExpansionGroup>;
+  annotations(): Promise<SearchAnnotationsGroup>;
   fileRecall(): Promise<SearchFileRecallGroup>;
   readPlan(): Promise<SearchReadPlanGroup>;
   gates(): Promise<SearchGatesGroup>;
@@ -1099,6 +1107,13 @@ export function openSearch(): SearchHandle {
       const cards = await import("./cards.ts");
       return {
         expandHit: cards.expandHit,
+      };
+    },
+    async annotations(): Promise<SearchAnnotationsGroup> {
+      const annotations = await import("./annotations.ts");
+      return {
+        listComments: annotations.listComments,
+        listProperties: annotations.listProperties,
       };
     },
     async fileRecall(): Promise<SearchFileRecallGroup> {

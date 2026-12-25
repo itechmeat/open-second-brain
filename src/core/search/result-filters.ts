@@ -71,9 +71,9 @@ const EXACT_STATE_LANE_PREFIX = `${BRAIN_STATE_REL}/`;
  * Path-based and I/O-free: a vault that never used the lane has no lane
  * results, so the same array is returned unchanged (byte-identical no-op).
  */
-export function applyExactStateBarrier(
-  results: ReadonlyArray<BrainSearchResult>,
-): ReadonlyArray<BrainSearchResult> {
+export function applyExactStateBarrier<T extends { readonly path: string }>(
+  results: ReadonlyArray<T>,
+): ReadonlyArray<T> {
   if (!results.some((r) => r.path.startsWith(EXACT_STATE_LANE_PREFIX))) return results;
   return results.filter((r) => !r.path.startsWith(EXACT_STATE_LANE_PREFIX));
 }

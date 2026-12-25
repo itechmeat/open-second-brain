@@ -35,6 +35,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
+  "./annotations.ts": { values: ["listComments", "listProperties"], types: [] },
   "./attestation-index-stamp.ts": { values: ["attestationIndexStampReader"], types: [] },
   "./belief-semantic-load.ts": {
     values: ["discloseSpentQuery", "loadBeliefSemanticRelevance", "spentQueryDisclosure"],
@@ -495,7 +496,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const MEMBER_COUNT = 234;
+const MEMBER_COUNT = 236;
 const TYPE_COUNT = 89;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */
