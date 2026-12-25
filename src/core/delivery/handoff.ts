@@ -223,22 +223,24 @@ function withoutValuesBelow(text: string): string {
       label = nextLabel;
       continue;
     }
-    if (!whole.includes(line.trim())) {
+    // Hidden with the lines around it, and not for a second secret of its own.
+    if (!whole.includes(line.trim()) && withoutSecrets(line) === line) {
       out.push(line);
       label = null;
       continue;
     }
     const words = plain.replace(LINE_MARKS_RE, "");
     const isOneWord = !/\s/u.test(words);
-    if (isOneWord && label.takesAnyWord) out.push(REDACTION_PLACEHOLDER);
-    else if (/^[-*+]\s/u.test(plain)) out.push(line);
+    // The lines of an indented value go with the first by its indent.
+    const indent = /^\s*/u.exec(line)![0];
+    if (isOneWord && label.takesAnyWord) out.push(indent + REDACTION_PLACEHOLDER);
+    else if (!isOneWord && /^[-*+]\s/u.test(plain)) out.push(line);
     else {
       const before = label.words;
       const joined = `${before} ${words}`;
       const hidden = hideSecrets(joined);
-      out.push(
-        hidden === joined ? line : hidden.slice(hidden.startsWith(before) ? before.length + 1 : 0),
-      );
+      const value = hidden.slice(hidden.startsWith(before) ? before.length + 1 : 0);
+      out.push(hidden === joined ? line : indent + value);
     }
     label = null;
   }

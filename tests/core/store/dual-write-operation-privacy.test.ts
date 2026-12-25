@@ -611,6 +611,31 @@ const CASES: Record<string, Case> = {
       });
     },
   },
+  "write batch: a note becomes a staged rewrite of a skill": {
+    triggers: ["open", "target"],
+    minRecords: 2,
+    seed: (trigger) => {
+      writePage(
+        "skills/kit/SKILL.md",
+        trigger === "target" ? "name: kit\nvisibility: private" : "name: kit",
+      );
+      writePage("Notes/draft.md", "kind: brain-skill-proposal");
+    },
+    run: () => {
+      applyWriteBatch(
+        vault,
+        [
+          { kind: "append_log_line", input: { text: "a plain line", agent: "tester" } },
+          { kind: "update_note", path: "Notes/draft.md", frontmatter: { rewrites_skill: "kit" } },
+        ],
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
+      );
+    },
+  },
   pin: {
     triggers: ["open", "target", "link", "region"],
     minRecords: 2,

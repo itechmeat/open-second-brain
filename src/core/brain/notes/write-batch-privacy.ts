@@ -50,7 +50,7 @@ import {
   type PrivacyVerdict,
 } from "../../store/operation-privacy.ts";
 import type { AppendApplyEvidenceInput } from "../../rules/index.ts";
-import { insideWithheldSkill } from "../../vault.ts";
+import { insideWithheldSkill, parseFrontmatter } from "../../vault.ts";
 import { brainNotePrivacy } from "./note.ts";
 import { NOTE_TARGET_POLICY_MEMBERS, resolveNoteTarget } from "./create-note.ts";
 import { createNotePrivacy, type JudgedCreate } from "./create-note-privacy.ts";
@@ -151,8 +151,16 @@ function operationVerdict(
     case "update_note":
       return operationPrivacy(vault, {
         target: () =>
-          pageIsPrivate(vault, op.path, ofSkill, platformDirsEnv, configPath, policy, memo) ||
-          fieldsReserve(vault, op.frontmatter ?? {}),
+          pageIsPrivate(
+            vault,
+            op.path,
+            ofSkill,
+            platformDirsEnv,
+            configPath,
+            policy,
+            memo,
+            op.frontmatter,
+          ),
         content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
       });
     case "append_note":
@@ -170,7 +178,10 @@ function text(value: unknown): JudgedContent {
   return { value };
 }
 
-/** A page that cannot be resolved, found or read counts as private. */
+/**
+ * A page that cannot be resolved, found or read counts as private. `merged` are
+ * the fields an update puts over those of the page, judged with them.
+ */
 function pageIsPrivate(
   vault: string,
   path: string,
@@ -179,6 +190,7 @@ function pageIsPrivate(
   configPath: string,
   policy: NoteTargetPolicy,
   memo?: PolicyReadMemo,
+  merged?: Readonly<Record<string, unknown>>,
 ): boolean {
   let abs: string;
   try {
@@ -186,5 +198,6 @@ function pageIsPrivate(
   } catch {
     return true;
   }
-  return !existsSync(abs) || isPrivatePageFile(abs, vault, ofSkill);
+  if (!existsSync(abs) || isPrivatePageFile(abs, vault, ofSkill)) return true;
+  return merged !== undefined && fieldsReserve(vault, { ...parseFrontmatter(abs)[0], ...merged });
 }

@@ -141,7 +141,7 @@ const NAME_WORDS = 8;
 /** What follows a path up to the next space, and one more word with the space before it. */
 const NEXT_WORD_RE = /[^\S\n]*\S+/uy;
 
-/** The most marks behind a name that may be those of the sentence. */
+/** The marks behind a name that are taken off one by one, before all of them. */
 const END_MARKS = 4;
 
 const END_MARK_RE = /[\p{P}\p{S}]$/u;
@@ -262,6 +262,10 @@ function namesFrom(text: string, index: number, path: string): ReadonlyArray<str
   for (let count = 0; count < NAME_WORDS; count++) {
     const word = NEXT_WORD_RE.exec(text)?.[0];
     if (word === undefined) break;
+    // The name can also end inside the word, before a quote, a bracket or a bar.
+    for (const { index: cut } of word.matchAll(/["'`()[\]{}<>|]/gu)) {
+      pages.push(`${name}${word.slice(0, cut)}.md`);
+    }
     name += word;
     // A mark at the end is one of the name or of the sentence around it.
     let ended = name;
@@ -270,6 +274,7 @@ function namesFrom(text: string, index: number, path: string): ReadonlyArray<str
       ended = ended.replace(END_MARK_RE, "");
       pages.push(`${ended}.md`);
     }
+    pages.push(`${ended.replace(/[\p{P}\p{S}]+$/u, "")}.md`);
   }
   return pages;
 }

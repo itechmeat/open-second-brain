@@ -4,7 +4,8 @@
  * operation so both judge a create by one rule.
  *
  * A create is private when the frontmatter it writes reserves the page as
- * private or make it a staged rewrite of a private skill, when its path lies in a private skill (the note is not there yet,
+ * private or makes it a staged rewrite of a private skill, when its path lies
+ * in a private skill (the note is not there yet,
  * and carries no mark of its own), when its frontmatter, content or template
  * names a private page or carries a `<private>` region, when any other
  * caller-supplied field does, or when an enclosing operation is private. The

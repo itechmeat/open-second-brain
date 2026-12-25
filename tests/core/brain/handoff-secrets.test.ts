@@ -295,6 +295,10 @@ describe("the lines of the page", () => {
       ["password:\n  correct horse\n  battery staple", "correct horse", "battery staple"],
       ["Your sign-in code:\n482\u200B913", "482", "913"],
       ["Your sign-in code:\n482913", "482913"],
+      ["Your sign-in code:\n- 482913", "482913"],
+      ["Password:\nhunter2 token=abc", "hunter2", "abc"],
+      ["Is this correct?\npassword:\n  correct\n  horse battery", "horse battery"],
+      ["A correct horse.\npassword:\n  correct horse\n  staple", "staple"],
     ] as const) {
       const page = note(`${said}\nTODO: tag it`);
       expect([said, parts.filter((part) => page.includes(part))]).toEqual([said, []]);
