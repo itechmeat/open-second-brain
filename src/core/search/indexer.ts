@@ -135,6 +135,7 @@ import {
 import {
   unreadMessage,
   type UnreadPath,
+  vaultVolume,
   walkAdmits,
   walkVault,
   WALK_SCOPE_MEMBERS,
@@ -736,6 +737,13 @@ interface UnreadVerdict {
  */
 type JudgeUnread = (unread: UnreadPaths, build: Store) => UnreadVerdict;
 
+/** What the build of a rebuild is given of the run around it. */
+interface RebuildRun {
+  readonly judgeUnread: JudgeUnread;
+  /** The volume of the vault at the first look of the run, see {@link walkVault}. */
+  readonly volume: number | null;
+}
+
 /**
  * @param outerProgress The RUN's counter when the caller owns it.
  * `reindexVault` does, because its run is not over when this build is:
@@ -749,11 +757,11 @@ async function indexInto(
   opts?: IndexVaultOptions,
   storeOverride?: Store,
   outerProgress?: ProgressCounter,
-  judgeUnread?: JudgeUnread,
+  rebuild?: RebuildRun,
 ): Promise<IndexStats> {
   if (outerProgress !== undefined) {
     outerProgress.start(INDEX_STAGE.walk);
-    return await indexIntoRun(config, operations, outerProgress, opts, storeOverride, judgeUnread);
+    return await indexIntoRun(config, operations, outerProgress, opts, storeOverride, rebuild);
   }
   const progress = progressCounter(OPERATION.reindex, opts?.onProgress);
   progress.start(INDEX_STAGE.walk);
@@ -768,7 +776,7 @@ async function indexIntoRun(
   progress: ProgressCounter,
   opts?: IndexVaultOptions,
   storeOverride?: Store,
-  judgeUnread?: JudgeUnread,
+  rebuild?: RebuildRun,
 ): Promise<IndexStats> {
   assertVaultDirectory(config.vault);
   const t0 = Date.now();
@@ -801,7 +809,7 @@ async function indexIntoRun(
       frontmatter: Record<string, unknown>;
     }> = [];
 
-    for (const file of walkVault(config, operations, unread.note, unread.linked)) {
+    for (const file of walkVault(config, operations, unread.note, unread.linked, rebuild?.volume)) {
       // Cooperative deadline: abort between files, never mid-write.
       // Per-file document upserts are transactional, so a tripped
       // guard leaves a consistent (partially refreshed) index.
@@ -1056,12 +1064,15 @@ async function indexIntoRun(
         opts?.onFile?.({ path, kind: "deleted" });
       }
     }
-    const verdict = judgeUnread?.(unread, store);
+    const verdict = rebuild?.judgeUnread(unread, store);
     stats.unread = unreadReport(unread.paths, kept, verdict?.leftOut);
-    // An unread path that concerns no indexed note is no failure. Without an
-    // index to ask, a run over the whole vault cannot tell that it does not.
+    // An unread path that concerns no note is no failure. Without an index to
+    // ask, a run over the whole vault cannot tell that it does not. A path the
+    // walk gave is a note itself, one the index does not hold yet included.
     const unknown = verdict?.unknown ?? (opts?.force === true && existing.size === 0);
-    const missed = stats.unread.filter((u) => u.kept > 0 || u.leftOut !== undefined || unknown);
+    const missed = stats.unread.filter(
+      (u) => u.kept > 0 || u.leftOut !== undefined || unknown || seen.has(u.path),
+    );
     for (const u of missed) {
       stats.errors.push({ path: u.path, message: u.message });
       // A note told its own event when its read failed.
@@ -2214,7 +2225,8 @@ async function reindexInto(
       const missing = hidden.filter(({ path }) => built?.has(path) !== true);
       return { leftOut: countByUnread(missing), unknown: false };
     };
-    judgeUnread(listUnread(config, operations, opts), null);
+    const volume = vaultVolume(config);
+    judgeUnread(listUnread(config, operations, opts, volume), null);
     recorder = new IndexBuildRecorder(config.dbPath, Date.now, () => leaseStillHeld(lease));
     sweepStagingClaims(config.dbPath);
     // Build into the temp file with an override config.
@@ -2299,11 +2311,14 @@ async function reindexInto(
       { ...opts, force: !resume, onProgress: undefined },
       undefined,
       progress,
-      (unread, build) => {
-        judging = true;
-        const verdict = judgeUnread(unread, build);
-        judging = false;
-        return verdict;
+      {
+        volume,
+        judgeUnread: (unread, build) => {
+          judging = true;
+          const verdict = judgeUnread(unread, build);
+          judging = false;
+          return verdict;
+        },
       },
     ).catch((e: unknown) => {
       // Nothing is lost with a build this run began: it was refused before it
@@ -2621,9 +2636,10 @@ function listUnread(
   config: ResolvedSearchConfig,
   operations: IndexRunOperations,
   opts: IndexVaultOptions | undefined,
+  volume: number | null,
 ): UnreadPaths {
   const unread = new UnreadPaths();
-  for (const file of walkVault(config, operations, unread.note, unread.linked)) {
+  for (const file of walkVault(config, operations, unread.note, unread.linked, volume)) {
     opts?.safeguard?.checkpoint();
     writerLeaseCheckIn();
     operations.throwIfAborted(opts?.signal, "index");
@@ -3767,14 +3783,14 @@ export async function indexBehindCount(
     for (const file of walkVault(config, scope, unread.note, unread.linked)) {
       seen.add(file.relPath);
       const prev = existing.get(file.relPath);
-      if (prev?.mtime === Math.floor(file.stat.mtimeMs / 1000) && prev.size === file.stat.size) {
-        continue;
-      }
+      const same =
+        prev?.mtime === Math.floor(file.stat.mtimeMs / 1000) && prev.size === file.stat.size;
+      if (same && !indexedSnapshotStale(prev, file.stat)) continue;
       // The next run cannot take up a note it is not allowed to read.
       const message = deniedNote(file.absPath);
       if (message !== null) unread.note({ relPath: file.relPath, message });
       else if (prev === undefined) unindexed++;
-      else changed++;
+      else if (!same) changed++;
     }
     const kept = new Map<string, number>();
     const admits = unread.paths.size === 0 ? null : walkAdmits(config, scope);

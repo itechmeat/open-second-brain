@@ -110,6 +110,23 @@ test("an edited note that cannot be read is not behind either", async () => {
   }
 });
 
+test("a note the next run reads again is named when it cannot be read, though its time and size stayed", async () => {
+  // Saved in the moment it is indexed, so its time vouches for nothing.
+  const now = new Date();
+  utimesSync(writeMd(vault, "notes/heron.md", "# heron\n\nsaved just now.\n"), now, now);
+  await indexVault(config);
+  expect(await indexBehindCount(config, walkScope)).toEqual(NOTHING_BEHIND);
+  const restore = denyReads([join(vault, "notes", "heron.md")]);
+  try {
+    expect(await indexBehindCount(config, walkScope)).toEqual({
+      ...NOTHING_BEHIND,
+      unread: [{ path: "notes/heron.md", kept: 1, message: expect.stringMatching(/^EACCES/) }],
+    });
+  } finally {
+    restore();
+  }
+});
+
 test("a new note that cannot be read is not behind: no run can take it up", async () => {
   writeMd(vault, "notes/new.md", "# new\n\nbody.\n");
   const restore = denyReads([join(vault, "notes", "new.md")]);

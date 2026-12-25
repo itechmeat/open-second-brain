@@ -197,6 +197,15 @@ test("a page the answer reaches over a link is a result and no entry, and leaves
   expect(answer.beforeWindow!.map((n) => n.path)).toEqual(["m12.md", "m11.md", "m10.md"]);
 });
 
+test("of four notes filed in one second the newest three are named", async () => {
+  for (const ms of ["000", "100", "200", "300"]) {
+    note(`f${ms}.md`, `created_at: 2026-03-01T00:00:00.${ms}Z`, "eight", EARLIER);
+  }
+  await indexVault(config());
+  const { beforeWindow } = await ask();
+  expect(beforeWindow!.map((n) => n.path)).toEqual(["f300.md", "f200.md", "f100.md"]);
+});
+
 test("for a caller on another machine a page with a private region is not named", async () => {
   note("match.md", "date: 2026-03-02", "one. <private>A pigeon.</private>", EARLIER);
   note("date.md", "", "two. <private>On 2026-03-03.</private>", EARLIER);

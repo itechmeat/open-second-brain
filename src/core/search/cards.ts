@@ -180,7 +180,9 @@ export interface StoredNote {
  * whole or in part, inside a private region is hidden by the text the index
  * holds and by the page, so a region put around it since the last run counts
  * unless the page still has the same line outside of one,
- * and without the page every heading is.
+ * and without the page every heading is. Of a heading cut in two for its
+ * length the first piece is here, so it is the line of the page that begins
+ * with it.
  */
 export function readStoredNote(
   chunks: ReadonlyArray<StoredChunkText>,
@@ -199,6 +201,15 @@ export function readStoredNote(
       .split("\n")
       .map((line) => line.trim()),
   );
+  const cut = new Set(
+    replay.chunks
+      .filter((_, i) => (chunks[i + 1]?.startLine ?? Infinity) <= chunks[i]!.endLine)
+      .map(({ to }) => to - 1),
+  );
+  const holds = (lines: ReadonlySet<string>, h: HeadingMark): boolean => {
+    const start = replay.lines[h.line]!.trim();
+    return lines.has(start) || (cut.has(h.line) && [...lines].some((l) => l.startsWith(start)));
+  };
   const starts: number[] = [];
   let at = 0;
   for (const line of replay.lines) {
@@ -212,8 +223,7 @@ export function readStoredNote(
     const line = replay.lines[h.line]!;
     while (next < regions.length && regions[next]!.end <= from) next++;
     return (
-      (regions[next]?.start ?? Infinity) < from + line.length ||
-      (now.has(line.trim()) && !open.has(line.trim()))
+      (regions[next]?.start ?? Infinity) < from + line.length || (holds(now, h) && !holds(open, h))
     );
   });
   return { replay, hidden: new Set(hidden), holdsPrivate: known.size > 0 || now.size > 0 };
@@ -403,8 +413,12 @@ export function newestNotes<T extends EarlierNote>(
     if (a === b) return 0;
     return a < b ? -1 : 1;
   };
+  // Without its zone, or a full second would come after its own fractions.
+  const time = (n: T): string => n.date.replaceAll("Z", "");
   const newest: T[] = [];
-  for (const note of notes.toSorted((a, b) => order(b.date, a.date) || order(place(a), place(b)))) {
+  for (const note of notes.toSorted(
+    (a, b) => order(time(b), time(a)) || order(place(a), place(b)),
+  )) {
     if (newest.length === BEFORE_WINDOW_MAX) break;
     if (given(note)) newest.push(note);
   }

@@ -300,6 +300,23 @@ test("an answer is without section and dates unless they are asked for, also fro
   expect(await ask(true)).toEqual([true, true]);
 });
 
+test("a heading cut in two for its length is kept back once its line is private", async () => {
+  const heading = `## Plan ${"harbour wall ".repeat(600).trim()}`;
+  const body = (around: string) => `# Guide\n\n${around}\n\nThe zeppelin.`;
+  writeGuide("", body(heading));
+  await indexVault(config(), {});
+  const [open] = await guideHits();
+  expect(open.headingPath).toEndWith("harbour wall");
+  // As long as the line is public, a caller on another machine is told it too.
+  for (const hit of await guideHits({ transportReach: "remote" })) {
+    expect(hit.headingPath).toBe(open.headingPath);
+  }
+  writeGuide("", body(`<private>\n${heading}\n</private>`));
+  for (const hit of await guideHits({ transportReach: "remote" })) {
+    expect(hit.headingPath).toBe("Guide");
+  }
+});
+
 test("below local reach a private heading and a date of the text are kept back", async () => {
   writeGuide(
     "",
@@ -333,10 +350,10 @@ const FRONT_DATES = [
 test("a date in a private region of the front matter is kept back, one beside it is not", async () => {
   const fallback = { filed: GUIDE_FILE_TIME, authored: "unknown", content: undefined };
   for (const [line, field, value] of FRONT_DATES) {
-    const secret = "<private>\nsecret: x\n</private>\n";
+    const closedPart = "<private>\nsalary: x\n</private>\n";
     for (const [front, remote] of [
       [`<private>\n${line}\n</private>\n`, fallback[field]],
-      [`${secret}${line}\n`, value],
+      [`${closedPart}${line}\n`, value],
     ] as const) {
       writeGuide(front);
       await indexVault(config(), {});

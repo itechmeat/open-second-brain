@@ -5,9 +5,10 @@
  * A note that is gone leaves the index as before.
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import * as fc from "fast-check";
 import { Database } from "bun:sqlite";
+import * as fs from "node:fs";
 import {
   chmodSync,
   existsSync,
@@ -270,6 +271,15 @@ describe("a refresh", () => {
   });
 });
 
+test("a new note that cannot be read is an error of the run", async () => {
+  await indexVault(config);
+  writeMd(vault, "Notes/new.md", "# new\n\nlantern.\n");
+  deny("Notes/new.md");
+  const stats = await indexVault(config);
+  expect(stats.errors.map((e) => e.path)).toEqual(["Notes/new.md"]);
+  expect(unreadOf(stats)).toEqual([{ path: "Notes/new.md", kept: 0, leftOut: undefined }]);
+});
+
 /** A configuration whose embedder is an endpoint on another machine. */
 const embedding = (): ResolvedSearchConfig =>
   makeConfig({
@@ -372,6 +382,38 @@ describe("a rebuild", () => {
     expect(readFileSync(dbPath).equals(before)).toBe(true);
     // The refused build is not left for a later run to resume.
     expect(existsSync(`${dbPath}.new`)).toBe(false);
+  });
+
+  test("the disk of the vault going away after the first look stops it", async () => {
+    const before = readFileSync(dbPath);
+    const statOf = fs.statSync;
+    const root = fs.realpathSync(vault);
+    let gone = false;
+    const spy = spyOn(fs, "statSync").mockImplementation(((path: string, ...rest: []) => {
+      const stat = statOf(path, ...rest);
+      if (gone && path === root) stat.dev += 1;
+      return stat;
+    }) as typeof fs.statSync);
+    try {
+      const refusal = await refused(
+        reindexVault(config, {
+          // The build has begun, so the first look at the vault is over: from
+          // here on its folder is the empty one the disk was mounted at.
+          onProgress: ({ stage }) => {
+            if (stage !== "walk" || gone) return;
+            gone = true;
+            for (const name of fs.readdirSync(vault)) {
+              rmSync(join(vault, name), { recursive: true, force: true });
+            }
+          },
+        }),
+      );
+      expect(gone).toBe(true);
+      expect(refusal.unread?.map((u) => [u.path, u.notes])).toEqual([[".", 8]]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(readFileSync(dbPath).equals(before)).toBe(true);
   });
 
   test("a folder that cannot be listed stops it before the staging file is touched", async () => {

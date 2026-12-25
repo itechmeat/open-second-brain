@@ -139,15 +139,19 @@ export function legacyTreeArchived(config: ResolvedSearchConfig): boolean {
  * `onLinked` is told every folder that is left out because the walk has been
  * in it under another path, and that path: notes may be stored under the one
  * left out, so what could not be read there counts for both.
+ *
+ * `volume` is what {@link vaultVolume} gave before an earlier walk of the same
+ * run: a disk that went away since then is told like one that goes away now.
  */
 export function walkVault(
   config: ResolvedSearchConfig,
   scope: WalkScope,
   onUnread?: (path: UnreadPath) => void,
   onLinked?: (relPath: string, walkedAs: string) => void,
+  volume?: number | null,
 ): Generator<WalkedFile> {
   requirePolicyOperations(scope, WALK_SCOPE_MEMBERS, "walkVault");
-  return walkedFiles(config, scope, onUnread, onLinked);
+  return walkedFiles(config, scope, onUnread, onLinked, volume);
 }
 
 function* walkedFiles(
@@ -155,6 +159,7 @@ function* walkedFiles(
   scope: WalkScope,
   onUnread: ((path: UnreadPath) => void) | undefined,
   onLinked: ((relPath: string, walkedAs: string) => void) | undefined,
+  volumeBefore: number | null | undefined,
 ): Generator<WalkedFile> {
   // No vault (design D14): there are no notes to walk; the index holds the
   // brain store's records only.
@@ -167,7 +172,7 @@ function* walkedFiles(
       return vault;
     }
   })();
-  const volume = volumeOf(vaultReal);
+  const volume = volumeBefore === undefined ? volumeOf(vaultReal) : volumeBefore;
   // Track real (canonical) paths of visited directories so a symlink
   // pointing back at an ancestor (or sibling) cannot send the walker
   // into an infinite loop. `isInsideVault` covers escape outside the
@@ -313,6 +318,11 @@ function* walkedFiles(
   } catch (e) {
     onUnread({ relPath: "", message: errorText(e) });
   }
+}
+
+/** The volume the vault lies on, for the walks of a run that takes several. */
+export function vaultVolume(config: ResolvedSearchConfig): number | null {
+  return config.vault === null ? null : volumeOf(config.vault);
 }
 
 /** The number of the volume `dir` lies on; null when the system does not tell. */
