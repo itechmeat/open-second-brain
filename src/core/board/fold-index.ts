@@ -189,9 +189,9 @@ interface RuleCard {
   readonly read: Map<string, number>;
 }
 
-/** What one card moves in one step: the place of a hand's record, and what goes behind it. */
+/** What one card moves in one step: a hand's record, by its index on the card, and the places behind it. */
 interface Behind {
-  readonly hand: number;
+  readonly index: number;
   readonly places: ReadonlyArray<number>;
 }
 
@@ -210,6 +210,8 @@ const isLifecycle = ({ kind, body }: StoreRecord): boolean =>
  * the order they were written, and folded again only when a hand's record has
  * such a move before it ({@link settle}). A record of the rule that was refused
  * once stays refused ({@link refused}): what is written later gives it no force.
+ * So a refused move, which no later record can name, goes behind all the records
+ * that had not read it in one step.
  */
 export class HandsFirst {
   #order: ReadonlyArray<StoreRecord>;
@@ -244,18 +246,60 @@ export class HandsFirst {
       if (held === undefined) places.set(card, [place]);
       else held.push(place);
     }
-    const behind = new Map<number, ReadonlyArray<number>>();
+    /** What follows each record that stays, on its card. */
+    const behind = new Map<number, number[]>();
+    const gone = new Set<number>();
     for (const [name, own] of places) {
-      const found = this.#firstUnread(this.#cards.get(name)!, own);
-      if (found !== null) behind.set(found.hand, found.places);
+      const { places: ordered, moved } = this.#ordered(this.#cards.get(name)!, own);
+      if (moved.size === 0) continue;
+      let stays = ordered[0]!;
+      for (const place of ordered) {
+        if (!moved.has(place)) {
+          stays = place;
+          continue;
+        }
+        gone.add(place);
+        const held = behind.get(stays);
+        if (held === undefined) behind.set(stays, [place]);
+        else held.push(place);
+      }
     }
-    if (behind.size === 0) return false;
-    const gone = new Set([...behind.values()].flat());
+    if (gone.size === 0) return false;
     this.#order = this.#order.flatMap((record, place) => {
       if (gone.has(place)) return [];
       return [record, ...(behind.get(place) ?? []).map((at) => this.#order[at]!)];
     });
     return true;
+  }
+
+  /** The places of a card's records in their next order, and those that moved, up to a step the fold decides. */
+  #ordered(
+    card: RuleCard,
+    own: ReadonlyArray<number>,
+  ): { readonly places: ReadonlyArray<number>; readonly moved: ReadonlySet<number> } {
+    let places = own;
+    const moved = new Set<number>();
+    for (;;) {
+      const found = this.#firstUnread(card, places);
+      if (found === null) return { places, moved };
+      // A hand's record passed so far may have moved the card, and then this step is none: the fold tells.
+      const isKnown = found.places.every((place) => this.#changesNothing(card, place));
+      if (!isKnown && moved.size > 0) return { places, moved };
+      const behind = new Set(found.places);
+      for (const place of behind) moved.add(place);
+      places = [
+        ...places.slice(0, found.index + 1).filter((place) => !behind.has(place)),
+        ...found.places,
+        ...places.slice(found.index + 1),
+      ];
+      if (!isKnown) return { places, moved };
+    }
+  }
+
+  /** Whether the card is the same wherever the record at `place` stands: a refused move of the rule, or its note. */
+  #changesNothing(card: RuleCard, place: number): boolean {
+    const record = this.#order[place]!;
+    return card.rule.has(record.id) && (!isLifecycle(record) || this.#refused.has(record.id));
   }
 
   /** The first record of a hand on the card that stands behind a move of the rule it had not read. */
@@ -280,7 +324,7 @@ export class HandsFirst {
         const { id } = this.#order[at]!;
         return (card.rule.get(id) ?? card.read.get(id) ?? -1) >= from;
       });
-      return { hand, places: later };
+      return { index, places: later };
     }
     return null;
   }

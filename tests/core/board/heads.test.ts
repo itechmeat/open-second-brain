@@ -355,7 +355,8 @@ describe("an undo beside a change of the lifecycle", () => {
           expect(chain.map((undo) => verdictOf(f, undo)?.[0])).toEqual(
             chain.map((undo) => (undo === chain.at(-1) ? "applied" : "undone")),
           );
-          expect([f.cards.get(card)!.state, lifecycleConflicts(f)]).toEqual([state, []]);
+          expect<string>(f.cards.get(card)!.state).toBe(state);
+          expect(lifecycleConflicts(f)).toEqual([]);
         }
       }
     }

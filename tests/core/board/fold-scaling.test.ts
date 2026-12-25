@@ -11,12 +11,16 @@
  *    their `seen` (N concurrent heads), and N moves each naming the one
  *    before: the reads of `seen` are counted through a getter on each
  *    record's body, which the test builds.
+ *  - A close by the rule for observed work that an open child refuses, then
+ *    N records of hands that cannot name it: the folds of the whole board
+ *    are counted by a spy on the step that asks for another one.
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
-import { ProposalBook } from "../../../src/core/board/fold-index.ts";
+import { HandsFirst, ProposalBook } from "../../../src/core/board/fold-index.ts";
 import { foldBoard } from "../../../src/core/board/fold.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import { asked, observedCreate, RULE_DONE, RULE_NOTE, type Ask } from "./fixtures/observed-rule.ts";
 import { at, createBody, placed, ulidAt, T0, MINUTE } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
@@ -136,5 +140,40 @@ describe("the fold's work grows no faster than its records", () => {
     const large = count(400);
     expect(small).toBeGreaterThan(0);
     expect(large / small).toBeLessThanOrEqual(4 * 1.1);
+  });
+
+  test("records of hands after a refused close of the rule: the folds do not grow with them", () => {
+    const own = ulidAt(T0 - MINUTE);
+    const create = at(0, "card-create", observedCreate(own), "worker");
+    const child = at(
+      1,
+      "card-create",
+      createBody(ulidAt(T0 - 2 * MINUTE), { parent: own, seen: { parent: [create.id] } }),
+    );
+    const refused = [asked(2, own, RULE_DONE, [create.id]), asked(3, own, RULE_NOTE, [create.id])];
+    const hands: ReadonlyArray<Ask> = [
+      { kind: "card-note", body: { authority: "human", progress: "half" } },
+      { kind: "card-claim", body: { authority: "agent" } },
+      { kind: "card-edit", body: { authority: "human", title: "The port" } },
+      { kind: "card-release", body: { authority: "agent" } },
+    ];
+    const count = (n: number): number => {
+      const later = Array.from({ length: n }, (_, i) =>
+        asked(4 + i, own, hands[i % hands.length]!, [create.id], "agent"),
+      );
+      const spy = spyOn(HandsFirst.prototype, "settle");
+      restores.push(() => spy.mockRestore());
+      const board = fold([create, child, ...refused, ...later]);
+      const folds = spy.mock.calls.length;
+      spy.mockRestore();
+      const history = board.history.get(own)!;
+      expect(history.filter((entry) => entry.outcome === "refused")).toMatchObject([
+        { record: refused[0]!.id, reason: "open-children" },
+      ]);
+      // Both stand behind every record whose writer had not read the close, in their order.
+      expect(history.slice(-2).map((entry) => entry.record)).toEqual(refused.map((r) => r.id));
+      return folds;
+    };
+    expect([count(4), count(40)]).toEqual([2, 2]);
   });
 });

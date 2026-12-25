@@ -645,6 +645,22 @@ describe("the rule for observed work, over generated histories", () => {
     expect([state, claims.length, outcomeOf(f, done)]).toEqual(["doing", 1, "refused"]);
   });
 
+  test("a refused move of the rule takes no later record of a hand along behind the last one", () => {
+    const refused = asked(1, OWN, RULE_TO_TODO, [created.id]);
+    const note = asked(2, OWN, RULE_NOTE, [created.id]);
+    const wait: Ask = { kind: "card-move", body: { ...by, to: "waiting", waiting_for: "a word" } };
+    const moved = asked(3, OWN, wait, [created.id], "human");
+    const undo: Ask = { kind: "board-undo", body: { ...by, target: note.id } };
+    const taken = asked(4, OWN, undo, [moved.id], "human");
+    const close: Ask = { kind: "card-close", body: { ...by, reason: "done" } };
+    const closed = asked(5, OWN, close, [taken.id], "human");
+    // Its writer had read neither the undo nor the close after it.
+    const last = asked(6, OWN, { kind: "card-move", body: { ...by, to: "todo" } }, [moved.id]);
+    const f = fold([created, refused, note, moved, taken, closed, last]);
+    expect(f.cards.get(OWN)!.state).toBe("todo");
+    expect(outcomeOf(f, refused)).toBe("refused");
+  });
+
   test("a note a person took back gives no reason to a move of the rule, whoever claims the card later", () => {
     const note = asked(1, OWN, RULE_NOTE, [created.id]);
     const undo: Ask = { kind: "board-undo", body: { ...by, target: note.id } };
