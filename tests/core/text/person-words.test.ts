@@ -57,6 +57,22 @@ describe("a host block is recognised by its place", () => {
     });
   }
 
+  test("a closing tag inside a block does not end it: the last one without an opening of its own does", () => {
+    for (const tag of REMOVED_TAGS) {
+      const block = `<${tag}>out\n</${tag}>\nsee ${HOST_LINK}\n</${tag}>`;
+      expect(personWords(`before\n${block}\nafter`)).toBe("before\n\nafter");
+      expect(personWords(block)).toBeNull();
+      // A closing tag of a later block, of a sentence or of a paste is not this block's.
+      const clean = `<${tag}>out</${tag}>`;
+      const paste = `<pasted_content id="1">\n</${tag}>\n</pasted_content id="1">`;
+      expect(personWords(`${clean}\nmine\n${block}\nafter`)).toBe("\nmine\n\nafter");
+      expect(personWords(`${clean}\nwhat <${tag}> and </${tag}> mean`)).toBe(
+        `\nwhat <${tag}> and </${tag}> mean`,
+      );
+      expect(personWords(`${clean}\nmine\n${paste}`)).toBe(`\nmine\n${paste}`);
+    }
+  });
+
   test("a tag named in the middle of a block opens no second block", () => {
     expect(
       personWords("<system-reminder>\nthe <system-reminder> tag\n</system-reminder>\nmine"),
@@ -113,6 +129,18 @@ describe("what the person typed stays", () => {
       '<pasted_content id="4f2a">\n<system-reminder>\nquoted\n</system-reminder>\n</pasted_content id="4f2a">';
     expect(personWords(`look:\n${paste}`)).toBe(`look:\n${paste}`);
     expect(personWords(`${paste}\n<system-reminder>host</system-reminder>`)).toBe(`${paste}\n`);
+  });
+
+  test("a paste that begins inside a line stays whole too, a tag named without an id is none", () => {
+    for (const quoted of ["<system-reminder>\nquoted\n</system-reminder>", "<system-reminder>"]) {
+      const text = `look: <pasted_content id="1">\n${quoted}\nlog\n</pasted_content id="1">\nmine`;
+      expect(personWords(text)).toBe(text);
+    }
+    expect(
+      personWords(
+        "a <pasted_content>\n<system-reminder>host</system-reminder>\nb </pasted_content>",
+      ),
+    ).toBe("a <pasted_content>\n\nb </pasted_content>");
   });
 
   test("a paste that never closes hides no block behind it", () => {
@@ -184,22 +212,32 @@ test("the lines around the blocks stay in order and nothing of a block does", as
     "- HOST\n<b>HOST</b>",
   );
   const block = fc
-    .tuple(fc.constantFrom(...REMOVED_TAGS), inside, fc.constantFrom("", "  "), fc.boolean())
-    .map(([tag, body, indent, nested]) => ({
-      host: `${indent}<${tag}>${body}${nested ? `\n<${tag}>HOST</${tag}>\nHOST` : ""}</${tag}>`,
+    .tuple(
+      fc.constantFrom(...REMOVED_TAGS),
+      inside,
+      fc.constantFrom("", "  "),
+      fc.boolean(),
+      fc.boolean(),
+    )
+    .map(([tag, body, indent, nested, closedInside]) => ({
+      host: `${indent}<${tag}>${body}${nested ? `\n<${tag}>HOST</${tag}>\nHOST` : ""}${closedInside ? `</${tag}>\nHOST\n` : ""}</${tag}>`,
       indent,
+      closedInside,
     }));
   let blocks = 0;
+  let closedEarly = 0;
   await fc.assert(
     fc.property(fc.array(fc.oneof(line, block), { minLength: 1, maxLength: 8 }), (parts) => {
       const text = parts.map((part) => (typeof part === "string" ? part : part.host)).join("\n");
       const rest = parts.map((part) => (typeof part === "string" ? part : part.indent)).join("\n");
       if (text !== rest) blocks++;
+      if (parts.some((part) => typeof part !== "string" && part.closedInside)) closedEarly++;
       expect(personWords(text)).toBe(rest.trim() === "" ? null : rest);
     }),
     { numRuns: 3000 },
   );
   expect(blocks).toBeGreaterThan(1000);
+  expect(closedEarly).toBeGreaterThan(1000);
 });
 
 test("the time grows with the length of the text, not with its square", () => {
@@ -215,6 +253,8 @@ test("the time grows with the length of the text, not with its square", () => {
     '\n<pasted_content id="1">',
     "x <system-reminder ",
     "\n<command-args>",
+    "\n<system-reminder>x</system-reminder>\n</system-reminder>",
+    "\n</system-reminder>",
     "<command-args>a</command-args>",
     "<system-reminder",
   ]) {

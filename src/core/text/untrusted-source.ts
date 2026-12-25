@@ -113,8 +113,11 @@ function startsLine(text: string, at: number, from: number): boolean {
  * A block counts only where its opening tag starts a line or stands right
  * behind another block, so a sentence that names such a tag stays whole. One
  * that is not closed goes to the end of the text: with the tag alone gone,
- * the host's text would pass for the person's. A text without a block is
- * returned as it is, and a second call changes nothing.
+ * the host's text would pass for the person's. For the same reason one ends at
+ * the last closing tag of its name in front of the next opening one, since the
+ * text it holds may name its own closing tag. A paste begins anywhere in a
+ * line when its tag carries an id. A text without a block is returned as it
+ * is, and a second call changes nothing.
  */
 export function personWords(text: string): string | null {
   const tags = hostTagsOf(text);
@@ -122,6 +125,15 @@ export function personWords(text: string): string | null {
   for (const [index, tag] of tags.entries()) {
     if (tag.closing && tag.name === PASTE_TAG) lastPasteEnd.set(tag.attributes, index);
   }
+  /** The closing tag of the paste that begins at `index`, or -1. */
+  const pasteEnd = (index: number): number => {
+    const { name, closing, attributes } = tags[index]!;
+    if (name !== PASTE_TAG || closing || (lastPasteEnd.get(attributes) ?? -1) < index) return -1;
+    let end = index + 1;
+    while (tags[end]!.name !== name || !tags[end]!.closing || tags[end]!.attributes !== attributes)
+      end++;
+    return end;
+  };
   let words = "";
   let kept = 0;
   let inArguments = false;
@@ -136,17 +148,12 @@ export function personWords(text: string): string | null {
       if (/[^\r\n]/.test(words.slice(-1)) && /[^\r\n]/.test(text.charAt(kept))) words += "\n";
       continue;
     }
-    if (!startsLine(text, tag.start, kept)) continue;
-    if (tag.name === PASTE_TAG) {
-      if ((lastPasteEnd.get(tag.attributes) ?? -1) < index) continue;
-      do index++;
-      while (
-        !tags[index]!.closing ||
-        tags[index]!.name !== PASTE_TAG ||
-        tags[index]!.attributes !== tag.attributes
-      );
+    const begins = startsLine(text, tag.start, kept);
+    if (tag.name === PASTE_TAG && (begins || tag.attributes.trim() !== "")) {
+      index = Math.max(index, pasteEnd(index));
       continue;
     }
+    if (!begins) continue;
     words += text.slice(kept, tag.start);
     kept = tag.end;
     if (tag.name === ARGUMENTS_TAG) {
@@ -161,6 +168,13 @@ export function personWords(text: string): string | null {
       if (next.closing) open--;
       else if (startsLine(text, next.start, kept)) open++;
       kept = next.end;
+    }
+    // A closing tag that follows before another opening one had none of its own.
+    for (let next = index + 1; next < tags.length; next++) {
+      const { name, closing, end } = tags[next]!;
+      if (name === tag.name && !closing) break;
+      if (name === tag.name) [index, kept] = [next, end];
+      else next = Math.max(next, pasteEnd(next));
     }
   }
   if (kept > 0) words += text.slice(kept);
