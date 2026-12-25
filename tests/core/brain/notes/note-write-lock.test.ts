@@ -4,7 +4,7 @@
  * what a dead holder leaves, and that every writer that reads a note,
  * changes it and writes it back leaves a held note as it is.
  */
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -304,6 +304,46 @@ describe("a note another process holds", () => {
       expect(fs.readFileSync(second, "utf8")).not.toContain("New.");
     },
   );
+
+  test("a batch counts a log line whose entry stands as written", async () => {
+    seed("First.md");
+    const last = seed("Last.md");
+    const operations = [
+      { op: "append_note", path: "Notes/First.md", content: "New." },
+      { op: "append_log_line", text: "Counted the terns." },
+      { op: "append_note", path: "Notes/Last.md", content: "New." },
+    ];
+    const append = fs.appendFileSync;
+    const open = fs.openSync;
+    const fault = (path: unknown): void => {
+      if (/[\\/]log[\\/][^\\/]*\.md$/.test(String(path))) {
+        throw Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" });
+      }
+    };
+    const spies = [
+      spyOn(fs, "appendFileSync").mockImplementation((path, data, options) => {
+        fault(path);
+        append(path, data, options);
+      }),
+      spyOn(fs, "openSync").mockImplementation((path, flags, mode) => {
+        fault(path);
+        return open(path, flags, mode);
+      }),
+    ];
+    let refused: unknown;
+    try {
+      refused = await call("brain_write_batch", { operations }).catch((err: unknown) => err);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    const logged = filesUnder(join(vault, "Brain", "log"))
+      .filter((name) => name.endsWith(".jsonl"))
+      .map((name) => fs.readFileSync(join(vault, "Brain", "log", name), "utf8"))
+      .join("");
+    expect(logged).toContain("Counted the terns.");
+    expect((refused as Error).message).toContain("repeat only those from index 2 on");
+    expect(fs.readFileSync(last, "utf8")).toBe("Start.\n");
+  });
 
   test("a batch whose new note was made meanwhile says which operations to repeat", async () => {
     const first = seed("First.md");

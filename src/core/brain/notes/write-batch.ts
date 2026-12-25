@@ -71,6 +71,7 @@ import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import { writePathAdvisoryField, type WritePathAdvisoryField } from "./write-path-advisory.ts";
 import type { AppendApplyEvidenceInput, AppendApplyEvidenceOptions } from "../../rules/index.ts";
 import { appendBrainNote, type AppendBrainNoteInput } from "./note.ts";
+import { isEntryLogged } from "../log.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD, originChannelStamp } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { preferencePath, validateSlug } from "../paths.ts";
@@ -1186,16 +1187,19 @@ type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { read
  * Run the commit of operation `index`. A failure says what stands: the
  * operations before it are written and no receipt of the batch is kept, so
  * the whole batch sent again, under the same request id too, would write
- * them twice.
+ * them twice. A log line whose entry stands, without its day page, is
+ * written too.
  */
 function committing<T>(index: number, commit: () => T): T {
   try {
     return commit();
   } catch (err) {
+    const next = isEntryLogged(err) ? index + 1 : index;
+    const which = next === index ? "before it" : `up to index ${index}`;
     const written =
-      index === 0
+      next === 0
         ? ""
-        : `; the operations before it are written: repeat only those from index ${index} on`;
+        : `; the operations ${which} are written: repeat only those from index ${next} on`;
     if (err instanceof WriteBatchError) {
       const details = { ...err.details, operations_written: index };
       throw new WriteBatchError(err.code, err.index, err.message + written, details);
