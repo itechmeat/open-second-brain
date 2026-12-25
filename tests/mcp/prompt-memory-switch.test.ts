@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { renderLogDayHeader, renderLogEntryBlock } from "../../src/core/brain/log.ts";
-import type { RequestIdentity } from "../../src/mcp/tool-contract.ts";
+import type { RequestIdentity } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { readTokenNote } from "../../src/mcp/token-access.ts";
 import { TOOL_ERROR_CODE } from "../../src/mcp/tool-error-codes.ts";
