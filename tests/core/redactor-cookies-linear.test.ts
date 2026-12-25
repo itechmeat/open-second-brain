@@ -40,6 +40,8 @@ const ROWS: ReadonlyArray<readonly [string, (size: number) => string]> = [
   ["glued flags", (n) => `curl ${repeated(".-b")(n)}`],
   ["a run of switches", (n) => `curl -${repeated("s")(n)}`],
   ["quoted pieces of one argument", (n) => `curl -b 'a='${repeated("\"b\"'c'")(n)}`],
+  ["headers whose name is private", repeated("Cookie: <private>a=</private>b ")],
+  ["one header of private names", (n) => `Cookie: ${repeated("<private>a=</private>b; ")(n)}`],
   ["digits and colons", repeated("123456:")],
   ["dotted token parts", repeated("dp.st.ab.")],
 ];

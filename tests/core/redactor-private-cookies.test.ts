@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { redactForEgress } from "../../src/core/egress/guard.ts";
 import {
   redactRawOutput,
   redactStructured,
@@ -67,6 +68,55 @@ test("a region in a leaf without white space is no path", () => {
   ).toMatchObject({
     value: { a: "***PRIVATE***", path: "notes/***PRIVATE***.md", b: "notes/x.md" },
     redacted: true,
+  });
+});
+
+describe("a member that is no path with its region is none without it", () => {
+  const TOKEN = ["sk", "ant", "api03", "abcdefghijklmnopqrst"].join("-");
+
+  test.each([
+    `/login with password: ${LOGIN} <private>see https://wiki.example/${WORDS}</private>`,
+    `/deploy token=${LOGIN} <private>ask ${WORDS}@example.com</private>`,
+    `password=ab/${LOGIN}<private>${WORDS} one</private>`,
+    `~/notes: Cookie: sid=${LOGIN} <private>ask ${WORDS}@example.com</private>`,
+    `${TOKEN}/x<private>${WORDS} b</private>`,
+  ])("%s", (body) => {
+    const { outcome, payload } = redactForEgress("brain-bank-export", { body });
+    const text = JSON.stringify(payload);
+    expect(outcome).toBe("released");
+    expect(text).toContain("***REDACTED***");
+    for (const word of [LOGIN, WORDS, TOKEN]) expect(text).not.toContain(word);
+  });
+});
+
+test("an object's cookie is one with its region or without it", () => {
+  for (const cookie of [
+    `<private>sid=a; t=</private>.${LOGIN}`,
+    `${LOGIN}<private>; theme=dark</private>`,
+    `<private>${WORDS}=</private>${LOGIN}`,
+  ]) {
+    expect(redactStructured({ Cookie: cookie }).value).toEqual({ Cookie: "***REDACTED***" });
+  }
+});
+
+describe("a header whose names are all private ends with the word of its value", () => {
+  test.each([
+    [
+      "Cookie: <private>oat</private>-chip recipe from Anna, two cups",
+      "Cookie: ***REDACTED*** recipe from Anna, two cups",
+    ],
+    [
+      `Cookie: <private>x</private>-old, now {"cookies":[{"name":"sid","value":"${LOGIN}"}]}`,
+      'Cookie: ***REDACTED*** now {"cookies":[{"name":"sid","value":"***REDACTED***"}]}',
+    ],
+    [`Cookie: <private>a=</private>${LOGIN} and more`, "Cookie: ***REDACTED*** and more"],
+    [`Cookie: old one; <private>a=</private>${LOGIN} and more`, "Cookie: ***REDACTED*** and more"],
+    [
+      `Cookie: <private>a=</private>x; <private>b=</private>${LOGIN} and more`,
+      "Cookie: ***REDACTED*** and more",
+    ],
+  ])("%s", (text, shown) => {
+    expect(redactRawOutput(text)).toBe(shown);
   });
 });
 

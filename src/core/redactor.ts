@@ -1987,12 +1987,14 @@ const COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)";
 const COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
 
 /** The same where the name, or its end, was in a private region: the value stands right behind it. */
-const PRIVATE_COOKIE_NAME_RE = new RegExp(
-  `(?:^|;)\\s{0,64}[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`,
-);
+const PRIVATE_COOKIE_NAME = `[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`;
+const PRIVATE_COOKIE_NAME_RE = new RegExp(`(?:^|;)\\s{0,64}${PRIVATE_COOKIE_NAME}`);
 
 /** The next pair of a cookie, from the `;` before it. */
-const NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
+const NEXT_COOKIE_PAIR_RE = new RegExp(
+  `;[ \\t]{0,64}(?:${COOKIE_PAIR}|${PRIVATE_COOKIE_NAME})`,
+  "y",
+);
 
 /** The word of a cookie header or list: a whole word, or right after an escaped line break. */
 const COOKIE_WORD_RE =
@@ -2172,16 +2174,15 @@ function objectEnd(text: string, at: number): number {
 /**
  * Where an unquoted cookie ends: with its line, at an escaped line break
  * (a header inside a JSON string), at a quote that closes the string around
- * it, or, as one `word` of a command, at white space no further pair
- * follows.
+ * it, or, from `wordFrom` on, at white space no further pair follows.
  */
-function bareCookieEnd(text: string, from: number, word: boolean): number {
+function bareCookieEnd(text: string, from: number, wordFrom: number): number {
   let at = from;
   let tries = OPEN_OBJECTS_MAX;
   while (at < text.length) {
     const char = text[at]!;
     if (char === "\n" || char === "\r") return at;
-    if (word && (char === " " || char === "\t")) return at;
+    if (at >= wordFrom && (char === " " || char === "\t")) return at;
     if (char === "\\" && (text[at + 1] === "n" || text[at + 1] === "r")) return at;
     const pair = char === ";" ? matchAt(NEXT_COOKIE_PAIR_RE, text, at) : null;
     if (pair !== null) {
@@ -2330,6 +2331,17 @@ function hideCookieList(text: string, out: Rewriter, from: number): number {
   return at;
 }
 
+/**
+ * From where white space ends the header value `value` that starts at `at`: never
+ * where a name of it can be read. Where only a private part says that there is
+ * one, the words behind the first word after it may be a sentence.
+ */
+function cookieWordFrom(value: string, at: number): number {
+  const line = value.split(/[\r\n]/, 1)[0]!;
+  const name = COOKIE_PAIR_RE.test(line) ? null : PRIVATE_COOKIE_NAME_RE.exec(line);
+  return name === null ? Number.POSITIVE_INFINITY : at + name.index + name[0].length;
+}
+
 /** The cookie of a header or a key whose word ends at `from`; returns where reading goes on. */
 function hideCookieHeader(text: string, out: Rewriter, word: number, from: number): number {
   const closing = quoteAt(text, from);
@@ -2360,10 +2372,10 @@ function hideCookieHeader(text: string, out: Rewriter, word: number, from: numbe
   if (sign[0] === ":" && /^[^=]*\[/.test(start)) return from;
   if (sign[1] !== ":" && /^[^=]*==/.test(start)) return from;
   if (COOKIE_SENTENCE_RE.test(start) && !LOGIN_NAME_RE.test(start)) return from;
-  const end = bareCookieEnd(text, at, false);
+  const end = bareCookieEnd(text, at, cookieWordFrom(start, at));
   // On a line of its own the value is quoted, as every `key: value` is: bare, the
   // placeholder would not parse as YAML.
-  const quote = sign[1] === ":" && end === lineEnd(text, at) ? '"' : "";
+  const quote = sign[1] === ":" && /^(?:$|[\r\n])/.test(text.slice(end, end + 1)) ? '"' : "";
   out.hide(at, end, `${quote}${PLACEHOLDER}${quote}`);
   return end;
 }
@@ -2434,7 +2446,7 @@ function redactCookieFlags(text: string): string {
       const open = quoteAt(text, at);
       const end =
         open === null
-          ? bareCookieEnd(text, at, true)
+          ? bareCookieEnd(text, at, at)
           : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
       const stop = end === -1 ? Math.min(lineEnd(text, at), at + QUOTED_VALUE_MAX) : end;
       if (!text.slice(at, stop).includes("=") && !cookieStartsAt(text, open?.start ?? at, stop))
@@ -2458,13 +2470,16 @@ function redactCookies(text: string): string {
 /** A key or header name that carries a cookie. */
 const COOKIE_NAME_RE = /^(?:[A-Za-z0-9]+[-_.])*(?:Set[-_]?)?Cookie2?$/i;
 
-/** Whether `value` under the name `name` is a cookie: one string with a pair in it. */
+/**
+ * Whether `value` under the name `name` is a cookie: one string with a pair in
+ * it, read as it stands or without its private regions, which can hold the name.
+ */
 function isCookieValue(name: unknown, value: unknown): boolean {
   return (
     typeof name === "string" &&
     COOKIE_NAME_RE.test(name) &&
     typeof value === "string" &&
-    cookieStartsAt(stripPrivateRegions(value), 0, value.length + PRIVATE_REGION_PLACEHOLDER.length)
+    [value, stripPrivateRegions(value)].some((text) => cookieStartsAt(text, 0, text.length))
   );
 }
 
@@ -3239,6 +3254,17 @@ export function redactStructured(
     return out;
   };
 
+  const scanLeaf = (value: string): string => {
+    // Truncation comes from the scan, never from a substring test on the
+    // output: a leaf is free to quote the marker verbatim, and reading
+    // the answer back out of the text let such a leaf release at any
+    // size with its unscanned tail silently dropped.
+    const scan = scanRawOutput(value, opts);
+    if (scan.text !== value) redacted = true;
+    if (scan.truncated) truncated = true;
+    return scan.text;
+  };
+
   const walk = (
     value: unknown,
     location: string,
@@ -3253,10 +3279,13 @@ export function redactStructured(
       return PLACEHOLDER;
     }
     if (typeof value === "string" && /<private\b/i.test(value)) {
-      // Before the look for a path: the close tag holds a slash.
+      // Before the look for a path: the close tag holds a slash. A text that
+      // was no path with the region is none without it: its secrets are hidden.
       const bare = stripPrivateRegions(value);
       redacted = true;
-      return walk(bare, location, false, underIdentifierKey);
+      return underIdentifierKey || isPathLikeValue(value)
+        ? walk(bare, location, false, underIdentifierKey)
+        : scanLeaf(bare);
     }
     if (typeof value === "string" && (underIdentifierKey || isPathLikeValue(value))) {
       // Checked, never collapsed: see the identifier section above.
@@ -3283,16 +3312,7 @@ export function redactStructured(
       if (cleaned !== value) redacted = true;
       return cleaned;
     }
-    if (typeof value === "string") {
-      // Truncation comes from the scan, never from a substring test on the
-      // output: a leaf is free to quote the marker verbatim, and reading
-      // the answer back out of the text let such a leaf release at any
-      // size with its unscanned tail silently dropped.
-      const scan = scanRawOutput(value, opts);
-      if (scan.text !== value) redacted = true;
-      if (scan.truncated) truncated = true;
-      return scan.text;
-    }
+    if (typeof value === "string") return scanLeaf(value);
     if (Array.isArray(value)) {
       // An item taken as a flag's value is no flag of its own: the item
       // after it is no value.
