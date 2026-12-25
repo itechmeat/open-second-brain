@@ -4,7 +4,7 @@
  * wrote it leaves open whether its run imported.
  */
 import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as brainLog from "../../../src/core/brain/log.ts";
@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";
+import { runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { migrateStore } from "./fixtures/outcome.ts";
 import { isOwnLine } from "./fixtures/own-lines.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
@@ -134,7 +135,9 @@ test("a line that cannot be written stops the run before it imports", () => {
     });
   };
   try {
-    expect(() => run(a, { hooks: { afterBackup } })).toThrow("EIO");
+    expect(() => run(a, { hooks: { afterBackup } })).toThrow(
+      /^the log in .*cannot be written \(EIO.*run the migration again once it can be$/u,
+    );
   } finally {
     failing!.mockRestore();
   }
@@ -167,9 +170,7 @@ test("two stopped runs of an earlier release wait, and the way out they name end
   expect(run(b, { resume: true }).mode).toBe("waiting");
   const waiting = await o2b(a, "brain", "migrate-store", "--resume", "--vault", a.vault);
   expect(waiting.returncode).toBe(1);
-  expect(`${waiting.stdout}${waiting.stderr}`).toContain(
-    "If it waits there for this machine in turn",
-  );
+  expect(`${waiting.stdout}${waiting.stderr}`).toContain("on one of the two machines only");
 
   const retired = await o2b(a, "store", "device", "retire", "dev-b", "--force");
   expect([retired.returncode, retired.stderr]).toEqual([0, ""]);
@@ -189,4 +190,91 @@ test("of an earlier release and this one the run whose log leaves it open goes f
   both();
   expect(run(a, { resume: true }).ok).toBe(true);
   expectNothingTwice(a);
+});
+
+/** Set dev-a up again under its name: the vault as dev-b holds it, without the shards of the store. */
+const setUpAgain = (): void => {
+  rmSync(a.stateHome, { recursive: true });
+  rmSync(a.vault, { recursive: true });
+  const rel = (path: string): string => path.slice(b.vault.length + 1);
+  cpSync(b.vault, a.vault, {
+    recursive: true,
+    preserveTimestamps: true,
+    filter: (from) =>
+      !(rel(from).startsWith(".open-second-brain-store") && from.endsWith(".jsonl")),
+  });
+};
+
+test.each([
+  ["by the command", () => run(a, { resume: true }).mode],
+  [
+    "by itself",
+    () => {
+      a.use();
+      return runAutoStoreMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() })
+        .outcome;
+    },
+  ],
+])("a machine set up again waits for its records, migrated %s", (_label, migrate) => {
+  expect(run(a).ok).toBe(true);
+  both();
+  expect(run(b).ok).toBe(true);
+  both();
+  setUpAgain();
+
+  expect(migrate()).toBe("waiting");
+  a.use();
+  expect(items(a)).toEqual([]);
+  // Sync brings its own shards back too, which `syncVault` leaves to their writer.
+  cpSync(b.vault, a.vault, { recursive: true, preserveTimestamps: true });
+  expect(run(a, { resume: true }).ok).toBe(true);
+  both();
+  expectNothingTwice(b);
+});
+
+/** Stop `m` where its import line, written at `ts`, is in the log and none of its records is here. */
+const stopAtTheLine = (m: VaultMachine, ts: string): void => {
+  stopAt(m, "backed-up");
+  const row = { ts, kind: "store-migration-import", payload: { run_id: "r", snapshot: "s" } };
+  appendFileSync(ownShard(m), `${JSON.stringify(row)}\n`);
+};
+
+test("a run stopped before its first record keeps its place while it is on record", () => {
+  stopAtTheLine(a, "2026-11-20T10:00:00Z");
+  stopAtTheLine(b, "2026-11-20T11:00:00Z");
+  both();
+  expect(run(b, { resume: true }).mode).toBe("waiting");
+  expect(run(a, { resume: true }).ok).toBe(true);
+  both();
+  expect(run(b, { resume: true }).ok).toBe(true);
+  expectNothingTwice(b);
+});
+
+test("a machine that lost its run goes ahead of one that only took its snapshot", () => {
+  stopAt(b, "backed-up");
+  stopAtTheLine(a, "2026-11-20T10:00:00Z");
+  rmSync(a.stateHome, { recursive: true });
+  both();
+  expect(run(b, { resume: true }).mode).toBe("waiting");
+  expect(run(a, { resume: true }).ok).toBe(true);
+  both();
+  expect(run(b, { resume: true }).ok).toBe(true);
+  expectNothingTwice(b);
+});
+
+test("two that began to import, the older without its run: retiring on one of them is the way out", async () => {
+  stopAtTheLine(a, "2026-11-20T10:00:00Z");
+  stopAtTheLine(b, "2026-11-20T11:00:00Z");
+  rmSync(a.stateHome, { recursive: true });
+  both();
+  expect(run(a, { resume: true }).mode).toBe("waiting");
+  expect(run(b, { resume: true }).mode).toBe("waiting");
+
+  expect((await o2b(b, "store", "device", "retire", "dev-a", "--force")).returncode).toBe(0);
+  expect(run(b, { resume: true }).ok).toBe(true);
+  expect(run(a, { resume: true }).mode).toBe("waiting");
+  both();
+  expect(run(a, { resume: true }).ok).toBe(true);
+  both();
+  expectNothingTwice(b);
 });

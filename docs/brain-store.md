@@ -2357,9 +2357,11 @@ and doctor say which one it is and what to run:
   the log of the vault before it imports anything, so the other machine also
   waits when the log arrives before the files of the store. Release 2.6.4 and
   earlier wrote no such line. Two machines that both stopped on such a release
-  before they imported anything can wait for each other: run `o2b store
-  device retire <device-id> --force` on one of them, with the id of the
-  other, and migrate that one first.
+  before they imported anything can wait for each other. So can two machines
+  of which the one that began earlier lost its state folder. Run `o2b store
+  device retire <device-id> --force` on one of the two only, with the id of
+  the other, and migrate that one. Let the other wait until sync has brought
+  the store. If you run it on both, everything is in the store twice.
 - **The vault has no identity marker** (`Brain/vault-id.json`). The marker
   tells which imported records belong to this vault, so nothing is imported
   without it. When the store lies in the vault, the store tells the id, by

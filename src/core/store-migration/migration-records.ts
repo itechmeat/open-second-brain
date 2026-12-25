@@ -676,6 +676,8 @@ export type RunStage = (typeof RUN_STAGE)[keyof typeof RUN_STAGE];
 /** What the synced log says of the migrations of one device, a line at a time. */
 export interface LoggedRun {
   readonly device: string;
+  /** Set for this device when it has no run on record: it was set up again, or its state is lost. */
+  readonly noRunHere?: boolean;
   readonly lines: ReadonlyArray<{
     /** Epoch ms, or null when the line carries no readable time. */
     readonly at: number | null;
@@ -725,7 +727,8 @@ function goesFirst(a: RunStart, b: RunStart): boolean {
  *    ({@link goesFirst}): one of two that were stopped goes on, so they do
  *    not wait for each other for ever. So `runs` names this device too, and
  *    all its lines count, whichever attempt wrote them and whatever its
- *    clock said then: the other machine sees them all as well.
+ *    clock said then: the other machine sees them all as well. Only a device
+ *    that lost its run and its records goes ahead of no other import.
  */
 export function unfinishedMigrations(
   store: StoreHandle,
@@ -789,6 +792,11 @@ export function unfinishedMigrations(
     return { device, stage: RUN_STAGE.importing, at: parseHlc(record.hlc)?.physical ?? 0 };
   };
   const own = switched.has(store.device) ? null : startOf(store.device);
+  // Its log lines are all this device has left here: what it imported may
+  // still be on its way back, so they put it ahead of no other import.
+  const ownRunLost =
+    firstRecordOf(store.device) === undefined &&
+    runs.some(({ device, noRunHere }) => device === store.device && noRunHere === true);
   const out = new Set<string>();
   for (const device of new Set([...cohorts.keys(), ...imported.keys(), ...logged.keys()])) {
     const start = startOf(device);
@@ -798,7 +806,8 @@ export function unfinishedMigrations(
     if (since !== undefined && record !== undefined) {
       if (completed || compareRecords(since, record) < 0) continue;
     }
-    if (own !== null && goesFirst(own, start)) continue;
+    const mayPass = !ownRunLost || start.stage !== RUN_STAGE.importing;
+    if (own !== null && mayPass && goesFirst(own, start)) continue;
     out.add(device);
   }
   out.delete(store.device);
@@ -878,9 +887,12 @@ export function waitAdvice(wait: CutWait, storeId: string): string {
       `If ${from} keeps its store outside the vault, sync never brings it: move it into the vault ` +
       "there with `o2b store move-into-vault`, let sync bring it, and set `store_root` on this " +
       `machine to the folder ${STORE_VAULT_DIR} of the vault. If the migration stopped half way on ` +
-      `${from}, finish it there first. If it waits there for this machine in turn, or this ` +
-      `machine is to keep a store of its own, without the records of ${from}, run ` +
-      "`o2b store device retire <device-id> --force` here. Then run the migration again."
+      `${from}, finish it there first. If it waits there for this machine in turn, run ` +
+      "`o2b store device retire <device-id> --force` on one of the two machines only, migrate " +
+      "that one, and let the other wait until sync has brought the store: with the command run " +
+      "on both, everything would be in the store twice. If this machine is to keep a store of " +
+      `its own, without the records of ${from}, run that command here. Then run the migration ` +
+      "again."
     );
   }
   if (wait.unfinished === true) {

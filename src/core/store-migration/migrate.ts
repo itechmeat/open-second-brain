@@ -171,7 +171,12 @@ export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
 /** What this machine waits for before it may take itself for a first or a later one. */
 function firstMachine(vault: string, store: StoreHandle, options: MigrationOptions): CutWait {
-  return waitForFirstMachine(store, options.waitMs ?? 0, () => loggedMigrationRuns(vault));
+  return waitForFirstMachine(store, options.waitMs ?? 0, () => {
+    const noRunHere = readMigrationState(migrationDir(store)).kind === "absent";
+    return loggedMigrationRuns(vault).map((run) =>
+      run.device === store.device ? { ...run, noRunHere } : run,
+    );
+  });
 }
 
 /**
@@ -194,7 +199,13 @@ function logImport(vault: string, device: string, runId: string, snapshot: strin
     // Only the day page lacks it; the machines read the log's rows.
     if (isEntryLogged(error)) return;
     const { marks, incomplete } = otherDeviceMigrationMarks(vault, "");
-    if (incomplete !== null || marks.some((mark) => mark.device === device)) throw error;
+    if (incomplete !== null || marks.some((mark) => mark.device === device)) {
+      throw new Error(
+        `the log in ${join(vault, BRAIN_ROOT_REL, "log")} cannot be written ` +
+          `(${errorMessage(error)}). Nothing was imported; run the migration again once it can be`,
+        { cause: error },
+      );
+    }
     process.stderr.write(
       `warning: the log of the vault does not say that migration '${runId}' imports: ` +
         `${errorMessage(error)}.\n`,

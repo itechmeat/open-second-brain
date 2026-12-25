@@ -54,6 +54,11 @@ A machine that finds records or a log line of a migration another machine began,
 - **WHEN** a machine that was stopped before it imported anything has received the log of a machine that began to import, and not yet all files of its store
 - **THEN** the machine waits, whichever of the two began first, and imports nothing the other one did
 
+#### Scenario: A machine is set up again before its records are back
+
+- **WHEN** a machine that had migrated lost its vault folder and its local state, kept its device name, and has received the log and not yet the records of the store, and another machine imported too
+- **THEN** it waits, also when it migrates by itself, and writes no imported record
+
 #### Scenario: The clock was set right between two attempts
 
 - **WHEN** the clock of a machine was wrong during its first attempt and right during the next one, and another machine was stopped too
