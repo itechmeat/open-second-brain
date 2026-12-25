@@ -13,8 +13,9 @@
  * A shard that could not be read, was read only in part, or is gone since
  * this machine read it is named in `unreadable`: its records are unknown,
  * not absent, so a caller that decides something from the fold (the
- * writer's privacy of a topic, the dream's routing) refuses on any.
- * Nothing is written.
+ * writer's privacy of a topic, the dream's routing) refuses on any. A
+ * store that is there and does not open is named there as a whole, by its
+ * folder. Nothing is written.
  */
 
 import { recordSessionOf } from "../text/index.ts";
@@ -22,8 +23,9 @@ import { privateWithheld } from "../store/caller-reach.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StorePartition } from "../store-engine/index.ts";
 import type { StoreRecord } from "../store-engine/index.ts";
-import { configuredStore } from "../store/read/store-entities.ts";
+import { configuredStore, lookAtConfiguredStore } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
 import {
   TOPIC_ASSIGN_KIND,
@@ -35,7 +37,10 @@ import { foldTopics, type TopicFold } from "./fold.ts";
 
 export interface TopicRead {
   readonly fold: TopicFold;
-  /** Partition-relative paths (`<partition>/<shard>`) of shards not read in full. */
+  /**
+   * Partition-relative paths (`<partition>/<shard>`) of shards not read in
+   * full; the folder of the store when the store itself does not open.
+   */
   readonly unreadable: ReadonlyArray<string>;
   /** The partitions the fold read. */
   readonly partitions: ReadonlySet<StorePartition>;
@@ -147,8 +152,13 @@ export function readTopicsOf(store: StoreInspection): TopicRead {
   };
 }
 
-/** {@link readTopicsOf} for the store the machine config at `configPath` names; empty without one. */
+/**
+ * {@link readTopicsOf} for the store the machine config at `configPath`
+ * names; empty without one, and unread as a whole when it does not open.
+ */
 export function readTopics(configPath?: string): TopicRead {
   const store = configuredStore(configPath);
-  return store === null ? EMPTY : readTopicsOf(store);
+  if (store !== null) return readTopicsOf(store);
+  if (lookAtConfiguredStore(configPath) !== "damaged") return EMPTY;
+  return { ...EMPTY, unreadable: [resolveConfiguredStoreRoot(configPath).root] };
 }
