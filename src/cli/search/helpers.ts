@@ -35,6 +35,9 @@ export type SearchVerbFlags = Record<string, string | boolean | string[] | undef
  * each verb's schema so the declaration order — and therefore the parse —
  * stays what it was when each verb spelled the three out itself.
  */
+/** How many unread paths a text report names; `--json` names all. */
+export const UNREAD_PATH_CAP = 20;
+
 export const VAULT_FLAGS: FlagsSchema = Object.freeze({
   vault: { type: "string" },
   config: { type: "string" },

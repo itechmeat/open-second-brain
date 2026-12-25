@@ -8,7 +8,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import * as fc from "fast-check";
 import { Database } from "bun:sqlite";
-import { chmodSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -393,6 +401,24 @@ describe("a rebuild", () => {
       expect(await indexed()).toEqual(OTHER_NOTES.toSorted());
       readable();
     }
+  });
+
+  test("is refused when the live index cannot be asked at this moment, unless the loss is accepted", async () => {
+    // A folder in its place cannot be opened, and is no damaged index.
+    const aside = `${dbPath}.aside`;
+    renameSync(dbPath, aside);
+    mkdirSync(dbPath);
+    deny("Projects");
+    const failure = await reindexVault(config).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(failure).toMatchObject({ code: "INDEX_UNREADABLE" });
+    expect(existsSync(`${dbPath}.new`)).toBe(false);
+    rmSync(dbPath, { recursive: true });
+    renameSync(aside, dbPath);
+    readable();
+    expect(await indexed()).toEqual(sorted(FOLDER_NOTES, OTHER_NOTES));
   });
 
   test("protects an index a stopped swap left parked", async () => {

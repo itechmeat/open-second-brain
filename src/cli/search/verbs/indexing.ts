@@ -45,6 +45,7 @@ import {
   resolveConfig,
   resolveParkedTarget,
   searchAdvisoryStream,
+  UNREAD_PATH_CAP,
   VAULT_FLAGS,
   type SearchVerbFlags,
 } from "../helpers.ts";
@@ -448,6 +449,15 @@ async function runSearchReindex(
     );
     return 2;
   }
+  if (cronTemplate && flagBoolean(flags, "skip-unreadable")) {
+    // The script is printed the same for everyone; one without the flag
+    // would stop at the first note it cannot read.
+    process.stderr.write(
+      "search reindex: --skip-unreadable is not part of the template; print it without the flag " +
+        "and add the flag to the o2b search reindex line of the script\n",
+    );
+    return 2;
+  }
   if (cronTemplate) {
     const intervalRaw = flagString(flags, "interval") ?? DEFAULT_CRON_INTERVAL;
     try {
@@ -759,15 +769,12 @@ function jsonForStats(
   };
 }
 
-/** How many unread paths the text report lists; `--json` lists all. */
-const UNREAD_PATH_CAP = 20;
-
 /** The paths the run could not read, with what became of the notes under each. */
 function renderUnread(unread: NonNullable<IndexStats["unread"]>): string[] {
   const lines = [`  could not be read: ${unread.length} path(s)`];
   for (const u of unread.slice(0, UNREAD_PATH_CAP)) {
     const left = u.leftOut === undefined ? "" : `, ${u.leftOut} left out`;
-    lines.push(`    - ${u.path}: ${u.kept} indexed note(s) kept${left}`);
+    lines.push(`    - ${u.path}: ${u.kept} indexed note(s) kept${left} (${u.message})`);
   }
   if (unread.length > UNREAD_PATH_CAP) {
     lines.push(`    - and ${unread.length - UNREAD_PATH_CAP} more (--json lists all)`);
@@ -808,9 +815,12 @@ function renderStatsHuman(stats: IndexStats, cfg: ResolvedSearchConfig): string 
     lines.push(`  chunk window: ${describeChunkWindow(stats.chunkWindow)}`);
   }
   if (stats.unread !== undefined) lines.push(...renderUnread(stats.unread));
-  if (stats.errors.length > 0) {
+  // An unread path stands in its own block, with what the system said.
+  const unread = new Set(stats.unread?.map((u) => u.path));
+  const errors = stats.errors.filter((e) => !unread.has(e.path));
+  if (errors.length > 0) {
     lines.push(`  errors:`);
-    for (const e of stats.errors) lines.push(`    - ${e.path}: ${e.message}`);
+    for (const e of errors) lines.push(`    - ${e.path}: ${e.message}`);
   }
   // Unit F. Below the errors block and only when non-empty: these files
   // indexed successfully, they just lost a frontmatter field.

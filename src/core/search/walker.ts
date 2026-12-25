@@ -197,7 +197,8 @@ function* walkedFiles(
     scope.matchScope(relPath, rules).inScope &&
     scope.admitToIndex(relPath).admit;
 
-  function* walk(dir: string, dirRel: string): Generator<WalkedFile> {
+  /** Whether the folder itself could be listed is the value it returns. */
+  function* walk(dir: string, dirRel: string): Generator<WalkedFile, boolean> {
     let entries: Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true, encoding: "utf8" }) as Dirent[];
@@ -206,7 +207,7 @@ function* walkedFiles(
       // proof that its notes were deleted.
       if (dirRel === "") onUnread?.({ relPath: "", message: errorText(e) });
       else tellUnread(dirRel, e);
-      return;
+      return false;
     }
     // Sort by name so two identical vaults produce the same traversal
     // order across filesystems and platforms — important for the
@@ -258,7 +259,9 @@ function* walkedFiles(
         if (inArchive(dirReal)) continue;
         if (seenDirs.has(dirReal)) continue;
         seenDirs.add(dirReal);
-        yield* walk(absPath, relPath);
+        // Notes may be stored under another path to this folder, which has
+        // to be told as well.
+        if (!(yield* walk(absPath, relPath))) seenDirs.delete(dirReal);
         continue;
       }
 
@@ -284,7 +287,15 @@ function* walkedFiles(
 
       yield { absPath, relPath, stat, observedAtMs };
     }
+    return true;
   }
 
-  yield* walk(vaultReal, "");
+  if (!(yield* walk(vaultReal, "")) || onUnread === undefined) return;
+  // A disk that went away during the walk made every entry after that look
+  // deleted. Its root is gone as well then, or cannot be listed.
+  try {
+    readdirSync(vaultReal);
+  } catch (e) {
+    onUnread({ relPath: "", message: errorText(e) });
+  }
 }

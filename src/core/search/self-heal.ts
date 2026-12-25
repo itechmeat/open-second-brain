@@ -29,7 +29,7 @@ import { countStoredEmbeddings } from "./parked-index.ts";
 import { indexVault, reindexVaultUnless, type IndexVaultOptions } from "./indexer.ts";
 import { inspectIndex, planIndexRepair, upgradeIndexInPlace } from "./index-repair.ts";
 import { SearchError } from "./search-error.ts";
-import { openReadDatabase } from "./store/lifecycle.ts";
+import { mayPass, openReadDatabase } from "./store/lifecycle.ts";
 import type { IndexStats, ResolvedSearchConfig } from "./types.ts";
 
 export type { IndexCondition, IndexRepairPlan } from "./index-repair.ts";
@@ -57,8 +57,8 @@ export {
  *
  * Notes of the index that cannot be read stop the rebuild
  * (`INDEX_SOURCE_UNREADABLE`) while the index opens and answers; the next
- * self-heal tries again. An index that does not open at that moment, for
- * whatever reason, is replaced by one of the readable notes.
+ * self-heal tries again. An index that no search can open, for a reason that
+ * does not pass by itself, is replaced by one of the readable notes.
  */
 export async function rebuildIndexForSelfHeal(
   config: ResolvedSearchConfig,
@@ -67,7 +67,7 @@ export async function rebuildIndexForSelfHeal(
   const before = countStoredEmbeddings(config.dbPath);
   const stats = await reindexVaultUnless(config, () => inspectIndex(config) === "current", {
     ...opts,
-    skipUnreadable: opts?.skipUnreadable === true || (() => !opensForReading(config)),
+    skipUnreadable: opts?.skipUnreadable === true || (() => isLost(config)),
   });
   if (stats === null) return null;
   // Named here too: a self-heal's statistics may have no reader.
@@ -109,13 +109,13 @@ export async function rebuildIndexForSelfHeal(
   return stats;
 }
 
-/** Whether a search could open the index at this moment. */
-function opensForReading(config: ResolvedSearchConfig): boolean {
+/** Whether no search can open the index, now or at its next try. */
+function isLost(config: ResolvedSearchConfig): boolean {
   try {
     closeDatabase(openReadDatabase(config, false).db);
-    return true;
-  } catch {
     return false;
+  } catch (e) {
+    return !mayPass(e);
   }
 }
 

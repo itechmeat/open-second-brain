@@ -215,6 +215,7 @@ import {
 } from "../sqlite-file-set.ts";
 import {
   clearParkMarker,
+  mayPass,
   restoreParkedIndexUnderLock,
   runIntegrityCheck,
   writeParkMarker,
@@ -2176,11 +2177,11 @@ async function reindexInto(
       if (unread.size === 0) return { leftOut: new Map(), unknown: false };
       // The index a stopped swap left parked is the live one.
       restoreParkedIndexUnderLock(config.dbPath, lease);
-      const live = liveNotePaths(config.dbPath);
+      const { skipUnreadable = false } = opts ?? {};
+      const live = liveNotePaths(config.dbPath, skipUnreadable === true);
       if (live === null) return { leftOut: new Map(), unknown: true };
       const hidden = notesHidden(live, unread, walkAdmits(config, operations));
       if (hidden.length > 0) {
-        const { skipUnreadable = false } = opts ?? {};
         const accepted = typeof skipUnreadable === "function" ? skipUnreadable() : skipUnreadable;
         if (!accepted) throw sourceUnreadable(unread, hidden);
       }
@@ -2274,9 +2275,12 @@ async function reindexInto(
       progress,
       judgeUnread,
     ).catch((e: unknown) => {
-      // A later run must not take this build's notes up: it was refused for
-      // what it lacks.
-      if (e instanceof SearchError && e.code === "INDEX_SOURCE_UNREADABLE") discardStaging(newPath);
+      // Nothing is lost with a build this run began: it was refused before it
+      // embedded. One it resumed may hold embeddings of the run before, and
+      // the next run adds the notes it lacks.
+      if (!resume && e instanceof SearchError && e.code === "INDEX_SOURCE_UNREADABLE") {
+        discardStaging(newPath);
+      }
       throw e;
     });
     if (storeError !== null) stats = { ...stats, errors: [...stats.errors, storeError] };
@@ -2609,10 +2613,11 @@ function listUnread(
  * The paths of the notes in the index at `dbPath`, store records left out;
  * null when there is none or its table cannot be read. A plain connection
  * and one column every schema version has: an older index is read here as
- * well as a current one, and nothing about the file changes. An index that
- * is only busy is an error, not an index without notes.
+ * well as a current one, and nothing about the file changes. A failure that
+ * may pass (a lock, a refused read) is an error, not an index without notes,
+ * unless the caller has accepted the loss.
  */
-function liveNotePaths(dbPath: string): ReadonlyArray<string> | null {
+function liveNotePaths(dbPath: string, lossAccepted: boolean): ReadonlyArray<string> | null {
   if (!existsSync(dbPath)) return null;
   let db: Database | null = null;
   try {
@@ -2626,9 +2631,13 @@ function liveNotePaths(dbPath: string): ReadonlyArray<string> | null {
       .all(storePrefix.length, storePrefix)
       .map((row) => row.path);
   } catch (e) {
-    const code = String((e as { code?: unknown } | null)?.code);
-    if (code.startsWith("SQLITE_BUSY")) throw e;
-    return null;
+    if (lossAccepted || !mayPass(e)) return null;
+    throw new SearchError(
+      "INDEX_UNREADABLE",
+      "the rebuild could not read some notes, and could not ask the index at " +
+        `${dbPath} whether it holds them: ${e instanceof Error ? e.message : String(e)}. The index stays as it was; try again`,
+      { cause: e },
+    );
   } finally {
     closeDatabase(db);
   }
@@ -3734,16 +3743,14 @@ export async function indexBehindCount(
     for (const file of walkVault(config, scope, noteUnread)) {
       seen.add(file.relPath);
       const prev = existing.get(file.relPath);
-      if (prev === undefined) {
-        unindexed++;
-      } else if (
-        prev.mtime !== Math.floor(file.stat.mtimeMs / 1000) ||
-        prev.size !== file.stat.size
-      ) {
-        const message = deniedNote(file.absPath);
-        if (message === null) changed++;
-        else noteUnread({ relPath: file.relPath, message });
+      if (prev?.mtime === Math.floor(file.stat.mtimeMs / 1000) && prev.size === file.stat.size) {
+        continue;
       }
+      // The next run cannot take up a note it is not allowed to read.
+      const message = deniedNote(file.absPath);
+      if (message !== null) noteUnread({ relPath: file.relPath, message });
+      else if (prev === undefined) unindexed++;
+      else changed++;
     }
     const kept = new Map<string, number>();
     const admits = unread.size === 0 ? null : walkAdmits(config, scope);

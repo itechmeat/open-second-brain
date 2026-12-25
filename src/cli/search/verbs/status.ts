@@ -19,6 +19,7 @@ import {
   resolveConfig,
   resolveParkedTarget,
   searchAdvisoryStream,
+  UNREAD_PATH_CAP,
   VAULT_FLAGS,
 } from "../helpers.ts";
 import { parseFlags } from "../../argparse.ts";
@@ -184,9 +185,6 @@ function renderParkedIndexes(
 }
 
 type UnreadPaths = NonNullable<IndexStats["unread"]>;
-
-/** How many unread paths the text output names; `--json` names all. */
-const UNREAD_PATH_CAP = 20;
 
 /** The paths that cannot be read now, whose indexed notes the next run keeps. */
 function renderUnread(unread: UnreadPaths): string {

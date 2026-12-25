@@ -267,6 +267,34 @@ test.skipIf(CHMOD_CANNOT_DENY)(
   },
 );
 
+test.skipIf(IS_WINDOWS)("a folder that cannot be listed is told under each path to it", () => {
+  writeMd(vault, "z/note.md", "x");
+  writeSymlink(vault, "a", join(vault, "z"));
+  const cfg = makeConfig({ vault, dbPath: join(vault, "x.sqlite") });
+  const restore = denyReads([join(vault, "a"), join(vault, "z")]);
+  try {
+    expect(collectBoth(cfg)).toEqual({ files: [], unread: ["a", "z"] });
+  } finally {
+    restore();
+  }
+});
+
+test("a root that goes away during the walk is told, so the rest does not look deleted", () => {
+  writeMd(vault, "a.md", "x");
+  writeMd(vault, "b/c.md", "x");
+  const cfg = makeConfig({ vault, dbPath: join(vault, "x.sqlite") });
+  const unread: string[] = [];
+  const walk = walkVault(cfg, walkScope, (u) => unread.push(u.relPath));
+  expect(walk.next().value?.relPath).toBe("a.md");
+  const restore = denyReads([vault], "ENOENT");
+  try {
+    expect([...walk]).toEqual([]);
+    expect(unread).toEqual([""]);
+  } finally {
+    restore();
+  }
+});
+
 test("an unreadable root is reported as the root", () => {
   writeMd(vault, "a.md", "x");
   const cfg = makeConfig({ vault, dbPath: join(vault, "x.sqlite") });

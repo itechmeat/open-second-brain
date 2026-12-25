@@ -73,7 +73,9 @@ test("a refresh names the folder and how many of its notes it kept", async () =>
   const text = await search("index");
   expect(text.returncode).toBe(0);
   expect(text.stdout).toContain("could not be read: 1 path(s)");
-  expect(text.stdout).toContain("- Projects: 2 indexed note(s) kept");
+  expect(text.stdout).toContain("- Projects: 2 indexed note(s) kept (EACCES");
+  // It is an error of the run as well, and is not told twice.
+  expect(text.stdout).not.toContain("errors:");
   const json = JSON.parse((await search("index", "--json")).stdout);
   expect(json.unread).toEqual([
     { path: "Projects", kept: 2, message: expect.stringMatching(/^EACCES/) },
@@ -110,6 +112,13 @@ test("--skip-unreadable publishes the index without them and says how many are l
   expect(run.returncode).toBe(0);
   expect(run.stdout).toContain("- Projects: 0 indexed note(s) kept, 2 left out");
   expect(indexedPaths()).toEqual(["Notes/a.md"]);
+});
+
+test("--skip-unreadable is refused with the script template, which does not hold it", async () => {
+  const run = await search("reindex", "--cron-template", "--skip-unreadable");
+  expect(run.returncode).toBe(2);
+  expect(run.stdout).toBe("");
+  expect(run.stderr).toContain("--skip-unreadable is not part of the template");
 });
 
 test("--skip-unreadable is reported in the JSON answer", async () => {

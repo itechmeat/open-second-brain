@@ -110,6 +110,16 @@ test("an edited note that cannot be read is not behind either", async () => {
   }
 });
 
+test("a new note that cannot be read is not behind: no run can take it up", async () => {
+  writeMd(vault, "notes/new.md", "# new\n\nbody.\n");
+  const restore = denyReads([join(vault, "notes", "new.md")]);
+  try {
+    expect(await indexBehindCount(config, walkScope)).toEqual(NOTHING_BEHIND);
+  } finally {
+    restore();
+  }
+});
+
 test("a folder that cannot be read and holds no indexed note is not named", async () => {
   writeMd(vault, "lost+found/keep.txt", "x");
   const restore = denyReads([join(vault, "lost+found")]);
