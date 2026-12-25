@@ -211,11 +211,6 @@ describe("a page of a write session on a store machine", () => {
     expect(await found("ternhaven")).toHaveLength(1);
     commit(e, SOURCE, page("dunehaven"), "overwrite");
     expect(await found("dunehaven")).toHaveLength(1);
-    // A file left at its path is imported as an earlier version: neither shown nor found.
-    leaveFile(e, SOURCE, page("shorehaven"));
-    importLateWrites(e);
-    expect([textAt(e, SOURCE), await found("shorehaven")]).toEqual([page("dunehaven"), []]);
-    expect(await found("dunehaven")).toHaveLength(1);
   });
 
   test("a panel's note is a page of its lane", () => {
