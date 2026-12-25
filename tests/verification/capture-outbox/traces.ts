@@ -123,4 +123,5 @@ export const exportSchedule = tool.exportSchedule;
 export const exportTraces = tool.exportTraces;
 export const runTraces = tool.runTraces;
 
+// The script accepts "--check" beside --out <dir> through the shared tool.
 if (import.meta.main) await runCli(tool);

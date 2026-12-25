@@ -126,4 +126,5 @@ const tool = makeTraceTool<Schedule>({
 
 export const runTraces = tool.runTraces;
 
+// The script accepts "--check" beside --out <dir> through the shared tool.
 if (import.meta.main) await runCli(tool);
