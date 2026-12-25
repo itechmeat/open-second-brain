@@ -40,13 +40,8 @@ export const SECOND = 1000;
 export const HOUR = 3600 * SECOND;
 export const DAY = 24 * HOUR;
 
-const GIT_LIMIT = { timeoutMs: 20_000 };
 /** The reads of git as a caller hands them in. */
-export const REAL_GIT: ObservedGit = {
-  readWorkCheckout: (dir) => readWorkCheckout(dir, GIT_LIMIT),
-  commitsSince: (dir, since) => commitsSince(dir, since, GIT_LIMIT),
-  uncommittedPaths: (dir, paths) => uncommittedPaths(dir, paths, GIT_LIMIT),
-};
+export const REAL_GIT: ObservedGit = { readWorkCheckout, commitsSince, uncommittedPaths };
 
 /** The time of a test, one for all of its sessions. */
 export class Clock {
@@ -62,9 +57,10 @@ export class Clock {
 export class Repository {
   readonly top: string;
   readonly #clock: Clock;
-  constructor(env: Pick<StoreEnv, "parent">, clock: Clock, name = "project") {
+  constructor(env: Pick<StoreEnv, "parent">, clock: Clock, name = "project", isNew = true) {
     this.top = join(env.parent, name);
     this.#clock = clock;
+    if (!isNew) return;
     mkdirSync(this.top, { recursive: true });
     this.git(["init", "-q", "-b", "main"]);
     this.write("a.ts", "old");
@@ -84,6 +80,11 @@ export class Repository {
         GIT_COMMITTER_DATE: `${at / 1000} +0000`,
       },
     });
+  }
+  /** A linked working tree of this repository beside it, on a branch of its own. */
+  linked(name: string): Repository {
+    this.git(["worktree", "add", "-q", "-b", name, join(dirname(this.top), name)]);
+    return new Repository({ parent: dirname(this.top) }, this.#clock, name, false);
   }
   path(name: string): string {
     return join(this.top, ...name.split("/"));
@@ -113,7 +114,7 @@ export class MemoryGit implements ObservedGit {
   readonly commits: MemoryCommit[] = [];
   readonly dirty = new Set<string>();
   constructor(env: Pick<StoreEnv, "parent">, name = "memory") {
-    mkdirSync(join(env.parent, name), { recursive: true });
+    mkdirSync(join(env.parent, name, ".git"), { recursive: true });
     this.top = realpathSync.native(join(env.parent, name));
   }
   path(name: string): string {
@@ -121,7 +122,8 @@ export class MemoryGit implements ObservedGit {
   }
   readWorkCheckout(dir: string) {
     const inside = dir === this.top || dir.startsWith(this.top + sep);
-    return inside ? { topLevel: this.top, ignoreCase: false } : null;
+    const commonDir = join(this.top, ".git");
+    return inside ? { topLevel: this.top, commonDir, ignoreCase: false } : null;
   }
   commitsSince(_dir: string, since: number) {
     return this.commits.filter((commit) => commit.committerMs >= since);

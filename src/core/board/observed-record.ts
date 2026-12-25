@@ -27,6 +27,8 @@ const RECORD_EXTENSION = ".json";
 export interface ObservedCheckout {
   /** The real path of its top folder. */
   readonly topLevel: string;
+  /** The folder all working trees of its repository share: it is asked when this one is gone. */
+  readonly commonDir: string;
   /** Whether git compares names there without case (`core.ignorecase`). */
   readonly ignoreCase: boolean;
 }
@@ -68,7 +70,12 @@ export interface WorkRecord {
   readonly over: number;
   readonly ended: number;
   readonly piece: WorkPiece | null;
+  /** When the last look began. */
   readonly looked: number;
+  /** Counts events and looks: a look that finds another number at its end keeps nothing. */
+  readonly step: number;
+  /** The session had ended when its transcript was last read to the end: only an event of it brings more. */
+  readonly idle: boolean;
   readonly changed: number;
 }
 
@@ -103,6 +110,8 @@ export function newWorkRecord(
     ended: 0,
     piece: null,
     looked: 0,
+    step: 0,
+    idle: false,
     changed: since,
   };
 }
@@ -146,6 +155,41 @@ export function writeWorkRecord(storeId: string, record: WorkRecord): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   if (process.platform !== "win32") narrowToOwner(dirname(path));
   atomicWriteText(path, `${JSON.stringify(record)}\n`);
+}
+
+/** Begin a look at the record of `session` as it stands; `null` when it has none any more. */
+export function beginLook(storeId: string, session: string, now: number): WorkRecord | null {
+  const standing = readWorkRecord(storeId, session);
+  if (standing === null) return null;
+  // Kept before anything is read: a look that fails or is killed goes behind the others.
+  const begun = { ...standing, looked: now, step: standing.step + 1 };
+  writeWorkRecord(storeId, begun);
+  return begun;
+}
+
+/**
+ * Keep what the look `next` came from read. `false` when the host reported an
+ * event of the session or another worker began a look meanwhile, or the record
+ * went: the next look reads the same lines.
+ */
+export function keepLook(storeId: string, next: WorkRecord): boolean {
+  if (readWorkRecord(storeId, next.session)?.step !== next.step) return false;
+  writeWorkRecord(storeId, next);
+  return true;
+}
+
+/** Change the piece of work `key` in the record as it stands now: another worker may have read on. */
+export function keepPiece(
+  storeId: string,
+  session: string,
+  key: string,
+  change: Partial<Pick<WorkPiece, "parked" | "closed">>,
+  at?: number,
+): void {
+  const standing = readWorkRecord(storeId, session);
+  if (standing?.piece?.key !== key) return;
+  const piece = { ...standing.piece, ...change };
+  writeWorkRecord(storeId, { ...standing, piece, ...(at === undefined ? {} : { changed: at }) });
 }
 
 /** Remove the record of `session`; one that is not there is removed already. */

@@ -201,7 +201,7 @@ test("a transcript read in parts gives the card and the record of one look", asy
           const recordOf = (id: string) =>
             JSON.parse(deviceRecords(e).find((text) => text.includes(`"session":"${id}"`))!) as {
               turns: { calls: ReadonlyArray<unknown> };
-              piece: Readonly<Record<string, unknown>> | null;
+              piece: { readonly first: number; readonly last: number } | null;
             };
           const looksAt = async (id: string, at: ReadonlyArray<number>) => {
             const { session, rows } = lines(id);
@@ -241,7 +241,7 @@ test("a transcript read in parts gives the card and the record of one look", asy
           const text = JSON.stringify(whole).replaceAll("session-whole", "session-parts");
           expect(JSON.stringify(inParts)).toBe(text);
           if (whole.cards.length > 0) seen.card++;
-          if (whole.piece !== null && whole.piece["first"] !== whole.piece["last"]) seen.joined++;
+          if (whole.piece !== null && whole.piece.first !== whole.piece.last) seen.joined++;
         } finally {
           e.cleanup();
         }
