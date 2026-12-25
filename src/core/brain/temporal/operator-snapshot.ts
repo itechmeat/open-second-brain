@@ -355,7 +355,11 @@ async function buildOperatorSnapshotBody(
   }
   const searchIndexPresent = searchDbPath !== null && existsSync(searchDbPath);
   if (!configPresent) {
-    const aside = vault === null ? null : storeSetAside({ vault, configPath });
+    // Whether a store holds records may rest on private ones alone.
+    const aside =
+      vault === null || opts.withholdsPrivate === true
+        ? null
+        : storeSetAside({ vault, configPath });
     if (aside !== null)
       problem(
         STORE_SET_ASIDE_CODE,

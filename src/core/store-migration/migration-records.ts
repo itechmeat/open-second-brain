@@ -185,9 +185,38 @@ export function legacyTreeRemovedRecords(store: StoreHandle): StoreRecord[] {
   return sharedSettings(store).filter((r) => r.kind === LEGACY_TREE_REMOVED_KIND && isHuman(r));
 }
 
-/** Whether any device recorded the migration cohort (it is recorded once). */
-export function hasCohortRecord(store: StoreHandle): boolean {
-  return sharedSettings(store).some((r) => r.kind === MIGRATION_COHORT_KIND && isHuman(r));
+/**
+ * Whether this run is to record the migration cohort. A `later` machine
+ * leaves it to the first one. Any other run records its own, once, also
+ * where the store holds the cohort of a device that rolled back or was
+ * retired: {@link unfinishedMigrations} orders two runs by it. Not a run
+ * that an earlier release stopped after it had imported: its cohort would
+ * be newer than what it wrote, and say that it began later than it did.
+ */
+export function cohortRecordDue(store: StoreHandle, later: boolean): boolean {
+  const settings = sharedSettings(store).filter(isHuman);
+  const cohorts = settings.filter((r) => r.kind === MIGRATION_COHORT_KIND);
+  if (cohorts.length === 0) return true;
+  if (later) return false;
+  const undone = new Map<string, StoreRecord>();
+  for (const r of settings) if (r.kind === DEVICE_UNSWITCHED_KIND) keepBy(undone, r, 1);
+  const last = undone.get(store.device);
+  const ofThisRun = (r: StoreRecord): boolean =>
+    r.device === store.device && (last === undefined || compareRecords(r, last) > 0);
+  if (cohorts.some(ofThisRun)) return false;
+  let imported = false;
+  for (const partition of store.partitions) {
+    forEachPartitionRecord(
+      partitionDir(store.root, partition),
+      { dirs: stateDirsOf(store), onUnreadable: () => {} },
+      {
+        record: (_shard, r) => {
+          imported ||= ofThisRun(r) && migratedMark(r) !== null;
+        },
+      },
+    );
+  }
+  return !imported;
 }
 
 /** Every device a human `migration-cohort` record names. */
@@ -450,12 +479,14 @@ function cutsOf(value: unknown): Array<[StorePartition, ReadonlyArray<CutEntry>]
 /**
  * What the store still lacks of every `migration-done` cut it holds. An
  * entry is satisfied when the local shard holds at least the cut's record
- * count and the cut's last record id (shards only grow). A partition this
- * machine does not hold is skipped and named. A cut whose shape this
- * release cannot read is waited on and named, never skipped.
+ * count and the cut's last record id (shards only grow). A line this machine
+ * quarantined counts as held, whichever record it was: a person gave it up,
+ * and no wait brings it back. A partition this machine does not hold is
+ * skipped and named. A cut whose shape this release cannot read is waited on
+ * and named, never skipped.
  */
 export function cutWait(store: StoreHandle, cache: CutShardCache = new Map()): CutWait {
-  return recordsCutWait(store, migrationDoneRecords(store), cache);
+  return recordsCutWait(store, migrationDoneRecords(store), cache, true);
 }
 
 /**
@@ -470,6 +501,7 @@ export function migrationCutWait(store: StoreHandle): CutWait {
     store,
     [...migrationDoneRecords(store), ...switchRecordsWithCuts(store)],
     new Map(),
+    false,
   );
 }
 
@@ -478,6 +510,7 @@ function recordsCutWait(
   store: StoreHandle,
   records: ReadonlyArray<StoreRecord>,
   cache: CutShardCache,
+  quarantinedIsHeld: boolean,
 ): CutWait {
   const missing: string[] = [];
   const skipped = new Set<StorePartition>();
@@ -514,13 +547,13 @@ function recordsCutWait(
     for (const entry of cut) ids.add(entry.last);
     wanted.set(partition, ids);
   }
-  const local = new Map<StorePartition, Map<string, { count: number; ids: Set<string> }>>();
+  const local = new Map<StorePartition, Map<string, HeldShard>>();
   const shardsOf = (partition: StorePartition) => {
     let shards = local.get(partition);
     if (shards === undefined) {
       const want = wanted.get(partition) ?? new Set<string>();
       const wantKey = [...want].toSorted().join(",");
-      const held = new Map<string, { count: number; ids: Set<string> }>();
+      const held = new Map<string, HeldShard>();
       // Record by record, keeping only each shard's count and the wanted
       // ids it holds; a shard whose file is unchanged since the last poll,
       // read for the same ids, is not read again.
@@ -564,6 +597,7 @@ function recordsCutWait(
               wanted: wantKey,
               count: read.count,
               ids: read.ids,
+              quarantined: totals.quarantined,
             };
             if (entry.stamp !== null) next.set(totals.rel, entry);
             held.set(totals.rel, entry);
@@ -580,7 +614,12 @@ function recordsCutWait(
     const shards = shardsOf(partition);
     for (const entry of cut) {
       const held = shards.get(entry.shard);
-      if (held === undefined || held.count < entry.count || !held.ids.has(entry.last)) {
+      const givenUp = quarantinedIsHeld ? (held?.quarantined ?? 0) : 0;
+      if (
+        held === undefined ||
+        held.count + givenUp < entry.count ||
+        (givenUp === 0 && !held.ids.has(entry.last))
+      ) {
         miss(`${partition}/${entry.shard}`, device);
       }
     }
@@ -593,14 +632,20 @@ function recordsCutWait(
   };
 }
 
-/** What a poll of {@link cutWait} knew of one shard, by the file's stamp. */
-interface CachedCutShard {
-  readonly stamp: string | null;
-  /** The ids the read looked for, sorted and joined: another set reads the shard again. */
-  readonly wanted: string;
+/** What a read of one shard found for the cuts. */
+interface HeldShard {
   readonly count: number;
   /** The ids looked for that the shard holds. */
   readonly ids: Set<string>;
+  /** Damaged lines this machine quarantined; no part of `count`. */
+  readonly quarantined: number;
+}
+
+/** What a poll of {@link cutWait} knew of one shard, by the file's stamp. */
+interface CachedCutShard extends HeldShard {
+  readonly stamp: string | null;
+  /** The ids the read looked for, sorted and joined: another set reads the shard again. */
+  readonly wanted: string;
 }
 
 /** Per partition, per shard: what the last poll read. */
@@ -616,16 +661,56 @@ function fileStampOf(path: string): string | null {
   }
 }
 
-/** A migration of another device that the synced log names, with its time in ms when it is readable. */
-export interface DeviceMark {
+/** How far a run is known to have come, in the order in which runs go on. */
+export const RUN_STAGE = Object.freeze({
+  /** It may have imported: records of it are here, or the log says that its import began. */
+  importing: 0,
+  /** Its release never wrote when an import began, so its mark leaves that open. */
+  unsaid: 1,
+  /** It took its snapshot, and the log would say so if it had begun to import. */
+  prepared: 2,
+} as const);
+
+export type RunStage = (typeof RUN_STAGE)[keyof typeof RUN_STAGE];
+
+/** What the synced log says of the migrations of one device, a line at a time. */
+export interface LoggedRun {
   readonly device: string;
-  readonly at: number | null;
+  /** Set for this device when it has no run on record: it was set up again, or its state is lost. */
+  readonly noRunHere?: boolean;
+  readonly lines: ReadonlyArray<{
+    /** Epoch ms, or null when the line carries no readable time. */
+    readonly at: number | null;
+    readonly stage: RunStage;
+  }>;
+}
+
+/** Where the run of a device stands and when it began. */
+interface RunStart {
+  readonly device: string;
+  readonly stage: RunStage;
+  /** Milliseconds: of its first record, or of the oldest line that puts it at that stage. */
+  readonly at: number;
+}
+
+/**
+ * Whether run `a` goes on and `b` waits for it, the same on every machine
+ * that holds the log and the records of both. A run that may have imported
+ * goes before one that has not, whenever they began: only its machine knows
+ * what it wrote, and an import beside it would write that twice. Within a
+ * stage the older one goes, then the lower device id. Of two runs whose
+ * stage is unsaid neither goes on, since either may have finished.
+ */
+function goesFirst(a: RunStart, b: RunStart): boolean {
+  if (a.stage !== b.stage) return a.stage < b.stage;
+  if (a.stage === RUN_STAGE.unsaid) return false;
+  return a.at !== b.at ? a.at < b.at : a.device < b.device;
 }
 
 /**
  * The other devices that began to migrate into this store without a record
  * here that says they finished, sorted. Their import marks, the cohort they
- * recorded or their mark in the synced log (`marks`) are here, and their
+ * recorded or their lines in the synced log (`runs`) are here, and their
  * `migration-done` is not: it is still on its way, or their run stopped
  * half way. A machine that imported now would take itself for the first one
  * and import again whatever has not arrived.
@@ -638,13 +723,16 @@ export interface DeviceMark {
  *  - a device that switched as a later machine, once any completion is
  *    here: that completion's cut is what is waited for;
  *  - a device a person retired for good ({@link deviceStillWaitedOn});
- *  - a device that began after this machine's own run, still to be
- *    resumed: of two that began together the earlier one goes on, so they
- *    never wait for each other.
+ *  - a device whose run goes after this machine's own, still to be resumed
+ *    ({@link goesFirst}): one of two that were stopped goes on, so they do
+ *    not wait for each other for ever. So `runs` names this device too, and
+ *    all its lines count, whichever attempt wrote them and whatever its
+ *    clock said then: the other machine sees them all as well. Only a device
+ *    that lost its run and its records goes ahead of no other import.
  */
 export function unfinishedMigrations(
   store: StoreHandle,
-  marks: ReadonlyArray<DeviceMark> = [],
+  runs: ReadonlyArray<LoggedRun> = [],
 ): string[] {
   // A completion that stands makes this a later machine: the cuts decide.
   if (standingDoneRecords(store).length > 0) return [];
@@ -659,11 +747,12 @@ export function unfinishedMigrations(
     return undone === undefined || compareRecords(r, undone) > 0;
   };
   const switched = new Map<string, StoreRecord>();
-  const began = new Map<string, StoreRecord>();
+  const cohorts = new Map<string, StoreRecord>();
+  const imported = new Map<string, StoreRecord>();
   for (const r of settings) {
     if (!isHuman(r) || !current(r)) continue;
     if (r.kind === DEVICE_SWITCHED_KIND) keepBy(switched, r, -1);
-    if (r.kind === MIGRATION_COHORT_KIND) keepBy(began, r, -1);
+    if (r.kind === MIGRATION_COHORT_KIND) keepBy(cohorts, r, -1);
   }
   for (const partition of store.partitions) {
     forEachPartitionRecord(
@@ -671,26 +760,54 @@ export function unfinishedMigrations(
       { dirs: stateDirsOf(store), onUnreadable: () => {} },
       {
         record: (_shard, r) => {
-          if (migratedMark(r) !== null && current(r)) keepBy(began, r, -1);
+          if (migratedMark(r) !== null && current(r)) keepBy(imported, r, -1);
         },
       },
     );
   }
-  const own = switched.has(store.device) ? undefined : began.get(store.device);
-  const out = new Set<string>();
-  for (const [device, first] of began) {
-    const since = switched.get(device);
-    if (since !== undefined && (completed || compareRecords(since, first) < 0)) continue;
-    if (own !== undefined && compareRecords(own, first) < 0) continue;
-    out.add(device);
-  }
-  const ownAt = own === undefined ? undefined : parseHlc(own.hlc)?.physical;
-  for (const { device, at } of marks) {
+  const logged = new Map<string, RunStart>();
+  for (const { device, lines } of runs) {
+    // What a switched device did is told by its records.
     if (switched.has(device)) continue;
     const undone = rolledBack.get(device);
-    const undoneAt = undone === undefined ? undefined : parseHlc(undone.hlc)?.physical;
-    if (undone !== undefined && (at === null || (undoneAt ?? 0) >= at)) continue;
-    if (ownAt !== undefined && at !== null && ownAt < at) continue;
+    const undoneAt = undone === undefined ? undefined : (parseHlc(undone.hlc)?.physical ?? 0);
+    for (const { at, stage } of lines) {
+      if (undoneAt !== undefined && (at === null || undoneAt >= at)) continue;
+      const seen = logged.get(device);
+      if (seen !== undefined && seen.stage < stage) continue;
+      const same = seen?.stage === stage ? seen.at : Number.POSITIVE_INFINITY;
+      // A line whose time cannot be read comes before every other.
+      const oldest = Math.min(same, at ?? Number.NEGATIVE_INFINITY);
+      logged.set(device, { device, stage, at: oldest });
+    }
+  }
+  /** The oldest record of the run of `device`: its cohort, or what an earlier release imported. */
+  const firstRecordOf = (device: string): StoreRecord | undefined =>
+    cohorts.get(device) ?? imported.get(device);
+  /** Where the run of `device` stands, or null when nothing here tells of one. */
+  const startOf = (device: string): RunStart | null => {
+    const record = firstRecordOf(device);
+    // A record tells the time finer than the log, whose lines tell whole seconds.
+    if (record === undefined) return logged.get(device) ?? null;
+    return { device, stage: RUN_STAGE.importing, at: parseHlc(record.hlc)?.physical ?? 0 };
+  };
+  const own = switched.has(store.device) ? null : startOf(store.device);
+  // Its log lines are all this device has left here: what it imported may
+  // still be on its way back, so they put it ahead of no other import.
+  const ownRunLost =
+    firstRecordOf(store.device) === undefined &&
+    runs.some(({ device, noRunHere }) => device === store.device && noRunHere === true);
+  const out = new Set<string>();
+  for (const device of new Set([...cohorts.keys(), ...imported.keys(), ...logged.keys()])) {
+    const start = startOf(device);
+    if (start === null) continue;
+    const since = switched.get(device);
+    const record = firstRecordOf(device);
+    if (since !== undefined && record !== undefined) {
+      if (completed || compareRecords(since, record) < 0) continue;
+    }
+    const mayPass = !ownRunLost || start.stage !== RUN_STAGE.importing;
+    if (own !== null && mayPass && goesFirst(own, start)) continue;
     out.add(device);
   }
   out.delete(store.device);
@@ -706,12 +823,12 @@ export function unfinishedMigrations(
  */
 export function firstMachineWait(
   store: StoreHandle,
-  marks: ReadonlyArray<DeviceMark> = [],
+  runs: ReadonlyArray<LoggedRun> = [],
   cache: CutShardCache = new Map(),
 ): CutWait {
   const cut = cutWait(store, cache);
   if (cut.missing.length > 0) return cut;
-  const unfinished = unfinishedMigrations(store, marks);
+  const unfinished = unfinishedMigrations(store, runs);
   if (unfinished.length === 0) return cut;
   const { newest, uncertain } = newestRecordOfEachDevice(store);
   const onlyLogged = !unfinished.some((device) => newest.has(device) || uncertain.has(device));
@@ -769,9 +886,13 @@ export function waitAdvice(wait: CutWait, storeId: string): string {
       "If sync is still bringing the store's files, run the migration again once they are here. " +
       `If ${from} keeps its store outside the vault, sync never brings it: move it into the vault ` +
       "there with `o2b store move-into-vault`, let sync bring it, and set `store_root` on this " +
-      `machine to the folder ${STORE_VAULT_DIR} of the vault. If this machine is to keep a store ` +
-      `of its own, without the records of ${from}, run \`o2b store device retire <device-id> ` +
-      "--force`. Then run the migration again."
+      `machine to the folder ${STORE_VAULT_DIR} of the vault. If the migration stopped half way on ` +
+      `${from}, finish it there first. If it waits there for this machine in turn, run ` +
+      "`o2b store device retire <device-id> --force` on one of the two machines only, migrate " +
+      "that one, and let the other wait until sync has brought the store: with the command run " +
+      "on both, everything would be in the store twice. If this machine is to keep a store of " +
+      `its own, without the records of ${from}, run that command here. Then run the migration ` +
+      "again."
     );
   }
   if (wait.unfinished === true) {

@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -28,20 +29,26 @@ import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { retireDevice } from "../../../src/core/store/device-roster.ts";
+import { renderOutcome } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { MCPServer } from "../../../src/mcp/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";
-import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { markerOperation, migrationSite } from "../../helpers/store-migration-site.ts";
+import { readViewWriter } from "../../helpers/view-writer.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
-import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
+import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
+import { isOwnLine } from "./fixtures/own-lines.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const FAST = { settleMs: 0 } as const;
+const { bootstrapBrain } = await openInstall().brain();
 /** A legacy log row only dev-b wrote. */
 const OWN_LOG = "Brain/log/2026-11-18.dev-b.jsonl";
 const OWN_ROW = JSON.stringify({
@@ -104,7 +111,7 @@ const importedItems = (m: VaultMachine): string[] =>
   recordsAt(m.root())
     .flatMap((r) => {
       const mark = r.body["migrated"] as { readonly key: string } | undefined;
-      return mark === undefined || r.body["event_type"] === "snapshot" ? [] : [mark.key];
+      return mark === undefined || isOwnLine(r) ? [] : [mark.key];
     })
     .toSorted();
 
@@ -271,6 +278,385 @@ describe("files that sync brings while a machine is being connected", () => {
     b.use();
     expect(migrateStore(b.vault, FAST).ok).toBe(true);
     expect(importedItems(b)).toEqual(items);
+  });
+});
+
+describe("what sync brings between the first look and the write", () => {
+  test("records of a first machine still on their way: the switch is not recorded", () => {
+    treeLeaves();
+    // Of the store only its identity is here: nothing to wait for yet.
+    fleet.syncVault("dev-a", "dev-b", {
+      skip: (rel) => rel.startsWith("Brain/") || rel.endsWith(".jsonl"),
+    });
+    let delivered = false;
+    const host = {
+      ...MIGRATION_HOST,
+      claimDreamOwner: (...args: Parameters<typeof MIGRATION_HOST.claimDreamOwner>) => {
+        if (!delivered) {
+          delivered = true;
+          fleet.syncVault("dev-a", "dev-b", {
+            skip: (rel) => rel.startsWith("Brain/") || /\/(log|events)\/.*\.jsonl$/u.test(rel),
+          });
+          b.use();
+        }
+        return MIGRATION_HOST.claimDreamOwner(...args);
+      },
+    };
+    b.use();
+
+    const outcome = migrateStore(b.vault, { ...FAST, host, agent: "tester" });
+
+    expect(delivered).toBe(true);
+    if (outcome.mode !== "waiting") throw new Error(`unexpected ${outcome.mode}`);
+    expect(outcome.wait.missing.length).toBeGreaterThan(0);
+    expect(b.records().filter((r) => r.device === "dev-b")).toEqual([]);
+  });
+
+  test("a reason to wait that comes after the settings import is an answer, not a failure", () => {
+    fleet.syncVault("dev-a", "dev-b", {
+      skip: (rel) => rel.startsWith("Brain/") || rel.endsWith(".jsonl"),
+    });
+    b.use();
+    expect(recordFreshInstallSwitch({ vault: b.vault, configPath: defaultConfigPath() })).toBe(
+      "recorded",
+    );
+    mkdirSync(join(b.vault, "Brain"));
+    const own = "schema_version: 1\nprimary_agent: claude\ndream:\n  confirm_threshold: 7\n";
+    writeFileSync(join(b.vault, "Brain", "_brain.yaml"), own);
+    const before = b.records().length;
+    const host = {
+      ...MIGRATION_HOST,
+      writeDeviceSettings: (...args: Parameters<typeof MIGRATION_HOST.writeDeviceSettings>) => {
+        cpSync(oldTree, join(b.vault, "Brain"), { recursive: true });
+        return MIGRATION_HOST.writeDeviceSettings(...args);
+      },
+    };
+
+    const outcome = migrateStore(b.vault, { ...FAST, host });
+
+    if (outcome.mode !== "waiting") throw new Error(`unexpected ${outcome.mode}`);
+    expect(outcome.reason).toContain("waiting for the records of dev-a");
+    expect(importedItems(b)).toEqual([]);
+    // The settings are in the store by now, and the text does not deny it.
+    expect(b.records().length).toBeGreaterThan(before);
+    expect(renderOutcome(outcome)).toContain("no memory was imported");
+    expect(renderOutcome(outcome)).not.toContain("nothing was written");
+    // The next run waits before it imports anything.
+    const again = renderOutcome(migrateStore(b.vault, FAST));
+    expect(again).toContain("nothing was written");
+  });
+});
+
+describe("a machine stopped while it was connected or switched", () => {
+  const stopAt = (point: string) => ({
+    atStep: (step: string): void => {
+      if (step === point) throw new Error("stopped");
+    },
+  });
+
+  test("the next run finds the claims of the first machine made", () => {
+    fleet.cleanup();
+    fleet = makeVaultFleet(["dev-a"]);
+    a = fleet.machine("dev-a");
+    rmSync(join(a.vault, "Brain"), { recursive: true });
+    a.use();
+    initStore({ root: a.root() });
+    const options = { ...FAST, agent: "tester" };
+    const host = {
+      ...MIGRATION_HOST,
+      claimViewWriter: (): never => {
+        throw new Error("stopped");
+      },
+    };
+    expect(() => migrateStore(a.vault, { ...options, host })).toThrow("stopped");
+
+    expect(migrateStore(a.vault, options).ok).toBe(true);
+
+    const store = openStore({ root: a.root(), device: "dev-a" });
+    expect(readViewWriter(store).writer).toBe("dev-a");
+    expect(a.records().filter((r) => r.kind.includes("dream-owner"))).toHaveLength(1);
+  });
+
+  test("a run that ends an interrupted switch and then waits does not say it wrote nothing", () => {
+    fleet.cleanup();
+    fleet = makeVaultFleet(["dev-a"]);
+    a = fleet.machine("dev-a");
+    a.use();
+    process.env[STORE_ROOT_ENV] = join(fleet.parent, "outside-store");
+    initStore({ root: a.root() });
+    expect(() => migrateStore(a.vault, { ...FAST, hooks: stopAt("device-switched") })).toThrow(
+      "stopped",
+    );
+    // That vault is gone, and the one configured now lacks its marker.
+    const other = join(fleet.parent, "other-vault");
+    renameSync(a.vault, other);
+    rmSync(join(other, "Brain", "vault-id.json"));
+
+    const first = migrateStore(other, FAST);
+
+    expect(first.mode).toBe("waiting");
+    expect(renderOutcome(first)).not.toContain("nothing was written");
+    expect(renderOutcome(migrateStore(other, FAST))).toContain("nothing was written");
+  });
+});
+
+describe("two migrations that began together and stopped", () => {
+  const stopped = () => {
+    throw new Error("stopped");
+  };
+  const stop = { beforeVerify: stopped };
+  const both = () => {
+    fleet.syncVault("dev-a", "dev-b");
+    fleet.syncVault("dev-b", "dev-a");
+  };
+  const stops = (m: VaultMachine, hooks: object = {}, resume = false) => {
+    m.use();
+    expect(() => migrateStore(m.vault, { ...FAST, resume, hooks: { ...stop, ...hooks } })).toThrow(
+      "stopped",
+    );
+  };
+  /** `late` takes its snapshot first, `early` writes its first record first; both stop. */
+  const cross = (late: VaultMachine, early: VaultMachine) => {
+    stops(late, {
+      atStep: (step: string): void => {
+        if (step !== "snapshot-taken") return;
+        stops(early);
+        late.use();
+      },
+    });
+    both();
+  };
+  const start = (...names: string[]) => {
+    fleet.cleanup();
+    fleet = makeVaultFleet(["dev-a", "dev-b", ...names]);
+    a = fleet.machine("dev-a");
+    b = fleet.machine("dev-b");
+    a.use();
+    initStore({ root: a.root() });
+    both();
+  };
+  const cohortsOf = (m: VaultMachine, device: string) =>
+    m.records().filter((r) => r.kind === "migration-cohort" && r.device === device);
+  const resume = (m: VaultMachine) => {
+    m.use();
+    return migrateStore(m.vault, { ...FAST, resume: true });
+  };
+  /** `early` goes on although `late` is on record, and `late` follows it. */
+  const finish = (late: VaultMachine, early: VaultMachine) => {
+    expect(resume(late).mode).toBe("waiting");
+    const outcome = resume(early);
+    expect([outcome.mode, outcome.ok]).toEqual(["migration", true]);
+    both();
+    expect(resume(late).ok).toBe(true);
+  };
+
+  test("the earlier one goes on", () => {
+    start();
+    cross(a, b);
+    finish(a, b);
+  });
+
+  test.each([
+    ["the one that rolled back is the earlier", false],
+    ["the one that rolled back is the later", true],
+  ])("after a rollback: %s", (_label, flip) => {
+    start();
+    a.use();
+    expect(migrateStore(a.vault, FAST).ok).toBe(true);
+    rollback(a.vault);
+    both();
+    const [late, early] = flip ? [a, b] : [b, a];
+    cross(late, early);
+    finish(late, early);
+  });
+
+  test("beside the cohort of a third device that was retired", () => {
+    start("dev-c");
+    const c = fleet.machine("dev-c");
+    fleet.syncVault("dev-a", "dev-c");
+    stops(c);
+    fleet.syncVault("dev-c", "dev-a");
+    a.use();
+    const store = openStore({ root: a.root(), device: "dev-a" });
+    retireDevice(store, { device: "dev-c", agent: "tester", vault: null });
+    both();
+    cross(a, b);
+    finish(a, b);
+  });
+
+  test("a run writes its cohort once, and a later machine none", () => {
+    start();
+    stops(a);
+    stops(a, {}, true);
+    expect(cohortsOf(a, "dev-a")).toHaveLength(1);
+    expect(resume(a).ok).toBe(true);
+    fleet.syncVault("dev-a", "dev-b");
+    b.use();
+    expect(migrateStore(b.vault, FAST).ok).toBe(true);
+    expect(cohortsOf(b, "dev-b")).toEqual([]);
+  });
+
+  /** As an earlier release left dev-b beside the cohort of another device: imported, and no cohort. */
+  const dropCohortOfB = (): void => {
+    const settings = join(b.vaultStore, "shared", "settings", "dev-b");
+    for (const name of readdirSync(settings)) {
+      const lines = readFileSync(join(settings, name), "utf8").split("\n");
+      const kept = lines.filter((line) => !line.includes('"migration-cohort"'));
+      expect(kept.length).toBe(lines.length - 1);
+      writeFileSync(join(settings, name), kept.join("\n"));
+    }
+    b.use();
+    expect(cohortsOf(b, "dev-b")).toEqual([]);
+  };
+
+  test("a run that had imported without a cohort of its own gets none that is newer", () => {
+    start();
+    cross(a, b);
+    dropCohortOfB();
+    const outcome = resume(b);
+    expect([outcome.mode, outcome.ok]).toEqual(["migration", true]);
+    expect(cohortsOf(b, "dev-b")).toEqual([]);
+  });
+
+  test("nor do two wait for each other where the one that took its snapshot first has none", () => {
+    start();
+    stops(b, {
+      atStep: (step: string): void => {
+        if (step !== "snapshot-taken") return;
+        stops(a);
+        b.use();
+      },
+    });
+    dropCohortOfB();
+    both();
+    // dev-b took its snapshot first, dev-a began to import first.
+    finish(b, a);
+  });
+});
+
+describe("an id that cannot be told", () => {
+  const initB = () => bootstrapBrain(b.vault, { ...markerOperation(defaultConfigPath()) });
+  const marker = () => readVaultIdentity(b.vault);
+
+  test("a link in the place of the vault's store is refused, and no id is taken through it", () => {
+    const outside = join(fleet.parent, "outside-store");
+    cpSync(a.vaultStore, outside, { recursive: true });
+    rmSync(b.vaultStore, { recursive: true, force: true });
+    symlinkSync(outside, b.vaultStore, "junction");
+    b.use();
+    mkdirSync(join(b.vault, "Brain"));
+
+    expect(() => migrateStore(b.vault, FAST)).toThrow("is a link (or a junction)");
+    expect(initB).toThrow("is a link (or a junction)");
+    expect(marker()).toBeNull();
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "a store whose imported records cannot be read gives no new id",
+    () => {
+      fleet.syncVault("dev-a", "dev-b", {
+        skip: (rel) => rel === "Brain/vault-id.json" || rel.includes("/settings/"),
+      });
+      b.use();
+      // Every shard is a link a sync peer swapped in, which the reader refuses.
+      const shards = readdirSync(b.vaultStore, { recursive: true, encoding: "utf8" })
+        .filter((rel) => rel.endsWith(".jsonl"))
+        .map((rel) => join(b.vaultStore, rel));
+      for (const shard of shards) {
+        renameSync(shard, `${shard}.aside`);
+        symlinkSync(`${shard}.aside`, shard);
+      }
+
+      expect(initB).toThrow("cannot be told whether the brain store at");
+      expect(marker()).toBeNull();
+
+      for (const shard of shards) {
+        rmSync(shard);
+        renameSync(`${shard}.aside`, shard);
+      }
+      initB();
+      expect(marker()!.vault_id).toBe(vaultId);
+    },
+  );
+
+  test.each(["inside", "outside"])(
+    "records that arrived before store.json give no new id, and nothing is imported twice (store %s)",
+    async (place) => {
+      treeLeaves();
+      const root = place === "inside" ? b.vaultStore : join(fleet.parent, "outside-store");
+      const isIdentity = (from: string): boolean => /[\\/]store\.json$/u.test(from);
+      cpSync(a.vaultStore, root, { recursive: true, filter: (from) => !isIdentity(from) });
+      b.use();
+      if (place === "outside") process.env[STORE_ROOT_ENV] = root;
+      cpSync(oldTree, join(b.vault, "Brain"), { recursive: true });
+      rmSync(join(b.vault, "Brain", "vault-id.json"));
+
+      const early = await o2b("brain", "init");
+      expect(early.returncode).toBe(1);
+      expect(early.stderr).toContain("holds records and no store.json yet; let sync finish");
+      expect(marker()).toBeNull();
+
+      if (place === "outside") {
+        // Of the two partitions only one can be read.
+        cpSync(join(a.vaultStore, "private"), join(root, "private"), { recursive: true });
+        expect(initB).toThrow("holds records and no store.json yet");
+      }
+
+      cpSync(a.vaultStore, root, { recursive: true });
+      const items = importedItems(b);
+      expect((await o2b("brain", "init")).returncode).toBe(place === "inside" ? 0 : 1);
+      const migrated = await o2b("brain", "migrate-store");
+      expect(migrated.returncode).toBe(place === "inside" ? 0 : 1);
+      expect(importedItems(b)).toEqual(items);
+    },
+  );
+
+  test("without the private partition the later log shards tell the vault, not only the oldest", () => {
+    // The oldest line names a private page, so its record went to `private`.
+    const text = "About [[Brain/preferences/pref-secret]]";
+    const row = JSON.stringify({
+      ...JSON.parse(OWN_ROW),
+      ts: "2026-01-02T09:00:00Z",
+      payload: { text },
+    });
+    fleet.cleanup();
+    fleet = makeVaultFleet(["dev-a", "dev-b"]);
+    a = fleet.machine("dev-a");
+    b = fleet.machine("dev-b");
+    for (const { vault } of [a, b]) {
+      writeFileSync(join(vault, "Brain", "log", "2026-01-02.dev-x.jsonl"), `${row}\n`);
+    }
+    a.use();
+    initStore({ root: a.root() });
+    expect(migrateStore(a.vault, FAST).ok).toBe(true);
+    const outside = join(fleet.parent, "outside-store");
+    cpSync(join(a.root(), "shared"), join(outside, "shared"), { recursive: true });
+    const oldest = (m: VaultMachine) => importedItems(m).filter((key) => key.includes(".dev-x."));
+    expect(oldest(a)).not.toEqual([]);
+    b.use();
+    process.env[STORE_ROOT_ENV] = outside;
+    expect(oldest(b)).toEqual([]);
+    rmSync(join(b.vault, "Brain", "vault-id.json"));
+
+    expect(initB).toThrow("already holds this vault's log");
+    expect(marker()).toBeNull();
+  });
+
+  test("a store outside the vault that is not here in full gives a vault without a log no id", () => {
+    const outside = join(fleet.parent, "outside-store");
+    const bodies = /[\\/](log|events)[\\/].*\.jsonl$/u;
+    cpSync(a.vaultStore, outside, { recursive: true, filter: (from) => !bodies.test(from) });
+    b.use();
+    process.env[STORE_ROOT_ENV] = outside;
+    mkdirSync(join(b.vault, "Brain"));
+
+    expect(initB).toThrow("is not here in full");
+    expect(marker()).toBeNull();
+
+    // Once it is, an empty folder is another vault.
+    cpSync(a.vaultStore, outside, { recursive: true });
+    initB();
+    expect(marker()!.vault_id).not.toBe(vaultId);
   });
 });
 

@@ -455,4 +455,14 @@ export const BRAIN_LOG_EVENT_KIND = {
    * a manual `o2b brain migrate-store` run reports in its own output.
    */
   storeMigrationDone: "store-migration-done",
+  /**
+   * `store-migration-import` - a store migration of this machine is about
+   * to import. The last line a migration writes before the first record of
+   * its import, so a machine that has received the log and not yet the
+   * store files knows that there are some to wait for. Payload carries the
+   * migration's `run_id` and its `snapshot`. The snapshot event of such a
+   * migration names this kind as its `import_event`; one that does not is
+   * of a release that never wrote it, and leaves open whether it imported.
+   */
+  storeMigrationImport: "store-migration-import",
 } as const;

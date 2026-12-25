@@ -8,7 +8,7 @@
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -68,6 +68,18 @@ afterEach(() => {
 const report = () => autoMigrationReport({ at: migrationSite(), vault: bench.vault, now: NOW });
 
 describe("autoMigrationReport", () => {
+  test.skipIf(process.platform === "win32")(
+    "a settings file that is a link out of the vault is there",
+    () => {
+      const kept = join(bench.vault, "..", "kept-settings.yaml");
+      writeFileSync(kept, "schema_version: 1\n");
+      symlinkSync(kept, join(bench.vault, "Brain", "_brain.yaml"));
+      const r = report();
+      expect(r.state).toBe(AUTO_MIGRATION_STATE.pending);
+      expect(r.message).not.toContain("is missing");
+    },
+  );
+
   test("pending: the next start runs it", () => {
     bench.fx.write("Brain/_brain.yaml", "schema_version: 1\nprimary_agent: claude\n");
     const r = report();

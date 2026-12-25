@@ -2289,7 +2289,8 @@ var init_log_event_kinds = __esm(() => {
     lessonsApproved: "lessons-approved",
     lessonsDenied: "lessons-denied",
     lessonsPromoted: "lessons-promoted",
-    storeMigrationDone: "store-migration-done"
+    storeMigrationDone: "store-migration-done",
+    storeMigrationImport: "store-migration-import"
   };
 });
 

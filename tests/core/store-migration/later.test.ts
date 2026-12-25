@@ -32,6 +32,7 @@ import {
 } from "../../../src/core/store/switch-facts.ts";
 import { MIGRATION_DONE_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import { migrateStore } from "./fixtures/outcome.ts";
+import { isOwnLine } from "./fixtures/own-lines.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { readViewWriter } from "../../helpers/view-writer.ts";
@@ -60,13 +61,13 @@ const LOG_LINE = (text: string): string =>
   `${JSON.stringify({ ts: "2026-11-05T10:00:00Z", kind: "note", payload: { text } })}\n`;
 
 /**
- * Item keys whose records `device` wrote, leaving out the snapshot log
- * event each migration's own snapshot appends to its machine's log.
+ * Item keys whose records `device` wrote, leaving out the log lines each
+ * migration appends to its machine's log.
  */
 function importedBy(byKey: Map<string, StoreRecord[]>, device: string): string[] {
   return [...byKey]
     .filter(([, records]) => records.some((r) => r.device === device))
-    .filter(([, records]) => records[0]!.body["event_type"] !== "snapshot")
+    .filter(([, records]) => !isOwnLine(records[0]!))
     .map(([key]) => key)
     .toSorted();
 }

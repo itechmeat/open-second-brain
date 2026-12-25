@@ -86,6 +86,8 @@ function expected(s: State, route: string, whole: boolean): Answer {
       s.imports === "imports here" || !["unfinished", "rolled back"].includes(s.history);
     if (s.tree === "no tree" && showsRecords) return "refuses";
     if ((hasFiles(s) || s.place === "store inside") && !isKnown(s)) return "refuses";
+    // An empty folder may be this very vault, whose files and records are on their way.
+    if (!hasFiles(s) && s.place === "store outside" && !whole) return "refuses";
     return whenWhole;
   }
   if (s.tree === "tree with marker") return whenWhole;
@@ -107,7 +109,14 @@ const afterwards = (s: State): State => ({
   tree: s.tree === "no tree" && s.machine === "file machine" ? "empty tree" : s.tree,
 });
 
-/** A person named an empty folder a vault of its own, and then put the files of another in it. */
+/** `s` once the rest of the first machine's store is here, and nothing else changed. */
+const arrived = (s: State): State => ({
+  ...s,
+  history: completed(s.history),
+  imports: "imports here",
+});
+
+/** With the whole store here, a person named an empty folder a vault of its own, and then put the files of another in it. */
 const isNamedAnother = (s: State, route: string): boolean =>
   route === "brain init, then command" && s.place === "store outside" && !hasFiles(s);
 
@@ -140,7 +149,7 @@ describe("every state of a second machine", () => {
         first: answer,
         second:
           answer === "refuses"
-            ? "refuses"
+            ? expected(arrived(state), route, true)
             : answer === "imports" && route === "automatic"
               ? "nothing"
               : expected(afterwards(state), route, true),

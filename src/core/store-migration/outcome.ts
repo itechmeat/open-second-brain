@@ -107,6 +107,12 @@ export type MigrateStoreOutcome =
       readonly mode: "waiting";
       readonly ok: false;
       readonly device: string;
+      /**
+       * This run connected the machine to the store, finished a switch that was
+       * interrupted, or imported the vault's settings, before it had to wait: no
+       * memory was imported.
+       */
+      readonly began?: true;
       readonly wait: CutWait;
       /** What it waits for, in one sentence. */
       readonly reason: string;
@@ -114,12 +120,13 @@ export type MigrateStoreOutcome =
       readonly advice: string;
     };
 
-/** The answer of a machine that waits; nothing was written. */
-function waiting(store: StoreHandle, wait: CutWait): MigrateStoreOutcome {
+/** The answer of a machine that waits; nothing was written, unless the run `began`. */
+function waiting(store: StoreHandle, wait: CutWait, began = false): MigrateStoreOutcome {
   return {
     mode: "waiting",
     ok: false,
     device: store.device,
+    ...(began ? { began } : {}),
     wait,
     reason: describeWait(wait),
     advice: waitAdvice(wait, store.storeId),
@@ -149,11 +156,11 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // A run killed after its switch record still has to bind the vault it
     // migrated, claim the view writer and open the gate. Another vault
     // configured since is not bound by it: it takes the checks below.
-    finishInterruptedSwitch(vault, options.at, store, agent, host);
+    const finished = finishInterruptedSwitch(vault, options.at, store, agent, host);
     // Before the settings: a vault whose items this import cannot tell apart
     // from imported ones yet brings nothing at all.
     const wait = lateImportWait(vault, store);
-    if (wait !== null) return waiting(store, wait);
+    if (wait !== null) return waiting(store, wait, connected || finished);
     const bindingOptions = { configPath: options.at.configPath, dirs: options.at.dirs };
     const alreadyBound = vaultBindingStatus(vault, bindingOptions).state === "match";
     // A vault configured after this machine switched brings its operator
@@ -183,12 +190,21 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // The import records the automatic import's watermark at its final
     // pass, so that import starts from a point whose content is in the
     // store (`transition-watermark.ts`).
-    const result = importLateLegacyWrites(vault, options.at, store, agent, vaultId, {
-      preferenceText: host.preferenceText,
-      recordWatermark: true,
-      ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
-      ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
-    });
+    let result: TransitionResult;
+    try {
+      result = importLateLegacyWrites(vault, options.at, store, agent, vaultId, {
+        preferenceText: host.preferenceText,
+        recordWatermark: true,
+        ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
+        ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
+      });
+    } catch (error) {
+      // Sync brought the reason to wait after the look above.
+      if (error instanceof MigrationWaitingError) {
+        return waiting(store, error.wait, connected || finished || settings !== null);
+      }
+      throw error;
+    }
     // Everything of the vault is in the store only when the import settled
     // and held nothing back for a partition this machine lacks, as the
     // migration's verification demands. Only then does a vault configured

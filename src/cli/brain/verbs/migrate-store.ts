@@ -248,12 +248,16 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
   if (outcome.mode === "migration") return renderMigration(outcome);
   if (outcome.mode === "waiting") {
     const { wait } = outcome;
+    const written =
+      outcome.began === true
+        ? "no memory was imported, only this machine's connection or the settings of the vault"
+        : "nothing was written";
     if (wait.missing.length === 0) {
-      return `Device ${outcome.device} waits; nothing was written.\n${outcome.reason}\n${outcome.advice}\n`;
+      return `Device ${outcome.device} waits; ${written}.\n${outcome.reason}\n${outcome.advice}\n`;
     }
     const lines = [
       `Device ${outcome.device} waits for the brain store files of the first migration ` +
-        `(${wait.firstMachines.join(", ")}); nothing was written.`,
+        `(${wait.firstMachines.join(", ")}); ${written}.`,
       `missing or short shards (${wait.missing.length}):`,
       ...wait.missing.map((m) => `  ${m}`),
     ];

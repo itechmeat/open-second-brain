@@ -562,6 +562,7 @@ export const migrationCheck: DoctorCheck = {
       // keeps this machine off the records of a store beside it. Without its
       // settings file the settings check has said so.
       const aside =
+        !withholdsPrivate(ctx) &&
         m.legacyTreePresent &&
         !m.legacyDataPresent &&
         pathPresent(ctx.vault, join(brain, BRAIN_CONFIG_FILE))

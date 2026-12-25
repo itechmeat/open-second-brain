@@ -31,6 +31,7 @@ import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { isDeviceSwitched, MIGRATION_STREAM } from "../../../src/core/store/switch-facts.ts";
 import { LEGACY_TREE_REMOVED_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import { rollback } from "./fixtures/outcome.ts";
+import { isOwnLine } from "./fixtures/own-lines.ts";
 import { repairLaneEntryIds } from "../../../src/core/store-migration/lane-id-repair.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { readLanePage, writeLaneText } from "../../../src/core/store/lane-pages.ts";
@@ -407,10 +408,10 @@ describe("rollback", () => {
 
     const byId = new Map(a.records().map((r) => [r.id, r]));
     const replayed = result.replayed.map((id) => byId.get(id)!);
-    // The migration's own snapshot event was logged after the snapshot it
-    // records, so it is absent from the restored tree and written back too.
-    const ours = replayed.filter((r) => r.body["event_type"] !== "snapshot");
-    expect(replayed.length - ours.length).toBe(1);
+    // The migration's own two lines were logged after the snapshot was
+    // taken, so they are absent from the restored tree and written back too.
+    const ours = replayed.filter((r) => !isOwnLine(r));
+    expect(replayed.length - ours.length).toBe(2);
     expect(ours.map((r) => r.kind)).toEqual([
       "log-event",
       "signal",
