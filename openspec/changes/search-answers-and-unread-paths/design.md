@@ -41,15 +41,14 @@ No new file: the load figures of the search commands and tools are pinned, and a
 
 **Section.** The stored heading path belongs to the end of a chunk and is wrong for every third line. So the section is worked out for the place where the excerpt opens:
 
-1. No heading after the match inside the chunk: the stored path is right and is used. This shortcut holds on the owner's machine only; for another reader the headings are always replayed, because a heading above may be private.
-2. Otherwise the headings are replayed over the stored chunks of the document up to the match; a repeated overlap keeps the state of its first occurrence.
-3. No word of the query in the chunk (a semantic hit): the path that all text of the chunk shares. It may be empty, and then the field is absent.
+1. The headings are replayed over the stored chunks of the document up to the match; a repeated overlap keeps the state of its first occurrence.
+2. No word of the query in the chunk (a semantic hit): the path that all text of the chunk shares. It may be empty, and then the field is absent.
 
 Joined with ` > ` as the chunker writes it. For a caller on another machine a heading that lies inside a `<private>` region is left out of the path, and no section can be asked for by it. At most 240 characters, cut at the front so that the nearest heading stays. Rows carry `headingPath`, cards and CLI JSON `heading_path`.
 
 **Expand.** `brain_search_expand` and `o2b search expand` take `section` with the heading path of the card. The answer then holds the text of that section with its subsections instead of the note, and only the chunks that touch it. The path is needed because one chunk can hold several sections. If the note has two sections of that path, the one that touches the chunk is meant. No such section: a named refusal, never the whole note. Without `section` the answer is byte-identical to today's.
 
-**Dates.** Each row and card carries `dates`:
+**Dates.** Each row and card carries `dates`, flat fields each beside its source (`filed` and `filed_source`, and so on):
 
 | Field | Value | Source label |
 |---|---|---|
@@ -94,7 +93,7 @@ Files: `embeddings/query-embed.ts`, `semantic-phase.ts`, `belief-semantic-load.t
 
 One new file `src/core/search/annotations.ts` behind a new group `annotations` of the search door, loaded only by the two verbs and the tool.
 
-**Properties.** Takes the indexed pages, asks the filters of a search which of them the caller may see, reads their live front matter with the reader of the filter, and counts pages per key and value. The comparison is one function used by the filter and by the count, so in an index that is up to date a count equals the pages the filter admits. A filter judges `type`, `pinned` and `visibility` as indexed, so after an edit the listing is ahead until the next refresh. `type` and `visibility` are counted by their normalized form, as the filter compares them. Per key: number of pages, types (`string`, `number`, `boolean`, `list`), the ten most frequent values with their counts, the number of values not shown. `key` lists all values of one key; `min_count` and paging narrow the list only.
+**Properties.** Takes the indexed pages, asks the filters of a search which of them the caller may see, reads their live front matter with the reader of the filter, and counts pages per key and value. The comparison is one function used by the filter and by the count, so a count equals the pages the filter admits, also between an edit and the next refresh: a filter judges `type`, `visibility` and `pinned: true` as indexed, and the count asks the same stored columns. `type` and `visibility` are counted by their normalized form, as the filter compares them. A note deleted since the last refresh is in neither listing, though a search may still find it until then. Per key: number of pages, types (`string`, `number`, `boolean`, `list`, told from the written form), the ten most frequent values with their counts, the number of values not shown. `key` lists all values of one key; `min_count` and paging narrow the list only.
 
 **Comments.** Takes the pages whose stored text holds `<!--`, reads the live file and returns path, line and text of each comment that contains the given text; without a text, all. A comment inside a code fence is none. For a remote caller, comments inside a `<private>` region are left out. Ordered by path and line, with paging.
 
@@ -102,7 +101,9 @@ Both listings cover notes, not the records of the brain store. The scanner for c
 
 `brain_search_fields` takes `list` (`properties` or `comments`) and is of kind `read`. One tool, because each tool costs every session tokens.
 
-Cost: 1.3 s for 10,000 notes, measured; the search timeout applies.
+Cost on 10,000 notes in a warm process, measured: 0.2 s for the properties, 0.25 s for the comments; the search timeout applies.
+
+`properties` and `comments` as the first word after `o2b search` are verbs from now on; `o2b search query properties` searches for the word.
 
 ## 6. What the pack left out
 

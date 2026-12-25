@@ -2,7 +2,7 @@
 
 ### Requirement: The properties that can be filtered by are listed
 
-`o2b search properties` and `brain_search_fields` with `list` set to `properties` SHALL list the front matter keys of the indexed notes the caller may see, with the number of pages, the types and the most frequent values with their counts. In an index that is up to date the count of a value SHALL equal the number of pages the property filter of a search admits for it. A smallest count and paging SHALL narrow the list and SHALL NOT change a count.
+`o2b search properties` and `brain_search_fields` with `list` set to `properties` SHALL list the front matter keys of the indexed notes the caller may see, with the number of pages, the types and the most frequent values with their counts. The count of a value SHALL equal the number of pages the property filter of a search admits for it. A smallest count and paging SHALL narrow the list and SHALL NOT change a count.
 
 #### Scenario: Two states
 
@@ -18,6 +18,11 @@
 
 - **WHEN** one of the three pages is withheld from the caller
 - **THEN** the count of `done` is 2, and nothing states that a page is missing
+
+#### Scenario: An edit before the next refresh
+
+- **WHEN** a note was edited after the last refresh of the index
+- **THEN** the count of each value still equals the pages the filter of a search admits for it
 
 #### Scenario: A wrong argument
 

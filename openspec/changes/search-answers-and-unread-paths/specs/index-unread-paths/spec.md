@@ -7,7 +7,7 @@ A refresh of the index SHALL NOT delete a document whose file, or a folder above
 #### Scenario: A folder loses its permission
 
 - **WHEN** a folder with five indexed notes cannot be read and the index is refreshed
-- **THEN** the five notes are still found by search, and the run names the folder and the number five
+- **THEN** a search on the owner's machine still finds the five notes, and the run names the folder and the number five
 
 #### Scenario: A note was put on the ignore list
 

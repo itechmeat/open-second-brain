@@ -6,6 +6,12 @@ The group `diagnostics` is a read group for the checks of a brain: the sunset su
 
 The group `annotations` lists what the notes carry beside their text: the frontmatter keys and values a search can filter by, each with the number of notes, and the HTML comments with path and line. The count of a value equals the notes a search filtered by it admits for the same caller. Records of the brain store are not listed.
 
+`SearchOptions.details` asks for the section and the dates of each hit. The command line and `brain_search` set it, the hooks do not. Both are worked out from the stored chunks, without a change of the index.
+
+`prepareQueryEmbed` is the one gate before a query is embedded. It chooses the part of a long query that is sent, and the cache key of such a query says so, so an answer of an older rule is not served.
+
+The walk over the vault reports a path that is there and cannot be read. Only a path proven gone removes its notes from the index, and a rebuild that would lose notes it could not read is refused with `INDEX_SOURCE_UNREADABLE` unless the caller accepts the loss.
+
 A caller supplies a resolved search configuration. The resolver takes the operations it needs from its caller, the reading of the device id and the vault scope always, the custody of secrets and the decision model only when the configuration needs them, and the resolved configuration carries them on. A function refuses a value without a member it reads with a `MissingOperationError` that names the member, before it reads or writes a vault, an index or a store. A failure of any other kind that a search absorbs stays absorbed. The start of a background build comes from the caller.
 
 Indexing and searching write no note. The index can be deleted and built again from the vault and the store; feedback events are the only input of the learned weights, which are folded again from them.

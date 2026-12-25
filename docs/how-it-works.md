@@ -1592,12 +1592,15 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   text, a query is embedded. It applies the caller's reach and the
   price gate before any provider exists (a caller that is not local,
   under a positive `embedding_cost_gate_usd`, on an unpriced model, is
-  refused), then fits the query, instruction prefix included, to the
+  refused), then takes of a query of 500 characters or more, or of one
+  longer than the window, the last question, else the last sentence,
+  else the end, and fits that part, instruction prefix included, to the
   effective input window: `embedding_input_window_tokens`, then the
   curated model table, then unknown, which cuts nothing. The cut is at a
   code-point boundary under the ceiling token estimate, so it never sends
-  more than the window and treats every language alike. A refused or cut
-  query is disclosed by trail code (`semantic-cost-unpriced`,
+  more than the window and treats every language alike; the end is kept.
+  A refused, shortened or cut query is disclosed by trail code
+  (`semantic-cost-unpriced`, `semantic-query-shortened`,
   `semantic-query-truncated`, and `semantic-query-empty-fit` when the
   instruction prefix alone fills the window). A refused answer is never
   cached; a cut one is cached under a key that carries the effective

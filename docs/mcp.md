@@ -5145,7 +5145,7 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `semantic-cost-unpriced` in its retrieval trail. A query longer than
   the effective embedding input window (`embedding_input_window_tokens`,
   then the curated model table, then unknown, which cuts nothing) is cut
-  and records `semantic-query-truncated`; when the instruction prefix
+  to its end and records `semantic-query-truncated`; when the instruction prefix
   alone fills the window, an explicit semantic search and the
   `brain_context_pack` semantic belief order refuse with `INVALID_INPUT`,
   and a hybrid search falls back to keyword-only with
@@ -5291,3 +5291,29 @@ format characters), when it contains NUL, or when it exceeds the cap.
   with `note does not exist`, and a change a write of higher authority
   outranks (a human decision beside an agent's tombstone) is refused as
   not applied.
+- `brain_search` says of every hit which section it stands in and when it is
+  from. A row carries `headingPath` and `dates`, a card `heading_path` and
+  `dates`. `filed` is when the page came into the brain, with `filed_source`
+  `created_at`, `file_time` or `record_time`; `authored` is when it was
+  written, `unknown` when nothing states it; `content` is when what it tells
+  of took place, with `content_source` `validity`, `date` or `body`, and is
+  absent when the text states no such date. Below local reach a heading in a
+  private region is left out, and so is a date read from the body of a page
+  with such a region. `brain_search_expand` takes the path of a card as
+  `section` and returns that section with its subsections; a path the note
+  does not have is refused.
+- A query of 500 characters or more, or one longer than the effective
+  embedding input window, is embedded by its last question, else by its last
+  sentence, else by its end, while the keyword lane uses the whole query.
+  The answer carries a warning, and the retrieval trail records
+  `semantic-query-shortened` with `queryChars` and `embeddedChars`. Declared
+  `vec` and `hyde` passages are shortened by the window only.
+- A `skipped` entry of `brain_context_pack` carries `id`, `path`, `tokens`
+  and `reason`. `truncated` is true exactly when an entry was skipped as
+  `over-budget`, and `minimum_budget` then is the smallest `max_tokens` that
+  skips nothing for the budget. Character limits and the tail trim have their
+  own reasons and do not set it. Below local reach both cover only pages the
+  caller may read.
+- `INDEX_SOURCE_UNREADABLE` says that a rebuild of the index would have lost
+  notes it could not read. The message holds numbers and no path; the paths
+  are named on the command line of the machine that holds the brain.

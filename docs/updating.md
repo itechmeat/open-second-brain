@@ -1159,7 +1159,9 @@ weights.
 
 **Declare the input window of an uncurated model.** A query longer than
 the model's input window is now cut to it before the embed and the trail
-records `semantic-query-truncated`. For a model the curated table does
+records `semantic-query-truncated`. Of a query that long, and of any query
+of 500 characters or more, the last question is embedded, else the last
+sentence, else the end (`semantic-query-shortened`). For a model the curated table does
 not list the window is unknown and nothing is cut; set
 `embedding_input_window_tokens` to the model's window (in its own
 tokens) so long queries are cut and disclosed instead of truncated or
