@@ -849,9 +849,11 @@ export class MCPServer {
    * note to show when `notes` and one is due; `forWrite` when the call
    * is a tool whose kind is not `read`. Never fails the request: code that
    * cannot be loaded and an operation this server left out are named on
-   * standard error, and the next call looks again.
+   * standard error, and the next call looks again. A server started only
+   * to see whether it answers looks at no day.
    */
   private async checkDreamDay(notes: boolean, forWrite: boolean): Promise<string | null> {
+    if (this.onlyAnswers) return null;
     const { hostDetachedLauncher } = await openMaintenance().programs();
     const look = await loadDayLook();
     if (look === null) return null;
