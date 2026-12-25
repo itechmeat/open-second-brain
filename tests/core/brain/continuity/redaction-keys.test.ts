@@ -7,6 +7,7 @@ import * as fc from "fast-check";
 
 import { safeContinuityPayload } from "../../../../src/core/audit/continuity/redaction.ts";
 import { REDACTION_PLACEHOLDER, redactStructured } from "../../../../src/core/redactor.ts";
+import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import {
   credentialName,
   ordinaryName,
@@ -71,7 +72,8 @@ describe("a stored payload", () => {
   });
 
   test("a hidden value still marks the row private, and an absent one stays absent", () => {
-    const out = safeContinuityPayload({ password: "<private>x</private>", token: null });
+    const region = fakeCredential("<private>", VALUE_CORE, "</private>");
+    const out = safeContinuityPayload({ password: region, token: null });
     expect(out.payload).toEqual({ password: REDACTION_PLACEHOLDER, token: null });
     expect(out.private).toBe(true);
   });
