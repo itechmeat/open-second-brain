@@ -142,7 +142,13 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_design_note: { lists: [{ topic: WORDS }] },
   brain_diarize: { pages: [(name) => ({ entity: name })] },
   brain_distill_source: {
-    pages: [(name) => ({ source_path: note(name), claims: [{ text: WORDS }] })],
+    pages: [
+      // Asked once: what the first call files from a marked page is held like the page.
+      (name) => ({
+        source_path: note(name),
+        claims: [{ text: WORDS }, { text: `"${WORDS}"`, block: "^seen" }],
+      }),
+    ],
   },
   brain_doctor: { lists: [{}] },
   brain_dream: { lists: [{ action: "run", dry_run: true }] },
@@ -159,7 +165,7 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_health: { lists: [{}] },
   brain_hygiene: {
     test: "hygiene-members-reach.test.ts",
-    asks: [{ mode: "scan", detectors: ["tags", "frontmatter-tags", "capture-scope"] }],
+    asks: [{ mode: "scan", detectors: ["tags", "frontmatter-tags", "capture-scope", "freshness"] }],
   },
   brain_idea_discovery: { lists: [{}] },
   brain_idea_lineage: { pages: [(name) => ({ id: rule(name) })] },
@@ -177,6 +183,13 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
         source_path: note(name),
         summary: "A summary",
         entities: [{ category: "people", name: `Somebody ${name}` }],
+      }),
+      // A count is refused for a page that is nowhere, so for these in the same words.
+      (name) => ({
+        source_path: note(name),
+        summary: "A summary",
+        entities: [{ category: "people", name: `Nobody ${name}` }],
+        lines_read: 1,
       }),
     ],
   },

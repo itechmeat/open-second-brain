@@ -46,6 +46,7 @@ import {
   storeTargetRefusal,
   validateArtifact,
   validateTargetPath,
+  WRITE_SESSION_LANES_REL,
   writeSessionLaneRefusal,
 } from "./validate.ts";
 import {
@@ -56,6 +57,8 @@ import {
   type WriteSessionIntent,
   type WriteSessionRecord,
 } from "./types.ts";
+import { parseFrontmatterText } from "../../../vault.ts";
+import { BRAIN_SOURCE_KIND } from "../../path-constants.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
 import { heldInStore } from "../../../store/lane-entry-store.ts";
 import { withLaneLock, writeLaneText } from "../../../store/lane-pages.ts";
@@ -194,8 +197,23 @@ export interface SubmitToSessionInput {
   readonly policy: SessionSubmitPolicy;
 }
 
-/** The write binding check a session commit reads from its caller. */
-export type SessionBindingPolicy = Pick<NotesBindingPort, "checkWriteBinding">;
+/** A text about to be written that calls itself a source page: what it is of, and where it goes. */
+export interface SourcePageClaim {
+  /** The `source_path` as the text spells it. */
+  readonly sourcePath: string;
+  /** Vault-relative path the text is written to. */
+  readonly targetPath: string;
+  /** The vault-relative lanes a session writes to, where a page of the source may stand. */
+  readonly lanes: ReadonlyArray<string>;
+}
+
+/** The path of a page the source already has besides the target, or null when the text may be written. */
+export type SourcePageLookup = (vault: string, claim: SourcePageClaim) => string | null;
+
+/** The write binding check and the lookup of a source page a session commit reads from its caller. */
+export type SessionBindingPolicy = Pick<NotesBindingPort, "checkWriteBinding"> & {
+  readonly primarySourcePage: SourcePageLookup;
+};
 
 /** The schema pack read an artifact validation takes from its caller. */
 export type SessionSchemaPolicy = Pick<RuleCallerPort, "loadSchemaPack">;
@@ -204,9 +222,10 @@ export type SessionSchemaPolicy = Pick<RuleCallerPort, "loadSchemaPack">;
 export type SessionSubmitPolicy = SessionBindingPolicy & SessionSchemaPolicy;
 
 /** The operations a session commit reads from its policy value. */
-const SESSION_POLICY_MEMBERS = Object.freeze(["checkWriteBinding"] as const satisfies ReadonlyArray<
-  keyof SessionBindingPolicy
->);
+const SESSION_POLICY_MEMBERS = Object.freeze([
+  "checkWriteBinding",
+  "primarySourcePage",
+] as const satisfies ReadonlyArray<keyof SessionBindingPolicy>);
 
 /**
  * Refuse, before any read or write, a call whose policy value lacks an
@@ -219,7 +238,7 @@ export function requireSessionBindingPolicy(policy: unknown, consumer: string): 
 
 /** The operations the submit of an artifact session reads from its policy value. */
 const SESSION_SUBMIT_POLICY_MEMBERS = Object.freeze([
-  "checkWriteBinding",
+  ...SESSION_POLICY_MEMBERS,
   "loadSchemaPack",
 ] as const satisfies ReadonlyArray<keyof SessionSubmitPolicy>);
 
@@ -259,6 +278,11 @@ export function submitToSession(
   const errors: WriteSessionError[] = [
     ...validateArtifactForSession(vault, session, input.artifact, input.policy),
   ];
+  if (errors.length === 0) {
+    const text = textForTarget(vault, session, input.artifact);
+    const second = secondSourcePage(vault, session, text, input.policy);
+    if (second !== null) errors.push(second);
+  }
   if (session.intent === "create" && inspectExistingTarget(vault, session.targetPath) !== null) {
     errors.push(targetExists(session.targetPath));
   }
@@ -437,30 +461,36 @@ export function recordFailedAttempt(
   now: string,
 ): WriteSessionEnvelope {
   const attempts = session.attempts + 1;
+  const kept = Object.freeze(errors.map(withoutForeignPage));
   if (attempts >= session.retryCap) {
     const failed: WriteSessionRecord = Object.freeze({
       ...session,
       status: "failed" as const,
       attempts,
       updatedAt: now,
-      lastErrors: errors,
+      lastErrors: kept,
       failReason: "retry-cap",
       pendingArtifact: null,
     });
     saveWriteSession(vault, failed);
     auditTerminal(vault, failed, now);
-    return sessionEnvelope(failed);
+    return sessionEnvelope({ ...failed, lastErrors: errors });
   }
   const corrected: WriteSessionRecord = Object.freeze({
     ...session,
     status: "needs-correction" as const,
     attempts,
     updatedAt: now,
+    lastErrors: kept,
+    prompt: buildCorrectionPrompt(kept),
+  });
+  saveWriteSession(vault, corrected);
+  // The caller is told what it may know; the record holds no more than any reader may.
+  return sessionEnvelope({
+    ...corrected,
     lastErrors: errors,
     prompt: buildCorrectionPrompt(errors),
   });
-  saveWriteSession(vault, corrected);
-  return sessionEnvelope(corrected);
 }
 
 /** The refusal of a `create` whose target is taken. */
@@ -535,37 +565,40 @@ export function commitArtifact(
       now,
     );
   }
-  const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
-  // Read, joined and written in one turn, so of two sessions on this machine
-  // the second sees what the first committed.
-  const commit = (): boolean => {
+  // Read, joined and written in one turn, so of two sessions on one target the
+  // second sees what the first committed. Two targets have a lock each: two
+  // first pages of one source at the same moment both pass. The hygiene scan
+  // reports them when both lie in the folder of the source pages and the
+  // source is a file of the vault.
+  const commit = (): WriteSessionError | null => {
     const target = sessionTargetAt(vault, absolute);
     assertUnsettledFileAtReach(vault, absolute, target);
     if (target.kind === "unsettled") throw targetUnsettled(session.targetPath);
     const held = target.read();
-    if (session.intent === "create" && held !== null) return false;
-    let text = body;
-    if (session.intent === "merge" && held !== null) {
-      const mark = `<!-- o2b:ws-merge ${session.id} -->`;
-      text = `${held.replace(/\s+$/u, "")}\n\n${mark}\n\n${body}`;
-    } else assertKeepsPrivateParts(held ?? "", body, KEEP_PRIVATE_PART.write);
+    if (session.intent === "create" && held !== null) return targetExists(session.targetPath);
+    const text = textAfterCommit(session, held, artifact);
+    // Asked again on the text that is written: the source may have got its page
+    // while the session waited for an approval.
+    const second = secondSourcePage(vault, session, text, policy);
+    if (second !== null) return second;
+    if (session.intent !== "merge" || held === null) {
+      assertKeepsPrivateParts(held ?? "", text, KEEP_PRIVATE_PART.write);
+    }
     // Through the page store of the lanes: the page is an entry of the store
     // where this machine keeps its pages there, and a file elsewhere, so the
     // lists and the search that read the lane find it on both.
     writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
-    return true;
+    return null;
   };
-  let committed: boolean;
+  let refusal: WriteSessionError | null;
   try {
-    committed = heldInStore(vault, absolute) ? withLaneLock(vault, absolute, commit) : commit();
+    refusal = heldInStore(vault, absolute) ? withLaneLock(vault, absolute, commit) : commit();
   } catch (exc) {
     if (session.intent !== "create" || !(exc instanceof FileAlreadyExistsError)) throw exc;
     // Another writer took the target since the check above.
-    committed = false;
+    refusal = targetExists(session.targetPath);
   }
-  if (!committed) {
-    return recordFailedAttempt(vault, session, [targetExists(session.targetPath)], now);
-  }
+  if (refusal !== null) return recordFailedAttempt(vault, session, [refusal], now);
   const done: WriteSessionRecord = Object.freeze({
     ...session,
     status: "done" as const,
@@ -577,6 +610,125 @@ export function commitArtifact(
   saveWriteSession(vault, done);
   auditTerminal(vault, done, now);
   return sessionEnvelope(done);
+}
+
+// ----- One page per source ---------------------------------------------------
+
+/** The text a commit leaves at its target: the artifact, below what a merge finds there. */
+function textAfterCommit(
+  session: Pick<WriteSessionRecord, "id" | "intent">,
+  held: string | null,
+  artifact: string,
+): string {
+  const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
+  if (session.intent !== "merge" || held === null) return body;
+  return `${held.replace(/\s+$/u, "")}\n\n<!-- o2b:ws-merge ${session.id} -->\n\n${body}`;
+}
+
+/** {@link textAfterCommit} on what stands at the target now; only a merge reads it. */
+function textForTarget(vault: string, session: WriteSessionRecord, artifact: string): string {
+  const held =
+    session.intent === "merge"
+      ? sessionTargetAt(vault, join(vault, session.targetPath)).read()
+      : null;
+  return textAfterCommit(session, held, artifact);
+}
+
+/**
+ * The source a text is a source page of, as its frontmatter spells it, or null
+ * when it is no such page or states no source another page could share.
+ */
+function claimedSource(text: string): string | null {
+  let meta: Readonly<Record<string, unknown>>;
+  try {
+    [meta] = parseFrontmatterText(text);
+  } catch {
+    // Broken frontmatter has its own error, and no reader takes such a page for one.
+    return null;
+  }
+  const source = meta["source_path"];
+  if (meta["kind"] !== BRAIN_SOURCE_KIND || typeof source !== "string") return null;
+  return source.trim() === "" ? null : source;
+}
+
+/** The code of {@link secondSourcePage}. */
+const SOURCE_HAS_PAGE = "source-has-page";
+
+/**
+ * The refusal as the record of the session keeps it. The page it names was
+ * chosen for the caller that got the refusal; whoever reads the session later
+ * may not be allowed to read that page.
+ */
+function withoutForeignPage(error: WriteSessionError): WriteSessionError {
+  if (error.code !== SOURCE_HAS_PAGE) return error;
+  return Object.freeze({
+    ...error,
+    message:
+      "the source of this text already has a page: " +
+      "cite the source from a page of another kind, or open a session on the page it has",
+  });
+}
+
+/**
+ * The refusal of a text that would be one more source page of a source that
+ * has one, or null. Both ways on are named.
+ */
+function secondSourcePage(
+  vault: string,
+  session: WriteSessionRecord,
+  text: string,
+  policy: SessionBindingPolicy,
+): WriteSessionError | null {
+  const sourcePath = claimedSource(text);
+  if (sourcePath === null) return null;
+  const page = policy.primarySourcePage(vault, {
+    sourcePath,
+    targetPath: session.targetPath,
+    lanes: WRITE_SESSION_LANES_REL,
+  });
+  if (page === null) return null;
+  const ways = `cite the source from a page of another kind, or open a session on ${page}`;
+  return Object.freeze({
+    code: SOURCE_HAS_PAGE,
+    path: "source_path",
+    message:
+      session.status === "needs-review"
+        ? `the source ${sourcePath} has a page by now, ${page}; nothing was written: ${ways}`
+        : `the source ${sourcePath} already has a page, ${page}: ${ways}`,
+  });
+}
+
+export interface SessionTextInput {
+  readonly sessionId: string;
+  /** The text about to be submitted; without one, the text that waits for approval is meant. */
+  readonly artifact?: string;
+  readonly now?: string;
+}
+
+/**
+ * Whether the submit or the approval a caller is about to ask for would leave a
+ * source page. The session functions are synchronous, so a caller asks this
+ * first and loads the lookup only when it is needed; for every other text it
+ * hands in {@link noSourcePageNamed}. A panel commits its own note, never one.
+ */
+export function sessionNamesSourcePage(vault: string, input: SessionTextInput): boolean {
+  const { session } = readWriteSession(vault, input.sessionId, resolveNow(input.now));
+  const artifact = input.artifact ?? session?.pendingArtifact ?? null;
+  if (session === null || session.kind !== "artifact" || artifact === null) return false;
+  return claimedSource(textForTarget(vault, session, artifact)) !== null;
+}
+
+/**
+ * The lookup of a caller that saw no source page. It is reached only when the
+ * session or its target changed after the caller looked.
+ */
+export function noSourcePageNamed(): never {
+  const message =
+    "the text of this session became a source page while the call was being prepared; " +
+    "nothing was written; send the call again";
+  throw new WriteSessionRequestError(message, [
+    Object.freeze({ code: "source-page-unasked", path: "kind", message }),
+  ]);
 }
 
 /**

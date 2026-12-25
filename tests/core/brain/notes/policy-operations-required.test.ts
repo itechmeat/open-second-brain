@@ -406,7 +406,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "submitToSession",
-    members: ["checkWriteBinding", "loadSchemaPack"],
+    members: ["checkWriteBinding", "loadSchemaPack", "primarySourcePage"],
     prepare: () =>
       openArtifactSession(vault, {
         readDeviceId,
@@ -428,7 +428,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "approveSession",
-    members: ["checkWriteBinding"],
+    members: ["checkWriteBinding", "primarySourcePage"],
     prepare: () => {
       const id = openArtifactSession(vault, {
         readDeviceId,
@@ -458,7 +458,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "submitToPanelSession",
-    members: ["checkWriteBinding"],
+    members: ["checkWriteBinding", "primarySourcePage"],
     prepare: () =>
       openPanelSession(vault, {
         readDeviceId,
@@ -480,7 +480,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "dispatchSubmit",
-    members: ["checkWriteBinding", "loadSchemaPack"],
+    members: ["checkWriteBinding", "loadSchemaPack", "primarySourcePage"],
     prepare: () =>
       openArtifactSession(vault, {
         readDeviceId,

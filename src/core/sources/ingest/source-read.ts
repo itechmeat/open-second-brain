@@ -82,3 +82,29 @@ export function readSourceBounded(
     closeSync(fd);
   }
 }
+
+/** Decodes UTF-8 and refuses every other byte; a byte-order mark is no text. */
+const UTF8_TEXT = new TextDecoder("utf-8", { fatal: true });
+
+/** The byte that text files do not hold. */
+const ZERO_BYTE = 0;
+
+/** The text of a file that has lines, `null` for bytes that are no UTF-8 text. */
+export function textWithLines(bytes: Uint8Array): string | null {
+  if (bytes.includes(ZERO_BYTE)) return null;
+  try {
+    return UTF8_TEXT.decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The number of lines of a text as the tools that show files count them: its
+ * line feeds, plus one for a last line without one.
+ */
+export function lineCountOf(text: string): number {
+  let count = text.length > 0 && !text.endsWith("\n") ? 1 : 0;
+  for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) count += 1;
+  return count;
+}

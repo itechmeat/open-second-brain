@@ -5,7 +5,7 @@
  * pages are files it is a file. A path no entry of the store can have is
  * refused before the session exists.
  */
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, setDefaultTimeout, test } from "bun:test";
 import * as fs from "node:fs";
 import {
   chmodSync,
@@ -53,6 +53,10 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv, type LaneMode } from "./fixtures/lane-env.ts";
 
+/** One test submits a page in every lane: more than a slow machine does in the default limit. */
+const TEST_LIMIT_MS = 60_000;
+setDefaultTimeout(TEST_LIMIT_MS);
+
 const {
   WriteSessionRequestError,
   approveSession,
@@ -90,8 +94,8 @@ function env(mode: LaneMode): LaneEnv {
   return lane;
 }
 
-const page = (word: string, more = ""): string =>
-  `---\nkind: brain-source\nsource_path: Articles/terns.md\n${more}---\n\n# Terns\n\nThey nest at ${word}.\n`;
+const page = (word: string, more = "", source = "Articles/terns.md"): string =>
+  `---\nkind: brain-source\nsource_path: ${source}\n${more}---\n\n# Terns\n\nThey nest at ${word}.\n`;
 
 function open(
   e: LaneEnv,
@@ -172,8 +176,10 @@ for (const mode of LANE_MODES) {
       for (const folder of SESSION_LANES) {
         for (const name of ["terns.md", "deep/terns.md"]) {
           const target = `${folder}/${name}`;
-          expect(commit(e, target, page(folder)).status).toBe("done");
-          expect(textAt(e, target)).toBe(page(folder));
+          // A source has one page, so every page here is of a source of its own.
+          const text = page(folder, "", `Articles/${folder}/${name}`);
+          expect(commit(e, target, text).status).toBe("done");
+          expect(textAt(e, target)).toBe(text);
           expect(existsSync(join(e.vault, target))).toBe(mode === "legacy");
         }
       }

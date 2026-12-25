@@ -25,7 +25,12 @@
  * time-ranged query means. That rung stays recorded and unconsulted.
  */
 
-import { anchorIsEventTime, type EventAnchor, type EventAnchorSource } from "../event-anchor.ts";
+import {
+  anchorIsEventTime,
+  EVENT_ANCHOR_SOURCE,
+  type EventAnchor,
+  type EventAnchorSource,
+} from "../event-anchor.ts";
 import { readCachedFrontmatter } from "../result-filters.ts";
 import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { eventTimeInRange, parseValidityWindow, type ValidityWindow } from "../validity.ts";
@@ -148,7 +153,9 @@ export function createEventTimeResolver(
  * Present the materialised anchor in the shape every downstream time
  * filter already consumes, for the rungs that ARE event time. `invalid`
  * is always false: an anchor that could not be resolved was never
- * stored, so a stored one is by construction readable.
+ * stored, so a stored one is by construction readable. The validity window
+ * itself is declared, not inferred: it comes from the index where the page is
+ * a record of the store, whose frontmatter no file holds.
  */
 function anchorEventTime(anchor: EventAnchor | null): ResolvedEventTime {
   if (anchor === null || !anchorIsEventTime(anchor)) return NO_EVENT_TIME;
@@ -158,7 +165,7 @@ function anchorEventTime(anchor: EventAnchor | null): ResolvedEventTime {
       validUntilMs: anchor.endMs,
       invalid: false,
     }),
-    anchorSource: anchor.source,
+    anchorSource: anchor.source === EVENT_ANCHOR_SOURCE.validity ? null : anchor.source,
   });
 }
 

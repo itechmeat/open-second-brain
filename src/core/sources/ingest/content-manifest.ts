@@ -574,6 +574,12 @@ export interface UpdateManifestOptions {
    * guards the call the way the ingest pipeline already does.
    */
   readonly watermarks?: Readonly<Record<string, ManifestWatermarkRequest>>;
+  /**
+   * Other names of the recorded source, whose rows are dropped under the same
+   * lock. A row left under an older spelling is never recorded again, and one
+   * row of an older contract makes every batch plan offer every file.
+   */
+  readonly drop?: readonly string[];
 }
 
 /**
@@ -614,6 +620,7 @@ export function updateManifest(
   try {
     const entries: Record<string, ManifestEntry> = { ...readManifest(vault).entries };
     const live = computeExtractionContractFingerprint(vault);
+    for (const name of opts.drop ?? []) delete entries[canonicalNotePath(name)];
     for (const path of paths) {
       const canonical = canonicalNotePath(path);
       const abs = join(vault, canonical);

@@ -167,11 +167,19 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "WriteSessionRequestError",
       "abandonSession",
       "approveSession",
+      "noSourcePageNamed",
       "openArtifactSession",
       "sessionEnvelope",
+      "sessionNamesSourcePage",
       "sessionTargetWithheld",
     ],
-    types: ["SessionSubmitPolicy", "WriteSessionRequestReason"],
+    types: [
+      "SessionBindingPolicy",
+      "SessionSubmitPolicy",
+      "SourcePageClaim",
+      "SourcePageLookup",
+      "WriteSessionRequestReason",
+    ],
   },
   "./write-session/panel.ts": {
     values: ["dispatchSubmit", "openPanelSession", "submitToPanelSession"],
@@ -237,8 +245,8 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 80;
-const TYPE_COUNT = 61;
+const MEMBER_COUNT = 82;
+const TYPE_COUNT = 64;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;
 /** The compiler codes of an import of a name a module does not export. */

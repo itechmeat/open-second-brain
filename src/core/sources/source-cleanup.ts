@@ -46,7 +46,7 @@
 
 import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join, sep } from "node:path";
+import { join, posix, sep } from "node:path";
 
 import type { FrontmatterMap } from "../text/index.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
@@ -80,7 +80,7 @@ import {
 } from "../brain/path-constants.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { BRAIN_SOURCE_KIND } from "./ingest/ingest.ts";
-import { isSourceHidden } from "./intake/source-trust.ts";
+import { normalizeSourceIdentity, vaultShapedIdentity } from "./intake/source-trust.ts";
 import { manifestPath, readManifest, writeManifestAtomic } from "./ingest/content-manifest.ts";
 import { appendContinuitySourceInvalidation } from "../audit/continuity/store.ts";
 import { isoSecond } from "../paths/index.ts";
@@ -183,7 +183,10 @@ export interface SourceCleanupPlan {
   readonly mentions: ReadonlyArray<SourceCleanupEntry>;
   /** Original source file(s) outside `Brain/`; removed only with includeOriginals. */
   readonly originals: ReadonlyArray<string>;
-  /** Manifest key for the source, when the content manifest tracks it. */
+  /**
+   * Manifest key for the source, when the content manifest tracks it. Rows an
+   * earlier version kept for other spellings of the same path go with it.
+   */
   readonly manifestEntry: string | null;
   /** Paths actually removed this run (empty on a dry run). */
   readonly deleted: ReadonlyArray<string>;
@@ -268,16 +271,17 @@ export interface DeleteBySourceOptions {
 }
 
 /**
- * The spellings that name ONE subject, and the canonical form they all
- * reduce to.
+ * What names ONE subject, and the canonical form it all reduces to.
  *
- * `deleteBySource` has exactly one spelling - the canonical path of the
- * imported file, which is how the ingest pipeline stamps `source_path`
- * and how its provenance wikilinks are written. A NOTE is the same
- * subject reached from the other side and Obsidian writes it two ways,
- * `[[Projects/Note.md]]` and `[[Projects/Note]]`, so a tracer that knew
- * only the first would leave a solely-derived signal unmatched and report
- * it as a protected mention - a safe answer, but the wrong one.
+ * The subject of `deleteBySource` is a source, and every path that names the
+ * same file names it: a page an earlier version wrote for `./Articles/a.md`
+ * is forgotten with `Articles/a.md`. An address is compared as it is written.
+ *
+ * A NOTE is the same subject reached from the other side, compared by its
+ * path as written. Obsidian writes it two ways, `[[Projects/Note.md]]` and
+ * `[[Projects/Note]]`, so a tracer that knew only the first would leave a
+ * solely-derived signal unmatched and report it as a protected mention - a
+ * safe answer, but the wrong one.
  *
  * The bare `[[Note]]` spelling is deliberately NOT a member of any
  * identity built here. It resolves to one note only when exactly one note
@@ -291,20 +295,60 @@ interface SourceIdentity {
   readonly canonical: string;
   /** The subject as the caller spelled it, for `session_ref` equality. */
   readonly sourceFile: string;
-  /** Every wikilink / `source_path` spelling that names the subject. */
+  /** Every wikilink / `source_path` spelling that names the subject, once reduced. */
   readonly canonicalSpellings: ReadonlySet<string>;
   /** The same spellings in match order, for the wikilink probes. */
   readonly spellings: ReadonlyArray<string>;
+  /** What a target written on a page is reduced to before it is compared. */
+  readonly reduce: (target: string) => string;
+  /** Whether a link the {@link spellings} do not hold is reduced and compared too. */
+  readonly reducesLinks: boolean;
+  /**
+   * Whether a `#` after the subject begins a heading of it. Of a subject that
+   * could be an address (`example.org/a`) it could as well name another one.
+   */
+  readonly headingsAreOwn: boolean;
 }
 
-/** One canonical path, spelled one way: `deleteBySource`'s subject. */
-function exactSourceIdentity(sourceFile: string): SourceIdentity {
-  const canonical = canonicalNotePath(sourceFile);
+/** What every address with a scheme holds, and no path of a file needs. */
+const DOUBLED_SEPARATOR = "//";
+
+/**
+ * The path of a source that has not the shape of a place in the vault: a file
+ * at its top (`notes.txt`), or below a folder that could be a host
+ * (`v1.2/a.md`). Its `.` and `..` are resolved, and the answer is never empty;
+ * an address stays as it is written.
+ */
+function resolvedAsWritten(identity: string): string {
+  return identity.includes(DOUBLED_SEPARATOR) ? identity : posix.normalize(identity);
+}
+
+/** One source, whichever path names it: `deleteBySource`'s subject. */
+function fileSourceIdentity(vault: string, sourceFile: string): SourceIdentity {
+  // One trace meets the same few targets on many pages.
+  const reduced = new Map<string, string>();
+  const reduce = (target: string): string => {
+    const known = reduced.get(target);
+    if (known !== undefined) return known;
+    // Not `sourceIdentity`: that one keeps a spelling its verdict of trust
+    // rests on, and what is forgotten is the file. The vault itself reduces to
+    // an empty path, which names no source: a comparison with it would take in
+    // every page with a link into itself.
+    const path =
+      vaultShapedIdentity(vault, target) || resolvedAsWritten(normalizeSourceIdentity(target));
+    reduced.set(target, path);
+    return path;
+  };
+  const canonical = reduce(sourceFile);
   return Object.freeze({
     canonical,
     sourceFile,
     canonicalSpellings: new Set([canonical]),
     spellings: Object.freeze([canonical]),
+    reduce,
+    reducesLinks: true,
+    // Asked of the reduced path, so that it is one answer for every spelling.
+    headingsAreOwn: vaultShapedIdentity(vault, canonical) !== null,
   });
 }
 
@@ -323,12 +367,104 @@ function noteIdentity(notePath: string): SourceIdentity {
     sourceFile: notePath,
     canonicalSpellings: new Set(spellings),
     spellings: Object.freeze(spellings),
+    reduce: canonicalNotePath,
+    reducesLinks: false,
+    headingsAreOwn: true,
   });
 }
 
 /** Does `target` - any spelling - name this subject? */
 function namesSubject(identity: SourceIdentity, target: string): boolean {
-  return identity.canonicalSpellings.has(canonicalNotePath(target));
+  return identity.canonicalSpellings.has(identity.reduce(target));
+}
+
+/** The place of the next `char` at or after a position; asked for positions that only grow. */
+function nextOf(text: string, char: string): (from: number) => number {
+  let at = -1;
+  return (from) => {
+    if (at < from) at = text.indexOf(char, from);
+    if (at === -1) at = text.length;
+    return at;
+  };
+}
+
+/**
+ * The target of every wikilink of a text, before an alias. A target holds no
+ * `[`, so brackets left open before a link do not swallow it. One pass over
+ * the text, so that the time follows its length.
+ */
+function* linkTargets(text: string): Generator<string> {
+  const [open, bar, close] = [nextOf(text, "["), nextOf(text, "|"), nextOf(text, "]")];
+  for (let at = text.indexOf("[["); at !== -1; at = text.indexOf("[[", at + 1)) {
+    const from = at + 2;
+    const end = Math.min(bar(from), close(from));
+    if (end > from && open(from) > end && text.startsWith("]]", close(from))) {
+      yield text.slice(from, end);
+    }
+  }
+}
+
+/** The mark of an alias after the target of a link, and that of a heading. */
+const ALIAS_MARK = "|";
+const HEADING_MARK = "#";
+
+/** Does `text` hold a link to exactly `target`, alone, with an alias or, when asked, a heading? */
+function linksTo(text: string, target: string, withHeading: boolean): boolean {
+  const opened = `[[${target}`;
+  const close = nextOf(text, "]");
+  for (let at = text.indexOf(opened); at !== -1; at = text.indexOf(opened, at + 1)) {
+    const end = at + opened.length;
+    const marked = text[end] === ALIAS_MARK || (withHeading && text[end] === HEADING_MARK);
+    const tail = marked ? close(end) : end;
+    if (text.startsWith("]]", tail)) return true;
+  }
+  return false;
+}
+
+/**
+ * Does a link with this target name the subject, in full or, when asked,
+ * before a heading? A `#` begins a heading or is a letter of the file's name,
+ * and the subject's own path tells which.
+ */
+function targetNamesSubject(
+  identity: SourceIdentity,
+  target: string,
+  withHeading: boolean,
+): boolean {
+  // Reducing a path only takes segments away, and it looks at the disk.
+  const { canonical } = identity;
+  if (!canonicalNotePath(target).includes(canonical.slice(canonical.lastIndexOf("/") + 1))) {
+    return false;
+  }
+  if (namesSubject(identity, target.trim())) return true;
+  if (!withHeading) return false;
+  let heading = target.indexOf(HEADING_MARK);
+  for (let own = canonical.split(HEADING_MARK).length - 1; own > 0 && heading !== -1; own -= 1) {
+    heading = target.indexOf(HEADING_MARK, heading + 1);
+  }
+  return heading > 0 && namesSubject(identity, target.slice(0, heading).trim());
+}
+
+/** An entry of a list that is one wikilink, its target before an alias. */
+const ONE_LINK_RE = /^\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/;
+
+/** Does an entry of a page's `source` list name this subject? */
+function sourceLinkNamesSubject(identity: SourceIdentity, link: string): boolean {
+  if (!identity.reducesLinks) return namesSubject(identity, wikilinkTarget(link));
+  const target = ONE_LINK_RE.exec(link.trim())?.[1];
+  return target === undefined
+    ? namesSubject(identity, link.trim())
+    : targetNamesSubject(identity, target, identity.headingsAreOwn);
+}
+
+/** Does `text` link to this subject, under any spelling its identity takes in? */
+function linksToSubject(identity: SourceIdentity, text: string, withHeading: boolean): boolean {
+  if (identity.spellings.some((spelling) => linksTo(text, spelling, withHeading))) return true;
+  if (!identity.reducesLinks) return false;
+  for (const target of linkTargets(text)) {
+    if (targetNamesSubject(identity, target, withHeading)) return true;
+  }
+  return false;
 }
 
 /** Directories whose pages are per-item, single-source derived artifacts. */
@@ -339,19 +475,6 @@ const DERIVATION_DIRS: ReadonlyArray<string> = Object.freeze([
   BRAIN_ENTITIES_REL,
   BRAIN_RETIRED_REL,
 ]);
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
- * A wikilink to exactly `target`: `[[target]]`, `[[target|alias]]`, or
- * `[[target#heading]]`. Anchored on the `[[` boundary so `[[foo]]` never
- * matches `[[foobar]]`.
- */
-function wikilinkRegExp(target: string): RegExp {
-  return new RegExp(`\\[\\[${escapeRegExp(target)}(?:[|#][^\\]]*)?\\]\\]`);
-}
 
 function stringField(meta: FrontmatterMap, key: string): string | null {
   const value = meta[key];
@@ -402,6 +525,12 @@ interface RawMatch {
   readonly kind: SourceCleanupKind;
   readonly match: SourceCleanupMatch;
   readonly isIndexArtifact: boolean;
+  /**
+   * Whether what the page is of can be another source: it states the path of
+   * one as its own, or links to the subject only with a `#` that could belong
+   * to another address.
+   */
+  readonly ofAnotherSource: boolean;
   /** Structured source links this page carries (signal `source` array). */
   readonly sourceLinks: ReadonlyArray<string>;
   /** Structured evidence links this page carries (preference `evidenced_by`). */
@@ -441,17 +570,19 @@ function directMatch(
   // guard in computeDeletable and be auto-deleted as a first-pass wikilink
   // match, even when it is a shared fold.
   const evidencedBy = evidencedByLinks(meta);
+  const sourcePath = stringField(meta, "source_path");
+  const ofSubject = sourcePath !== null && namesSubject(identity, sourcePath);
   const base = {
     absPath,
     path: vaultRelative(absPath, vault),
     id: readId(meta, absPath),
     kind,
+    ofAnotherSource: sourcePath !== null && !ofSubject,
     sourceLinks,
     evidencedBy,
   };
 
-  const sourcePath = stringField(meta, "source_path");
-  if (sourcePath !== null && namesSubject(identity, sourcePath)) {
+  if (ofSubject) {
     return {
       ...base,
       match: "source_path",
@@ -462,13 +593,19 @@ function directMatch(
   const sessionRef = stringField(meta, "session_ref");
   if (
     sessionRef !== null &&
-    (sessionRef === identity.canonical || sessionRef === identity.sourceFile)
+    (sessionRef === identity.sourceFile || identity.reduce(sessionRef) === identity.canonical)
   ) {
     return { ...base, match: "session_ref", isIndexArtifact: false };
   }
 
-  if (identity.spellings.some((spelling) => wikilinkRegExp(spelling).test(text))) {
-    return { ...base, match: "wikilink", isIndexArtifact: false };
+  if (linksToSubject(identity, text, true)) {
+    const inFull = identity.headingsAreOwn || linksToSubject(identity, text, false);
+    return {
+      ...base,
+      match: "wikilink",
+      isIndexArtifact: false,
+      ofAnotherSource: base.ofAnotherSource || !inFull,
+    };
   }
 
   return null;
@@ -481,7 +618,7 @@ function directMatch(
  */
 function tracesSolelyToSource(raw: RawMatch, identity: SourceIdentity): boolean {
   for (const link of raw.sourceLinks) {
-    if (!namesSubject(identity, wikilinkTarget(link))) return false;
+    if (!sourceLinkNamesSubject(identity, link)) return false;
   }
   return true;
 }
@@ -500,7 +637,7 @@ function tracesSolelyToSource(raw: RawMatch, identity: SourceIdentity): boolean 
  */
 function hasStructuredProvenance(raw: RawMatch, identity: SourceIdentity): boolean {
   if (raw.match !== "wikilink") return true;
-  return raw.sourceLinks.some((link) => namesSubject(identity, wikilinkTarget(link)));
+  return raw.sourceLinks.some((link) => sourceLinkNamesSubject(identity, link));
 }
 
 interface Traced {
@@ -535,12 +672,21 @@ function traceReferences(vault: string, identity: SourceIdentity): Traced {
   // Second pass: a preference folded SOLELY from directly-derived signals
   // is itself a derived entry. One evidenced by any foreign signal is a
   // shared fold — reported, never auto-deleted.
-  const derivedSignalIds = new Set(rawMatches.filter((m) => m.kind === "signal").map((m) => m.id));
+  const derivedSignalIds = new Set(
+    rawMatches.filter((m) => m.kind === "signal" && !m.ofAnotherSource).map((m) => m.id),
+  );
   const alreadyMatched = new Set(rawMatches.map((m) => m.absPath));
+  // Signals of the inbox that stay (a retired or a staged one is no evidence).
+  // Two files can carry one id; the store holds it once.
+  const keptSignalIds = new Set<string>();
   if (storeOnly || existsSync(root)) {
     for (const absPath of walkBrainMarkdown(vault, root, storeOnly)) {
       if (alreadyMatched.has(absPath)) continue;
       const kind = classifyKind(vault, absPath);
+      if (kind === "signal" && !storeOnly && derivedSignalIds.size > 0) {
+        const page = brainPageAt(vault, absPath, storeOnly);
+        keptSignalIds.add(readId(page?.meta ?? {}, absPath));
+      }
       if (kind !== "preference") continue;
       // Unit F: unreachable `catch { continue }` removed - see directMatch
       // above. An unreadable page yields an empty map, so it has no
@@ -558,17 +704,27 @@ function traceReferences(vault: string, identity: SourceIdentity): Traced {
         kind,
         match: "evidenced_by",
         isIndexArtifact: false,
+        ofAnotherSource: false,
         sourceLinks: [],
         evidencedBy,
       });
     }
   }
 
+  // A signal that cites a second source stays, and so does a rule that rests on
+  // it, also where another page with the id of its signal goes.
+  const removedSignalIds = new Set<string>();
+  for (const raw of rawMatches) {
+    if (raw.kind !== "signal") continue;
+    const goes = !raw.ofAnotherSource && tracesSolelyToSource(raw, identity);
+    (goes ? removedSignalIds : keptSignalIds).add(raw.id);
+  }
+  for (const id of keptSignalIds) removedSignalIds.delete(id);
   const derived: SourceCleanupEntry[] = [];
   const mentions: SourceCleanupEntry[] = [];
   const structured = new Set<string>();
   for (const raw of rawMatches) {
-    const deletable = computeDeletable(vault, raw, identity, derivedSignalIds);
+    const deletable = computeDeletable(vault, raw, identity, removedSignalIds);
     const entry: SourceCleanupEntry = {
       path: raw.path,
       id: raw.id,
@@ -595,12 +751,14 @@ function computeDeletable(
   vault: string,
   raw: RawMatch,
   identity: SourceIdentity,
-  derivedSignalIds: ReadonlySet<string>,
+  removedSignalIds: ReadonlySet<string>,
 ): boolean {
   // The ingest summary page is always an index artifact to purge.
   if (raw.isIndexArtifact) return true;
   // Only per-item derivation pages are ever auto-deleted.
   if (!inDerivationDir(vault, raw.absPath)) return false;
+  // A link does not make the page of another source this source's.
+  if (raw.ofAnotherSource) return false;
   // A signal citing a second source is a shared observation — report it.
   if (!tracesSolelyToSource(raw, identity)) return false;
   // A preference folded from any foreign signal is a shared fold — report it.
@@ -610,7 +768,7 @@ function computeDeletable(
   // wikilink-matched shared preference reach `--confirm` deletion.
   if (raw.kind === "preference" && raw.evidencedBy.length > 0) {
     const targets = raw.evidencedBy.map((link) => wikilinkTarget(link));
-    if (!targets.every((t) => derivedSignalIds.has(t))) return false;
+    if (!targets.every((t) => removedSignalIds.has(t))) return false;
   }
   return true;
 }
@@ -693,14 +851,15 @@ function walkBrainMarkdown(vault: string, root: string, storeOnly: boolean): str
 }
 
 /**
- * Every Brain page tracing back to the EXACT source — the derived entries
- * and the protected mentions, merged and sorted by path. Read-only.
+ * Every Brain page tracing back to the EXACT source, whichever path names it:
+ * the derived entries and the protected mentions, merged and sorted by path.
+ * Read-only.
  */
 export function searchBySourceFile(
   vault: string,
   sourceFile: string,
 ): ReadonlyArray<SourceCleanupEntry> {
-  const { derived, mentions } = traceReferences(vault, exactSourceIdentity(sourceFile));
+  const { derived, mentions } = traceReferences(vault, fileSourceIdentity(vault, sourceFile));
   return Object.freeze([...derived, ...mentions].toSorted(byPath));
 }
 
@@ -871,7 +1030,7 @@ export function deleteBySource(
   opts: DeleteBySourceOptions,
 ): SourceCleanupPlan {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "deleteBySource");
-  const identity = exactSourceIdentity(sourceFile);
+  const identity = fileSourceIdentity(vault, sourceFile);
   const canonical = identity.canonical;
   const confirm = opts.confirm === true;
   const includeOriginals = opts.includeOriginals === true;
@@ -922,11 +1081,15 @@ export function deleteBySource(
   if (confirm && includeOriginals && originals.length > 0 && isStoreOnly({ vault })) {
     assertNoteVaultForWrite(vault, "delete_by_source removing originals");
   }
-  const manifestKey =
-    readManifest(vault).entries[canonical] !== undefined &&
-    !isSourceHidden(vault, canonical, opts.include)
-      ? canonical
-      : null;
+  // The row of the source, and any an earlier version kept for another
+  // spelling of it: one left behind would keep the file from being offered
+  // again.
+  const rowsOfSource = (rows: Readonly<Record<string, unknown>>): string[] =>
+    Object.keys(rows).filter((key) => namesSubject(identity, key));
+  // Asked of the path itself: a row can be kept for a spelling that is taken
+  // for a place in the vault while the path it names (`notes.txt`) is not.
+  const manifestKeys = included(canonical) ? rowsOfSource(readManifest(vault).entries) : [];
+  const manifestKey = manifestKeys.includes(canonical) ? canonical : (manifestKeys[0] ?? null);
   const blastRadius = derived.length + mentions.length + originals.length;
 
   /**
@@ -968,6 +1131,8 @@ export function deleteBySource(
   const deleted: string[] = [];
   const failed: SourceCleanupFailure[] = [];
   let manifestEntryRemoved = false;
+  /** How many rows went with it: one for each spelling the manifest held. */
+  let manifestRowsRemoved = 0;
   // Set when the manifest entry deliberately STAYED because an original's
   // removal failed (review L7) - the audit names the keep, and the result's
   // `manifestEntryRemoved` stays false.
@@ -1003,6 +1168,7 @@ export function deleteBySource(
     const reason =
       `${agent}: removed ${deleted.length} derived/original entr${deleted.length === 1 ? "y" : "ies"}` +
       `${manifestEntryRemoved ? " and the ingest manifest entry" : ""}` +
+      `${manifestRowsRemoved > 1 ? ` (kept under ${manifestRowsRemoved} spellings)` : ""}` +
       `${manifestEntryKeptForFailure ? " (ingest manifest entry kept: an original's removal failed)" : ""}` +
       `${includeOriginals ? " (originals included)" : ""}` +
       (failed.length > 0
@@ -1053,8 +1219,9 @@ export function deleteBySource(
       if (manifestKey !== null && existsSync(manifestPath(vault)) && !originalRemovalFailed) {
         const manifest = readManifest(vault);
         const entries = { ...manifest.entries };
-        if (entries[manifestKey] !== undefined) {
-          delete entries[manifestKey];
+        const rows = rowsOfSource(entries);
+        if (rows.length > 0) {
+          for (const row of rows) delete entries[row];
           // Round-trip the contract the manifest was read with (t_586d5d8b):
           // a cleanup that only removes an entry must not re-stamp the
           // extraction contract the remaining entries were recorded under -
@@ -1063,6 +1230,7 @@ export function deleteBySource(
           // them here would classify them `unchanged` forever and silently
           // forfeit the owed one-time reprocess.
           manifestEntryRemoved = writeManifestAtomic(vault, entries, manifest.contract);
+          manifestRowsRemoved = manifestEntryRemoved ? rows.length : 0;
         }
       }
     } catch (err) {

@@ -139,6 +139,8 @@ export const BRAIN_ANTICIPATORY_REL = posix.join(BRAIN_INTERNAL_STATE_REL, BRAIN
 export const BRAIN_BASES_REL = posix.join(BRAIN_ROOT_REL, "bases");
 /** Ingested source summary pages: `Brain/sources/src-<slug>.md` (v1.7.0). */
 export const BRAIN_SOURCES_REL = posix.join(BRAIN_ROOT_REL, "sources");
+/** Frontmatter `kind:` marker of a source page, the summary an ingest keeps of one source. */
+export const BRAIN_SOURCE_KIND = "brain-source";
 /** Cited research report pages: `Brain/reports/<date>-<slug>.md` (v1.7.0). */
 export const BRAIN_REPORTS_REL = posix.join(BRAIN_ROOT_REL, "reports");
 /** Source-distillation pages: `Brain/distillations/dist-<slug>.md` (t_2e2e959f). */
