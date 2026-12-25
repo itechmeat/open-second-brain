@@ -754,7 +754,7 @@ describe("probeRegisteredCommands", () => {
     writeConfig("");
     const cursorConfig = join(home, ".cursor", "mcp.json");
     writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
-    const filled = { env: { API_KEY: "${env:API_KEY}" } };
+    const filled = { env: { OWNER: "${env:USER}" } };
     clientConfig(cursorConfig, join(tmp, "bin", "gone-o2b"), "mcpServers", filled);
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.fail);
