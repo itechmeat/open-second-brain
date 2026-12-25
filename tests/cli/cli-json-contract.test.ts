@@ -135,13 +135,22 @@ describe("inherited CLI --json contract", () => {
       `Enter password: \n${secret}`,
       `secret: x token:\n${secret}`,
       `--rotate --password ${secret}`,
+      `Stored credentials:\n  password: ${secret}`,
+      `token:\npassword: ${secret}`,
+      `token:\n"password": "${secret}"`,
+      `token:\n--password ${secret}`,
+      `token:\n"two words ${secret}"`,
+      `sk-mytoken=${secret}`,
+      `--token mypassword: ${secret}`,
     ]) {
       expect(await redactSecrets(line)).not.toContain(secret);
     }
     const plain =
       "wrote notes/garden-plan-2026-08-16-long-name.md 3f2b8c9d-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
     expect(await redactSecrets(plain)).toBe(plain);
-    const flags = "flags: --token --rotate --password --check";
+    const flags = "flags: --token --rotate --password --check -v";
     expect(await redactSecrets(flags)).toBe(flags);
+    // A word behind one dash is a value that starts with it, not a flag.
+    expect(await redactSecrets("--password -plainword")).not.toContain("plainword");
   });
 });

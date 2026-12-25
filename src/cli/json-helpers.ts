@@ -81,19 +81,27 @@ export function ownsInternalJson(command: string, rest: ReadonlyArray<string>): 
  * them: the redactor would read the second as the value of the first.
  */
 const FLAG_BEFORE_FLAG_RE =
-  /(?<=(?:^|[\s"'])--?[a-z][a-z0-9-]{0,64})(?=[ \t]+--?[a-z][a-z0-9-]*(?:[\s"'\\]|$))/g;
+  /(?<=(?:^|[\s"'])--?[a-z][a-z0-9-]{0,64})(?=[ \t]+(?:--[a-z][a-z0-9-]*|-[a-z])(?:[\s"'\\]|$))/g;
+
+/** A pattern of the credential words of `words`, in every spelling. */
+function namesOf(words: ReadonlyArray<string>): string {
+  return words.map((word) => word.replaceAll("_", "[-_]?")).join("|");
+}
 
 /** The redactor's credential words where they end a longer word (`authtoken=`), with their value. */
-function gluedAssignment(words: ReadonlyArray<string>): RegExp {
-  const names = words.map((word) => word.replaceAll("_", "[-_]?")).join("|");
+function gluedAssignment(names: string): RegExp {
   return new RegExp(`((?:${names})\\s*[=:]\\s*)(?:"[^"]*"|'[^']*'|[^\\s]+)`, "gi");
 }
 
-/** The same with the value on a later line, as a prompt and its answer stand. */
-function assignmentAcrossLines(words: ReadonlyArray<string>): RegExp {
-  const names = words.map((word) => word.replaceAll("_", "[-_]?")).join("|");
+/**
+ * The start of a value the redactor does not read as one: under a word that
+ * ends in a credential word, or on a line after its label, as a prompt and
+ * its answer stand. A quoted value is read whole.
+ */
+function unreadValue(names: string): RegExp {
   return new RegExp(
-    `((?:${names})[ \\t]*[=:][ \\t]*\\r?\\n\\s*)(?:"[^"]*"|'[^']*'|(?:Bearer[ \\t]+)?[^\\s]+)`,
+    `((?<=[a-z0-9])(?:${names})\\s*[=:]\\s*|(?:${names})[ \\t]*[=:][ \\t]*\\r?\\n\\s*)` +
+      `(?:("[^"]*"|'[^']*')(?![ \\t]*[=:])|(?=\\S))`,
     "gi",
   );
 }
@@ -107,17 +115,25 @@ function assignmentAcrossLines(words: ReadonlyArray<string>): RegExp {
 export async function redactSecrets(text: string): Promise<string> {
   const { absentMark, REDACTION_PLACEHOLDER, redactRawOutput, SECRET_KEYS } =
     await import("../core/redactor.ts");
-  const mark = absentMark(text);
-  const read = text
-    .replace(assignmentAcrossLines(SECRET_KEYS), `$1${REDACTION_PLACEHOLDER}`)
-    .replace(FLAG_BEFORE_FLAG_RE, mark);
-  return redactRawOutput(read, {
+  const names = namesOf(SECRET_KEYS);
+  // The word at a value's mark is hidden last: it may be a label itself, and
+  // the redactor has to read the value behind it first.
+  const value = absentMark(text);
+  const marked = text.replace(
+    unreadValue(names),
+    (_match: string, label: string, quoted: string | undefined) =>
+      `${label}${quoted === undefined ? value : REDACTION_PLACEHOLDER}`,
+  );
+  const flag = absentMark(marked);
+  return redactRawOutput(marked.replace(FLAG_BEFORE_FLAG_RE, flag), {
     maxInput: Number.POSITIVE_INFINITY,
     redactUrlCredentials: true,
     redactVendorTokens: true,
   })
-    .replaceAll(mark, "")
-    .replace(gluedAssignment(SECRET_KEYS), `$1${REDACTION_PLACEHOLDER}`);
+    .replaceAll(flag, "")
+    .replace(new RegExp(`${value}(?:Bearer[ \\t]+)?\\S+`, "gi"), REDACTION_PLACEHOLDER)
+    .replaceAll(value, "")
+    .replace(gluedAssignment(names), `$1${REDACTION_PLACEHOLDER}`);
 }
 
 export async function withJsonFallback(
