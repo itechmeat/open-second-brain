@@ -1540,7 +1540,7 @@ function requireOwnerProtection(protectToOwner) {
   }
   return protectToOwner;
 }
-var APP_DIR_NAME = "open-second-brain", XDG_VARIABLE, POSIX_DEFAULT, MissingOperationError;
+var APP_DIR_NAME = "open-second-brain", XDG_VARIABLE, POSIX_DEFAULT, REPOSITORY_SCOPES, MissingOperationError;
 var init_platform_dirs = __esm(() => {
   XDG_VARIABLE = Object.freeze({
     config: "XDG_CONFIG_HOME",
@@ -1554,6 +1554,7 @@ var init_platform_dirs = __esm(() => {
     state: [".local", "state"],
     cache: [".cache"]
   });
+  REPOSITORY_SCOPES = new Set(["local", "worktree"]);
   MissingOperationError = class MissingOperationError extends TypeError {
     name = "MissingOperationError";
   };
