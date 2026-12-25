@@ -11,6 +11,13 @@ export const UNCLEAR_HEADS: ReadonlyArray<readonly [string, string]> = [
   ["a list that never closes", "---\nvisibility: [private\n---\nunclearmark\n"],
   ["a nested value", "---\nvisibility:\n  level: private\n---\nunclearmark\n"],
   ["a comment after the value", "---\nvisibility: private # for now\n---\nunclearmark\n"],
+  ["a word written as a tag", "---\nvisibility: #private\n---\nunclearmark\n"],
+  ["a marker written as a tag", "---\ntitle: T\naccess: #secret\n---\nunclearmark\n"],
+  ["a word in the comment", "---\nvisibility: # private\ntitle: T\n---\nunclearmark\n"],
+  [
+    "a second head with a word written as a tag",
+    "---\ntitle: T\n---\n---\nvisibility: #private\n---\nunclearmark\n",
+  ],
   ["a list under a comment", "---\nvisibility: # for now\n  - private\n---\nunclearmark\n"],
   ["a word under a comment", "---\nvisibility: # for now\n  private\n---\nunclearmark\n"],
   ["a marker with a list under a comment", "---\naccess: # us\n- secret\n---\nunclearmark\n"],

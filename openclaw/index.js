@@ -324,13 +324,9 @@ function atomicWriteFileSync(path, contents, opts = {}) {
     if (opts.writtenAt !== undefined)
       futimesSync(fd, opts.writtenAt, opts.writtenAt);
   }, (tmpPath) => {
-    const beforeAttempt = () => {
-      opts.beforeRename?.();
-      if (expected !== undefined)
-        assertExpectedBefore(target, expected);
-    };
     if (expected === null) {
-      beforeAttempt();
+      opts.beforeRename?.();
+      assertExpectedBefore(target, expected);
       try {
         if (linkedInto(tmpPath, target))
           return;
@@ -340,7 +336,7 @@ function atomicWriteFileSync(path, contents, opts = {}) {
         assertExpectedBefore(target, expected);
       }
     }
-    renameWithRetry(tmpPath, target, opts.retry, beforeAttempt);
+    renameOverExpected(tmpPath, target, expected, opts.retry, opts.beforeRename);
   }, opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 420, undefined, opts.exactMode);
   return true;
 }
@@ -368,12 +364,18 @@ function atomicCopyFileSync(source, target, opts = {}) {
   withTempFile(target, copy, (tmpPath) => {
     if (expected === null && linkedInto(tmpPath, target))
       return;
-    renameWithRetry(tmpPath, target, {}, () => {
-      if (expected !== undefined)
-        assertExpectedBefore(target, expected);
-    });
+    renameOverExpected(tmpPath, target, expected);
   }, opts.mode ?? accessOf(target) ?? 420, undefined, opts.exactMode);
   return written.digest("hex");
+}
+function renameOverExpected(tmpPath, target, expected, seams = {}, beforeAttempt) {
+  const rename = seams.rename ?? renameSync;
+  const lookAndRename = (from, to) => {
+    if (expected !== undefined)
+      assertExpectedBefore(to, expected);
+    rename(from, to);
+  };
+  renameWithRetry(tmpPath, target, { ...seams, rename: lookAndRename }, beforeAttempt);
 }
 function linkedInto(tmpPath, target) {
   try {
@@ -934,7 +936,7 @@ function declaresVisibilityUnclearly(raw, block = matchFrontmatterBlock(raw)) {
     if (sign === undefined && !item?.startsWith("?"))
       continue;
     const key = spelled.toLowerCase();
-    const value = valueOf(rest);
+    const value = valueOf(key, rest);
     if (key !== "visibility" && value !== "" && !unclearValue(key, value))
       continue;
     if (block === null || item !== undefined || sign !== ":")
@@ -997,13 +999,14 @@ function closedHead(lines, from = 0) {
     const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());
     if (declared === null || declared[5] === undefined)
       return false;
-    const [key, value] = [declared[4].toLowerCase(), valueOf(declared[6])];
+    const key = declared[4].toLowerCase();
+    const value = valueOf(key, declared[6]);
     return value === "" ? !listsPlainValues(key, at + 1) : unclearValue(key, value);
   });
 }
-function valueOf(rest) {
+function valueOf(key, rest) {
   const value = rest?.trim() ?? "";
-  return value.startsWith("#") ? "" : value;
+  return value.startsWith("#") && !unclearValue(key, value) ? "" : value;
 }
 function unclearValue(key, value) {
   if (STRUCTURED_VALUE_RE.test(value))
@@ -13960,13 +13963,16 @@ function preferenceRecordAuthority(record) {
   return copiedFrom(record)?.authority ?? recordAuthority(record);
 }
 function foldOrder(a, b) {
-  const ka = orderKey(a);
-  const kb = orderKey(b);
+  const ka = foldPlace(a);
+  const kb = foldPlace(b);
   return compareHlc(ka.hlc, kb.hlc) || (ka.device === kb.device ? 0 : ka.device < kb.device ? -1 : 1) || ka.copy - kb.copy || compareRecords(a, b);
 }
-function orderKey(record) {
+function foldPlace(record) {
   const from = copiedFrom(record);
   return from !== null ? { hlc: from.at, device: from.device, copy: -1 } : { hlc: parseHlc(record.hlc), device: record.device, copy: 0 };
+}
+function inFoldOrder(prepared) {
+  return prepared.some((record) => copiedFrom(record) !== null) ? prepared.toSorted(foldOrder) : prepared;
 }
 function offeredFields(record) {
   const all = Object.entries(record.body["fields"]);
@@ -13985,7 +13991,7 @@ function endsRetirement(offer, retirement) {
   if (typeof fields["unconfirmed_until"] !== "string")
     return false;
   const created = secondOf(fields["created_at"]);
-  const retired = Math.floor(orderKey(retirement.record).hlc.physical / 1000);
+  const retired = Math.floor(foldPlace(retirement.record).hlc.physical / 1000);
   return created !== null && created >= retired;
 }
 function holderOf(offers, name) {
@@ -14101,8 +14107,7 @@ function zeroCounters() {
   return Object.fromEntries(PREFERENCE_COUNTER_FIELDS.map((name) => [name, 0]));
 }
 function foldPreferences(input) {
-  const { records: prepared } = prepareRecords(withoutVoidedRepairs([...input]));
-  const records = prepared.some((r) => copiedFrom(r) !== null) ? prepared.toSorted(foldOrder) : prepared;
+  const records = inFoldOrder(prepareRecords(withoutVoidedRepairs([...input])).records);
   const existence = new RegisterSet;
   const fields = new RegisterSet;
   const fieldNames = new Map;
