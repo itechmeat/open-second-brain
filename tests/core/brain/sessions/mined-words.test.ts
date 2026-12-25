@@ -169,7 +169,8 @@ test("hiding twice is hiding once, and a text that waited hidden gives the same 
   expect(seen.block).toBeGreaterThan(1000);
   expect(seen.both).toBeGreaterThan(300);
   expect(seen.nothing).toBeGreaterThan(300);
-});
+  // About 1.5 s on its own; a loaded machine takes longer than the default of 5 s.
+}, 60_000);
 
 test("no tag is lost or made by hiding", async () => {
   const whole = new RegExp(`</?(?:${TAGS.join("|")})(?=[\\s<>]|$)`, "g");
