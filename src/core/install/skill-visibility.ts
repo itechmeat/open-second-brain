@@ -136,11 +136,13 @@ function comparedSkills(
     else if (held.some((there) => there !== true)) open.push(skill);
   }
   if (missing.length > 0) {
-    const { id, scope, inPlace } = enabled[0]!;
-    const update = `claude plugin update ${id}${scope === null ? "" : ` --scope ${scope}`}`;
-    const fix = inPlace
-      ? `bring the plugin in ${skillTextLine(folders[0]!)} up to date`
-      : `run "${update}" in ${vault}, or install the plugin again when it is current`;
+    // Every folder lacks them, and Claude Code may load any of these.
+    const steps = enabled.map(({ id, scope, inPlace, folder }) => {
+      if (inPlace) return `bring the plugin in ${skillTextLine(folder)} up to date`;
+      const update = `claude plugin update ${id}${scope === null ? "" : ` --scope ${scope}`}`;
+      return `run "${update}" in ${vault}, or install the plugin again when it is current`;
+    });
+    const fix = [...new Set(steps)].join(", and ");
     return {
       state: "hidden",
       detail:
@@ -160,7 +162,10 @@ function comparedSkills(
   return { state: "offered", detail: `${shipped.length} shipped skills are offered from ${where}` };
 }
 
-/** The skills of the package at `root`: the folders of `skills` that hold a `SKILL.md`. */
+/**
+ * The skills of the package at `root`: the folders of `skills` that hold a
+ * `SKILL.md`. One that cannot be looked at counts, so that it is compared.
+ */
 function shippedSkills(root: string): ReadonlyArray<string> {
   let names: ReadonlyArray<string>;
   try {
@@ -168,7 +173,7 @@ function shippedSkills(root: string): ReadonlyArray<string> {
   } catch {
     return [];
   }
-  return names.filter((name) => holdsSkill(root, name) === true).toSorted();
+  return names.filter((name) => holdsSkill(root, name) !== false).toSorted();
 }
 
 /** Whether the plugin folder `root` holds the skill; `null` when it cannot be looked at. */

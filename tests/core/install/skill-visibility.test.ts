@@ -201,6 +201,40 @@ describe("the skills Claude Code offers", () => {
     }
   });
 
+  test("a shipped skill that cannot be looked at is still compared", async () => {
+    without(copy, FIRST);
+    const closed = join(SHIPPED, FIRST, "SKILL.md");
+    const real = fs.statSync;
+    const looks = spyOn(fs, "statSync").mockImplementation(((...args: Parameters<typeof real>) => {
+      if (args[0] === closed) throw Object.assign(new Error("closed"), { code: "EACCES" });
+      return real(...args);
+    }) as typeof real);
+    try {
+      expect(await judged(row())).toEqual([READINESS_STATUS.fail, [FIRST]]);
+    } finally {
+      looks.mockRestore();
+    }
+  });
+
+  test("each installation that lacks a skill has its own step", async () => {
+    without(copy, FIRST);
+    const other = withSkills("other", [SECOND, ...OTHERS]);
+    const readFromFolder = withSkills("marketplace", [SECOND, ...OTHERS]);
+    const { status, detail } = await report(
+      listed(
+        row(),
+        row({ scope: "project", projectPath: vault, installPath: other }),
+        row({ scope: "local", projectPath: vault, readFromFolder }),
+      ),
+    );
+    expect([status, named(detail)]).toEqual([READINESS_STATUS.fail, [FIRST]]);
+    const [, fix = ""] = detail.split("fix: ");
+    expect(fix).toContain(`"claude plugin update ${ID} --scope user"`);
+    expect(fix).toContain(`"claude plugin update ${ID} --scope project"`);
+    expect(fix).toContain(`the plugin in ${readFromFolder} up to date`);
+    expect(fix).not.toContain("--scope local");
+  });
+
   test("a plugin loaded in place is judged by the folder it is loaded from", async () => {
     const readFromFolder = withSkills("marketplace");
     without(copy, FIRST);
