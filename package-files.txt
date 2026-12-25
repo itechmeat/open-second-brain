@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9742268 bytes
-# Maximum unpacked size: 33554567 bytes
+# Maximum packed size: 9781823 bytes
+# Maximum unpacked size: 33691954 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -391,6 +391,7 @@ src/cli/search-cron-template.ts
 src/cli/search.ts
 src/cli/search/helpers.ts
 src/cli/search/outcome-render.ts
+src/cli/search/verbs/annotations.ts
 src/cli/search/verbs/check.ts
 src/cli/search/verbs/event-anchor-backfill.ts
 src/cli/search/verbs/expand.ts
@@ -1594,6 +1595,7 @@ src/core/search/activation/decay.ts
 src/core/search/activation/store.ts
 src/core/search/activation/types.ts
 src/core/search/activity-line.ts
+src/core/search/annotations.ts
 src/core/search/attestation-index-stamp.ts
 src/core/search/authored-at.ts
 src/core/search/belief-semantic-load.ts

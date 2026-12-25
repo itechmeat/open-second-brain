@@ -7518,6 +7518,37 @@
                 "authoredAt": {
                   "type": "integer"
                 },
+                "headingPath": {
+                  "type": "string"
+                },
+                "dates": {
+                  "type": "object",
+                  "required": [
+                    "filed",
+                    "filed_source",
+                    "authored"
+                  ],
+                  "properties": {
+                    "filed": {
+                      "type": "string"
+                    },
+                    "filed_source": {
+                      "type": "string"
+                    },
+                    "authored": {
+                      "type": "string"
+                    },
+                    "authored_source": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "content_source": {
+                      "type": "string"
+                    }
+                  }
+                },
                 "score_breakdown": {
                   "type": "object",
                   "properties": {
@@ -7680,6 +7711,37 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "heading_path": {
+                  "type": "string"
+                },
+                "dates": {
+                  "type": "object",
+                  "required": [
+                    "filed",
+                    "filed_source",
+                    "authored"
+                  ],
+                  "properties": {
+                    "filed": {
+                      "type": "string"
+                    },
+                    "filed_source": {
+                      "type": "string"
+                    },
+                    "authored": {
+                      "type": "string"
+                    },
+                    "authored_source": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "content_source": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -7736,6 +7798,33 @@
           },
           "recall_hint": {
             "type": "string"
+          },
+          "before_window": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "title",
+                "date",
+                "source"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "title": {},
+                "date": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "evidence_pack": {
             "type": "object"
@@ -7876,6 +7965,7 @@
                         "semantic-vec-extension-unavailable",
                         "semantic-capability-blocked",
                         "semantic-cost-unpriced",
+                        "semantic-query-shortened",
                         "semantic-query-truncated",
                         "semantic-query-empty-fit",
                         "semantic-provider-unavailable",
@@ -7965,6 +8055,11 @@
             "type": "string",
             "maxLength": 32,
             "description": "Pagination cursor returned as next_cursor by a prior expand call."
+          },
+          "section": {
+            "type": "string",
+            "maxLength": 480,
+            "description": "The heading_path of the card: return that section with its subsections, not the whole note."
           },
           "agent_scope": {
             "type": "string",
@@ -8668,6 +8763,162 @@
           }
         },
         "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "brain_search_fields",
+      "description": "List the frontmatter keys brain_search can filter by, with types, values and page counts, or the HTML comments of notes with path and line. A value marked `cut` is only its beginning. Notes only, no store records.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "string",
+            "enum": [
+              "properties",
+              "comments"
+            ],
+            "description": "What to list."
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "properties: list every value of this key."
+          },
+          "min_count": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "properties: only values on at least this many pages."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "comments: only those that hold this exact text."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Entries per page (default 50)."
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Pagination cursor returned as next_cursor by a prior call."
+          },
+          "visibility": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "As in brain_search."
+          },
+          "agent_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          },
+          "session_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          },
+          "project_scope": {
+            "type": "string",
+            "description": "As in brain_search."
+          }
+        },
+        "required": [
+          "list"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "total",
+          "next_cursor"
+        ],
+        "properties": {
+          "properties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "pages",
+                "types",
+                "values",
+                "more_values"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "pages": {
+                  "type": "integer"
+                },
+                "types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "value",
+                      "count"
+                    ],
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "count": {
+                        "type": "integer"
+                      },
+                      "cut": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "more_values": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "line",
+                "text"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "next_cursor": {}
+        }
       },
       "annotations": {
         "readOnlyHint": true,

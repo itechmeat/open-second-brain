@@ -132,7 +132,15 @@ import {
   documentAttributesFromFrontmatter,
   readSchemaVersion,
 } from "./schema.ts";
-import { walkVault, WALK_SCOPE_MEMBERS, type WalkScope } from "./walker.ts";
+import {
+  unreadMessage,
+  type UnreadPath,
+  vaultVolume,
+  walkAdmits,
+  walkVault,
+  WALK_SCOPE_MEMBERS,
+  type WalkScope,
+} from "./walker.ts";
 import {
   dropForgottenRecords,
   forgetCatchUpState,
@@ -187,6 +195,7 @@ import {
   type IndexCheckReport,
   type IndexStats,
   type IndexStatusSnapshot,
+  type IndexUnreadPath,
   type PendingVectorCensus,
   type ResolvedEmbeddingConfig,
   type ResolvedSearchConfig,
@@ -207,6 +216,7 @@ import {
 } from "../sqlite-file-set.ts";
 import {
   clearParkMarker,
+  mayPass,
   restoreParkedIndexUnderLock,
   runIntegrityCheck,
   writeParkMarker,
@@ -249,6 +259,13 @@ export interface IndexVaultOptions {
   readonly force?: boolean;
   /** When true, bypass the embedding cost gate for this run. */
   readonly forceCost?: boolean;
+  /**
+   * When true, a rebuild publishes its index although notes of the live one
+   * are missing from it because they could not be read. A function is asked
+   * under the writer lock, and only when there are such notes. A refresh
+   * keeps such notes and does not look at this.
+   */
+  readonly skipUnreadable?: boolean | (() => boolean);
   readonly onFile?: (event: IndexProgressEvent) => void;
   /**
    * Cooperative deadline (t_06784b8d): checkpointed once per walked
@@ -307,6 +324,8 @@ interface MutableStats {
   /** What the phase kept from a provider on another machine, when it did. */
   embeddingsWithheld: EmbeddingWithheld | undefined;
   errors: Array<{ readonly path: string; readonly message: string }>;
+  /** Empty when every path was read; frozen out of the stats then. */
+  unread: ReadonlyArray<IndexUnreadPath>;
   frontmatterNotices: DegradationNotice[];
   relationViolations: IndexStats["relationViolations"];
   tierDrift: IndexStats["tierDrift"];
@@ -342,6 +361,7 @@ function newStats(): MutableStats {
     heldChunks: [],
     embeddingsWithheld: undefined,
     errors: [],
+    unread: [],
     frontmatterNotices: [],
     relationViolations: [],
     tierDrift: [],
@@ -390,6 +410,7 @@ function freezeStats(s: MutableStats, durationMs: number): IndexStats {
       : { embeddingsHeld: s.embeddingsHeld, heldChunks: Object.freeze([...s.heldChunks]) }),
     ...(s.embeddingsWithheld === undefined ? {} : { embeddingsWithheld: s.embeddingsWithheld }),
     errors: Object.freeze([...s.errors]),
+    ...(s.unread.length === 0 ? {} : { unread: s.unread }),
     frontmatterNotices: Object.freeze([...s.frontmatterNotices]),
     relationViolations: Object.freeze([...s.relationViolations]),
     tierDrift: Object.freeze([...s.tierDrift]),
@@ -625,6 +646,104 @@ export async function runIndex(
   return await indexInto(config, operations, opts);
 }
 
+/** The key of `map` that is `relPath` or a folder above it up to the vault root. */
+function nearestAbove(map: ReadonlyMap<string, unknown>, relPath: string): string | null {
+  let at = relPath;
+  for (;;) {
+    if (map.has(at)) return at;
+    if (at === "") return null;
+    at = at.slice(0, Math.max(0, at.lastIndexOf("/")));
+  }
+}
+
+/** What a walk could not look at, filled by the callbacks it is given. */
+class UnreadPaths {
+  /** By relative path, the first report of a path kept. */
+  readonly paths = new Map<string, UnreadPath>();
+  /** Folders the walk left out, with the path it was in them under. */
+  readonly #links = new Map<string, string>();
+
+  readonly note = (path: UnreadPath): void => {
+    if (!this.paths.has(path.relPath)) this.paths.set(path.relPath, path);
+  };
+
+  readonly linked = (relPath: string, walkedAs: string): void => {
+    this.#links.set(relPath, walkedAs);
+  };
+
+  /**
+   * The unread path that hides the note at `relPath`: its own, or a folder
+   * above it, also where the walk was in that folder under another path. Null
+   * when nothing above it was unread, so a walk that did not yield the note
+   * proves it gone.
+   */
+  above(relPath: string): string | null {
+    let path = relPath;
+    let left = Infinity;
+    for (;;) {
+      const own = nearestAbove(this.paths, path);
+      if (own !== null) return own;
+      // A path the walk took lies in no folder it left out, so each turn
+      // meets the next link further down and the last one ends the search.
+      const link = nearestAbove(this.#links, path);
+      if (link === null) return null;
+      const below = path.slice(link.length + 1);
+      // Two names that differ only in their Unicode form are one path here,
+      // so a link can lead to itself.
+      if (below.length >= left) return null;
+      left = below.length;
+      const walkedAs = this.#links.get(link)!;
+      path = walkedAs === "" ? below : `${walkedAs}/${below}`;
+    }
+  }
+}
+
+/** One more note under `key`. */
+function countNote(counts: Map<string, number>, key: string): void {
+  counts.set(key, (counts.get(key) ?? 0) + 1);
+}
+
+/** The report of the unread paths, in the order the walk met them. */
+function unreadReport(
+  unread: ReadonlyMap<string, UnreadPath>,
+  kept: ReadonlyMap<string, number>,
+  leftOut: ReadonlyMap<string, number> = new Map(),
+): ReadonlyArray<IndexUnreadPath> {
+  return Object.freeze(
+    [...unread.values()].map(({ relPath, message }) => {
+      const missing = leftOut.get(relPath) ?? 0;
+      return Object.freeze({
+        path: relPath === "" ? "." : relPath,
+        message,
+        kept: kept.get(relPath) ?? 0,
+        ...(missing === 0 ? {} : { leftOut: missing }),
+      });
+    }),
+  );
+}
+
+/** How the notes of the replaced index stand to the paths a rebuild could not read. */
+interface UnreadVerdict {
+  /** Notes of the replaced index the build lacks, by the unread path that hides them. */
+  readonly leftOut: ReadonlyMap<string, number>;
+  /** The replaced index could not be read, so nothing says which paths held notes. */
+  readonly unknown: boolean;
+}
+
+/**
+ * What a rebuild does with the paths its walk could not read, asked once
+ * the notes are in the build and before any text is embedded. Throws to
+ * refuse the build.
+ */
+type JudgeUnread = (unread: UnreadPaths, build: Store) => UnreadVerdict;
+
+/** What the build of a rebuild is given of the run around it. */
+interface RebuildRun {
+  readonly judgeUnread: JudgeUnread;
+  /** The volume of the vault at the first look of the run, see {@link walkVault}. */
+  readonly volume: number | null;
+}
+
 /**
  * @param outerProgress The RUN's counter when the caller owns it.
  * `reindexVault` does, because its run is not over when this build is:
@@ -638,10 +757,11 @@ async function indexInto(
   opts?: IndexVaultOptions,
   storeOverride?: Store,
   outerProgress?: ProgressCounter,
+  rebuild?: RebuildRun,
 ): Promise<IndexStats> {
   if (outerProgress !== undefined) {
     outerProgress.start(INDEX_STAGE.walk);
-    return await indexIntoRun(config, operations, outerProgress, opts, storeOverride);
+    return await indexIntoRun(config, operations, outerProgress, opts, storeOverride, rebuild);
   }
   const progress = progressCounter(OPERATION.reindex, opts?.onProgress);
   progress.start(INDEX_STAGE.walk);
@@ -656,8 +776,11 @@ async function indexIntoRun(
   progress: ProgressCounter,
   opts?: IndexVaultOptions,
   storeOverride?: Store,
+  rebuild?: RebuildRun,
 ): Promise<IndexStats> {
   assertVaultDirectory(config.vault);
+  // Before the wait for the writer lock, during which the disk can go away.
+  const volume = rebuild === undefined ? vaultVolume(config) : rebuild.volume;
   const t0 = Date.now();
   const ownsStore = !storeOverride;
   const store = storeOverride ?? (await Store.open(config, { mode: "write" }));
@@ -679,6 +802,7 @@ async function indexIntoRun(
       store.setState(CHUNKER_VERSION_STATE_KEY, String(CHUNKER_VERSION));
     }
     const seen = new Set<string>();
+    const unread = new UnreadPaths();
     // Changed docs declaring a frontmatter `kind`, for the tier-guard
     // post-pass (write-time-integrity-governance).
     const tieredDocs: Array<{
@@ -687,7 +811,7 @@ async function indexIntoRun(
       frontmatter: Record<string, unknown>;
     }> = [];
 
-    for (const file of walkVault(config, operations)) {
+    for (const file of walkVault(config, operations, unread.note, unread.linked, volume)) {
       // Cooperative deadline: abort between files, never mid-write.
       // Per-file document upserts are transactional, so a tripped
       // guard leaves a consistent (partially refreshed) index.
@@ -721,7 +845,17 @@ async function indexIntoRun(
           continue;
         }
 
-        const content = readUtf8(file.absPath);
+        let content: string;
+        try {
+          content = readUtf8(file.absPath);
+        } catch (e) {
+          // Bytes that were read and are no text are a fault of the note.
+          const message = e instanceof SearchError ? null : unreadMessage(e);
+          if (message === null) throw e;
+          unread.note({ relPath: file.relPath, message });
+          opts?.onFile?.({ path: file.relPath, kind: "error", message });
+          continue;
+        }
         // Reading (and below, chunking) one large note can take a while:
         // the lease is checked again before this file's first write, so a
         // write store that lost its lock meanwhile stops here.
@@ -914,14 +1048,37 @@ async function indexIntoRun(
       }
     }
 
+    // A note at or below a path that could not be read is not proven gone:
+    // it stays, as long as the scope rules still let it in.
+    const kept = new Map<string, number>();
+    const admits = unread.paths.size === 0 ? null : walkAdmits(config, operations);
     for (const [path] of existing) {
       writerLeaseCheckIn();
+      const hiddenBy = admits === null ? null : unread.above(path);
+      if (hiddenBy !== null && (seen.has(path) || admits?.(path) === true)) {
+        countNote(kept, hiddenBy);
+        continue;
+      }
       if (!seen.has(path)) {
         markLinkResolutionPending();
         store.deleteDocument(path);
         stats.deleted++;
         opts?.onFile?.({ path, kind: "deleted" });
       }
+    }
+    const verdict = rebuild?.judgeUnread(unread, store);
+    stats.unread = unreadReport(unread.paths, kept, verdict?.leftOut);
+    // An unread path that concerns no note is no failure. Without an index to
+    // ask, a run over the whole vault cannot tell that it does not. A path the
+    // walk gave is a note itself, one the index does not hold yet included.
+    const unknown = verdict?.unknown ?? (opts?.force === true && existing.size === 0);
+    const missed = stats.unread.filter(
+      (u) => u.kept > 0 || u.leftOut !== undefined || unknown || seen.has(u.path),
+    );
+    for (const u of missed) {
+      stats.errors.push({ path: u.path, message: u.message });
+      // A note told its own event when its read failed.
+      if (!seen.has(u.path)) opts?.onFile?.({ path: u.path, kind: "error", message: u.message });
     }
     // Store records are left out of the sweep above; an index whose vault
     // reads no store any more drops them here (design D5). A run that
@@ -1073,9 +1230,13 @@ async function indexIntoRun(
     // The SAME instant on a forced run: their equality is the
     // "this index resolved the whole vault" predicate the broken-link
     // ratchet verifies before it trusts a count (unit G).
-    if (opts?.force) store.setState(LAST_FULL_INDEX_AT_STATE_KEY, now);
-    // A completed forced run re-chunked every document it kept.
-    if (opts?.force) store.setState(CHUNKER_VERSION_STATE_KEY, String(CHUNKER_VERSION));
+    // A run that could not read notes did not.
+    if (opts?.force && missed.length === 0) store.setState(LAST_FULL_INDEX_AT_STATE_KEY, now);
+    // A completed forced run re-chunked every document it kept, but for
+    // those it could not read.
+    if (opts?.force && kept.size === 0) {
+      store.setState(CHUNKER_VERSION_STATE_KEY, String(CHUNKER_VERSION));
+    }
 
     // Bump the corpus-generation revision whenever the index actually
     // changed, so the persistent query cache (v0.20.0) is invalidated
@@ -1995,6 +2156,8 @@ async function reindexInto(
   const bakPath = config.dbPath + ".bak";
 
   assertVaultDirectory(config.vault);
+  // Before the wait for the writer lock, during which the disk can go away.
+  const volume = vaultVolume(config);
   mkdirSync(dirname(config.dbPath), { recursive: true });
 
   // Opened BEFORE the wait, not after it. `acquireWriterLock` can block
@@ -2045,6 +2208,28 @@ async function reindexInto(
           `neither: ${plan.reason}`,
       );
     }
+    // What a listing can tell of unread paths is told before anything is
+    // built: a refused rebuild has not read the store and leaves a staging
+    // file an earlier run may resume. A note whose content turns out
+    // unreadable is judged by the build itself, before it embeds.
+    const judgeUnread = (unread: UnreadPaths, build: Store | null): UnreadVerdict => {
+      if (unread.paths.size === 0) return { leftOut: new Map(), unknown: false };
+      // The index a stopped swap left parked is the live one.
+      restoreParkedIndexUnderLock(config.dbPath, lease);
+      const { skipUnreadable = false } = opts ?? {};
+      const live = liveNotePaths(config.dbPath, skipUnreadable === true);
+      if (live === null) return { leftOut: new Map(), unknown: true };
+      const hidden = notesHidden(live, unread, walkAdmits(config, operations));
+      if (hidden.length > 0) {
+        const accepted = typeof skipUnreadable === "function" ? skipUnreadable() : skipUnreadable;
+        if (!accepted) throw sourceUnreadable(unread.paths, hidden);
+      }
+      // A resumed build may hold such a note from the run it resumes.
+      const built = build?.listDocuments();
+      const missing = hidden.filter(({ path }) => built?.has(path) !== true);
+      return { leftOut: countByUnread(missing), unknown: false };
+    };
+    judgeUnread(listUnread(config, operations, opts, volume), null);
     recorder = new IndexBuildRecorder(config.dbPath, Date.now, () => leaseStillHeld(lease));
     sweepStagingClaims(config.dbPath);
     // Build into the temp file with an override config.
@@ -2116,6 +2301,8 @@ async function reindexInto(
       recorder.storeEnds();
     }
 
+    // Still true when the build ended in a refusal over its unread paths.
+    let judging = false;
     // `force: false` on resume lets the fastpath skip the files the
     // partial build already committed; a fresh build forces every file.
     // `onProgress` is dropped from the forwarded options: the build
@@ -2127,7 +2314,23 @@ async function reindexInto(
       { ...opts, force: !resume, onProgress: undefined },
       undefined,
       progress,
-    );
+      {
+        volume,
+        judgeUnread: (unread, build) => {
+          judging = true;
+          const verdict = judgeUnread(unread, build);
+          judging = false;
+          return verdict;
+        },
+      },
+    ).catch((e: unknown) => {
+      // Nothing is lost with a build this run began: it was refused before it
+      // embedded. One it resumed may hold embeddings of the run before, and
+      // the next run adds the notes it lacks.
+      // A lock another run took over leaves the file at that path to it.
+      if (!resume && judging && leaseStillHeld(lease)) discardStaging(newPath);
+      throw e;
+    });
     if (storeError !== null) stats = { ...stats, errors: [...stats.errors, storeError] };
 
     // Clear the marker so the swapped-in live index carries no staging
@@ -2381,6 +2584,111 @@ async function reindexInto(
     lease.release();
   }
 }
+
+/** A note of the live index, and the unread path that hides it. */
+interface HiddenNote {
+  readonly path: string;
+  readonly unreadPath: string;
+}
+
+/** The refusal of a rebuild that would lose notes it could not read. */
+function sourceUnreadable(
+  unread: ReadonlyMap<string, UnreadPath>,
+  hidden: ReadonlyArray<HiddenNote>,
+): SearchError {
+  const counts = countByUnread(hidden);
+  const losing = unreadReport(unread, counts).filter((u) => u.kept > 0);
+  // No path stands in the message: see `SearchErrorOptions.unread`.
+  return new SearchError(
+    "INDEX_SOURCE_UNREADABLE",
+    `the rebuild could not read ${hidden.length} note(s) the index holds, under ` +
+      `${losing.length} path(s), so it stopped and left the index as it was. ` +
+      "Make them readable and run it again, or publish an index without them: " +
+      "o2b search reindex --skip-unreadable",
+    {
+      unread: losing.map(({ path, kept, message }) => ({ path, notes: kept, message })),
+    },
+  );
+}
+
+function countByUnread(notes: ReadonlyArray<HiddenNote>): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const { unreadPath } of notes) countNote(counts, unreadPath);
+  return counts;
+}
+
+/**
+ * The notes among `live` that an unread path hides. A note that is gone, or
+ * that the scope rules no longer let in, is not one of them.
+ */
+function notesHidden(
+  live: ReadonlyArray<string>,
+  unread: UnreadPaths,
+  admits: (relPath: string) => boolean,
+): ReadonlyArray<HiddenNote> {
+  const hidden: HiddenNote[] = [];
+  for (const path of live) {
+    const unreadPath = unread.above(path);
+    if (unreadPath !== null && admits(path)) hidden.push({ path, unreadPath });
+  }
+  return hidden;
+}
+
+/** The unread paths a walk finds that lists and examines, and reads no content. */
+function listUnread(
+  config: ResolvedSearchConfig,
+  operations: IndexRunOperations,
+  opts: IndexVaultOptions | undefined,
+  volume: number | null,
+): UnreadPaths {
+  const unread = new UnreadPaths();
+  for (const file of walkVault(config, operations, unread.note, unread.linked, volume)) {
+    opts?.safeguard?.checkpoint();
+    writerLeaseCheckIn();
+    operations.throwIfAborted(opts?.signal, "index");
+    const message = deniedNote(file.absPath);
+    if (message !== null) unread.note({ relPath: file.relPath, message });
+  }
+  return unread;
+}
+
+/**
+ * The paths of the notes in the index at `dbPath`, store records left out;
+ * null when there is none or its table cannot be read. A plain connection
+ * and one column every schema version has: an older index is read here as
+ * well as a current one, and nothing about the file changes. A failure that
+ * may pass (a lock, a refused read) is an error, not an index without notes,
+ * unless the caller has accepted the loss.
+ */
+function liveNotePaths(dbPath: string, lossAccepted: boolean): ReadonlyArray<string> | null {
+  if (!existsSync(dbPath)) return null;
+  let db: Database | null = null;
+  try {
+    db = new Database(dbPath, { readonly: true });
+    db.run(`PRAGMA busy_timeout = ${LIVE_READ_BUSY_MS}`);
+    const storePrefix = `${STORE_RECORD_PATH_PREFIX}/`;
+    return db
+      .query<{ path: string }, [number, string]>(
+        "SELECT path FROM documents WHERE substr(path, 1, ?) != ?",
+      )
+      .all(storePrefix.length, storePrefix)
+      .map((row) => row.path);
+  } catch (e) {
+    if (lossAccepted || !mayPass(e)) return null;
+    throw new SearchError(
+      "INDEX_UNREADABLE",
+      "the rebuild could not read some notes, and could not ask the index at " +
+        `${dbPath} whether it holds them: ${e instanceof Error ? e.message : String(e)}. The index stays as it was; try again, ` +
+        "or publish an index without them: o2b search reindex --skip-unreadable",
+      { cause: e },
+    );
+  } finally {
+    closeDatabase(db);
+  }
+}
+
+/** How long the look at the live index waits for a search that writes its cache into it. */
+const LIVE_READ_BUSY_MS = 5_000;
 
 /** index_state key carrying the staging-build compatibility signature. */
 const REINDEX_SIGNATURE_KEY = "reindex_signature";
@@ -3406,8 +3714,23 @@ export interface IndexBehind {
   readonly unindexed: number;
   /** Stored mtime or size differs: the run would re-read and hash them. */
   readonly changed: number;
-  /** Stored paths the walk never saw: the run would delete them. */
+  /** Stored paths the walk proved gone: the run would delete them. */
   readonly deleted: number;
+  /**
+   * Paths that cannot be read now and whose stored notes the run would keep;
+   * those notes are in none of the counts. Absent when there are none.
+   */
+  readonly unread?: ReadonlyArray<IndexUnreadPath>;
+}
+
+/** The system's answer when the note at `absPath` exists and may not be read, else null. */
+function deniedNote(absPath: string): string | null {
+  try {
+    accessSync(absPath, constants.R_OK);
+    return null;
+  } catch (e) {
+    return unreadMessage(e);
+  }
 }
 
 /**
@@ -3423,7 +3746,8 @@ export interface IndexBehind {
  *   - `unindexed`: walked, no stored row;
  *   - `changed`: stored mtime (seconds) or size differs - the fastpath
  *     miss the next run must read and hash;
- *   - `deleted`: a stored path the walk never saw.
+ *   - `deleted`: a stored path the walk never saw and no unread path
+ *     hides; a hidden one is kept by the run and named under `unread`.
  *
  * Two deliberate semantics, shared with the fastpath this replicates:
  *
@@ -3456,29 +3780,37 @@ export async function indexBehindCount(
   try {
     const existing = store.listDocuments();
     const seen = new Set<string>();
+    const unread = new UnreadPaths();
     let unindexed = 0;
     let changed = 0;
-    for (const file of walkVault(config, scope)) {
+    for (const file of walkVault(config, scope, unread.note, unread.linked)) {
       seen.add(file.relPath);
       const prev = existing.get(file.relPath);
-      if (prev === undefined) {
-        unindexed++;
-      } else if (
-        prev.mtime !== Math.floor(file.stat.mtimeMs / 1000) ||
-        prev.size !== file.stat.size
-      ) {
-        changed++;
-      }
+      const same =
+        prev?.mtime === Math.floor(file.stat.mtimeMs / 1000) && prev.size === file.stat.size;
+      if (same && !indexedSnapshotStale(prev, file.stat)) continue;
+      // The next run cannot take up a note it is not allowed to read.
+      const message = deniedNote(file.absPath);
+      if (message !== null) unread.note({ relPath: file.relPath, message });
+      else if (prev === undefined) unindexed++;
+      else if (!same) changed++;
     }
+    const kept = new Map<string, number>();
+    const admits = unread.paths.size === 0 ? null : walkAdmits(config, scope);
     let deleted = 0;
     for (const path of existing.keys()) {
-      if (!seen.has(path)) deleted++;
+      const hiddenBy = admits === null ? null : unread.above(path);
+      if (hiddenBy !== null && (seen.has(path) || admits?.(path) === true)) {
+        countNote(kept, hiddenBy);
+      } else if (!seen.has(path)) deleted++;
     }
+    const keeping = unreadReport(unread.paths, kept).filter((u) => u.kept > 0);
     return Object.freeze({
       behind: unindexed + changed + deleted,
       unindexed,
       changed,
       deleted,
+      ...(keeping.length === 0 ? {} : { unread: Object.freeze(keeping) }),
     });
   } catch (e) {
     if (e instanceof MissingOperationError) throw e;

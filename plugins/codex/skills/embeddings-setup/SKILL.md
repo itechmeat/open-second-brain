@@ -130,8 +130,11 @@ until it is updated. Declaring a price never triggers a reindex.
 
 ### Declare the model's input window (uncurated models)
 
-A search query longer than the model's input window is cut to it before
-the embed and the trail names `semantic-query-truncated`. The window
+A search query of 500 characters or more, or one longer than the model's
+input window, is embedded by its last question, else its last sentence,
+else its end, and the trail names `semantic-query-shortened`. What is
+still longer than the window is cut to it before the embed, its end is
+kept, and the trail names `semantic-query-truncated`. The window
 comes from the curated model table; for a model it does not list the
 window is unknown and nothing is cut, so a serving stack that truncates
 silently or refuses long inputs does so unannounced. When the user knows

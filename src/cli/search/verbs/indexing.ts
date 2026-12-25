@@ -45,6 +45,8 @@ import {
   resolveConfig,
   resolveParkedTarget,
   searchAdvisoryStream,
+  terminalLine,
+  UNREAD_PATH_CAP,
   VAULT_FLAGS,
   type SearchVerbFlags,
 } from "../helpers.ts";
@@ -407,6 +409,10 @@ async function runFreshenChild(
  * which is the only place such a run can be read from afterwards and the
  * only thing its two rows pair on. `--unrecorded` marks a run started for a
  * request that may only read: it heals the same and records nothing.
+ *
+ * `--skip-unreadable` publishes the rebuilt index also when notes of the
+ * live one are missing from it because they could not be read; without it
+ * such a rebuild is refused and the live index stays.
  */
 export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<number> {
   const { flags } = parseFlags(argv, {
@@ -422,6 +428,7 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
     format: { type: "string" },
     "self-heal": { type: "string" },
     unrecorded: { type: "boolean" },
+    "skip-unreadable": { type: "boolean" },
   });
   return runAsReader(flagBoolean(flags, "unrecorded"), () => runSearchReindex(argv, flags));
 }
@@ -440,6 +447,15 @@ async function runSearchReindex(
     // through to a full reindex the caller never asked for.
     process.stderr.write(
       "search reindex: --interval and --format apply only with --cron-template\n",
+    );
+    return 2;
+  }
+  if (cronTemplate && flagBoolean(flags, "skip-unreadable")) {
+    // The script is printed the same for everyone; one without the flag
+    // would stop at the first note it cannot read.
+    process.stderr.write(
+      "search reindex: --skip-unreadable is not part of the template; print it without the flag " +
+        "and add the flag to the o2b search reindex line of the script\n",
     );
     return 2;
   }
@@ -494,6 +510,7 @@ async function runSearchReindex(
       safeguard: reindexSafeguard(flags),
       embeddings: flagBoolean(flags, "embeddings"),
       forceCost: flagBoolean(flags, "force-cost"),
+      skipUnreadable: flagBoolean(flags, "skip-unreadable"),
       signal: interrupt.signal,
       // The release step the rebuild prints names the index this rebuild
       // acts on: the target the caller resolved, carried in.
@@ -534,6 +551,23 @@ async function runSearchReindex(
     }
     if (err instanceof SafeguardAbortError) {
       return reportInterrupted(interrupt, err, flagBoolean(flags, "json"));
+    }
+    // The message names no path, because it travels further than this
+    // console (`SearchErrorOptions.unread`).
+    if (err instanceof SearchError) {
+      const unread = err.unread ?? [];
+      const named = flagBoolean(flags, "json") ? unread.length : UNREAD_PATH_CAP;
+      for (const u of unread.slice(0, named)) {
+        process.stderr.write(
+          `could not be read: ${terminalLine(u.path)} (${u.notes} indexed note(s)): ` +
+            `${terminalLine(u.message)}\n`,
+        );
+      }
+      if (unread.length > named) {
+        process.stderr.write(
+          `could not be read: ${unread.length - named} more path(s) (--json names all)\n`,
+        );
+      }
     }
     throw err;
   } finally {
@@ -698,6 +732,18 @@ function jsonForStats(
           }),
     },
     errors: stats.errors.map((e) => ({ path: e.path, message: e.message })),
+    // Conditional: a run that read every path emits the payload it emitted
+    // before this field existed.
+    ...(stats.unread === undefined
+      ? {}
+      : {
+          unread: stats.unread.map((u) => ({
+            path: u.path,
+            kept: u.kept,
+            ...(u.leftOut === undefined ? {} : { left_out: u.leftOut }),
+            message: u.message,
+          })),
+        }),
     // Unit F. Conditional so a vault with no malformed frontmatter emits
     // exactly the payload it emitted before this field existed.
     ...(stats.frontmatterNotices.length > 0
@@ -732,6 +778,21 @@ function jsonForStats(
   };
 }
 
+/** The paths the run could not read, with what became of the notes under each. */
+function renderUnread(unread: NonNullable<IndexStats["unread"]>): string[] {
+  const lines = [`  could not be read: ${unread.length} path(s)`];
+  for (const u of unread.slice(0, UNREAD_PATH_CAP)) {
+    const left = u.leftOut === undefined ? "" : `, ${u.leftOut} left out`;
+    lines.push(
+      `    - ${terminalLine(u.path)}: ${u.kept} indexed note(s) kept${left} (${terminalLine(u.message)})`,
+    );
+  }
+  if (unread.length > UNREAD_PATH_CAP) {
+    lines.push(`    - and ${unread.length - UNREAD_PATH_CAP} more (--json lists all)`);
+  }
+  return lines;
+}
+
 function renderStatsHuman(stats: IndexStats, cfg: ResolvedSearchConfig): string {
   const lines: string[] = [];
   // With no vault the index holds the brain store's records only.
@@ -764,9 +825,18 @@ function renderStatsHuman(stats: IndexStats, cfg: ResolvedSearchConfig): string 
   if (stats.chunkWindow !== undefined) {
     lines.push(`  chunk window: ${describeChunkWindow(stats.chunkWindow)}`);
   }
-  if (stats.errors.length > 0) {
+  if (stats.unread !== undefined) lines.push(...renderUnread(stats.unread));
+  // An unread path whose notes were kept or left out stands in its own block,
+  // with what the system said. Any other of the errors only shows here.
+  const unread = new Set(
+    stats.unread?.filter((u) => u.kept > 0 || u.leftOut !== undefined).map((u) => u.path),
+  );
+  const errors = stats.errors.filter((e) => !unread.has(e.path));
+  if (errors.length > 0) {
     lines.push(`  errors:`);
-    for (const e of stats.errors) lines.push(`    - ${e.path}: ${e.message}`);
+    for (const e of errors) {
+      lines.push(`    - ${terminalLine(e.path)}: ${terminalLine(e.message)}`);
+    }
   }
   // Unit F. Below the errors block and only when non-empty: these files
   // indexed successfully, they just lost a frontmatter field.

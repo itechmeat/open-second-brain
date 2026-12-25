@@ -15,6 +15,7 @@
         "Filters by path, property, chunk kind, link degree, event time, visibility and owner",
         "Returns full chunks or 240-char cards that `search expand` and `brain_search_expand` page into the note",
         "`explain` adds per-result score breakdowns (MCP) and, only with the trust gate on, a decision trace",
+        "Lists the properties a search can filter by, with page counts, and the HTML comments of the notes",
         "Shortlists the notes worth reading by multi-hop link BFS without reading them (`search plan`)",
         "Judges by prompt shape whether recall should run, without searching (`brain_recall_gate`)"
       ],
@@ -25,8 +26,16 @@
         "Lane weights, `--source` and `--expand` are CLI-only; the served MCP schema omits them"
       ],
       "surfaces": {
-        "cli": ["search", "search query", "search expand", "search plan", "brain sgrep"],
-        "mcp": ["brain_search", "brain_search_expand", "brain_recall_gate"],
+        "cli": [
+          "search",
+          "search query",
+          "search expand",
+          "search plan",
+          "search properties",
+          "search comments",
+          "brain sgrep"
+        ],
+        "mcp": ["brain_search", "brain_search_expand", "brain_search_fields", "brain_recall_gate"],
         "hooks": ["pretool-orient"]
       },
       "docs": [

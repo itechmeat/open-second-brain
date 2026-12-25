@@ -33,7 +33,11 @@ import {
   emptyOutcome,
   withIndexStale,
 } from "./pipeline/outcome.ts";
-import { applyPostRankPhases, chunksWithheldFromEmbedding } from "./pipeline/post-rank.ts";
+import {
+  admitOutsideRange,
+  applyPostRankPhases,
+  chunksWithheldFromEmbedding,
+} from "./pipeline/post-rank.ts";
 import { embeddingTextLeavesMachine } from "./provider-consent.ts";
 import { cachedAnswerAdmitted, resolvePoolFilters } from "./pipeline/pool-filters.ts";
 import { resolveQueryShape } from "./pipeline/query-shape.ts";
@@ -68,6 +72,7 @@ import { precomputedAnswerAdmitted } from "./brain-store/entity-filter.ts";
 import { describeIndexBuild } from "./build-progress.ts";
 import { catchUpBrainStore, type CatchUpResult } from "./brain-store/catch-up.ts";
 import { resolveEffectiveWeights } from "./pipeline/weights.ts";
+import { openInstantsOf, withHitDetails, withOpenInstants } from "./cards.ts";
 import { detectHybridDegrade } from "./enrich.ts";
 import { isAbortError } from "./embeddings/http-util.ts";
 import type { CacheProbe } from "./pipeline/cache-slot.ts";
@@ -81,9 +86,10 @@ import type { FrontmatterCache } from "../brain/artifact-ref-view.ts";
 import { Store } from "./store.ts";
 import { SearchError } from "./search-error.ts";
 import { sha256Hex } from "../integrity/index.ts";
-import { MissingOperationError } from "../paths/index.ts";
+import { MissingOperationError, resolvedTransportReach, TRANSPORT_REACH } from "../paths/index.ts";
 import type { BrainSearchResult } from "./search-result.ts";
 import type {
+  EarlierNote,
   IterativeStopReason,
   ResolvedSearchConfig,
   SearchRequestOptions,
@@ -538,6 +544,29 @@ export async function runSearch(
     // and re-parsed by the next.
     const frontmatterCache: FrontmatterCache = new Map();
 
+    // The section and the dates of each hit, for a caller that asked for
+    // them. They are cached with the answer.
+    const detailed = (outcome: SearchOutcome): SearchOutcome =>
+      opts.details === true
+        ? withHitDetails(outcome, {
+            store,
+            config: effectiveConfig,
+            frontmatterCache,
+            query,
+            transportReach: opts.transportReach,
+            nowMs,
+          })
+        : outcome;
+
+    const instantsFor = (outcome: SearchOutcome): string | undefined =>
+      openInstantsOf(outcome, {
+        store,
+        config: effectiveConfig,
+        frontmatterCache,
+        transportReach: opts.transportReach,
+        nowMs,
+      });
+
     // The composite deadline starts on the request's clock and rides the
     // mutable warning/degradation sinks created just above, so its fire
     // note lands in the same envelope as every lane's own sentence.
@@ -597,6 +626,7 @@ export async function runSearch(
           sessionFocus,
           tuned: request.tuned,
           planHash: shape.basePlan.planHash,
+          semanticLaneQuery: shape.semanticLaneQuery,
           reservedEntities: () =>
             reservedEntityIds(composed, effectiveConfig.vault, opts.transportReach),
         })
@@ -632,13 +662,19 @@ export async function runSearch(
           store,
           frontmatterCache,
           snapshot: operations,
-        });
+        }) &&
+        // A score tells the instant it was computed from.
+        cache.rankedInstants === instantsFor(cache.hit);
       if (
         callerAdmitted &&
         (cachedToken === undefined ||
           !iterativeTokenSpent(store, effectiveConfig, cachedToken, nowMs))
       ) {
-        return served(cache.hit);
+        // A heading put in a private region since the row was cached, in an
+        // edit the index has not ingested, is told to nobody else: below
+        // local reach the details are worked out again.
+        const local = resolvedTransportReach(opts.transportReach) === TRANSPORT_REACH.local;
+        return served(local ? cache.hit : detailed(cache.hit));
       }
     }
     // A deadline-degraded answer is keyword-only under a key that promises
@@ -652,7 +688,7 @@ export async function runSearch(
         (d) => d.code === RETRIEVAL_DEGRADATION.semanticCostUnpriced,
       );
       if (cache.slot !== null && deadline?.hasFired() !== true && !configBound) {
-        persistCachedOutcome(store, cache.slot, outcome);
+        persistCachedOutcome(store, cache.slot, outcome, () => instantsFor(outcome));
       }
       return outcome;
     };
@@ -1098,8 +1134,14 @@ export async function runSearch(
     // never bodies - and the assembly's content tier pulls bodies for the
     // ranked rows (bounded by the rank cap) before MMR reads them. Peak
     // content memory drops from O(candidates) to O(rankCap).
-    const hydrated = store.hydrateChunkRefs(idsList);
+    const hydrated = withOpenInstants(store.hydrateChunkRefs(idsList), {
+      config: effectiveConfig,
+      frontmatterCache,
+      transportReach: opts.transportReach,
+      nowMs,
+    });
 
+    let earlierNotes: (results: ReadonlySet<string>) => ReadonlyArray<EarlierNote> = () => [];
     if (timeRange !== null) {
       const inRange = filterCandidatesInRange({
         hydrated,
@@ -1111,7 +1153,20 @@ export async function runSearch(
       });
       keywordHits = inRange.keywordHits;
       semanticHits = inRange.semanticHits;
-      for (const w of inRange.warnings) warnings.push(w);
+      const outside = admitOutsideRange({
+        operations,
+        store,
+        config: effectiveConfig,
+        opts,
+        query,
+        structured: shape.structured,
+        frontmatterCache,
+        nowMs,
+        filtered: inRange,
+        sinceMs: timeRange.sinceMs,
+      });
+      for (const w of outside.warnings) warnings.push(w);
+      ({ earlierNotes } = outside);
     }
 
     const signals = collectCandidateSignals({
@@ -1252,6 +1307,7 @@ export async function runSearch(
       poolSize,
       degraded,
       corpus,
+      beforeWindow: earlierNotes(new Set(results.map((r) => r.path))),
       // The arm's reach-gated paths ride into the outcome builder so
       // the retrieval trail renders them; empty (arm off) projects to
       // no trail entry at all.
@@ -1264,7 +1320,7 @@ export async function runSearch(
       // no-marker outcome serializes exactly as before.
       ...(iterativeMarker !== null ? { iterative: iterativeMarker } : {}),
     });
-    return served(emit(built));
+    return served(emit(detailed(built)));
   } finally {
     await closeServedStore(store);
   }

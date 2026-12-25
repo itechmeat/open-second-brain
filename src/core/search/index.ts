@@ -12,6 +12,7 @@ export type {
   SearchHandle,
   SearchDiagnosticsGroup,
   SearchActivationGroup,
+  SearchAnnotationsGroup,
   SearchBenchGroup,
   SearchBlockedRelationsGroup,
   SearchCapabilityGroup,

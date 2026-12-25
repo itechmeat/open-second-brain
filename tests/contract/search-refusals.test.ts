@@ -792,7 +792,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/search/rerank-fit-check.ts": 1,
   "src/core/search/search-config.ts": 1,
   "src/core/search/search.ts": 1,
-  "src/core/search/self-heal.ts": 1,
+  "src/core/search/self-heal.ts": 2,
   "src/core/store-migration/auto-removal.ts": 4,
   "src/core/store-migration/auto-worker.ts": 3,
   "src/core/store-migration/backup.ts": 1,

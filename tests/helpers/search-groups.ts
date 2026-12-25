@@ -91,6 +91,7 @@ export const SEARCH_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
   timeRange: ["./time-range.ts"],
   capability: ["./capability-tier.ts"],
   expansion: ["./cards.ts"],
+  annotations: ["./annotations.ts"],
   fileRecall: ["./file-recall.ts"],
   readPlan: ["./graph-prepass.ts"],
   gates: ["./surfacing-gate.ts"],

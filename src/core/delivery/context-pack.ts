@@ -9,8 +9,10 @@
  *   3. id ascending (stable tie-break).
  *
  * The walker stops adding pages the moment the next candidate would
- * push tokensUsed over `maxTokens`. Pages that would never fit alone
- * are reported in `pagesSkipped` with their estimated cost.
+ * push tokensUsed over `maxTokens`. A page left out is reported in
+ * `skipped` with its path, its estimated cost and the reason; when the
+ * budget left one out, `truncated` says so and `minimumBudget` names the
+ * budget that would hold them all.
  */
 
 import { statSync } from "node:fs";
@@ -340,6 +342,8 @@ export interface ContextPackTailTrimReport {
 
 export interface ContextPackSkipped {
   readonly id: string;
+  /** Where the entry stands, in the form {@link ContextPackItem.path} has. */
+  readonly path: string;
   readonly tokens: number;
   readonly reason:
     | "over-budget"
@@ -393,6 +397,20 @@ export interface ContextPackReport {
   readonly tokensUsed: number;
   readonly items: ReadonlyArray<ContextPackItem>;
   readonly skipped: ReadonlyArray<ContextPackSkipped>;
+  /**
+   * True exactly when `skipped` holds an `over-budget` entry. The
+   * character limits and the tail trim have reasons of their own and do
+   * not set it. Absent for a budget of zero, which reads no candidate.
+   */
+  readonly truncated?: boolean;
+  /**
+   * Present only when `truncated` is true: a `maxTokens` under which no
+   * entry is skipped for the budget, and the smallest one unless the tail
+   * trim runs, which can make do with less. The sum of every candidate
+   * the query and the guards let through, at the size this run priced it,
+   * the attention block included.
+   */
+  readonly minimumBudget?: number;
   readonly receiptId?: string;
   readonly telemetryId?: string;
   readonly lanes?: ContextLanesReport;
@@ -740,6 +758,19 @@ function toContextPackItem(
       : {}),
     ...(c.safety ? { safety: c.safety } : {}),
   };
+}
+
+/**
+ * The two members that say what the token budget left out. `wantedTokens`
+ * is the sum of every candidate the budget was asked to hold.
+ */
+function budgetReport(
+  skipped: ReadonlyArray<ContextPackSkipped>,
+  wantedTokens: number,
+): Pick<ContextPackReport, "truncated" | "minimumBudget"> {
+  return skipped.some((entry) => entry.reason === "over-budget")
+    ? { truncated: true, minimumBudget: wantedTokens }
+    : { truncated: false };
 }
 
 /** A priced lane entry: the candidate as the lane would emit it, in tokens. */
@@ -1110,6 +1141,9 @@ export function packContext(
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 
+  // The synthesized attention block has no page; it stands at its flows.
+  const attentionPath = join(vault, "Brain", "attention", "flows");
+
   // Opt-in packing policy (recall-lane-latency wave): correlate the two
   // candidate populations that share this one budget - preference pages
   // (the facts lane, the distilled layer) and retired pages (the pages
@@ -1131,7 +1165,7 @@ export function packContext(
         if (query === null) return true;
         const haystack = normalizeForDedup(`${c.topic} ${c.principle}`);
         if (haystack.includes(query)) return true;
-        laneSkipped.push({ id: c.id, tokens: c.tokens, reason: "filter-miss" });
+        laneSkipped.push({ id: c.id, path: c.path, tokens: c.tokens, reason: "filter-miss" });
         return false;
       });
     const factsFiltered = applyLaneQuery(factsCandidates);
@@ -1160,7 +1194,7 @@ export function packContext(
       const attentionBody = buildAttentionContextBlock(vault, opts.attentionFlowIds);
       if (attentionBody && attentionBody.trim()) {
         const guarded = guardBrainContextSnippet(attentionBody, {
-          source: { id: "attention-flows", path: join(vault, "Brain", "attention", "flows") },
+          source: { id: "attention-flows", path: attentionPath },
           ...(delimitUntrusted
             ? { delimitUntrusted: true, provenancePath: "Brain/attention/flows" }
             : {}),
@@ -1169,7 +1203,12 @@ export function packContext(
         if (!safeAttentionBody.trim()) {
           // The guard reduced the whole block to nothing - surface nothing
           // rather than an empty attention-flows item.
-          laneSkipped.push({ id: "attention-flows", tokens: 0, reason: "filter-miss" });
+          laneSkipped.push({
+            id: "attention-flows",
+            path: attentionPath,
+            tokens: 0,
+            reason: "filter-miss",
+          });
         } else {
           const safetyReport = contextSafetyReport(guarded);
           attention = {
@@ -1224,15 +1263,12 @@ export function packContext(
       policy === "retired_first" ? ["pages", "facts"] : ["facts", "pages"];
     // Lane overflow is an `over-budget` skip exactly like the unified
     // loop's; the policy adds no skip reason of its own.
-    const tokensById = new Map<string, number>();
-    for (const entry of [...factsEntries, ...pagesEntries]) {
-      tokensById.set(entry.candidate.id, entry.tokens);
-    }
     for (const lane of claimOrder) {
       for (const dropped of allocation[lane].dropped) {
         laneSkipped.push({
           id: dropped.candidate.id,
-          tokens: tokensById.get(dropped.candidate.id) ?? 0,
+          path: dropped.candidate.path,
+          tokens: dropped.tokens,
           reason: "over-budget",
         });
       }
@@ -1257,7 +1293,7 @@ export function packContext(
       if (used + attention.tokens <= opts.maxTokens) {
         items.unshift({
           id: "attention-flows",
-          path: join(vault, "Brain", "attention", "flows"),
+          path: attentionPath,
           tier: PAGE_TIER.core,
           tokens: attention.tokens,
           body: attention.body,
@@ -1273,11 +1309,19 @@ export function packContext(
       } else {
         laneSkipped.push({
           id: "attention-flows",
+          path: attentionPath,
           tokens: attention.tokens,
           reason: "over-budget",
         });
       }
     }
+    // The second lane is handed exactly what the first one left and the
+    // attention block is an entry of its own, so the sum of the three
+    // holds everything whichever lane claims first.
+    const wantedTokens = [...factsEntries, ...pagesEntries].reduce(
+      (sum, entry) => sum + entry.tokens,
+      attention?.tokens ?? 0,
+    );
     // Lane membership by id, so the delivered spends stay honest after
     // the char budget and the transforms have had their say.
     const laneById = new Map<string, RecallBudgetLaneName>();
@@ -1313,6 +1357,7 @@ export function packContext(
           if (droppedSet.has(d)) {
             laneSkipped.push({
               id: d.id,
+              path: d.path,
               tokens: d.tokens,
               reason: "over-char-budget",
             });
@@ -1326,6 +1371,7 @@ export function packContext(
             tokensUsed: recomputed,
             items: Object.freeze(keptItems),
             skipped: Object.freeze(laneSkipped),
+            ...budgetReport(laneSkipped, wantedTokens),
             ...withOptionalLanes(opts, keptItems),
             ...semanticReport,
             ...packingFor(keptItems),
@@ -1347,6 +1393,7 @@ export function packContext(
         tokensUsed: finalTokensUsed,
         items: Object.freeze(finalItems),
         skipped: Object.freeze(laneSkipped),
+        ...budgetReport(laneSkipped, wantedTokens),
         ...withOptionalLanes(opts, finalItems),
         ...semanticReport,
         ...packingFor(finalItems),
@@ -1402,17 +1449,20 @@ export function packContext(
   let skipped: ContextPackSkipped[] = [];
   const tailTrimRescue: TailTrimRescueCandidate[] = [];
   let used = 0;
+  // What the budget was asked to hold, delivered or not.
+  let wantedTokens = 0;
   for (const { item: c, text: body, trimmed } of budgeted.kept) {
     if (query !== null) {
       const haystack = normalizeForDedup(`${c.topic} ${c.principle}`);
       if (!haystack.includes(query)) {
-        skipped.push({ id: c.id, tokens: c.tokens, reason: "filter-miss" });
+        skipped.push({ id: c.id, path: c.path, tokens: c.tokens, reason: "filter-miss" });
         continue;
       }
     }
     const tokens = trimmed ? estimateTokens(body) : c.tokens;
+    wantedTokens += tokens;
     if (used + tokens > opts.maxTokens) {
-      skipped.push({ id: c.id, tokens, reason: "over-budget" });
+      skipped.push({ id: c.id, path: c.path, tokens, reason: "over-budget" });
       if (tailTrimActive) {
         tailTrimRescue.push({ candidate: c, body, trimmed, tokens });
       }
@@ -1426,7 +1476,7 @@ export function packContext(
     const attentionBody = buildAttentionContextBlock(vault, opts.attentionFlowIds);
     if (attentionBody && attentionBody.trim()) {
       const guarded = guardBrainContextSnippet(attentionBody, {
-        source: { id: "attention-flows", path: join(vault, "Brain", "attention", "flows") },
+        source: { id: "attention-flows", path: attentionPath },
         ...(delimitUntrusted
           ? { delimitUntrusted: true, provenancePath: "Brain/attention/flows" }
           : {}),
@@ -1434,14 +1484,20 @@ export function packContext(
       const safeAttentionBody = guarded.safeText;
       const tokens = estimateTokens(safeAttentionBody);
       const safetyReport = contextSafetyReport(guarded);
+      wantedTokens += safeAttentionBody.trim() ? tokens : 0;
       if (!safeAttentionBody.trim()) {
         // The guard reduced the whole block to nothing - surface nothing
         // rather than an empty attention-flows item.
-        skipped.push({ id: "attention-flows", tokens: 0, reason: "filter-miss" });
+        skipped.push({
+          id: "attention-flows",
+          path: attentionPath,
+          tokens: 0,
+          reason: "filter-miss",
+        });
       } else if (used + tokens <= opts.maxTokens) {
         items.unshift({
           id: "attention-flows",
-          path: join(vault, "Brain", "attention", "flows"),
+          path: attentionPath,
           tier: PAGE_TIER.core,
           tokens,
           body: safeAttentionBody,
@@ -1458,6 +1514,7 @@ export function packContext(
       } else {
         skipped.push({
           id: "attention-flows",
+          path: attentionPath,
           tokens,
           reason: "over-budget",
         });
@@ -1507,6 +1564,7 @@ export function packContext(
         if (droppedSet.has(d)) {
           skipped.push({
             id: d.id,
+            path: d.path,
             tokens: d.tokens,
             reason: "over-char-budget",
           });
@@ -1520,6 +1578,7 @@ export function packContext(
           tokensUsed: recomputed,
           items: Object.freeze(keptItems),
           skipped: Object.freeze(skipped),
+          ...budgetReport(skipped, wantedTokens),
           ...withOptionalLanes(opts, keptItems),
           ...semanticReport,
         },
@@ -1542,6 +1601,7 @@ export function packContext(
       tokensUsed: finalTokensUsed,
       items: Object.freeze(finalItems),
       skipped: Object.freeze(skipped),
+      ...budgetReport(skipped, wantedTokens),
       ...withOptionalLanes(opts, finalItems),
       ...semanticReport,
     },
@@ -1659,7 +1719,7 @@ function applyTailTrim(
   for (const item of keptTail) keptUsed += item.tokens;
   const freedTokens = used - keptUsed;
   const rescuedItems: ContextPackItem[] = [];
-  const rescuedIds = new Set<string>();
+  const rescuedPaths = new Set<string>();
   let rescuedTokens = 0;
   for (const entry of rescueCandidates) {
     if ((scoreById.get(entry.candidate.id) ?? 0) < keepBar) continue;
@@ -1678,16 +1738,17 @@ function applyTailTrim(
         densityScoreById,
       ),
     );
-    rescuedIds.add(entry.candidate.id);
+    rescuedPaths.add(entry.candidate.path);
     rescuedTokens += entry.tokens;
   }
   return {
     items: [...head, ...keptTail, ...rescuedItems],
     used: keptUsed + rescuedTokens,
     skipped: [
-      ...skipped.filter((s) => !rescuedIds.has(s.id)),
+      ...skipped.filter((s) => !rescuedPaths.has(s.path)),
       ...dropped.map((d): ContextPackSkipped => ({
         id: d.id,
+        path: d.path,
         tokens: d.tokens,
         reason: TAIL_TRIM_SKIP_REASON,
       })),
