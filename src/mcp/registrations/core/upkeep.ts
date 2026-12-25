@@ -7,8 +7,22 @@ import { WATCHDOG_TOOLS } from "../../watchdog-tools.ts";
 import type { ToolRegistration } from "../compose.ts";
 
 export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
-  { tool: "brain_maintenance", from: ADMIN_TOOLS, position: 54, brain: true },
-  { tool: "brain_hygiene", from: HYGIENE_TOOLS, position: 74, brain: true },
+  {
+    tool: "brain_maintenance",
+    from: ADMIN_TOOLS,
+    position: 54,
+    replaces: true,
+    startsPrograms: true,
+    brain: true,
+  },
+  {
+    tool: "brain_hygiene",
+    from: HYGIENE_TOOLS,
+    position: 74,
+    replaces: true,
+    startsPrograms: true,
+    brain: true,
+  },
   { tool: "brain_storage", from: STORAGE_TOOLS, position: 104, brain: true },
-  { tool: "brain_watchdog", from: WATCHDOG_TOOLS, position: 123 },
+  { tool: "brain_watchdog", from: WATCHDOG_TOOLS, position: 123, replaces: true },
 ];

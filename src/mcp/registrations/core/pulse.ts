@@ -4,5 +4,12 @@ import { PULSE_TOOLS } from "../../brain/pulse-tools.ts";
 import type { ToolRegistration } from "../compose.ts";
 
 export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
-  { tool: "brain_pulse", from: PULSE_TOOLS, position: 111, brain: true, writer: 1 },
+  {
+    tool: "brain_pulse",
+    from: PULSE_TOOLS,
+    position: 111,
+    replaces: false,
+    brain: true,
+    writer: 1,
+  },
 ];
