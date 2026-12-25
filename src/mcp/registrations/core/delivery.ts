@@ -25,6 +25,7 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     from: CONTEXT_TOOLS,
     position: 15,
     replaces: false,
+    startsPrograms: true,
     brain: true,
     writer: 2,
   },

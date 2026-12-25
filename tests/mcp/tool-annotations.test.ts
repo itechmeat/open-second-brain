@@ -113,17 +113,21 @@ describe("the composition", () => {
 });
 
 /** The words of a form that deletes or overwrites, as a stem: `replaced` counts too. */
-const HARMFUL = /delete|remove|clear|purge|forget|reset|discard|unset|restore|overwrite|replace/i;
+const HARMFUL =
+  /delete|remove|clear|purge|forget|reset|discard|unset|restore|overwrite|replace|^(?:edit|merge|rate|rename|update)$/i;
 
 /**
  * The writing tools that use such a word and still only add. Each entry
  * names what stays readable.
  */
 const ONLY_ADDS: Readonly<Record<string, string>> = {
+  brain_board:
+    "`edit` and `merge` are records of their own, and `undo` brings back the former state",
   brain_claims: "`replaced` asks which claim replaced another; the rebuilt graph is derived",
-  brain_decision: "`discard` closes an open question, whose record stays with the reason",
   brain_memory_bridge: "`replace` is what the host did; each write is a record of its own",
   brain_pledge: "`remove` moves the whole page of the pledge to its archive folder",
+  brain_topic:
+    "`rename` and `merge` are records of their own, and `undo` brings back the former state",
 };
 
 /** Every value of every `enum` in a schema, at any depth. */
@@ -152,6 +156,9 @@ const STARTS_PROGRAMS = [
   "brain_health",
   "brain_status",
   "brain_trigger",
+  // The command the owner declared for a change of the pulse board.
+  "brain_context",
+  "brain_pulse",
   // An agent, a resolver or a command the owner declared.
   "brain_dream",
   "brain_hygiene",

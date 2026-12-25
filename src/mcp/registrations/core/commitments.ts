@@ -30,5 +30,5 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
   { tool: "brain_agenda", from: CALENDAR_TOOLS, position: 95, brain: true },
   { tool: "brain_pledge", from: PLEDGE_TOOLS, position: 96, replaces: false, brain: true },
   { tool: "brain_intake_pledges", from: PLEDGE_TOOLS, position: 97, replaces: true, brain: true },
-  { tool: "brain_decision", from: DECISIONS_TOOLS, position: 102, replaces: false, brain: true },
+  { tool: "brain_decision", from: DECISIONS_TOOLS, position: 102, replaces: true, brain: true },
 ];
