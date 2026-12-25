@@ -1,0 +1,130 @@
+## ADDED Requirements
+
+### Requirement: Observed work becomes a card
+
+When a session does work on a request the person typed, the board SHALL hold a `request` card for it in Doing, with a title and a checked quote from that request. Work SHALL mean a file changed by an edit tool without an error, or a commit the session ran and a branch of the repository gained since the request. No wording SHALL decide it. The card SHALL be written at the next event any session on this device has after the work, and at the latest at the end of the turn.
+
+#### Scenario: A request and an edit
+
+- **WHEN** the person types "fix the port in the server settings" and the session edits a file
+- **THEN** a card with that title is in Doing before the session ends, without a call of the board tool
+
+#### Scenario: A question
+
+- **WHEN** the person asks what a function does and the session only reads
+- **THEN** no card is made
+
+#### Scenario: A long turn
+
+- **WHEN** a turn has edited a file and still runs, and another session on the device sends a prompt
+- **THEN** the card of the first session is on the board
+
+#### Scenario: A later request of the session
+
+- **WHEN** the card is still open and a later turn of the session edits files
+- **THEN** no second card is made
+
+#### Scenario: A failed edit
+
+- **WHEN** the only edit of a turn was refused by the tool
+- **THEN** no card is made
+
+### Requirement: Only a person's typed request counts
+
+A card from observed work SHALL come only from a turn the transcript marks as typed by a person. A child session, a delegated agent, an automated or headless run and a session the capture boundary ignores SHALL make none.
+
+#### Scenario: A brief for an executor
+
+- **WHEN** a headless session is started with a brief and edits files
+- **THEN** no card is made
+
+#### Scenario: A background task's notification
+
+- **WHEN** a notification starts a turn and that turn edits files
+- **THEN** the quote of the card is the person's last typed request, or no card is made
+
+#### Scenario: A private part in the request
+
+- **WHEN** the person marks a part of the request as private
+- **THEN** nothing of that part is in the card, its quote, its notes or the record of the session's work
+
+#### Scenario: A sign-in secret in the request
+
+- **WHEN** the first line of the request holds a one-time code or a credential
+- **THEN** no part of that line is in a card
+
+### Requirement: The card follows the work
+
+A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes; its evidence SHALL be the subject of the commit. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
+
+#### Scenario: Work is committed
+
+- **WHEN** the session commits the files it changed
+- **THEN** the card is in Done with the commit's subject as evidence
+
+#### Scenario: A commit in the middle of a turn
+
+- **WHEN** a running turn commits a first step and another session on the device sends a prompt
+- **THEN** the card stays in Doing until the turn is over
+
+#### Scenario: Older work arrives by a rebase
+
+- **WHEN** a rebase brings in a commit made before the request that touches a file of the work, and the work itself was taken back
+- **THEN** the card does not go to Done
+
+#### Scenario: A part is not committed
+
+- **WHEN** a commit holds one of two changed files and the session ends
+- **THEN** the card is in To do and its note says that one file is not committed
+
+#### Scenario: A killed session
+
+- **WHEN** a session is killed after an edit
+- **THEN** its card is in To do after twelve silent hours, at the next event of any session on the device
+
+#### Scenario: The person commits the next day
+
+- **WHEN** the person commits the open file by hand within seven days
+- **THEN** the card goes to Done at the next event
+
+#### Scenario: History was rewritten
+
+- **WHEN** the commit is amended or rebased before the board looks
+- **THEN** the card still goes to Done
+
+### Requirement: The rule has a narrow permission
+
+The permission table SHALL let the rule of observed work create only a request in Doing with a checked quote, move only between Doing and To do, and close only as done with evidence. It SHALL refuse the rule every other transition and every card the rule did not create, whoever wrote the record.
+
+#### Scenario: A card of an agent
+
+- **WHEN** a record naming the rule closes a card an agent captured
+- **THEN** the record is refused and the card stays in its column
+
+### Requirement: A card another hand moved is left alone
+
+The rule SHALL change only cards it made whose column nobody else changed. A session that captured or claimed a card through the board tool SHALL get no card from observed work.
+
+#### Scenario: The person reopens the card
+
+- **WHEN** the person undoes Done and a further commit touches the files
+- **THEN** the rule leaves the card where it is
+
+#### Scenario: The person cancels the card
+
+- **WHEN** the person cancels the card and the session works on
+- **THEN** the card stays cancelled and the session gets no further card for that request
+
+#### Scenario: The agent keeps its own card
+
+- **WHEN** an agent captured the request itself and then edits files
+- **THEN** there is one card
+
+### Requirement: Observed work stays on the device
+
+The record of a session's work SHALL lie in this device's state, SHALL hold no text of a request, at most 64 paths, and SHALL go seven days after its last change. Without the private partition nothing SHALL be recorded. With capture off nothing SHALL be observed.
+
+#### Scenario: A machine without the private partition
+
+- **WHEN** a session works on a machine that holds no private partition
+- **THEN** neither a card nor a record is written
