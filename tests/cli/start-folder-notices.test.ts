@@ -97,6 +97,16 @@ describe("a folder that came with a link to a brain", () => {
     expect(await sessionStart("two", host())).not.toContain("systemMessage");
   });
 
+  test("a Claude Code with a folder of its own is told too, by a transcript there alone", async () => {
+    const own = join(home, "claude-work");
+    env = { ...env, CLAUDE_CONFIG_DIR: own };
+    const at = (root: string) => ({ transcript_path: join(root, "projects", "p", "s.jsonl") });
+    expect(await sessionStart("one", at(join(home, "elsewhere")))).not.toContain("systemMessage");
+    const answer = JSON.parse(await sessionStart("two", at(own))) as { systemMessage?: string };
+    expect(answer.systemMessage).toContain("project link");
+    expect(await sessionStart("three", at(own))).not.toContain("systemMessage");
+  });
+
   test("a command at a terminal says it once beside its answer", async () => {
     const before = Object.getOwnPropertyDescriptor(process.stderr, "isTTY");
     Object.defineProperty(process.stderr, "isTTY", { value: true, configurable: true });

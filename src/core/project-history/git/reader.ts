@@ -167,6 +167,23 @@ const LOG_ARGS: ReadonlyArray<string> = Object.freeze([
   "--pretty=format:%x01%H%x00%an%x00%ae%x00%aI%x00%s%x00%b%x02",
 ]);
 
+/** What git's configuration says of a remote that still holds objects the clone lacks. */
+const PARTIAL_CLONE_KEYS =
+  "^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$";
+
+/**
+ * {@link LOG_ARGS} for the repository at `repoPath`. Git compares the
+ * contents of files to tell a renamed and edited file from a new one. A
+ * clone made without them (`git clone --filter=blob:none`) would have to
+ * fetch them, which no folder call may do, and the whole run would fail.
+ * There only a rename that changed nothing is one, which the names of the
+ * objects show, and a file renamed and edited is listed under both paths.
+ */
+function logArgs(repoPath: string): string[] {
+  const partial = runGit(repoPath, ["config", "--get-regexp", PARTIAL_CLONE_KEYS], { quiet: true });
+  return partial === null ? [...LOG_ARGS] : [...LOG_ARGS, "--find-renames=100%"];
+}
+
 /**
  * Read commits oldest-first. `null` when the directory is not a git
  * repo or git fails; `[]` for a repo with no commits (yet).
@@ -179,7 +196,7 @@ export function readCommits(
   if (opts.sinceSha !== undefined && !isFullSha(opts.sinceSha)) {
     throw new Error(`sinceSha must be a full 40-hex git sha, got: ${String(opts.sinceSha)}`);
   }
-  const args = [...LOG_ARGS];
+  const args = logArgs(repoPath);
   if (opts.maxCount !== undefined) {
     args.push(`--max-count=${Math.max(1, Math.floor(opts.maxCount))}`);
   }
@@ -240,7 +257,7 @@ export function readCommitsBySha(
   const odd = shas.find((sha) => !isFullSha(sha));
   if (odd !== undefined) throw new Error(`not a full 40-hex git sha: ${odd}`);
   if (shas.length === 0) return [];
-  const raw = runGit(repoPath, [...LOG_ARGS, "--no-walk=unsorted", "--stdin"], {
+  const raw = runGit(repoPath, [...logArgs(repoPath), "--no-walk=unsorted", "--stdin"], {
     input: `${shas.join("\n")}\n`,
   });
   if (raw !== null) return parseCommits(raw);
