@@ -28,6 +28,8 @@ import { extractPreCompactRecords } from "../../../src/core/delivery/pre-compact
 import { buildHandoffNote, writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { processDirsEnv, restrictToOwner } from "../../../src/core/runtime/index.ts";
 import { writeCaptureNote } from "../../../src/core/sources/capture/capture-note.ts";
+import { archivableSourceText } from "../../../src/core/sources/ingest/extract-source.ts";
+import { tableNote } from "../../../src/core/sources/ingest/table-note.ts";
 import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../../../src/core/brain/text/neutralize-markdown.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
@@ -239,6 +241,24 @@ describe("received text is stored without sign-in secrets", () => {
     expect(made).not.toContain(CODE);
     expect(made).not.toContain(LINK_VALUE);
     expect(made).toContain(KEPT);
+  });
+
+  test("a login link in a table takes no other cell with it", () => {
+    const link = `https://app.example.com/login/${LINK_VALUE}`;
+    const password = "blue horse 7";
+    for (const table of [
+      `link;name;password;note\n${link};Ann Lee;${password};fine\n`,
+      `link,docs,name,password,note\n${link},https://docs.example.com/x,Ann Lee,${password},fine\n`,
+      `link,note,password,name\n${link},<private>Your login code is</private> ${CODE},${password},Ann Lee fine\n`,
+    ]) {
+      const bytes = new TextEncoder().encode(table);
+      const note = tableNote("a.csv", bytes);
+      const made = [JSON.stringify(note), archivableSourceText("a.csv", bytes)];
+      for (const out of made) {
+        for (const hidden of [LINK_VALUE, password, CODE]) expect(out).not.toContain(hidden);
+        for (const kept of ["Ann Lee", "fine"]) expect(out).toContain(kept);
+      }
+    }
   });
 
   test("a code whose words stand in a private region", () => {

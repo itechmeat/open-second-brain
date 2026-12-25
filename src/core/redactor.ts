@@ -2806,7 +2806,10 @@ function hideCookieLines(text: string, out: Rewriter, word: number, from: number
     const next = matchAt(COOKIE_NEXT_LINE_RE, text, at);
     if (next === null || next[1]!.length <= indent) return at;
     const start = at + next[0].length;
-    at = lineEnd(text, start);
+    const wordFrom = cookieWordFrom(text.slice(start, start + COOKIE_WINDOW), start);
+    at = Number.isFinite(wordFrom)
+      ? bareCookieEnd(text, start, wordFrom, PRIVATE_NAMES_TOO)
+      : lineEnd(text, start);
     out.hide(start, at, PLACEHOLDER);
   }
 }
@@ -2832,8 +2835,11 @@ function redactLaidOutCookies(text: string, names: CookieNames): string {
     if (tableBar !== undefined && !COOKIE_CELL_LEAD_RE.test(lead)) continue;
     const start = head.index + whole.length;
     const wordFrom = cookieWordFrom(text.slice(start, start + COOKIE_WINDOW), start);
+    const cell = tableBar === undefined ? Number.POSITIVE_INFINITY : cellEnd(text, start);
     const end =
-      tableBar === undefined ? bareCookieEnd(text, start, wordFrom, names) : cellEnd(text, start);
+      Number.isFinite(cell) && !Number.isFinite(wordFrom)
+        ? cell
+        : Math.min(cell, bareCookieEnd(text, start, wordFrom, names));
     out.hide(start, end, PLACEHOLDER);
     layoutRe.lastIndex = ownLine === undefined ? end : hideCookieLines(text, out, head.index, end);
   }
@@ -3444,13 +3450,18 @@ export function stripSignInSecrets(text: string): string {
 }
 
 /**
- * Received text without its private regions, one-time codes and login links.
- * The codes are read before the regions go too: the words that name a code can
- * stand in a region while the code stands outside it. A link never goes on past
- * a tag, so the links are read once.
+ * `text` without its private regions, the one-time codes read before: the words
+ * that name a code can stand in a region while the code stands outside it. The
+ * links stay, because one can take the separators of a table with it: they are
+ * for the caller, cell by cell.
  */
+export function stripPrivateAfterCodes(text: string): string {
+  return stripPrivateRegions(stripSignInCodes(text));
+}
+
+/** Received text without its private regions, one-time codes and login links. */
 export function stripPrivateAndSignIn(text: string): string {
-  return stripSignInSecrets(stripPrivateRegions(stripSignInCodes(text)));
+  return stripSignInSecrets(stripPrivateAfterCodes(text));
 }
 
 /** {@link stripSignInSecrets} over every string of a JSON-shaped value; a value without any is returned as it is. */

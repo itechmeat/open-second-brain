@@ -121,6 +121,20 @@ test("a member named as a cookie by a longer word is hidden with a private name"
   }
 });
 
+describe("in a cell or a folded line only the word behind a private part is hidden", () => {
+  const recipe = "<private>x</private>The recipe with oats";
+  test.each([
+    [`| Cookie | ${recipe} | 12 |`, "| Cookie | ***REDACTED*** recipe with oats | 12 |"],
+    [
+      `Cookie: sid=${LOGIN}\n  ${recipe}`,
+      'Cookie: "***REDACTED***"\n  ***REDACTED*** recipe with oats',
+    ],
+    [`| Cookie | <private>sid=</private>${LOGIN}; b=${LOGIN} |`, "| Cookie | ***REDACTED*** |"],
+  ])("%s", (text, shown) => {
+    expect(redactRawOutput(text)).toBe(shown);
+  });
+});
+
 test("a header glued to a flag leaves the next cookie its name", () => {
   const next = `Cookie: <private>${WORDS}=</private>${LOGIN}`;
   expect(redactRawOutput(`curl -HCookie:sid=${LOGIN}"${next}\n`)).not.toContain(LOGIN);

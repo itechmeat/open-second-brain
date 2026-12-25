@@ -26,7 +26,7 @@ import {
   keyWords,
   REDACTION_PLACEHOLDER,
   redactRawOutput,
-  stripPrivateRegions,
+  stripPrivateAfterCodes,
   stripSignInSecrets,
 } from "../../redactor.ts";
 import { countChunkTokens } from "../../text/index.ts";
@@ -818,7 +818,7 @@ export function tableNote(path: string, bytes: Uint8Array): TableNoteResult {
   // region that spans records hides every row between its tags, not only
   // the cells that hold a tag. The codes go first: a region can hold the words
   // that name one.
-  text = stripPrivateRegions(stripSignInSecrets(text));
+  text = stripPrivateAfterCodes(text);
 
   const delimiter = format === SOURCE_FORMAT.tsv ? TABLE_DELIMITER.tab : csvDelimiter(text);
   const parsed = parseRecords(text, DELIMITER_CHAR[delimiter], format === SOURCE_FORMAT.csv);

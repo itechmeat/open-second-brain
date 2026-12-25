@@ -6071,7 +6071,8 @@ function hideCookieLines(text, out, word, from) {
     if (next === null || next[1].length <= indent)
       return at;
     const start = at + next[0].length;
-    at = lineEnd(text, start);
+    const wordFrom = cookieWordFrom(text.slice(start, start + COOKIE_WINDOW), start);
+    at = Number.isFinite(wordFrom) ? bareCookieEnd(text, start, wordFrom, PRIVATE_NAMES_TOO) : lineEnd(text, start);
     out.hide(start, at, PLACEHOLDER);
   }
 }
@@ -6096,7 +6097,8 @@ function redactLaidOutCookies(text, names) {
       continue;
     const start = head.index + whole.length;
     const wordFrom = cookieWordFrom(text.slice(start, start + COOKIE_WINDOW), start);
-    const end = tableBar === undefined ? bareCookieEnd(text, start, wordFrom, names) : cellEnd(text, start);
+    const cell = tableBar === undefined ? Number.POSITIVE_INFINITY : cellEnd(text, start);
+    const end = Number.isFinite(cell) && !Number.isFinite(wordFrom) ? cell : Math.min(cell, bareCookieEnd(text, start, wordFrom, names));
     out.hide(start, end, PLACEHOLDER);
     layoutRe.lastIndex = ownLine === undefined ? end : hideCookieLines(text, out, head.index, end);
   }
