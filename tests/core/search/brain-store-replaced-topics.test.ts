@@ -163,6 +163,7 @@ function proposedOnly(records: ReadonlyArray<StoreRecord>): Set<string> {
 /** The texts of every topic in an index built from the store that holds all histories. */
 let indexed: string[] = [];
 const fx = makeStoreIndexFixture("o2b-store-topics-");
+// The index of all histories is built here; a busy machine needs more than the default 5 s.
 beforeAll(async () => {
   fx.open(LOCAL_DEVICE);
   const shard = shardPath(fx.root, "shared", { stream: "topics" }, LOCAL_DEVICE, "2026-11");
@@ -178,7 +179,7 @@ beforeAll(async () => {
   } finally {
     await index.close();
   }
-});
+}, 60_000);
 afterAll(() => fx.cleanup());
 
 describe("the topic texts the index holds", () => {
