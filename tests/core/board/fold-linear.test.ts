@@ -20,11 +20,22 @@
  */
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import * as fc from "fast-check";
 
 import { foldBoard, type BoardFold } from "../../../src/core/board/fold.ts";
 import { foldText, mixedBoard } from "./fixtures/mixed-board.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
-import { at, createBody, MINUTE, placed, T0, ulidAt } from "./fixtures/records.ts";
+import { foldBoard as releasedFold } from "../../fixtures/board-baseline/fold-v2.6.4.js";
+import {
+  asked,
+  observedCreate,
+  Reached,
+  RULE_DONE,
+  RULE_NOTE,
+  RULE_TO_DOING,
+  RULE_TO_TODO,
+} from "./fixtures/observed-rule.ts";
+import { at, createBody, evidenceEntry, MINUTE, placed, T0, ulidAt } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 const fold = (count: number, seed: number): BoardFold =>
@@ -109,5 +120,86 @@ describe("the linear fold gives the committed fold's whole result", () => {
       counters.add(counter);
     }
     expect(counters.size).toBeGreaterThan(1);
+  });
+});
+
+/**
+ * A server that still runs release 2.6.4 reads a board that holds records of
+ * the rule for observed work: it leaves those cards out, lists their records
+ * as refused, and reads every other card as if they were not there.
+ */
+describe("release 2.6.4 and the rule for observed work", () => {
+  const OWN = ulidAt(T0);
+  const OTHER = ulidAt(T0 + 1);
+
+  function ownRecords(): StoreRecord[] {
+    const create = at(0.5, "card-create", observedCreate(OWN), "worker");
+    const note = asked(1.5, OWN, RULE_NOTE, [create.id]);
+    const wait = asked(2.5, OWN, RULE_TO_TODO, [create.id]);
+    const again = asked(3.5, OWN, RULE_TO_DOING, [wait.id]);
+    const done = asked(4.5, OWN, RULE_DONE, [again.id]);
+    return [create, note, wait, again, done];
+  }
+
+  test("the released rules list the first record as malformed and the rest under an unknown card", () => {
+    const own = ownRecords();
+    const f = releasedFold(placed(own));
+    expect(f.cards.size).toBe(0);
+    const listed = [...f.history.values()].flat().map((e) => [e.record, e.outcome, e.reason]);
+    // The released checks refuse each field `rule` they do not know before they look for the card.
+    expect(listed).toEqual(own.map((record) => [record.id, "refused", "malformed"]));
+    // What a hand did to such a card is listed too, and makes no card either.
+    const move = asked(
+      5.5,
+      OWN,
+      { kind: "card-move", body: { authority: "human", to: "todo" } },
+      [],
+    );
+    const g = releasedFold(placed([...own, move]));
+    expect(g.cards.size).toBe(0);
+    expect(g.history.get(OWN)!.at(-1)).toMatchObject({
+      outcome: "refused",
+      reason: "unknown-target",
+    });
+    // The present rules read the same records as one card.
+    expect(foldBoard(placed(own), BOARD_FOLD).cards.get(OWN)!.state).toBe("done");
+  });
+
+  test("the released rules read every other card as before, whatever lies between", async () => {
+    const reached = new Reached();
+    const human = { authority: "human" } as const;
+    const create = at(0, "card-create", createBody(OTHER));
+    const other = [
+      create,
+      asked(1, OTHER, { kind: "card-move", body: { ...human, to: "doing" } }, [create.id]),
+      asked(2, OTHER, { kind: "card-note", body: { ...human, progress: "half" } }, [create.id]),
+      asked(
+        3,
+        OTHER,
+        { kind: "card-evidence", body: { authority: "agent", evidence: [evidenceEntry()] } },
+        [create.id],
+      ),
+      asked(4, OTHER, { kind: "card-close", body: { ...human, reason: "done" } }, [create.id]),
+    ];
+    // A record of the rule that names the other card is no record of a release before it either.
+    const onOther = [RULE_NOTE, RULE_TO_TODO, RULE_DONE].map((ask, index) =>
+      asked(5 + index, OTHER, ask, [create.id]),
+    );
+    await fc.assert(
+      fc.property(
+        fc.subarray(other.slice(1)).map((rest) => [create, ...rest]),
+        fc.subarray([...ownRecords(), ...onOther], { minLength: 1 }),
+        (theirs, own) => {
+          const alone = releasedFold(placed(theirs)).cards.get(OTHER);
+          const mixed = releasedFold(placed([...own, ...theirs]));
+          expect(mixed.cards.get(OTHER)).toEqual(alone!);
+          expect([...mixed.cards.keys()]).toEqual([OTHER]);
+          reached.add(String(alone!.state));
+          if (own.some((record) => record.body["card"] === OTHER)) reached.add("names the card");
+        },
+      ),
+      { numRuns: 200, seed: 20_261 },
+    );
+    expect(reached.short(["todo", "doing", "done", "names the card"])).toEqual([]);
   });
 });

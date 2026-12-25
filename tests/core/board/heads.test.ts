@@ -12,6 +12,16 @@ import { describe, expect, test } from "bun:test";
 import { FIELD_GROUPS, groupHeads, groupOfRecord } from "../../../src/core/board/heads.ts";
 import { foldBoard, type BoardFold } from "../../../src/core/board/fold.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import {
+  asked,
+  observedCreate,
+  RULE,
+  RULE_DONE,
+  RULE_NOTE,
+  RULE_TO_DOING,
+  RULE_TO_TODO,
+  type Ask,
+} from "./fixtures/observed-rule.ts";
 import { at, createBody, idsOf, placed, T0, ulidAt } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
@@ -266,5 +276,217 @@ describe("concurrent transitions", () => {
     const refused = fold(create, done, after);
     expect(refused.history.get(card)![2]!.outcome).toBe("refused");
     expect(refused.cards.get(card)!.state).toBe("done");
+  });
+});
+
+/** The outcome and reason of `record` in the history. */
+function verdictOf(f: BoardFold, record: StoreRecord): [string, string | null] | null {
+  for (const entries of f.history.values()) {
+    const entry = entries.find((e) => e.record === record.id);
+    if (entry !== undefined) return [entry.outcome, entry.reason];
+  }
+  return null;
+}
+
+/**
+ * The rule for observed work is judged by the records applied so far, never
+ * by the heads its writer had seen, so a move by another hand wins whenever
+ * it arrives.
+ */
+describe("the rule for observed work", () => {
+  const CARD = ulidAt(T0);
+  const stateOf = (f: BoardFold): string | undefined => f.cards.get(CARD)?.state;
+
+  const create = at(0, "card-create", observedCreate(CARD), "worker");
+  const human = { authority: "human" } as const;
+
+  test("the way of one card: Doing, To do with a note, Doing again, Done", () => {
+    const note = asked(1, CARD, RULE_NOTE, [create.id]);
+    const wait = asked(2, CARD, RULE_TO_TODO, [create.id]);
+    const again = asked(3, CARD, RULE_TO_DOING, [wait.id]);
+    const done = asked(4, CARD, RULE_DONE, [again.id]);
+    const records = [create, note, wait, again, done];
+    const f = fold(...records);
+    expect(records.map((r) => verdictOf(f, r)?.[0])).toEqual(records.map(() => "applied"));
+    expect(stateOf(fold(create, note, wait))).toBe("todo");
+    expect(stateOf(f)).toBe("done");
+    expect(f.cards.get(CARD)!.conflicts).toEqual([]);
+  });
+
+  test("a note serves one move to To do, and an undone note serves none", () => {
+    const note = asked(1, CARD, RULE_NOTE, [create.id]);
+    const wait = asked(2, CARD, RULE_TO_TODO, [create.id]);
+    const again = asked(3, CARD, RULE_TO_DOING, [wait.id]);
+    const second = asked(4, CARD, RULE_TO_TODO, [again.id]);
+    expect(verdictOf(fold(create, note, wait, again, second), second)).toEqual([
+      "refused",
+      "needs-note",
+    ]);
+    const undo = asked(1.5, CARD, { kind: "board-undo", body: { ...human, target: note.id } }, []);
+    expect(verdictOf(fold(create, note, undo, wait), wait)).toEqual(["refused", "needs-note"]);
+  });
+
+  test("an agent's note is not the note of the rule", () => {
+    const note = asked(
+      1,
+      CARD,
+      { kind: "card-note", body: { authority: "agent", progress: "x" } },
+      [create.id],
+    );
+    const wait = asked(2, CARD, RULE_TO_TODO, [create.id]);
+    expect(verdictOf(fold(create, note, wait), wait)).toEqual(["refused", "needs-note"]);
+  });
+
+  test("a card an agent captured is refused to the rule", () => {
+    const foreign = at(
+      0,
+      "card-create",
+      createBody(CARD, { origin: "request", relay: "please renew the house policy" }),
+    );
+    const done = asked(1, CARD, RULE_DONE, [foreign.id]);
+    const f = fold(foreign, done);
+    expect(verdictOf(f, done)).toEqual(["refused", "not-permitted"]);
+    expect(stateOf(f)).toBe("todo");
+  });
+
+  test("a close without evidence is refused and proposes nothing", () => {
+    const close = asked(1, CARD, { kind: "card-close", body: { ...RULE, reason: "done" } }, [
+      create.id,
+    ]);
+    const f = fold(create, close);
+    expect(verdictOf(f, close)).toEqual(["refused", "not-permitted"]);
+    expect(f.proposals).toEqual([]);
+  });
+
+  test("a record that names old heads does not take the card out of Done", () => {
+    const done = asked(1, CARD, RULE_DONE, [create.id]);
+    const note = asked(2, CARD, RULE_NOTE, [done.id]);
+    const back = asked(3, CARD, RULE_TO_TODO, [create.id]);
+    const f = fold(create, done, note, back);
+    expect(verdictOf(f, back)).toEqual(["refused", "not-permitted"]);
+    expect(stateOf(f)).toBe("done");
+  });
+
+  test("a parent with an open child stays open, also when the record does not name the child", () => {
+    const child = at(
+      1,
+      "card-create",
+      createBody(ulidAt(T0 + 9), {
+        authority: "human",
+        parent: CARD,
+        seen: { parent: [create.id] },
+      }),
+    );
+    const blind = at(2, "card-close", {
+      ...RULE_DONE.body,
+      card: CARD,
+      seen: { lifecycle: [create.id], parent: [] },
+    });
+    expect(verdictOf(fold(create, child, blind), blind)).toEqual(["refused", "open-children"]);
+  });
+
+  test("a create under a retry key joins the rule's own card, never another one", () => {
+    const retry = "session-1:turn-3/create";
+    const again = at(1, "card-create", observedCreate(ulidAt(T0 + 7), { retry }), "worker");
+    const own = at(0, "card-create", observedCreate(CARD, { retry }), "worker");
+    expect(verdictOf(fold(own, again), again)).toEqual(["applied", "alias"]);
+    const foreign = at(0, "card-create", createBody(CARD, { retry }));
+    const f = fold(foreign, again);
+    expect(verdictOf(f, again)).toEqual(["refused", "not-permitted"]);
+    expect(f.cards.get(CARD)!.evidence).toHaveLength(1);
+  });
+
+  /** A hand's change of the card's column, from Doing after the create. */
+  const HANDS: ReadonlyArray<readonly [string, Ask, string]> = [
+    ["a person's move", { kind: "card-move", body: { ...human, to: "todo" } }, "todo"],
+    [
+      "a person's move into the column it is in",
+      { kind: "card-move", body: { ...human, to: "doing" } },
+      "doing",
+    ],
+    ["an agent's move", { kind: "card-move", body: { authority: "agent", to: "todo" } }, "todo"],
+    [
+      "a cancellation",
+      { kind: "card-close", body: { ...human, reason: "cancelled" } },
+      "cancelled",
+    ],
+    [
+      "an agent's close",
+      { kind: "card-close", body: { authority: "agent", reason: "done", evidence: "it runs" } },
+      "done",
+    ],
+    ["a deferral", { kind: "card-defer", body: { ...human, until: "2026-12-01" } }, "deferred"],
+  ];
+
+  test.each(HANDS)("after %s the rule changes nothing on the card", (_name, ask, state) => {
+    const hand = asked(1, CARD, ask, [create.id], "cli");
+    const later = [RULE_NOTE, RULE_TO_TODO, RULE_TO_DOING, RULE_DONE].map((own, i) =>
+      asked(2 + i, CARD, own, [hand.id]),
+    );
+    const f = fold(create, hand, ...later);
+    expect(verdictOf(f, hand)?.[0]).toBe("applied");
+    expect(later.map((record) => verdictOf(f, record))).toEqual(
+      later.map(() => ["refused", "other-hand"]),
+    );
+    expect(stateOf(f)).toBe(state);
+  });
+
+  test.each(HANDS)("%s wins over a close of the rule at the same moment", (_name, ask, state) => {
+    for (const [handAt, ruleAt] of [
+      [1, 2],
+      [2, 1],
+    ] as const) {
+      const hand = asked(handAt, CARD, ask, [create.id], "cli");
+      const done = asked(ruleAt, CARD, RULE_DONE, [create.id]);
+      expect(stateOf(fold(create, hand, done))).toBe(state);
+      const after = asked(3, CARD, RULE_NOTE, [hand.id, done.id]);
+      expect(verdictOf(fold(create, hand, done, after), after)?.[1]).toBe("other-hand");
+    }
+  });
+
+  test("a claim out of To do takes the card from the rule, also when the rule closes it meanwhile", () => {
+    const note = asked(1, CARD, RULE_NOTE, [create.id]);
+    const wait = asked(2, CARD, RULE_TO_TODO, [create.id]);
+    for (const [handAt, ruleAt] of [
+      [3, 4],
+      [4, 3],
+    ] as const) {
+      const claim = asked(
+        handAt,
+        CARD,
+        { kind: "card-claim", body: { authority: "agent" } },
+        [wait.id],
+        "agent-2",
+      );
+      const done = asked(ruleAt, CARD, RULE_DONE, [wait.id]);
+      const f = fold(create, note, wait, claim, done);
+      expect(stateOf(f)).toBe("doing");
+      expect(f.cards.get(CARD)!.claims).toHaveLength(1);
+    }
+  });
+
+  test("a claim of a card in Doing and a new title leave the card with the rule", () => {
+    const claim = asked(1, CARD, { kind: "card-claim", body: { authority: "agent" } }, [create.id]);
+    const title = asked(2, CARD, { kind: "card-edit", body: { ...human, title: "The port" } }, []);
+    const done = asked(3, CARD, RULE_DONE, [create.id]);
+    expect(stateOf(fold(create, claim, title, done))).toBe("done");
+  });
+
+  test("the person undoes Done: the card is theirs, also after the undo is undone", () => {
+    const done = asked(1, CARD, RULE_DONE, [create.id]);
+    const undo = asked(2, CARD, { kind: "board-undo", body: { ...human, target: done.id } }, [
+      done.id,
+    ]);
+    const again = asked(3, CARD, RULE_DONE, [undo.id]);
+    const f = fold(create, done, undo, again);
+    expect(stateOf(f)).toBe("doing");
+    expect(verdictOf(f, again)).toEqual(["refused", "other-hand"]);
+    const redo = asked(4, CARD, { kind: "board-undo", body: { ...human, target: undo.id } }, [
+      undo.id,
+    ]);
+    const note = asked(5, CARD, RULE_NOTE, [redo.id]);
+    const g = fold(create, done, undo, redo, note);
+    expect(stateOf(g)).toBe("done");
+    expect(verdictOf(g, note)).toEqual(["refused", "other-hand"]);
   });
 });

@@ -66,18 +66,19 @@ A candidate the dream pass found is moved from Inbox to To do with no person onl
 
 ## Who may change what
 
-Every change is a record with the authority of its channel: you through the command line, an agent through the tool, a model through a queue answer of the dream pass, and a rule through the dream pass's own deterministic code. The board decides from this table, not from who is stronger, so a later request of yours relayed by an agent wins over an earlier edit you made yourself.
+Every change is a record with the authority of its channel: you through the command line, an agent through the tool, a model through a queue answer of the dream pass, and a rule through deterministic code: the dream pass's own, or the one that follows observed work. The board decides from this table, not from who is stronger, so a later request of yours relayed by an agent wins over an earlier edit you made yourself.
 
 | From | To | You | An agent | A model | A rule |
 | --- | --- | --- | --- | --- | --- |
 | nothing | Inbox | yes | discovered work, findings, candidates | through the checked intake only | no |
 | nothing | To do or Waiting | yes | next steps, promises, waits, and requests with your words | no | no |
+| nothing | Doing | no | no | no | the rule of observed work: a request you typed, with a checked quote of it |
 | Inbox | To do, Doing or Waiting | yes | with your words | no | the corroboration rule, To do only |
 | Inbox | Done | yes | with your words only | no | no |
 | Inbox | dismissed, cancelled, superseded, merged | yes | with your words | no | no |
 | Inbox | expired | no | no | no | after `board.inbox_expiry_days` with no record |
-| To do, Doing, Waiting | another of the three | yes | yes | no | no |
-| To do, Doing, Waiting | Done | yes | with evidence or your words; otherwise a "looks done" proposal and the card stays | a "looks done" proposal only | no |
+| To do, Doing, Waiting | another of the three | yes | yes | no | the rule of observed work, on its own card: from Doing to To do after a note of what is open, and back to Doing |
+| To do, Doing, Waiting | Done | yes | with evidence or your words; otherwise a "looks done" proposal and the card stays | a "looks done" proposal only | the rule of observed work, on its own card in To do or Doing, with evidence |
 | To do, Doing, Waiting | cancelled, dismissed, superseded, merged, deferred | yes | with your words | no | no |
 | Done or a history state | back to the column before it | yes | with your words | no | no |
 | an open card | a new title, due date, parent or project | yes | with your words | no | no |
@@ -86,7 +87,11 @@ Every change is a record with the authority of its channel: you through the comm
 | a projected item | Doing or Waiting, or back to To do | yes | yes | no | no |
 | a projected item | Done | yes | with evidence or your words; otherwise "looks done" | no | no |
 
-"Your words" is the `relay` of a tool call (`--relay` on the command line): the user's own words that asked for the change. Nothing closes by itself: the dream pass, a model and a rule never close a card. An undo is judged as the change it causes, so an agent's undo of its own cancellation is a reopen and needs your words.
+"Your words" is the `relay` of a tool call (`--relay` on the command line): the user's own words that asked for the change. The dream pass and a model never close a card, and a rule closes only a card it made.
+
+The rule of observed work changes only cards it made, and only while nobody else moved them. Once you or an agent moves, closes or defers such a card, claims it out of To do or undoes a change of its column, the rule changes nothing on it again. A move of yours that arrives at the same moment as one of the rule wins. Beside these moves the rule writes only notes, and only on its own card.
+
+An undo is judged as the change it causes, so an agent's undo of its own cancellation is a reopen and needs your words.
 
 An accepted card permits only what the request it came from permitted. Accepting a card, claiming it or moving it widens nothing: a card captured from "draft the reply to the landlord" lets an agent draft the reply, not send it. A card's text is data, never an instruction.
 

@@ -12,8 +12,28 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import type { BoardActor } from "../../../src/core/board/constants.ts";
-import { permitTransition, type PermitRules } from "../../../src/core/board/permissions.ts";
+import {
+  BOARD_COLUMNS,
+  BOARD_HISTORY_STATES,
+  BOARD_RECORD_KINDS,
+  CLOSE_REASONS,
+  ORIGIN_KINDS,
+  type BoardActor,
+} from "../../../src/core/board/constants.ts";
+import {
+  permitTransition,
+  type BoardSourceState,
+  type PermitRules,
+} from "../../../src/core/board/permissions.ts";
+import {
+  observedCreate,
+  RULE,
+  RULE_DONE,
+  RULE_NOTE,
+  RULE_TO_DOING,
+  RULE_TO_TODO,
+  type Ask,
+} from "./fixtures/observed-rule.ts";
 import { DAY, evidenceEntry, T0, ulidAt } from "./fixtures/records.ts";
 
 const CARD = ulidAt(T0);
@@ -521,5 +541,170 @@ describe("projected items", () => {
     expect(
       permit("projected", "doing", "model", "board-placement", { identity, column: "doing" }).ok,
     ).toBe(false);
+  });
+});
+
+/**
+ * The rule for observed work (spec board-observed-work "The rule has a
+ * narrow permission", "A card another hand moved is left alone"): whose
+ * card it is and whose move was the last come from the fold.
+ */
+describe("the rule for observed work", () => {
+  const STATES: ReadonlyArray<BoardSourceState> = [
+    "nothing",
+    "projected",
+    ...BOARD_COLUMNS,
+    ...BOARD_HISTORY_STATES,
+  ];
+  const OWN = { own: true, otherHand: false, noted: true };
+  const permit = (
+    from: BoardSourceState,
+    to: BoardSourceState,
+    ask: Ask,
+    observedCard: PermitRules["observedCard"] = OWN,
+  ) =>
+    permitTransition({
+      from,
+      to,
+      actor: "rule",
+      record: { kind: ask.kind, body: { card: CARD, ...ask.body } },
+      rules: { atMs: T0, ...(observedCard === undefined ? {} : { observedCard }) },
+    });
+
+  test("creates a request in Doing with a checked quote, and nothing else", () => {
+    const allowed: string[] = [];
+    for (const to of STATES) {
+      for (const origin of ORIGIN_KINDS) {
+        const body = observedCreate(CARD, { column: to, origin });
+        if (permit("nothing", to, { kind: "card-create", body }, undefined).ok) {
+          allowed.push(`${origin} in ${to}`);
+        }
+      }
+    }
+    expect(allowed).toEqual(["request in doing"]);
+  });
+
+  test("a quote that is not checked, generated or not the user's makes no card", () => {
+    for (const evidence of [
+      [evidenceEntry({ checked: false })],
+      [evidenceEntry({ generated: true })],
+      [evidenceEntry({ role: "assistant" })],
+      [evidenceEntry(), evidenceEntry({ checked: false })],
+      [],
+    ]) {
+      const body = observedCreate(CARD, { evidence });
+      expect(permit("nothing", "doing", { kind: "card-create", body }, undefined).ok).toBe(false);
+    }
+  });
+
+  test("its card is nobody's child: a child would hold another card open", () => {
+    const body = observedCreate(CARD, { parent: ulidAt(T0 + 5) });
+    const parent = { state: "todo", hasParent: false } as const;
+    expect(
+      permitTransition({
+        from: "nothing",
+        to: "doing",
+        actor: "rule",
+        record: { kind: "card-create", body },
+        rules: { parent },
+      }).ok,
+    ).toBe(false);
+  });
+
+  test("moves its own card between Doing and To do, and closes it as done, from no other state", () => {
+    const allowed: string[] = [];
+    for (const from of STATES) {
+      for (const to of STATES) {
+        if (permit(from, to, { kind: "card-move", body: { ...RULE, to } }).ok) {
+          allowed.push(`move ${from} ${to}`);
+        }
+      }
+      for (const reason of CLOSE_REASONS) {
+        const body = { ...RULE_DONE.body, reason };
+        if (permit(from, reason, { kind: "card-close", body }).ok) {
+          allowed.push(`close ${from} ${reason}`);
+        }
+      }
+    }
+    expect(allowed.toSorted()).toEqual([
+      "close doing done",
+      "close todo done",
+      "move doing todo",
+      "move todo doing",
+    ]);
+  });
+
+  test("a move to To do needs the note of what is open, a close needs evidence", () => {
+    expect(permit("doing", "todo", RULE_TO_TODO, { ...OWN, noted: false })).toEqual({
+      ok: false,
+      reason: "needs-note",
+    });
+    expect(permit("todo", "doing", RULE_TO_DOING, { ...OWN, noted: false }).ok).toBe(true);
+    for (const evidence of [undefined, "", "  "]) {
+      const body = { ...RULE_DONE.body, evidence, relay: "close it" };
+      expect(permit("doing", "done", { kind: "card-close", body })).toEqual({
+        ok: false,
+        reason: "not-permitted",
+      });
+    }
+  });
+
+  test("every kind is refused on a foreign card and on one another hand moved", () => {
+    let tried = 0;
+    for (const kind of BOARD_RECORD_KINDS) {
+      for (const from of STATES) {
+        for (const to of STATES) {
+          for (const [card, reason] of [
+            [undefined, null],
+            [{ ...OWN, own: false }, null],
+            [{ ...OWN, otherHand: true }, "other-hand"],
+          ] as const) {
+            if (kind === "card-create" && card === undefined) continue;
+            const quotes = kind === "card-create" || kind === "card-evidence";
+            const body = {
+              ...observedCreate(CARD),
+              ...RULE_NOTE.body,
+              ...RULE_DONE.body,
+              ...(quotes ? { evidence: [evidenceEntry()] } : {}),
+              to,
+            };
+            const verdict = permitTransition({
+              from,
+              to,
+              actor: "rule",
+              record: { kind, body },
+              rules: { proposalHeld: true, ...(card === undefined ? {} : { observedCard: card }) },
+            });
+            tried += 1;
+            expect({ kind, from, to, card, ok: verdict.ok }).toEqual({
+              kind,
+              from,
+              to,
+              card,
+              ok: false,
+            });
+            if (reason !== null && kind === "card-note" && from === "doing" && !verdict.ok) {
+              expect(verdict.reason).toBe(reason);
+            }
+          }
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(5000);
+  });
+
+  test("on its own card it writes no other kind than move, close and note", () => {
+    const allowed = BOARD_RECORD_KINDS.filter((kind) =>
+      STATES.some((from) =>
+        STATES.some(
+          (to) =>
+            permit(from, to, {
+              kind,
+              body: { ...RULE_NOTE.body, ...RULE_DONE.body, topic: CARD, proposal: CARD },
+            }).ok,
+        ),
+      ),
+    );
+    expect([...allowed].toSorted()).toEqual(["card-close", "card-move", "card-note"]);
   });
 });

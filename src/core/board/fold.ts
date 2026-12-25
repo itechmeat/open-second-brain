@@ -17,7 +17,11 @@
  *    heads give (design D3.5): the state after the latest head it names
  *    that the fold holds, or the current state when it names none. A
  *    record the table does not permit, or that is malformed, is applied by
- *    no fold and is listed as refused in the history.
+ *    no fold and is listed as refused in the history. A record of the rule
+ *    `observed` is judged against the state the records applied before it
+ *    give, with whose card it is and whether another hand moved it
+ *    (`observedFacts`), so a move by another hand wins over one of the
+ *    rule from the same moment, whichever is ordered first.
  *  - **History.** A card's records are its history, each with authority,
  *    agent, time, reason and whether it was applied, refused or undone.
  *  - **Undo.** A `board-undo` restores what its target changed: the
@@ -136,9 +140,12 @@ import {
   clockCounterOf,
   groupValue,
   isClosed,
+  isObserved,
   isOpen,
+  keepHand,
   lastLifeNamed,
   newCardScratch,
+  observedFacts,
   outcomeKey,
   priorStateOf,
   proposalOf,
@@ -250,9 +257,9 @@ class BoardFolder implements CardContext {
     return lastLifeNamed(card, new Set(seenOf(body, group) ?? [])) ?? card.life;
   }
 
-  /** The open children of `card` a close judges: those its writer read, or all when it names none. */
+  /** The open children of `card` a close judges: those its writer read, or all when it names none or is the rule's. */
   openChildrenFor(card: CardScratch, body: RecordBody): string[] {
-    const read = seenOf(body, GROUP_PARENT);
+    const read = isObserved(body) ? null : seenOf(body, GROUP_PARENT);
     const out: string[] = [];
     for (const child of this.childIndex.of(card.id).map((id) => this.cards.get(id)!)) {
       if (!isOpen(child.life.state)) continue;
@@ -293,6 +300,8 @@ class BoardFolder implements CardContext {
         };
       }
     }
+    // A create of a held retry key concerns the card it would join.
+    const observed = isObserved(body) ? (card ?? this.aliasTarget(record)) : null;
     const proposalHeld =
       record.kind === CARD_ACK_KIND && card !== null
         ? this.proposals
@@ -326,6 +335,7 @@ class BoardFolder implements CardContext {
         : {}),
       ...(intoId === null ? {} : { into: into === undefined ? null : { state: into.life.state } }),
       ...(undone === undefined ? {} : { undone }),
+      ...(observed === null ? {} : { observedCard: observedFacts(observed) }),
     };
   }
 
@@ -453,7 +463,9 @@ class BoardFolder implements CardContext {
       this.log(key, record, "refused", REFUSAL_UNKNOWN_TARGET);
       return;
     }
-    const from = existing === null ? null : this.seenLife(existing, body, GROUP_LIFECYCLE);
+    const seen = existing === null ? null : this.seenLife(existing, body, GROUP_LIFECYCLE);
+    // A record of the rule `observed` is judged from the card as it is, not as its writer saw it.
+    const from = existing !== null && isObserved(body) ? existing.life : seen;
     const to = this.destination(existing, record, from);
     const rules = this.rulesFor(existing, record);
     const verdict = permitTransition({
@@ -492,7 +504,9 @@ class BoardFolder implements CardContext {
         this.answerQuiet(card);
       }
       const parent = card.fields.parent;
+      const was = card.life.state;
       applyCardRecord(this, card, record, from!, to);
+      keepHand(card, record, from!.state, to, was);
       this.childIndex.move(card.id, parent, card.fields.parent);
       if (record.kind === CARD_ACK_KIND) this.answerQuiet(card);
     }

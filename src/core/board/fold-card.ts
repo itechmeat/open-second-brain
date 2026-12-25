@@ -23,6 +23,7 @@ import {
   CARD_PROPOSAL_KIND,
   CARD_RELEASE_KIND,
   CARD_REOPEN_KIND,
+  COLUMN_DOING,
   COLUMN_DONE,
   COLUMN_INBOX,
   COLUMN_TODO,
@@ -32,6 +33,7 @@ import {
   isBoardColumn,
   isBoardHistoryState,
   PROPOSAL_LOOKS_DONE,
+  RULE_OBSERVED,
   STATE_DEFERRED,
   STATE_EXPIRED,
   type BoardActor,
@@ -48,7 +50,8 @@ import type {
   BoardProposal,
   HistoryOutcome,
 } from "./fold-types.ts";
-import { claimColumn, type BoardSourceState } from "./permissions.ts";
+import { groupOfRecord } from "./heads.ts";
+import { claimColumn, type BoardSourceState, type ObservedCardFacts } from "./permissions.ts";
 import type { ProposalBook } from "./fold-index.ts";
 import type { BoardEvidenceEntry } from "./records.ts";
 
@@ -156,6 +159,10 @@ export interface CardScratch {
   readonly effects: Map<string, Effect>;
   /** The record each applied undo reversed. */
   readonly undid: Map<string, string>;
+  /** Whether a hand other than the rule `observed` moved the card. */
+  otherHand: boolean;
+  /** The last note of the rule `observed` since its last move. */
+  observedNote: string | null;
 }
 
 export const atMsOf = (record: StoreRecord): number => parseHlc(record.hlc)!.physical;
@@ -233,8 +240,54 @@ export function newCardScratch(record: StoreRecord): CardScratch {
     lifeAfter: new Map(),
     effects: new Map(),
     undid: new Map(),
+    otherHand: false,
+    observedNote: null,
   };
   return card;
+}
+
+/** Whether `body` is of the rule for observed work. */
+export const isObserved = (body: RecordBody): boolean => body["rule"] === RULE_OBSERVED;
+
+/** Whether `card` is in Done by the rule `observed`, which closes only what no other hand moved. */
+const closedByRule = (card: CardScratch): boolean =>
+  card.life.state === COLUMN_DONE && isObserved(card.create.body) && !card.otherHand;
+
+/** What the records applied so far say of `card` to the rule `observed`. */
+export function observedFacts(card: CardScratch): ObservedCardFacts {
+  return {
+    own: isObserved(card.create.body),
+    otherHand: card.otherHand,
+    noted: card.observedNote !== null && !card.voided.has(card.observedNote),
+  };
+}
+
+/**
+ * Keep whether another hand moved the card, after `record` was applied from
+ * `from` (what its writer read) to `to`, on a card that was in `was`. A move
+ * counts by what it asks for, not by what it changed, so it counts the same
+ * whether a record of the rule from the same moment was applied before it.
+ */
+export function keepHand(
+  card: CardScratch,
+  record: StoreRecord,
+  from: BoardState,
+  to: BoardSourceState,
+  was: BoardState,
+): void {
+  if (isObserved(record.body)) {
+    card.observedNote = record.kind === CARD_NOTE_KIND ? record.id : null;
+    return;
+  }
+  if (record.kind === BOARD_UNDO_KIND) {
+    const undone = card.effects.get(record.body["target"] as string);
+    if (priorStateOf(undone) !== null) card.otherHand = true;
+  } else if (
+    groupOfRecord(record.kind, record.body).includes(GROUP_LIFECYCLE) ||
+    (record.kind === CARD_CLAIM_KIND && (from !== to || was !== card.life.state))
+  ) {
+    card.otherHand = true;
+  }
 }
 
 function setLife(
@@ -324,6 +377,8 @@ export function applyCardRecord(
         ...base,
         state: STATE_DEFERRED,
         before: beforeColumn,
+        // The rule closed its card at the moment it was deferred: the deferral wins.
+        ...(closedByRule(card) ? { closeReason: null } : {}),
         deferUntil: text(body["until"]),
         deferCondition: text(body["condition"]),
       });
@@ -366,9 +421,13 @@ export function applyCardRecord(
     case CARD_CLAIM_KIND: {
       // A claim moves Inbox and To do to Doing; the effect keeps the column change.
       let life: { prior: Life; after: Life } | null = null;
-      if (card.life.state === COLUMN_INBOX || card.life.state === COLUMN_TODO) {
-        const prior = { ...card.life };
-        card.life = { ...card.life, state: claimColumn(card.life.state) };
+      const prior = { ...card.life };
+      if (prior.state === COLUMN_INBOX || prior.state === COLUMN_TODO) {
+        card.life = { ...prior, state: claimColumn(prior.state) };
+        life = { prior, after: { ...card.life } };
+      } else if (from.state === COLUMN_TODO && closedByRule(card)) {
+        // The rule closed its card at the moment it was claimed out of To do: the claim wins.
+        card.life = { ...prior, state: COLUMN_DOING, before: null, closeReason: null };
         life = { prior, after: { ...card.life } };
       }
       card.claims.push({
