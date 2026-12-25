@@ -416,6 +416,29 @@ describe("what the import reads of the store", () => {
     expect([second.waiting, second.named, read(b)]).toEqual([[], [PAGE], text(STORE)]);
   });
 
+  test("a machine does not change to the store beside such a line while it holds a rule in a file", () => {
+    const [a, b] = switchedAndNext();
+    a.use();
+    write(a, text(STORE));
+    sync(a, b);
+    cutLastLine(b);
+    const rule = "Brain/preferences/pref-terns.md";
+    b.use();
+    file(
+      b,
+      rule,
+      "---\nid: pref-terns\nkind: brain-preference\ntopic: terns\n" +
+        "created_at: 2026-01-01T00:00:00Z\nprinciple: watch the shore\n---\n\nProse.\n",
+      -HOUR,
+    );
+    expect(() => runMigration(b.vault, FAST)).toThrow(
+      /1 file\(s\) wait[^\n]+pref-terns\.md[^\n]+not switched/,
+    );
+    sync(a, b);
+    migrate(b);
+    expect(read(b)).toBe(text(STORE));
+  });
+
   test.each([
     ["", 0],
     [" of a shard whose machine has a clock 3 days ahead", 72 * HOUR],

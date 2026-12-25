@@ -1166,6 +1166,16 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       save({ phase: "failed", reason });
       throw new MigrationRefusedError(`${reason}; this machine was not switched`);
     }
+    // The verification would call them lost. They wait for a record of another
+    // machine that sync is still bringing (`import-batch.ts`).
+    if (last.waits.length > 0) {
+      const reason =
+        `${last.waits.length} file(s) wait (${last.waits.slice(0, 5).join(", ")}), because a ` +
+        "record of the brain store has not arrived in full and may be a later one of them; let " +
+        "sync finish, then run the migration again";
+      save({ phase: "failed", reason });
+      throw new MigrationRefusedError(`${reason}; this machine was not switched`);
+    }
     const archive = archiveUnparseable(vault, dir, last.problems);
     progress(`verifying ${imported} imported item(s)`);
     // A conflict copy that is a second version of a record or a document
