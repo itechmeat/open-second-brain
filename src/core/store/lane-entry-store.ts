@@ -18,7 +18,12 @@ import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { formatFrontmatter, keepHeldFieldsInText, parseFrontmatterText } from "../vault.ts";
+import {
+  editFrontmatterText,
+  formatFrontmatter,
+  FrontmatterEditError,
+  parseFrontmatterText,
+} from "../vault.ts";
 import { TOMBSTONE } from "./fold.ts";
 import {
   laneFoldIncomplete,
@@ -523,10 +528,10 @@ export { laneTextParts } from "./lane-raw.ts";
 // ----- A file an earlier release left at a lane path ------------------------------
 //
 // Such a file is history once the import of late writes took it in; until
-// then it is the only copy of its page, and the import puts its text over
-// what the store holds by then. A writer that takes any target by name (a
-// write session) and finds one waiting writes into the file, and the import
-// brings its text along.
+// then it is the only copy of its page. A machine of an earlier release puts
+// its text over whatever the store holds when it imports the file. A writer
+// that takes any target by name (a write session) and finds one waiting
+// writes into the file, and the import brings its text along.
 
 /**
  * Why no page of the store can stand at the `Brain/`-relative path
@@ -560,10 +565,11 @@ function filePage(path: string): { fields: Record<string, unknown>; body: string
 /**
  * Whether the file at the lane path `path`, whose entry the store holds
  * only as removed, was never taken in by the store: no version the store
- * holds of the entry has its text. The import would bring it back over the
- * removal and over whatever is written after it. `false` for a removal a
- * person made, which the import never overrules, and while the store
- * cannot be read whole.
+ * holds of the entry has its text. A machine of an earlier release would
+ * bring it back over the removal and over whatever is written after it;
+ * the import of this one takes in what was written after the removal.
+ * `false` for a removal a person made, which the import never overrules,
+ * and while the store cannot be read whole.
  */
 export function removedEntryFileWaits(vault: string, path: string): boolean {
   const { whole, removed, authority } = storeEntryRead(vault, path);
@@ -618,12 +624,19 @@ export function textKeepingPrivacy(vault: string, path: string, text: string): s
   if (!held) return text;
   const [frontmatter, rest] = parseFrontmatterText(text);
   const { visibility } = frontmatter;
-  if (visibility === undefined) {
-    return keepHeldFieldsInText({ visibility: REMOTE_DENY_VISIBILITY_TOKEN }, text);
+  const mark =
+    visibility === undefined
+      ? REMOTE_DENY_VISIBILITY_TOKEN
+      : [
+          ...(Array.isArray(visibility) ? visibility.map(String) : [String(visibility)]),
+          REMOTE_DENY_VISIBILITY_TOKEN,
+        ];
+  // The writer's other lines stay byte for byte, nested values and comments
+  // among them, which the parsed fields do not hold.
+  try {
+    return editFrontmatterText(text, { visibility: mark });
+  } catch (exc) {
+    if (!(exc instanceof FrontmatterEditError)) throw exc;
+    return formatFrontmatter({ ...frontmatter, visibility: mark }, rest);
   }
-  const declared = Array.isArray(visibility) ? visibility.map(String) : [String(visibility)];
-  return formatFrontmatter(
-    { ...frontmatter, visibility: [...declared, REMOTE_DENY_VISIBILITY_TOKEN] },
-    rest,
-  );
 }
