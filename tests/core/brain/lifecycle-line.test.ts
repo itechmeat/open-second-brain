@@ -5,7 +5,7 @@
  * of the same list of lines, on a machine whose brain is the store and on
  * one with a vault.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import * as fc from "fast-check";
 
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
@@ -19,7 +19,15 @@ import { BRAIN_LOG_EVENT_KIND, isoSecond } from "../../../src/core/paths/index.t
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { LOG_EVENT_KIND } from "../../../src/core/store/constants.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
+import { withoutDiskSync } from "../../helpers/without-disk-sync.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+
+// Every generated case writes a store; what is asked here does not depend on a flush.
+let putBack = (): void => {};
+beforeAll(() => {
+  putBack = withoutDiskSync();
+});
+afterAll(() => putBack());
 
 let env: StoreEnv | null = null;
 afterEach(() => {

@@ -5,6 +5,7 @@
  *
  *   bun tests/verification/observed-work/fault-child.ts <invariant>
  */
+import { withoutDiskSync } from "../../helpers/without-disk-sync.ts";
 import { PropertyViolation, runProperty, type Invariant } from "./properties.ts";
 
 const [invariant] = process.argv.slice(2);
@@ -12,6 +13,8 @@ if (invariant === undefined) {
   console.error("usage: fault-child.ts <invariant>");
   process.exit(2);
 }
+// The histories write a store; the invariants say nothing about a power cut.
+withoutDiskSync();
 try {
   const counters = await runProperty(invariant as Invariant);
   console.log(JSON.stringify({ ok: true, counters }));

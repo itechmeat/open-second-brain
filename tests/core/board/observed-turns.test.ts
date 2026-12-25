@@ -4,10 +4,11 @@
  * and that a transcript read in parts gives the card it gives in one look.
  * All of it is asked through the group, as a worker asks.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { appendFileSync } from "node:fs";
 import * as fc from "fast-check";
 
+import { withoutDiskSync } from "../../helpers/without-disk-sync.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { cards } from "./fixtures/capture.ts";
 import {
@@ -18,6 +19,13 @@ import {
   Repository,
   Session,
 } from "./fixtures/observed-session.ts";
+
+// Every generated case writes a store; what is asked here does not depend on a flush.
+let putBack = (): void => {};
+beforeAll(() => {
+  putBack = withoutDiskSync();
+});
+afterAll(() => putBack());
 
 let env: StoreEnv | undefined;
 afterEach(() => {

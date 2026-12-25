@@ -5,12 +5,13 @@
  * word of the request is in the device record, and nothing at all is written
  * without the private partition or with `board.capture` off.
  */
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import * as fc from "fast-check";
 
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
+import { withoutDiskSync } from "../../helpers/without-disk-sync.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { cards } from "./fixtures/capture.ts";
 import {
@@ -21,6 +22,13 @@ import {
   Session,
   setBoardCapture,
 } from "./fixtures/observed-session.ts";
+
+// Every generated case writes a store; what is asked here does not depend on a flush.
+let putBack = (): void => {};
+beforeAll(() => {
+  putBack = withoutDiskSync();
+});
+afterAll(() => putBack());
 
 /** Marks that no other text holds: of a shown word, of a private word, of a secret. */
 const WORD = "zqword";

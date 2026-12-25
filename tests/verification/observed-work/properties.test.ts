@@ -3,8 +3,9 @@
  * on the real rule over the drawn histories, each situation it needs is
  * reached often enough, and a generator that misses one fails.
  */
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { withoutDiskSync } from "../../helpers/without-disk-sync.ts";
 import {
   counterProblems,
   HISTORIES_PER_TEMPLATE,
@@ -15,6 +16,13 @@ import {
   SITUATION_THRESHOLD,
   SITUATIONS,
 } from "./properties.ts";
+
+// Every generated case writes a store; what is asked here does not depend on a flush.
+let putBack = (): void => {};
+beforeAll(() => {
+  putBack = withoutDiskSync();
+});
+afterAll(() => putBack());
 
 describe("the observed work properties", () => {
   test("the seed, the number of histories and the threshold are fixed", () => {
