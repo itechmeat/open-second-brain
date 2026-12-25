@@ -50,6 +50,7 @@ import {
   text,
   write,
 } from "./fixtures/left-files.ts";
+import { runMigration } from "./fixtures/migrate.ts";
 import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
 import { filesBelow } from "./fixtures/stopped-fs.ts";
 
@@ -301,6 +302,31 @@ describe("what the import reads of the store", () => {
     expect([read(b, NEXT), read(b, "Brain/notes/knots.md")]).toEqual([large, text("the shore")]);
     expect(lateImport(b).named).toEqual([NEXT]);
     expect(lateImport(b).named).toEqual([]);
+  });
+
+  test("a text that arrives while a machine migrates wins, and the next import names the file", () => {
+    const NEXT = "Brain/notes/gulls.md";
+    const [a, b] = switchedAndNext();
+    a.use();
+    write(a, text("the pier".repeat(20_000)), NEXT);
+    b.use();
+    file(b, NEXT, text("the dunes"), -HOUR);
+    const migrated = ahead(HOUR, () =>
+      runMigration(b.vault, {
+        ...FAST,
+        hooks: {
+          afterBackup: () => sync(a, b, (path) => !path.includes("blob")),
+          beforeVerify: () => sync(a, b),
+        },
+      }),
+    );
+    expect(migrated.ok).toBe(true);
+    expect(migrated).not.toHaveProperty("older_than_store");
+    b.use();
+    expect(read(b, NEXT)).toBe(text("the pier".repeat(20_000)));
+    const next = ahead(3 * HOUR, () => byItself(b));
+    expect(next).toMatchObject({ status: "imported", older_than_store: [NEXT] });
+    expect(lateImport(b).named).toEqual([NEXT]);
   });
 
   test("a page that came in beside a missing text is edited in its file like any other", () => {
