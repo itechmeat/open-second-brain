@@ -23,10 +23,10 @@ The model of slice 4 comes before its code. Slices 1, 2 and 3 can be built side 
 - [x] 4.1 Test first: `tests/core/board/observed-work.test.ts` for each scenario; a property test over generated orders of events of two sessions with repeated and late events: never two open cards of one session, never Done without a commit, never a move after another hand. `tests/core/board/observed-privacy.test.ts`: no private region and no secret in a card or a device record.
 - [x] 4.2 Model `verification/observed-work/` with the files the verification page asks for: `oneOpenCard`, `doneIsCommitted`, `handsOff`, each with a control and a witness, faults and traces.
 - [x] 4.3 `src/core/board/observed-work.ts`, its device record in `observed-record.ts`, the group `observed` in `open.ts`, `index.ts`, `tests/helpers/board-groups.ts`, `tests/contract/board-door.test.ts`, `docs/modules/core/board.md`.
-- [ ] 4.4 `hooks/session-capture.ts`: the worker opens the group after a capture. The short route's figure stays; `hook-load-pins.test.ts` shows it.
+- [x] 4.4 `hooks/session-capture.ts`: the worker opens the group after a capture. The short route's figure stays; `hook-load-pins.test.ts` shows it. A capture inside the hook does not look, because a host waits for it.
 - [x] 4.5 `src/core/board/capture-health.ts`: cards of the rule count, hosts without the mark are named.
 
 ## 5. Records and acceptance
 
-- [ ] 5.1 `docs/board.md` (the table, "Nothing closes by itself", "Capture is the agent's call"), `src/core/install/ownership.ts`, `docs/catalog/planning.json`, `CHANGELOG.md` under Unreleased, the generated records as in change 1.
-- [ ] 5.2 In a scratch home with a scratch repository: a typed request, an edit and a commit give one card in Done; a killed session gives a card in To do; a question gives none; the board of an agent that calls the tool is unchanged.
+- [x] 5.1 `docs/board.md` (the table, "Nothing closes by itself", "Capture is the agent's call"), `src/core/install/ownership.ts`, `docs/catalog/planning.json`, `CHANGELOG.md` under Unreleased, the generated records as in change 1.
+- [x] 5.2 In a scratch home with a scratch repository: a typed request, an edit and a commit give one card in Done; a killed session gives a card in To do; a question gives none; the board of an agent that calls the tool is unchanged.

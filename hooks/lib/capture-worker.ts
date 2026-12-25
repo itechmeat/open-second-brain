@@ -149,8 +149,12 @@ function targetOfKept(): HookTarget | null {
   return null;
 }
 
-/** The steps of an entry in this process, which has the settings and the folder of the entry. */
-function stepsUntil(ceilingAt: number): CaptureSteps {
+/**
+ * The steps of an entry in this process, which has the settings and the
+ * folder of the entry. With `observes` the cards of the task board follow
+ * the work of the sessions after each capture: only where no host waits.
+ */
+function stepsUntil(ceilingAt: number, { observes }: { observes: boolean }): CaptureSteps {
   return {
     capture: async (entry, context) => {
       const target = targetOfKept();
@@ -169,6 +173,10 @@ function stepsUntil(ceilingAt: number): CaptureSteps {
       // Of an event that is done these were refused for what they hold; of
       // one that waits they are written at its next attempt.
       if (!refused) for (const refusal of refusals) recordSkippedWrite(refusal);
+      if (observes && !refused && result.boundary_decision === "capture") {
+        const { observeAfter } = await import("./capture-observed.ts");
+        await observeAfter(entry, target);
+      }
       return { refused, resumed: result.resumed === true };
     },
     endParts: (entry, { resumed }) => runEndParts(entry.payload, resumed, ceilingAt),
@@ -268,7 +276,7 @@ export async function runWorker(outbox: string): Promise<void> {
   try {
     await withVerifiedPrefixes(async () => {
       const { faults } = await drainCaptureOutbox(outbox, {
-        ...stepsUntil(ceilingAt),
+        ...stepsUntil(ceilingAt, { observes: true }),
         captureApart,
         own: { settings: await capturingSettings(process.env), cwd: process.cwd() },
       });
@@ -287,7 +295,7 @@ export async function runClaimedEntry(outbox: string, name: string): Promise<voi
   const disarm = armProcessCeiling({ ceilingMs: CAPTURE_WORKER_CEILING_MS });
   let answer: ChildAnswer;
   try {
-    const steps = stepsUntil(Date.now() + CAPTURE_WORKER_CEILING_MS);
+    const steps = stepsUntil(Date.now() + CAPTURE_WORKER_CEILING_MS, { observes: true });
     answer = {
       outcome: await withVerifiedPrefixes(() => captureClaimedEntry(outbox, name, steps)),
     };
@@ -305,7 +313,7 @@ export async function captureOwnEntry(
   ceilingAt: number,
 ): Promise<void> {
   const { faults } = await withVerifiedPrefixes(() =>
-    captureWaitingEntry(outbox, name, stepsUntil(ceilingAt)),
+    captureWaitingEntry(outbox, name, stepsUntil(ceilingAt, { observes: false })),
   );
   if (faults.length > 0) auditCapture("capture_outbox_fault", { errors: faults.map(errorName) });
 }

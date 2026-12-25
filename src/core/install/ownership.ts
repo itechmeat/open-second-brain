@@ -611,6 +611,11 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "events from is built in src/core/delivery/anticipatory-queue.ts",
   ],
   [
+    "hooks/lib/capture-observed.ts",
+    "it reads the home folder only to hand it to the board's project resolver, which refuses " +
+      "it as a project; the records of observed work are written by src/core/board/observed-record.ts",
+  ],
+  [
     "hooks/session-capture.ts",
     "it names the home folder only as the folder an event is recorded under when the working " +
       "folder is gone; the outbox it writes to is built in src/core/delivery/anticipatory-queue.ts",

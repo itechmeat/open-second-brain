@@ -188,7 +188,7 @@ When you type a request in Claude Code and the session changes a file with an ed
 2. **Only what you typed counts.** A sub-agent, a headless or automated run and a prompt the host wrote make no card. A session that recorded or claimed a card itself gets no second one.
 3. **First for Claude Code, in a git checkout.** Other hosts do not say in their logs who typed a prompt; capture health names those seen here. Work outside git, and shell work without a commit, leaves no fact to check.
 4. **Private stays private.** Text inside `<private>` and a line that held a credential, a one-time code or a login link is in no title, quote or note. The device keeps the paths and times of the work for seven days, never the text of a request. Without the private partition nothing is recorded.
-5. `board.capture: off` turns it off together with the other sources.
+5. `board.capture: off` turns it off together with the other sources. So does `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0`, for the cards from observed work alone: only the worker beside a session looks at its work.
 
 ### What an agent records
 

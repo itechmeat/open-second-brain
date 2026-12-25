@@ -305,7 +305,7 @@ An event leaves the outbox when its capture is complete:
 3. An event whose capture failed three times is set aside in `parked`, with the kind of error and its time. `o2b brain doctor` and the next session start name how many there are, never their text.
 4. Waiting and parked events are kept for 14 days, 256 of each at most. When the outbox is full, or a worker cannot be started, the hook captures the event itself.
 
-At the end of a session the same worker writes the handoff note when it is on, ends the session's lines on the pulse board and promotes knowledge gaps when that is on. So a host that stops its end hooks early, as Codex does after 3 seconds, loses none of them once the event is written. A session that ends and is resumed at once keeps its lines. `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` turns the hand-over off: the hook then does all of it before it returns.
+At the end of a session the same worker writes the handoff note when it is on, ends the session's lines on the pulse board and promotes knowledge gaps when that is on. So a host that stops its end hooks early, as Codex does after 3 seconds, loses none of them once the event is written. A session that ends and is resumed at once keeps its lines. `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` turns the hand-over off: the hook then does all of it before it returns, and no card comes from the work itself, because a host would wait for git.
 
 How long the first start of Bun takes on a Windows machine is outside of this. If that alone passes the host's limit, the line of the session's end is missing; the prompts were captured one by one before it.
 

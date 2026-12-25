@@ -1,0 +1,246 @@
+/**
+ * The cards that follow the work of a session, on the real hook: it puts the
+ * event into the outbox, and the worker it starts looks at the work after the
+ * capture. Home, store, state and repository lie on a scratch machine. The
+ * rule itself is held by `tests/core/board/observed-work.test.ts`.
+ */
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { appendFileSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+
+import { cards, privateBoard } from "../core/board/fixtures/capture.ts";
+import {
+  Clock,
+  deviceRecords,
+  HOUR,
+  Repository,
+  SECOND,
+  Session,
+  setBoardCapture,
+} from "../core/board/fixtures/observed-session.ts";
+import { logLines } from "../core/brain/fixtures/event-capture.ts";
+import { parkedIn } from "../core/delivery/fixtures/outbox.ts";
+import { captureEntryOf } from "../../src/core/delivery/capture-entry.ts";
+import { writeCaptureEntry } from "../../src/core/delivery/anticipatory-queue.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import {
+  type CaptureMachine,
+  type HookOptions,
+  makeCaptureMachine,
+  processesEnded,
+  runHook,
+  seenByHost,
+  settled,
+  SILENT,
+  waitFor,
+} from "./fixtures/capture-machine.ts";
+
+// Tests here spawn processes; see tests/helpers/cli-timeout.ts.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const FAIL_SPAWN = join(import.meta.dir, "fixtures", "fail-spawn-preload.ts");
+
+const machines: CaptureMachine[] = [];
+afterEach(async () => {
+  for (const made of machines.splice(0).toReversed()) {
+    await processesEnded(made.env);
+    made.cleanup();
+  }
+});
+
+/** A machine, a session of a person on it and the repository it works in, whose time began `ago` ms ago. */
+function setup(ago = 40 * SECOND) {
+  const at = makeCaptureMachine("store");
+  machines.push(at);
+  const clock = new Clock(Math.floor((Date.now() - ago) / 1000) * 1000);
+  const repository = new Repository(at, clock);
+  const session = new Session(at, clock, "s-1", repository.top);
+  return { at, clock, repository, session };
+}
+type Setup = ReturnType<typeof setup>;
+
+const payloadOf = ({ session }: Setup, event: string, more: Record<string, unknown> = {}) => ({
+  hook_event_name: event,
+  session_id: session.id,
+  transcript_path: session.transcript,
+  cwd: session.cwd,
+  ...more,
+});
+
+/** The host fires `event`; resolves when its worker is gone. */
+async function fire(
+  on: Setup,
+  event: string,
+  more: Record<string, unknown> = {},
+  options: HookOptions = {},
+): Promise<void> {
+  const run = await runHook(on.at, payloadOf(on, event, more), { cwd: on.session.cwd, ...options });
+  expect(seenByHost(run)).toEqual(SILENT);
+  expect(await waitFor(() => settled(on.at))).toBe(true);
+  expect(parkedIn(on.at.outbox)).toEqual([]);
+}
+
+/** The board as title and column. */
+const board = () => cards().map(({ title, column }) => [title, column]);
+const REQUEST = "fix the port in the settings";
+
+/** The person asks and the session changes a file. */
+async function work(on: Setup, options: HookOptions = {}): Promise<void> {
+  on.session.ask(REQUEST);
+  await fire(on, "UserPromptSubmit", { prompt: REQUEST }, options);
+  on.session.edit(on.repository);
+}
+
+describe("the worker behind the session capture", () => {
+  test("a typed request, an edit and a commit: one card, in Done with the commit's subject", async () => {
+    const on = setup();
+    await work(on);
+    on.session.commit(on.repository, "the port is read from the settings");
+    await fire(on, "Stop");
+    expect(board()).toEqual([[REQUEST, "done"]]);
+    expect(privateBoard(on.at.storeRoot).at(-1)?.record.body["evidence"]).toBe(
+      "the port is read from the settings",
+    );
+    expect(cards()[0]!.source).toBe("session:s-1");
+    // The end of the session finds the card where it is.
+    await fire(on, "SessionEnd");
+    expect(board()).toEqual([[REQUEST, "done"]]);
+  });
+
+  test("a session that ends with its work not committed: the card is in To do", async () => {
+    const on = setup();
+    await work(on);
+    await fire(on, "SessionEnd");
+    expect(board()).toEqual([[REQUEST, "todo"]]);
+    expect(JSON.stringify(cards()[0]!.notes)).toContain("1 changed file is not committed");
+  });
+
+  test("a killed session: its card is in To do at the next event of another one, twelve hours later", async () => {
+    const on = setup(13 * HOUR);
+    on.session.ask(REQUEST);
+    // The event of the request, as the hook wrote it thirteen hours ago.
+    const entry = await captureEntryOf(payloadOf(on, "UserPromptSubmit", { prompt: REQUEST }), {
+      cwd: on.session.cwd,
+      env: on.at.env,
+      now: new Date(on.clock.tick()),
+      suppressed: () => false,
+    });
+    expect((await writeCaptureEntry(on.at.outbox, entry!)).written).toBe(true);
+    on.session.edit(on.repository);
+    const other = new Session(on.at, on.clock, "s-2", on.repository.top);
+    await fire({ ...on, session: other }, "UserPromptSubmit", { prompt: "what is this" });
+    expect(board()).toEqual([[REQUEST, "todo"]]);
+  });
+
+  test("a question: no card", async () => {
+    const on = setup();
+    on.session.ask("what does the port do");
+    await fire(on, "UserPromptSubmit", { prompt: "what does the port do" });
+    on.session.call("Read", { file_path: on.repository.path("a.ts") });
+    await fire(on, "Stop");
+    await fire(on, "SessionEnd");
+    expect(board()).toEqual([]);
+  });
+
+  test("an agent that called the board tool: no card beside its own", async () => {
+    const on = setup();
+    on.session.ask(REQUEST);
+    await fire(on, "UserPromptSubmit", { prompt: REQUEST });
+    on.session.call("mcp__board__brain_board", { action: "capture" });
+    on.session.edit(on.repository);
+    await fire(on, "Stop");
+    expect(board()).toEqual([]);
+  });
+
+  test("a transcript that is there only after the first event: the work of the first turn is seen", async () => {
+    const on = setup();
+    rmSync(on.session.transcript);
+    await fire(on, "UserPromptSubmit", { prompt: REQUEST });
+    on.session.ask(REQUEST);
+    on.session.edit(on.repository);
+    await fire(on, "Stop");
+    expect(board()).toEqual([[REQUEST, "doing"]]);
+  });
+});
+
+describe("no card", () => {
+  const child: HookOptions = { env: { OPEN_SECOND_BRAIN_SESSION_ROLE: "child" } };
+  const CASES: ReadonlyArray<readonly [string, HookOptions, Record<string, unknown>]> = [
+    ["a child session", child, {}],
+    ["a delegated agent", {}, { agent_id: "agent-1" }],
+  ];
+  for (const [name, options, more] of CASES) {
+    test(name, async () => {
+      const on = setup();
+      on.session.ask(REQUEST);
+      on.session.edit(on.repository);
+      await fire(on, "Stop", more, options);
+      expect([board(), deviceRecords(on.at)]).toEqual([[], []]);
+      expect(logLines(on.at)).not.toEqual([]);
+    });
+  }
+
+  test("a session the person excludes: it is not even recorded", async () => {
+    const on = setup();
+    appendFileSync(on.at.configPath, 'sessions_ignore_patterns: "s-*"\n');
+    await work(on);
+    await fire(on, "Stop");
+    expect([board(), deviceRecords(on.at)]).toEqual([[], []]);
+  });
+
+  test("a request whose words the person excludes", async () => {
+    const on = setup();
+    appendFileSync(on.at.configPath, 'sessions_ignore_message_patterns: "the port"\n');
+    await work(on);
+    await fire(on, "Stop");
+    expect(board()).toEqual([]);
+    expect(deviceRecords(on.at)).toHaveLength(1);
+  });
+
+  test("with board.capture off", async () => {
+    const on = setup();
+    await setBoardCapture(on.at, "off");
+    await work(on);
+    await fire(on, "Stop");
+    expect([board(), deviceRecords(on.at)]).toEqual([[], []]);
+  });
+
+  test("from the hook that captures an event itself: a host waits for it", async () => {
+    const on = setup();
+    const options = { env: { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" } };
+    await work(on, options);
+    await fire(on, "Stop", {}, options);
+    expect([board(), deviceRecords(on.at)]).toEqual([[], []]);
+    expect(logLines(on.at)).not.toEqual([]);
+  });
+
+  test("from the hook whose worker did not start: a host waits for it as well", async () => {
+    const on = setup();
+    const options = { preloads: [FAIL_SPAWN] };
+    await work(on, options);
+    await fire(on, "Stop", {}, options);
+    expect([board(), deviceRecords(on.at)]).toEqual([[], []]);
+    expect(logLines(on.at)).not.toEqual([]);
+  });
+});
+
+test("a failed look is one audit line with codes alone, and the event is captured", async () => {
+  const on = setup();
+  await work(on);
+  // Git is not to be found: nothing it is asked gets an answer.
+  await fire(on, "Stop", {}, { env: { PATH: join(on.at.parent, "no-programs") } });
+  expect(board()).toEqual([]);
+  const lines = auditLines(join(on.at.parent, "state")).filter((line) =>
+    line.includes("observed_work_failed"),
+  );
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).not.toContain(REQUEST);
+  expect(lines[0]).not.toContain(on.repository.top);
+});
+
+function auditLines(state: string): string[] {
+  const names = new Bun.Glob("**/hook-audit/**/*.jsonl").scanSync({ cwd: state });
+  return [...names].flatMap((name) =>
+    readFileSync(join(state, name), "utf8").trimEnd().split("\n"),
+  );
+}
