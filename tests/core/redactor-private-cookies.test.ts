@@ -99,6 +99,12 @@ test("an object's cookie is one with its region or without it", () => {
   }
 });
 
+test("a private name does not take the start of the cookie behind it", () => {
+  for (const cookie of [`Cookie: sid=${LOGIN}`, `-b sid=${LOGIN}`, `{"Cookie":"sid=${LOGIN}"}`]) {
+    expect(redactRawOutput(`curl -b sid=a; <private>n</private>/${cookie}`)).not.toContain(LOGIN);
+  }
+});
+
 describe("a header whose names are all private ends with the word of its value", () => {
   test.each([
     [
