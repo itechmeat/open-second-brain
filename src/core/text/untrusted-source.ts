@@ -110,6 +110,29 @@ function startsLine(text: string, at: number, from: number): boolean {
 }
 
 /**
+ * For every opening tag the index of the tag that closes it, or the number of
+ * tags. The arguments of a command end at the first closing tag; in another
+ * block only one of the same kind that starts a line itself is a block inside it.
+ */
+function blockEndsOf(text: string, tags: ReadonlyArray<HostTag>): ReadonlyArray<number> {
+  const ends = new Array<number>(tags.length).fill(tags.length);
+  /** By name: what each open block closes with, the innermost last, and where its last tag ended. */
+  const open = new Map<string, { levels: number[][]; from: number }>();
+  for (const [index, { name, closing, start, end }] of tags.entries()) {
+    const kind = open.get(name) ?? { levels: [[]], from: 0 };
+    open.set(name, kind);
+    const { levels } = kind;
+    if (closing) {
+      const closed = levels.length > 1 ? levels.pop()! : levels[0]!.splice(0);
+      for (const at of closed) ends[at] = index;
+    } else if (name !== ARGUMENTS_TAG && startsLine(text, start, kind.from)) levels.push([index]);
+    else levels.at(-1)!.push(index);
+    kind.from = end;
+  }
+  return ends;
+}
+
+/**
  * The text of a user turn without what a host or Open Second Brain wrote
  * into it, or null when nothing the person wrote is left.
  *
@@ -137,30 +160,7 @@ export function personWords(text: string): string | null {
       end++;
     return end;
   };
-  /** The closing tag of the arguments that begin at `index`, or the number of tags. */
-  const argumentsEnd = (index: number): number => {
-    let end = index + 1;
-    while (end < tags.length && !(tags[end]!.closing && tags[end]!.name === ARGUMENTS_TAG)) end++;
-    return end;
-  };
-  /**
-   * The closing tag of the block that begins at `index`, or the number of tags.
-   * Only a block of the same kind that starts a line itself is one inside it.
-   */
-  const blockEnd = (index: number): number => {
-    const { name } = tags[index]!;
-    let from = tags[index]!.end;
-    let open = 1;
-    for (let at = index + 1; at < tags.length; at++) {
-      const next = tags[at]!;
-      if (next.name !== name) continue;
-      if (next.closing) open--;
-      else if (startsLine(text, next.start, from)) open++;
-      if (open === 0) return at;
-      from = next.end;
-    }
-    return tags.length;
-  };
+  const blockEnds = blockEndsOf(text, tags);
   let words = "";
   let kept = 0;
   let inArguments = false;
@@ -187,21 +187,24 @@ export function personWords(text: string): string | null {
       inArguments = true;
       continue;
     }
-    index = blockEnd(index);
+    index = blockEnds[index]!;
     if (index === tags.length) return words.trim() === "" ? null : words;
     kept = tags[index]!.end;
     // A closing tag that follows before another opening one had none of its own. It is none
     // of this block inside a paste, the arguments of a command or a block of another kind.
+    let from = kept;
     for (let next = index + 1; next < tags.length; next++) {
       const { name, closing, start, end } = tags[next]!;
       if (name === tag.name) {
         if (!closing) break;
-        [index, kept] = [next, end];
+        [index, kept, from] = [next, end, end];
       } else if (closing) {
         if (name === ARGUMENTS_TAG && inArguments) break;
       } else if (name === PASTE_TAG) next = Math.max(next, pasteEnd(next));
-      else if (startsLine(text, start, kept)) {
-        next = name === ARGUMENTS_TAG ? argumentsEnd(next) : blockEnd(next);
+      else if (startsLine(text, start, from) && blockEnds[next]! < tags.length) {
+        // One that never closes holds nothing back: the text behind it may be the host's.
+        next = blockEnds[next]!;
+        from = tags[next]!.end;
       }
     }
   }

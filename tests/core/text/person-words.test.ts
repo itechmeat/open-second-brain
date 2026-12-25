@@ -129,6 +129,20 @@ describe("what the person typed stays", () => {
     ).toBe("\n\nmine\nnamed </system-reminder> here");
   });
 
+  test("a line between two blocks stays when one right behind the second names the first's closing tag", () => {
+    const pair = "<bash-stdout>x</bash-stdout><bash-stderr>log </system-reminder></bash-stderr>";
+    expect(personWords(`<system-reminder>r</system-reminder>\nfix this\n${pair}`)).toBe(
+      "\nfix this\n",
+    );
+  });
+
+  test("a block that never closes holds back no closing tag behind it", () => {
+    for (const tag of ["command-args", "bash-stdout"]) {
+      const text = `<system-reminder>a </system-reminder>\nhost\n<${tag}>host\n</system-reminder>\nmine`;
+      expect(personWords(text)).toBe("\nmine");
+    }
+  });
+
   test("a line between two blocks, when the second names the closing tag of the first", () => {
     const log = "<bash-stdout>log </system-reminder>\nHOST</bash-stdout>";
     expect(personWords(`<system-reminder>r</system-reminder>\nfix this\n${log}`)).toBe(
@@ -279,6 +293,8 @@ test("the time grows with the length of the text, not with its square", () => {
     "\n<command-args>",
     "\n<system-reminder>x</system-reminder>\n<bash-stdout>",
     "\n<system-reminder>x</system-reminder>\n<bash-stdout>x</bash-stdout>\n<command-args>x</command-args>",
+    "\n<system-reminder>x</system-reminder>\n<command-args>",
+    "\n<bash-stdout>\n<system-reminder>x</system-reminder>",
     "\n<system-reminder>x</system-reminder>\n</system-reminder>",
     "\n</system-reminder>",
     "<command-args>a</command-args>",
