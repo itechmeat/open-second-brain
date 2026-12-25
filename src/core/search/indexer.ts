@@ -779,6 +779,8 @@ async function indexIntoRun(
   rebuild?: RebuildRun,
 ): Promise<IndexStats> {
   assertVaultDirectory(config.vault);
+  // Before the wait for the writer lock, during which the disk can go away.
+  const volume = rebuild === undefined ? vaultVolume(config) : rebuild.volume;
   const t0 = Date.now();
   const ownsStore = !storeOverride;
   const store = storeOverride ?? (await Store.open(config, { mode: "write" }));
@@ -809,7 +811,7 @@ async function indexIntoRun(
       frontmatter: Record<string, unknown>;
     }> = [];
 
-    for (const file of walkVault(config, operations, unread.note, unread.linked, rebuild?.volume)) {
+    for (const file of walkVault(config, operations, unread.note, unread.linked, volume)) {
       // Cooperative deadline: abort between files, never mid-write.
       // Per-file document upserts are transactional, so a tripped
       // guard leaves a consistent (partially refreshed) index.
@@ -2154,6 +2156,8 @@ async function reindexInto(
   const bakPath = config.dbPath + ".bak";
 
   assertVaultDirectory(config.vault);
+  // Before the wait for the writer lock, during which the disk can go away.
+  const volume = vaultVolume(config);
   mkdirSync(dirname(config.dbPath), { recursive: true });
 
   // Opened BEFORE the wait, not after it. `acquireWriterLock` can block
@@ -2225,7 +2229,6 @@ async function reindexInto(
       const missing = hidden.filter(({ path }) => built?.has(path) !== true);
       return { leftOut: countByUnread(missing), unknown: false };
     };
-    const volume = vaultVolume(config);
     judgeUnread(listUnread(config, operations, opts, volume), null);
     recorder = new IndexBuildRecorder(config.dbPath, Date.now, () => leaseStillHeld(lease));
     sweepStagingClaims(config.dbPath);

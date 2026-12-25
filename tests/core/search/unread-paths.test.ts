@@ -40,8 +40,9 @@ import {
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { LOCAL_DEVICE, makeStoreIndexFixture } from "./fixtures/brain-store-index.ts";
 
-const { indexVault, reindexVault, search, Store } = await openSearch().groups(
+const { acquireWriterLock, indexVault, reindexVault, search, Store } = await openSearch().groups(
   "index",
+  "maintenance",
   "search",
   "store",
 );
@@ -280,6 +281,58 @@ test("a new note that cannot be read is an error of the run", async () => {
   expect(unreadOf(stats)).toEqual([{ path: "Notes/new.md", kept: 0, leftOut: undefined }]);
 });
 
+/**
+ * The vault as a disk of its own. The function returned takes the disk away:
+ * what is left is the empty folder it was mounted at, on another volume.
+ */
+function mountedVault(): () => void {
+  const statOf = fs.statSync;
+  const root = fs.realpathSync(vault);
+  let gone = false;
+  const spy = spyOn(fs, "statSync").mockImplementation(((path: string, ...rest: []) => {
+    const stat = statOf(path, ...rest);
+    if (gone && fs.realpathSync(path) === root) stat.dev += 1;
+    return stat;
+  }) as typeof fs.statSync);
+  restore = () => spy.mockRestore();
+  return () => {
+    if (gone) return;
+    gone = true;
+    for (const name of fs.readdirSync(vault)) {
+      rmSync(join(vault, name), { recursive: true, force: true });
+    }
+  };
+}
+
+describe("the disk of the vault going away while the run waits for another one", () => {
+  /** Start `run`, take the disk away while it waits for the writer lock, and let it go on. */
+  async function whileWaiting<T>(run: () => Promise<T>): Promise<T> {
+    await indexVault(config);
+    const unmount = mountedVault();
+    const release = await acquireWriterLock(dbPath);
+    const running = run();
+    try {
+      await Bun.sleep(50);
+      unmount();
+    } finally {
+      await release();
+    }
+    return await running;
+  }
+
+  test("costs a refresh no note", async () => {
+    const stats = await whileWaiting(() => indexVault(config));
+    expect(stats.deleted).toBe(0);
+    expect(unreadOf(stats)).toEqual([{ path: ".", kept: 8, leftOut: undefined }]);
+    expect(await indexed()).toEqual(sorted(FOLDER_NOTES, OTHER_NOTES));
+  });
+
+  test("stops a rebuild", async () => {
+    await refused(whileWaiting(() => reindexVault(config)));
+    expect(await indexed()).toEqual(sorted(FOLDER_NOTES, OTHER_NOTES));
+  });
+});
+
 /** A configuration whose embedder is an endpoint on another machine. */
 const embedding = (): ResolvedSearchConfig =>
   makeConfig({
@@ -386,33 +439,14 @@ describe("a rebuild", () => {
 
   test("the disk of the vault going away after the first look stops it", async () => {
     const before = readFileSync(dbPath);
-    const statOf = fs.statSync;
-    const root = fs.realpathSync(vault);
-    let gone = false;
-    const spy = spyOn(fs, "statSync").mockImplementation(((path: string, ...rest: []) => {
-      const stat = statOf(path, ...rest);
-      if (gone && path === root) stat.dev += 1;
-      return stat;
-    }) as typeof fs.statSync);
-    try {
-      const refusal = await refused(
-        reindexVault(config, {
-          // The build has begun, so the first look at the vault is over: from
-          // here on its folder is the empty one the disk was mounted at.
-          onProgress: ({ stage }) => {
-            if (stage !== "walk" || gone) return;
-            gone = true;
-            for (const name of fs.readdirSync(vault)) {
-              rmSync(join(vault, name), { recursive: true, force: true });
-            }
-          },
-        }),
-      );
-      expect(gone).toBe(true);
-      expect(refusal.unread?.map((u) => [u.path, u.notes])).toEqual([[".", 8]]);
-    } finally {
-      spy.mockRestore();
-    }
+    const unmount = mountedVault();
+    // The build has begun, so the first look at the vault is over.
+    const refusal = await refused(
+      reindexVault(config, {
+        onProgress: ({ stage }) => (stage === "walk" ? unmount() : undefined),
+      }),
+    );
+    expect(refusal.unread?.map((u) => [u.path, u.notes])).toEqual([[".", 8]]);
     expect(readFileSync(dbPath).equals(before)).toBe(true);
   });
 

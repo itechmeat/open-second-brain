@@ -167,6 +167,8 @@ export function cardSnippet(content: string, query = ""): string {
 /** A note read again from its stored chunks for one caller. */
 export interface StoredNote {
   readonly replay: DocumentReplay;
+  /** Whether the line at this place of `replay` is kept from the caller. Never at local reach. */
+  readonly closed: (line: number) => boolean;
   /** The headings the caller may not be told of. Empty at local reach. */
   readonly hidden: ReadonlySet<HeadingMark>;
   /** Whether the caller has to be kept from a private region of the note. */
@@ -176,13 +178,12 @@ export interface StoredNote {
 /**
  * Read a note from its stored `chunks`, which were cut with `overlapTokens`.
  * `page` is left out for a caller at local reach. For any other it is the
- * note as it is now, or `null` when that cannot be read: a heading that lies,
- * whole or in part, inside a private region is hidden by the text the index
+ * note as it is now, or `null` when that cannot be read: a line that lies,
+ * whole or in part, inside a private region is closed by the text the index
  * holds and by the page, so a region put around it since the last run counts
  * unless the page still has the same line outside of one,
- * and without the page every heading is. Of a heading cut in two for its
- * length the first piece is here, so it is the line of the page that begins
- * with it.
+ * and without the page every line is. Of a line cut in pieces for its length
+ * a piece counts as the line of the page that holds it.
  */
 export function readStoredNote(
   chunks: ReadonlyArray<StoredChunkText>,
@@ -190,10 +191,13 @@ export function readStoredNote(
   page?: string | null,
 ): StoredNote {
   const replay = replayChunks(chunks, overlapTokens);
-  if (page === undefined) return { replay, hidden: new Set(), holdsPrivate: false };
-  if (page === null) return { replay, hidden: new Set(replay.headings), holdsPrivate: true };
+  if (page === undefined) {
+    return { replay, closed: () => false, hidden: new Set(), holdsPrivate: false };
+  }
+  if (page === null) {
+    return { replay, closed: () => true, hidden: new Set(replay.headings), holdsPrivate: true };
+  }
   const text = replay.lines.join("\n");
-  const regions = privateRegionSpans(text);
   const known = privateLines(text);
   const now = privateLines(page);
   const open = new Set(
@@ -201,32 +205,42 @@ export function readStoredNote(
       .split("\n")
       .map((line) => line.trim()),
   );
-  const cut = new Set(
-    replay.chunks
-      .filter((_, i) => (chunks[i + 1]?.startLine ?? Infinity) <= chunks[i]!.endLine)
-      .map(({ to }) => to - 1),
-  );
-  const holds = (lines: ReadonlySet<string>, h: HeadingMark): boolean => {
-    const start = replay.lines[h.line]!.trim();
-    return lines.has(start) || (cut.has(h.line) && [...lines].some((l) => l.startsWith(start)));
-  };
-  const starts: number[] = [];
-  let at = 0;
-  for (const line of replay.lines) {
-    starts.push(at);
-    at += line.length + 1;
+  const inRegion = linesInRegions(replay.lines, privateRegionSpans(text));
+  const pieces = new Set<number>();
+  for (const [i, { endLine }] of chunks.entries()) {
+    if ((chunks[i + 1]?.startLine ?? Infinity) > endLine) continue;
+    pieces.add(replay.chunks[i]!.to - 1).add(replay.chunks[i + 1]!.bodyFrom);
   }
-  // Both the headings and the regions stand in the order of the text.
+  const closed = (at: number): boolean => {
+    if (inRegion.has(at)) return true;
+    const line = replay.lines[at]!.trim();
+    if (now.size === 0 || line === "" || open.has(line)) return false;
+    if (now.has(line)) return true;
+    const isHeldBy = (lines: ReadonlySet<string>) => [...lines].some((l) => l.includes(line));
+    return pieces.has(at) && isHeldBy(now) && !isHeldBy(open);
+  };
+  return {
+    replay,
+    closed,
+    hidden: new Set(replay.headings.filter((h) => closed(h.line))),
+    holdsPrivate: known.size > 0 || now.size > 0,
+  };
+}
+
+/** The places of the `lines` that one of `regions`, in the order of the text, touches. */
+function linesInRegions(
+  lines: ReadonlyArray<string>,
+  regions: ReturnType<typeof privateRegionSpans>,
+): ReadonlySet<number> {
+  const touched = new Set<number>();
+  let from = 0;
   let next = 0;
-  const hidden = replay.headings.filter((h) => {
-    const from = starts[h.line]!;
-    const line = replay.lines[h.line]!;
+  for (const [at, line] of lines.entries()) {
     while (next < regions.length && regions[next]!.end <= from) next++;
-    return (
-      (regions[next]?.start ?? Infinity) < from + line.length || (holds(now, h) && !holds(open, h))
-    );
-  });
-  return { replay, hidden: new Set(hidden), holdsPrivate: known.size > 0 || now.size > 0 };
+    if ((regions[next]?.start ?? Infinity) < from + line.length) touched.add(at);
+    from += line.length + 1;
+  }
+  return touched;
 }
 
 /**
@@ -250,12 +264,14 @@ function headingPathOf(
  * {@link cardSnippet} finds it. The stored path of a chunk belongs to its
  * end, which is another section wherever a chunk holds several. A chunk
  * without any word of the query (a semantic hit) gives the path all its text
- * shares. Empty when no heading stands above.
+ * shares, and so does one that has the words only in lines closed to the
+ * caller: the section would tell where the private text stands. Empty when no
+ * heading stands above.
  */
 export function hitHeadingPath(note: StoredNote, index: number, query: string): string {
-  const { replay, hidden } = note;
+  const { replay, closed, hidden } = note;
   const { from, to } = replay.chunks[index]!;
-  const lines = replay.lines.slice(from, to);
+  const lines = replay.lines.slice(from, to).map((line, i) => (closed(from + i) ? "" : line));
   const at = matchOffset(lines.join("\n"), query);
   if (at === NO_MATCH_OFFSET) {
     return headingPathOf(sharedHeadings(replay.headings, from, to), hidden);

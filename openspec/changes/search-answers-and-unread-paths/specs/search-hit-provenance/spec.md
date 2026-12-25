@@ -19,6 +19,11 @@
 - **WHEN** a caller on another machine finds a note in which a heading above the match lies inside a private region
 - **THEN** the path does not hold that heading
 
+#### Scenario: The match is private
+
+- **WHEN** the words of the query stand in a chunk only inside a private region and the caller is on another machine
+- **THEN** the path is the one all text of the chunk shares
+
 #### Scenario: A private authoring time
 
 - **WHEN** a page states its `authored_at` inside a private region and a caller on another machine finds it

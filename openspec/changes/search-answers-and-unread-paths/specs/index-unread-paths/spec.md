@@ -9,6 +9,11 @@ A refresh of the index SHALL NOT delete a document whose file, or a folder above
 - **WHEN** a folder with five indexed notes cannot be read and the index is refreshed
 - **THEN** a search on the owner's machine still finds the five notes, and the run names the folder and the number five
 
+#### Scenario: The disk of the vault goes away during a run
+
+- **WHEN** the vault is a mounted disk, and it goes away after a refresh or a rebuild began, also while that run waits for another one to finish
+- **THEN** the refresh deletes no note, and the rebuild stops and leaves the live index as it is
+
 #### Scenario: A note was put on the ignore list
 
 - **WHEN** a note below an unreadable folder is on the list of ignored paths

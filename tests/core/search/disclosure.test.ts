@@ -317,6 +317,35 @@ test("a heading cut in two for its length is kept back once its line is private"
   }
 });
 
+test("a match in private text does not tell another machine its section", async () => {
+  const body = (around: (text: string) => string) =>
+    `# Guide\n\n## Setup\n\nA lamp.\n\n## Usage\n\n${around("The zeppelin.")}\n\n## Notes\n\nA rope.`;
+  const closed = (text: string) => `<private>\n${text}\n</private>`;
+  const paths = async (transportReach: "local" | "remote") =>
+    (await guideHits({ transportReach })).map((hit) => hit.headingPath);
+  // The region stands in the index, or was put around the text since.
+  for (const indexed of [closed, (text: string) => text]) {
+    writeGuide("", body(indexed));
+    await indexVault(config(), { force: true });
+    writeGuide("", body(closed));
+    expect(await paths("local")).toEqual(["Guide > Usage", "Guide > Usage"]);
+    expect(await paths("remote")).toEqual(["Guide", "Guide"]);
+  }
+});
+
+test("a match in a line cut in two and private since tells no section either", async () => {
+  const line = `${"harbour wall ".repeat(900)}the zeppelin.`;
+  const body = (text: string) => `# Guide\n\n## Usage\n\n${text}\n\n## Notes\n\nA rope.`;
+  writeGuide("", body(line));
+  await indexVault(config(), {});
+  writeGuide("", body(`<private>\n${line}\n</private>`));
+  const [card] = await guideHits();
+  expect(card.headingPath).toBe("Guide > Usage");
+  for (const hit of await guideHits({ transportReach: "remote" })) {
+    expect(hit.headingPath).toBe("Guide");
+  }
+});
+
 test("below local reach a private heading and a date of the text are kept back", async () => {
   writeGuide(
     "",

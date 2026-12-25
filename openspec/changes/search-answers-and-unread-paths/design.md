@@ -23,7 +23,7 @@ New surface: two CLI verbs (`o2b search properties`, `o2b search comments`), one
 
 ## 1. A path that cannot be read costs nothing
 
-1. `walkVault` gets an optional callback for paths it could not read. `ENOENT` and `ENOTDIR` mean gone, and so does `ELOOP`, a note replaced by a link to itself; every other error means not read. For the root itself every error means not read, because a mount that vanished must not empty the index; it is asked again at the end of the walk. A folder that cannot be listed is reported under every path that leads to it. A path the scope rules leave out is not reported. Callers that pass no callback behave as before.
+1. `walkVault` gets an optional callback for paths it could not read. `ENOENT` and `ENOTDIR` mean gone, and so does `ELOOP`, a note replaced by a link to itself; every other error means not read. For the root itself every error means not read, because a mount that vanished must not empty the index; it is asked again at the end of the walk, and its volume is compared with the one seen when the run began, before the wait for the writer lock. A folder that cannot be listed is reported under every path that leads to it. A path the scope rules leave out is not reported. Callers that pass no callback behave as before.
 2. **Refresh.** A document at or below an unread path is not deleted, as long as the scope rules still admit it. The run lists every unread path with the number of notes it kept for it (`unread`; at most 20 paths in the text output, all in `--json`). A path with kept notes also stands under `errors` in `--json`, as an unread file does today; the exit code stays. A path under which the index holds nothing (`lost+found`) is no error, or every run over such a vault would count as incomplete. Without an index to compare with, a rebuild or a forced run takes every unread path for an error and is not recorded as a full run. A forced run that kept notes records neither a full run nor the chunker version of its texts.
 3. **Status.** `indexBehindCount` no longer counts those documents as deleted, nor a new note that cannot be read as missing. `o2b search status` gains a line, and its `--json` a field `unread`, only when there is one. The tools name no such path, because a caller on another machine learns no local path, and no tool call pays for a walk of its own.
 4. **Rebuild.** Before the staging file is touched, a walk that lists, and asks for each note whether it may be read, compares the live index with what can be reached: which live notes are missing because their path could not be read. Files that fail at reading are found by the build and checked before any embedding is paid for. If there is one, the rebuild stops with the error `INDEX_SOURCE_UNREADABLE`, names up to twenty paths on the command line and the number of documents in its message, and leaves the live index byte-identical. A staging file this run began is discarded, one it resumed stays. A live index that is missing or damaged protects nothing: the build is published with the unread paths as errors. One that cannot be asked at this moment (a lock, a refused read) stops the rebuild as `INDEX_UNREADABLE`. The paths of the live index are read over a plain connection, so an index of an older schema is protected as well. Records of the brain store take no part: their number changes for reasons of their own.
@@ -33,7 +33,7 @@ New surface: two CLI verbs (`o2b search properties`, `o2b search comments`), one
 
 Files: `src/core/search/walker.ts`, `indexer.ts`, `self-heal.ts`, `store/lifecycle.ts`, `search-error.ts`, `types.ts`; `src/cli/search/verbs/indexing.ts`, `status.ts`; `src/cli/registrations/core/search.ts`.
 
-Not seen: a network folder that is unmounted and shows as an empty folder. It cannot be told from deleted notes.
+Not seen: a network folder that is unmounted before the run begins and shows as an empty folder. It cannot be told from deleted notes.
 
 ## 2. Where a hit stands and when it is from
 
@@ -122,7 +122,7 @@ Files: `src/core/delivery/context-pack.ts`, `src/mcp/brain/pack-context-tools.ts
 
 ## Privacy
 
-1. New fields belong to rows the caller already gets. The authoring instant behind the recency of a score is, below local reach, the one the page states openly. A heading path is page text of the same kind as the title. Like the title, it can show the replaced part of a brain record until a search next looks at the store, when only a part of the record was replaced.
+1. New fields belong to rows the caller already gets. The authoring instant behind the recency of a score is, below local reach, the one the page states openly. A heading path is page text of the same kind as the title; words that match only inside a private region do not choose it below local reach. Like the title, it can show the replaced part of a brain record until a search next looks at the store, when only a part of the record was replaced.
 2. Listings and `before_window` ask the same filters as a search before they count or name anything. A withheld page changes no number.
 3. A refusal of a rebuild names local paths on the operator's console only.
 4. For a token that may only read, the new tool is a read and leaves no trace.
