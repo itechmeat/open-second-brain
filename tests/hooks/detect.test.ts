@@ -322,6 +322,12 @@ describe("detectHookRuntime", () => {
         { HOME: "C:\\Users\\x", CLAUDE_CONFIG_DIR: "C:\\Work\\claude" },
         "claudecode",
       ],
+      [
+        "a Windows folder written with a backslash at its end",
+        "C:\\Work\\claude\\projects\\p\\a.jsonl",
+        { HOME: "C:\\Users\\x", CLAUDE_CONFIG_DIR: "C:\\Work\\claude\\" },
+        "claudecode",
+      ],
       ["the default folder as before", "/home/dev/.claude/projects/-w/a.jsonl", env, "claudecode"],
       ["a path elsewhere", "/srv/other/projects/-w/a.jsonl", env, "unknown"],
       [

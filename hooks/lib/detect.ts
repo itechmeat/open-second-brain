@@ -2615,7 +2615,8 @@ export function runtimeOfPayload(
     // The folder of its own a Claude Code writes to, read as the host layer
     // reads it (`claudeCodeRoots` of `host-facts.ts`).
     const claudeDir = env["CLAUDE_CONFIG_DIR"] ?? "";
-    if (claudeDir.trim() !== "" && isTranscriptUnderSessionRoot(tp, `${claudeDir}/projects`)) {
+    const claudeProjects = `${claudeDir.replace(/[\\/]+$/, "")}/projects`;
+    if (claudeDir.trim() !== "" && isTranscriptUnderSessionRoot(tp, claudeProjects)) {
       return "claudecode";
     }
     if (sessionRootsOfCodex().some((root) => isTranscriptUnderSessionRoot(tp, root))) {
