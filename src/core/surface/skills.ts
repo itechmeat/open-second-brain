@@ -14,6 +14,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { isAbsolute, join, resolve, sep } from "node:path";
 
 import type { FrontmatterValue } from "../text/index.ts";
+import { KEY_VALUE_RE } from "../paths/index.ts";
 import { matchFrontmatterBlock, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { firstLine } from "./descriptor.ts";
 import { defaultSkillsDir } from "./skills-dir.ts";
@@ -152,33 +153,39 @@ function readDeprecated(raw: FrontmatterValue): true | string | undefined {
   return reason;
 }
 
-const DEPRECATED_KEY = "deprecated:";
-
 /** A one-line value without the comment behind it. Quotes and a list keep a `#`. */
 function withoutComment(value: string): string {
-  return value
-    .trim()
-    .replace(/^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[[^\]]*\]|.*?)(?:(?:^|[ \t]+)#.*)?$/, "$1");
+  const text = value.trim();
+  const whole = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[[^\]]*\])(?=[ \t]+#|$)/.exec(text);
+  if (whole !== null) return whole[0];
+  const comment = text.search(/(?<![^ \t])#/);
+  return comment === -1 ? text : text.slice(0, comment).trimEnd();
 }
+
+/** The key and the value of a front matter line, as the parser reads them. */
+const fieldOf = (line: string) => KEY_VALUE_RE.exec(line.trim());
+
+const indentOf = (line: string): number => line.length - line.trimStart().length;
 
 /**
  * The `deprecated` value of a skill whose front matter holds one. The parser
  * keeps a comment in the value and drops a text that starts on the next
- * line, so both are settled here before it reads the field.
+ * line, so both are settled here before it reads the field. The line is
+ * found as the parser finds it: the last one, at any depth.
  */
 function deprecatedValue(skillFile: string): FrontmatterValue {
   const text = readFileSync(skillFile, "utf8").replace(/^\uFEFF/, "");
   const lines = (matchFrontmatterBlock(text)?.block ?? "").split(/\r?\n/);
-  const at = lines.findLastIndex((line) => line.startsWith(DEPRECATED_KEY));
+  const at = lines.findLastIndex((line) => fieldOf(line)?.[1] === "deprecated");
   if (at !== -1) {
-    let value = withoutComment(lines[at]!.slice(DEPRECATED_KEY.length));
+    let value = withoutComment(fieldOf(lines[at]!)![2]!);
     if (value === "") {
       const below = lines.slice(at + 1).filter((line) => !/^\s*(?:#.*)?$/.test(line));
-      const end = below.findIndex((line) => !/^[ \t]/.test(line));
+      const end = below.findIndex((line) => indentOf(line) <= indentOf(lines[at]!));
       const wrapped = below.slice(0, end === -1 ? below.length : end).map((line) => line.trim());
       if (!/^-(?:\s|$)/.test(wrapped[0] ?? "")) value = withoutComment(wrapped.join(" "));
     }
-    lines[at] = `${DEPRECATED_KEY} ${value}`;
+    lines[at] = `deprecated: ${value}`;
   }
   return parseFrontmatterText(`---\n${lines.join("\n")}\n---\n`)[0]["deprecated"] ?? "";
 }

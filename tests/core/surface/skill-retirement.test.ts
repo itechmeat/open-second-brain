@@ -175,6 +175,10 @@ describe("the mark", () => {
     "deprecated: [] # not yet",
     "deprecated:\n  false",
     "deprecated: # not yet\n  null",
+    "metadata:\n  deprecated: false # still in use",
+    "  deprecated: false # still in use",
+    "deprecated : false # still in use",
+    "metadata:\n  deprecated:\n  author: ada",
     "deprecated:\n# not yet\nlicense: MIT",
   ])("%s does not retire: the entry carries no field and the skill is offered", (mark) => {
     writeOld(mark);
@@ -204,6 +208,7 @@ describe("the mark", () => {
     ["deprecated: # why\n  - too slow\n  - use release-publish", "too slow, use release-publish"],
     ["deprecated:\n  Use release-publish,\n  it also tags", "Use release-publish, it also tags"],
     ["deprecated: # why\n\n  Use release-publish\nlicense: MIT", "Use release-publish"],
+    ["metadata:\n  deprecated:\n    Use release-publish\n  author: ada", "Use release-publish"],
     ["deprecated:\r\n  Use release-publish\r", "Use release-publish"],
     ["deprecated: 2026-12-25", "2026-12-25"],
     ["deprecated: true since the new one tags", "true since the new one tags"],
@@ -229,6 +234,14 @@ describe("the mark", () => {
     expect(discoverSkills([root]).find((skill) => skill.name === OLD)).not.toHaveProperty(
       "deprecated",
     );
+  });
+
+  test("a mark with a long run of spaces is read at once", () => {
+    const reason = `use${" ".repeat(200_000)}the other one`;
+    const started = performance.now();
+    expect(markOf(`deprecated: ${reason}`)).toBe(reason);
+    // A read that looks back over the run at each space takes half a minute.
+    expect(performance.now() - started).toBeLessThan(5_000);
   });
 
   test("a long reason is kept whole, as a long description is", () => {
