@@ -597,6 +597,11 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
  */
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
   [
+    "src/core/paths/host-memory-facts.ts",
+    "it resolves the `~` of an import in a CLAUDE.md only to learn which file Claude Code reads " +
+      "there; that file is read and compared, and nothing outside the vault is written",
+  ],
+  [
     "src/core/serving/shared/protocol.ts",
     "it names the XDG variables only in the lists of environment a shared session carries or " +
       "keeps private, and builds no path; the shared process's socket folder is built in " +
