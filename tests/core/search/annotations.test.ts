@@ -214,6 +214,29 @@ describe("the count of a value", () => {
     expect(await everything({ ...remote })).toEqual({ status: { done: 2 }, tags: { red: 2 } });
     expect(Object.keys(await everything(local))).toContain("hidden_plan");
   });
+
+  test("what the index took from a private region is not told either, whatever the page says now", async () => {
+    const hidden = ["<private>", "type: merger", "visibility: board", "pinned: true", "</private>"];
+    for (const name of ["a", "b", "c"]) note(name, ["status: done", ...hidden]);
+    await indexVault(config);
+    note("a", ["status: done"]);
+    note("b", ["status: done", "type: note", "visibility: [team]", "pinned: false"]);
+    expect(await everything({ ...remote, visibility: ["board", "team"] })).toEqual({
+      status: { done: 3 },
+      pinned: { false: 1 },
+    });
+    expect((await everything({ ...local, visibility: ["board"] }))["type"]).toEqual({ merger: 3 });
+  });
+
+  test("a type is told only of a field the note still has", async () => {
+    note("a", ["pinned: true"]);
+    await indexVault(config);
+    note("a", []);
+    const { properties } = await listProperties(config, local);
+    expect(properties).toMatchObject([
+      { key: "pinned", types: [], values: [{ value: "true", count: 1 }] },
+    ]);
+  });
 });
 
 test("records of the brain store are in neither listing", async () => {
@@ -368,6 +391,15 @@ describe("the listing of the comments", () => {
     expect(await rows({ ...remote, text: "inner" })).toEqual([]);
     expect((await listComments(config, { ...remote, text: "hidden" })).total).toBe(0);
   });
+
+  // Tens of milliseconds. A look at every region for every comment takes far longer than the limit.
+  test("a page of many comments and many regions is read once", async () => {
+    writeMd(vault, "a.md", "<!-- m -->\n");
+    await indexVault(config);
+    writeMd(vault, "a.md", "<!--a-->\n".repeat(120_000) + "<private>x</private>\n".repeat(120_000));
+    const { total } = await listComments(config, { ...remote, limit: 1 });
+    expect(total).toBe(120_000);
+  }, 10_000);
 
   test("a withheld note and a note that is gone are left out", async () => {
     writeMd(vault, "a.md", "<!-- m -->\n");

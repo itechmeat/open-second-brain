@@ -13,7 +13,7 @@ import {
   hitDates,
   hitHeadingPath,
   readStoredNote,
-  sectionOfHit,
+  sectionsOfHit,
   type HitDatesInput,
 } from "../../../src/core/search/cards.ts";
 
@@ -108,7 +108,7 @@ describe("the section of a hit", () => {
     expect([...path]).toHaveLength(CARD_SNIPPET_CHARS);
     expect(path).toStartWith("...a");
     expect(path).toEndWith(" > Fin 😀");
-    expect(sectionOfHit(deep, 0, path)).toEqual({ from: 2, to: 4 });
+    expect(sectionsOfHit(deep, 0, path)).toEqual([{ from: 2, to: 4 }]);
     const atLimit = (letters: number) =>
       hitHeadingPath(stored([`# ${"a".repeat(letters)}\n## b\nword`]), 0, "word");
     expect(atLimit(236)).toBe(`${"a".repeat(236)} > b`);
@@ -117,15 +117,26 @@ describe("the section of a hit", () => {
 
   test("of two sections with one path, the one that touches the chunk is meant", () => {
     const note = stored(["# Log\n## Notes\nfirst", "first\n# Log\n## Notes\nsecond"], 1);
-    const text = (chunk: number, section = "Log > Notes") => {
-      const span = sectionOfHit(note, chunk, section);
-      return span === null ? null : note.replay.lines.slice(span.from, span.to);
-    };
-    expect(text(0)).toEqual(["## Notes", "first"]);
+    const text = (chunk: number, section = "Log > Notes") =>
+      sectionsOfHit(note, chunk, section).map((s) => note.replay.lines.slice(s.from, s.to));
+    expect(text(0)).toEqual([["## Notes", "first"]]);
     // The first of the two only stands in what the second chunk repeats.
-    expect(text(1)).toEqual(["## Notes", "second"]);
-    expect(text(1, "Notes")).toBeNull();
-    expect(text(1, "")).toBeNull();
+    expect(text(1)).toEqual([["## Notes", "second"]]);
+    expect(text(1, "Notes")).toEqual([]);
+    expect(text(1, "")).toEqual([]);
+  });
+
+  test("two sections with one path in the chunk are both meant, one inside another once", () => {
+    const note = stored(["# Log\n## Notes\nfirst\n## Notes\nsecond"]);
+    expect(hitHeadingPath(note, 0, "second")).toBe("Log > Notes");
+    expect(sectionsOfHit(note, 0, "Log > Notes")).toEqual([
+      { from: 1, to: 3 },
+      { from: 3, to: 5 },
+    ]);
+    // Cut to their length, the path of a section and that of its subsection are equal.
+    const same = `${"a > ".repeat(80)}a`;
+    const deep = stored([`# ${same}\n## a\nword`]);
+    expect(sectionsOfHit(deep, 0, hitHeadingPath(deep, 0, "word"))).toEqual([{ from: 0, to: 3 }]);
   });
 
   test("a heading inside a private region is no part of a path and names no section", () => {
@@ -139,9 +150,9 @@ describe("the section of a hit", () => {
     expect(hitHeadingPath(own, 0, "word")).toBe("Open > Hidden plan > Below");
     expect(hitHeadingPath(other, 0, "word")).toBe("Open > Below");
     expect(hitHeadingPath(other, 0, "more")).toBe("Open");
-    expect(sectionOfHit(own, 0, "Open > Hidden plan")).not.toBeNull();
-    expect(sectionOfHit(other, 0, "Open > Hidden plan")).toBeNull();
-    expect(sectionOfHit(other, 0, "Open > Below")).not.toBeNull();
+    expect(sectionsOfHit(own, 0, "Open > Hidden plan")).toHaveLength(1);
+    expect(sectionsOfHit(other, 0, "Open > Hidden plan")).toEqual([]);
+    expect(sectionsOfHit(other, 0, "Open > Below")).toHaveLength(1);
     // The region is open at the end of one chunk, and without its end it runs on.
     expect(stored(["# A\n<private>\nx", "## B\ny", "## C\nz"], 0, "").hidden.size).toBe(2);
   });
@@ -153,24 +164,24 @@ describe("the section of a hit", () => {
     expect(hidden("# Open\n<private>\n## Plan\r\n\nword\n</private>\n## Rest\n")).toEqual(["Plan"]);
     expect(hidden("# Open\n\n## <private>Plan</private>\n\nword\n")).toEqual(["Plan"]);
     expect(hidden(null)).toEqual(["Open", "Plan", "Rest"]);
+    // One of two equal headings was private already; now the other one is as well.
+    const twice = "<private>\n## Plan\n</private>\n## Plan\nword";
+    const left = (page: string) => stored([twice], 0, page).hidden.size;
+    expect(left(twice)).toBe(1);
+    expect(left("<private>\n## Plan\n## Plan\nword\n</private>")).toBe(2);
   });
 
+  // Well under a second. A reading in square time would run past the limit of the test.
   test("the time grows with the length of a note, not with its square", () => {
-    // A reading in square time takes seconds for each of the three.
-    const spent = (run: () => void): number => {
-      const start = performance.now();
-      run();
-      return performance.now() - start;
-    };
-    const oneLine = "<private>x</private> ".repeat(20_000);
-    expect(spent(() => stored([oneLine], 0, oneLine))).toBeLessThan(1_000);
-    const alternating = "## A\n<private>x</private>\n".repeat(20_000);
-    expect(spent(() => stored([alternating], 0, alternating))).toBeLessThan(1_000);
-    const headings = stored(["## A\nword\n".repeat(40_000)]);
-    expect(spent(() => sectionOfHit(headings, 0, "elsewhere"))).toBeLessThan(1_000);
-    expect(spent(() => sectionOfHit(headings, 0, "A"))).toBeLessThan(1_000);
-    expect(spent(() => hitHeadingPath(headings, 0, "elsewhere"))).toBeLessThan(1_000);
-  });
+    const oneLine = "<private>x</private> ".repeat(80_000);
+    expect(stored([oneLine], 0, oneLine).holdsPrivate).toBe(true);
+    const alternating = "## A\n<private>x</private>\n".repeat(80_000);
+    expect(stored([alternating], 0, alternating).hidden.size).toBe(0);
+    const headings = stored(["## A\nword\n".repeat(160_000)]);
+    expect(sectionsOfHit(headings, 0, "elsewhere")).toEqual([]);
+    expect(sectionsOfHit(headings, 0, "A")).toHaveLength(160_000);
+    expect(hitHeadingPath(headings, 0, "elsewhere")).toBe("");
+  }, 15_000);
 });
 
 describe("the dates of a hit", () => {

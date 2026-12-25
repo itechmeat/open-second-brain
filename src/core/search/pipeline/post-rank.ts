@@ -557,7 +557,8 @@ function applyCorrectionCoupling(
  *
  * A note passes what a result passes. A page that names a successor is a
  * result only beside that successor, which a list of pointers cannot give,
- * so it is no entry.
+ * so it is no entry. The notes are asked for when the results are known,
+ * whose pages are none of them.
  */
 export function admitOutsideRange(
   input: Pick<
@@ -568,7 +569,10 @@ export function admitOutsideRange(
     readonly filtered: Pick<RangeFilterOutcome, "warnings" | "dropped">;
     readonly sinceMs: number | null;
   },
-): { readonly warnings: ReadonlyArray<string>; readonly beforeWindow: ReadonlyArray<EarlierNote> } {
+): {
+  readonly warnings: ReadonlyArray<string>;
+  readonly earlierNotes: (results: ReadonlySet<string>) => ReadonlyArray<EarlierNote>;
+} {
   const { store, config, opts, frontmatterCache, operations, sinceMs } = input;
   const { vault } = config;
   const dropped = sinceMs === null ? [] : input.filtered.dropped;
@@ -591,7 +595,7 @@ export function admitOutsideRange(
   const warnings = input.filtered.warnings
     .filter(({ page }) => admitted.has(page.documentId) && !holdsPrivate(page, details))
     .map((w) => w.text);
-  if (sinceMs === null) return { warnings, beforeWindow: [] };
+  if (sinceMs === null) return { warnings, earlierNotes: () => [] };
 
   const readPage = (path: string): FrontmatterMap =>
     readCachedFrontmatter(frontmatterCache, vault, path);
@@ -611,7 +615,7 @@ export function admitOutsideRange(
     const refusedPaths = new Set(refused.map((refusal) => refusal.path));
     rows = rows.filter((row) => !refusedPaths.has(row.path));
   }
-  return { warnings, beforeWindow: notesBefore(rows, sinceMs, details) };
+  return { warnings, earlierNotes: (results) => notesBefore(rows, sinceMs, results, details) };
 }
 
 export async function applyPostRankPhases(input: PostRankInput): Promise<PostRankOutcome> {

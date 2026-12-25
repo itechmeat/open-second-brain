@@ -19,14 +19,24 @@
 - **WHEN** a caller on another machine finds a note in which a heading above the match lies inside a private region
 - **THEN** the path does not hold that heading
 
+#### Scenario: A private authoring time
+
+- **WHEN** a page states its `authored_at` inside a private region and a caller on another machine finds it
+- **THEN** its score and its order are those of a page that states no authoring time
+
 ### Requirement: An expand returns one section on request
 
-`o2b search expand` and `brain_search_expand` SHALL accept `section` with a heading path as a card gives it, and SHALL then return the text of that section with its subsections only. When the note has the path twice, the section that touches the chunk SHALL be meant. An unknown path SHALL be refused by name. Without `section` the answer SHALL be byte-identical to the one before.
+`o2b search expand` and `brain_search_expand` SHALL accept `section` with a heading path as a card gives it, and SHALL then return the text of that section with its subsections only. When the note has the path more than once, the sections that touch the chunk SHALL be meant, all of them. An unknown path SHALL be refused by name. Without `section` the answer SHALL be byte-identical to the one before.
 
 #### Scenario: One of two neighbours
 
 - **WHEN** a hit in `Setup > Install` is expanded with that section
 - **THEN** the answer holds the text of `Install` and nothing of `Usage`
+
+#### Scenario: One chunk holds the path twice
+
+- **WHEN** a chunk holds two sections named `Log > Notes` and its hit is expanded with that path
+- **THEN** the answer holds the text of both
 
 #### Scenario: The section is not in the note
 

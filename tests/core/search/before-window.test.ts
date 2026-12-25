@@ -179,6 +179,23 @@ test("a note another one replaced, and one the trust gate refuses, are not named
   expect(await listed(IN_APRIL, config({ searchTrustGateMode: "enforce" }))).toBeUndefined();
 });
 
+test("a page the answer reaches over a link is a result and no entry, and leaves its place", async () => {
+  note("april.md", "", "ten, a zeppelin like the one in [[linked.md|this]]", INSIDE);
+  // The weakest match scores zero, and nothing is reached from there.
+  note("weak.md", "", `eleven. ${"Other words. ".repeat(20)}`, INSIDE);
+  note("linked.md", "", "nine", "2026-03-28T12:00:00Z");
+  for (const day of [10, 11, 12]) note(`m${day}.md`, `date: 2026-03-${day}`, "eight", LATER);
+  const linking = config({ maxHops: 1 });
+  await indexVault(linking);
+  const answer = await ask(IN_APRIL, linking);
+  expect(answer.results.map((r) => `${r.path} ${r.searchType}`)).toEqual([
+    "april.md keyword",
+    "linked.md link",
+    "weak.md keyword",
+  ]);
+  expect(answer.beforeWindow!.map((n) => n.path)).toEqual(["m12.md", "m11.md", "m10.md"]);
+});
+
 test("for a caller on another machine a page with a private region is not named", async () => {
   note("match.md", "date: 2026-03-02", "one. <private>A pigeon.</private>", EARLIER);
   note("date.md", "", "two. <private>On 2026-03-03.</private>", EARLIER);

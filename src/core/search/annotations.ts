@@ -12,7 +12,9 @@
  * values {@link filterableValues} gives the filter, and a promoted one
  * (`type`, `visibility`, `pinned: true`) by the stored column the filter
  * asks, and by the live value where the filter asks that
- * (`property-pushdown.ts`).
+ * (`property-pushdown.ts`). A note deleted since the last run of the index is
+ * not counted, though its columns may still admit it, and below local reach
+ * neither is a value the page does not state outside its private regions.
  */
 
 import { PRIVATE_REGION_PLACEHOLDER, privateRegionSpans } from "../redactor.ts";
@@ -134,7 +136,7 @@ export async function listProperties(
       // A note that is gone is left out, whatever the index still holds of it.
       if (entry.unreadable) continue;
       const shown = remote ? openFields(config.vault, path, entry.meta, cache) : entry.meta;
-      tallyPage(tallies, shown, entry.meta, columns.get(documentId)!);
+      tallyPage(tallies, shown, columns.get(documentId)!, remote);
     }
   });
 
@@ -181,8 +183,11 @@ export async function listComments(
       const text = pageTextAt(config.vault, path, cache);
       if (text === null) continue;
       const hidden = remote ? privateRegionSpans(text) : [];
+      // Both the comments and the regions stand in the order of the text.
+      let next = 0;
       for (const { start, end, line } of findHtmlComments(text)) {
-        const shown = outside(text, start, end, hidden);
+        while (next < hidden.length && hidden[next]!.end <= start) next++;
+        const shown = outside(text, start, end, hidden, next);
         if (shown === null || !shown.includes(wanted)) continue;
         comments.push(Object.freeze({ path, line, text: shown }));
       }
@@ -269,13 +274,13 @@ function storedColumns(store: Store, refs: ReadonlyArray<IndexRef>): Map<number,
 
 /**
  * Count one page under every key by which a filter can admit it. `shown` are
- * its fields as this caller may read them, `meta` all of them.
+ * its fields as this caller may read them.
  */
 function tallyPage(
   tallies: Map<string, KeyTally>,
   shown: FrontmatterMap,
-  meta: FrontmatterMap,
   columns: StoredColumns,
+  remote: boolean,
 ): void {
   const count = (key: string, stored: ReadonlyArray<string>, live: ReadonlyArray<string>): void => {
     if (stored.length === 0 && live.length === 0) return;
@@ -285,33 +290,35 @@ function tallyPage(
       tallies.set(key, tally);
     }
     tally.pages += 1;
-    tally.types.add(typeOf(shown[key]));
+    // A column can outlive the field it was taken from.
+    if (Object.hasOwn(shown, key)) tally.types.add(typeOf(shown[key]));
     for (const v of new Set(stored)) tally.stored.set(v, (tally.stored.get(v) ?? 0) + 1);
     for (const v of new Set(live)) tally.live.set(v, (tally.live.get(v) ?? 0) + 1);
   };
   // A blank value is compared with the live field, any other with the column.
   const blank = (value: string): boolean => normalizeSchemaToken(value) === "";
-  // What a private region keeps from this caller no column tells either.
-  const kept = (key: string): boolean => Object.hasOwn(shown, key) || !Object.hasOwn(meta, key);
+  // A column holds what the page said when it was indexed, in a private region
+  // or not. To another machine it tells only what the page says openly now.
+  const told = (key: string, stored: ReadonlyArray<string>): ReadonlyArray<string> => {
+    if (!remote) return stored;
+    const open = new Set(filterableValues(shown[key]).map(normalizeSchemaToken));
+    return stored.filter((value) => open.has(value));
+  };
 
   for (const [key, value] of Object.entries(shown)) {
     if (key === "type" || key === "visibility" || key === "pinned") continue;
     count(key, [], filterableValues(value));
   }
-  if (kept("type")) {
-    const live = filterableValues(shown["type"]);
-    if (columns.pageType === null) count("type", [], live);
-    else count("type", [columns.pageType], live.filter(blank));
-  }
-  if (kept("visibility")) {
-    count("visibility", columns.visibility, filterableValues(shown["visibility"]).filter(blank));
-  }
-  if (kept("pinned")) {
-    const live = filterableValues(shown["pinned"]);
-    // Only the value "true" is asked of the column, and only a measured one answers.
-    const others = columns.pinned === null ? live : live.filter((value) => value !== "true");
-    count("pinned", [], columns.pinned === true ? ["true", ...others] : others);
-  }
+  const types = filterableValues(shown["type"]);
+  if (columns.pageType === null) count("type", [], types);
+  else count("type", told("type", [columns.pageType]), types.filter(blank));
+  const visibility = filterableValues(shown["visibility"]).filter(blank);
+  count("visibility", told("visibility", columns.visibility), visibility);
+  // Only the value "true" is asked of the column, and only a measured one answers.
+  const pins = filterableValues(shown["pinned"]);
+  const others = columns.pinned === null ? pins : pins.filter((value) => value !== "true");
+  const pinned = columns.pinned === true ? told("pinned", ["true"]) : [];
+  count("pinned", [], [...pinned, ...others]);
 }
 
 /** The type a value is written as: the reader of the frontmatter keeps every scalar as text. */
@@ -354,18 +361,20 @@ function listed(
 
 /**
  * `text` from `start` to `end` with the placeholder for each part of it that
- * lies in one of `hidden`; `null` when all of it does.
+ * lies in one of `hidden`; `null` when all of it does. The regions before
+ * `first` end before `start`.
  */
 function outside(
   text: string,
   start: number,
   end: number,
   hidden: ReadonlyArray<{ readonly start: number; readonly end: number }>,
+  first: number,
 ): string | null {
   let out = "";
   let cursor = start;
-  for (const span of hidden) {
-    if (span.end <= start || span.start >= end) continue;
+  for (let i = first; i < hidden.length && hidden[i]!.start < end; i++) {
+    const span = hidden[i]!;
     if (span.start <= start && span.end >= end) return null;
     out += text.slice(cursor, Math.max(cursor, span.start)) + PRIVATE_REGION_PLACEHOLDER;
     cursor = Math.min(end, span.end);

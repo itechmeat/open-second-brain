@@ -2,7 +2,7 @@
 
 ### Requirement: Earlier notes are listed beside a dated search
 
-A search with a start date SHALL list under `before_window`, apart from its results, at most three pages that its text search found, that its other filters admit, that are dated before the start, and that declare no end before it. Each entry SHALL give path, title, date and the source of the date, newest first. The results and their order SHALL be the same as without the list. An empty list SHALL be left out.
+A search with a start date SHALL list under `before_window`, apart from its results, at most three pages that its text search found, that its other filters admit, that are dated before the start, and that declare no end before it. A page among the results, a page that names a successor, a page the enforcing trust gate refuses and a page whose declared validity cannot be read SHALL NOT be listed. Each entry SHALL give path, title, date and the source of the date, newest first. The results and their order SHALL be the same as without the list. An empty list SHALL be left out.
 
 #### Scenario: A price from March
 
@@ -13,6 +13,11 @@ A search with a start date SHALL list under `before_window`, apart from its resu
 
 - **WHEN** the same note declares `valid_until` on 20 March
 - **THEN** it is not listed
+
+#### Scenario: A page that is a result as well
+
+- **WHEN** the note of March is left out by the dates and comes back over a link of a note of April
+- **THEN** it is a result and not an entry
 
 #### Scenario: A withheld note
 

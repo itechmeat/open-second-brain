@@ -20,7 +20,12 @@ import { EVENT_ANCHOR_SOURCE, resolveEventAnchor, type EventAnchor } from "./eve
 import { normalizeAgentScope } from "../paths/index.ts";
 import { formatLinePointer } from "./line-numbering.ts";
 import { admitIndexRefs, resolvePoolFilters } from "./pipeline/pool-filters.ts";
-import { PRIVATE_CLOSE_TAG_RE, PRIVATE_OPEN_TAG_RE, privateRegionSpans } from "../redactor.ts";
+import {
+  PRIVATE_CLOSE_TAG_RE,
+  PRIVATE_OPEN_TAG_RE,
+  privateRegionSpans,
+  stripPrivateRegions,
+} from "../redactor.ts";
 import {
   isPathOwnerVisible,
   isPathReadableAtReach,
@@ -173,7 +178,8 @@ export interface StoredNote {
  * `page` is left out for a caller at local reach. For any other it is the
  * note as it is now, or `null` when that cannot be read: a heading that lies,
  * whole or in part, inside a private region is hidden by the text the index
- * holds and by the page, so a region put around it since the last run counts,
+ * holds and by the page, so a region put around it since the last run counts
+ * unless the page still has the same line outside of one,
  * and without the page every heading is.
  */
 export function readStoredNote(
@@ -188,6 +194,11 @@ export function readStoredNote(
   const regions = privateRegionSpans(text);
   const known = privateLines(text);
   const now = privateLines(page);
+  const open = new Set(
+    stripPrivateRegions(page)
+      .split("\n")
+      .map((line) => line.trim()),
+  );
   const starts: number[] = [];
   let at = 0;
   for (const line of replay.lines) {
@@ -202,7 +213,7 @@ export function readStoredNote(
     while (next < regions.length && regions[next]!.end <= from) next++;
     return (
       (regions[next]?.start ?? Infinity) < from + line.length ||
-      (now.has(line.trim()) && !known.has(line.trim()))
+      (now.has(line.trim()) && !open.has(line.trim()))
     );
   });
   return { replay, hidden: new Set(hidden), holdsPrivate: known.size > 0 || now.size > 0 };
@@ -249,25 +260,39 @@ export function hitHeadingPath(note: StoredNote, index: number, query: string): 
   return headingPathOf(headingsAt(replay.headings, line), hidden);
 }
 
+/** Lines `from` up to `to` (exclusive) of a replay. */
+interface LineSpan {
+  readonly from: number;
+  readonly to: number;
+}
+
 /**
  * The section a heading path of {@link hitHeadingPath} names, its
- * subsections included, as lines `from` up to `to` (exclusive) of the
- * replay; `null` when the note has none. Of several sections with that path
- * the one that touches the chunk at `index` is meant, first by the text that
- * chunk adds and then by what it repeats.
+ * subsections included; empty when the note has none. Of several sections
+ * with that path the ones that touch the chunk at `index` are meant, first by
+ * the text that chunk adds and then by what it repeats. All of these are
+ * given, because the path does not tell in which of them the match stands.
  */
-export function sectionOfHit(
+export function sectionsOfHit(
   note: StoredNote,
   index: number,
   section: string,
-): { readonly from: number; readonly to: number } | null {
+): ReadonlyArray<LineSpan> {
   const { replay, hidden } = note;
   const chunk = replay.chunks[index]!;
-  const named = documentSections(replay)
-    .filter(({ path }) => !hidden.has(path.at(-1)!) && headingPathOf(path, hidden) === section)
-    .map(({ path, to }) => ({ from: path.at(-1)!.line, to }));
-  const touching = (from: number) => named.find((s) => s.from < chunk.to && s.to > from);
-  return touching(chunk.bodyFrom) ?? touching(chunk.from) ?? named[0] ?? null;
+  const named: LineSpan[] = [];
+  for (const { path, to } of documentSections(replay)) {
+    const heading = path.at(-1)!;
+    // A path cut to its length can name a section and one inside it.
+    if (heading.line < (named.at(-1)?.to ?? 0) || hidden.has(heading)) continue;
+    if (headingPathOf(path, hidden) === section) named.push({ from: heading.line, to });
+  }
+  const touching = (from: number) => named.filter((s) => s.from < chunk.to && s.to > from);
+  return (
+    [touching(chunk.bodyFrom), touching(chunk.from), named.slice(0, 1)].find(
+      (spans) => spans.length > 0,
+    ) ?? []
+  );
 }
 
 /** The whole lines a private region of `text` touches, trimmed and without the tags. */
@@ -378,7 +403,10 @@ export function newestNotes<T extends EarlierNote>(
   given: (note: T) => boolean = () => true,
 ): ReadonlyArray<T> {
   const place = (n: T): string => `${n.origin ?? ""}\n${n.path}`;
-  const order = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1);
+  const order = (a: string, b: string): number => {
+    if (a === b) return 0;
+    return a < b ? -1 : 1;
+  };
   const newest: T[] = [];
   for (const note of notes.toSorted((a, b) => order(b.date, a.date) || order(place(a), place(b)))) {
     if (newest.length === BEFORE_WINDOW_MAX) break;
@@ -392,11 +420,13 @@ export function newestNotes<T extends EarlierNote>(
  * search left out and the caller's filters admit. For a caller below local
  * reach a page with a private region is left out: what it was found by, or
  * its date, may stand in there alone. A search without a brain store does
- * not name the records an index holds of one.
+ * not name the records an index holds of one. The pages of `results` are left
+ * out: a link or a successor can bring a page of `rows` back among them.
  */
 export function notesBefore(
   rows: ReadonlyArray<HydratedChunk>,
   sinceMs: number,
+  results: ReadonlySet<string>,
   ctx: HitDetailsContext,
 ): ReadonlyArray<EarlierNote> {
   const withoutStore = (ctx.config.brainStore ?? null) === null;
@@ -404,7 +434,8 @@ export function notesBefore(
   const notes: EarlierNote[] = [];
   for (const row of rows) {
     const { path, title } = row;
-    if (rowOf.has(path) || (withoutStore && isStoreRecordPath(path))) continue;
+    if (rowOf.has(path) || results.has(path)) continue;
+    if (withoutStore && isStoreRecordPath(path)) continue;
     rowOf.set(path, row);
     const dated = dateBefore(datesInput(row, false, ctx), sinceMs);
     if (dated !== null) notes.push(Object.freeze({ path, title, ...dated }));
@@ -491,6 +522,7 @@ function noteOfHit(chunk: HydratedChunk, ctx: HitDetailsContext): NoteOfHit {
 
 /** Whether the caller of the search has to be kept from a private region of the note of `chunk`. */
 export function holdsPrivate(chunk: HydratedChunk, ctx: HitDetailsContext): boolean {
+  if (resolvedTransportReach(ctx.transportReach) === TRANSPORT_REACH.local) return false;
   return readNote(chunk, ctx).note.holdsPrivate;
 }
 
@@ -718,16 +750,18 @@ function sectionChunks(
   const page = pageForCaller(config, path, reach, new Map());
   const note = readStoredNote(chunks, config.chunkOverlap, page);
   const index = chunks.findIndex((c) => c.id === chunkId);
-  const span = index < 0 ? null : sectionOfHit(note, index, section);
-  if (span === null) return null;
+  const spans = index < 0 ? [] : sectionsOfHit(note, index, section);
+  if (spans.length === 0) return null;
   const held = chunks.flatMap((chunk, i) => {
     const place = note.replay.chunks[i]!;
-    if (place.bodyFrom >= span.to || place.to <= span.from) return [];
     const lines = chunk.content.split("\n");
-    const from = Math.max(0, span.from - place.from);
-    return [{ ...chunk, content: lines.slice(from, span.to - place.from).join("\n") }];
+    const parts = spans
+      .filter((span) => place.bodyFrom < span.to && place.to > span.from)
+      .flatMap((span) => lines.slice(Math.max(0, span.from - place.from), span.to - place.from));
+    return parts.length === 0 ? [] : [{ ...chunk, content: parts.join("\n") }];
   });
-  return { content: note.replay.lines.slice(span.from, span.to).join("\n"), chunks: held };
+  const content = spans.flatMap((span) => note.replay.lines.slice(span.from, span.to)).join("\n");
+  return { content, chunks: held };
 }
 
 /**

@@ -2,7 +2,7 @@
 
 ### Requirement: The properties that can be filtered by are listed
 
-`o2b search properties` and `brain_search_fields` with `list` set to `properties` SHALL list the front matter keys of the indexed notes the caller may see, with the number of pages, the types and the most frequent values with their counts. The count of a value SHALL equal the number of pages the property filter of a search admits for it. A smallest count and paging SHALL narrow the list and SHALL NOT change a count.
+`o2b search properties` and `brain_search_fields` with `list` set to `properties` SHALL list the front matter keys of the indexed notes the caller may see, with the number of pages, the types and the most frequent values with their counts. The count of a value SHALL equal the number of pages the property filter of a search admits for it, except that a note deleted since the last refresh SHALL NOT be counted. A smallest count and paging SHALL narrow the list and SHALL NOT change a count.
 
 #### Scenario: Two states
 
@@ -31,16 +31,21 @@
 
 ### Requirement: A private value is not told to another machine
 
-For a caller on another machine a value inside a private region of the front matter SHALL be neither listed nor counted, also where the property filter of a search admits its page.
+For a caller on another machine a value inside a private region of the front matter SHALL be neither listed nor counted, also where the property filter of a search admits its page. A value the index holds SHALL count for that caller only while the page states it outside its private regions.
 
 #### Scenario: One of three pages hides its value
 
 - **WHEN** three pages have `status: done`, one of them inside a private region of its front matter
 - **THEN** the count of `done` is 3 on the owner's machine and 2 for a caller on another machine
 
+#### Scenario: The index is older than the page
+
+- **WHEN** a page was indexed with a `type` inside a private region and that line is gone since
+- **THEN** a caller on another machine is not told that `type`
+
 ### Requirement: The notes that carry a comment are listed
 
-`o2b search comments` and `brain_search_fields` with `list` set to `comments` SHALL list path, line and text of every HTML comment that holds the given text, in the pages the caller may see. A comment inside a code fence SHALL NOT be listed. For a caller on another machine a comment inside a private region SHALL NOT be listed.
+`o2b search comments` and `brain_search_fields` with `list` set to `comments` SHALL list path, line and text of every HTML comment that holds the given text, in the pages the caller may see. The first comment of a note that held none at the last refresh of the index SHALL be listed after the next one. A comment inside a code fence SHALL NOT be listed. For a caller on another machine a comment inside a private region SHALL NOT be listed.
 
 #### Scenario: A mark in two of three notes
 

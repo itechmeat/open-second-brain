@@ -1130,7 +1130,7 @@ export async function runSearch(
       nowMs,
     });
 
-    let beforeWindow: ReadonlyArray<EarlierNote> = [];
+    let earlierNotes: (results: ReadonlySet<string>) => ReadonlyArray<EarlierNote> = () => [];
     if (timeRange !== null) {
       const inRange = filterCandidatesInRange({
         hydrated,
@@ -1155,7 +1155,7 @@ export async function runSearch(
         sinceMs: timeRange.sinceMs,
       });
       for (const w of outside.warnings) warnings.push(w);
-      beforeWindow = outside.beforeWindow;
+      ({ earlierNotes } = outside);
     }
 
     const signals = collectCandidateSignals({
@@ -1296,7 +1296,7 @@ export async function runSearch(
       poolSize,
       degraded,
       corpus,
-      beforeWindow,
+      beforeWindow: earlierNotes(new Set(results.map((r) => r.path))),
       // The arm's reach-gated paths ride into the outcome builder so
       // the retrieval trail renders them; empty (arm off) projects to
       // no trail entry at all.
