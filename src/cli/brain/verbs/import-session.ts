@@ -43,6 +43,7 @@ import {
   importSession,
   importSessionPath,
   isSessionAdapterId,
+  minedPrompt,
   minedTurnMaterial,
   recordSessionImports,
   runtimeForPath,
@@ -537,7 +538,8 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
         });
       }
       for (const turn of material) {
-        for (const marker of discoverMarkers(turn.text)) {
+        // The recall lane keeps the whole turn; the import read only the person's words.
+        for (const marker of discoverMarkers(minedPrompt(turn.text) ?? "")) {
           if (!isFeedbackMarker(marker)) continue;
           candidates.push({
             sessionId,
