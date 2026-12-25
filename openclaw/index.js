@@ -20081,7 +20081,7 @@ function samePath3(a, b) {
   const right = resolve33(b);
   return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
-function realOrResolved(path) {
+function realOrResolved2(path) {
   try {
     return realpathSync13(path);
   } catch {
@@ -20319,7 +20319,7 @@ function posixEntryState(link, name, launcherDir) {
   const dangling = real === null || !existsSync17(real);
   const o2b = looksLikeScript(target, name, "linux");
   const state = (kind) => ({ kind, target, o2b, dangling });
-  if (samePath3(target, join52(launcherDir, name)) || within(launcherDir, target) || real !== null && within(realOrResolved(launcherDir), real)) {
+  if (samePath3(target, join52(launcherDir, name)) || within(launcherDir, target) || real !== null && within(realOrResolved2(launcherDir), real)) {
     return state("launcher");
   }
   return state(o2b && underPluginCache(target) ? "cache-script" : "other");
