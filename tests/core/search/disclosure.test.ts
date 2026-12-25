@@ -15,7 +15,7 @@
  * read — it never rebuilds or writes the index.
  */
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { statSync, utimesSync } from "node:fs";
 
 import { expandHit } from "../../../src/core/search/cards.ts";
@@ -50,6 +50,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  setSystemTime();
   tmp.cleanup();
 });
 
@@ -351,6 +352,29 @@ test("a date in a private region of the front matter is kept back, one beside it
       }
     }
   }
+});
+
+test("a private authoring instant does not show in a score on another machine", async () => {
+  setSystemTime(new Date("2026-05-20T00:00:00Z"));
+  const line = "authored_at: 2026-04-19T10:00:00Z";
+  const scored = async (front: string, transportReach: "local" | "remote" | undefined) => {
+    writeGuide(front);
+    await indexVault(config(), {});
+    const [, row] = await guideHits({ transportReach });
+    const { score, reasons, breakdown, authoredAt } = row as Awaited<
+      ReturnType<typeof search>
+    >["results"][number];
+    return { score, reasons, breakdown, authoredAt };
+  };
+  const hidden = `<private>\n${line}\n</private>\n`;
+  for (const reach of ["remote", undefined] as const) {
+    const undated = await scored("", reach);
+    expect(undated.breakdown).toBeDefined();
+    expect(await scored(hidden, reach)).toEqual(undated);
+    // An open instant counts there as it does here.
+    expect(await scored(`${line}\n`, reach)).toEqual(await scored(`${line}\n`, "local"));
+  }
+  expect((await scored(hidden, "local")).score).not.toBe((await scored("", "local")).score);
 });
 
 test("a date made private since the last run is kept back", async () => {

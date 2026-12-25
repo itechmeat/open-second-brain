@@ -507,6 +507,41 @@ function readNote(
 }
 
 /**
+ * The candidates of a search with the authoring instants its caller may
+ * have. A score shows the instant it was computed from, so below local reach
+ * the one a page states outside its private regions counts, whatever the
+ * index holds, and ranking starts from there.
+ */
+export function withOpenInstants(
+  hydrated: ReadonlyMap<number, HydratedChunk>,
+  ctx: Pick<HitDetailsContext, "config" | "frontmatterCache" | "transportReach" | "nowMs">,
+): ReadonlyMap<number, HydratedChunk> {
+  if (resolvedTransportReach(ctx.transportReach) === TRANSPORT_REACH.local) return hydrated;
+  const { vault } = ctx.config;
+  const cache = ctx.frontmatterCache;
+  const stated = new Map<string, number | null>();
+  const instantOf = (path: string): number | null => {
+    let instant = stated.get(path);
+    if (instant === undefined) {
+      const open = openFields(
+        vault,
+        path,
+        readCachedFrontmatterEntry(cache, vault, path).meta,
+        cache,
+      );
+      stated.set(path, (instant = parseAuthoredAtSeconds(open["authored_at"], ctx.nowMs)));
+    }
+    return instant;
+  };
+  const rows = new Map(hydrated);
+  for (const [id, row] of hydrated) {
+    if ((row.authoredAt ?? null) === null || isStoreRecordPath(row.path)) continue;
+    rows.set(id, { ...row, authoredAt: instantOf(row.path) });
+  }
+  return rows;
+}
+
+/**
  * What states the dates of `chunk`. With `heldBack` the caller has to be kept
  * from a private region of the note: a date counts only when the front matter
  * outside the regions states it now, whatever the index holds.

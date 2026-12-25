@@ -72,7 +72,7 @@ import { precomputedAnswerAdmitted } from "./brain-store/entity-filter.ts";
 import { describeIndexBuild } from "./build-progress.ts";
 import { catchUpBrainStore, type CatchUpResult } from "./brain-store/catch-up.ts";
 import { resolveEffectiveWeights } from "./pipeline/weights.ts";
-import { withHitDetails } from "./cards.ts";
+import { withHitDetails, withOpenInstants } from "./cards.ts";
 import { detectHybridDegrade } from "./enrich.ts";
 import { isAbortError } from "./embeddings/http-util.ts";
 import type { CacheProbe } from "./pipeline/cache-slot.ts";
@@ -1122,7 +1122,12 @@ export async function runSearch(
     // never bodies - and the assembly's content tier pulls bodies for the
     // ranked rows (bounded by the rank cap) before MMR reads them. Peak
     // content memory drops from O(candidates) to O(rankCap).
-    const hydrated = store.hydrateChunkRefs(idsList);
+    const hydrated = withOpenInstants(store.hydrateChunkRefs(idsList), {
+      config: effectiveConfig,
+      frontmatterCache,
+      transportReach: opts.transportReach,
+      nowMs,
+    });
 
     let beforeWindow: ReadonlyArray<EarlierNote> = [];
     if (timeRange !== null) {
