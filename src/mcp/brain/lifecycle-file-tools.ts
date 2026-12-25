@@ -296,7 +296,10 @@ async function toolBrainNoteLifecycle(
     // carries the number it measured, because "you said 5, it is 1" is
     // the whole of the remedy.
     if (err instanceof NoteLifecycleError) {
-      throw new MCPError(rpcCodeFor(err.code), `${TOOL}: ${err.message}`, { code: err.code });
+      // A busy note is answered as the note tools answer it.
+      const busy = err.code === "note_busy" ? { path, operations_written: 0 } : {};
+      const data = { code: err.code, ...busy };
+      throw new MCPError(rpcCodeFor(err.code), `${TOOL}: ${err.message}`, data);
     }
     if (err instanceof CreateNoteError) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, { code: err.code });

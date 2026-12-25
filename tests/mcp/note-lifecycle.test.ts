@@ -113,7 +113,11 @@ describe("a note another writer holds", () => {
         (err: unknown) => err,
       )) as MCPError;
       expect(refused).toBeInstanceOf(MCPError);
-      expect(refused.data).toMatchObject({ code: "note_busy" });
+      expect(refused.data).toEqual({
+        code: "note_busy",
+        path: "Projects/Old/a.md",
+        operations_written: 0,
+      });
 
       const folder = { action: "move-folder", path: "Projects/Old", to: "Archive", apply: true };
       const res = (await tool.handler(remote, folder)) as ToolResult;

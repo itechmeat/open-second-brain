@@ -22,6 +22,8 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { INTERNAL_ERROR } from "../../src/core/serving/index.ts";
+import { holdNote } from "../helpers/held-note.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
 const PREF = "Brain/preferences/pref-secret.md";
@@ -112,4 +114,19 @@ describe("at local reach the drift is listed", () => {
     expect(out).toContain(PREF);
     expect(out).toContain("pref-renamed");
   });
+});
+
+test("restore answers note_busy for a page another writer holds", async () => {
+  const local = await fixture(true, TRANSPORT_REACH.local);
+  const letGo = holdNote(join(local.vault, PREF));
+  try {
+    const refused = await answer(local, { operation: "restore", path: PREF, apply: true });
+    expect(refused).toContain(`was left as it is: another writer holds the page`);
+    expect(refused).toContain(
+      `${INTERNAL_ERROR} ${JSON.stringify({ code: "note_busy", path: PREF, operations_written: 0 })}`,
+    );
+  } finally {
+    letGo();
+  }
+  expect(readFileSync(join(local.vault, PREF), "utf8")).toContain("id: pref-renamed");
 });

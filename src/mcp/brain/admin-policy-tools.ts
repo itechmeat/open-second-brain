@@ -22,7 +22,8 @@ import { restrictToOwner } from "../../core/runtime/index.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
-import { withNoteLock } from "../../core/store/local-lock.ts";
+import { rpcCodeFor } from "./notes-shared.ts";
+import { refusedByBusyLock, withNoteLock } from "../../core/store/local-lock.ts";
 import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/text/index.ts";
@@ -281,10 +282,13 @@ export async function toolBrainTiers(
         editPageFrontmatter(absolute, next, undefined, withNoteLock);
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
-        throw new MCPError(
-          INVALID_PARAMS,
-          `brain_tiers restore: ${path} was left as it is: ${err.message}`,
-        );
+        const message = `brain_tiers restore: ${path} was left as it is: ${err.message}`;
+        // A note another writer holds is no fault of the request.
+        if (refusedByBusyLock(err)) {
+          const data = { code: "note_busy", path, operations_written: 0 };
+          throw new MCPError(rpcCodeFor(data.code), message, data);
+        }
+        throw new MCPError(INVALID_PARAMS, message);
       }
       for (const r of rows) store.clearTierDrift(docId, r.field);
       return { restored: rows.map((r) => r.field), path };
