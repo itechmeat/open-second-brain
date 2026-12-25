@@ -68,7 +68,10 @@ afterEach(() => {
 
 class Stopped extends Error {}
 
-/** Run the migration on `m` up to `point`; `meanwhile` runs once its snapshot is in the log. */
+/**
+ * Run the migration on `m` up to `point`, a stopped run of it from where it
+ * was; `meanwhile` runs once its snapshot is in the log.
+ */
 function runTo(m: VaultMachine, point: Point | null, meanwhile?: () => void): void {
   moveOn();
   m.use();
@@ -98,9 +101,9 @@ function runTo(m: VaultMachine, point: Point | null, meanwhile?: () => void): vo
       if (point === BEFORE_VERIFY) throw new Stopped();
     },
   };
-  const go = () => migrateStore(m.vault, { settleMs: 0, host, hooks });
+  const go = () => migrateStore(m.vault, { settleMs: 0, resume: true, host, hooks });
   if (point === null) expect(go().ok).toBe(true);
-  else expect(go).toThrow();
+  else expect(go).toThrow(point === BACKUP_FAILS ? "no space left" : Stopped);
   // A run stopped before its snapshot met nobody.
   between();
 }
@@ -317,6 +320,8 @@ export function everyCorrectedClockEnds(): void {
     const wrong: Record<string, string> = {};
     for (const early of ["gate-closed", BACKUP_FAILS, "backed-up"] as const) {
       for (const first of ["snapshot-taken", BEFORE_VERIFY] as const) {
+        // A run that resumes behind its backup takes no snapshot again.
+        if (early === "backed-up" && first === "snapshot-taken") continue;
         for (const second of [BACKUP_FAILS, BEFORE_VERIFY] as const) {
           const outcome = settle("no earlier migration", [first, second], (a, b) => {
             ahead += off;
