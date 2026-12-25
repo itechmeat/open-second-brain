@@ -2,34 +2,40 @@
  * Generic adapter — long-tail fallback.
  *
  * Prints the canonical MCP server payload to stdout or a named file.
- * Never edits any runtime's own config files. The operator is in
- * charge of copying the printed snippet into wherever their runtime
- * expects it.
+ * The operator is in charge of bringing it to where their runtime
+ * expects it. A named file may be the one that runtime reads: the other
+ * servers in it stay, and its bytes from before are kept beside it.
  *
  * - `detect` always returns `not-installed` (no canonical config to
  *   probe for this target).
- * - `apply` writes payload as JSON (default) or YAML.
+ * - `apply` writes payload as JSON (default) or YAML. JSON is merged into
+ *   what the file holds; a YAML file with anything beside our two servers
+ *   is replaced with `--force` only.
  * - `uninstall` reports the path the operator wrote to but does not
  *   delete it — the consuming runtime may rely on it.
  */
 
-import { writeFileSync } from "node:fs";
+import { statSync, writeFileSync } from "node:fs";
 
+import { readHostFile, replaceHostFile } from "../../fs-atomic.ts";
+import { mergeMcpServers, naming } from "../json-merge.ts";
 import { assertManifestWritable, recordEntry, removeEntry, readManifest } from "../manifest.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../paths/index.ts";
-import type {
-  ApplyOpts,
-  ApplyResult,
-  DetectResult,
-  InstallAdapter,
-  InstallEnv,
-  InstallPlan,
-  ManifestEntry,
-  McpPayload,
-  McpServerEntry,
-  UninstallResult,
-  VerifyResult,
-  SessionPathsResult,
+import {
+  InstallError,
+  namingCopies,
+  type ApplyOpts,
+  type ApplyResult,
+  type DetectResult,
+  type InstallAdapter,
+  type InstallEnv,
+  type InstallPlan,
+  type ManifestEntry,
+  type McpPayload,
+  type McpServerEntry,
+  type UninstallResult,
+  type VerifyResult,
+  type SessionPathsResult,
 } from "../types.ts";
 import { sessionPathsFor } from "../session-paths.ts";
 import { defaultRegistry } from "../registry.ts";
@@ -81,6 +87,46 @@ function serializeEntry(e: McpServerEntry): Record<string, unknown> {
   return out;
 }
 
+const rendered = (payload: McpPayload, { format }: ApplyOpts): string =>
+  format === "yaml" ? renderYaml(payload) : renderJson(payload);
+
+/** A server of ours as {@link renderYaml} lays it out: its line, and the deeper ones below it. */
+const OWN_YAML_RE = new RegExp(
+  `^ {2}(?:${O2B_KEY_FULL}|${O2B_KEY_WRITER}):\\r?\\n(?: {4}.*(?:\\r?\\n|$))*`,
+  "gm",
+);
+
+/** The text for the file at `path`, which holds `before`. */
+function nextText(path: string, before: string, payload: McpPayload, opts: ApplyOpts): string {
+  if (opts.format !== "yaml") return naming(path, () => mergeMcpServers(before, payload));
+  const others = before.replace(OWN_YAML_RE, "").trim();
+  if (others !== "" && others !== "mcpServers:" && !opts.force) {
+    throw new InstallError(
+      `${TARGET}: ${path} holds more than the servers of Open Second Brain. Refusing to overwrite.`,
+      TARGET,
+      "user-modified-block",
+      "name another file with --out and copy the servers over, or re-run with --force to replace it",
+    );
+  }
+  return renderYaml(payload);
+}
+
+/**
+ * Write the servers to the file the user named. Returns the copy of what
+ * stood there. A dry run refuses what a real one refuses.
+ */
+function writeOut(path: string, payload: McpPayload, opts: ApplyOpts): string | null {
+  // A pipe or a terminal takes the text and keeps nothing.
+  if (statSync(path, { throwIfNoEntry: false })?.isFile() === false) {
+    if (!opts.dryRun) writeFileSync(path, rendered(payload, opts));
+    return null;
+  }
+  const before = readHostFile(path);
+  const next = nextText(path, before, payload, opts);
+  if (opts.dryRun) return null;
+  return replaceHostFile(path, next, { followLink: true, expectBefore: before });
+}
+
 export const genericAdapter: InstallAdapter = {
   target: TARGET,
   label: LABEL,
@@ -110,19 +156,12 @@ export const genericAdapter: InstallAdapter = {
 
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
-    const format = opts.format ?? "json";
-    const text = format === "yaml" ? renderYaml(payload) : renderJson(payload);
     const explicitStdout = opts.outPath === "-";
     const outPath = !explicitStdout && opts.outPath ? opts.outPath : null;
 
-    if (opts.dryRun) {
-      // Dry-run: don't write file, don't touch stdout — let the CLI layer
-      // surface the planned action.
-    } else if (outPath !== null) {
-      writeFileSync(outPath, text);
-    } else {
-      opts.stdout.write(text);
-    }
+    const copy = outPath === null ? null : writeOut(outPath, payload, opts);
+    // A dry run leaves stdout to the CLI layer, which names the planned action.
+    if (outPath === null && !opts.dryRun) opts.stdout.write(rendered(payload, opts));
 
     const manifest: ManifestEntry = {
       target: TARGET,
@@ -131,9 +170,15 @@ export const genericAdapter: InstallAdapter = {
       config_path: outPath,
       ...(outPath ? { owned_paths: [outPath] } : {}),
     };
-    if (!opts.dryRun) recordEntry(env, manifest);
+    const copies = copy === null ? [] : [copy];
+    if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));
 
-    return { target: TARGET, manifest, steps_executed: opts.dryRun ? 0 : 1 };
+    return {
+      target: TARGET,
+      manifest,
+      steps_executed: opts.dryRun ? 0 : 1,
+      ...(copies.length > 0 && { copies }),
+    };
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {

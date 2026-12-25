@@ -46,6 +46,7 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { platformWord } from "../../src/core/shell-quote.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { loadInstallBlockSafe } from "../helpers/install-settings.ts";
+import { runCli } from "../helpers/run-cli.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
 // The probes read the embedding config through `resolveSearchConfig`, which
@@ -671,6 +672,9 @@ describe("probeRegisteredCommands", () => {
     writeConfig("");
     const out = join(home, "un dossier", "servers.json");
     clientConfig(out, join(tmp, "bin", "gone-o2b"));
+    const team = { command: "x" };
+    const { mcpServers } = JSON.parse(readFileSync(out, "utf8"));
+    writeFileSync(out, JSON.stringify({ mcpServers: { team, ...mcpServers } }));
     writeManifestEntries({ generic: manifestEntry("generic", out, "print") });
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.fail);
@@ -678,6 +682,15 @@ describe("probeRegisteredCommands", () => {
       `fix: o2b install --target generic --out ${platformWord(out)} --apply`,
     );
     expect(v.detail).not.toContain("o2b update");
+
+    const ran = await runCli(["install", "--target", "generic", "--out", out, "--apply", "--yes"], {
+      env: { HOME: home, VAULT_DIR: tmp, OPEN_SECOND_BRAIN_CONFIG: configPath },
+    });
+    expect(ran.returncode).toBe(0);
+    expect(JSON.parse(readFileSync(out, "utf8")).mcpServers.team).toEqual(team);
+    const repaired = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(repaired.detail).not.toContain("gone-o2b");
+    expect(repaired.status).not.toBe(READINESS_STATUS.fail);
   });
 
   test("the repair of a host of another brain names that brain", async () => {

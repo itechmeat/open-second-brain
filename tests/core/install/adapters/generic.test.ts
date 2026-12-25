@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -105,6 +105,45 @@ describe("generic adapter", () => {
     expect(result.manifest.config_path).toBe(outPath);
     // stdout should remain empty when file path provided
     expect(stdoutBuf.join("").length).toBe(0);
+  });
+
+  test("the other servers of a file named with --out stay, and its bytes are kept beside it", () => {
+    const outPath = join(home, "servers.json");
+    const before = '{ "mcpServers": { "team": { "command": "x" } }, "theme": "dark" }\n';
+    writeFileSync(outPath, before);
+    const write = () =>
+      genericAdapter.apply(genericAdapter.plan(payload, env), payload, env, applyOpts({ outPath }));
+    const { copies } = write();
+    const { mcpServers, theme } = JSON.parse(readFileSync(outPath, "utf8"));
+    expect([Object.keys(mcpServers), mcpServers.team, theme]).toEqual([
+      ["team", "open-second-brain", "open-second-brain-writer"],
+      { command: "x" },
+      "dark",
+    ]);
+    expect(copies!.map((copy) => readFileSync(copy, "utf8"))).toEqual([before]);
+    expect(write().copies).toBeUndefined();
+  });
+
+  test("a YAML file is written over while it holds our servers alone", () => {
+    const outPath = join(home, "servers.yaml");
+    const write = (vaultPath: string, over: { dryRun?: boolean; force?: boolean } = {}) => {
+      const next = buildPayload({ vault: vaultPath, agent_name: "a", timezone: "UTC" });
+      const opts = applyOpts({ outPath, format: "yaml", ...over });
+      return genericAdapter.apply(genericAdapter.plan(next, env), next, env, opts);
+    };
+    write("/home/u/former");
+    write("/home/u/vault");
+    const ours = readFileSync(outPath, "utf8");
+    expect(ours).not.toContain("former");
+    const theirs = `${ours}  team:\n    command: x\n`;
+    writeFileSync(outPath, theirs);
+    for (const dryRun of [true, false]) {
+      expect(() => write("/home/u/vault", { dryRun })).toThrow(outPath);
+    }
+    expect(readFileSync(outPath, "utf8")).toBe(theirs);
+    const { copies } = write("/home/u/vault", { force: true });
+    expect(readFileSync(outPath, "utf8")).toBe(ours);
+    expect(copies!.map((copy) => readFileSync(copy, "utf8"))).toEqual([theirs]);
   });
 
   test("apply with --out - writes to stdout", () => {
