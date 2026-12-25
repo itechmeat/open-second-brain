@@ -96,12 +96,12 @@ function gluedAssignment(names: string): RegExp {
 /**
  * The start of a value the redactor does not read as one: under a word that
  * ends in a credential word, or on a line after its label, as a prompt and
- * its answer stand. A quoted value is read whole.
+ * its answer stand. A quoted value is read whole, a quoted label is none.
  */
 function unreadValue(names: string): RegExp {
   return new RegExp(
     `((?<=[a-z0-9])(?:${names})\\s*[=:]\\s*|(?:${names})[ \\t]*[=:][ \\t]*\\r?\\n\\s*)` +
-      `(?:("[^"]*"|'[^']*')(?![ \\t]*[=:])|(?=\\S))`,
+      `(?:("[^"]*"|'[^']*')(?!(?<=(?:${names})["'])[ \\t]*[=:])|(?=\\S))`,
     "gi",
   );
 }

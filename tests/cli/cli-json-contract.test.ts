@@ -140,6 +140,8 @@ describe("inherited CLI --json contract", () => {
       `token:\n"password": "${secret}"`,
       `token:\n--password ${secret}`,
       `token:\n"two words ${secret}"`,
+      `invalid authtoken: 'two words ${secret}': rejected`,
+      `token:\n"two words ${secret}": rejected`,
       `sk-mytoken=${secret}`,
       `--token mypassword: ${secret}`,
     ]) {
