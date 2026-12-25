@@ -23,7 +23,7 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOT = "src/core/store-migration/";
 const DOOR = `${ROOT}index.ts`;
-const MEMBER_COUNT = 81;
+const MEMBER_COUNT = 82;
 
 /**
  * The members two groups hold: what a start of a worker takes with its own,
