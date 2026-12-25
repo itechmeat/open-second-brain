@@ -7,9 +7,9 @@
 
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, sep } from "node:path";
 
 import { appendClaimEvent, readClaimEvents } from "../../src/core/claims/truth/store.ts";
 import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
@@ -86,7 +86,7 @@ test("truth ingest appends one claim and reports the slot", async () => {
   expect(readClaimEvents(vault).events).toHaveLength(1);
 });
 
-test("truth ingest with a relative --vault reads the source window and shows the path as given", async () => {
+test("truth ingest with a relative --vault reads the source window and prints the full path of the claim file", async () => {
   mkdirSync(join(vault, "Notes"), { recursive: true });
   writeFileSync(
     join(vault, "Notes", "standup.md"),
@@ -115,7 +115,9 @@ test("truth ingest with a relative --vault reads the source window and shows the
   expect(res.returncode).toBe(0);
   const body = JSON.parse(res.stdout) as { path: string; valid_from?: string };
   expect(body.valid_from).toBe("2026-06-01");
-  expect(body.path.startsWith(join("vault", "Brain"))).toBe(true);
+  // The child names its folder by the real path (macOS links the temp folder).
+  expect(isAbsolute(body.path)).toBe(true);
+  expect(realpathSync(body.path)).toStartWith(join(realpathSync(vault), "Brain") + sep);
 });
 
 test("truth ingest and truth state append to this device's claim shard", async () => {
