@@ -137,6 +137,13 @@ describe("--write on a note that changed after it was read", () => {
     expect(answer).toMatchObject({ ok: true, total_changed: 0, files: [] });
   });
 
+  test("goes on when a later note is gone before its turn", async () => {
+    const later = join(vault, "Brain", "notes", "zeta.md");
+    writeFileSync(later, "See [[alpha]].\n");
+    const answer = await normalizedAfter(() => rmSync(later));
+    expect(answer).toMatchObject({ ok: true, total_changed: 1 });
+  });
+
   test("keeps the folder of a private note off a page that was opened meanwhile", async () => {
     const mark = "---\nvisibility: private\n---\n";
     writeFileSync(join(vault, "Brain", "notes", "alpha.md"), `${mark}# Alpha\n`);

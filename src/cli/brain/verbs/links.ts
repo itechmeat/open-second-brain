@@ -120,9 +120,18 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     const viewPages: string[] = [];
     const left: Array<{ readonly path: string; readonly reason: string }> = [];
     let totalChanged = 0;
+    // Gone since the walk found it: no link of it is left to rewrite.
+    const isGone = (err: unknown, path: string): boolean =>
+      (err as NodeJS.ErrnoException | null)?.code === "ENOENT" && !existsSync(path);
     for (const file of files) {
       if (!file.relPath.startsWith(pathPrefix)) continue;
-      const before = readFileSync(file.absPath, "utf8");
+      let before: string;
+      try {
+        before = readFileSync(file.absPath, "utf8");
+      } catch (err) {
+        if (isGone(err, file.absPath)) continue;
+        throw err;
+      }
       // The folder of a private note is not written onto an open page.
       const normalized = (text: string): ReturnType<typeof normalizeWikilinks> =>
         normalizeWikilinks(
@@ -161,10 +170,7 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
             atomicWriteFileSync(abs, result.content, { expectBefore: held });
           });
         } catch (err) {
-          // Gone since the walk found it: no link of it is left to rewrite.
-          if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT" && !existsSync(abs)) {
-            continue;
-          }
+          if (isGone(err, abs)) continue;
           if (!refusedByBusyLock(err) && !isFileDrift(err)) throw err;
           left.push({ path: file.relPath, reason: (err as Error).message });
           continue;
