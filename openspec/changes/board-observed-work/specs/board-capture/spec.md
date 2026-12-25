@@ -16,7 +16,7 @@ With no setting changed, session-end next steps, an explicit user request the se
 
 ### Requirement: Capture works on hosts without hooks
 
-The agent's calls SHALL work the same on hosts that load no hooks. Cards from observed work are an addition on hosts that load hooks and whose transcripts mark typed requests; the board SHALL name the hosts seen that have none. Each supported host SHALL receive the board contract by the path it reads: the server's instructions and the skill, the Hermes system prompt block, the OpenClaw per-turn reminder. The board tool SHALL be offered on hosts whose plugins expose a fixed tool list.
+The agent's calls SHALL work the same on hosts that load no hooks. Cards from observed work are an addition on hosts that load hooks and whose transcripts mark typed requests; the board SHALL name the known hosts seen that have none. Each supported host SHALL receive the board contract by the path it reads: the server's instructions and the skill, the Hermes system prompt block, the OpenClaw per-turn reminder. The board tool SHALL be offered on hosts whose plugins expose a fixed tool list.
 
 #### Scenario: A host without hooks
 

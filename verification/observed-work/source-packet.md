@@ -22,14 +22,14 @@ Design, decision 4.
 
 Design, "Verification".
 
-> a session has at most one open card from observed work
+> a session has at most one open card from observed work, those another hand opened again aside
 
 ## S2. A worker that dies, and two workers
 
-Design, "Failure cases", the rows of a worker killed between the card and the device
-record and of two workers at once.
+Design, "Failure cases", the rows of a worker killed between the device record and the
+card, or behind the card, and of two workers at once.
 
-> the card is found by its retry identity, no second one is made; the identity holds the working turn, so a later turn with the same title gets its own card
+> the next look makes the card from the record, or finds it by its retry identity, so no second one is made; the identity holds the working turn, so a later turn with the same title gets its own card
 
 > every event and every look counts the record on; a look that finds another count at its end keeps nothing, and the lines are read again
 
@@ -37,7 +37,7 @@ record and of two workers at once.
 
 Specification, requirement "The card follows the work".
 
-> A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes
+> A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository
 
 > **WHEN** a running turn commits a first step and another session on the device sends a prompt
 > **THEN** the card stays in Doing until the turn is over
@@ -66,7 +66,7 @@ The same requirement.
 
 Specification, requirement "A card another hand moved is left alone".
 
-> The rule SHALL change only cards it made whose column nobody else changed.
+> The rule SHALL change only cards it made whose column nobody else changed. When a move of the rule and a record of another hand that had not read it stand beside each other, the result SHALL be the same whichever is ordered first
 
 > **WHEN** the person undoes Done and a further commit touches the files
 > **THEN** the rule leaves the card where it is
@@ -76,7 +76,7 @@ Specification, requirement "A card another hand moved is left alone".
 
 Design, decision 6.
 
-> When a person or an agent moves, closes, defers or undoes such a card, the rule never moves it again, and until the person types a new request the session gets no further card in its place. Whose move was the last is read from the records applied to the card at that point of the fold, not from what the writer had seen, so a move by hand that arrives at the same moment wins.
+> When a person or an agent moves, closes, defers or undoes such a card, the rule never moves it again. While it is open, all later work of the session joins it, on new requests too, and it stays where it was put; when it was closed or deferred, the session gets no further card until the person types a new request. Whose move was the last is read from the records applied to the card at that point of the fold, not from what the writer had seen.
 
 ## S6. Public declarations
 

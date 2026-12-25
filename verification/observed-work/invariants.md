@@ -22,16 +22,17 @@ fault in `faults/` makes that property report the named wrong result (`mapping.m
 | Definition        | Sentence                                                                                                                                                                     | Sources | Witnesses       |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------- |
 | `oneOpenCard`     | A session has at most one open card from observed work, those another hand opened again aside.                                                                               | S1, S2  | `neverJoined`   |
-| `doneIsCommitted` | When the rule closed a card, the turn that did the work was over, a commit since the work began touched a file of the work, and no file of the work had uncommitted changes. | S3      | `neverClosed`   |
+| `doneIsCommitted` | When the rule closed a card, a commit since the work began touched a file of the work and no file of the work had uncommitted changes; the work, and that its turn was over, are taken as the transcript stood when the worker looked. | S3      | `neverClosed`   |
 | `handsOff`        | The rule moves no card whose last move was another hand's.                                                                                                                   | S5      | `neverHeldBack` |
 
 S4 has no invariant of its own: it says where a card goes, not what must never
 happen. The replay compares the column after every step, so a wrong move to To do or
 back fails there.
 
-A card that another hand opened again is left out of `oneOpenCard`. The person closed
-the matter once, the next working turn got its own card by S1, and S5 forbids the rule
-to touch the first one. Two open cards are then what the person made.
+A card that another hand opened again is left out of `oneOpenCard`. It was closed once,
+and later work got its own card: the next working turn after a close by the rule (S1),
+or work on a request typed after a close by another hand (S5). S5 forbids the rule to
+touch the first one. Two open cards are then what the other hand made.
 
 ## The controls
 

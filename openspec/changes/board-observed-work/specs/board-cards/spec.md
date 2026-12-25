@@ -2,7 +2,7 @@
 
 ### Requirement: Rules and undo are checked in the store
 
-A rule record (expiry, corroboration, a validated routing answer, observed work) SHALL be applied only when its condition holds in the store, whoever wrote it; the expiry and quiet thresholds SHALL count from the card's last record. An undo SHALL be judged as the transition its effect causes, for the actor that writes it.
+A rule record (expiry, corroboration, a validated routing answer, observed work) SHALL be applied only when its condition holds in the store, whoever wrote it; the expiry and quiet thresholds SHALL count from the card's last record. The rule of observed work SHALL close a card as done, only one it made that no other hand moved, and only with evidence (`board-observed-work`); no other rule SHALL. An undo SHALL be judged as the transition its effect causes, for the actor that writes it.
 
 #### Scenario: An agent undoes its own cancellation
 

@@ -2,7 +2,7 @@
 
 ### Requirement: Observed work becomes a card
 
-When a session does work on a request the person typed, the board SHALL hold a `request` card for it in Doing, with a title and a checked quote from that request. Work SHALL mean a file changed by an edit tool without an error, or a commit the session ran and a branch of the repository gained since the request. No wording SHALL decide it. The card SHALL be written at the latest when the end of the turn is captured.
+When a session does work on a request the person typed, the board SHALL hold a `request` card for it in Doing, with a title and a checked quote from that request. Work SHALL mean a file in a git checkout changed by an edit tool without an error, or a commit the session ran and a branch of the repository gained since the request. No wording SHALL decide it. When a worker captures the end of the turn and git answers in its time, the card SHALL be written at the latest by the look after that capture.
 
 #### Scenario: A request and an edit
 
@@ -29,6 +29,11 @@ When a session does work on a request the person typed, the board SHALL hold a `
 - **WHEN** the only edit of a turn was refused by the tool
 - **THEN** no card is made
 
+#### Scenario: An edit outside git
+
+- **WHEN** a session edits only files that lie in no git checkout
+- **THEN** no card is made
+
 ### Requirement: Only a worker looks at the work
 
 The worker that captures an event SHALL look afterwards at the work of the sessions on this device, at each at most once a minute; the session whose turn or whose own end is reported SHALL be looked at at once. A capture inside the hook SHALL NOT look, because a host waits for it. An event that names no transcript, one of a child session or a delegated agent, and the end of a session nobody typed a request in SHALL cause no look.
@@ -45,7 +50,7 @@ The worker that captures an event SHALL look afterwards at the work of the sessi
 
 ### Requirement: Only a person's typed request counts
 
-A card from observed work SHALL come only from a turn the transcript marks as typed by a person. A child session, a delegated agent, an automated or headless run and a session the capture boundary ignores SHALL make none.
+A card from observed work SHALL be named only after a request the transcript marks as typed by a person. A child session, a delegated agent, an automated or headless run and a session the capture boundary ignores SHALL make none.
 
 #### Scenario: A brief for an executor
 
@@ -67,9 +72,14 @@ A card from observed work SHALL come only from a turn the transcript marks as ty
 - **WHEN** the first line of the request holds a one-time code or a credential
 - **THEN** no part of that line is in a card
 
+#### Scenario: Two sessions with settings of their own
+
+- **WHEN** a worker started for one session looks at another whose own settings leave a request out
+- **THEN** nothing of that request is in a card
+
 ### Requirement: The card follows the work
 
-A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes; its evidence SHALL be the subject of the commit. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
+A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository; when the work changed more files than its record names, no file of the checkout SHALL have any. Its evidence SHALL be the subject of the commit. It SHALL NOT go to Done while a child card is open or when the work changed a file of another repository. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
 
 #### Scenario: Work is committed
 
@@ -91,6 +101,16 @@ A card from observed work SHALL go to Done when the turn that did the work is ov
 - **WHEN** a commit holds one of two changed files and the session ends
 - **THEN** the card is in To do and its note says that one file is not committed
 
+#### Scenario: Work in two repositories
+
+- **WHEN** the session changed files in two repositories, committed all of them and ends
+- **THEN** the card is in To do and its note says that work in another repository was not checked
+
+#### Scenario: A child card is open
+
+- **WHEN** the work is committed, a child of the card is open and the session ends
+- **THEN** the card is in To do with a note that names the child, and in Done at a look after the child was closed
+
 #### Scenario: A killed session
 
 - **WHEN** a session is killed after an edit
@@ -100,6 +120,11 @@ A card from observed work SHALL go to Done when the turn that did the work is ov
 
 - **WHEN** the person commits the open file by hand within seven days
 - **THEN** the card goes to Done at the next event
+
+#### Scenario: Nothing happened for more than seven days
+
+- **WHEN** the first event comes after the seven days and the card is still in Doing
+- **THEN** one last look takes it to Done or To do, and then the record goes
 
 #### Scenario: History was rewritten
 
@@ -136,7 +161,7 @@ The permission table SHALL let the rule of observed work create only a request i
 
 ### Requirement: A card another hand moved is left alone
 
-The rule SHALL change only cards it made whose column nobody else changed. A session that captured or claimed a card through the board tool SHALL get no card from observed work.
+The rule SHALL change only cards it made whose column nobody else changed. When a move of the rule and a record of another hand that had not read it stand beside each other, the result SHALL be the same whichever is ordered first: the card, its claims, its proposals and what a later undo gives back. Once a session captured or claimed a card through the board tool, it SHALL get no new card from observed work.
 
 #### Scenario: The person reopens the card
 
@@ -148,6 +173,11 @@ The rule SHALL change only cards it made whose column nobody else changed. A ses
 - **WHEN** the person cancels the card and the session works on
 - **THEN** the card stays cancelled and the session gets no further card for that request
 
+#### Scenario: A hand and the rule at the same moment
+
+- **WHEN** the person moves the card while the rule closes it, and neither had read the other's record
+- **THEN** the card is where the person put it, with the claim it had, whichever record is ordered first
+
 #### Scenario: The agent keeps its own card
 
 - **WHEN** an agent captured the request itself and then edits files
@@ -155,7 +185,7 @@ The rule SHALL change only cards it made whose column nobody else changed. A ses
 
 ### Requirement: Observed work stays on the device
 
-The record of a session's work SHALL lie in this device's state, SHALL hold no text of a request, at most 64 paths, and SHALL go seven days after its last change. Without the private partition nothing SHALL be recorded, and leaving the partition SHALL remove the records. With capture off nothing SHALL be observed.
+The record of a session's work SHALL lie in this device's state, SHALL hold no text of a request and at most 64 changed paths, beside those of edits without an answer yet, and SHALL go seven days after its last change, once a last look left no card in Doing; a last look that fails SHALL be repeated for at most seven more days. Without the private partition nothing SHALL be recorded, and leaving or losing the partition SHALL remove the records. With capture off nothing SHALL be observed, and the next event a worker looks after SHALL remove the records.
 
 #### Scenario: A machine without the private partition
 

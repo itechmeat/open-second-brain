@@ -22,7 +22,9 @@ The text of a card and its quote, whether a request can be quoted, private regio
 secrets, sessions that make no card (a child session, a headless run, an ignored one),
 a session that captured through the board tool, the limits of time, size and number,
 the silence of twelve hours, a removed folder, a failed edit and the dates of commits.
-Tests of the board, the sessions door and the group `repository` hold these. The model
+So are work in another repository or in another working tree, an open child card, the
+settings of a session, the last look at an expired record, and the claims and proposals
+of a card. Tests of the board, the sessions door and the group `repository` hold these. The model
 takes the answer of git as true at the moment it is asked. That the rule moves no card
 it did not make is held by the permission tests: the model has no card of another
 maker.
@@ -75,6 +77,10 @@ and the ten checks were run again on the corrected model.
    move by another hand can fall between the two; the permission table then refuses the
    rule's record, because it asks for the last move at the moment of the write. The
    trace `moved-while-a-worker-asks-git` has the move before that step.
+   Work the session adds between a worker's look and its close is not in that close: the
+   card can go to Done while a newer turn has changed a file. The trace
+   `late-worker-of-the-piece-before` has it. Turns another look had already joined to the
+   piece get no card of their own then; the next working turn begins one.
 3. A commit counts from the beginning of the first working turn on. The model numbers
    commits by the turn they were made in, not by the clock.
 4. The files of a turn are known from the transcript. A file the shell changed is seen
@@ -101,8 +107,9 @@ of the checker, up to 16 steps.
 witnesses, and the ordinary model. `controls.qnt` holds the four controls, each an
 instance of the same machine with one weakened rule (`invariants.md`, "The controls").
 The variables `close`, `move` and `heldBack` only record what happened for the
-invariants and the witnesses; no guard reads them. `close` keeps the facts as they
-really were at the moment of the close, not as the worker had read them.
+invariants and the witnesses; no guard reads them. `close` keeps the state of git at the
+moment of the close, and the work and the end of its turn as they really were when the
+worker looked, also where it had not read them.
 
 ## Bounds
 
@@ -143,7 +150,8 @@ A run of 480 histories per template, twenty times as many, found no violation ei
 
 ## Versions and time
 
-Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts` pins. The ten
+Quint 0.35.0 with Apalache 0.62.4, pinned in `package.json` and in
+`scripts/verification/runner.ts`. The ten
 checks of `checks.json` ran one after the other in 255 seconds on a development machine
 of 16 cores at a load of about 10. The longest were `doneIsCommitted` with 42 seconds
 and `oneOpenCard` with 39. Rule 13 allows a leg of 30 minutes 900 seconds. The time on

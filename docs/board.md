@@ -177,18 +177,18 @@ When you type a request in Claude Code and the session changes a file with an ed
 
 | What happens | The card |
 | --- | --- |
-| The session edits a file or commits on your request | in Doing, with the first line of your request as its title and quote |
+| The session edits a file or commits on your request | in Doing, with the first line of your request that can be quoted (at least two words) as its title and quote; a request without one counts for the request before it, and makes no card when there is none |
 | You go on with the same work | the same card, while it is open |
 | The turn is over and the changed files are committed | in Done, with the subject of the commit as evidence |
 | The session ends, or is silent for twelve hours, and something is not committed | in To do, with a note of how many files are open |
 | The session goes on, or you commit the files yourself within seven days | back in Doing, or in Done |
-| You or an agent moves, closes or defers it | stays where it was put |
+| You or an agent moves, closes or defers it | stays where it was put; while it is open, later work of the session joins it |
 
-1. **Done means committed.** A merge, a release or a deploy is not awaited: the board cannot see them in every project, and the evidence says what was seen.
-2. **Only what you typed counts.** A sub-agent, a headless or automated run and a prompt the host wrote make no card. A session that recorded or claimed a card itself gets no second one.
+1. **Done means committed.** A merge, a release or a deploy is not awaited: the board cannot see them in every project, and the evidence says what was seen. When the work also changed a file of another repository, or a child card is open, the card goes to To do at the end of the session and its note says so; once the children are closed it goes to Done.
+2. **Only what you typed counts.** A sub-agent, a headless or automated run and a prompt the host wrote make no card. Once a session has captured or claimed any card through the board tool, a finding for Inbox included, no new card is made from its work, also not for later requests; a card made before still follows its work.
 3. **First for Claude Code, in a git checkout.** Other hosts do not say in their logs who typed a prompt; capture health names those seen here. Work outside git, and shell work without a commit, leaves no fact to check.
-4. **Private stays private.** Text inside `<private>` and a line that held a credential, a one-time code or a login link is in no title, quote or note. The device keeps the paths and times of the work for seven days, never the text of a request. Without the private partition nothing is recorded.
-5. `board.capture: off` turns it off together with the other sources. So does `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0`, for the cards from observed work alone: only the worker beside a session looks at its work.
+4. **Private stays private.** Text inside `<private>` and a line that held a credential, a one-time code or a login link is in no title, quote or note. What a request may show is decided by the settings of its own session. The device keeps the paths and times of the work for seven days, and up to seven more when the last look at an open card fails, never the text of a request. Without the private partition nothing is recorded.
+5. `board.capture: off` turns it off together with the other sources, and the next event a worker looks after removes what the device kept of the work. So does `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0`, for the cards from observed work alone: only the worker beside a session looks at its work.
 
 ### What an agent records
 
@@ -421,7 +421,7 @@ The board keeps a few promises at every path that writes or shows it:
 47. **A leave whose page cannot be removed.** When `o2b store partition leave private` holds the page's lock but cannot remove the page's files (a permission, or a file another program holds open), it is refused with `clear-failed` and the private partition stays held; nothing of the store's clearing has run. Remove the cause and run the leave again.
 48. **A session start with cards to show still reads a year-sized board.** On a board of thousands of cards, a session start in a project with `board.session_cards` above 0 still reads and folds this machine's board, about 0.1 s per 8000 records on one desktop machine. Every other session start pays that once a UTC day, and again after a quiet question opens. A snapshot of what a session start shows is future work.
 49. **A server from before the update shows the board without cards from observed work** until it is restarted: an older version leaves out records it does not know. A session whose server is older than the installed version is told so.
-50. **A card appears at the next event on this machine.** During a long turn that is the next prompt or end of any session here, except within a minute of the last look at the session, and at the latest the end of the turn itself. An event that names no transcript, and the end of a run nobody typed a request in, bring no card up to date.
+50. **A card appears at the next event on this machine.** During a long turn that is the next prompt or end of any session here, except within a minute of the last look at the session, and at the latest the end of the turn itself. An event that names no transcript, one of a sub-agent, of a child session or of a session that is not captured, and the end of a run nobody typed a request in, bring no card up to date.
 51. **A request captured by the agent after its card was made** is a second card; `merge` joins them. A capture through the command line instead of the tool is not seen as the session's own.
 
 ## Credit

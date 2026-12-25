@@ -23,7 +23,7 @@ The task board waits for an agent to call it. In four weeks 6 of 847 sessions di
 
 ## Impact
 
-1. Code: `src/core/board/`, `src/core/project-history/`, `src/core/brain/sessions/`, `src/core/paths/session-adapter.ts`, `hooks/session-capture.ts`.
+1. Code: `src/core/board/`, `src/core/project-history/`, `src/core/brain/sessions/`, `src/core/paths/session-adapter.ts`, `src/core/store/partition-leave.ts`, `hooks/lib/capture-worker.ts`, `hooks/lib/capture-observed.ts`.
 2. A new protocol model `verification/observed-work/`.
 3. A server that still runs from before the update shows the board without these cards until it is restarted.
 4. No command, tool, setting or skill is added.

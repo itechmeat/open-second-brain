@@ -61,9 +61,11 @@ The adapter sets `len`, `turn`, `startAt`, `typed`, `editAt`, `workedAt`, `mark`
 one worker holds (`held`) is seen only through what it writes. The variables
 `misjudged`, `close`, `move`, `heldBack` and `idx` are the model's own.
 
-A look that finds no working turn, and one that finds its card closed, end in the code
-without a second half. The model takes the step `settle` there too, and it changes
-nothing.
+A look that finds no working turn ends in the code without a second half, and a record
+whose session ended and whose card was seen closed is not looked at. The model takes the
+step `settle` there too, and it changes nothing. A look that is the first to find its
+card closed has a second half: it moves nothing and marks the piece of work as closed in
+the device record, which the model does not keep.
 
 ## Properties and seeded faults
 
