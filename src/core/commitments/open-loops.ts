@@ -30,6 +30,7 @@
  */
 
 import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+import { textAtReach } from "../store/lane-reach-guard.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
@@ -218,7 +219,8 @@ export function scanOpenLoops(vault: string, opts: ScanOpenLoopsOptions): OpenLo
       continue; // races a delete - skip, do not count
     }
     scannedFiles++;
-    for (const marker of opts.policy.discoverMarkers(content)) {
+    // Below local reach a loop of a private region is not there, its close neither.
+    for (const marker of opts.policy.discoverMarkers(textAtReach(content))) {
       if (marker.kind !== "loop") continue; // feedback / set ignored
       if (marker.loop === "close") {
         if (typeof marker.id === "string" && marker.id.length > 0) {
