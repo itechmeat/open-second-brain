@@ -132,8 +132,8 @@ describe("every value flag of the command table", () => {
 
 describe("the refusal", () => {
   test("carries no other value of the command line", async () => {
-    const secret = "value-of-another-flag";
-    const args = ["mcp", "--host", secret, "--repo", secret, "--api-key", ""];
+    const neighbour = "value-of-another-flag";
+    const args = ["mcp", "--host", neighbour, "--repo", neighbour, "--api-key", ""];
     const { returncode, stderr, stdout } = await table.run(args);
     expect({ returncode, stdout, stderr }).toEqual({
       returncode: 2,

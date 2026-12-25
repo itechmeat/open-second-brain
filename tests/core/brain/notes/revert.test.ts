@@ -783,10 +783,10 @@ test("the row of a private note stays private when a revert takes the note away 
   try {
     switchDevice(env.storeRoot);
     vault = env.vault;
-    const secret = "---\nvisibility: private\n---\nv1\n";
-    seedWrite({ target: "notes/made.md", bytes: secret, agent: A, at: at(2) });
+    const closedText = "---\nvisibility: private\n---\nv1\n";
+    seedWrite({ target: "notes/made.md", bytes: closedText, agent: A, at: at(2) });
     seedWrite({ target: "notes/opened.md", bytes: "v0", agent: SEED, at: at(1) });
-    seedWrite({ target: "notes/opened.md", bytes: secret, agent: A, at: at(2) });
+    seedWrite({ target: "notes/opened.md", bytes: closedText, agent: A, at: at(2) });
     seedWrite({ target: "notes/plain.md", bytes: "v1", agent: A, at: at(2) });
 
     const selector = { agent: A };
