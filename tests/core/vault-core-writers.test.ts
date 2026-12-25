@@ -345,6 +345,40 @@ describe("forget-source", () => {
     expect(has(RULE)).toBe(true);
   });
 
+  test("a rule stays with a signal of the inbox that only a link brings in under the same id", () => {
+    put("Notes/other.md", "# O\n");
+    const links: ReadonlyArray<readonly [real: string, link: string, to: string]> = [
+      ["Brain/shared/copy.md", "Brain/inbox/copy.md", "Brain/shared/copy.md"],
+      ["Brain/shared/team/copy.md", "Brain/inbox/team", "Brain/shared/team"],
+      ["shared/copy.md", "Brain/inbox/copy.md", "shared/copy.md"],
+      [".git/n/copy.md", "Brain/inbox/copy.md", ".git/n/copy.md"],
+    ];
+    for (const [real, link, to] of links) {
+      put("Notes/m.md", "# M\n");
+      seedRuleWithSignal();
+      const page = signalPage("sig-x", "Notes/other.md");
+      put(real, page);
+      symlinkSync(join(vault, to), join(vault, link), to.endsWith(".md") ? "file" : "junction");
+      const plan = forget("Notes/m.md");
+      expect([link, plan.deleted.toSorted()]).toEqual([link, [SIGNAL, "Notes/m.md"].toSorted()]);
+      expect(plan.mentions.map((entry) => entry.path)).toContain(RULE);
+      expect(has(RULE)).toBe(true);
+      expect(read(real)).toBe(page);
+      rmSync(join(vault, link));
+      rmSync(join(vault, real));
+    }
+  });
+
+  test("a link of the inbox to the signal that goes does not hold the rule", () => {
+    put("Notes/m.md", "# M\n");
+    seedRuleWithSignal();
+    mkdirSync(join(vault, "Brain", "inbox", "later"), { recursive: true });
+    symlinkSync(join(vault, SIGNAL), join(vault, "Brain", "inbox", "later", "copy.md"));
+    expect(forget("Notes/m.md").deleted.toSorted()).toEqual(
+      [SIGNAL, RULE, "Notes/m.md"].toSorted(),
+    );
+  });
+
   test("a page that is itself a link to a file elsewhere is named and stays", () => {
     put("Notes/m.md", "# M\n");
     put("shared/x.md", sourcePage("Notes/m.md"));

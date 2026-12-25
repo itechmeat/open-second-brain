@@ -737,15 +737,12 @@ function traceReferences(
   const alreadyMatched = new Set(rawMatches.map((m) => m.absPath));
   // Signals of the inbox that stay (a retired or a staged one is no evidence).
   // Two files can carry one id; the store holds it once.
-  const keptSignalIds = new Set<string>();
+  const keptSignalIds =
+    storeOnly || derivedSignalIds.size === 0 ? new Set<string>() : otherInboxIds(vault, rawMatches);
   if (storeOnly || existsSync(root)) {
     for (const absPath of walkBrainMarkdown(vault, root, storeOnly)) {
       if (alreadyMatched.has(absPath)) continue;
       const kind = classifyKind(vault, absPath);
-      if (kind === "signal" && !storeOnly && derivedSignalIds.size > 0) {
-        const page = brainPageAt(vault, absPath, storeOnly);
-        keptSignalIds.add(readId(page?.meta ?? {}, absPath));
-      }
       if (kind !== "preference") continue;
       // Unit F: unreachable `catch { continue }` removed - see directMatch
       // above. An unreadable page yields an empty map, so it has no
@@ -825,6 +822,23 @@ function traceReferences(
   };
 }
 
+/**
+ * The ids of the inbox pages that are none of the traced signals. The inbox is
+ * read by its own paths, as the pass that counts its signals reads it: the
+ * walk of the whole brain names a page that a link brings in by its plain path,
+ * and does not enter a closed folder, where nothing is removed either.
+ */
+function otherInboxIds(vault: string, traced: ReadonlyArray<RawMatch>): Set<string> {
+  const signals = new Set(
+    traced.filter((raw) => raw.kind === "signal").map((raw) => realPathOf(raw.absPath)),
+  );
+  const ids = new Set<string>();
+  for (const [real, path] of markdownBelow(vault, brainDirs(vault).inbox, () => true)) {
+    if (!signals.has(real)) ids.add(readId(parseFrontmatter(path)[0], path));
+  }
+  return ids;
+}
+
 function byPath(a: SourceCleanupEntry, b: SourceCleanupEntry): number {
   return a.path.localeCompare(b.path);
 }
@@ -887,13 +901,8 @@ function brainPageAt(
  * Every `.md` page under `root`: a walk of the tree on an unswitched
  * machine; on a store-only one the lane entries and the memory records'
  * pages, by the paths they had in the legacy tree. Dot folders are skipped
- * in both, as the walk skips them.
- *
- * The walk judges a link by the place it leads to: the version control and
- * key folders of the vault are not entered through one, and each real file
- * is named once: by its plain path where it has one below `root`, unless the
- * path through a linked folder and the page itself both say what it is
- * (`Brain/inbox` a link to `Brain/shared`, and a signal in there).
+ * in both, as the walk skips them. The version control and key folders of the
+ * vault are not entered through a link.
  */
 function walkBrainMarkdown(vault: string, root: string, storeOnly: boolean): string[] {
   if (storeOnly) {
@@ -910,6 +919,22 @@ function walkBrainMarkdown(vault: string, root: string, storeOnly: boolean): str
       )
       .toSorted();
   }
+  const pages = markdownBelow(vault, root, (link) => !closedToWriters(vault, link));
+  return [...pages.values()].toSorted();
+}
+
+/**
+ * The `.md` files below `root`, each real file once, with the path that names
+ * it: its plain path where it has one below `root`, unless the path through a
+ * linked folder and the page itself both say what it is (`Brain/inbox` a link
+ * to `Brain/shared`, and a signal in there). `follows` says of a link whether
+ * the walk goes where it leads.
+ */
+function markdownBelow(
+  vault: string,
+  root: string,
+  follows: (link: string) => boolean,
+): ReadonlyMap<string, string> {
   const pages = new Map<string, string>();
   const links: string[] = [];
   const seen = new Set<string>();
@@ -949,7 +974,7 @@ function walkBrainMarkdown(vault: string, root: string, storeOnly: boolean): str
   links.push(root);
   for (const link of links) {
     const st = statOf(link, statSync);
-    if (st === null || closedToWriters(vault, link)) continue;
+    if (st === null || !follows(link)) continue;
     let real: string;
     try {
       real = realpathSync(link);
@@ -958,7 +983,7 @@ function walkBrainMarkdown(vault: string, root: string, storeOnly: boolean): str
     }
     take(link, real, st.isDirectory(), st.isFile());
   }
-  return [...pages.values()].toSorted();
+  return pages;
 }
 
 /** What `look` answers for `path`, or `null` when it cannot be looked at. */
