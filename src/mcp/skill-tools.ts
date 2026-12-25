@@ -69,6 +69,8 @@ function toolListSkills(ctx: ServerContext): Record<string, unknown> {
     skills: skills.map((s) => ({
       name: s.name,
       description: s.description,
+      // Only a retired skill carries the mark: `true` or its author's reason.
+      ...(s.deprecated !== undefined ? { deprecated: s.deprecated } : {}),
       path: s.path,
       // Same-named skills in an earlier root: the entry that won, plus where
       // the copies it hid live. Empty means discovery found none.
@@ -120,6 +122,7 @@ function toolGetSkill(ctx: ServerContext, args: Record<string, unknown>): Record
   return {
     name: skill.name,
     description: skill.description,
+    ...(skill.deprecated !== undefined ? { deprecated: skill.deprecated } : {}),
     path: skill.path,
     ...(filePath !== undefined ? { file_path: filePath } : {}),
     ...(citedOffer !== undefined ? { [SKILL_OFFER_ID_KEY]: citedOffer } : {}),
@@ -197,14 +200,16 @@ async function toolSkillsAttach(
   // pinned clock feeds both derivations, so the counts and the recency half
   // of the weight never disagree about what "now" is.
   // With no vault there is no continuity store to read: the offers keep
-  // the deterministic order.
+  // the deterministic order. The recorded use of a retired skill is left
+  // out: it is never offered, and its count would shrink the weight of the
+  // others.
   const nowMs = Date.now();
   const usageVault = contextVault(ctx);
   const usageWeight =
     usageVault !== null && resolveSkillsAttachUsageOrdering(ctx.configPath ?? undefined)
       ? skillUsageRankingWeights(
           deriveSkillUsage(usageVault, { nowMs }),
-          new Set(skills.map((s) => s.name)),
+          new Set(skills.filter((s) => s.deprecated === undefined).map((s) => s.name)),
           { nowMs },
         )
       : undefined;

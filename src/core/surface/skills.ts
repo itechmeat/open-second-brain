@@ -39,6 +39,12 @@ export interface SkillEntry {
    * Empty string when no triggers are declared.
    */
   readonly triggers: string;
+  /**
+   * Present only on a retired skill: the reason its author gave in the
+   * frontmatter `deprecated` field, or `true` without one. A retired skill
+   * is listed and read, never offered.
+   */
+  readonly deprecated?: true | string;
   /** Absolute path to the skill directory. */
   readonly path: string;
   /** Absolute path to the SKILL.md file. */
@@ -125,6 +131,27 @@ function flattenTriggers(raw: FrontmatterValue): string {
   return "";
 }
 
+/**
+ * Read the frontmatter `deprecated` field: the reason, `true` for a mark
+ * without one, or `undefined` when the skill is not retired (`false` or an
+ * empty value, which YAML also writes as `null` and `~`).
+ *
+ * The parser yields strings and lists of strings only, so `True` and a
+ * number arrive as text. It keeps one line per field: of a block scalar
+ * only the sign (`>`, `|-`) is left, which retires the skill but is no
+ * reason to show.
+ */
+function readDeprecated(raw: FrontmatterValue): true | string | undefined {
+  const parts = Array.isArray(raw) ? raw : [String(raw)];
+  const reason = parts
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .join(", ");
+  if (/^(?:false|null|~)?$/i.test(reason)) return undefined;
+  if (/^(?:true|[>|][-+\d]*)$/i.test(reason)) return true;
+  return reason;
+}
+
 function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
   const path = join(root, dir);
   const skillFile = join(path, SKILL_FILE_NAME);
@@ -134,10 +161,12 @@ function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
   const metaDescription = typeof meta["description"] === "string" ? meta["description"].trim() : "";
   const rawTriggers = meta["triggers"];
   const triggers = rawTriggers !== undefined ? flattenTriggers(rawTriggers) : "";
+  const deprecated = readDeprecated(meta["deprecated"] ?? "");
   return Object.freeze({
     name: metaName.length > 0 ? metaName : dir,
     description: metaDescription.length > 0 ? metaDescription : firstBodyLine(body),
     triggers,
+    ...(deprecated !== undefined ? { deprecated } : {}),
     path,
     skillFile,
     shadowed: Object.freeze([] as string[]),
