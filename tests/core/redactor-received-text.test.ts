@@ -79,6 +79,36 @@ describe("a private region keeps its tags and its place", () => {
   test("a quoted value that was closed in front of the tag does not run on", () => {
     const hidden = hideCredentials(`password: "${SECRET}"<private>note</private>`);
     expect(hidden).toBe(`password: "${HIDDEN}"<private>note</private>`);
+    // The other form loses its quotes: what stands right behind it goes as well, no more.
+    expect(hideCredentials(`password="${SECRET}"<private>note this</private>`)).toBe(
+      `password=${HIDDEN}<private>${HIDDEN} this</private>`,
+    );
+  });
+
+  test("a value that reaches to the end of its line does so over the tags of a region in it", () => {
+    for (const text of [
+      "password: correct horse<private>battery staple</private>",
+      "password: correct <private>horse</private>",
+      "password: correct <private>horse</private> battery <private>staple</private> correct",
+      "password: correct<private>horse battery",
+    ]) {
+      const hidden = hideCredentials(`${text}\nuse tabs`);
+      expect([text, hidden.replace(/correct|horse|battery|staple/, "")]).toEqual([text, hidden]);
+      expect(hidden.endsWith("\nuse tabs")).toBe(true);
+    }
+    // Neither the next line nor what follows a region the value began and ended in.
+    expect(hideCredentials(`password: ${SECRET}\n<private>use tabs</private>`)).toBe(
+      `password: "${HIDDEN}"\n<private>use tabs</private>`,
+    );
+    expect(hideCredentials(`<private>password: ${SECRET}</private> use tabs`)).toBe(
+      `<private>password: "${HIDDEN}"</private> use tabs`,
+    );
+  });
+
+  test("the second half of a cut value is hidden in any script", () => {
+    expect(hideCredentials("password=caf<private>\u00e9\u00e8</private>")).toBe(
+      `password=${HIDDEN}<private>${HIDDEN}</private>`,
+    );
   });
 
   test("what follows a region that ends in a credential stays", () => {

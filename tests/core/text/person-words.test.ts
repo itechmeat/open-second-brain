@@ -116,6 +116,30 @@ describe("what the person typed stays", () => {
     expect(personWords("<command-args>first\nsecond")).toBe("first\nsecond");
   });
 
+  test("a closing tag the person names in the arguments ends nothing in front of them", () => {
+    expect(
+      personWords(
+        "<command-name>/note</command-name>\n<command-args>why is </command-name> there</command-args>",
+      )?.trim(),
+    ).toBe("why is </command-name> there");
+    expect(
+      personWords(
+        "<command-args>\n<system-reminder>host</system-reminder>\nmine</command-args>\nnamed </system-reminder> here",
+      ),
+    ).toBe("\n\nmine\nnamed </system-reminder> here");
+  });
+
+  test("a line between two blocks, when the second names the closing tag of the first", () => {
+    const log = "<bash-stdout>log </system-reminder>\nHOST</bash-stdout>";
+    expect(personWords(`<system-reminder>r</system-reminder>\nfix this\n${log}`)).toBe(
+      "\nfix this\n",
+    );
+    // An own closing tag behind such a block still ends the first one.
+    expect(
+      personWords(`<system-reminder>r</system-reminder>\nHOST\n${log}\n</system-reminder>mine`),
+    ).toBe("mine");
+  });
+
   test("taking out the tags of the arguments makes no new tag", () => {
     for (const args of ["<system-", "<system-reminder", "a\n<system-reminder"]) {
       const text = `<command-args>${args}</command-args>reminder>mine</system-reminder>`;
@@ -253,6 +277,8 @@ test("the time grows with the length of the text, not with its square", () => {
     '\n<pasted_content id="1">',
     "x <system-reminder ",
     "\n<command-args>",
+    "\n<system-reminder>x</system-reminder>\n<bash-stdout>",
+    "\n<system-reminder>x</system-reminder>\n<bash-stdout>x</bash-stdout>\n<command-args>x</command-args>",
     "\n<system-reminder>x</system-reminder>\n</system-reminder>",
     "\n</system-reminder>",
     "<command-args>a</command-args>",

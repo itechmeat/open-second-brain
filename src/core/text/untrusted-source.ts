@@ -137,6 +137,30 @@ export function personWords(text: string): string | null {
       end++;
     return end;
   };
+  /** The closing tag of the arguments that begin at `index`, or the number of tags. */
+  const argumentsEnd = (index: number): number => {
+    let end = index + 1;
+    while (end < tags.length && !(tags[end]!.closing && tags[end]!.name === ARGUMENTS_TAG)) end++;
+    return end;
+  };
+  /**
+   * The closing tag of the block that begins at `index`, or the number of tags.
+   * Only a block of the same kind that starts a line itself is one inside it.
+   */
+  const blockEnd = (index: number): number => {
+    const { name } = tags[index]!;
+    let from = tags[index]!.end;
+    let open = 1;
+    for (let at = index + 1; at < tags.length; at++) {
+      const next = tags[at]!;
+      if (next.name !== name) continue;
+      if (next.closing) open--;
+      else if (startsLine(text, next.start, from)) open++;
+      if (open === 0) return at;
+      from = next.end;
+    }
+    return tags.length;
+  };
   let words = "";
   let kept = 0;
   let inArguments = false;
@@ -163,21 +187,22 @@ export function personWords(text: string): string | null {
       inArguments = true;
       continue;
     }
-    // Only a block of the same kind that starts a line itself is one inside this one.
-    for (let open = 1; open > 0;) {
-      const next = tags[++index];
-      if (next === undefined) return words.trim() === "" ? null : words;
-      if (next.name !== tag.name) continue;
-      if (next.closing) open--;
-      else if (startsLine(text, next.start, kept)) open++;
-      kept = next.end;
-    }
-    // A closing tag that follows before another opening one had none of its own.
+    index = blockEnd(index);
+    if (index === tags.length) return words.trim() === "" ? null : words;
+    kept = tags[index]!.end;
+    // A closing tag that follows before another opening one had none of its own. It is none
+    // of this block inside a paste, the arguments of a command or a block of another kind.
     for (let next = index + 1; next < tags.length; next++) {
-      const { name, closing, end } = tags[next]!;
-      if (name === tag.name && !closing) break;
-      if (name === tag.name) [index, kept] = [next, end];
-      else next = Math.max(next, pasteEnd(next));
+      const { name, closing, start, end } = tags[next]!;
+      if (name === tag.name) {
+        if (!closing) break;
+        [index, kept] = [next, end];
+      } else if (closing) {
+        if (name === ARGUMENTS_TAG && inArguments) break;
+      } else if (name === PASTE_TAG) next = Math.max(next, pasteEnd(next));
+      else if (startsLine(text, start, kept)) {
+        next = name === ARGUMENTS_TAG ? argumentsEnd(next) : blockEnd(next);
+      }
     }
   }
   if (kept > 0) words += text.slice(kept);

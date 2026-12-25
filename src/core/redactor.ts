@@ -3840,15 +3840,18 @@ function redactPart(text: string): string {
  * `before` is what stands in front of a private tag, as received: a label or
  * an open quote at its end has its value here, and so has a value the tag cut
  * in two, which `hiddenBefore` shows: it goes to the next white space, as a
- * value does, and punctuation alone is none of it.
+ * value does, and punctuation alone is none of it. With `goesOn` the part is
+ * read inside a value that reaches to the end of its line.
  */
-function hidePart(text: string, before = "", hiddenBefore = ""): string {
+function hidePart(text: string, before = "", hiddenBefore = "", goesOn = false): string {
   const core = text.trimEnd();
   if (core === "") return text;
   const lead = core.slice(0, core.length - core.trimStart().length);
   let body = core.slice(lead.length);
   const label = before === "" ? null : labelEnding(before, RECEIVED_TEXT_REDACTION);
-  if (label !== null) {
+  if (goesOn && !/[\r\n]/.test(lead)) {
+    body = body.replace(/^[^\r\n\p{L}\p{N}]*[\p{L}\p{N}][^\r\n]*/u, PLACEHOLDER);
+  } else if (label !== null) {
     const context =
       label.unfinished === null
         ? `${before
@@ -3866,21 +3869,27 @@ function hidePart(text: string, before = "", hiddenBefore = ""): string {
     // Where the reading leaves the label otherwise than it stands, the line goes whole.
     else body = body.replace(/^[^\r\n]*/, PLACEHOLDER);
   } else if (lead === "" && endsInHiddenValue(before, hiddenBefore)) {
-    body = body.replace(/^[^\sA-Za-z0-9]*[A-Za-z0-9]\S*/, PLACEHOLDER);
+    body = body.replace(/^[^\s\p{L}\p{N}]*[\p{L}\p{N}]\S*/u, PLACEHOLDER);
   }
   return `${redactPart(lead + body).trimEnd()}${text.slice(core.length)}`;
 }
 
 /**
  * Whether a value was hidden at the end of a part and may go on behind the tag
- * there. The colon rule sets quotes round what it hides; a quote that stood
- * there as received has closed the value.
+ * there. What follows `key="value"` without a space is hidden with it, since
+ * that rule drops the quotes.
  */
 function endsInHiddenValue(before: string, hiddenBefore: string): boolean {
-  return (
-    hiddenBefore.endsWith(PLACEHOLDER) ||
-    (hiddenBefore.endsWith(`${PLACEHOLDER}"`) && !before.endsWith('"'))
-  );
+  return hiddenBefore.endsWith(PLACEHOLDER) || endsInHiddenLine(before, hiddenBefore);
+}
+
+/**
+ * Whether the colon rule hid the end of a part. It reads to the end of the line
+ * and sets quotes round what it hides; a quote that stood there as received has
+ * closed the value.
+ */
+function endsInHiddenLine(before: string, hiddenBefore: string): boolean {
+  return hiddenBefore.endsWith(`${PLACEHOLDER}"`) && !before.endsWith('"');
 }
 
 /** What the part behind `received` is read after: an open quote runs on until a part closes it. */
@@ -3892,11 +3901,20 @@ function readBehind(before: string, received: string): string {
   return still ? open : received;
 }
 
+const withoutEndSpace = (received: string, hidden: string): [string, string] => [
+  received.replace(/[^\S\r\n]+$/, ""),
+  hidden.replace(/[^\S\r\n]+$/, ""),
+];
+
 function hideOnce(text: string): string {
   const coded = stripSignInSecrets(text);
   let out = "";
   let before = "";
   let hiddenBefore = "";
+  /** The part in front ended inside a value that reaches to the end of its line. */
+  let inLine = false;
+  /** Such a value goes on over a region that begins in it, to the end of the line. */
+  let goesOn = false;
   let cursor = 0;
   const part = (end: number): void => {
     // The `<` that ends an unfinished tag goes with the tag, not with a value behind it.
@@ -3905,7 +3923,12 @@ function hideOnce(text: string): string {
       cursor++;
     }
     const received = coded.slice(cursor, end);
-    const hidden = hidePart(received, before, hiddenBefore);
+    const hidden = hidePart(received, before, hiddenBefore, goesOn);
+    const isSameLine = !/[\r\n]/.test(received);
+    goesOn &&= isSameLine;
+    if (received.trim() !== "" || !isSameLine) {
+      inLine = endsInHiddenLine(...withoutEndSpace(received, hidden));
+    }
     if (received.trim() !== "") [before, hiddenBefore] = [readBehind(before, received), hidden];
     out += hidden;
   };
@@ -3914,7 +3937,10 @@ function hideOnce(text: string): string {
     out += tag[1]! + hidePart(tag[2]!) + tag[3]!;
     cursor = tag.index + tag[0].length;
     // A label in a host block has no value in the person's text, nor the other way round.
-    if (!/^<\/?private$/i.test(tag[1]!)) before = hiddenBefore = "";
+    if (!/^<\/?private$/i.test(tag[1]!)) {
+      before = hiddenBefore = "";
+      goesOn = false;
+    } else if (inLine && !tag[1]!.startsWith("</")) goesOn = true;
   }
   part(coded.length);
   return out;
