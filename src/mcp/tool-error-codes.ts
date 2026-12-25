@@ -154,6 +154,8 @@ export const TOOL_ERROR_CODE = Object.freeze({
   sessionIdRequired: "session_id_required",
   /** An argument the tool's input schema does not declare. */
   unknownArgument: "unknown_argument",
+  /** A call that writes, made with a token that may only read. */
+  tokenReadOnly: "token_read_only",
   /** A Brain artifact file could not be parsed (`BrainParseError`). */
   brainArtifactUnparseable: "brain_artifact_unparseable",
   /** An argument that belongs to another action of the same tool. */

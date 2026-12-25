@@ -426,6 +426,10 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "operationConfigPath",
       "resolveDefaultConfigPath",
       "withConfigFile",
+      // The scope of a request that may only read, beside the reach of its transport.
+      "readerRequestRuns",
+      "runAsReader",
+      "runAsRecorder",
       "commandForGivenConfig",
       "commandLineConfig",
       "takesConfigFlag",

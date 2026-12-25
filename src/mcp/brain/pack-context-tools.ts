@@ -263,8 +263,9 @@ export async function toolBrainContextPack(
   // depending on which surface a caller happened to use. That argument
   // keeps its own meaning: it selects whether THIS call emits its own
   // continuity records. Fail-open as ever - a log write never breaks the
-  // pack.
-  if (adequacy !== undefined && query !== undefined) {
+  // pack. A token that may only read leaves no record, whatever the
+  // setting says.
+  if (adequacy !== undefined && query !== undefined && ctx.requestIdentity?.readOnly !== true) {
     emitGatedTelemetry(resolveRecallGateTelemetry(ctx.configPath ?? undefined), () =>
       recordRecallAdequacyDemand(ctx.vault, { query, verdict: adequacy }),
     );

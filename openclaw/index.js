@@ -775,7 +775,11 @@ var init_frontmatter_block = __esm(() => {
 });
 
 // src/core/paths/transport-reach.ts
-var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, PROXY_VARIABLES, NO_PROXY_VARIABLES;
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+function readerRequestRuns() {
+  return readerRequest.getStore() === true;
+}
+var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, PROXY_VARIABLES, NO_PROXY_VARIABLES, readerRequest;
 var init_transport_reach = __esm(() => {
   TRANSPORT_REACH = Object.freeze({
     local: "local",
@@ -792,6 +796,7 @@ var init_transport_reach = __esm(() => {
     "all_proxy"
   ]);
   NO_PROXY_VARIABLES = Object.freeze(["NO_PROXY", "no_proxy"]);
+  readerRequest = new AsyncLocalStorage2;
 });
 
 // src/core/paths/visibility.ts
@@ -1521,7 +1526,7 @@ var init_platform_dirs = __esm(() => {
 });
 
 // src/core/paths/config-file.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 import { readFileSync as readFileSync3, statSync as statSync5 } from "node:fs";
 import { join as join4 } from "node:path";
 function operationConfigPath() {
@@ -1621,8 +1626,8 @@ var init_config_file = __esm(() => {
       this.path = path;
     }
   };
-  operationConfig = new AsyncLocalStorage2;
-  commandLine = new AsyncLocalStorage2;
+  operationConfig = new AsyncLocalStorage3;
+  commandLine = new AsyncLocalStorage3;
   BRAIN_VERBS_WITH_CONFIG = new Set(["claims", "init"]);
 });
 
@@ -4918,6 +4923,8 @@ function resolveDeviceId(configPath) {
   const existing = read();
   if (existing !== null)
     return existing;
+  if (readerRequestRuns())
+    return "";
   const dir = dirname6(resolved);
   ensureConfigDirectory(resolved);
   let release;
@@ -4972,6 +4979,8 @@ function resolveInstallationSecret(configPath, secretsVault, protectToOwner) {
   const existing = read();
   if (existing !== null)
     return existing;
+  if (readerRequestRuns())
+    throw new InstallationSecretAbsentError;
   const dir = dirname6(resolved);
   ensureConfigDirectory(resolved);
   let release;
@@ -5020,7 +5029,7 @@ function resolveStoreDualWrite(configPath) {
 function resolvePartnerCodegraphDisabled(configPath) {
   return resolveConfigFlag(PARTNER_CODEGRAPH_DISABLED_ENV, PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY, configPath);
 }
-var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
+var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, InstallationSecretAbsentError, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
 var init_config = __esm(() => {
   init_connection_context();
   init_fs_atomic();
@@ -5048,6 +5057,12 @@ var init_config = __esm(() => {
     resolveViewTargetDir: (storeRoot, configPath, vault) => resolveViewTargetDir(storeRoot, configPath, vault)
   });
   INSTALLATION_SECRET_RE = /^[0-9a-f]{32}$/;
+  InstallationSecretAbsentError = class InstallationSecretAbsentError extends Error {
+    constructor() {
+      super("the device-local config holds no installation secret");
+      this.name = "InstallationSecretAbsentError";
+    }
+  };
   AUTO_STORE_MIGRATION_ON_VALUES = Object.freeze([
     "true",
     "1",
@@ -5513,11 +5528,11 @@ function quoteBefore(text, at) {
     return null;
   return { quote, escapes: backslashesBefore(text, start - 1, Math.max(0, start - 16)), start };
 }
-function cookieStartsAt(text, at, limit) {
+function cookieStartsAt(text, at, limit, names) {
   const window = text.slice(at, Math.min(limit, at + COOKIE_WINDOW));
   const line = window.search(/[\r\n]/);
   const value = line === -1 ? window : window.slice(0, line);
-  return COOKIE_PAIR_RE.test(value) || PRIVATE_COOKIE_NAME_RE.test(value);
+  return names.starts.some((start) => start.test(value));
 }
 function objectEnd(text, at) {
   const limit = Math.min(text.length, at + COOKIE_OBJECT_MAX);
@@ -5547,7 +5562,7 @@ function objectEnd(text, at) {
   }
   return -1;
 }
-function bareCookieEnd(text, from, wordFrom) {
+function bareCookieEnd(text, from, wordFrom, names) {
   let at = from;
   let tries = OPEN_OBJECTS_MAX;
   while (at < text.length) {
@@ -5559,7 +5574,7 @@ function bareCookieEnd(text, from, wordFrom) {
       return at;
     if (char === "\\" && (text[at + 1] === "n" || text[at + 1] === "r"))
       return at;
-    const pair = char === ";" ? matchAt(NEXT_COOKIE_PAIR_RE, text, at) : null;
+    const pair = char === ";" ? matchAt(names.next, text, at) : null;
     if (pair !== null) {
       at += pair[0].length;
       continue;
@@ -5579,7 +5594,7 @@ function bareCookieEnd(text, from, wordFrom) {
     const close = at > from && text[at - 1] === "=" ? quoteClose(text, open, text.length) : -1;
     if (close !== -1)
       at = close + open.escapes + 1;
-    else if (/^(?:$|[\s,:)\]}>|&\\])/.test(text.slice(open.start, open.start + 1)) || text[open.start] === ";" && matchAt(NEXT_COOKIE_PAIR_RE, text, open.start) === null) {
+    else if (/^(?:$|[\s,:)\]}>|&\\])/.test(text.slice(open.start, open.start + 1)) || text[open.start] === ";" && matchAt(names.next, text, open.start) === null) {
       return at;
     } else
       at = open.start;
@@ -5627,14 +5642,14 @@ function hideQuoted(text, out, open, from) {
   out.hide(from, after, `${PLACEHOLDER}${"\\".repeat(open.escapes)}${open.quote}`);
   return after;
 }
-function hideCookieArray(text, out, from) {
+function hideCookieArray(text, out, from, names) {
   let at = from;
   for (;; ) {
     at += matchAt(/\s{0,256}/y, text, at)?.[0].length ?? 0;
     const open = quoteAt(text, at);
     if (open === null)
       return at;
-    if (cookieStartsAt(text, open.start, text.length)) {
+    if (cookieStartsAt(text, open.start, text.length, names)) {
       at = hideQuoted(text, out, open, open.start);
     } else {
       const close = quoteClose(text, open, text.length);
@@ -5702,7 +5717,7 @@ function cookieWordFrom(value, at) {
   const name = COOKIE_PAIR_RE.test(line) ? null : PRIVATE_COOKIE_NAME_RE.exec(line);
   return name === null ? Number.POSITIVE_INFINITY : at + name.index + name[0].length;
 }
-function hideCookieHeader(text, out, word, from) {
+function hideCookieHeader(text, out, word, from, names) {
   const closing = quoteAt(text, from);
   const sign = matchAt(closing === null ? COOKIE_SIGN_RE : COOKIE_KEY_SIGN_RE, text, closing === null ? from : closing.start);
   if (sign === null)
@@ -5710,17 +5725,17 @@ function hideCookieHeader(text, out, word, from) {
   let at = sign.index + sign[0].length;
   const around = closing === null ? quoteBefore(text, word) : null;
   if (around !== null) {
-    return cookieStartsAt(text, at, text.length) ? hideQuoted(text, out, around, at) : from;
+    return cookieStartsAt(text, at, text.length, names) ? hideQuoted(text, out, around, at) : from;
   }
   if (sign[1] === ",")
     at += matchAt(COOKIE_ENTRY_VALUE_RE, text, at)?.[0].length ?? 0;
   if (text[at] === "[")
-    return hideCookieArray(text, out, at + 1);
+    return hideCookieArray(text, out, at + 1, names);
   const open = quoteAt(text, at);
   if (open !== null) {
-    return cookieStartsAt(text, open.start, text.length) ? hideQuoted(text, out, open, open.start) : from;
+    return cookieStartsAt(text, open.start, text.length, names) ? hideQuoted(text, out, open, open.start) : from;
   }
-  if (sign[1] === "," || !cookieStartsAt(text, at, text.length))
+  if (sign[1] === "," || !cookieStartsAt(text, at, text.length, names))
     return from;
   const start = text.slice(at, at + COOKIE_WINDOW);
   if (sign[0] === ":" && /^[^=]*\[/.test(start))
@@ -5729,12 +5744,12 @@ function hideCookieHeader(text, out, word, from) {
     return from;
   if (COOKIE_SENTENCE_RE.test(start) && !LOGIN_NAME_RE.test(start))
     return from;
-  const end = bareCookieEnd(text, at, cookieWordFrom(start, at));
+  const end = bareCookieEnd(text, at, cookieWordFrom(start, at), names);
   const quote = sign[1] === ":" && /^(?:$|[\r\n])/.test(text.slice(end, end + 1)) ? '"' : "";
   out.hide(at, end, `${quote}${PLACEHOLDER}${quote}`);
   return end;
 }
-function redactCookieHeaders(text) {
+function redactCookieHeaders(text, names) {
   const out = new Rewriter(text);
   COOKIE_WORD_RE.lastIndex = 0;
   for (;; ) {
@@ -5743,7 +5758,7 @@ function redactCookieHeaders(text) {
       return out.done();
     const from = word.index + word[0].length;
     if (word[1] === undefined) {
-      COOKIE_WORD_RE.lastIndex = hideCookieHeader(text, out, word.index, from);
+      COOKIE_WORD_RE.lastIndex = hideCookieHeader(text, out, word.index, from, names);
       continue;
     }
     const list = matchAt(COOKIE_LIST_HEAD_RE, text, from);
@@ -5751,7 +5766,7 @@ function redactCookieHeaders(text) {
       COOKIE_WORD_RE.lastIndex = hideCookieList(text, out, from + list[0].length);
   }
 }
-function redactCookieValuesFirst(text) {
+function redactCookieValuesFirst(text, names) {
   const out = new Rewriter(text);
   COOKIE_VALUE_FIRST_RE.lastIndex = 0;
   for (;; ) {
@@ -5763,7 +5778,7 @@ function redactCookieValuesFirst(text) {
     const close = quoteClose(text, open, text.length);
     if (close === -1 || matchAt(COOKIE_NAME_AFTER_RE, text, close) === null)
       continue;
-    if (!cookieStartsAt(text, start, close))
+    if (!cookieStartsAt(text, start, close, names))
       continue;
     out.hide(start, close, PLACEHOLDER);
     COOKIE_VALUE_FIRST_RE.lastIndex = close;
@@ -5775,7 +5790,7 @@ function commandGoesOn(text, at) {
 function otherProgramAt(text, at) {
   return OTHER_PROGRAM_RE.test(text.slice(Math.max(0, at - OTHER_PROGRAM_WINDOW), at));
 }
-function redactCookieFlags(text) {
+function redactCookieFlags(text, names) {
   const out = new Rewriter(text);
   let curl = false;
   COOKIE_FLAG_RE.lastIndex = 0;
@@ -5796,9 +5811,9 @@ function redactCookieFlags(text) {
       if (text[at] === "$" && quoteAt(text, at + 1) !== null)
         at += 1;
       const open = quoteAt(text, at);
-      const end = open === null ? bareCookieEnd(text, at, at) : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
+      const end = open === null ? bareCookieEnd(text, at, at, names) : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
       const stop = end === -1 ? Math.min(lineEnd(text, at), at + QUOTED_VALUE_MAX) : end;
-      if (!text.slice(at, stop).includes("=") && !cookieStartsAt(text, open?.start ?? at, stop))
+      if (!text.slice(at, stop).includes("=") && !cookieStartsAt(text, open?.start ?? at, stop, names))
         continue;
       if (open !== null)
         at = hideQuoted(text, out, open, open.start);
@@ -5813,10 +5828,12 @@ function redactCookieFlags(text) {
 function redactCookies(text) {
   if (!/cookie|curl/i.test(text))
     return text;
-  return redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
+  const read = (part, names) => redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(part, names), names), names);
+  const plain = read(text, PLAIN_NAMES);
+  return plain.includes(PRIVATE_REGION_PLACEHOLDER) ? read(plain, PRIVATE_NAMES_TOO) : plain;
 }
 function isCookieValue(name, value) {
-  return typeof name === "string" && COOKIE_NAME_RE.test(name) && typeof value === "string" && [value, stripPrivateRegions(value)].some((text) => cookieStartsAt(text, 0, text.length));
+  return typeof name === "string" && COOKIE_NAME_RE.test(name) && typeof value === "string" && [value, stripPrivateRegions(value)].some((text) => cookieStartsAt(text, 0, text.length, PRIVATE_NAMES_TOO));
 }
 function lineBreaksOf(span) {
   return span.match(/\r\n|\n|\r/g)?.join("") ?? "";
@@ -6138,7 +6155,7 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME, PRIVATE_COOKIE_NAME_RE, NEXT_COOKIE_PAIR_RE, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_NAME_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME, PRIVATE_COOKIE_NAME_RE, PLAIN_NAMES, PRIVATE_NAMES_TOO, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_NAME_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -6270,7 +6287,14 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
   PRIVATE_COOKIE_NAME = `[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`;
   PRIVATE_COOKIE_NAME_RE = new RegExp(`(?:^|;)\\s{0,64}${PRIVATE_COOKIE_NAME}`);
-  NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}(?:${COOKIE_PAIR}|${PRIVATE_COOKIE_NAME})`, "y");
+  PLAIN_NAMES = {
+    starts: [COOKIE_PAIR_RE],
+    next: new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y")
+  };
+  PRIVATE_NAMES_TOO = {
+    starts: [COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME_RE],
+    next: new RegExp(`;[ \\t]{0,64}(?:${COOKIE_PAIR}|${PRIVATE_COOKIE_NAME})`, "y")
+  };
   COOKIE_WORD_RE = /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:Set[-_]?)?Cookie(?:2|(s))?(?![A-Za-z0-9_-])/gi;
   LOGIN_NAME_RE = /^[^=]{0,256}(?:sess|auth|tok|key|csrf|login|user|pass|id=)/i;
   COOKIE_SENTENCE_RE = /^[^\s=;]{1,256}=(?:[A-Za-z]?[a-z]{1,7}|\d{1,3}) [a-z][^=;"'\\\r\n]*(?:["'\\\r\n]|$)/;
@@ -12755,7 +12779,7 @@ function gateHolderLiveness(gate, judge, probes) {
 var QUERY_TIMEOUT_MS2 = 15000;
 
 // src/core/migration-gate.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 import { mkdirSync as mkdirSync17, readFileSync as readFileSync22, realpathSync as realpathSync7, statSync as statSync20, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute11, join as join34, relative as relative12, resolve as resolve21, sep as sep9 } from "node:path";
 function gateRunKind(gate) {
@@ -13031,8 +13055,8 @@ var init_migration_gate = __esm(() => {
   });
   NAMES = new Map;
   HOLDERS = new Map;
-  JUDGE = new AsyncLocalStorage3;
-  REFUSALS = new AsyncLocalStorage3;
+  JUDGE = new AsyncLocalStorage4;
+  REFUSALS = new AsyncLocalStorage4;
 });
 
 // src/core/brain/vault-identity.ts
@@ -14441,13 +14465,13 @@ var init_fold_signals = __esm(() => {
 });
 
 // src/core/store/caller-reach.ts
-import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
 function privateWithheld() {
   return storage2.getStore() === true;
 }
 var storage2;
 var init_caller_reach = __esm(() => {
-  storage2 = new AsyncLocalStorage4;
+  storage2 = new AsyncLocalStorage5;
 });
 
 // src/core/store/read/read-view.ts
@@ -16550,13 +16574,13 @@ var init_origin_channel = __esm(() => {
 });
 
 // src/core/store/operation-scope.ts
-import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage6 } from "node:async_hooks";
 function activeOperationPrivate() {
   return storage3.getStore()?.() ?? false;
 }
 var storage3;
 var init_operation_scope = __esm(() => {
-  storage3 = new AsyncLocalStorage5;
+  storage3 = new AsyncLocalStorage6;
 });
 
 // src/core/store/dual-write.ts
@@ -20305,11 +20329,15 @@ var CONFIG_UNREADABLE_REASON = "the device-local config could not be read, so th
 var SECRET_STORE_LOCKED_REASON = "the vault's credential store is locked, so the installation secret " + "reference cannot be resolved; set OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE " + "for the server process, pass --passphrase-from-env or the passphrase on " + "stdin to any key-bearing verb, or run `o2b brain secret unwrap` to " + "return the store to its raw state";
 var SECRET_STORE_KEYFILE_MISSING_REASON = "the vault's credential store is missing its keyfile, so the installation " + "secret reference cannot be resolved; restore the keyfile and retry";
 var SECRET_REFERENCE_UNRESOLVED_REASON = "the installation secret is a $secret: reference the vault's credential " + "store cannot resolve; inspect the device config and the store with " + "`o2b secrets list`";
+var INSTALLATION_SECRET_ABSENT_REASON = "this machine has no installation secret yet and a request that may only " + "read does not create one, so this reference cannot be resolved; it " + "resolves after a call that may write asks for it, such as " + "second_brain_status with a token that may write";
 function hostPathReference(path, source) {
   const configPath = source.configPath ?? undefined;
   try {
     return resolveExposeHostPaths(configPath) ? path : vaultStoreReference(path, configPath, source.protectToOwner);
   } catch (err) {
+    if (err instanceof InstallationSecretAbsentError) {
+      return { error: INSTALLATION_SECRET_ABSENT_REASON };
+    }
     if (err instanceof ConfigReadError)
       return { error: CONFIG_UNREADABLE_REASON };
     if (err instanceof SecretStoreLockedError)
