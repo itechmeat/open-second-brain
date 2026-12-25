@@ -384,8 +384,15 @@ for (const over of ["store", "vault"] as const) {
         "repeats Brain/decisions/decision-which-road.md and docs/map.md there",
       );
       const said = `${await start()}${await start()}`;
+      writeLanePage(
+        env.vault,
+        join(env.vault, "Brain", "entities", "Brain", "ward.md"),
+        { visibility: "private" },
+        "x\n",
+      );
       reject(await stage("Notes/Five.md"), "repeats `[[decision-which-clinic]]`");
-      expect(await start()).toContain("a private note");
+      reject(await stage("Notes/Six.md"), "repeats Brain/entities/Brain/ward.md");
+      expect((await start())?.match(/a private note/g)).toHaveLength(2);
       expect(said.match(/a private note/g)).toHaveLength(3);
       expect(said).not.toContain("clinic");
       expect(said).toContain("which-road.md and docs/map.md there");

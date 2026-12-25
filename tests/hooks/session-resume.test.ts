@@ -531,8 +531,9 @@ for (const over of ["store", "vault"] as const) {
       await note(89, "a bed of Brain/entities/person/twin.md");
       await note(89, "a bed, see /srv/Brain/Brain/./decisions/decision-which-clinic.md");
       if (over === "store") await note(89, "a bed of Brain/theses/older-than-both-months.md");
-      await note(88, "the way is in Brain/decisions/decision-which-road.md and docs/map.md");
-      await note(88, "the turn is in /srv/Brain/Brain/decisions/decision-which-road.md");
+      // One place of the five is left for a line that should not be there.
+      const road = "Brain/decisions/decision-which-road.md";
+      await note(88, `the way is in ${road} and docs/map.md, or /srv/Brain/${road}`);
       await note(
         88,
         "the rule is Brain/preferences/pref-tabs.md, read Brain/active.md and docs/a.md",
@@ -547,7 +548,6 @@ for (const over of ["store", "vault"] as const) {
       );
       const block = (await start()) ?? "";
       expect(block).toContain("the way is in");
-      expect(block).toContain("the turn is in");
       expect(block).toContain("the rule is");
       expect(block).toContain("a page is");
       expect(block).toContain("the list is in");

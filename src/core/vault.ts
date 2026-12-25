@@ -1845,9 +1845,12 @@ function readings(text: string): ReadonlySet<string> {
  */
 export function brainPathsIn(text: string): ReadonlyArray<string> {
   const paths = pagePathsIn(text).flatMap((path) => {
-    // The last one: the vault may lie in a folder of the same name.
     const place = posix.normalize(path);
-    const at = `/${place}`.lastIndexOf(`/${BRAIN_ROOT_REL}/`);
+    // A path from the vault begins with the root. In one from above it the last
+    // counts, for the vault may lie in a folder of the same name.
+    const root = `${BRAIN_ROOT_REL}/`;
+    const fromVault = place.startsWith(root) && !place.startsWith(root + root);
+    const at = fromVault ? 0 : `/${place}`.lastIndexOf(`/${root}`);
     if (at === -1) return [];
     const below = place.slice(at);
     return [below.slice(0, below.search(PAGE_NAME_END) + ".md".length)];

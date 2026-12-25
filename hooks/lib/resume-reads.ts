@@ -547,7 +547,7 @@ function privatePagesOf(
   };
   const namedIn = (text: string, at: string): boolean =>
     linkTargetsIn(text).some((link) => linkIsPrivate(link, at)) ||
-    brainPathsIn(text).some((path) => closed(path, at, false)) ||
+    brainPathsIn(text).some((path) => isPrivateFile(path) || closed(path, at, false)) ||
     (vault !== null && vaultPagesNamedIn(vault, text).some(isPrivate));
   return {
     namedIn,
