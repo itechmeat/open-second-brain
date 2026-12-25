@@ -108,8 +108,9 @@ export type MigrateStoreOutcome =
       readonly ok: false;
       readonly device: string;
       /**
-       * This run connected the machine to the store, or imported the vault's
-       * settings, before it had to wait: no memory was imported.
+       * This run connected the machine to the store, finished a switch that was
+       * interrupted, or imported the vault's settings, before it had to wait: no
+       * memory was imported.
        */
       readonly began?: true;
       readonly wait: CutWait;
@@ -155,11 +156,11 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     // A run killed after its switch record still has to bind the vault it
     // migrated, claim the view writer and open the gate. Another vault
     // configured since is not bound by it: it takes the checks below.
-    finishInterruptedSwitch(vault, options.at, store, agent, host);
+    const finished = finishInterruptedSwitch(vault, options.at, store, agent, host);
     // Before the settings: a vault whose items this import cannot tell apart
     // from imported ones yet brings nothing at all.
     const wait = lateImportWait(vault, store);
-    if (wait !== null) return waiting(store, wait, connected);
+    if (wait !== null) return waiting(store, wait, connected || finished);
     const bindingOptions = { configPath: options.at.configPath, dirs: options.at.dirs };
     const alreadyBound = vaultBindingStatus(vault, bindingOptions).state === "match";
     // A vault configured after this machine switched brings its operator
@@ -200,7 +201,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
     } catch (error) {
       // Sync brought the reason to wait after the look above.
       if (error instanceof MigrationWaitingError) {
-        return waiting(store, error.wait, connected || settings !== null);
+        return waiting(store, error.wait, connected || finished || settings !== null);
       }
       throw error;
     }

@@ -209,6 +209,8 @@ export interface PartitionShardTotals extends PartitionShardHead {
   readonly last: string | null;
   /** Bytes after the last verified line that the reader held back. */
   readonly heldTailBytes: number;
+  /** Damaged lines this machine quarantined; no part of `count`. */
+  readonly quarantined: number;
 }
 
 /** What {@link forEachPartitionRecord} hands on. */
@@ -347,7 +349,9 @@ export function forEachPartitionRecord(
       });
     }
     compactions.push(...read.compactions);
-    visit.shard?.({ ...head, count, pending, last, heldTailBytes: read.pendingTailBytes });
+    const quarantined = read.diagnostics.filter((d) => d.quarantined === true).length;
+    const heldTailBytes = read.pendingTailBytes;
+    visit.shard?.({ ...head, count, pending, last, heldTailBytes, quarantined });
   }
   // Shards the caller reused were not read, so their compactions are not
   // known: a reusing read names nothing as missing.

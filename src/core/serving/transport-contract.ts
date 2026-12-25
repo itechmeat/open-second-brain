@@ -24,6 +24,8 @@ import type {
 export interface RequestIdentity {
   readonly agent: string;
   readonly via: "token" | "shared-key";
+  /** Set for a token whose stored record allows reading only, never for any other caller. */
+  readonly readOnly?: true;
 }
 
 /** The vault, config and checkout a server is built for. */

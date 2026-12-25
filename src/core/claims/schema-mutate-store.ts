@@ -258,8 +258,9 @@ export class UnattestedSchemaRecordsError extends Error {
       `unattested_schema_records: the schema pack in force is decided by ${records.length} ` +
         `record(s) no audited apply wrote (${records.join(", ")}); see \`o2b brain schema report\`. ` +
         (authority === "human"
-          ? "Rerun with `--adopt-unattested` to adopt them as yours"
-          : "Only the operator can adopt them, with `o2b brain schema apply --adopt-unattested`"),
+          ? "Adopt them as yours with"
+          : "Only the operator can adopt them, with") +
+        " `o2b brain schema apply --adopt-unattested --as-owner`",
     );
     this.name = "UnattestedSchemaRecordsError";
   }

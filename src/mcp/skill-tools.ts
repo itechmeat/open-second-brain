@@ -226,7 +226,11 @@ async function toolSkillsAttach(
     config: decisionConfig,
     env: callerEnv(),
     resolveSecret: resolveConfiguredSecret,
-    tokenImpact: resolveTokenImpactLedgerEnabled(ctx.configPath ?? undefined),
+    // No sample for a token that may only read. The call record the
+    // decision model keeps stays: the daily limit is counted from it.
+    tokenImpact:
+      ctx.requestIdentity?.readOnly !== true &&
+      resolveTokenImpactLedgerEnabled(ctx.configPath ?? undefined),
   }).then((attachment) => attachResult(attachment, attachment.decisionModel));
 }
 

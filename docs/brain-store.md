@@ -1483,7 +1483,8 @@ recorded without it is not yet classified and never stands on About me.
 Existing rules start unclassified. An agent classifies them in batches
 with `brain_rules` (`unclassified` lists them, `classify` sets `about` on up
 to 100 at once); you classify with `o2b brain rules classify <pref-id>...
---about <subject>`, which always wins over an agent's classification.
+--about <subject>` (behind an agent session's shell prefix with
+`--as-owner` at its end), which always wins over an agent's classification.
 Nothing is deleted or retired. The session start tells an agent how many
 rules await classification and names the action; the hygiene report
 (`o2b brain hygiene scan`) counts them too.
@@ -1610,7 +1611,10 @@ truncation, and the render report names the command for a deliberate one:
 lines hidden, reworded, added) and the exact command that applies it,
 `o2b view accept <page> --apply <id>`. A file cut short (the page's first
 lines and nothing after, or a page that lost its id line or title) stays
-refused. Only you run it: the pulse gate keeps it from an agent's shell.
+refused. Only you run it: at your terminal as it stands, or with
+`--as-owner` where there is no terminal, such as behind the shell prefix of
+an agent's session; a call that nothing shows to be yours is refused
+([the owner's commands](cli-reference.md#the-owners-commands)).
 
 To see or restore an older version of a page:
 
@@ -2372,6 +2376,17 @@ and doctor say which one it is and what to run:
   folder of the vault. To keep a store of its own here, without the records
   of that machine, run `o2b store device retire <device-id> --force`. Then
   run the migration again.
+- **Two machines were both stopped during their migration.** One goes on
+  and the other waits for it: first the one that may have imported
+  something, then the one that began earlier. A migration writes a line in
+  the log of the vault before it imports anything, so the other machine also
+  waits when the log arrives before the files of the store. Release 2.6.4 and
+  earlier wrote no such line. Two machines that both stopped on such a release
+  before they imported anything can wait for each other. So can two machines
+  of which the one that began earlier lost its state folder. Run `o2b store
+  device retire <device-id> --force` on one of the two only, with the id of
+  the other, and migrate that one. Let the other wait until sync has brought
+  the store. If you run it on both, everything is in the store twice.
 - **The vault has no identity marker** (`Brain/vault-id.json`). The marker
   tells which imported records belong to this vault, so nothing is imported
   without it. When the store lies in the vault, the store tells the id, by
@@ -2386,12 +2401,21 @@ and doctor say which one it is and what to run:
   same vault, copy `vault-id.json` into `Brain/` from another machine of
   the vault. The first machine also keeps a copy in its state folder, at
   `stores/<store-id>/migration/backup/files/Brain/vault-id.json`. `o2b
-  brain init` refuses there while the store holds the log of this vault,
-  has arrived only in part, or cannot be read in full. If it is another
-  vault, `o2b brain init` gives it a marker of its own, also on a machine
-  that already works in the store. Where a migration that never finished
-  holds that up, finish it on its machine, or run `o2b store device retire
-  <device-id>` for a machine that will never sync again.
+  brain init` refuses there while the store holds the log of this vault, or
+  while the records of the store have arrived only in part or cannot be read
+  in full. If it is another vault, `o2b brain init` gives it a marker of its
+  own, also on a machine that already works in the store. Where a migration
+  that never finished holds that up, finish it on its machine, or run `o2b
+  store device retire <device-id>` for a machine that will never sync again.
+  Where a file of the store is lost for good, run `o2b brain init` once with
+  `OPEN_SECOND_BRAIN_STORE_ROOT` set to an empty folder. That is for another
+  vault only, and its migration into this store still waits for the lost
+  file. Where this machine left a partition and kept its files, move that
+  folder out of the store. Stop syncing the folder on this machine before you
+  move it, or your sync tool deletes it on the other machines too.
+
+A store of which only `store.json` has arrived looks like a new one, and
+`o2b brain init` gives a new id beside it. Let sync finish before you run it.
 
 `o2b brain init` prints the id it took and where it found it. When that is
 not the vault you mean, a store of another vault lies in this one: move that
@@ -2472,7 +2496,9 @@ and an older machine changed. The MCP token map of the machine goes back into
 the vault, so a token revoked since the switch stays revoked; when the vault's
 map changed too, the machine's is set aside and named (`device_tokens_aside`).
 A token map the machine already had before the migration stays on it. In both
-cases a token revoked or rotated there since is revoked in the vault's map too.
+cases a token revoked or rotated there since is revoked in the vault's map too,
+and a token whose access was narrowed or whose end was brought forward there
+keeps that limit in the vault's map.
 When the place of a
 backed-up file in the vault is reached through a link, no backed-up file is
 put back and the rollback stops with the path: replace the link with a plain
@@ -2585,7 +2611,7 @@ tree may be the only other copy of what that shard holds; fix the shard
 read only in part (a record whose blob has not arrived) is the case
 `--force` goes past.
 The setting is shared by every machine of the store,
-and only you set it:
+and only you set it, at your terminal, or elsewhere with `--as-owner`:
 
 <!-- doc-test: scenario=migration machine=laptop exit=0 expect="migration.silent_device_days" -->
 ```sh
@@ -2834,10 +2860,12 @@ the byte offset of the line:
 `o2b store shard quarantine <partition>/<shard> --offset <n>` records, in a
 ledger kept in this machine's device-local state, the line's offset and the
 hash of its bytes. The shard then reads as whole on this machine; the line
-stays in the file and no other machine is affected. The entry matches only
-those bytes at that offset: a different line written there, or another bad
-line of the same shard, is a gap again. The last line of a shard this
-machine writes is refused, because its writer may still be appending. A
+stays in the file and no other machine is affected. A migration on this
+machine that waits for the shard counts the line as arrived. If a good copy of
+the line arrives later, what it holds can be in the store twice. The entry
+matches only those bytes at that offset: a different line written there, or
+another bad line of the same shard, is a gap again. The last line of a shard
+this machine writes is refused, because its writer may still be appending. A
 quarantined record whose blob arrives later reads with its body, with no
 step of yours. The rollback, the late import of the transition, the
 migration preflight and the legacy removal still refuse while any record
@@ -2923,7 +2951,8 @@ at them with `o2b brain schema report`; if they are right, adopt them with
 that refused), which records the records and your name in the audit row.
 Adoption alone works only on a store-only machine; an empty batch there
 (no `--mutation`, or `--mutation '[]'`) changes no entry.
-An agent cannot adopt. A record under `brain.schema.` for a name the pack
+An agent cannot adopt, not from its shell either: outside your own terminal
+add `--as-owner`. A record under `brain.schema.` for a name the pack
 does not read is no part of the pack and needs no adoption.
 
 Panel personas are store records once a machine is switched: curate them
@@ -2981,7 +3010,9 @@ still on disk (the store is the truth there):
   `o2b brain standing-rules set --file my-rules.md`;
   `o2b brain standing-rules show` prints them, `clear` removes them, and
   `--project <name>`, `--harness <id>` or `--host <device id>` names one
-  scoped rule file instead. No agent tool writes them.
+  scoped rule file instead. No agent tool writes them, and `set` and
+  `clear` are refused in an agent's shell: outside your own terminal add
+  `--as-owner`.
 - **Who wrote a Brain page, and what a write may answer.** Each stored
   version of a Brain page carries the standing of whoever decided it: you
   (a command, or a tool call made on your explicit request), an agent, or
@@ -3082,7 +3113,8 @@ still on disk (the store is the truth there):
   apply and nothing is written until every shard reads again. Where that archive is gone (or the
   tree was removed on another machine), the built-in folder names apply
   until you set the map yourself:
-  `o2b brain settings set vault_map.document "$(cat _vault-map.yaml)"`.
+  `o2b brain settings set vault_map.document "$(cat _vault-map.yaml)"`
+  (outside your own terminal with `--as-owner`).
 - **Consumed and archived signals.** A signal page's state on a legacy
   machine is its folder. A page that sits in `Brain/inbox/processed/` or
   `Brain/inbox/archived/` with no state of its own (moved there by hand)

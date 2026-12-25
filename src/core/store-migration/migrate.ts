@@ -44,12 +44,15 @@ import { dirname, join } from "node:path";
 import { brainConfigPath } from "../brain/paths.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/log-jsonl.ts";
+import { appendLogEvent, isEntryLogged } from "../brain/log.ts";
 import {
+  asMigrationGateHolder,
   readMigrationGate,
   readMigrationGateState,
   recordMigrationGateProgress,
 } from "../migration-gate.ts";
 import { BRAIN_ROOT_REL, lookAtDirectory } from "../fs/index.ts";
+import { errorMessage } from "../strings.ts";
 import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
@@ -79,7 +82,7 @@ import {
 import { migrationCatalogue } from "./catalogue.ts";
 import { acquireTransitionImportLock } from "./transition.ts";
 import { waitForFirstMachine } from "./later.ts";
-import { otherDeviceMigrationMarks } from "./auto-probe.ts";
+import { loggedMigrationRuns, otherDeviceMigrationMarks } from "./auto-probe.ts";
 import {
   carryFreezeToDevice,
   dropDeviceFreeze,
@@ -153,7 +156,13 @@ import {
   type DeviceTokenPlacement,
   type StoreMigrationHost,
 } from "./migration-host.ts";
-import { MissingOperationError, requireMembers, UNCONFIGURED_AGENT_NAME } from "../paths/index.ts";
+import {
+  BRAIN_LOG_EVENT_KIND,
+  isoSecond,
+  MissingOperationError,
+  requireMembers,
+  UNCONFIGURED_AGENT_NAME,
+} from "../paths/index.ts";
 import { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 import type { GatePlace, MigrationSite, StatePlace } from "./place.ts";
 import { FALLBACK_AGENT_NAME } from "../store/constants.ts";
@@ -162,11 +171,46 @@ export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
 /** What this machine waits for before it may take itself for a first or a later one. */
 function firstMachine(vault: string, store: StoreHandle, options: MigrationOptions): CutWait {
-  return waitForFirstMachine(
-    store,
-    options.waitMs ?? 0,
-    () => otherDeviceMigrationMarks(vault, store.device).marks,
-  );
+  return waitForFirstMachine(store, options.waitMs ?? 0, () => {
+    const noRunHere = readMigrationState(migrationDir(store)).kind === "absent";
+    return loggedMigrationRuns(vault).map((run) =>
+      run.device === store.device ? { ...run, noRunHere } : run,
+    );
+  });
+}
+
+/**
+ * Say in the log of `vault` that run `runId` of `device` begins to import
+ * ({@link loggedMigrationRuns}). A line that cannot be written stops the run
+ * when its snapshot is in the log, which then says that nothing was imported.
+ * Where that is not there either, no other machine learns of the run from
+ * the log, and it goes on as it did when the snapshot could not be logged.
+ */
+function logImport(vault: string, device: string, runId: string, snapshot: string): void {
+  try {
+    asMigrationGateHolder(vault, () =>
+      appendLogEvent(vault, {
+        timestamp: isoSecond(new Date()),
+        eventType: BRAIN_LOG_EVENT_KIND.storeMigrationImport,
+        body: { run_id: runId, snapshot },
+      }),
+    );
+  } catch (error) {
+    // Only the day page lacks it; the machines read the log's rows.
+    if (isEntryLogged(error)) return;
+    const { marks, incomplete } = otherDeviceMigrationMarks(vault, "");
+    if (incomplete !== null || marks.some((mark) => mark.device === device)) {
+      throw new Error(
+        `the log in ${join(vault, BRAIN_ROOT_REL, "log")} cannot be written ` +
+          `(${errorMessage(error)}). Nothing was imported; run the migration again once it can be`,
+        { cause: error },
+      );
+    }
+    process.stderr.write(
+      `warning: the log of the vault does not say that migration '${runId}' imports: ` +
+        `${errorMessage(error)}.\n`,
+    );
+  }
 }
 
 /** The most passes the final delta pass may take before the run gives up. */
@@ -486,8 +530,14 @@ function finishSwitch(
   // `o2b init` makes the creating machine own a new one: without an owner
   // no session ever starts a pass. A claim that fails leaves the switch
   // done; the session start then names the command that binds it.
-  if (first) claimDreamOwnerAfterSwitch(store, agent, host);
+  if (first) claimDreamOwnerOfFirst(store, agent, host);
   return claim.claimed ? store.device : claim.writer;
+}
+
+/** What {@link finishSwitch} claims for the first machine; what is claimed already stays. */
+function claimForFirst(store: StoreHandle, agent: string, host: StoreMigrationHost): void {
+  host.claimViewWriter(store, { agent });
+  claimDreamOwnerOfFirst(store, agent, host);
 }
 
 /**
@@ -569,13 +619,16 @@ export function switchWithoutRun(
     // Sync may have brought files or records meanwhile, or a run closed the gate.
     const now = look(0);
     if (now === null) return false;
+    // The claims come before the switch: a call stopped in between makes them
+    // again, and one stopped after the switch has nothing left to claim.
+    if (!now.later) claimForFirst(store, agent, host);
     settingsRecord(
       store,
       agent,
       DEVICE_SWITCHED_KIND,
       deviceSwitchedBody(knownVaultId(vault, store), store.device),
     );
-    finishSwitch(vault, options.at, store, agent, !now.later, host);
+    finishSwitch(vault, options.at, store, agent, false, host);
   } finally {
     release();
   }
@@ -583,11 +636,7 @@ export function switchWithoutRun(
 }
 
 /** The dream owner claim of the first migrating machine, when its agent is named. */
-function claimDreamOwnerAfterSwitch(
-  store: StoreHandle,
-  agent: string,
-  host: StoreMigrationHost,
-): void {
+function claimDreamOwnerOfFirst(store: StoreHandle, agent: string, host: StoreMigrationHost): void {
   if (!namedAgent(agent)) return;
   try {
     host.claimDreamOwner(store, agent, { writer: agent, authority: "human" });
@@ -909,6 +958,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     updated_at: now,
     backed_up: resuming ? previous!.backed_up : false,
     ...(resuming && previous!.freeze !== undefined ? { freeze: previous!.freeze } : {}),
+    ...(resuming && previous!.import_logged === true ? { import_logged: true } : {}),
   };
   const save = (next: Partial<MigrationState>): void => {
     state = { ...state, ...next, updated_at: new Date().toISOString() };
@@ -1010,6 +1060,13 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // skills/ folder, never into the store (design D14, task 2.10).
     const skills = backupStep(() => placeVaultFiles(vault, catalogue));
     options.hooks?.afterBackup?.();
+    // The log can reach another machine before the store files do. It says
+    // that this run imports before there is anything of it to wait for.
+    const snapshot = backup?.snapshot ?? null;
+    if (state.import_logged !== true && snapshot !== null) {
+      backupStep(() => logImport(vault, store.device, state.run_id, snapshot));
+      save({ import_logged: true });
+    }
     if (cohortRecordDue(store, later)) {
       settingsRecord(store, agent, MIGRATION_COHORT_KIND, cohortBody(vaultId, cohort));
     }

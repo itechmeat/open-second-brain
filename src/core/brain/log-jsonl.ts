@@ -446,6 +446,38 @@ function coerceEntry(
   };
 }
 
+/** The legacy log's `.jsonl` shards, oldest first: names sort by day, then device. */
+const legacyLogShards = (vault: string) =>
+  listLogShardFiles(vault)
+    .filter((f) => f.ext === "jsonl")
+    .toSorted((a, b) => (a.name < b.name ? -1 : 1));
+
+/** The first line of a legacy log shard, empty when it holds none: a finished day of one device. */
+const firstLineOf = (path: string): string => readFileSync(path, "utf8").split("\n", 1)[0]!.trim();
+
+/**
+ * The first line of every legacy log shard, oldest first. A shard that is
+ * empty or cannot be read is left out, and so is a log that cannot be listed.
+ */
+export function firstLegacyLogLines(
+  vault: string,
+): ReadonlyArray<{ readonly name: string; readonly line: string }> {
+  const out: Array<{ readonly name: string; readonly line: string }> = [];
+  try {
+    for (const shard of legacyLogShards(vault)) {
+      try {
+        const line = firstLineOf(shard.path);
+        if (line !== "") out.push({ name: shard.name, line });
+      } catch {
+        // the other shards still tell
+      }
+    }
+  } catch {
+    // no log to compare
+  }
+  return out;
+}
+
 /**
  * The oldest legacy log shard with a line (names sort by day, then device)
  * and its first line, or null when there is none or the log cannot be read.
@@ -458,10 +490,8 @@ export function oldestLegacyLogLine(
   vault: string,
 ): { readonly name: string; readonly line: string } | null {
   try {
-    const shards = listLogShardFiles(vault).filter((f) => f.ext === "jsonl");
-    for (const shard of shards.toSorted((a, b) => (a.name < b.name ? -1 : 1))) {
-      // A finished day of one device: a small file, read once.
-      const line = readFileSync(shard.path, "utf8").split("\n", 1)[0]!.trim();
+    for (const shard of legacyLogShards(vault)) {
+      const line = firstLineOf(shard.path);
       if (line !== "") return { name: shard.name, line };
     }
   } catch {

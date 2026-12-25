@@ -559,7 +559,8 @@ flowchart LR
   scoped rule files are entries of the store's `standing-rule` lane,
   imported by the migration byte for byte, and every reader reads them
   there, also while a legacy `Brain/` is still on disk; the operator
-  changes them with `o2b brain standing-rules set|clear` (CLI only, see
+  changes them with `o2b brain standing-rules set|clear` (CLI only, refused
+  in an agent's shell, see
   [`brain-store.md`](brain-store.md)).
 - **SessionStart hook** (`startup | resume | clear | compact`) injects
   the body as `additionalContext` so the agent sees current rules at

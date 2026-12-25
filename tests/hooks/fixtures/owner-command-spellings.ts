@@ -1,16 +1,28 @@
 /**
- * Spellings of the owner's commands that the pulse gate refuses, built from
- * tables: each command, each way to write one of its words, and each shell
- * form around it. Every command here is a string for the matcher and is
- * never run.
+ * Spellings of the owner's commands, built from tables: each command, each
+ * way to write one of its words, and each shell form around it. A command
+ * whose own words are written out is refused by the pulse gate; one with a
+ * word the shell computes is refused by the program, which reads the exact
+ * words. Every command here is a string for the matcher and is never run.
  */
 
 /** The owner's commands, as words. */
 export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
-  ["o2b", "view", "accept"],
+  ["o2b", "view", "accept", "--apply"],
   ["o2b", "brain", "rules", "classify"],
   ["o2b", "brain", "repair", "undo"],
   ["o2b", "brain", "repair", "withdraw"],
+  ["o2b", "brain", "standing-rules", "set"],
+  ["o2b", "brain", "standing-rules", "clear"],
+  ["o2b", "dream", "queue", "approve"],
+  ["o2b", "dream", "queue", "reject"],
+  ["o2b", "brain", "schema", "apply", "--adopt-unattested"],
+  ["o2b", "brain", "bank-import", "--trusted-restore"],
+  ["o2b", "mcp", "token", "mint"],
+  ["o2b", "mcp", "token", "limit"],
+  ["o2b", "mcp", "token", "rotate"],
+  ["o2b", "bootstrap", "--token"],
+  ["o2b", "bootstrap", "--rotate"],
   ["o2b", "brain", "pulse", "answer"],
   ["o2b", "brain", "pulse", "done"],
   ["o2b", "brain", "pulse", "withdraw"],
@@ -25,7 +37,8 @@ export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "brain", "settings", "unset", "brain.pulse.project_names"],
   ["o2b", "brain", "settings", "set", "repairs.off"],
   ["o2b", "brain", "settings", "set", "rules.strike_limit"],
-  ["o2b", "brain", "bank-import", "--trusted-restore"],
+  ["o2b", "brain", "settings", "set", "notes.read_paths"],
+  ["o2b", "brain", "settings", "unset", "integrity.owner_scope_writes"],
 ];
 
 /** One word written another way: what stands before the command, and the word. */
@@ -40,7 +53,7 @@ const hex = (character: string): string => character.charCodeAt(0).toString(16);
 type WordForm = (word: string, n: number) => Spelling;
 
 /** The ways to give a word to a variable of the same command, whole or in pieces. */
-export const GIVEN_FORMS: ReadonlyArray<readonly [string, WordForm]> = [
+const GIVEN_FORMS: ReadonlyArray<readonly [string, WordForm]> = [
   [
     "two variables of a piece each",
     (w, n) => ({ before: `A${n}=${w.slice(0, 2)}; B${n}=${w.slice(2)}`, word: `$A${n}$B${n}` }),
@@ -109,9 +122,17 @@ export const GIVEN_FORMS: ReadonlyArray<readonly [string, WordForm]> = [
   ],
 ];
 
-/** The ways to write one word. */
-export const WORD_FORMS: ReadonlyArray<readonly [string, WordForm]> = [
+/** The ways to write one word out: the shell passes it as it stands, its quotes and escapes removed. */
+export const WRITTEN_FORMS: ReadonlyArray<readonly [string, WordForm]> = [
   ["written out", (w) => ({ word: w })],
+  ["quotes inside", (w) => ({ word: `${w[0]}''"${w.slice(1)}"` })],
+  ["a backslash", (w) => ({ word: `\\${w}` })],
+  ["a line continuation", (w) => ({ word: `${w[0]}\\\n${w.slice(1)}` })],
+  ["an ANSI-C escape", (w) => ({ word: `$'\\x${hex(w[0]!)}${w.slice(1)}'` })],
+];
+
+/** The ways to have the shell compute one word. */
+export const COMPUTED_FORMS: ReadonlyArray<readonly [string, WordForm]> = [
   ["a variable", (w, n) => ({ before: `V${n}=${w}`, word: `$V${n}` })],
   ["a quoted variable", (w, n) => ({ before: `V${n}='${w}'`, word: `"$V${n}"` })],
   ["a braced variable", (w, n) => ({ before: `V${n}="${w}"`, word: `\${V${n}}` })],
@@ -131,10 +152,6 @@ export const WORD_FORMS: ReadonlyArray<readonly [string, WordForm]> = [
   ["a brace expansion", (w) => ({ word: `{${w},}` })],
   ["a brace expansion inside", (w) => ({ word: `${w[0]}{${w.slice(1)},}` })],
   ["an empty variable inside", (w) => ({ word: `"${w[0]}"$X'${w.slice(1)}'` })],
-  ["quotes inside", (w) => ({ word: `${w[0]}''"${w.slice(1)}"` })],
-  ["a backslash", (w) => ({ word: `\\${w}` })],
-  ["a line continuation", (w) => ({ word: `${w[0]}\\\n${w.slice(1)}` })],
-  ["an ANSI-C escape", (w) => ({ word: `$'\\x${hex(w[0]!)}${w.slice(1)}'` })],
   [
     "a variable set by an ANSI-C escape",
     (w, n) => ({ before: `V${n}=$'\\x${hex(w[0]!)}${w.slice(1)}'`, word: `$V${n}` }),

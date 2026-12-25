@@ -775,7 +775,11 @@ var init_frontmatter_block = __esm(() => {
 });
 
 // src/core/paths/transport-reach.ts
-var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH;
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+function readerRequestRuns() {
+  return readerRequest.getStore() === true;
+}
+var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, readerRequest;
 var init_transport_reach = __esm(() => {
   TRANSPORT_REACH = Object.freeze({
     local: "local",
@@ -786,6 +790,7 @@ var init_transport_reach = __esm(() => {
     TRANSPORT_REACH.remote
   ]);
   MAINTENANCE_LANE_REACH = TRANSPORT_REACH.local;
+  readerRequest = new AsyncLocalStorage2;
 });
 
 // src/core/paths/visibility.ts
@@ -1363,7 +1368,7 @@ var init_platform_dirs = __esm(() => {
 });
 
 // src/core/paths/config-file.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 import { readFileSync as readFileSync3, statSync as statSync5 } from "node:fs";
 import { join as join4 } from "node:path";
 function operationConfigPath() {
@@ -1463,8 +1468,8 @@ var init_config_file = __esm(() => {
       this.path = path;
     }
   };
-  operationConfig = new AsyncLocalStorage2;
-  commandLine = new AsyncLocalStorage2;
+  operationConfig = new AsyncLocalStorage3;
+  commandLine = new AsyncLocalStorage3;
   BRAIN_VERBS_WITH_CONFIG = new Set(["claims", "init"]);
 });
 
@@ -2126,7 +2131,8 @@ var init_log_event_kinds = __esm(() => {
     lessonsApproved: "lessons-approved",
     lessonsDenied: "lessons-denied",
     lessonsPromoted: "lessons-promoted",
-    storeMigrationDone: "store-migration-done"
+    storeMigrationDone: "store-migration-done",
+    storeMigrationImport: "store-migration-import"
   };
 });
 
@@ -2573,7 +2579,12 @@ var init_path_constants = __esm(() => {
 });
 
 // src/core/store/constants.ts
-var STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_STATE_DIR = "stores", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", DERIVED_FIELDS;
+function isOperatorOnlySetting(word) {
+  const given = word.trim();
+  const name = given.startsWith(SETTING_NAME_PREFIX) ? given.slice(SETTING_NAME_PREFIX.length) : given;
+  return OPERATOR_ONLY_SETTINGS.has(name) || OPERATOR_ONLY_BLOCKS.has(name.split(".", 1)[0]);
+}
+var STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_STATE_DIR = "stores", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, OPERATOR_ONLY_SETTINGS, OPERATOR_ONLY_BLOCKS, SETTING_NAME_PREFIX = "brain.", OWNER_STATEMENT_FLAG = "--as-owner", OWNER_CALL_HELP, OWNER_VERBS, OWNER_VERB_SWITCHES, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", DERIVED_FIELDS;
 var init_constants = __esm(() => {
   AUTHORITIES = Object.freeze(["human", "agent", "model"]);
   EVIDENCE_RESULTS = Object.freeze(["applied", "violated", "outdated"]);
@@ -2584,6 +2595,94 @@ var init_constants = __esm(() => {
   ]);
   PULSE_OWNER_SETTINGS = Object.freeze(new Set([SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_PROJECT_NAMES]));
   OWNER_SETTINGS = Object.freeze(new Set([...PULSE_OWNER_SETTINGS, SETTING_REPAIRS_OFF, SETTING_RULES_STRIKE_LIMIT]));
+  OPERATOR_ONLY_SETTINGS = Object.freeze(new Set([
+    "integrity.owner_scope_delivery",
+    "integrity.owner_scope_writes",
+    "integrity.embedding_abi",
+    "integrity.pack_validity_seconds",
+    "notes.read_paths",
+    "vault.ignore_paths",
+    "vault.include_paths",
+    "write_binding.path_prefixes",
+    "sessions.ignore_patterns",
+    "sessions.stateless_patterns",
+    "sessions.ignore_message_patterns",
+    "guardrails.promotion_min_signals",
+    "guardrails.promotion_min_distinct_agents",
+    "guardrails.promotion_min_age_days",
+    "guardrails.instruction_file_max_lines",
+    "guardrails.untrusted_source_delimiting",
+    "guardrails.provenance_trust_ordering",
+    "guardrails.owner_scoped_facts",
+    "guardrails.ambient_writeback",
+    "decision_model.enabled",
+    "permissions.document",
+    "vault_map.document",
+    SETTING_TOPIC_MIN_RECORDS,
+    SETTING_TOPIC_MIN_SESSIONS,
+    SETTING_TOPIC_MIN_NOTES,
+    SETTING_TOPIC_MIN_NOTE_SESSIONS,
+    SETTING_TOPIC_MIN_NOTE_DAYS,
+    SETTING_TOPIC_QUIET_DAYS,
+    SETTING_SILENT_DEVICE_DAYS,
+    SETTING_DREAM_APPLY_DRAFTS,
+    ...OWNER_SETTINGS
+  ]));
+  OPERATOR_ONLY_BLOCKS = Object.freeze(new Set(["integrity"]));
+  OWNER_CALL_HELP = `This is the owner's command. It runs at the owner's own terminal. Where there is none, in a
+` + `script or a timer of the owner's or behind the shell prefix of an agent's session, and in a
+` + `terminal an agent's program opened, the owner adds ${OWNER_STATEMENT_FLAG} (before a --). The flag is
+` + `the owner's statement that the owner makes the call: an agent never writes it, it gives the
+` + `owner the command to type. A child session is refused with it too.
+`;
+  OWNER_VERBS = Object.freeze([
+    {
+      words: [
+        ["brain"],
+        ["pulse"],
+        "answer done withdraw reopen checkpoint rename name order adopt move".split(" ")
+      ],
+      agent: "writes the board with brain_pulse"
+    },
+    {
+      words: [["brain"], ["settings"], ["set", "unset"]],
+      operand: isOperatorOnlySetting
+    },
+    { words: [["view"], ["accept"]], writesWith: "--apply" },
+    {
+      words: [["brain"], ["rules"], ["classify"]],
+      flagsBeforeLast: true,
+      agent: "classifies rules with brain_rules"
+    },
+    { words: [["brain"], ["repair"], ["withdraw"]], flagsBeforeLast: true },
+    { words: [["brain"], ["repair"], ["undo"]], flagsBeforeLast: true, dryRun: true },
+    { words: [["brain"], ["standing-rules"], ["set", "clear"]] },
+    { words: [["dream"], ["queue"], ["approve", "reject"]], flagsBeforeLast: true },
+    { words: [["brain"], ["schema"], ["apply"]], onlyWith: "--adopt-unattested", dryRun: true },
+    {
+      words: [["brain"], ["bank-import"]],
+      onlyWith: "--trusted-restore",
+      agent: "imports a bundle without --trusted-restore"
+    },
+    { words: [["mcp"], ["token"], ["mint", "limit", "rotate"]] },
+    { words: [["bootstrap"]], onlyWith: "--token" },
+    { words: [["bootstrap"]], onlyWith: "--rotate" }
+  ]);
+  OWNER_VERB_SWITCHES = Object.freeze(new Set([
+    "--json",
+    "--dry-run",
+    "--worker",
+    "--clear",
+    "--stdin",
+    "--here",
+    "--force",
+    "--adopt-unattested",
+    "--trusted-restore",
+    "--token",
+    "--rotate",
+    "--check",
+    OWNER_STATEMENT_FLAG
+  ]));
   SETTING_KEYS = Object.freeze([
     SETTING_TOPIC_MIN_RECORDS,
     SETTING_TOPIC_MIN_SESSIONS,
@@ -4704,13 +4803,13 @@ function callerLinkConfigPaths() {
 function projectPointers(configPath, cwd) {
   return resolvePointerVault(cwd, [configPath, ...callerLinkConfigPaths()]);
 }
-function machineConfiguredVault(discovery) {
+function machineConfiguredVault(discovery, home = homedir2()) {
   const profileVault = resolveActiveProfileVault(discovery.path);
   if (profileVault)
-    return expandTilde(profileVault, process.platform, homedir2());
+    return expandTilde(profileVault, process.platform, home);
   const cfg = discovery.data["vault"];
   if (cfg)
-    return expandTilde(cfg, process.platform, homedir2());
+    return expandTilde(cfg, process.platform, home);
   return null;
 }
 function resolveAgentName(configPath) {
@@ -4740,6 +4839,8 @@ function resolveDeviceId(configPath) {
   const existing = read();
   if (existing !== null)
     return existing;
+  if (readerRequestRuns())
+    return "";
   const dir = dirname6(resolved);
   ensureConfigDirectory(resolved);
   let release;
@@ -4794,6 +4895,8 @@ function resolveInstallationSecret(configPath, secretsVault, protectToOwner) {
   const existing = read();
   if (existing !== null)
     return existing;
+  if (readerRequestRuns())
+    throw new InstallationSecretAbsentError;
   const dir = dirname6(resolved);
   ensureConfigDirectory(resolved);
   let release;
@@ -4842,7 +4945,7 @@ function resolveStoreDualWrite(configPath) {
 function resolvePartnerCodegraphDisabled(configPath) {
   return resolveConfigFlag(PARTNER_CODEGRAPH_DISABLED_ENV, PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY, configPath);
 }
-var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
+var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, InstallationSecretAbsentError, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
 var init_config = __esm(() => {
   init_connection_context();
   init_fs_atomic();
@@ -4870,6 +4973,12 @@ var init_config = __esm(() => {
     resolveViewTargetDir: (storeRoot, configPath, vault) => resolveViewTargetDir(storeRoot, configPath, vault)
   });
   INSTALLATION_SECRET_RE = /^[0-9a-f]{32}$/;
+  InstallationSecretAbsentError = class InstallationSecretAbsentError extends Error {
+    constructor() {
+      super("the device-local config holds no installation secret");
+      this.name = "InstallationSecretAbsentError";
+    }
+  };
   AUTO_STORE_MIGRATION_ON_VALUES = Object.freeze([
     "true",
     "1",
@@ -12499,7 +12608,7 @@ function windowsIdentity(pid, timeoutMs) {
   return /^\d+$/.test(out) ? `win32:${out}` : null;
 }
 function psIdentity(pid, timeoutMs) {
-  const out = query("ps", ["-o", "lstart=", "-p", String(pid)], {
+  const out = query(process.platform === "darwin" ? "/bin/ps" : "ps", ["-o", "lstart=", "-p", String(pid)], {
     ...process.env,
     LC_ALL: "C",
     TZ: "UTC"
@@ -12561,7 +12670,7 @@ function gateHolderLiveness(gate, judge, probes) {
 var QUERY_TIMEOUT_MS2 = 15000;
 
 // src/core/migration-gate.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 import { mkdirSync as mkdirSync17, readFileSync as readFileSync22, realpathSync as realpathSync7, statSync as statSync20, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute11, join as join34, relative as relative12, resolve as resolve21, sep as sep9 } from "node:path";
 function gateRunKind(gate) {
@@ -12837,8 +12946,8 @@ var init_migration_gate = __esm(() => {
   });
   NAMES = new Map;
   HOLDERS = new Map;
-  JUDGE = new AsyncLocalStorage3;
-  REFUSALS = new AsyncLocalStorage3;
+  JUDGE = new AsyncLocalStorage4;
+  REFUSALS = new AsyncLocalStorage4;
 });
 
 // src/core/brain/vault-identity.ts
@@ -14083,13 +14192,13 @@ var init_fold_signals = __esm(() => {
 });
 
 // src/core/store/caller-reach.ts
-import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
 function privateWithheld() {
   return storage2.getStore() === true;
 }
 var storage2;
 var init_caller_reach = __esm(() => {
-  storage2 = new AsyncLocalStorage4;
+  storage2 = new AsyncLocalStorage5;
 });
 
 // src/core/store/read/read-view.ts
@@ -16169,13 +16278,13 @@ var init_origin_channel = __esm(() => {
 });
 
 // src/core/store/operation-scope.ts
-import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage6 } from "node:async_hooks";
 function activeOperationPrivate() {
   return storage3.getStore()?.() ?? false;
 }
 var storage3;
 var init_operation_scope = __esm(() => {
-  storage3 = new AsyncLocalStorage5;
+  storage3 = new AsyncLocalStorage6;
 });
 
 // src/core/store/dual-write.ts
@@ -19924,11 +20033,15 @@ var CONFIG_UNREADABLE_REASON = "the device-local config could not be read, so th
 var SECRET_STORE_LOCKED_REASON = "the vault's credential store is locked, so the installation secret " + "reference cannot be resolved; set OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE " + "for the server process, pass --passphrase-from-env or the passphrase on " + "stdin to any key-bearing verb, or run `o2b brain secret unwrap` to " + "return the store to its raw state";
 var SECRET_STORE_KEYFILE_MISSING_REASON = "the vault's credential store is missing its keyfile, so the installation " + "secret reference cannot be resolved; restore the keyfile and retry";
 var SECRET_REFERENCE_UNRESOLVED_REASON = "the installation secret is a $secret: reference the vault's credential " + "store cannot resolve; inspect the device config and the store with " + "`o2b secrets list`";
+var INSTALLATION_SECRET_ABSENT_REASON = "this machine has no installation secret yet and a request that may only " + "read does not create one, so this reference cannot be resolved; it " + "resolves after a call that may write asks for it, such as " + "second_brain_status with a token that may write";
 function hostPathReference(path, source) {
   const configPath = source.configPath ?? undefined;
   try {
     return resolveExposeHostPaths(configPath) ? path : vaultStoreReference(path, configPath, source.protectToOwner);
   } catch (err) {
+    if (err instanceof InstallationSecretAbsentError) {
+      return { error: INSTALLATION_SECRET_ABSENT_REASON };
+    }
     if (err instanceof ConfigReadError)
       return { error: CONFIG_UNREADABLE_REASON };
     if (err instanceof SecretStoreLockedError)

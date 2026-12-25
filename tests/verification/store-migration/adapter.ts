@@ -1322,7 +1322,11 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           } catch {
             // no manifest yet
           }
-          const records = countMigrated(b.storeRoot);
+          // The line that says the import begins is no part of the tree the model holds.
+          const begun = b
+            .records()
+            .filter((r) => r.body["event_type"] === "store-migration-import").length;
+          const records = countMigrated(b.storeRoot) - begun;
           return {
             surfaces,
             sources,

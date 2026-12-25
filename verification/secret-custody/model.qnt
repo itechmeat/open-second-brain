@@ -1,8 +1,9 @@
 // The custody protocol model of Open Second Brain: two callers, two vaults,
-// one stored name in each vault, two token generations, time before and at
-// the end of the rotation grace, non-atomic key and token writes and eight
-// steps. The model separates durable state (key form and publication phase,
-// entries, stored argument vectors, token status and generations), process-
+// one stored name in each vault, two token generations, an access and an end
+// of each token, time before and at the end of the rotation grace and of the
+// token, non-atomic key and token writes and eight steps. The model separates
+// durable state (key form and publication phase, entries, stored argument
+// vectors, token status, generations and limits), process-
 // held authority, decisions and observations (`decisions.md`). Atomic file
 // replacement and authenticated encryption are primitives; the keyfile
 // replacement and the token rotation are modelled as two steps so a crash
@@ -15,6 +16,9 @@ module custody {
   pure val RAW = Set("clean", "literal", "transformed")
   pure val TOKEN_KINDS = Set("current", "previous")
   pure val TIME_CHOICES = Set(-1, 0, 1)
+  pure val ACCESS = Set("read", "write")
+  pure val NO_END = 999
+  pure val ENDS = Set(0, 1, NO_END)
   pure val NULL = "null"
 
   pure val INITIAL_STATES = Set("fresh", "wrapped", "missing-name")
@@ -23,6 +27,7 @@ module custody {
   pure val SKIP_INVOCATION_GUARD = "skipInvocationGuard"
   pure val DROP_LITERAL_REDACTION = "dropLiteralRedaction"
   pure val INCLUSIVE_GRACE = "inclusiveGrace"
+  pure val ACCESS_FROM_CLAIM = "accessFromClaim"
 
   pure val MAX_STEPS = 8
   pure val GRACE_UNITS = 1
@@ -51,6 +56,11 @@ module custody {
     tokenPrev: int,
     tokenHasPrev: bool,
     tokenDeadline: int,
+    tokenAccess: str,
+    tokenEnd: int,
+    wantedAccess: str,
+    claimedAccess: str,
+    acted: bool,
     at: int,
   }
 
@@ -59,11 +69,19 @@ module custody {
     executed: false, keyForm: "raw", keyHeld: false, argv: "echo", storedArgv: "echo",
     entryPresent: false, rawKind: "clean", rawSecret: false, protectedKind: "clean",
     authorized: false, tokenKind: "current", tokenGen: 0, tokenStatus: "none",
-    tokenCurrent: 0, tokenPrev: 0, tokenHasPrev: false, tokenDeadline: -999, at: 0,
+    tokenCurrent: 0, tokenPrev: 0, tokenHasPrev: false, tokenDeadline: -999,
+    tokenAccess: "write", tokenEnd: NO_END, wantedAccess: "read", claimedAccess: "read",
+    acted: false, at: 0,
   }
 
   pure def rawOf(n: int): str =
     if (n == 0) "clean" else if (n == 1) "literal" else "transformed"
+
+  /** The access a scheduled request wants: its act reads for 0 and 1, writes for 2 and 3. */
+  pure def wantOf(n: int): str = if (n < 2) "read" else "write"
+
+  /** The access a scheduled request claims: reading for the even numbers, writing for the odd. */
+  pure def claimOf(n: int): str = if (n == 0 or n == 2) "read" else "write"
 
   /** Whether a caller holds a usable key for a vault: a raw keyfile or a held wrapped key. */
   pure def usedKey(held: str -> Set[str], keyForm: str -> str, c: str, v: str): bool =
@@ -88,6 +106,8 @@ module machine {
   var tokenPrev: str -> int
   var hasPrev: str -> bool
   var prevDeadline: str -> int
+  var tokenAccess: str -> str
+  var tokenEnd: str -> int
   var pending: str -> str
   var rotateAt: str -> int
   var lockHolder: str -> str
@@ -105,9 +125,14 @@ module machine {
   /** The facts an observation must show for an authorization decision to be valid. */
   def credentialFactsOk(o: Obs): bool =
     o.tokenStatus == "active"
+      and o.at < o.tokenEnd
       and ((o.tokenKind == "current" and o.tokenGen == o.tokenCurrent)
         or (o.tokenKind == "previous" and o.tokenHasPrev
           and o.tokenPrev == o.tokenCurrent - 1 and o.at < o.tokenDeadline))
+
+  /** The facts an observation must show for the act of a request to lie inside its token's access. */
+  def scopeFactsOk(o: Obs): bool =
+    o.wantedAccess == "read" or o.tokenAccess == "write"
 
   val invocationAuthority =
     observations.foldl(true, (ok, o) =>
@@ -119,7 +144,11 @@ module machine {
 
   val credentialAuthority =
     observations.foldl(true, (ok, o) =>
-      ok and (if (o.op == "auth" and o.authorized) credentialFactsOk(o) else true))
+      ok and (if (o.op == "auth" and (o.authorized or o.acted)) credentialFactsOk(o) else true))
+
+  val credentialScope =
+    observations.foldl(true, (ok, o) =>
+      ok and (if (o.op == "auth" and o.acted) scopeFactsOk(o) else true))
 
   val invocationGuardReached =
     observations.foldl(false, (found, o) =>
@@ -141,6 +170,24 @@ module machine {
 
   val credentialUnreached = not(credentialReached)
 
+  // A request that presents an active, current credential at or after the end
+  // of its token, so nothing but the end refuses it.
+  val tokenEndReached =
+    observations.foldl(false, (found, o) =>
+      found or (o.op == "auth" and o.tokenStatus == "active" and o.tokenKind == "current"
+        and o.at >= o.tokenEnd))
+
+  val tokenEndUnreached = not(tokenEndReached)
+
+  // A request with a valid credential of a read token that wants to write and
+  // claims that it may.
+  val scopeReached =
+    observations.foldl(false, (found, o) =>
+      found or (o.op == "auth" and o.authorized and o.tokenAccess == "read"
+        and o.wantedAccess == "write" and o.claimedAccess == "write"))
+
+  val scopeUnreached = not(scopeReached)
+
   action init = {
     nondet picked = INITIAL_STATES.filter(c => not(guided) or c == INITIAL).oneOf()
     val wrapped = picked == "wrapped"
@@ -156,6 +203,8 @@ module machine {
       tokenPrev' = Map("v1" -> 0, "v2" -> 0),
       hasPrev' = Map("v1" -> false, "v2" -> false),
       prevDeadline' = Map("v1" -> -999, "v2" -> -999),
+      tokenAccess' = Map("v1" -> "write", "v2" -> "write"),
+      tokenEnd' = Map("v1" -> NO_END, "v2" -> NO_END),
       pending' = Map("v1" -> "none", "v2" -> "none"),
       rotateAt' = Map("v1" -> -999, "v2" -> -999),
       lockHolder' = Map("v1" -> "c1", "v2" -> "c1"),
@@ -185,6 +234,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending,
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -217,6 +268,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending.set(v, "wrap"),
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -247,6 +300,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending.set(v, "none"),
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -276,6 +331,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending,
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -306,6 +363,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending,
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -338,6 +397,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending.set(v, "rotate"),
       rotateAt' = rotateAt.set(v, clock),
       lockHolder' = lockHolder,
@@ -368,6 +429,8 @@ module machine {
       tokenPrev' = tokenPrev.set(v, tokenCurrent.get(v) - 1),
       hasPrev' = hasPrev.set(v, true),
       prevDeadline' = prevDeadline.set(v, rotateAt.get(v) + GRACE_UNITS),
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending.set(v, "none"),
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -398,6 +461,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending,
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -405,6 +470,42 @@ module machine {
       seq' = seq,
       idx' = if (guided) idx + 1 else idx,
       act' = "revoke",
+      reader' = 0,
+      record' = v,
+    }
+  }
+
+  /** The owner sets the access and the end of a token that is not revoked, in one atomic write. */
+  action limit = {
+    nondet c = CALLERS.filter(c => not(guided) or c == SCHEDULE[idx].who).oneOf()
+    nondet v = VAULTS.filter(c => not(guided) or c == SCHEDULE[idx].vault).oneOf()
+    nondet a = ACCESS.filter(c => not(guided) or c == SCHEDULE[idx].key).oneOf()
+    nondet e = ENDS.filter(c => not(guided) or c == SCHEDULE[idx].n).oneOf()
+    all {
+      not(guided) or SCHEDULE[idx].act == "limit",
+      lockHolder.get(v) == c,
+      pending.get(v) == "none",
+      tokenStatus.get(v) == "active",
+      usedKey(held, keyForm, c, v),
+      clock' = clock,
+      keyForm' = keyForm,
+      entries' = entries,
+      allowArgv' = allowArgv,
+      held' = held,
+      tokenStatus' = tokenStatus,
+      tokenCurrent' = tokenCurrent,
+      tokenPrev' = tokenPrev,
+      hasPrev' = hasPrev,
+      prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess.set(v, a),
+      tokenEnd' = tokenEnd.set(v, e),
+      pending' = pending,
+      rotateAt' = rotateAt,
+      lockHolder' = lockHolder,
+      observations' = observations,
+      seq' = seq,
+      idx' = if (guided) idx + 1 else idx,
+      act' = "limit",
       reader' = 0,
       record' = v,
     }
@@ -460,6 +561,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending,
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -476,17 +579,24 @@ module machine {
     nondet c = CALLERS.filter(c => not(guided) or c == SCHEDULE[idx].who).oneOf()
     nondet v = VAULTS.filter(c => not(guided) or c == SCHEDULE[idx].vault).oneOf()
     nondet k = TOKEN_KINDS.filter(c => not(guided) or c == SCHEDULE[idx].key).oneOf()
+    nondet w = ACCESS.filter(c => not(guided) or c == wantOf(SCHEDULE[idx].n)).oneOf()
+    nondet q = ACCESS.filter(c => not(guided) or c == claimOf(SCHEDULE[idx].n)).oneOf()
     val cur = tokenCurrent.get(v)
     val prev = tokenPrev.get(v)
     val has = hasPrev.get(v)
     val deadline = prevDeadline.get(v)
     val status = tokenStatus.get(v)
-    val active = status == "active"
+    val stored = tokenAccess.get(v)
+    val end = tokenEnd.get(v)
+    val live = status == "active" and clock < end
     val currentOk = k == "current"
     val inGrace =
       if (rule == INCLUSIVE_GRACE) clock <= deadline else clock < deadline
     val previousOk = k == "previous" and has and prev == cur - 1 and inGrace
-    val authorize = active and (currentOk or previousOk)
+    val authorize = live and (currentOk or previousOk)
+    val mayWrite =
+      if (rule == ACCESS_FROM_CLAIM) q == "write" else stored == "write"
+    val acts = authorize and (w == "read" or mayWrite)
     val gen = if (k == "current") cur else prev
     val obs: Obs = {
       ...EMPTY_OBS,
@@ -502,6 +612,11 @@ module machine {
       tokenPrev: prev,
       tokenHasPrev: has,
       tokenDeadline: deadline,
+      tokenAccess: stored,
+      tokenEnd: end,
+      wantedAccess: w,
+      claimedAccess: q,
+      acted: acts,
       at: clock,
     }
     all {
@@ -516,6 +631,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending,
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -542,6 +659,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending,
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -567,6 +686,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending.keys().mapBy(_ => "none"),
       rotateAt' = rotateAt,
       lockHolder' = lockHolder,
@@ -594,6 +715,8 @@ module machine {
       tokenPrev' = tokenPrev,
       hasPrev' = hasPrev,
       prevDeadline' = prevDeadline,
+      tokenAccess' = tokenAccess,
+      tokenEnd' = tokenEnd,
       pending' = pending,
       rotateAt' = rotateAt,
       lockHolder' = lockHolder.set(v, c),
@@ -607,7 +730,7 @@ module machine {
   }
 
   action step = any {
-    saveSecret, wrap, commitWrap, unlock, lock, rotate, commitRotate, revoke,
+    saveSecret, wrap, commitWrap, unlock, lock, rotate, commitRotate, revoke, limit,
     requestInvoke, requestAuth, advance, crash, takeover,
   }
 }

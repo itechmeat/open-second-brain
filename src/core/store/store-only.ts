@@ -489,7 +489,16 @@ const stillArriving = (root: string): Error =>
  */
 export function refuseArrivingShards(root: string, held: ReadonlySet<StorePartition>): void {
   const unread = STORE_PARTITIONS.filter((p) => !held.has(p));
-  if (holdsShards(root, () => true, unread)) throw stillArriving(root);
+  if (!holdsShards(root, () => true, unread)) return;
+  if (held.size === 0) throw stillArriving(root);
+  // Beside a partition that is here in full, the files may as well be what
+  // `o2b store partition leave --force` left on disk.
+  const dirs = unread.map((p) => partitionDir(root, p)).join(", ");
+  throw new Error(
+    `${dirs} holds records and no store.json yet; let sync finish, or, if this machine left ` +
+      "that partition for good, move that folder out of the store. Stop syncing that folder here " +
+      "first, or it is deleted on the other machines too",
+  );
 }
 
 /** Whether `a` and `b` are one folder, with the links on their way followed. */

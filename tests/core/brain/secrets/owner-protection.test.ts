@@ -195,6 +195,11 @@ const ENTRIES: ReadonlyArray<Entry> = [
   ["tokenStore.tokenMapReadPath", (v, c) => tokenStore.tokenMapReadPath(v, c, ABSENT)],
   ["tokenStore.mintAgentToken", (v, c) => tokenStore.mintAgentToken(v, "t", "tester", c, ABSENT)],
   ["tokenStore.rotateAgentToken", (v, c) => tokenStore.rotateAgentToken(v, "t", c, ABSENT)],
+  ["tokenStore.limitAgentToken", (v, c) => tokenStore.limitAgentToken(v, "t", {}, c, ABSENT)],
+  [
+    "tokenStore.hasLimitedAgentTokenAt",
+    (v) => tokenStore.hasLimitedAgentTokenAt(join(v, "t.json"), ABSENT),
+  ],
   ["tokenStore.revokeAgentToken", (v, c) => tokenStore.revokeAgentToken(v, "t", c, ABSENT)],
   ["tokenStore.listAgentTokens", (v, c) => tokenStore.listAgentTokens(v, c, ABSENT)],
   ["tokenStore.listAgentTokensAt", (v) => tokenStore.listAgentTokensAt(join(v, "t.json"), ABSENT)],

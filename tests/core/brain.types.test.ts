@@ -160,6 +160,8 @@ describe("BRAIN_* const enums", () => {
       // auto-store-migration: the automatic store migration of this
       // machine finished (written by the automatic worker only)
       "store-migration-done",
+      // the last log line of a migration before it imports anything
+      "store-migration-import",
     ]);
     const actual = new Set<string>(Object.values(BRAIN_LOG_EVENT_KIND));
     expect(actual).toEqual(expected);

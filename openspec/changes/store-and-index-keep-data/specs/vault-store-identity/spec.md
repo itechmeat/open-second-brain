@@ -16,6 +16,11 @@ Every command that imports a vault into the store or writes its marker SHALL tak
 - **WHEN** the store holds the log of this vault
 - **THEN** the command stops and names the file to copy and where a copy of it is
 
+#### Scenario: The marker is missing and records of the store cannot be told
+
+- **WHEN** the records of a store outside the vault have arrived only in part or cannot be read in full
+- **THEN** `o2b brain init` writes no marker and names the way out for a vault the store does not hold
+
 #### Scenario: The user is told the id
 
 - **WHEN** `o2b brain init` takes an id from a record of an earlier migration
@@ -38,6 +43,26 @@ A machine that finds records or a log line of a migration another machine began,
 
 - **WHEN** the marks of records another machine imported are in the store and its completion record is not
 - **THEN** the machine waits, and it goes on once that record and the files it names are there
+
+#### Scenario: Two machines began and both were stopped
+
+- **WHEN** two machines of a vault were each stopped at any point of their migration, and sync has brought each the files of the other
+- **THEN** a run that had imported goes before one that had not, of two that are equally far the older one goes on, and the other goes on after it
+
+#### Scenario: The log arrives before the store
+
+- **WHEN** a machine that was stopped before it imported anything has received the log of a machine that began to import, and not yet all files of its store
+- **THEN** the machine waits, whichever of the two began first, and imports nothing the other one did
+
+#### Scenario: A machine is set up again before its records are back
+
+- **WHEN** a machine that had migrated lost its vault folder and its local state, kept its device name, and has received the log and not yet the records of the store, and another machine imported too
+- **THEN** it waits, also when it migrates by itself, and writes no imported record
+
+#### Scenario: The clock was set right between two attempts
+
+- **WHEN** the clock of a machine was wrong during its first attempt and right during the next one, and another machine was stopped too
+- **THEN** one of the two goes on when it is resumed, and the other goes on after it
 
 #### Scenario: The first machine is gone for good
 

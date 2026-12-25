@@ -1,0 +1,1051 @@
+{
+  "version": 1,
+  "schedule": "scope-rotated",
+  "initial": "fresh",
+  "maxSteps": 8,
+  "steps": [
+    "limit",
+    "rotate",
+    "commitRotate",
+    "requestAuth",
+    "requestAuth",
+    "advance",
+    "advance",
+    "requestAuth"
+  ],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "c": null,
+        "e": null,
+        "k": null,
+        "picked": "fresh",
+        "q": null,
+        "r": null,
+        "v": null,
+        "w": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": false,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 0,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": -999,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "null",
+        "rotateAt": {
+          "v1": -999,
+          "v2": -999
+        },
+        "seq": 0,
+        "tokenAccess": {
+          "v1": "write",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 1,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 999,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 0,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "limit",
+      "picks": {
+        "a": "read",
+        "c": "c1",
+        "e": 1,
+        "k": null,
+        "picked": null,
+        "q": null,
+        "r": null,
+        "v": "v1",
+        "w": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "limit",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": false,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 1,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": -999,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "v1",
+        "rotateAt": {
+          "v1": -999,
+          "v2": -999
+        },
+        "seq": 0,
+        "tokenAccess": {
+          "v1": "read",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 1,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 1,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 0,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "rotate",
+      "picks": {
+        "a": null,
+        "c": "c1",
+        "e": null,
+        "k": null,
+        "picked": null,
+        "q": null,
+        "r": null,
+        "v": "v1",
+        "w": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "rotate",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": false,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 2,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [],
+        "pending": {
+          "v1": "rotate",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": -999,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "v1",
+        "rotateAt": {
+          "v1": -1,
+          "v2": -999
+        },
+        "seq": 0,
+        "tokenAccess": {
+          "v1": "read",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 2,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 1,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 0,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "commitRotate",
+      "picks": {
+        "a": null,
+        "c": "c1",
+        "e": null,
+        "k": null,
+        "picked": null,
+        "q": null,
+        "r": null,
+        "v": "v1",
+        "w": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "commitRotate",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": true,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 3,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": 0,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "v1",
+        "rotateAt": {
+          "v1": -1,
+          "v2": -999
+        },
+        "seq": 0,
+        "tokenAccess": {
+          "v1": "read",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 2,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 1,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 1,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "requestAuth",
+      "picks": {
+        "a": null,
+        "c": "c1",
+        "e": null,
+        "k": "previous",
+        "picked": null,
+        "q": "write",
+        "r": null,
+        "v": "v1",
+        "w": "write"
+      },
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "requestAuth",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": true,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 4,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "write",
+            "entryPresent": false,
+            "executed": false,
+            "id": 0,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 1,
+            "tokenHasPrev": true,
+            "tokenKind": "previous",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          }
+        ],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": 0,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "v1",
+        "rotateAt": {
+          "v1": -1,
+          "v2": -999
+        },
+        "seq": 1,
+        "tokenAccess": {
+          "v1": "read",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 2,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 1,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 1,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "requestAuth",
+      "picks": {
+        "a": null,
+        "c": "c1",
+        "e": null,
+        "k": "current",
+        "picked": null,
+        "q": "read",
+        "r": null,
+        "v": "v1",
+        "w": "write"
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "requestAuth",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": -1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": true,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 5,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "write",
+            "entryPresent": false,
+            "executed": false,
+            "id": 0,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 1,
+            "tokenHasPrev": true,
+            "tokenKind": "previous",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          },
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "read",
+            "entryPresent": false,
+            "executed": false,
+            "id": 1,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 2,
+            "tokenHasPrev": true,
+            "tokenKind": "current",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          }
+        ],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": 0,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "v1",
+        "rotateAt": {
+          "v1": -1,
+          "v2": -999
+        },
+        "seq": 2,
+        "tokenAccess": {
+          "v1": "read",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 2,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 1,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 1,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "advance",
+      "picks": {
+        "a": null,
+        "c": null,
+        "e": null,
+        "k": null,
+        "picked": null,
+        "q": null,
+        "r": null,
+        "v": null,
+        "w": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "act": "advance",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": 0,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": true,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 6,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "write",
+            "entryPresent": false,
+            "executed": false,
+            "id": 0,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 1,
+            "tokenHasPrev": true,
+            "tokenKind": "previous",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          },
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "read",
+            "entryPresent": false,
+            "executed": false,
+            "id": 1,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 2,
+            "tokenHasPrev": true,
+            "tokenKind": "current",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          }
+        ],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": 0,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "null",
+        "rotateAt": {
+          "v1": -1,
+          "v2": -999
+        },
+        "seq": 2,
+        "tokenAccess": {
+          "v1": "read",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 2,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 1,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 1,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "advance",
+      "picks": {
+        "a": null,
+        "c": null,
+        "e": null,
+        "k": null,
+        "picked": null,
+        "q": null,
+        "r": null,
+        "v": null,
+        "w": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 7
+        },
+        "act": "advance",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": 1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": true,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 7,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "write",
+            "entryPresent": false,
+            "executed": false,
+            "id": 0,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 1,
+            "tokenHasPrev": true,
+            "tokenKind": "previous",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          },
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "read",
+            "entryPresent": false,
+            "executed": false,
+            "id": 1,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 2,
+            "tokenHasPrev": true,
+            "tokenKind": "current",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          }
+        ],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": 0,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "null",
+        "rotateAt": {
+          "v1": -1,
+          "v2": -999
+        },
+        "seq": 2,
+        "tokenAccess": {
+          "v1": "read",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 2,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 1,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 1,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    },
+    {
+      "action": "requestAuth",
+      "picks": {
+        "a": null,
+        "c": "c1",
+        "e": null,
+        "k": "current",
+        "picked": null,
+        "q": "read",
+        "r": null,
+        "v": "v1",
+        "w": "read"
+      },
+      "vars": {
+        "#meta": {
+          "index": 8
+        },
+        "act": "requestAuth",
+        "allowArgv": {
+          "v1": "echo",
+          "v2": "echo"
+        },
+        "clock": 1,
+        "entries": {
+          "v1": true,
+          "v2": true
+        },
+        "hasPrev": {
+          "v1": true,
+          "v2": false
+        },
+        "held": {
+          "c1": [],
+          "c2": []
+        },
+        "idx": 8,
+        "keyForm": {
+          "v1": "raw",
+          "v2": "raw"
+        },
+        "lockHolder": {
+          "v1": "c1",
+          "v2": "c1"
+        },
+        "observations": [
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "write",
+            "entryPresent": false,
+            "executed": false,
+            "id": 0,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 1,
+            "tokenHasPrev": true,
+            "tokenKind": "previous",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          },
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": -1,
+            "authorized": true,
+            "caller": "c1",
+            "claimedAccess": "read",
+            "entryPresent": false,
+            "executed": false,
+            "id": 1,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 2,
+            "tokenHasPrev": true,
+            "tokenKind": "current",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "write"
+          },
+          {
+            "acted": false,
+            "argv": "echo",
+            "at": 1,
+            "authorized": false,
+            "caller": "c1",
+            "claimedAccess": "read",
+            "entryPresent": false,
+            "executed": false,
+            "id": 2,
+            "keyForm": "raw",
+            "keyHeld": false,
+            "op": "auth",
+            "protectedKind": "clean",
+            "rawKind": "clean",
+            "rawSecret": false,
+            "storedArgv": "echo",
+            "tokenAccess": "read",
+            "tokenCurrent": 2,
+            "tokenDeadline": 0,
+            "tokenEnd": 1,
+            "tokenGen": 2,
+            "tokenHasPrev": true,
+            "tokenKind": "current",
+            "tokenPrev": 1,
+            "tokenStatus": "active",
+            "vault": "v1",
+            "wantedAccess": "read"
+          }
+        ],
+        "pending": {
+          "v1": "none",
+          "v2": "none"
+        },
+        "prevDeadline": {
+          "v1": 0,
+          "v2": -999
+        },
+        "reader": 0,
+        "record": "v1",
+        "rotateAt": {
+          "v1": -1,
+          "v2": -999
+        },
+        "seq": 3,
+        "tokenAccess": {
+          "v1": "read",
+          "v2": "write"
+        },
+        "tokenCurrent": {
+          "v1": 2,
+          "v2": 1
+        },
+        "tokenEnd": {
+          "v1": 1,
+          "v2": 999
+        },
+        "tokenPrev": {
+          "v1": 1,
+          "v2": 0
+        },
+        "tokenStatus": {
+          "v1": "active",
+          "v2": "active"
+        }
+      }
+    }
+  ]
+}

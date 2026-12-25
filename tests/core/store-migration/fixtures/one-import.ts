@@ -37,6 +37,7 @@ import { MIGRATION_HOST } from "../../../helpers/store-migration-operations.ts";
 import { markerOperation, migrationSite } from "../../../helpers/store-migration-site.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./auto-worker.ts";
 import { migrateStore, removeLegacy, rollback } from "./outcome.ts";
+import { isOwnLine } from "./own-lines.ts";
 import { makeVaultFleet, type VaultMachine } from "./vault-fleet.ts";
 
 const FAST = { settleMs: 0 } as const;
@@ -159,7 +160,7 @@ export const ROUTES: Readonly<
 /** The legacy item a record was imported from, without the vault its key names. */
 const itemOf = (r: StoreRecord): string | null => {
   const mark = r.body["migrated"] as Record<"key" | "sum" | "part", unknown> | undefined;
-  return mark === undefined || r.body["event_type"] === "snapshot"
+  return mark === undefined || isOwnLine(r)
     ? null
     : JSON.stringify([mark.key, mark.sum, mark.part]);
 };

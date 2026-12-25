@@ -78,7 +78,7 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
   const sub = argv[0];
   if (sub === undefined || !SUBCOMMANDS.has(sub)) {
     return usageError(
-      "brain settings requires one of get, set, unset, list; see `o2b brain help settings`",
+      "brain settings requires one of get, set, unset, list; see `o2b brain settings --help`",
     );
   }
   const { flags, positional } = parse(argv.slice(1), {

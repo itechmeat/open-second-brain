@@ -9,11 +9,11 @@ An import of a bank bundle that nobody vouched for set the confirmed rules of th
 1. An import without `--trusted-restore` leaves what the owner of the brain decided: a rule held as confirmed, in quarantine or pinned keeps its status, pin and words, and a rule the owner retired stays retired. A rule that is there with the same words is listed as kept and does not count as a failure.
 2. An import with `--trusted-restore` takes effect over the owner's own records, and only for what the bundle holds. Whose rule it is does not change, and what the owner set beside the bundle stays and is named.
 3. A rule the owner forgot stays forgotten in a brain on the store, whichever form the import has.
-4. The import with `--trusted-restore` counts as the owner's own decision. The gate that guards the owner's other commands refuses it in an agent's shell, and the text says that the agent hands the command over.
+4. The import with `--trusted-restore` counts as the owner's own decision. It is one of the owner's commands: the program refuses it without proof of the owner, the gate refuses it in an agent's shell, and the text says that the agent hands the command over.
 5. The state of a rule is read as one thing: the owner's return after a rejection, the reason of a retirement and the deadline of a trial each come from the record that decided them.
 6. The repair that copies the state of a rule to where the pages read it settles: a copy that would change nothing is not written again, and the rule is listed as the owner's work.
 
-**BREAKING** for scripts: `o2b brain bank-import` exits 1 where a rule of the owner's was left in place against a row with other words, and where the owner rejected the rule or, in a brain on the store, retired it in another way or forgot it. It exits 0, no longer 1, where a rule held as confirmed, in quarantine or pinned has the same words as a row of a lower revision. Its JSON gains `preferences.kept` and `preferences.fieldsStanding`.
+**BREAKING** for scripts: `o2b brain bank-import` exits 1 where a rule of the owner's was left in place against a row with other words, and where the owner rejected the rule or, in a brain on the store, retired it in another way or forgot it. It exits 0, no longer 1, where a rule held as confirmed, in quarantine or pinned has the same words as a row of a lower revision. Its JSON gains `preferences.kept`, `preferences.keptAhead` and `preferences.fieldsStanding`.
 
 ## Capabilities
 
