@@ -106,6 +106,7 @@ export const BOARD_DOOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> =
   "./fold-types.ts": ["BoardTopicFold"],
   "./intake.ts": ["SessionIntakeSource"],
   "./machine-settings.ts": ["BoardOpenCommand"],
+  "./observed-record.ts": ["ObservedSettings"],
   "./observed-work.ts": [
     "ObservedAnswer",
     "ObservedCommit",
@@ -114,6 +115,7 @@ export const BOARD_DOOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> =
     "ObservedFailure",
     "ObservedGit",
     "ObservedHost",
+    "ShownLines",
   ],
   "./projection.ts": [
     "BoardAnswer",

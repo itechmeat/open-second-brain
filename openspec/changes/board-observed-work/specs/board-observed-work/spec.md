@@ -2,7 +2,7 @@
 
 ### Requirement: Observed work becomes a card
 
-When a session does work on a request the person typed, the board SHALL hold a `request` card for it in Doing, with a title and a checked quote from that request. Work SHALL mean a file in a git checkout changed by an edit tool without an error, or a commit the session ran and a branch of the repository gained since the request. No wording SHALL decide it. When a worker captures the end of the turn and git answers in its time, the card SHALL be written at the latest by the look after that capture.
+When a session does work on a request the person typed, the board SHALL hold a `request` card for it in Doing, with a title and a checked quote from that request. Work SHALL mean a file in a git checkout changed by an edit tool without an error, or a commit the session ran and a branch of the repository gained since the request. No wording SHALL decide it. When a worker captured the end of the turn and git answers in time, the card SHALL be written by the look that follows.
 
 #### Scenario: A request and an edit
 
@@ -79,7 +79,7 @@ A card from observed work SHALL be named only after a request the transcript mar
 
 ### Requirement: The card follows the work
 
-A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository; when the work changed more files than its record names, no file of the checkout SHALL have any. Its evidence SHALL be the subject of the commit. It SHALL NOT go to Done while a child card is open or when the work changed a file of another repository. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
+A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository; its evidence SHALL be the subject of the commit. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
 
 #### Scenario: Work is committed
 
@@ -101,16 +101,6 @@ A card from observed work SHALL go to Done when the turn that did the work is ov
 - **WHEN** a commit holds one of two changed files and the session ends
 - **THEN** the card is in To do and its note says that one file is not committed
 
-#### Scenario: Work in two repositories
-
-- **WHEN** the session changed files in two repositories, committed all of them and ends
-- **THEN** the card is in To do and its note says that work in another repository was not checked
-
-#### Scenario: A child card is open
-
-- **WHEN** the work is committed, a child of the card is open and the session ends
-- **THEN** the card is in To do with a note that names the child, and in Done at a look after the child was closed
-
 #### Scenario: A killed session
 
 - **WHEN** a session is killed after an edit
@@ -121,15 +111,24 @@ A card from observed work SHALL go to Done when the turn that did the work is ov
 - **WHEN** the person commits the open file by hand within seven days
 - **THEN** the card goes to Done at the next event
 
-#### Scenario: Nothing happened for more than seven days
-
-- **WHEN** the first event comes after the seven days and the card is still in Doing
-- **THEN** one last look takes it to Done or To do, and then the record goes
-
 #### Scenario: History was rewritten
 
 - **WHEN** the commit is amended or rebased before the board looks
 - **THEN** the card still goes to Done
+
+### Requirement: What was not checked is not called done
+
+A card from observed work SHALL NOT go to Done while a child card is open, or when the work changed a file of another repository, which is not asked. When the work changed more files than its record names, no file of the checkout SHALL have uncommitted changes. When its session ended it SHALL go to To do with a note that names the cause. Files in no repository SHALL be left out.
+
+#### Scenario: Work in two repositories
+
+- **WHEN** the session changed files in two repositories, committed all of them and ends
+- **THEN** the card is in To do and its note says that work in another repository was not checked
+
+#### Scenario: A child card is open
+
+- **WHEN** the work is committed, a child of the card is open and the session ends
+- **THEN** the card is in To do with a note that names the child, and in Done at a look after the child was closed
 
 ### Requirement: A removed folder or a slow git loses no card
 
@@ -185,7 +184,7 @@ The rule SHALL change only cards it made whose column nobody else changed. When 
 
 ### Requirement: Observed work stays on the device
 
-The record of a session's work SHALL lie in this device's state, SHALL hold no text of a request and at most 64 changed paths, beside those of edits without an answer yet, and SHALL go seven days after its last change, once a last look left no card in Doing; a last look that fails SHALL be repeated for at most seven more days. Without the private partition nothing SHALL be recorded, and leaving or losing the partition SHALL remove the records. With capture off nothing SHALL be observed, and the next event a worker looks after SHALL remove the records.
+The record of a session's work SHALL lie in this device's state, SHALL hold no text of a request and at most 64 changed paths, beside those of edits without an answer yet. Without the private partition nothing SHALL be recorded, and leaving or losing the partition SHALL remove the records. With capture off nothing SHALL be observed, and the next event a worker looks after SHALL remove the records.
 
 #### Scenario: A machine without the private partition
 
@@ -196,3 +195,12 @@ The record of a session's work SHALL lie in this device's state, SHALL hold no t
 
 - **WHEN** the private partition is taken off a machine that observed work
 - **THEN** no record of observed work is left on it
+
+### Requirement: A record goes after a last look
+
+The record of a session's work SHALL go seven days after its last change. When its card is still in Doing it SHALL get one last look first, which takes the session as ended; a last look that fails SHALL be repeated for at most seven more days.
+
+#### Scenario: Nothing happened for more than seven days
+
+- **WHEN** the first event comes after the seven days and the card is still in Doing
+- **THEN** one last look takes it to Done or To do, and then the record goes
