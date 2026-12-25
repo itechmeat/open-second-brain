@@ -46,6 +46,7 @@ import {
 import {
   ENTRIES,
   entriesPart,
+  isThere,
   mergeMcpServers,
   naming,
   plainEntries,
@@ -75,6 +76,7 @@ import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,
   keptByUser,
+  namingCopies,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
@@ -161,7 +163,9 @@ const defaultRunner: CopilotRunner = {
         cmd: ["copilot", "--version"],
         stdout: "pipe",
         stderr: "pipe",
-        // The session's PATH in the shared MCP process; nothing elsewhere.
+        // The path `run` starts it from, which may have changed since this
+        // process began; the session's in the shared MCP process.
+        env: { ...process.env },
         ...callerSpawnEnv(),
       });
       return r.exitCode === 0;
@@ -221,15 +225,9 @@ function fallbackPath(env: HostPlace): string {
   return join(base, "github-copilot", "mcp.json");
 }
 
-/** The file this host is read from: the recorded one where the caller works on what is recorded. */
-function filePath(env: InstallEnv): string {
-  const stored = env.recordedFiles ? readManifest(env.vault).installs[TARGET] : undefined;
-  return stored?.fallback_file ?? fallbackPath(env);
-}
-
 /** Our entries in the file; none when it cannot be read. */
 function entriesInFile(env: InstallEnv) {
-  const found = serversOnDisk(ENTRY_FORM, filePath(env));
+  const found = serversOnDisk(ENTRY_FORM, fallbackPath(env));
   return "problem" in found ? {} : plainEntries(found.servers, ENTRY_FORM);
 }
 
@@ -241,7 +239,7 @@ function usesCli(env: InstallEnv): boolean {
   if (!activeRunner.available()) return false;
   const recorded = readManifest(env.vault).installs[TARGET]?.operation === "subprocess";
   if (recorded && activeRunner.list(env).names.length > 0) return true;
-  const found = serversOnDisk(ENTRY_FORM, filePath(env));
+  const found = serversOnDisk(ENTRY_FORM, fallbackPath(env));
   return "servers" in found && Object.keys(plainEntries(found.servers, ENTRY_FORM)).length === 0;
 }
 
@@ -260,9 +258,10 @@ function applyViaCli(
   stderr: NodeJS.WriteStream | NodeJS.WritableStream,
 ): boolean {
   // best-effort remove
-  for (const name of [O2B_KEY_FULL, O2B_KEY_WRITER]) {
-    activeRunner.run(["mcp", "remove", name], env);
-  }
+  const removeBoth = (): void => {
+    for (const name of SERVER_NAMES) activeRunner.run(["mcp", "remove", name], env);
+  };
+  removeBoth();
   for (const [name, entry] of [
     [O2B_KEY_FULL, payload.full],
     [O2B_KEY_WRITER, payload.writer],
@@ -270,6 +269,8 @@ function applyViaCli(
     const r = activeRunner.run(addArgs(name, entry), env);
     if (r.exitCode !== 0) {
       stderr.write(`copilot mcp add failed for ${name} (exit ${r.exitCode}): ${r.stderr.trim()}\n`);
+      // The file gets both: one left here would outlive its uninstall.
+      removeBoth();
       return false;
     }
   }
@@ -285,7 +286,7 @@ function applyViaCli(
  * hand unless forced, and writes nothing over ones that are current.
  */
 function applyViaFile(env: InstallEnv, payload: McpPayload, opts: ApplyOpts): ApplyResult {
-  const path = filePath(env);
+  const path = fallbackPath(env);
   const raw = readHostFile(path);
   const servers = naming(path, () => serversIn(raw));
   const part = entriesPart(ENTRIES, servers, payload, ENTRY_FORM);
@@ -361,6 +362,7 @@ function uninstallViaFile(
 export const copilotCliAdapter: InstallAdapter = {
   target: TARGET,
   label: LABEL,
+  hostKeys: ENTRY_FORM.hostKeys,
   entriesFile: fallbackPath,
 
   detect(env: InstallEnv): DetectResult {
@@ -387,7 +389,7 @@ export const copilotCliAdapter: InstallAdapter = {
         }
       }
     }
-    const fb = filePath(env);
+    const fb = fallbackPath(env);
     const found = serversOnDisk(ENTRY_FORM, fb);
     if ("problem" in found) {
       return { target: TARGET, status: "drift", configPath: fb, notes: [found.problem] };
@@ -426,7 +428,7 @@ export const copilotCliAdapter: InstallAdapter = {
       };
     }
     if (activeRunner.available()) {
-      const path = filePath(env);
+      const path = fallbackPath(env);
       return {
         target: TARGET,
         steps: [
@@ -483,7 +485,8 @@ export const copilotCliAdapter: InstallAdapter = {
       }
     }
     result ??= applyViaFile(env, payload, opts);
-    if (!opts.dryRun) recordEntry(env, result.manifest);
+    const { manifest, copies = [] } = result;
+    if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));
     return result;
   },
 
@@ -537,7 +540,9 @@ export const copilotCliAdapter: InstallAdapter = {
     // impossible: the next `o2b uninstall` finds no entry, throws
     // `manifest-missing` and demands `--force-from-snippet` for a server
     // the host still has. grok already guards this; this adapter did not.
-    if (!opts.dryRun && !failed) removeEntry(env.vault, TARGET);
+    if (!opts.dryRun && !failed) {
+      namingCopies(TARGET, copies, () => removeEntry(env.vault, TARGET));
+    }
     return {
       target: TARGET,
       removed_keys,
@@ -610,14 +615,14 @@ export const copilotCliAdapter: InstallAdapter = {
       };
     }
     // file-fallback path
-    const path = stored.fallback_file ?? fallbackPath(env);
+    const path = fallbackPath(env);
     const drift = (detail: string): VerifyResult => ({
       target: TARGET,
       status: "drift",
       details: [detail],
       fix_hint: FIX_HINT,
     });
-    if (!hostFileExists(path)) return drift(`fallback file missing: ${path}`);
+    if (!isThere(path)) return drift(`fallback file missing: ${path}`);
     const found = serversOnDisk(ENTRY_FORM, path);
     if ("problem" in found) return drift(found.problem);
     if (!SERVER_NAMES.every((name) => Object.hasOwn(found.servers, name))) {

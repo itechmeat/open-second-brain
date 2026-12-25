@@ -105,6 +105,10 @@ export const BOOTSTRAP_EXIT = Object.freeze({
 
 class BootstrapUsageError extends Error {}
 
+/** One line per copy, in the words of `../install/render.ts`, which this command does not load. */
+const copyLines = (copies: ReadonlyArray<string> = []): ReadonlyArray<string> =>
+  copies.map((path) => `copy of the file as it was: ${path}`);
+
 interface ParsedBootstrapArgs {
   readonly target: string | null;
   readonly agent: string | null;
@@ -489,6 +493,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
 
   // ----- registration ---------------------------------------------------
   let manifest: ManifestEntry | null = null;
+  let copies: ReadonlyArray<string> | undefined;
   let printedPayload = "";
   if (mode !== "verify-only") {
     const adapter = defaultRegistry.get(target);
@@ -549,6 +554,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       result = adapter.apply(adapter.plan(payload, env), payload, env, opts);
     } catch (e) {
       if (e instanceof InstallError) {
+        for (const line of copyLines(e.copies)) process.stderr.write(`${line}\n`);
         process.stderr.write(`error: ${e.message}\n`);
         if (e.hint !== undefined) process.stderr.write(`hint: ${e.hint}\n`);
         // The mint already happened: the material is live in the store
@@ -576,6 +582,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       throw e;
     }
     manifest = result.manifest;
+    copies = result.copies;
     printedPayload = capture.text();
   }
 
@@ -601,6 +608,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       `  registration: ${manifest.config_path ?? "(no config file)"}` +
         (owned.length > 0 ? ` (owned: ${owned.join(", ")})` : ""),
     );
+    for (const line of copyLines(copies)) out.push(`  ${line}`);
   }
   if (mode === "print") {
     if (printedPayload.length > 0) out.push(printedPayload.trimEnd());
@@ -724,6 +732,7 @@ async function runRemove(input: RemoveInput): Promise<number> {
       });
     } catch (e) {
       if (e instanceof InstallError) {
+        for (const line of copyLines(e.copies)) process.stderr.write(`${line}\n`);
         process.stderr.write(`error: ${e.message}\n`);
         if (e.hint !== undefined) process.stderr.write(`hint: ${e.hint}\n`);
         // The receipt entry survives so a retry can find what is left.
@@ -737,6 +746,7 @@ async function runRemove(input: RemoveInput): Promise<number> {
         ? `  registration: removed ${removed.join(", ")}`
         : "  registration: nothing left to remove",
     );
+    for (const line of copyLines(result.copies)) out.push(`  ${line}`);
     for (const [what, why] of result.skipped) out.push(`  skipped: ${what} (${why})`);
   } else if (entry.mode === "print") {
     out.push("  registration: print-and-paste wrote no harness config; nothing to remove");

@@ -34,7 +34,8 @@
  *
  * Releases up to v1.3.0 wrote `~/.config/opencode/mcp.json` with an
  * `mcpServers` key, a file opencode never reads. `apply` moves our two
- * entries out of that file (and deletes it when nothing else is left).
+ * entries out of that file (and deletes it when nothing else is left),
+ * and an uninstall takes them out as well.
  * It is read and judged before the first write, like the main file.
  */
 
@@ -62,6 +63,7 @@ import {
   O2B_KEY_WRITER,
   entriesPart,
   entryOver,
+  isThere,
   mergeMcpServers,
   naming,
   parseRoot,
@@ -93,6 +95,7 @@ import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,
   keptByUser,
+  namingCopies,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
@@ -131,17 +134,8 @@ function configPath(env: HostPlace): string {
   // both (or neither) the `.json` file keeps today's behavior.
   // A `.json` link to a removed file is not present; a `.jsonc` link to a
   // file not written yet is where the operator wants it.
-  if (!hasFile(join(dir, CONFIG_FILENAME)) && (hasFile(jsonc) || isLink(jsonc))) return jsonc;
+  if (!isThere(join(dir, CONFIG_FILENAME)) && (isThere(jsonc) || isLink(jsonc))) return jsonc;
   return join(dir, CONFIG_FILENAME);
-}
-
-/** Whether the file is there; one that cannot be looked at, its folder being away, counts. */
-function hasFile(path: string): boolean {
-  try {
-    return hostFileExists(path);
-  } catch {
-    return true;
-  }
 }
 
 const isLink = (path: string): boolean =>
@@ -179,12 +173,18 @@ const V1_FORM = { ...ENTRY_FORM, topLevelKey: "mcp", newEntryKeys: { enabled: tr
 /** The V2 shape, whose docs say "Use `disabled`, not an `enabled` field". */
 const V2_FORM = { ...ENTRY_FORM, newEntryKeys: { disabled: false } };
 
-/** What the user set in an entry of the V1 shape, as a V2 entry says it. */
+/**
+ * What the user set in an entry of the V1 shape, as a V2 entry says it: the
+ * switch is `disabled`, and one time limit is one for each phase, as the
+ * migration of opencode itself writes it.
+ */
 function hostKeysMoved(entry: unknown): Record<string, unknown> | undefined {
   if (entry === null || typeof entry !== "object") return undefined;
-  const { cwd, enabled, disabled } = entry as Record<string, unknown>;
+  const { enabled, disabled, timeout, ...rest } = entry as Record<string, unknown>;
+  const phases = { startup: timeout, catalog: timeout, execution: timeout };
   return {
-    ...(cwd === undefined ? {} : { cwd }),
+    ...rest,
+    ...(timeout === undefined ? {} : { timeout: typeof timeout === "number" ? phases : timeout }),
     disabled: enabled === false || disabled === true,
   };
 }
@@ -211,7 +211,7 @@ interface ConfigState {
 function resolveConfigState(env: InstallEnv): ConfigState {
   const path = configPath(env);
   const absent = { path, exists: false, raw: "", jsonc: false, v2: false, parsed: {} };
-  if (!hasFile(path)) return absent;
+  if (!isThere(path)) return absent;
   let raw = "";
   let jsonc = false;
   try {
@@ -383,13 +383,16 @@ function readOldFile(env: InstallEnv): OldFile | null {
   return servers !== null && hasO2bKeyIn(servers) ? { path, raw, servers } : null;
 }
 
-/** What is to be done about the old file, or null; one that cannot be read is an error of `apply`. */
-function oldFileNote(env: InstallEnv): string | null {
+/**
+ * What is to be done about the old file, or null. One that cannot be read is
+ * an error of `apply`, and none of ours where no record names this host.
+ */
+function oldFileNote(env: InstallEnv, recorded = true): string | null {
   try {
     const old = readOldFile(env);
     return old && `our entries also sit in ${old.path}, which opencode does not read`;
   } catch (e) {
-    return (e as Error).message;
+    return recorded ? (e as Error).message : null;
   }
 }
 
@@ -533,12 +536,9 @@ function uninstallConfig(
       "o2b uninstall --target opencode --apply --force-from-snippet",
     );
   }
-  if (!hostFileExists(path)) {
-    skipped.push([path, "config file no longer present"]);
-    if (!opts.dryRun) removeEntry(env.vault, "opencode");
-    return { target: "opencode", removed_keys, removed_paths, skipped };
-  }
   if (state.parsed === null) throw state.problem!;
+  const old = readOldFile(env);
+  if (!state.exists) skipped.push([path, "config file no longer present"]);
   // Remove what is ours under either shape, exactly: user keys are
   // never touched, and an absent key is a byte-identical no-op.
   for (const shapePath of [V2_SHAPE_PATH, V1_SHAPE_PATH]) {
@@ -558,16 +558,30 @@ function uninstallConfig(
       throw refusable(e, path);
     }
   }
-  const copy = opts.dryRun
-    ? null
-    : replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: raw });
-  if (!opts.dryRun) removeEntry(env.vault, "opencode");
+  // An update would install the host again from entries left in the old file.
+  const oldNext = old && withoutOurs(old);
+  for (const key of OUR_KEYS) {
+    if (old !== null && Object.hasOwn(old.servers, key)) removed_keys.push(`mcpServers.${key}`);
+  }
+  if (old !== null && oldNext === null) removed_paths.push(old.path);
+  const copies: string[] = [];
+  const replace = (file: string, before: string, text: string | null): void => {
+    const copy = replaceHostFile(file, text, { ...HOST_FILE_WRITE, expectBefore: before });
+    if (copy !== null) copies.push(copy);
+  };
+  if (!opts.dryRun) {
+    namingCopies("opencode", copies, () => {
+      if (state.exists) replace(path, raw, next);
+      if (old !== null) replace(old.path, old.raw, oldNext);
+      removeEntry(env.vault, "opencode");
+    });
+  }
   return {
     target: "opencode",
     removed_keys,
     removed_paths,
     skipped,
-    ...(copy !== null && { copies: [copy] }),
+    ...(copies.length > 0 && { copies }),
   };
 }
 
@@ -665,6 +679,15 @@ function pluginPath(env: InstallEnv): string {
   return join(opencodeDir(env), "plugins", OPENCODE_PLUGIN_FILENAME);
 }
 
+/** Whether anything stands at the path, a link that leads nowhere included. */
+function isTaken(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Reads the installed plugin copy, or null when the path is absent,
  * not a regular file, or unreadable. Callers treat null as "needs
@@ -701,7 +724,7 @@ export const opencodeAdapter = {
     // A record of the file opencode reads: what is left in the old one was
     // taken out there by the user, and is no install.
     if (recorded !== undefined && recorded.config_path !== path) return found;
-    const note = oldFileNote(env);
+    const note = oldFileNote(env, recorded !== undefined);
     return note === null ? found : { ...found, status: "drift", configPath: path, notes: [note] };
   },
 
@@ -757,30 +780,39 @@ export const opencodeAdapter = {
       if (copy !== null) copies.push(copy);
       steps += 1;
     };
-    replace(state.path, state.raw, next);
-    if (old !== null && !edited.old) replace(old.path, old.raw, withoutOurs(old));
-
     const plugin = pluginPath(env);
-    let present = readPluginCopy(plugin);
-    // A stray directory or special file at the plugin path must not abort
-    // the install; it gets another name beside it.
-    if (!opts.dryRun && present === null && existsSync(plugin)) copies.push(moveAside(plugin));
-    present ??= "";
-    // The product's own file, readable like any other plugin.
-    replace(plugin, present, installedPluginContent(), {});
-
     const stored = readManifest(env.vault).installs["opencode"];
     const shapePath = state.v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH;
-    const manifest: ManifestEntry = {
-      target: "opencode",
-      applied_at: steps === 0 && stored ? stored.applied_at : env.now.toISOString(),
-      operation: "json-merge",
-      config_path: state.path,
-      owned_keys: OUR_KEYS.map((key) => `${shapePath.join(".")}.${key}`),
-      owned_paths: [plugin],
-      written: { [ENTRIES]: writtenHash(entriesPart(ENTRIES, null, payload, ENTRY_FORM).next) },
+    const record = (): ManifestEntry => {
+      const entry: ManifestEntry = {
+        target: "opencode",
+        applied_at: steps === 0 && stored ? stored.applied_at : env.now.toISOString(),
+        operation: "json-merge",
+        config_path: state.path,
+        owned_keys: OUR_KEYS.map((key) => `${shapePath.join(".")}.${key}`),
+        owned_paths: [plugin],
+        written: { [ENTRIES]: writtenHash(entriesPart(ENTRIES, null, payload, ENTRY_FORM).next) },
+      };
+      if (!opts.dryRun) recordEntry(env, entry);
+      return entry;
     };
-    if (!opts.dryRun) recordEntry(env, manifest);
+    const manifest = namingCopies(base.target, copies, () => {
+      replace(state.path, state.raw, next);
+      try {
+        if (old !== null && !edited.old) replace(old.path, old.raw, withoutOurs(old));
+        const present = readPluginCopy(plugin);
+        // A stray directory, link or special file at the plugin path must
+        // not abort the install; it gets another name beside it.
+        if (!opts.dryRun && present === null && isTaken(plugin)) copies.push(moveAside(plugin));
+        // The product's own file, readable like any other plugin.
+        replace(plugin, present ?? "", installedPluginContent(), {});
+      } catch (exc) {
+        // The entries are in place: the next run has to know them as ours.
+        if (steps > 0) record();
+        throw exc;
+      }
+      return record();
+    });
     if (kept.length > 0) throw keptByUser(base.target, kept, copies);
     return {
       target: "opencode",
@@ -836,7 +868,7 @@ export const opencodeAdapter = {
     assertManifestWritable(env.vault, opts);
     const result = uninstallConfig(env, resolveConfigState(env), opts);
     const plugin = pluginPath(env);
-    if (!existsSync(plugin)) return result;
+    if (!isTaken(plugin)) return result;
     try {
       const copies = [...(result.copies ?? [])];
       if (!opts.dryRun) {

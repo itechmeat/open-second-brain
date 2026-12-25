@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -18,6 +18,8 @@ import { buildPayload } from "../../../../src/core/install/payload.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
+import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import * as hosts from "../fixtures/host-files.ts";
 
 let vault: string;
 let home: string;
@@ -494,4 +496,39 @@ describe("uninstall does not forget an install it failed to remove", () => {
     expect(again.skipped.length).toBe(1);
     expect(readManifest(vault).installs["copilot-cli"]).toBeUndefined();
   });
+});
+
+test("a registration its command line half made does not stay there", () => {
+  const place = hosts.placeIn(home);
+  const registry = new Set<string>();
+  setCopilotRunner({
+    available: () => true,
+    list: () => ({ ok: true, names: [...registry] }),
+    run: ([, action, name = ""]) => {
+      if (action === "remove") registry.delete(name);
+      else if (name === hosts.WRITER) return { exitCode: 1, stdout: "", stderr: "refused" };
+      else registry.add(name);
+      return { exitCode: 0, stdout: "", stderr: "" };
+    },
+  });
+  hosts.install("copilot-cli", hosts.envOf(place, hosts.THEN));
+  expect([...registry]).toEqual([]);
+  const file = join(place.home, ".config", "github-copilot", "mcp.json");
+  expect(Object.keys(hosts.serversIn(file, ["mcpServers"]))).toEqual([hosts.FULL, hosts.WRITER]);
+});
+
+test.skipIf(IS_WINDOWS)("the command line is looked for on the search path as it is now", () => {
+  const path = process.env["PATH"];
+  const program = join(home, "copilot");
+  writeFileSync(program, "#!/bin/sh\nexit 0\n");
+  chmodSync(program, 0o755);
+  const present = () => copilotCliAdapter.detect(env()).notes.length === 0;
+  try {
+    process.env["PATH"] = home;
+    expect(present()).toBe(true);
+    rmSync(program);
+    expect(present()).toBe(false);
+  } finally {
+    process.env["PATH"] = path;
+  }
 });

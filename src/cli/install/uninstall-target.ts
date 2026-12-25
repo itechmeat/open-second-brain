@@ -182,7 +182,8 @@ export async function cmdUninstallTarget(argv: string[]): Promise<number> {
     process.stdout.write(lines.join("\n"));
     return 0;
   } catch (e) {
-    for (const line of copyLines(copies)) process.stderr.write(`${line}\n`);
+    const replaced = copies ?? (e instanceof InstallError ? e.copies : undefined);
+    for (const line of copyLines(replaced)) process.stderr.write(`${line}\n`);
     if (e instanceof InstallError) {
       process.stderr.write(`error: ${e.message}\n`);
       if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);

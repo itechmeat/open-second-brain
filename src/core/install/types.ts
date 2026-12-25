@@ -11,7 +11,7 @@
  */
 
 import type { ResolvedSessionRoot, SessionRuntimeId } from "../runtime/index.ts";
-import type { InstallTargetId } from "../paths/index.ts";
+import { MissingOperationError, type InstallTargetId } from "../paths/index.ts";
 import type { BrainInstallConfig } from "../brain/types.ts";
 import type { InstallOrigin } from "./origin.ts";
 
@@ -285,6 +285,28 @@ export class InstallError extends Error {
   }
 }
 
+/**
+ * Run the steps that change the files of a host, each of which puts the copy
+ * it made into `copies`. When one fails, its error names the copies made
+ * until then.
+ */
+export function namingCopies<T>(
+  target: InstallTargetId,
+  copies: ReadonlyArray<string>,
+  run: () => T,
+): T {
+  try {
+    return run();
+  } catch (exc) {
+    if (copies.length === 0 || exc instanceof MissingOperationError) throw exc;
+    if (exc instanceof InstallError && exc.copies !== undefined) throw exc;
+    const [kind, hint] = exc instanceof InstallError ? [exc.kind, exc.hint] : (["other"] as const);
+    const error = new InstallError((exc as Error).message, target, kind, hint, copies);
+    error.cause = exc;
+    throw error;
+  }
+}
+
 /** The refusal of an update or an install that names the files it keeps; `copies` are of others it wrote. */
 export function keptByUser(
   target: InstallTargetId,
@@ -292,8 +314,8 @@ export function keptByUser(
   copies?: ReadonlyArray<string>,
 ): InstallError {
   return new InstallError(
-    `${target}: ${files.join(" and ")} appears hand-edited after the last install: our entry ` +
-      "there was changed or removed. Refusing to overwrite.",
+    `${target}: ${files.join(" and ")} ${files.length > 1 ? "appear" : "appears"} hand-edited ` +
+      "after the last install: our entry there was changed or removed. Refusing to overwrite.",
     target,
     "user-modified-block",
     `re-run with --force to overwrite, or run \`o2b uninstall --target ${target} --apply\` first`,

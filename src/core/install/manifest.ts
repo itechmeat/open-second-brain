@@ -111,7 +111,7 @@ const NO_VAULT = "";
  * The guard {@link writeManifest} runs, for an adapter to run before its
  * first write to the host's config: a refused vault (frozen, migrating, a
  * swapped identity) then leaves the host config as it was, never changed
- * and unrecorded. A dry run writes nothing and previews. An install that
+ * and unrecorded. So does a manifest that cannot be read. A dry run writes nothing and previews. An install that
  * names no vault keeps its manifest in the device-local state, so it is
  * held by the freeze of this machine, read through the no-vault root;
  * resolving the empty path as a vault would judge whatever directory the
@@ -121,6 +121,7 @@ export function assertManifestWritable(vault: string, opts: { readonly dryRun: b
   if (opts.dryRun) return;
   if (vault === NO_VAULT) assertStoreContentWrite(null);
   else assertVaultIdentityForWrite(vault);
+  readManifest(vault);
 }
 
 export function removeEntry(vault: string, target: string): void {

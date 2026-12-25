@@ -242,11 +242,12 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     label: "copies of an agent's changed config files",
     location:
       "<file>.bak.<milliseconds> beside each config or instruction file, and beside the file a " +
-      "link of that name leads to",
+      "link of that name leads to; the same name for a plugin entry of opencode that was moved " +
+      "aside, and beside the skill folder of Pi for a folder that stood where our link goes",
     carries_memory: false,
     created_by:
-      "`o2b install --apply`, `o2b setup --apply`, `o2b update` and `o2b uninstall --apply`, " +
-      "each time one of them changes such a file",
+      "`o2b install --apply`, `o2b setup --apply`, `o2b update`, `o2b uninstall --apply` " +
+      "and `o2b bootstrap`, each time one of them changes such a file",
     removed_by: "deleting the copies yourself - nothing in this tool prunes them",
     note:
       "The file as it was before the change, with everything in it, a key of another server " +
@@ -614,13 +615,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
 export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
   [
     "src/cli/install/install.ts",
-    "it hands the home folder to the check of a connection, which starts the registered server " +
-      "there as the host would; it builds no path from it and writes nothing there",
-  ],
-  [
-    "src/cli/setup.ts",
-    "it hands the home folder to the check of a connection, as `o2b install --check` does; it " +
-      "builds no path from it and writes nothing there",
+    "it hands the home folder to the check of a connection, for `o2b setup` too, which starts " +
+      "the registered server there as the host would; it builds no path from it and writes nothing there",
   ],
   [
     "src/core/paths/host-memory-facts.ts",

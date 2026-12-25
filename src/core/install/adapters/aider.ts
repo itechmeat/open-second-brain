@@ -50,6 +50,7 @@ import {
 import {
   InstallError,
   keptByUser,
+  namingCopies,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
@@ -76,9 +77,14 @@ const FIX_HINT = `o2b install --target ${TARGET} --apply`;
 const BLOCK = "block";
 const SIDECAR_FILE = "aider-context.md";
 
+/**
+ * The file Aider reads. A caller that works on what is recorded gets the
+ * recorded one while the block there names our context file: other files
+ * hold blocks of ours too, for other hosts.
+ */
 function resolveConfPath(env: InstallEnv): string {
   const recorded = env.recordedFiles && readManifest(env.vault).installs[TARGET]?.config_path;
-  if (recorded) return recorded;
+  if (recorded && namesContext(blockText(readSafe(recorded)))) return recorded;
   if (env.env["AIDER_CONFIG"]) return env.env["AIDER_CONFIG"];
   const local = join(env.cwd, ".aider.conf.yml");
   if (existsSync(local)) return local;
@@ -129,6 +135,8 @@ function sidecarIn(block: string): string | undefined {
   return /^ {2}- (.+)$/m.exec(block)?.[1];
 }
 
+const namesContext = (block: string): boolean => basename(sidecarIn(block) ?? "") === SIDECAR_FILE;
+
 /** The vault whose context file our block names. */
 function vaultOf(block: string, env: InstallEnv): string | undefined {
   const sidecar = sidecarIn(block);
@@ -146,9 +154,7 @@ function blockPart(present: string, sidecar: string): WrittenPart {
     next: renderManagedBody(sidecar),
     // Every version wrote these lines; only the folder of the context file differs.
     ours: () =>
-      named !== undefined &&
-      basename(named) === SIDECAR_FILE &&
-      present === renderManagedBody(named),
+      named !== undefined && namesContext(present) && present === renderManagedBody(named),
   };
 }
 
@@ -242,13 +248,14 @@ export const aiderAdapter: InstallAdapter = {
       owned_block_marker: "# >>> open-second-brain managed >>>",
       written: { [BLOCK]: writtenHash(part.next) },
     };
-    if (!opts.dryRun) recordEntry(env, manifest);
+    const copies = copy === null ? [] : [copy];
+    if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));
 
     return {
       target: TARGET,
       manifest,
       steps_executed: steps,
-      ...(copy !== null && { copies: [copy] }),
+      ...(copies.length > 0 && { copies }),
     };
   },
 
@@ -287,24 +294,26 @@ export const aiderAdapter: InstallAdapter = {
       skipped.push([conf, "config file no longer present"]);
     }
 
-    // Remove sidecar file
-    const sidecarTargets = stored?.owned_paths ?? [resolveSidecarPath(env, {})];
-    for (const t of sidecarTargets) {
-      if (existsSync(t)) {
-        if (!opts.dryRun) rmSync(t, { force: true });
-        removed_paths.push(t);
-      } else {
-        skipped.push([t, "sidecar file no longer present"]);
+    const copies = copy === null ? [] : [copy];
+    namingCopies(TARGET, copies, () => {
+      // Remove sidecar file
+      const sidecarTargets = stored?.owned_paths ?? [resolveSidecarPath(env, {})];
+      for (const t of sidecarTargets) {
+        if (existsSync(t)) {
+          if (!opts.dryRun) rmSync(t, { force: true });
+          removed_paths.push(t);
+        } else {
+          skipped.push([t, "sidecar file no longer present"]);
+        }
       }
-    }
-
-    if (!opts.dryRun) removeEntry(env.vault, TARGET);
+      if (!opts.dryRun) removeEntry(env.vault, TARGET);
+    });
     return {
       target: TARGET,
       removed_keys: [],
       removed_paths,
       skipped,
-      ...(copy !== null && { copies: [copy] }),
+      ...(copies.length > 0 && { copies }),
     };
   },
 

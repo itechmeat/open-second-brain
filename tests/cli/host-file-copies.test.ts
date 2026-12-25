@@ -3,11 +3,20 @@
  * before, in the text a person reads and in the JSON a program does.
  */
 import { beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { homeEnv } from "../helpers/platform.ts";
+import { pathWithLauncher } from "../helpers/launcher-path.ts";
+import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
@@ -39,6 +48,8 @@ beforeEach(() => {
     XDG_CONFIG_HOME: join(home, "xdg"),
     XDG_STATE_HOME: join(home, "state"),
     VAULT_DIR: "",
+    // The setup starts the servers it registered.
+    PATH: pathWithLauncher(),
   };
   configure("UTC");
   writeFileSync(cursorFile(), '{ "theme": "dark" }\n');
@@ -46,19 +57,20 @@ beforeEach(() => {
 });
 
 const cursorFile = () => join(home, ".cursor", "mcp.json");
+const opencodeFolder = () => join(home, "xdg", "opencode");
 const run = (...args: string[]) => runCli(args, { env, cwd: home, subprocess: true });
 const copiesIn = (folder: string) =>
-  readdirSync(folder)
+  (existsSync(folder) ? readdirSync(folder) : [])
     .filter((name) => name.includes(".bak."))
     .map((name) => join(folder, name));
 
 /** The copies a command made, by what stands in the folders before and after it. */
 async function made(command: () => ReturnType<typeof run>) {
-  const all = () => [...copiesIn(join(home, ".cursor")), ...copiesIn(vault)];
+  const all = () => [join(home, ".cursor"), opencodeFolder(), vault].flatMap(copiesIn);
   const before = all();
-  const { stdout, stderr } = await command();
+  const { stdout, stderr, returncode } = await command();
   const copies = all().filter((path) => !before.includes(path));
-  return { stdout, stderr, copies };
+  return { stdout, stderr, returncode, copies };
 }
 
 const TARGET = ["--target", "cursor"];
@@ -115,12 +127,47 @@ test("a run that fails after it changed the file of the host names the copy besi
   expect(stderr).toContain(`copy of the file as it was: ${copies[0]}\n`);
 });
 
+// The copy of a linked file goes beside the file the link names, here into a folder that takes none.
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "an uninstall whose later file fails names the copy it already made",
+  async () => {
+    const target = ["--target", "opencode"];
+    await run("install", ...target, "--apply", "--yes");
+    const locked = join(home, "locked");
+    mkdirSync(locked);
+    writeFileSync(join(locked, "mcp.json"), '{ "mcpServers": { "open-second-brain": {} } }\n');
+    symlinkSync(join(locked, "mcp.json"), join(opencodeFolder(), "mcp.json"));
+    chmodSync(locked, 0o500);
+    try {
+      const { stderr, copies } = await made(() => run("uninstall", ...target, "--apply"));
+      expect(stderr).toContain(`error: no copy of ${join(locked, "mcp.json")}`);
+      expect(copies).toHaveLength(1);
+      expect(stderr).toContain(`copy of the file as it was: ${copies[0]}\n`);
+    } finally {
+      chmodSync(locked, 0o700);
+    }
+  },
+);
+
+test("a bootstrap of the host and its removal name each copy", async () => {
+  mkdirSync(opencodeFolder(), { recursive: true });
+  writeFileSync(join(opencodeFolder(), "opencode.json"), '{ "theme": "dark" }\n');
+  const added = await made(() => run("bootstrap", "--target", "opencode", "--agent", "reviewer"));
+  const removed = await made(() => run("bootstrap", "--remove", "opencode"));
+  for (const { stdout, copies } of [added, removed]) {
+    expect(copies).toHaveLength(1);
+    expect(stdout).toContain(`copy of the file as it was: ${copies[0]}\n`);
+  }
+});
+
 test("a setup that connects the host names the copy of its file", async () => {
   const setup = ["setup", ...TARGET, "--apply", "--yes"];
-  const { stdout, copies } = await made(() => run(...setup, "--json"));
+  const { stdout, returncode, copies } = await made(() => run(...setup, "--json"));
+  expect(returncode).toBe(0);
   expect(copies).toHaveLength(1);
   expect(JSON.parse(stdout)).toMatchObject({ copies });
   configure("Europe/Paris");
   const again = await made(() => run(...setup));
+  expect(again.returncode).toBe(0);
   expect(again.stdout).toContain(`copy of the file as it was: ${again.copies[0]}\n`);
 });

@@ -26,13 +26,13 @@ import { handshakeNote, probeHost, probeRefutedVerdict, probeRefutes } from "../
 import {
   ENTRIES,
   entriesPart,
+  isThere,
   mergeMcpServers,
   naming,
   plainEntries,
   removeMcpServers,
   serversIn,
   serversOnDisk,
-  JsonMergeError,
   O2B_KEY_FULL,
   O2B_KEY_WRITER,
   type MergeOpts,
@@ -56,6 +56,7 @@ import {
 import {
   InstallError,
   keptByUser,
+  namingCopies,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
@@ -163,8 +164,8 @@ function redactDiffSide(text: string): string {
  * The file-level half of the plan preview (t_b6bcd984): read the
  * on-disk config, run the exact merge `apply` will run - pure, no
  * write - and render the unified diff the consent flow shows the
- * operator. `null` when nothing would change, or when the on-disk
- * content is not the valid JSON object the merge parses: that case is
+ * operator. `null` when nothing would change, or when the file cannot be
+ * read or is not the valid JSON object the merge parses: that case is
  * the drift guard's refusal in `apply`, not a diff this preview can
  * honestly draw. Compute-before-write: `apply` re-reads and re-merges
  * on its own path and stays unchanged here.
@@ -174,25 +175,17 @@ function planDiff(
   payload: McpPayload,
   path: string,
 ): { diff: string } | null {
-  const raw = readHostFile(path);
+  let raw: string;
   let merged: string;
   try {
+    raw = readHostFile(path);
     merged = mergeMcpServers(raw, payload, spec);
-  } catch (e) {
-    if (e instanceof JsonMergeError) return null;
-    throw e;
+  } catch {
+    // `apply` names the file and the reason.
+    return null;
   }
   if (merged === raw) return null;
   return { diff: renderUnifiedDiff(redactDiffSide(raw), redactDiffSide(merged), path) };
-}
-
-/** Whether the file is there; one that cannot be looked at counts, and its read says why. */
-function isThere(path: string): boolean {
-  try {
-    return hostFileExists(path);
-  } catch {
-    return true;
-  }
 }
 
 export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
@@ -294,6 +287,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const copy = opts.dryRun
         ? null
         : replaceHostFile(path, merged, { ...HOST_FILE_WRITE, expectBefore: raw });
+      const copies = copy === null ? [] : [copy];
 
       const existing = readManifest(env.vault).installs[spec.target];
       const manifest: ManifestEntry = {
@@ -305,13 +299,13 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         owned_keys: [`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`],
         written: { [ENTRIES]: writtenHash(part.next) },
       };
-      if (!opts.dryRun) recordEntry(env, manifest);
+      if (!opts.dryRun) namingCopies(spec.target, copies, () => recordEntry(env, manifest));
 
       return {
         target: spec.target,
         manifest,
         steps_executed: opts.dryRun || !contentChanged ? 0 : 1,
-        ...(copy !== null && { copies: [copy] }),
+        ...(copies.length > 0 && { copies }),
       };
     },
 
@@ -344,14 +338,17 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const copy = opts.dryRun
         ? null
         : replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: raw });
+      const copies = copy === null ? [] : [copy];
       removed_keys.push(`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`);
-      if (!opts.dryRun) removeEntry(env.vault, spec.target);
+      if (!opts.dryRun) {
+        namingCopies(spec.target, copies, () => removeEntry(env.vault, spec.target));
+      }
       return {
         target: spec.target,
         removed_keys,
         removed_paths,
         skipped,
-        ...(copy !== null && { copies: [copy] }),
+        ...(copies.length > 0 && { copies }),
       };
     },
 

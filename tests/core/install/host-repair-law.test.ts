@@ -104,6 +104,7 @@ function jsonHost({ name, target, file, servers: path, hostKey }: JsonHost): Hos
   };
 }
 
+const SWITCH = "enabled = false";
 const table = (name: string) => new RegExp(`\\[mcp_servers\\.${name}\\]\\n(?:[^\\n[].*\\n)+\\n?`);
 
 function tomlHost(
@@ -122,8 +123,13 @@ function tomlHost(
       const tables = others.map((other) => `\n[mcp_servers.${other}]\ncommand = "x"\n`);
       return `# mine\n[ui]\ntheme = "dark"\n${tables.join("")}`;
     },
-    saved: (text, edit, { oursFirst }) => {
+    saved: (text, edit, { oursFirst, hostKey }) => {
       let next = text;
+      if (hostKey)
+        next = next.replace(
+          /^\[mcp_servers\.open-second-brain-writer\]\n(?:.+\n)+/m,
+          `$&${SWITCH}\n`,
+        );
       if (edit === "removed") next = next.replace(table(FULL), "");
       if (edit === "removed" || edit === "half") next = next.replace(table(WRITER), "");
       if (edit === "changed") next = next.replace(/^command = "(?!x").*$/m, `command = "${PROXY}"`);
@@ -132,8 +138,9 @@ function tomlHost(
     },
     rest: (text) => {
       const { mcp_servers = {}, ...root } = Bun.TOML.parse(text) as { mcp_servers?: Servers };
+      const kept = OURS.map((server) => mcp_servers[server]?.["enabled"]);
       for (const server of OURS) delete mcp_servers[server];
-      return { ...root, mcp_servers };
+      return { ...root, mcp_servers, kept };
     },
   };
 }

@@ -17,7 +17,7 @@ import type {
   ApplyResult,
   VerifyResult,
 } from "../../../src/core/install/types.ts";
-import type { InstallTargetId } from "../../../src/core/paths/index.ts";
+import { MissingOperationError, type InstallTargetId } from "../../../src/core/paths/index.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 let vault: string;
@@ -108,6 +108,16 @@ describe("runUpdate", () => {
     reg.register(fakeAdapter("cursor"));
     const result = runUpdate(reg, makeEnv(), { dryRun: true, force: false, target: null });
     expect(result.targets[0]!.status).toBe("would-apply");
+  });
+
+  test("an operation the caller left out is no error of the host", () => {
+    const reg = createRegistry();
+    const apply = () => {
+      throw new MissingOperationError("the caller left out `read`");
+    };
+    reg.register({ ...fakeAdapter("cursor"), apply });
+    const run = () => runUpdate(reg, makeEnv(), { dryRun: false, force: false, target: null });
+    expect(run).toThrow(MissingOperationError);
   });
 
   test("skips when payload hash is unchanged", () => {

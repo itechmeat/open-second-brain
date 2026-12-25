@@ -18,7 +18,7 @@
  *   3. `~/.pi/skills/brain-memory`
  */
 
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   existsSync,
@@ -30,9 +30,10 @@ import {
   type Stats,
 } from "node:fs";
 
-import { moveAside } from "../../fs-atomic.ts";
+import { moveAside, renameWithRetry } from "../../fs-atomic.ts";
 import {
   InstallError,
+  namingCopies,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
@@ -143,7 +144,6 @@ export const piAdapter: InstallAdapter = {
     }
 
     const stat = lstatOrNull(target);
-    const copies: string[] = [];
     if (stat) {
       if (stat.isSymbolicLink()) {
         // Resolve the link target relative to the symlink's directory so
@@ -158,28 +158,36 @@ export const piAdapter: InstallAdapter = {
           if (!opts.dryRun) recordEntry(env, manifest);
           return { target: TARGET, manifest, steps_executed: 0 };
         }
-        if (!opts.dryRun) rmSync(target, { force: true });
-      } else {
-        if (!opts.force) {
-          throw new InstallError(
-            `pi: target ${target} exists and is not a symlink; refusing to clobber`,
-            TARGET,
-            "user-modified-block",
-            "re-run with --force to overwrite, or move the existing directory aside",
-          );
-        }
-        // The user's own folder: it gets another name beside the link.
-        if (!opts.dryRun) copies.push(moveAside(target));
+      } else if (!opts.force) {
+        throw new InstallError(
+          `pi: target ${target} exists and is not a symlink; refusing to clobber`,
+          TARGET,
+          "user-modified-block",
+          "re-run with --force to overwrite, or move the existing directory aside",
+        );
       }
     }
 
+    const copies: string[] = [];
     if (!opts.dryRun) {
       ensureParent(target);
-      symlinkSync(source, target);
+      // Pi takes every folder of its skill directory for a skill, so what
+      // stood here goes beside that directory.
+      const beside = join(dirname(dirname(target)), basename(target));
+      const aside = stat && moveAside(target, beside);
+      try {
+        symlinkSync(source, target);
+      } catch (err) {
+        if (aside !== null) renameWithRetry(aside, target);
+        throw err;
+      }
+      // An old link holds nothing; a folder is the user's own.
+      if (aside !== null && stat!.isSymbolicLink()) rmSync(aside, { force: true });
+      else if (aside !== null) copies.push(aside);
     }
 
     const manifest = buildManifest(env, target);
-    if (!opts.dryRun) recordEntry(env, manifest);
+    if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));
     return {
       target: TARGET,
       manifest,

@@ -54,13 +54,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  HOST_FILE_WRITE,
-  atomicWriteFileSync,
-  readHostFile,
-  replaceHostFile,
-  withHostCopy,
-} from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, readHostFile, replaceHostFile, withHostCopy } from "../../fs-atomic.ts";
 import { codexHome as resolveCodexHome } from "../../runtime/index.ts";
 import { INSTALL_TARGET_ID } from "../../paths/index.ts";
 import {
@@ -71,6 +65,8 @@ import {
   removeMcpServers,
   serverTablesVault,
   upsertMcpServers,
+  withHostLines,
+  TABLE_HOST_KEYS,
 } from "../grok-config.ts";
 import type { GrokMcpEntry } from "../grok-config.ts";
 import {
@@ -105,6 +101,7 @@ import {
 import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,
+  namingCopies,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
@@ -325,7 +322,8 @@ function entriesText(tables: string): string {
  * Our tables in the file for the rule of a hand edit: as text where this
  * build wrote them, by what they say where the Codex CLI did or no record
  * tells. A key the user added to a table counts, since `codex mcp add`
- * would drop it.
+ * would drop it; the lines of the host ({@link TABLE_HOST_KEYS}) do not,
+ * since they are put back.
  */
 function tablesPart(
   tables: string,
@@ -372,18 +370,18 @@ function applyViaCli(
   return true;
 }
 
-/** Write the two tables into the file itself. */
-function applyViaFile(
-  env: InstallEnv,
-  payload: McpPayload,
-  stderr: NodeJS.WriteStream | NodeJS.WritableStream,
-): void {
-  const path = configPath(env);
+/**
+ * Change the text of the file itself, with the lines of the host that stood
+ * in our tables in `before`. Returns the copy of the file as it was.
+ */
+function rewriteFile(
+  path: string,
+  before: string,
+  change: (current: string) => string,
+): string | null {
   const current = readHostFile(path);
-  const next = upsertMcpServers(current, codexMcpServers(payload));
-  const expectBefore = current === "" && !existsSync(path) ? null : current;
-  atomicWriteFileSync(path, next, { ...HOST_FILE_WRITE, expectBefore });
-  stderr.write(`codex: wrote the MCP servers to ${path} (file-fallback mode)\n`);
+  const next = withHostLines(change(current), before, SERVER_NAMES);
+  return replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: current });
 }
 
 /** The text of the file without our two tables, or null when it holds none. */
@@ -398,8 +396,7 @@ function withoutOurTables(current: string): string | null {
 export const codexAdapter: InstallAdapter = {
   target: TARGET,
   label: LABEL,
-  // The switch of a server: https://learn.chatgpt.com/docs/config-file/config-reference
-  hostKeys: ["enabled"],
+  hostKeys: TABLE_HOST_KEYS,
   entriesFile: configPath,
 
   detect(env: InstallEnv): DetectResult {
@@ -503,11 +500,29 @@ export const codexAdapter: InstallAdapter = {
       part.present === part.next &&
       (cli || stored?.operation === "subprocess" || tables === tablesFor(payload));
     let viaCli = upToDate && stored ? stored.operation === "subprocess" : cli;
-    let copy: string | null = null;
+    const copies: string[] = [];
     if (!upToDate && !opts.dryRun) {
-      copy = withHostCopy(path, () => {
-        viaCli = cli && applyViaCli(env, payload, opts.stderr);
-        if (!viaCli) applyViaFile(env, payload, opts.stderr);
+      const keep = (copy: string | null): void => {
+        if (copy !== null) copies.push(copy);
+      };
+      // The call of the CLI and our own write are two changes, each with its
+      // copy: what the CLI left is not what the user had.
+      viaCli = false;
+      if (cli) {
+        keep(
+          withHostCopy(path, () => {
+            viaCli = applyViaCli(env, payload, opts.stderr);
+          }),
+        );
+      }
+      namingCopies(TARGET, copies, () => {
+        // `codex mcp add` drops the lines of the host.
+        if (viaCli) keep(rewriteFile(path, current, (text) => text));
+        else {
+          const servers = codexMcpServers(payload);
+          keep(rewriteFile(path, current, (text) => upsertMcpServers(text, servers)));
+          opts.stderr.write(`codex: wrote the MCP servers to ${path} (file-fallback mode)\n`);
+        }
       });
     }
 
@@ -525,12 +540,12 @@ export const codexAdapter: InstallAdapter = {
       ...(viaCli ? {} : { fallback_file: path }),
       ...(written && { written }),
     };
-    if (!opts.dryRun) recordEntry(env, manifest);
+    if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));
     return {
       target: TARGET,
       manifest,
       steps_executed: opts.dryRun || upToDate ? 0 : 1,
-      ...(copy !== null && { copies: [copy] }),
+      ...(copies.length > 0 && { copies }),
     };
   },
 
@@ -595,13 +610,16 @@ export const codexAdapter: InstallAdapter = {
     // retry impossible: the next `o2b uninstall` finds no entry, throws
     // `manifest-missing` and demands `--force-from-snippet` for a server
     // that is still registered. grok already guards this; codex did not.
-    if (!opts.dryRun && !failed) removeEntry(env.vault, TARGET);
+    const copies = copy === null ? [] : [copy];
+    if (!opts.dryRun && !failed) {
+      namingCopies(TARGET, copies, () => removeEntry(env.vault, TARGET));
+    }
     return {
       target: TARGET,
       removed_keys,
       removed_paths,
       skipped,
-      ...(copy !== null && { copies: [copy] }),
+      ...(copies.length > 0 && { copies }),
     };
   },
 

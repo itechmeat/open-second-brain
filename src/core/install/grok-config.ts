@@ -36,6 +36,14 @@ function tomlString(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+/**
+ * The keys Codex and Grok Build keep in a table of ours themselves: the
+ * switch of a server. No comparison looks at their lines.
+ * https://learn.chatgpt.com/docs/config-file/config-reference
+ */
+export const TABLE_HOST_KEYS: ReadonlyArray<string> = ["enabled"];
+const HOST_LINE_RE = new RegExp(`^\\s*(?:${TABLE_HOST_KEYS.join("|")})\\s*=`);
+
 function tableHeader(name: string): string {
   return `[mcp_servers.${name}]`;
 }
@@ -94,16 +102,22 @@ export function removeMcpServers(toml: string, names: ReadonlyArray<string>): st
 
 /**
  * The named tables as they stand in the text, each with the table of its
- * variables if it has one, in the order of `names` and without the
- * comments after their last line; empty when none stands there.
+ * variables if it has one, in the order of `names`, without the lines of
+ * the host ({@link TABLE_HOST_KEYS}) and the comments after their last
+ * line; empty when none stands there.
  */
 export function mcpServerTables(toml: string, names: ReadonlyArray<string>): string {
   const headers = names.flatMap((name) => [tableHeader(name), envHeader(name)]);
   const lines = new Map(headers.map((header) => [header, [] as string[]]));
+  const main = new Set(names.map(tableHeader));
   let own: string[] | undefined;
+  let hosted = false;
   for (const line of toml.split(/\r?\n/)) {
-    if (/^\s*\[/.test(line)) own = lines.get(line.trim());
-    own?.push(line);
+    if (/^\s*\[/.test(line)) {
+      own = lines.get(line.trim());
+      hosted = main.has(line.trim());
+    }
+    if (!hosted || !HOST_LINE_RE.test(line)) own?.push(line);
   }
   return [...lines.values()]
     .map((table) => table.slice(0, table.findLastIndex((line) => !COMMENT_RE.test(line)) + 1))
@@ -112,10 +126,39 @@ export function mcpServerTables(toml: string, names: ReadonlyArray<string>): str
     .join("\n\n");
 }
 
+/** The lines of the host ({@link TABLE_HOST_KEYS}) in each named table, by its header. */
+function hostLines(toml: string, names: ReadonlyArray<string>): Map<string, string[]> {
+  const found = new Map(names.map((name) => [tableHeader(name), [] as string[]]));
+  let own: string[] | undefined;
+  for (const line of toml.split(/\r?\n/)) {
+    if (/^\s*\[/.test(line)) own = found.get(line.trim());
+    else if (HOST_LINE_RE.test(line)) own?.push(line);
+  }
+  return found;
+}
+
+/**
+ * `next` with the lines of the host that the named tables have in `before`,
+ * each below the header of its table; a table that has such lines keeps its own.
+ */
+export function withHostLines(next: string, before: string, names: ReadonlyArray<string>): string {
+  const own = hostLines(next, names);
+  const kept = [...hostLines(before, names)].filter(
+    ([header, lines]) => lines.length > 0 && own.get(header)!.length === 0,
+  );
+  if (kept.length === 0) return next;
+  const lines = new Map(kept);
+  return next
+    .split("\n")
+    .flatMap((line) => [line, ...(lines.get(line.trim()) ?? [])])
+    .join("\n");
+}
+
 /**
  * Ensure the config text declares exactly the given servers: a text whose
  * tables are these already is returned as it is, wherever they stand in it;
- * otherwise existing copies are dropped and fresh ones appended.
+ * otherwise existing copies are dropped and fresh ones appended, with the
+ * lines of the host that stood in them.
  */
 export function upsertMcpServers(
   toml: string,
@@ -127,7 +170,7 @@ export function upsertMcpServers(
   const names = Object.keys(entries);
   if (mcpServerTables(toml, names) === tables) return toml;
   const base = removeMcpServers(toml, names).replace(/\s*$/, "");
-  return (base.length > 0 ? `${base}\n\n` : "") + tables + "\n";
+  return `${base.length > 0 ? `${base}\n\n` : ""}${withHostLines(tables, toml, names)}\n`;
 }
 
 /**

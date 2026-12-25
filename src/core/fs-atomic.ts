@@ -1133,7 +1133,14 @@ export function withHostCopy(path: string, change: () => void): string | null {
     return null;
   }
   const copy = keptBeside(file, (kept) => createCopy(kept, before));
-  const unchanged = (): boolean => bytesOf(file)?.equals(before) === true;
+  const unchanged = (): boolean => {
+    try {
+      return bytesOf(file)?.equals(before) === true;
+    } catch {
+      // What cannot be read any more is not what stood there.
+      return false;
+    }
+  };
   try {
     change();
   } catch (err) {
@@ -1155,7 +1162,8 @@ export function withHostCopy(path: string, change: () => void): string | null {
  * Give the file of a host at `path` the text `next`, or remove it for
  * null, with the bytes from before kept beside it ({@link withHostCopy}).
  * Returns the path of the copy; null when there was no file, or when it
- * already holds `next` and nothing was written.
+ * already holds `next` and nothing was written, or when `path` was a link
+ * and only the link was removed or replaced: the file it names stays as it is.
  *
  * `expectBefore` is the text the caller read, as {@link readHostFile} gives
  * it: empty also stands for no file. Without it whatever is there now is
@@ -1186,10 +1194,11 @@ export function replaceHostFile(
 
 /**
  * Take what stands at `path`, a folder for one, out of the way of a file of
- * ours: it gets a name of its own beside it, which is returned.
+ * ours: it gets a name of its own beside it, or beside `place` where a host
+ * reads everything in that folder. The name is returned.
  */
-export function moveAside(path: string): string {
-  return keptBeside(path, (kept) => {
+export function moveAside(path: string, place = path): string {
+  return keptBeside(place, (kept) => {
     if (lstatSync(kept, { throwIfNoEntry: false }) !== undefined) return false;
     renameWithRetry(path, kept);
     return true;

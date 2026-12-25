@@ -17,7 +17,7 @@
  *     an object, throw `JsonMergeError`.
  */
 
-import { readHostFile } from "../fs-atomic.ts";
+import { hostFileExists, readHostFile } from "../fs-atomic.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../paths/index.ts";
 import type { WrittenPart } from "./manifest.ts";
 import { ownEntry, plainEntry, sortedJson, type PlainEntry } from "./payload-host.ts";
@@ -52,7 +52,8 @@ export interface EntryForm {
   readonly readEntry?: (entry: Record<string, unknown>) => Record<string, unknown>;
   /**
    * The keys the host documents and its user may set in an entry. A write
-   * keeps them, and no comparison looks at them.
+   * keeps them, and no comparison looks at them. A `type` counts only while
+   * it names a local server ({@link LOCAL_TYPES}).
    */
   readonly hostKeys?: ReadonlyArray<string>;
   /** Host keys written into an entry that was not there before. */
@@ -65,6 +66,15 @@ export interface MergeOpts extends EntryForm {
 }
 
 type Block = Readonly<Record<string, unknown>>;
+
+/** What hosts call a server they start themselves; another `type` goes with an address. */
+const LOCAL_TYPES: ReadonlyArray<unknown> = ["stdio", "local"];
+
+/** The host keys of `form` as they count in `entry`. */
+const hostKeysIn = (entry: unknown, { hostKeys = [] }: EntryForm): ReadonlyArray<string> =>
+  isObject(entry) && !LOCAL_TYPES.includes(entry["type"])
+    ? hostKeys.filter((key) => key !== "type")
+    : hostKeys;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -91,7 +101,7 @@ export function plainEntries(
   return Object.fromEntries(
     OUR_KEYS.filter((key) => block !== null && Object.hasOwn(block, key)).map((key) => [
       key,
-      plainEntry(read(block![key]), form.hostKeys),
+      plainEntry(read(block![key]), hostKeysIn(block![key], form)),
     ]),
   );
 }
@@ -129,7 +139,8 @@ export function entriesPart(
 /** The entry to write over `before`: ours, and what the host keeps in it. */
 export function entryOver(before: unknown, entry: Block, form: EntryForm = {}): Block {
   if (!isObject(before)) return { ...entry, ...form.newEntryKeys };
-  const kept = Object.entries(before).filter(([key]) => form.hostKeys?.includes(key) === true);
+  const hostKeys = hostKeysIn(before, form);
+  const kept = Object.entries(before).filter(([key]) => hostKeys.includes(key));
   return { ...entry, ...Object.fromEntries(kept) };
 }
 
@@ -179,7 +190,8 @@ export function parseRoot(text: string): Record<string, unknown> {
     throw new JsonMergeError("failed to parse JSON: " + (e as Error).message, e);
   }
   if (isObject(parsed)) return parsed;
-  throw new JsonMergeError("expected JSON object at root, got " + typeof parsed);
+  const kind = parsed === null ? "null" : Array.isArray(parsed) ? "array" : typeof parsed;
+  throw new JsonMergeError(`expected JSON object at root, got ${kind}`);
 }
 
 function serializeEntry(e: McpServerEntry): Record<string, unknown> {
@@ -213,6 +225,15 @@ export function naming<T>(path: string, run: () => T): T {
   } catch (e) {
     if (e instanceof JsonMergeError) throw new JsonMergeError(`${path}: ${e.message}`, e);
     throw e;
+  }
+}
+
+/** Whether the file is there; one that cannot be looked at counts, and its read says why. */
+export function isThere(path: string): boolean {
+  try {
+    return hostFileExists(path);
+  } catch {
+    return true;
   }
 }
 

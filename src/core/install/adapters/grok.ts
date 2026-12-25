@@ -41,6 +41,7 @@ import {
   removeMcpServers,
   serverTablesVault,
   upsertMcpServers,
+  TABLE_HOST_KEYS,
 } from "../grok-config.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import {
@@ -61,7 +62,7 @@ import {
 } from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
 import { installSettingsSource, resolveInstallHookTimeoutSeconds } from "../settings.ts";
-import { InstallError } from "../types.ts";
+import { InstallError, namingCopies } from "../types.ts";
 import type {
   ApplyOpts,
   ApplyResult,
@@ -189,6 +190,7 @@ function editedParts(
 function keptError(
   edited: ReadonlySet<string>,
   env: InstallEnv,
+  removed: boolean,
   copies: ReadonlyArray<string>,
 ): InstallError {
   const files = [
@@ -196,12 +198,14 @@ function keptError(
     ...(edited.has(HOOKS) ? [hooksPath(env)] : []),
   ];
   return new InstallError(
-    `${TARGET}: ${files.join(" and ")} was changed or removed by hand after the last install. ` +
-      "Refusing to overwrite.",
+    `${TARGET}: ${files.join(" and ")} ${files.length > 1 ? "were" : "was"} changed or removed ` +
+      "by hand after the last install. Refusing to overwrite.",
     TARGET,
     "user-modified-block",
-    `keep hooks of your own in another file of ${dirname(hooksPath(env))}, and re-run with ` +
-      "--force to write ours again",
+    `keep hooks of your own in another file of ${dirname(hooksPath(env))}, and ` +
+      (removed
+        ? `run \`o2b install --target ${TARGET} --apply --force\` to register the servers again`
+        : "re-run with --force to write ours again"),
     copies,
   );
 }
@@ -213,7 +217,7 @@ function syncState(env: InstallEnv): { mcpOk: boolean; hooksOk: boolean; anyPres
   const payload = expectedPayloadFromEnv(env, TARGET);
   const mcpOk = hasMcpServers(toml, grokMcpServers(payload));
   const hooksOk = hooks === grokHooksJson(payload, hookTimeoutSeconds(env));
-  const anyMcp = SERVER_NAMES.some((n) => toml.includes(`[mcp_servers.${n}]`));
+  const anyMcp = mcpServerTables(toml, SERVER_NAMES) !== "";
   return { mcpOk, hooksOk, anyPresent: anyMcp || hooks.length > 0 };
 }
 
@@ -221,7 +225,7 @@ export const grokAdapter = {
   target: TARGET,
   label: LABEL,
   // The switch of a server, as `grok mcp disable` writes it.
-  hostKeys: ["enabled"],
+  hostKeys: TABLE_HOST_KEYS,
   entriesFile: configPath,
 
   /**
@@ -281,7 +285,11 @@ export const grokAdapter = {
     assertManifestWritable(env.vault, opts);
     const state = desired(payload, env);
     const entries = writingEntries(env.vault, TARGET, namedVault(state.currentToml));
-    const edited = opts.force ? new Set<string>() : editedParts(state, env, entries);
+    const edited = new Set(opts.force ? [] : editedParts(state, env, entries));
+    // An update gives no tables to a file without one; the hooks are still ours to write.
+    const removed =
+      env.recordedFiles === true && mcpServerTables(state.currentToml, SERVER_NAMES) === "";
+    if (removed) edited.add(TABLES);
     const written = {
       [TABLES]: writtenHash(mcpServerTables(state.nextToml, SERVER_NAMES)),
       [HOOKS]: writtenHash(state.hooksContent),
@@ -295,20 +303,30 @@ export const grokAdapter = {
       if (copy !== null) copies.push(copy);
       steps += 1;
     };
-    if (!edited.has(TABLES)) replace(configPath(env), state.currentToml, state.nextToml);
-    // The product's own file, not the host's: uninstall deletes it whole.
-    if (!edited.has(HOOKS)) replace(hooksPath(env), state.currentHooks, state.hooksContent, {});
-    if (edited.size > 0) {
+    // The hashes of the texts that are in place while the other one is not.
+    const recordPart = (names: ReadonlyArray<string>): void => {
       // Without a record of its own the brain goes on from the one that wrote the text.
       const [before] = entries;
-      const fresh = Object.entries(written).filter(([name]) => !edited.has(name));
+      const fresh = Object.entries(written).filter(([name]) => names.includes(name));
       if (!opts.dryRun && before && fresh.some(([name, hash]) => before.written?.[name] !== hash)) {
         // The rest of the entry stays: the kept text is judged by the install that wrote it.
         const hashes = { ...before.written, ...Object.fromEntries(fresh) };
         recordEntry(env, { ...before, written: hashes });
       }
-      throw keptError(edited, env, copies);
-    }
+    };
+    namingCopies(TARGET, copies, () => {
+      if (!edited.has(TABLES)) replace(configPath(env), state.currentToml, state.nextToml);
+      try {
+        // The product's own file, not the host's: uninstall deletes it whole.
+        if (!edited.has(HOOKS)) replace(hooksPath(env), state.currentHooks, state.hooksContent, {});
+      } catch (exc) {
+        if (!edited.has(TABLES)) recordPart([TABLES]);
+        throw exc;
+      }
+      if (edited.size === 0) return;
+      recordPart([TABLES, HOOKS].filter((name) => !edited.has(name)));
+      throw keptError(edited, env, removed, copies);
+    });
 
     const stored = readManifest(env.vault).installs[TARGET];
     const entry: ManifestEntry = {
@@ -320,7 +338,7 @@ export const grokAdapter = {
       owned_paths: [hooksPath(env)],
       written,
     };
-    if (!opts.dryRun) recordEntry(env, entry);
+    if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, entry));
     return {
       target: TARGET,
       manifest: entry,
@@ -368,7 +386,7 @@ export const grokAdapter = {
 
     const cfg = configPath(env);
     const currentToml = readHostFile(cfg);
-    if (SERVER_NAMES.some((n) => currentToml.includes(`[mcp_servers.${n}]`))) {
+    if (mcpServerTables(currentToml, SERVER_NAMES) !== "") {
       const next = removeMcpServers(currentToml, [...SERVER_NAMES]).replace(/\s*$/, "") + "\n";
       if (!opts.dryRun) {
         const write = { ...HOST_FILE_WRITE, expectBefore: currentToml };
@@ -387,7 +405,9 @@ export const grokAdapter = {
       }
     }
 
-    if (!opts.dryRun && skipped.length === 0) removeEntry(env.vault, TARGET);
+    if (!opts.dryRun && skipped.length === 0) {
+      namingCopies(TARGET, copies, () => removeEntry(env.vault, TARGET));
+    }
     return {
       target: TARGET,
       removed_keys: removedKeys,

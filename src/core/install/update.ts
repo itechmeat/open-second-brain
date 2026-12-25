@@ -87,9 +87,9 @@ function payloadOf(env: InstallEnv): McpPayload {
 }
 
 /** What an update of `adapter` would record, without writing: it refuses what a real one refuses. */
-function dryRunOf(adapter: InstallAdapter, env: InstallEnv): ManifestEntry {
+function dryRunOf(adapter: InstallAdapter, env: InstallEnv, force = false): ManifestEntry {
   const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
-  const opts: ApplyOpts = { dryRun: true, force: false, stdout: silent, stderr: silent };
+  const opts: ApplyOpts = { dryRun: true, force, stdout: silent, stderr: silent };
   const plan = { target: adapter.target, steps: [], postNotes: [] };
   return adapter.apply(plan, payloadOf(env), env, opts).manifest;
 }
@@ -314,6 +314,7 @@ export function runUpdate(
       const plan = adapter.plan(payload, env);
       const { postNotes } = plan;
       if (opts.dryRun) {
+        dryRunOf(adapter, env, opts.force);
         results.push({ target: adapter.target, status: "would-apply", postNotes });
         continue;
       }
@@ -331,6 +332,7 @@ export function runUpdate(
         results.push(copies === undefined ? done : { ...done, copies });
       }
     } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
       if (exc instanceof InstallError) {
         const open = exc.kind === "user-modified-block" && startsWithoutFlags(previous);
         results.push({
