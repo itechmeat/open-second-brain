@@ -6,10 +6,14 @@
  * whatever happened, as every hook does.
  */
 
+import type { GoneProject } from "../../src/core/brain/project-identity.ts";
 import { type ProcessCeilingOptions, resolveHookCeilingMs } from "./process-ceiling.ts";
 
 /** The argument the worker starts a part with. */
 export const END_PART_FLAG = "--end-part";
+
+/** Where a part finds the project of its session in its payload, when the session's folder is gone. */
+export const GONE_PROJECT_FIELD = "gone_project";
 
 /** How a part ended, as its exit code; the second is `EX_TEMPFAIL` of sysexits. */
 export const END_PART_EXIT = Object.freeze({ done: 0, refused: 75, failed: 1 });
@@ -29,6 +33,12 @@ export function runsAsEndPart(): boolean {
 export function endPartCeiling(): Pick<ProcessCeilingOptions, "ceilingMs" | "exit"> {
   if (!runsAsEndPart()) return { ceilingMs: resolveHookCeilingMs() };
   return { ceilingMs: END_PART_CEILING_MS, exit: () => process.exit(END_PART_EXIT.failed) };
+}
+
+/** The project the worker recorded for a folder that is gone; a host's payload names none. */
+export function goneProjectIn(payload: object): GoneProject | undefined {
+  if (!runsAsEndPart()) return undefined;
+  return (payload as { readonly [GONE_PROJECT_FIELD]?: GoneProject })[GONE_PROJECT_FIELD];
 }
 
 /** Answer the worker that this part threw `error`; nothing for a host. */

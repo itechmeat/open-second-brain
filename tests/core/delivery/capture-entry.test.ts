@@ -5,11 +5,20 @@
  */
 import { describe, expect, test } from "bun:test";
 import * as fc from "fast-check";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
+import { goneProjectPlaceOf } from "../../../src/core/brain/project-identity.ts";
 import {
   captureSessionLifecycleEvent,
   isBrainFeedbackToolName,
@@ -25,6 +34,8 @@ import {
   captureSettingsOf,
   isSessionEnd,
   readCaptureEntry,
+  type RecordedProject,
+  recordedPlaceOf,
 } from "../../../src/core/delivery/capture-entry.ts";
 import { DREAM_RUN_ENV, dreamSessionLine } from "../../../src/core/paths/index.ts";
 import { hideCredentials } from "../../../src/core/redactor.ts";
@@ -384,6 +395,7 @@ describe("the settings of an entry", () => {
     const place = capturePlaceOf({ settings, cwd: "/work" });
     expect(capturePlaceOf({ settings: { ...settings }, cwd: "/work" })).toBe(place);
     expect(capturePlaceOf({ settings, cwd: "/other" })).not.toBe(place);
+    expect(capturePlaceOf({ settings, cwd: "/work", vault: "/vault/b" })).not.toBe(place);
     for (const name of CAPTURE_SETTING_NAMES) {
       const other = { ...settings, [name]: "another" };
       expect(capturePlaceOf({ settings: other, cwd: "/work" })).not.toBe(place);
@@ -394,4 +406,110 @@ describe("the settings of an entry", () => {
       expect(unset).not.toBe(empty!);
     }
   });
+});
+
+describe("the place of an event", () => {
+  const placeOf = (cwd: string, env: Record<string, string>) =>
+    recordedPlaceOf(cwd, { ...processDirsEnv(), env });
+
+  /** A scratch folder with a repository, a linked worktree of it and what links the two to `vault`. */
+  async function withFolders(
+    check: (at: {
+      readonly repository: string;
+      readonly worktree: string;
+      readonly vault: string;
+      readonly env: Record<string, string>;
+      readonly link: (folder: string, more?: object) => void;
+    }) => void | Promise<void>,
+  ): Promise<void> {
+    const top = realpathSync.native(mkdtempSync(join(tmpdir(), "o2b-entry-place-")));
+    const [repository, worktree, vault] = ["main", "tree", "vault"].map((name) => join(top, name));
+    const own = join(repository!, ".git", "worktrees", "tree");
+    for (const dir of [own, worktree!, vault!]) mkdirSync(dir, { recursive: true });
+    writeFileSync(join(worktree!, ".git"), `gitdir: ${own}\n`);
+    writeFileSync(join(own, "commondir"), "../..\n");
+    const projects: Record<string, { vault: string }> = {};
+    try {
+      await check({
+        repository: repository!,
+        worktree: worktree!,
+        vault: vault!,
+        env: { OPEN_SECOND_BRAIN_CONFIG: join(top, "config.yaml") },
+        link: (folder, more = {}) => {
+          writeFileSync(join(folder, ".o2b-vault.json"), JSON.stringify({ vault, ...more }));
+          projects[folder] = { vault: vault! };
+          writeFileSync(join(top, "projects.json"), JSON.stringify({ projects }));
+        },
+      });
+    } finally {
+      rmSync(top, { recursive: true });
+    }
+  }
+
+  test("a repository names the project by its main folder, and names no vault", () =>
+    withFolders(({ repository, worktree, env }) => {
+      const project = { folder: repository, via: "repository", name: "main" } as const;
+      expect(placeOf(worktree, env)).toEqual({ project });
+      expect(placeOf("/", env)).toEqual({});
+    }));
+
+  test("a repository with a remote records no name: the remote gives it", () =>
+    withFolders(({ repository, env }) => {
+      const config = join(repository, ".git", "config");
+      writeFileSync(config, '[core]\n\tbare = false\n[remote "origin"]\n\turl = h:o/n.git\n');
+      expect(placeOf(repository, env)).toEqual({
+        project: { folder: repository, via: "repository" },
+      });
+    }));
+
+  test("a link names the vault and the project, unless a variable names the vault", () =>
+    withFolders(({ worktree, vault, env, link }) => {
+      link(worktree);
+      const project = { folder: worktree, via: "linked", name: "tree" } as const;
+      expect(placeOf(worktree, env)).toEqual({ vault, project });
+      link(worktree, { project: "atlas" });
+      const named = { folder: worktree, via: "named", name: "atlas" } as const;
+      expect(placeOf(worktree, env)).toEqual({ vault, project: named });
+      expect(placeOf(worktree, { ...env, VAULT_DIR: vault })).toEqual({ project: named });
+      expect(placeOf(worktree, { ...env, VAULT_DIR: "/another" }).project).toMatchObject({
+        name: "main",
+      });
+    }));
+
+  test("is read back as it was written, and a place of another form is no entry", () =>
+    withFolders(async ({ worktree, vault, env, link }) => {
+      link(worktree);
+      const entry = { ...(await entryFor({ prompt: "use tabs" })), ...placeOf(worktree, env) };
+      expect(entry).toMatchObject({ vault, project: { name: "tree" } });
+      expect(readCaptureEntry(JSON.stringify(entry)) as unknown).toEqual({ kind: "entry", entry });
+      for (const other of [
+        { vault: "" },
+        { vault: 1 },
+        { project: "tree" },
+        { project: { folder: worktree, via: "guess" } },
+        { project: { folder: "", via: "linked" } },
+        { project: { folder: worktree, via: "linked", name: 1 } },
+      ]) {
+        expect(readCaptureEntry(JSON.stringify({ ...entry, ...other }))).toEqual({
+          kind: "malformed",
+        });
+      }
+    }));
+
+  test("a folder that is gone is the project it was", () =>
+    withFolders(({ repository, worktree, vault, env }) => {
+      const key = (project: RecordedProject): string | undefined =>
+        goneProjectPlaceOf(project, vault, { configPaths: [], tempRoots: [vault] })?.identity.key;
+      const { project } = placeOf(worktree, env);
+      rmSync(worktree, { recursive: true });
+      // The main folder is still there and names it, a remote that came later included.
+      const config = join(repository, ".git", "config");
+      writeFileSync(config, '[remote "origin"]\n\turl = h:o/atlas.git\n');
+      expect(key(project!)).toBe("atlas");
+      const unnamed = placeOf(repository, env).project;
+      rmSync(repository, { recursive: true });
+      expect([key(project!), key(unnamed!)]).toEqual(["main", undefined]);
+      // A folder no project may be named by names none afterwards either.
+      expect(key({ folder: vault, via: "linked", name: "vault" })).toBeUndefined();
+    }));
 });

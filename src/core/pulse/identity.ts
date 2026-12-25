@@ -34,7 +34,12 @@ import { basename, resolve } from "node:path";
 
 import { scopedRuleKey, writerSessionKey } from "../text/index.ts";
 import { requireOperationFacts } from "../paths/index.ts";
-import { projectPlaceOf } from "../brain/project-identity.ts";
+import {
+  type GoneProject,
+  goneProjectPlaceOf,
+  type ProjectPlace,
+  projectPlaceOf,
+} from "../brain/project-identity.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import { PULSE_OUTSIDE_GROUP, type PulseProjectOrigin } from "./constants.ts";
 import type { PulsePlaceHost } from "./host-facts.ts";
@@ -190,17 +195,39 @@ export function settledPulseProject(
   return known(earlier.key) ? earlier : project;
 }
 
+/**
+ * {@link pulseProjectOf} and {@link pulseEarlierProjectOf} of a caller whose
+ * working folder is gone, by what was recorded of its project.
+ */
+export function pulseGoneProjectOf(
+  recorded: GoneProject,
+  vault: string | null,
+  host: PulsePlaceHost,
+): { readonly project: PulseProject; readonly earlier: PulseProjectIdentity | null } {
+  requireOperationFacts(host, PLACE_HOST, "pulseGoneProjectOf");
+  const place = goneProjectPlaceOf(recorded, vault, placeOptions(host));
+  return {
+    project: pulsePlaceOf(place).project,
+    earlier: pulseEarlierProjectOf(recorded.folder, vault, host),
+  };
+}
+
+const placeOptions = (host: PulsePlaceHost) => ({
+  homeDir: host.homeDir(),
+  tempRoots: host.tempRoots(),
+  configPaths: host.linkConfigPaths(),
+});
+
 /** The project of the real folder `dir` (see {@link pulseProjectOf}). */
 function projectOfFolder(
   dir: string,
   vault: string | null,
   host: PulsePlaceHost,
 ): PulseProjectPlace {
-  const place = projectPlaceOf(dir, vault, {
-    homeDir: host.homeDir(),
-    tempRoots: host.tempRoots(),
-    configPaths: host.linkConfigPaths(),
-  });
+  return pulsePlaceOf(projectPlaceOf(dir, vault, placeOptions(host)));
+}
+
+function pulsePlaceOf(place: ProjectPlace | null): PulseProjectPlace {
   if (place === null) return { project: "outside", root: null };
   const { key, name, via } = place.identity;
   const origin = via === "linked" || via === "named" ? "association" : "repository";

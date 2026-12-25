@@ -29,7 +29,7 @@ import {
   type CaptureContext,
   type CaptureOutcome,
   type CaptureSteps,
-  capturingSettings,
+  capturingPlace,
   captureClaimedEntry,
   captureWaitingEntry,
   drainCaptureOutbox,
@@ -56,7 +56,12 @@ import {
   targetOfWaitingEvent,
 } from "./hook-vault.ts";
 import { armProcessCeiling, ceilingSafeguard } from "./process-ceiling.ts";
-import { END_PART_CEILING_MS, END_PART_EXIT, END_PART_FLAG } from "./session-end-part.ts";
+import {
+  END_PART_CEILING_MS,
+  END_PART_EXIT,
+  END_PART_FLAG,
+  GONE_PROJECT_FIELD,
+} from "./session-end-part.ts";
 
 const HOOKS_DIR = dirname(import.meta.dir);
 /** The hook itself, which a child for an entry of other settings runs. */
@@ -98,7 +103,14 @@ async function withVerifiedPrefixes<T>(work: () => Promise<T>): Promise<T> {
 /** The options of a capture that belong to the event and not to this process. */
 type EventOptions = Pick<
   CaptureSessionLifecycleOptions,
-  "eventId" | "now" | "transcriptBytes" | "othersAt" | "resumed" | "suppressed" | "onWriteRefused"
+  | "eventId"
+  | "now"
+  | "transcriptBytes"
+  | "othersAt"
+  | "resumed"
+  | "suppressed"
+  | "goneProject"
+  | "onWriteRefused"
 >;
 
 /** Capture `payload` in `vault`, until `ceilingAt` at the latest. */
@@ -208,6 +220,8 @@ function stepsUntil(
     capture: async (entry, context) => {
       look = null;
       const target = targetOfWaitingEvent();
+      refuseAnotherVault(entry, target);
+      const goneProject = goneProjectOf(entry);
       if (target === null) return { refused: false, resumed: context.resumed() };
       const refusals: unknown[] = [];
       const result = await captureInto(target.vault, entry.payload, ceilingAt, {
@@ -218,6 +232,7 @@ function stepsUntil(
         onWriteRefused: (error) => refusals.push(error),
         ...(entry.transcriptBytes === undefined ? {} : { transcriptBytes: entry.transcriptBytes }),
         ...(entry.suppressed === undefined ? {} : { suppressed: entry.suppressed }),
+        ...(goneProject === undefined ? {} : { goneProject }),
       });
       const refused = result.refused === true;
       // Of an event that is done these were refused for what they hold; of
@@ -228,13 +243,39 @@ function stepsUntil(
       }
       return { refused, resumed: result.resumed === true };
     },
-    endParts: (entry, { resumed }) => runEndParts(entry.payload, resumed, ceilingAt),
+    endParts: (entry, { resumed }) => {
+      const gone = goneProjectOf(entry);
+      const payload =
+        gone === undefined ? entry.payload : { ...entry.payload, [GONE_PROJECT_FIELD]: gone };
+      return runEndParts(payload, resumed, ceilingAt);
+    },
     afterwards: async () => {
       const next = look;
       look = null;
       await next?.();
     },
   };
+}
+
+/** The vault an event was recorded for cannot be resolved: it is captured in no other one. */
+class RecordedVaultGone extends Error {
+  override readonly name = "RecordedVaultGone";
+}
+
+/**
+ * Throws unless `target` is the vault `entry` was recorded for. A switched
+ * machine without it serves its brain from the store, which is the same one.
+ */
+function refuseAnotherVault({ vault }: CapturableEntry, target: HookTarget | null): void {
+  if (vault === undefined || target?.unreachable !== undefined) return;
+  const same = target?.hasVault === true && target.missing === undefined && target.vault === vault;
+  if (!same) throw new RecordedVaultGone("the vault an event was recorded for is gone");
+}
+
+/** The recorded project of `entry`, when the folder of its session is gone. */
+function goneProjectOf({ payload, cwd, project }: CapturableEntry): CapturableEntry["project"] {
+  const folder = payload["cwd"];
+  return existsSync(typeof folder === "string" ? folder : cwd) ? undefined : project;
 }
 
 /** The programs of this checkout, for the captures that need a process of their own. */
@@ -313,8 +354,8 @@ function answerOf(stdout: string): CaptureOutcome | "gone" {
   throw new CaptureChildFailed(typeof answer?.failure === "string" ? answer.failure : undefined);
 }
 
-/** The worker: capture what waits in `outbox`, then look for what older versions left. */
-export async function runWorker(outbox: string): Promise<void> {
+/** The worker, started in `cwd`: capture what waits in `outbox`, then look for what older versions left. */
+export async function runWorker(outbox: string, cwd: string): Promise<void> {
   const ceilingAt = Date.now() + CAPTURE_WORKER_CEILING_MS;
   const disarm = armProcessCeiling({
     ceilingMs: CAPTURE_WORKER_CEILING_MS,
@@ -352,12 +393,15 @@ export async function runWorker(outbox: string): Promise<void> {
     child = null;
   };
   try {
+    const own = await capturingPlace(cwd, process.env);
+    // Said once for all it captures: the link of the folder may go meanwhile.
+    if (own.vault !== undefined) process.env["VAULT_DIR"] = own.vault;
     await withVerifiedPrefixes(async () => {
       const { faults } = await drainCaptureOutbox(outbox, {
         ...steps,
         afterwards,
         captureApart,
-        own: { settings: await capturingSettings(process.env), cwd: process.cwd() },
+        own,
       });
       if (faults.length > 0) {
         auditCapture("capture_outbox_fault", { errors: faults.map(errorName) });

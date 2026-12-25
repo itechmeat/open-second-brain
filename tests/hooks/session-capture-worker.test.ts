@@ -7,6 +7,8 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   appendFileSync,
+  cpSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -215,6 +217,60 @@ describe("settings that cannot be read", () => {
     shown();
     await runHook(at, null, { ...WORKER, env: vault });
     expect([waitingIn(at.outbox).length, signals(at)]).toEqual([0, []]);
+  });
+});
+
+describe("a folder that is gone before its event is captured", () => {
+  /** The folder `name` below the work folder, linked to a vault beside the machine's own. */
+  function linked(at: CaptureMachine, name: string): { folder: string; vault: string } {
+    const folder = join(at.parent, "work", name);
+    const vault = join(at.parent, `vault-of-${name}`);
+    cpSync(at.vault, vault, { recursive: true });
+    mkdirSync(folder);
+    writeFileSync(join(folder, ".o2b-vault.json"), JSON.stringify({ vault }));
+    writeFileSync(
+      join(dirname(at.configPath), "projects.json"),
+      JSON.stringify({ projects: { [folder]: { vault } } }),
+    );
+    return { folder, vault };
+  }
+
+  test("goes to the vault its folder was linked to, under the project of the folder", async () => {
+    const at = machine("vault");
+    const { folder, vault } = linked(at, "alpha");
+    await leave(at, { ...prompt(MARKER), cwd: folder }, {}, folder);
+    rmSync(folder, { recursive: true });
+    await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toEqual([]);
+    expect([signals(at), signals({ ...at, vault })]).toEqual([[], ["tabs tabs active"]]);
+    const inbox = join(vault, "Brain", "inbox");
+    const [signal] = readdirSync(inbox).filter((name) => name.startsWith("sig-"));
+    expect(readFileSync(join(inbox, signal!), "utf8")).toMatch(/^project: *"?alpha"?$/m);
+  });
+
+  test("is set aside with its reason when that vault is gone as well", async () => {
+    const at = machine("vault");
+    const { folder, vault } = linked(at, "alpha");
+    await leave(at, { ...prompt(MARKER), cwd: folder }, {}, folder);
+    rmSync(folder, { recursive: true });
+    rmSync(vault, { recursive: true });
+    // oxlint-disable-next-line no-await-in-loop -- one worker after the other
+    for (let run = 0; run < 3; run++) await runHook(at, null, WORKER);
+    expect([waitingIn(at.outbox), signals(at)]).toEqual([[], []]);
+    const note = parkedIn(at.outbox).find((name) => name.endsWith(".note"));
+    expect(JSON.parse(readFileSync(join(at.outbox, "parked", note!), "utf8"))).toMatchObject({
+      error: "RecordedVaultGone",
+    });
+    expect(existsSync(vault)).toBe(false);
+  });
+
+  test("a link that is removed after the event still says where it goes", async () => {
+    const at = machine("vault");
+    const { folder, vault } = linked(at, "alpha");
+    await leave(at, { ...prompt(MARKER), cwd: folder }, {}, folder);
+    rmSync(join(folder, ".o2b-vault.json"));
+    await runHook(at, null, { ...WORKER, cwd: folder });
+    expect([signals(at), signals({ ...at, vault })]).toEqual([[], ["tabs tabs active"]]);
   });
 });
 

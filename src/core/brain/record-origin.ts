@@ -37,7 +37,7 @@
  * a signal's in its frontmatter (FORMAT.md, `log-event` and `signal`).
  */
 
-import { projectKeyOf } from "./project-identity.ts";
+import { type GoneProject, goneProjectPlaceOf, projectKeyOf } from "./project-identity.ts";
 import { writerSessionKey } from "../text/index.ts";
 import { scopedRuleKey } from "../store/setting-grammar.ts";
 
@@ -60,13 +60,14 @@ export interface RecordOrigin {
 const SESSION_MAX_CHARS = 200;
 
 /**
- * The origin of a write made from `workspaceDir` into `vault`, with the
+ * The origin of a write made from `workspaceDir` (or, when that folder is
+ * gone, for the project that was recorded of it) into `vault`, with the
  * host's `session` id when it gave one; the links beside `configPaths`
  * count. Never throws: a directory or
  * pointer that cannot be read gives no project.
  */
 export function recordOriginOf(
-  workspaceDir: string | null | undefined,
+  workspaceDir: string | GoneProject | null | undefined,
   vault: string | null,
   session: string | null | undefined,
   configPaths: ReadonlyArray<string>,
@@ -74,7 +75,10 @@ export function recordOriginOf(
   let project: string | null = null;
   if (workspaceDir !== null && workspaceDir !== undefined && workspaceDir !== "") {
     try {
-      project = projectKeyOf(workspaceDir, vault, { configPaths });
+      project =
+        typeof workspaceDir === "string"
+          ? projectKeyOf(workspaceDir, vault, { configPaths })
+          : (goneProjectPlaceOf(workspaceDir, vault, { configPaths })?.identity.key ?? null);
     } catch {
       project = null;
     }

@@ -123,7 +123,7 @@ async function runHook(): Promise<void> {
 
 async function main(): Promise<void> {
   const [mode, outbox, name, until] = process.argv.slice(2);
-  if (mode === WORKER_FLAG) return (await capture()).runWorker(captureOutboxDir());
+  if (mode === WORKER_FLAG) return (await capture()).runWorker(captureOutboxDir(), workingFolder());
   if (mode === ENTRY_FLAG && outbox !== undefined && name !== undefined) {
     return (await capture()).runClaimedEntry(outbox, name, Number(until));
   }

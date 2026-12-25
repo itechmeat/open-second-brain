@@ -24,6 +24,7 @@ import { stripSignInSecretsIn } from "../redactor.ts";
 import type { PackStampReads, SearchConfigOperations } from "../search/index.ts";
 import { isDreamSessionTranscript, minedPrompt, minedWords } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
+import type { GoneProject } from "./project-identity.ts";
 import { eventOriginFields, recordOriginOf, writerOrigin } from "./record-origin.ts";
 import { basename, isAbsolute, join } from "node:path";
 
@@ -157,6 +158,8 @@ export interface CaptureSessionLifecycleOptions {
    * an entry may be shorter than the message, so it is not judged again.
    */
   readonly suppressed?: boolean;
+  /** The project of the payload's folder when the event happened, for a folder that is gone since. */
+  readonly goneProject?: GoneProject;
 }
 
 export interface CaptureSessionLifecycleResult {
@@ -248,6 +251,8 @@ interface NormalizedPayload {
    */
   readonly toolResponse?: unknown;
   readonly cwd?: string;
+  /** What names the project in place of {@link cwd}, whose folder is gone. */
+  readonly goneProject?: GoneProject;
   /**
    * Host-assigned id of the delegated sub-agent a `SubagentStop` event is
    * closing (Claude Code delivers `agent_id` on that event and no other).
@@ -427,7 +432,8 @@ async function captureEvent(
     "captureSessionLifecycleEvent",
   );
   const now = opts.now ?? new Date();
-  const normalized = normalizePayload(payload);
+  const { goneProject } = opts;
+  const normalized = { ...normalizePayload(payload), ...(goneProject ? { goneProject } : {}) };
   // The dedup index is a walk of every `Brain/inbox/sig-*.md` (a read and
   // a frontmatter parse per file). On a vault with thousands of signals
   // behind a slow filesystem (WSL's 9p mount of a Windows drive) that walk
@@ -793,7 +799,12 @@ async function captureEvent(
     resolveSessionHandoff()
   ) {
     try {
-      const { project } = recordOriginOf(normalized.cwd, vault, null, callerLinkConfigPaths());
+      const { project } = recordOriginOf(
+        normalized.goneProject ?? normalized.cwd,
+        vault,
+        null,
+        callerLinkConfigPaths(),
+      );
       const written = await writeHandoffNoteFromTranscript(vault, normalized, capturingAgent, now, {
         ...(project !== undefined ? { project } : {}),
         workspace: checkoutStateOf(workspace, {
@@ -1329,7 +1340,12 @@ function writeSignalFor(
       ...(signal.raw ? { raw: signal.raw } : {}),
       // The host's facts: the session's working directory and its id
       // (`record-origin.ts`); a payload without them stamps neither.
-      origin: recordOriginOf(payload.cwd, vault, payload.sessionId, callerLinkConfigPaths()),
+      origin: recordOriginOf(
+        payload.goneProject ?? payload.cwd,
+        vault,
+        payload.sessionId,
+        callerLinkConfigPaths(),
+      ),
     },
     { platformDirsEnv, readDeviceId, warn, policy },
   );

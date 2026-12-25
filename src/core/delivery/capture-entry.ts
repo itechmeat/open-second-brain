@@ -16,13 +16,24 @@
  *    copied and no name is taken by a prefix, because it can hold keys.
  *
  * This module is on the route of the short hook, which has to return at
- * once: it imports the redaction and the kernel's paths and nothing else.
+ * once: it imports the redaction, the kernel's paths and its file reads,
+ * which those paths load anyway, and nothing else.
  */
 
 import { randomBytes } from "node:crypto";
-import { statSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 
-import { beginsWithDreamSessionLine, insideDreamSession } from "../paths/index.ts";
+import { readOwnRegularFile, repositoryRoot } from "../fs/index.ts";
+import {
+  beginsWithDreamSessionLine,
+  type ConfigPathEnv,
+  expandTilde,
+  insideDreamSession,
+  linkConfigPaths,
+  linkedPointersAbove,
+  resolvePointerVault,
+} from "../paths/index.ts";
 import { hideCredentials } from "../redactor.ts";
 
 /** The form of an entry. A worker leaves an entry of a later version alone. */
@@ -211,7 +222,28 @@ export type CaptureSettings = Readonly<Record<CaptureSettingName, string | null>
 /** The projection of a hook payload, under the payload's own names. */
 export type CapturePayload = Readonly<Record<string, unknown>>;
 
-export interface CaptureEntry {
+/** The project of a folder as it was when the event happened, for a folder that is gone later. */
+export interface RecordedProject {
+  /** The linked folder, or the main folder of the repository. */
+  readonly folder: string;
+  /** What the project is named by: the link's own word, the linked folder or the repository's. */
+  readonly via: "named" | "linked" | "repository";
+  /**
+   * The name; absent for a repository whose `config` names a remote or
+   * another file, because that may name it otherwise and is read where the
+   * event is captured (`brain/project-identity.ts`).
+   */
+  readonly name?: string;
+}
+
+/** What the folder of an event came to when it happened. */
+export interface RecordedPlace {
+  /** The vault the nearest pointer named that this machine linked; absent when none did, or `VAULT_DIR` decided. */
+  readonly vault?: string;
+  readonly project?: RecordedProject;
+}
+
+export interface CaptureEntry extends RecordedPlace {
   readonly version: typeof CAPTURE_ENTRY_VERSION;
   /** Random, 32 hexadecimal digits: the lifecycle line of the event carries it. */
   readonly id: string;
@@ -368,6 +400,68 @@ function projected(
   return out;
 }
 
+/** The largest git `config` read, as in `brain/project-identity.ts`. */
+const GIT_CONFIG_MAX_BYTES = 256 * 1024;
+const NAMED_ELSEWHERE_RE = /^\s*\[\s*(?:remote|include)/im;
+
+/** The project of the real folder `dir`, whose links to `vault` count. */
+function projectAt(
+  dir: string,
+  vault: string | null,
+  configPaths: ReadonlyArray<string>,
+): RecordedProject | undefined {
+  const link = vault === null ? undefined : linkedPointersAbove(dir, vault, configPaths)[0];
+  if (link !== undefined) {
+    const { project } = link.pointer;
+    return project === null
+      ? { folder: link.dir, via: "linked", name: basename(link.dir) }
+      : { folder: link.dir, via: "named", name: project };
+  }
+  const repository = repositoryRoot(dir);
+  if (repository === null || repository.gitDir === null) return undefined;
+  const { folder, name, gitDir } = repository;
+  const config = join(gitDir, "config");
+  const text = readOwnRegularFile(config, GIT_CONFIG_MAX_BYTES, { whole: true });
+  // One that is there and cannot be read whole may name a remote as well.
+  const certain = text === null ? !isThere(config) : !NAMED_ELSEWHERE_RE.test(text);
+  return { folder, via: "repository", ...(certain ? { name } : {}) };
+}
+
+function isThere(path: string): boolean {
+  try {
+    statSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What the folder `cwd` of the process `source` describes comes to now;
+ * `projectDir` is the folder of its session. Never throws.
+ */
+export function recordedPlaceOf(
+  cwd: string,
+  source: ConfigPathEnv,
+  projectDir: string = cwd,
+): RecordedPlace {
+  const configPaths = linkConfigPaths(source);
+  const set = source.env["VAULT_DIR"];
+  const vault = set ? null : resolvePointerVault(cwd, configPaths).vault;
+  const serving = set ? expandTilde(set, source.platform, source.home) : vault;
+  let dir = resolve(projectDir);
+  try {
+    dir = realpathSync.native(projectDir);
+  } catch {
+    // Not there: walked as it is written.
+  }
+  const project = projectAt(dir, serving, configPaths);
+  return {
+    ...(vault === null ? {} : { vault }),
+    ...(project === undefined ? {} : { project }),
+  };
+}
+
 /** The recorded settings of the environment `env`. */
 export function captureSettingsOf(env: Environment): CaptureSettings {
   return Object.fromEntries(
@@ -422,6 +516,25 @@ function isByteCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
+/** The recorded place in `stored`, or `null` when it is not one. */
+function placeIn({ vault, project }: Record<string, unknown>): RecordedPlace | null {
+  if (vault !== undefined && nonEmpty(vault) === undefined) return null;
+  const place = vault === undefined ? {} : { vault: vault as string };
+  if (project === undefined) return place;
+  const known = recordedProjectIn(project);
+  return known === null ? null : { ...place, project: known };
+}
+
+/** `value` as a recorded project, or `null` when it is not one. */
+export function recordedProjectIn(value: unknown): RecordedProject | null {
+  if (!isRecord(value)) return null;
+  const { folder, via, name } = value;
+  if (nonEmpty(folder) === undefined) return null;
+  if (via !== "named" && via !== "linked" && via !== "repository") return null;
+  if (name !== undefined && typeof name !== "string") return null;
+  return { folder: folder as string, via, ...(name === undefined ? {} : { name }) };
+}
+
 /** Read the text of an outbox file. */
 export function readCaptureEntry(text: string): ReadCaptureEntry {
   let stored: unknown;
@@ -443,6 +556,8 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
   if (kind !== "end" && kind !== "event") return MALFORMED;
   if (suppressed !== undefined && typeof suppressed !== "boolean") return MALFORMED;
   if (transcriptBytes !== undefined && !isByteCount(transcriptBytes)) return MALFORMED;
+  const place = placeIn(stored);
+  if (place === null) return MALFORMED;
   const recorded: Record<string, string | null> = {};
   for (const name of CAPTURE_SETTING_NAMES) {
     // A name the list gained after the entry was written counts as not set.
@@ -460,6 +575,7 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
       payload,
       cwd,
       settings: recorded as CaptureSettings,
+      ...place,
       ...(suppressed === undefined ? {} : { suppressed }),
       ...(transcriptBytes === undefined ? {} : { transcriptBytes }),
     },
@@ -467,15 +583,18 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
 }
 
 /**
- * The settings and the folder an event is judged by, as one comparable
- * text. The folder belongs to it: a pointer file of a project names the
- * vault of the sessions that run below it.
+ * The settings, the folder and the vault an event is judged by, as one
+ * comparable text. The folder belongs to it: a pointer file of a project
+ * names the vault of the sessions that run below it, and may name another
+ * one by now.
  */
 export function capturePlaceOf(at: {
   readonly settings: CaptureSettings;
   readonly cwd: string;
+  readonly vault?: string;
 }): string {
-  return JSON.stringify([at.cwd, ...CAPTURE_SETTING_NAMES.map((name) => at.settings[name])]);
+  const settings = CAPTURE_SETTING_NAMES.map((name) => at.settings[name]);
+  return JSON.stringify([at.cwd, at.vault ?? null, ...settings]);
 }
 
 /**

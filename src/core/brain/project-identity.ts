@@ -356,6 +356,32 @@ export function projectPlaceOf(
   }
 }
 
+/** A project as an event recorded it, for a working folder that is gone since. */
+export interface GoneProject {
+  /** The linked folder, or the repository's main folder. */
+  readonly folder: string;
+  readonly via: Exclude<ProjectVia, "remote">;
+  /** The name, when it does not depend on the repository's remotes. */
+  readonly name?: string;
+}
+
+/**
+ * The project of a caller whose working folder is gone: what the folder of
+ * the project comes to when that is still there (a linked worktree was
+ * removed), else what was recorded of it.
+ */
+export function goneProjectPlaceOf(
+  recorded: GoneProject,
+  vault: string | null,
+  options: ProjectIdentityOptions,
+): ProjectPlace | null {
+  const { folder, via, name } = recorded;
+  if (isDirectory(folder)) return projectPlaceOf(folder, vault, options);
+  if (name === undefined || refusedFolder(folder, vault, options)) return null;
+  const key = scopedRuleKey(name);
+  return key === null ? null : { identity: { key, name, via }, root: folder };
+}
+
 /** The project of a caller working in `dir` against `vault`, or `null`. */
 export function projectIdentityOf(
   dir: string | null | undefined,

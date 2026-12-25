@@ -6,7 +6,7 @@
  * hooks file that still names three commands.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
@@ -175,6 +175,16 @@ describe("one command at the end of a session", () => {
     expect(await waitFor(() => settled(at))).toBe(true);
     expect(whole(at)).toEqual(ONCE);
     expect(parkedIn(at.outbox)).toEqual([]);
+  });
+
+  test("a folder that is gone before the end is captured: its session's lines end all the same", async () => {
+    const at = machine();
+    const release = holdWorkerLock(at);
+    await runHook(at, end(at), { cwd: alphaOf(at) });
+    release();
+    rmSync(alphaOf(at), { recursive: true });
+    await runHook(at, null, WORKER);
+    expect(whole(at)).toEqual(ONCE);
   });
 
   test("with the hand-over switched off the hook runs all three parts itself", async () => {

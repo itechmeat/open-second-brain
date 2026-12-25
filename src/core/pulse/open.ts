@@ -27,6 +27,7 @@ export interface PulseCallGroup
     Pick<
       typeof import("./identity.ts"),
       | "pulseEarlierProjectOf"
+      | "pulseGoneProjectOf"
       | "pulseFolderKeyOf"
       | "pulseGroupOf"
       | "pulseKnownIn"
@@ -240,6 +241,7 @@ export function openPulse(): PulseHandle {
         pulseSessionEnd: handler.pulseSessionEnd,
         pulseWrite: handler.pulseWrite,
         pulseEarlierProjectOf: identity.pulseEarlierProjectOf,
+        pulseGoneProjectOf: identity.pulseGoneProjectOf,
         pulseFolderKeyOf: identity.pulseFolderKeyOf,
         pulseGroupOf: identity.pulseGroupOf,
         pulseKnownIn: identity.pulseKnownIn,

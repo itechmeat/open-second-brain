@@ -18,7 +18,8 @@ import { defaultConfigPath } from "../src/core/config.ts";
  *      hooks share (`sessionStamp`): `OPEN_SECOND_BRAIN_SESSION_ID` when it
  *      is set, else the payload's `session_id`. No identity: nothing.
  *   3. The project is resolved from the payload `cwd`, as the server
- *      resolves it from its launch folder; its id is read from the
+ *      resolves it from its launch folder, or is the one the worker
+ *      recorded when that folder is gone; its id is read from the
  *      board's snapshot, refreshed within the hooks' lock budget.
  *
  * Guarantees:
@@ -46,7 +47,12 @@ import {
 import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 import { resolveHookTarget, targetOfWaitingEvent } from "./lib/hook-vault.ts";
 import { armProcessCeiling } from "./lib/process-ceiling.ts";
-import { answerFailure, endPartCeiling, runsAsEndPart } from "./lib/session-end-part.ts";
+import {
+  answerFailure,
+  endPartCeiling,
+  goneProjectIn,
+  runsAsEndPart,
+} from "./lib/session-end-part.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
@@ -98,13 +104,19 @@ async function main(): Promise<void> {
     const vault = target.hasVault ? target.vault : null;
     auditVault = vault;
     try {
-      const { pulseEarlierProjectOf, pulseProjectOf, pulseSessionEnd } = await openPulse().call();
+      const { pulseEarlierProjectOf, pulseGoneProjectOf, pulseProjectOf, pulseSessionEnd } =
+        await openPulse().call();
       const cwd =
         typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
+      const gone = goneProjectIn(payload);
       pulseSessionEnd({
         caller: {
-          project: pulseProjectOf(cwd, vault, PULSE_HOST_FACTS),
-          earlier: pulseEarlierProjectOf(cwd, vault, PULSE_HOST_FACTS),
+          ...(gone === undefined
+            ? {
+                project: pulseProjectOf(cwd, vault, PULSE_HOST_FACTS),
+                earlier: pulseEarlierProjectOf(cwd, vault, PULSE_HOST_FACTS),
+              }
+            : pulseGoneProjectOf(gone, vault, PULSE_HOST_FACTS)),
           session,
           authority: "agent",
         },

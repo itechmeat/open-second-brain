@@ -260,8 +260,8 @@ export function writeCaptureEntry(dir: string, entry: CaptureEntry): CaptureEntr
 }
 
 /**
- * What the hook does with an event: project it, hide its secrets and put it
- * into the outbox `dir`. `null` for the event of a dream session, which
+ * What the hook does with an event: project it, hide its secrets, note what
+ * its folder comes to and put it into the outbox `dir`. `null` for the event of a dream session, which
  * records nothing. The entry's form is loaded here, so a hook that only
  * counts what waits does without it.
  */
@@ -270,23 +270,42 @@ export async function handOverEvent(
   payload: unknown,
   options: CaptureEntryOptions,
 ): Promise<CaptureEntryWrite | null> {
-  const { captureEntryOf } = await import("./capture-entry.ts");
+  const { captureEntryOf, recordedPlaceOf } = await import("./capture-entry.ts");
   const entry = await captureEntryOf(payload, options);
-  return entry === null ? null : writeCaptureEntry(dir, entry);
+  if (entry === null) return null;
+  const folder = entry.payload?.["cwd"];
+  const source = { ...processDirsEnv(), env: options.env };
+  const place = recordedPlaceOf(
+    options.cwd,
+    source,
+    typeof folder === "string" && folder.trim() !== "" ? folder : options.cwd,
+  );
+  return writeCaptureEntry(dir, { ...entry, ...place });
 }
 
-/** The settings a process with the environment `env` captures by: `own` of its drain. */
-export async function capturingSettings(env: CaptureEntryOptions["env"]): Promise<CaptureSettings> {
-  return (await import("./capture-entry.ts")).captureSettingsOf(env);
+/** The place a process in `cwd` with the environment `env` captures: `own` of its drain. */
+export async function capturingPlace(
+  cwd: string,
+  env: CaptureEntryOptions["env"],
+): Promise<DrainCaptureOutboxOptions["own"]> {
+  const { captureSettingsOf, recordedPlaceOf } = await import("./capture-entry.ts");
+  const { vault } = recordedPlaceOf(cwd, { ...processDirsEnv(), env });
+  return { settings: captureSettingsOf(env), cwd, ...(vault === undefined ? {} : { vault }) };
 }
 
-/** The environment of a process that captures `entry`, or runs a part of its end, for a worker with `env`. */
+/**
+ * The environment of a process that captures `entry`, or runs a part of its
+ * end, for a worker with `env`. The vault the folder was linked to is in
+ * it, so the folder is not asked again.
+ */
 export async function environmentOf(
   entry: CapturableEntry,
   env: CaptureEntryOptions["env"],
 ): Promise<Record<string, string>> {
   const { captureEnvironment } = await import("./capture-entry.ts");
-  return captureEnvironment(entry.settings, env, process.platform);
+  const { settings, vault } = entry;
+  const placed = vault === undefined ? settings : { ...settings, VAULT_DIR: vault };
+  return captureEnvironment(placed, env, process.platform);
 }
 
 /**
@@ -415,8 +434,12 @@ export interface DrainCaptureOutboxOptions extends CaptureSteps {
     entry: CapturableEntry,
     context: CaptureContext,
   ) => Promise<CaptureOutcome | "gone">;
-  /** This process's settings and folder. */
-  readonly own: { readonly settings: CaptureSettings; readonly cwd: string };
+  /** This process's settings and folder, and the vault that folder is linked to. */
+  readonly own: {
+    readonly settings: CaptureSettings;
+    readonly cwd: string;
+    readonly vault?: string;
+  };
   /**
    * Epoch milliseconds after which no further entry is taken (default: now
    * plus {@link CAPTURE_WORKER_CEILING_MS}, less a margin for the last one).

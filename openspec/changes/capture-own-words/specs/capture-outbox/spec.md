@@ -91,6 +91,12 @@ The outbox SHALL lie in the state folder of this device, readable only by its ow
 - **WHEN** the oldest event belongs to a store that cannot be written and a newer one to a store that can
 - **THEN** the newer one is captured and the older one waits
 
+#### Scenario: The folder of the session is gone
+
+- **WHEN** a session ran in a folder linked to a vault, and the folder is removed before its events are captured
+- **THEN** they are stored in that vault under the project of the folder, and the work lines of the session end
+- **AND** when that vault is gone as well, they are set aside with that reason and stored nowhere else
+
 #### Scenario: Signals that wait for approval
 
 - **WHEN** new signals wait for approval and the capture of an event is repeated
