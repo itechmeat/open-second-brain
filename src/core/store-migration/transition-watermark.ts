@@ -20,6 +20,7 @@ import { lstatSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { stampKey } from "../fs/index.ts";
+import { canonicalJson } from "../integrity/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue, recordDestination } from "./catalogue.ts";
@@ -65,54 +66,70 @@ export function writeJson(dir: string, name: string, value: unknown): void {
 
 /**
  * The files an import or a migration leaves beside what the store holds, for
- * its report and for the doctor. Those older than the store are written down
- * before their records are, so a run that goes on after a stopped one names
- * the files of both, and they stay noted until a run has named them to a
- * person ({@link LeftFileNotes.named}): an import that runs by itself does not.
+ * its report and for the doctor. They are written down before their records
+ * are, so a run that goes on after a stopped one names the files of both. The
+ * older ones, and those kept private, stay noted until a run has named them
+ * to a person ({@link LeftFileNotes.named}): one that runs by itself does not.
  */
 export class LeftFileNotes {
-  private readonly older: Set<string>;
-  private waiting: ReadonlyArray<string>;
+  private notes: LeftFiles;
 
   constructor(
     private readonly dir: string,
     private readonly vault: string,
   ) {
-    const noted = readLeftFiles(dir, vault);
-    this.older = new Set(noted.older);
-    this.waiting = noted.waiting;
+    this.notes = readLeftFiles(dir, vault);
   }
 
-  addOlder(names: ReadonlyArray<string>): void {
-    const before = this.older.size;
-    for (const name of names) this.older.add(name);
-    if (this.older.size > before) this.write();
+  /** Note `files` beside those noted before. */
+  add(files: Partial<Omit<LeftFiles, "waiting">>): void {
+    const noted = (of: "older" | "private" | "early"): ReadonlyArray<string> =>
+      [...new Set([...this.notes[of], ...(files[of] ?? [])])].toSorted();
+    this.write({
+      ...this.notes,
+      older: noted("older"),
+      private: noted("private"),
+      early: noted("early"),
+    });
   }
 
   /** The files this import leaves for a later one, in the place of those the last one left. */
-  setWaiting(names: ReadonlyArray<string>): void {
-    if (names.length === 0 && this.waiting.length === 0) return;
-    this.waiting = names.toSorted();
-    this.write();
+  setWaiting(files: ReadonlyArray<string>): void {
+    this.write({ ...this.notes, waiting: files.toSorted() });
+  }
+
+  /** The files taken in while a text of the store was missing. */
+  early(): ReadonlyArray<string> {
+    return this.notes.early;
+  }
+
+  /** Every text is here: `older` of the early files have a text of the store above theirs. */
+  settled(older: ReadonlyArray<string>): void {
+    this.add({ older });
+    this.write({ ...this.notes, early: [] });
   }
 
   /** What a result says of them. */
   report(): {
     readonly older_than_store?: ReadonlyArray<string>;
+    readonly kept_private?: ReadonlyArray<string>;
   } {
-    return this.older.size > 0 ? { older_than_store: [...this.older].toSorted() } : {};
+    const { older, private: kept } = this.notes;
+    return {
+      ...(older.length > 0 ? { older_than_store: older } : {}),
+      ...(kept.length > 0 ? { kept_private: kept } : {}),
+    };
   }
 
-  /** A person is told of the older files: the next run does not name them again. */
+  /** A person is told of these files: the next run does not name them again. */
   named(): void {
-    if (this.older.size === 0) return;
-    this.older.clear();
-    this.write();
+    this.write({ ...this.notes, older: [], private: [] });
   }
 
-  private write(): void {
-    const noted: LeftFiles = { older: [...this.older].toSorted(), waiting: this.waiting };
-    writeJson(this.dir, vaultFile(LEFT_FILES_FILE, this.vault), noted);
+  private write(notes: LeftFiles): void {
+    if (canonicalJson(notes) === canonicalJson(this.notes)) return;
+    this.notes = notes;
+    writeJson(this.dir, vaultFile(LEFT_FILES_FILE, this.vault), notes);
   }
 }
 

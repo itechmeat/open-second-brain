@@ -40,11 +40,20 @@ Both leave fields out and add none, so an earlier release reads the same rule.
 
 ## Decision 5. A text that has not arrived
 
-A large text lies in a file of its own beside the line that names it, and sync can bring the line first. The line then tells that a page, a rule or the pinned context was written, not which one. An import that went on would put the file over a text nobody can see yet. So while such a line is there, every file of that kind stays out of the store, `waiting_for_store` and the report name it, and the next import decides. A line a person gave up as damaged holds nothing back.
+A large text lies in a file of its own beside the line that names it, and sync can bring the line first. The line then tells that a page, a rule or the pinned context was written, not which one. An import that went on would put the file over a text nobody can see yet. What happens depends on what the store knows of the item:
+
+- A page the store holds nothing of is imported at once, at the weakest authority. It can be read, and nothing is at risk: if the missing text is of this page, it wins as soon as it is here. The next import then names the file, or, when the missing text was of another page, ends the matter. A later edit of the file is imported like any other. While a private text is missing, nothing an import takes in is judged to be open, as before, so such a page goes into the private part.
+- Every other page, every rule and the pinned context stay out of the store. `waiting_for_store` and the report name the files, and the next import decides.
+
+One lost text would hold all of these up for ever. So the report names the shard and the place of each line, and the command that gives the record up on this machine, `o2b store shard quarantine`, which takes a line seven days old or more. A line that was given up holds nothing back.
+
+The last line of a shard can itself be cut off while sync still writes the shard of another machine. Not even its kind is known, so it holds up all three kinds. Only for an hour after the shard last changed: a line that stays cut off is damage, which doctor reports. The removal of the old files from the vault waits too.
 
 ## Decision 6. Private stays private
 
-Where the store holds the page as private, or held it so until it was removed for good, its file is imported as private, whatever the file says of itself. A page an agent removed and a later file brings back is a new page, which its own marks decide.
+Where the store holds the page as private, or held it so until it was removed for good, its file is imported as private, whatever the file says of itself. The report names an open file whose text became the current one of a private page (`kept_private`), since its owner may have taken the mark away on purpose. A page an agent removed and a later file brings back is a new page, which its own marks decide.
+
+The other way round the file decides too. When a private file is set aside, the open page of the store moves into the private part: the same text, now with the mark, and its removal in the shared part, as a write that makes a page private records it. The mark is needed for a rollback, which writes the page into a file. The file is named as older. Privacy wins over the question which text is later, so this holds also for a file that was made private before the text of the store was written: whoever wrote that text did not know of the mark. It holds for pages. The words of a rule are not moved.
 
 ## Decision 7. A page created beside a file that waits
 
@@ -52,9 +61,11 @@ A page created where an agent's removal left a file is written into that file an
 
 ## Decision 8. Who is told the names
 
+A file that says what the store says is not named: there is no text to look at. For a rule, its dates and counts are not looked at.
+
 The names are written down on this machine before the records of their batch. An import that goes on after a stop reports the files of both parts.
 
-Nobody reads the result of an import or a migration that ran by itself. So the list ends only with a run a person started, which names the files once: `o2b brain migrate-store`, or a rollback, whose report names the folder it copies them to. Until then doctor names them, as advice with that command, and the files that wait for a text of the store. A reader below local reach is told neither the files nor their number. The start of a session says nothing new.
+Nobody reads the result of an import or a migration that ran by itself. So the list, and that of the files kept private, ends only with a run a person started, which names the files once: `o2b brain migrate-store`, or a rollback, whose report names the folder it copies them to. Until then doctor names them, as advice with that command, and the files that wait for a text of the store. A reader below local reach is told neither the files nor their number. The start of a session says nothing new.
 
 ## Known limits
 
@@ -63,3 +74,5 @@ Nobody reads the result of an import or a migration that ran by itself. So the l
 - A machine that imports a file before the later text of another machine has arrived cannot know of it, and the file then stands.
 - A text written in the moment between the look at the store and the write of the batch is not seen.
 - For a page the store took from a file, a sync tool that gives files a new time can make an old edit look later.
+- A page moves into the private part in two writes. A machine that is stopped between them has removed the open text and not written the private one. The text is in the history of the page, and the next import names the file.
+- While a text is missing, a rule and the pinned context wait even when the store holds nothing of them.

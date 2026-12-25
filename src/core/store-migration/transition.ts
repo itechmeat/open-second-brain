@@ -49,6 +49,7 @@ import { sameVaultPath } from "../state/layout.ts";
 import type { JournalScope } from "./journal-scope.ts";
 import { loadIncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
 import { legacyDevices } from "../store/switch-facts.ts";
+import { settleEarly, type MissingText } from "./import-batch.ts";
 import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import type { ImportPlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
@@ -113,11 +114,19 @@ export interface TransitionResult {
    */
   readonly older_than_store?: ReadonlyArray<string>;
   /**
+   * The files that are open and were imported as private, because the store
+   * holds their page as private. By vault-relative path; absent when there
+   * are none.
+   */
+  readonly kept_private?: ReadonlyArray<string>;
+  /**
    * The files left for a later import, because the store has a record whose
    * text has not arrived and may be a later one of the same page. By
    * vault-relative path; absent when there are none.
    */
   readonly waiting_for_store?: ReadonlyArray<string>;
+  /** The lines of the store those files wait for; with `waiting_for_store` only. */
+  readonly missing_texts?: ReadonlyArray<MissingText>;
   /** Devices still writing the legacy layout. */
   readonly legacy_devices: ReadonlyArray<string>;
 }
@@ -260,6 +269,7 @@ function importUnderLock(
   let unparseable = 0;
   let heldBack = 0;
   let waits: ReadonlyArray<string> = [];
+  let missing: ReadonlyArray<MissingText> = [];
   let converged = false;
   // Every pass's devices: a shard renamed or removed between passes, or a
   // stop at the cap, must not drop a device from the removal gate.
@@ -276,6 +286,7 @@ function importUnderLock(
     unparseable = pass.problems.length;
     heldBack = pass.heldBack;
     waits = pass.waits;
+    missing = pass.missing;
     for (const device of pass.devices) seen.add(device);
     if (pass.imported === 0) {
       converged = true;
@@ -285,8 +296,15 @@ function importUnderLock(
   // Only a converged import says what it read is in the store.
   if (incremental !== undefined && converged) saveIncrementalReads(dir, vault, incremental);
   const legacy = legacyDevices(store, [...seen]);
+  const early = settleEarly(store, ctx.left);
   if (options.recordWatermark === true) {
-    recordImportWatermark(store, vault, { stamps, devices: legacy, converged, heldBack, waits });
+    recordImportWatermark(store, vault, {
+      stamps,
+      devices: legacy,
+      converged,
+      heldBack,
+      waits: [...waits, ...early],
+    });
   }
   ctx.left.setWaiting(waits);
   const left = ctx.left.report();
@@ -298,7 +316,7 @@ function importUnderLock(
     unparseable,
     held_back: heldBack,
     ...left,
-    ...(waits.length > 0 ? { waiting_for_store: waits.toSorted() } : {}),
+    ...(waits.length > 0 ? { waiting_for_store: waits.toSorted(), missing_texts: missing } : {}),
     legacy_devices: legacy,
   };
 }

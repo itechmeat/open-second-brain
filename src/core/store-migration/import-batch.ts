@@ -19,14 +19,19 @@
  * would win over a text written in the store after it. {@link StoreTexts}
  * finds the items the store holds a later text of (or a later removal), and
  * their records are written at the weakest authority: the item is in the
- * store once, as an earlier version, and what stands there stays. An item is
- * left for a later import while the store has a record whose text has not
- * arrived and may be a later one of the item.
+ * store once, as an earlier version, and what stands there stays.
+ *
+ * While the store has a record whose text has not arrived, it may be a later
+ * one of any item of its kind. An item the store knows is then left for a
+ * later import; a page it holds nothing of is written at the weakest
+ * authority, so it is there and the missing text wins over it once it comes.
  */
 
 import { lstatSync } from "node:fs";
 
 import { canonicalJson } from "../integrity/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
+import { addFrontmatterValue, FrontmatterEditError } from "../vault.ts";
 import { appendRecords, type AppendInput } from "../store/appender.ts";
 import { recordAuthority, RegisterSet, TOMBSTONE, type RegisterEntry } from "../store/fold.ts";
 import {
@@ -41,6 +46,7 @@ import {
   STATE_ONLY_FIELD,
 } from "../store/fold-preferences.ts";
 import { ulidTime } from "../store/ulid.ts";
+import { rawToKeep } from "../store/lane-raw.ts";
 import { gcHintTick } from "../store/gc-hint.ts";
 import { scanShard } from "../store/reader.ts";
 import { listShards } from "../store/shard-list.ts";
@@ -109,6 +115,14 @@ export interface ImportBatchContext {
   readonly batchItems?: number;
   /** Called after a batch is journaled, with how many items it held. */
   readonly afterFlush?: (items: number) => void;
+}
+
+/** A line of the store whose text has not arrived. */
+export interface MissingText {
+  /** The shard, from the folder of the store on. */
+  readonly shard: string;
+  /** Where the line starts, in bytes. */
+  readonly offset: number;
 }
 
 interface Planned {
@@ -237,9 +251,18 @@ interface Placing {
   readonly inPrivate?: true;
   /** What the file says of the words or the state of the item is older than the store. */
   readonly older?: true;
+  /** Beside a text that has not arrived, of a page the store holds nothing of. */
+  readonly early?: true;
+  /** The record of the open page a private file is an earlier version of. */
+  readonly open?: StoreRecord;
 }
 
 const AS_IT_IS: Placing = Object.freeze({});
+/** Any text of the store wins over it. */
+const EARLY: Placing = Object.freeze({ below: new Set<string>(), early: true });
+
+/** How long the last line of a shard may still be on its way after the shard changed. */
+const ARRIVING_MS = 60 * 60 * 1000;
 
 /**
  * How the items of an import are written beside what the store holds of
@@ -263,15 +286,23 @@ class StoreTexts {
   private readonly known = new Set<string>();
   /** The subjects of the records whose text has not arrived. */
   private readonly pending = new Set<string>();
+  /** The lines of these records. */
+  private readonly absent = new Map<string, MissingText>();
   /** How far each shard was read, and which file it was. */
   private readonly read = new Map<string, { readonly file: string; readonly offset: number }>();
 
   constructor(private readonly ctx: Pick<ImportBatchContext, "store" | "writtenAt">) {}
 
+  /** The lines of the store read so far whose text has not arrived. */
+  missing(): MissingText[] {
+    return [...this.absent.values()];
+  }
+
   /** How each item of a batch is written, in their order. */
   placings(
     items: ReadonlyArray<{
       readonly key: string;
+      readonly partition: StorePartition;
       readonly records: ReadonlyArray<Pick<StoreRecord, "kind" | "body">>;
     }>,
   ): Placing[] {
@@ -284,15 +315,57 @@ class StoreTexts {
     if (subjects.every((subject) => subject === null)) return items.map(() => AS_IT_IS);
     this.readArrived();
     const held = this.held(
-      new Set(subjects.flatMap((s) => (s !== null && this.known.has(s.key) ? [s.key] : []))),
+      new Set(
+        subjects.flatMap((s) =>
+          s !== null && (this.known.has(s.key) || this.pending.has(s.of)) ? [s.key] : [],
+        ),
+      ),
     );
     const where = held.size > 0 ? writtenWhere(this.ctx.store) : null;
     return subjects.map((subject, i) => {
       if (subject === null) return AS_IT_IS;
-      if (this.pending.has(subject.of)) return { waits: true };
+      const item = items[i]!;
       const records = held.get(subject.key);
+      if (this.pending.has(subject.of)) {
+        const unknown = records?.records.every(keptAsEarlier) ?? true;
+        return unknown && subject.of === PAGE ? EARLY : { waits: true };
+      }
       if (records === undefined || where === null) return AS_IT_IS;
-      return placingOf(records, where, this.ctx.writtenAt(items[i]!.key));
+      const said = item.records.filter(({ kind, body }) => textKey(kind, body) === subject.key);
+      return placingOf(records, where, {
+        writtenMs: this.ctx.writtenAt(item.key),
+        inPrivate: item.partition === "private",
+        says: new Map(said.flatMap((record) => [...(proposed(record) ?? [])])),
+      });
+    });
+  }
+
+  /**
+   * Of `files`, imported while a text of the store was missing, those whose
+   * page the store had another text of, or had removed; null while a text of
+   * a page is still missing.
+   */
+  passedOver(files: ReadonlySet<string>): string[] | null {
+    this.readArrived();
+    if (this.pending.has(PAGE)) return null;
+    const pages = new Map<string, string>();
+    forEachHeldRecord(this.ctx.store, (_partition, record, pending) => {
+      const file = pending ? undefined : migratedMark(record)?.key;
+      if (file === undefined || !files.has(file) || !keptAsEarlier(record)) return;
+      const page = textKey(record.kind, record.body);
+      if (page !== null) pages.set(page, file);
+    });
+    const held = this.held(new Set(pages.keys()));
+    return [...pages].flatMap(([page, file]) => {
+      const { records } = prepareRecords(held.get(page)!.records);
+      const register = new RegisterSet<string>();
+      for (const record of records) {
+        const authority = recordAuthority(record);
+        const value = proposed(record)?.get(WHOLE) ?? TOMBSTONE;
+        if (authority !== null) register.offer(WHOLE, { record, authority, value });
+      }
+      const { winner } = register.get(WHOLE)!;
+      return keptAsEarlier(records[0]!) || migratedMark(winner.record)?.key === file ? [] : [file];
     });
   }
 
@@ -301,9 +374,10 @@ class StoreTexts {
     const { store } = this.ctx;
     for (const partition of store.partitions) {
       const partitionRoot = partitionDir(store.root, partition);
-      for (const { path } of eventShards(partitionRoot)) {
+      for (const shard of eventShards(partitionRoot)) {
+        const { path } = shard;
         try {
-          this.readShard(partition, partitionRoot, path);
+          this.readShard(partition, partitionRoot, shard);
         } catch {
           // The caller's own read of the store names a shard that cannot be read.
           this.read.delete(path);
@@ -312,8 +386,12 @@ class StoreTexts {
     }
   }
 
-  private readShard(partition: StorePartition, partitionRoot: string, path: string): void {
-    const { dev, ino, size } = lstatSync(path, { bigint: true });
+  private readShard(
+    partition: StorePartition,
+    partitionRoot: string,
+    { path, rel, device }: ReturnType<typeof listShards>[number],
+  ): void {
+    const { dev, ino, size, mtimeMs, ctimeMs } = lstatSync(path, { bigint: true });
     const file = `${dev}:${ino}`;
     const before = this.read.get(path);
     // A sync client puts a new file in the place of the one it updates.
@@ -322,19 +400,29 @@ class StoreTexts {
         ? before.offset
         : 0;
     const dirs = stateDirsOf(this.ctx.store);
-    const { nextOffset } = scanShard(path, { partitionRoot, dirs, offset }, (line) => {
+    const scan = scanShard(path, { partitionRoot, dirs, offset }, (line) => {
       gcHintTick();
       const { record } = line;
       if (line.bodyState === "pending") {
         const of = subjectOf(record.kind);
-        if (of !== null && line.quarantined !== true) this.pending.add(of);
+        if (of === null || line.quarantined === true) return;
+        this.pending.add(of);
+        const shard = `${partition}/${rel}`;
+        this.absent.set(`${shard} ${line.offset}`, { shard, offset: line.offset });
         return;
       }
       if (partition !== "private" && migratedMark(record) !== null) return;
       const key = textKey(record.kind, record.body);
       if (key !== null) this.known.add(key);
     });
-    this.read.set(path, { file, offset: nextOffset });
+    this.read.set(path, { file, offset: scan.nextOffset });
+    // Of the last line of a shard sync is still writing nothing is known, not
+    // even what it is of. One that stays cut off is damage, and holds nothing up.
+    const changed = Math.max(Number(mtimeMs), Number(ctimeMs));
+    const arrives = device !== this.ctx.store.device && scan.pendingTailBytes > 0;
+    if (arrives && Date.now() - changed < ARRIVING_MS) {
+      for (const of of [PAGE, RULE, PINNED]) this.pending.add(of);
+    }
   }
 
   private held(wanted: ReadonlySet<string>): Map<string, Held> {
@@ -362,10 +450,40 @@ function eventShards(partitionRoot: string): ReturnType<typeof listShards> {
   }
 }
 
-/** How an item whose file was written at `fileMs` is placed beside `held`, the records of its key. */
-function placingOf(held: Held, where: WrittenWhere, fileMs: number): Placing {
-  const { records } = prepareRecords(held.records.filter((record) => !keptAsEarlier(record)));
-  const offered = records.map((record) => ({ record, says: proposed(record) }));
+/** What an item to import says, beside its records. */
+interface Offered {
+  /** When its file was written. */
+  readonly writtenMs: number;
+  /** It goes to the `private` partition by its own marks. */
+  readonly inPrivate: boolean;
+  /** By field of a rule, or whole. */
+  readonly says: ReadonlyMap<string, string>;
+}
+
+/** What makes a file the page of this rule: a rule written in the store has none of it as a field. */
+const FORM_FIELDS: ReadonlySet<string> = new Set(["id", "kind"]);
+
+/** Whether the file says the same as what stands: dates and counts of a rule are no words of it. */
+function saysTheSame(says: Offered["says"], registers: RegisterSet<string>): boolean {
+  const empty = canonicalJson(null);
+  return [...new Set([...says.keys(), ...registers.keys()])]
+    .filter((name) => STATE_FIELDS.has(name) || !WORDLESS_FIELDS.has(name))
+    .filter((name) => !FORM_FIELDS.has(name))
+    .every((name) => {
+      const value = registers.get(name)?.winner.value ?? empty;
+      return value === (says.get(name) ?? empty);
+    });
+}
+
+/** How `item` is placed beside `held`, the records of its key. */
+function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
+  const fileMs = item.writtenMs;
+  // The first one is no earlier version of anything: the store held nothing of
+  // the page when it came in beside a missing text.
+  const { records } = prepareRecords(held.records);
+  const offered = records
+    .filter((record, i) => i === 0 || !keptAsEarlier(record))
+    .map((record) => ({ record, says: proposed(record) }));
   const names = new Set([WHOLE, ...offered.flatMap(({ says }) => [...(says?.keys() ?? [])])]);
   const now = Date.now();
   const registers = new RegisterSet<string>();
@@ -399,14 +517,18 @@ function placingOf(held: Held, where: WrittenWhere, fileMs: number): Placing {
     whole?.removed === true && below
       ? whole.history.findLast(({ value }) => value !== TOMBSTONE)
       : whole?.winner;
+  const inPrivate =
+    page !== undefined && page.value !== TOMBSTONE && held.inPrivate.has(page.record.id);
+  const live = whole?.removed === false ? whole.winner.record : undefined;
   return {
     ...(below ? { below: names } : {}),
     ...(!below && standing.length > 0
       ? { without: new Set([...standing, ...(state ? STATE_FIELDS : [])]) }
       : {}),
-    ...(below || state ? { older: true } : {}),
-    ...(page !== undefined && page.value !== TOMBSTONE && held.inPrivate.has(page.record.id)
-      ? { inPrivate: true }
+    ...((below || state) && !saysTheSame(item.says, registers) ? { older: true } : {}),
+    ...(inPrivate ? { inPrivate: true } : {}),
+    ...(below && item.inPrivate && !inPrivate && live?.kind === LANE_ENTRY_KIND
+      ? { open: live }
       : {}),
   };
 }
@@ -448,6 +570,55 @@ function broughtBy(
   return brought;
 }
 
+/**
+ * The records that move the page of `record`, whose file is `file`, into
+ * `private`, as a write that makes a page private has them: its removal, for a
+ * machine that holds only `shared`, then its text once more, now with the mark.
+ * A rollback writes the page into a file, where the mark alone keeps it private.
+ */
+function movedToPrivate({ body, agent, scope }: StoreRecord, file: string): AppendInput[] {
+  const at = { stream: "events", agent, scope: scope ?? null } as const;
+  const { [AUTHORITY_FIELD]: authority, lane, entry, raw, ...rest } = body;
+  const own = (body["fields"] ?? {}) as Readonly<Record<string, unknown>>;
+  const { visibility = [] } = own;
+  const tokens = [visibility, REMOTE_DENY_VISIBILITY_TOKEN].flat();
+  const fields = { ...own, visibility: tokens.length > 1 ? tokens : tokens[0] };
+  const marked = typeof raw === "string" ? markedPrivate(raw) : undefined;
+  const text = typeof body["text"] === "string" ? body["text"] : "";
+  const kept = rawToKeep(file, marked, fields, text);
+  return [
+    {
+      ...at,
+      partition: "shared",
+      kind: LANE_ENTRY_REMOVE_KIND,
+      body: { [AUTHORITY_FIELD]: authority, lane, entry },
+    },
+    {
+      ...at,
+      partition: "private",
+      kind: LANE_ENTRY_KIND,
+      body: {
+        ...rest,
+        [AUTHORITY_FIELD]: authority,
+        lane,
+        entry,
+        fields,
+        ...(kept !== undefined ? { raw: kept } : {}),
+      },
+    },
+  ];
+}
+
+/** The text of a page with the mark in its head; none when it has no head to edit. */
+function markedPrivate(raw: string): string | undefined {
+  try {
+    return addFrontmatterValue(raw, "visibility", REMOTE_DENY_VISIBILITY_TOKEN);
+  } catch (error) {
+    if (error instanceof FrontmatterEditError) return undefined;
+    throw error;
+  }
+}
+
 /** `input` written as `placing` says. */
 function placed(input: AppendInput, { below, without }: Placing, inPrivate: boolean): AppendInput {
   let { body, scope } = input;
@@ -481,12 +652,31 @@ export function filesKeptAsEarlier(store: StoreHandle): string[] {
   return [...keys].toSorted();
 }
 
+/**
+ * Name the files taken in while a text of the store was missing whose page
+ * the store had a text of, once every text is here. Returns those that are
+ * still open.
+ */
+export function settleEarly(store: StoreHandle, left: LeftFileNotes): ReadonlyArray<string> {
+  const early = left.early();
+  if (early.length === 0) return early;
+  const older = new StoreTexts({ store, writtenAt: () => 0 }).passedOver(new Set(early));
+  if (older === null) return early;
+  left.settled(older);
+  return [];
+}
+
 export class ImportBatch {
   private planned: Planned[] = [];
   private readonly texts: StoreTexts;
 
   constructor(private readonly ctx: ImportBatchContext) {
     this.texts = new StoreTexts(ctx);
+  }
+
+  /** The lines of the store that left items for a later import. */
+  missing(): MissingText[] {
+    return this.texts.missing();
   }
 
   /**
@@ -550,10 +740,17 @@ export class ImportBatch {
     this.planned = [];
     const ctx = this.ctx;
     const placings = this.texts.placings(
-      planned.map((p) => ({ key: p.key, records: p.writes.map((w) => w.input) })),
+      planned.map((p) => ({
+        key: p.key,
+        partition: p.partition,
+        records: p.writes.map((w) => w.input),
+      })),
     );
     const batch: Planned[] = [];
+    const moves: AppendInput[] = [];
     const older: string[] = [];
+    const early: string[] = [];
+    const madePrivate: string[] = [];
     for (const [i, p] of planned.entries()) {
       const placing = placings[i]!;
       if (placing.waits === true) {
@@ -564,9 +761,13 @@ export class ImportBatch {
       const moved = placing.inPrivate === true && p.ids.every((id) => id === "");
       const writes = p.writes.map((w) => ({ ...w, input: placed(w.input, placing, moved) }));
       batch.push({ ...p, partition: writes[0]?.input.partition ?? p.partition, writes });
+      if (placing.open !== undefined) moves.push(...movedToPrivate(placing.open, p.key));
       if (placing.older === true) older.push(p.key);
+      else if (moved && p.partition !== "private") madePrivate.push(p.key);
+      if (placing.early === true) early.push(p.key);
     }
-    ctx.left?.addOlder(older);
+    ctx.left?.add({ older, early, private: madePrivate });
+    appendRecords(ctx.store, moves);
     const inputs = batch.flatMap((p) => p.writes.map((w) => w.input));
     const written = appendRecords(
       ctx.store,

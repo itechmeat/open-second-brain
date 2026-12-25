@@ -44,6 +44,7 @@ import {
 } from "../../../core/store-migration/index.ts";
 import { BRAIN_ROOT_REL } from "../../../core/fs/index.ts";
 import { OWNER_STATEMENT_FLAG } from "../../../core/store/constants.ts";
+import { PENDING_BLOB_QUARANTINE_AGE_TEXT } from "../../../core/store/shard-quarantine.ts";
 import { openRules } from "../../../core/rules/index.ts";
 import { openTopics } from "../../../core/topics/index.ts";
 import { openView } from "../../../core/view/index.ts";
@@ -279,7 +280,8 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
     }`,
     ...cohortLines(outcome),
     ...renderOlder(outcome.older_than_store),
-    ...renderWaiting(outcome.waiting_for_store),
+    ...renderKeptPrivate(outcome.kept_private),
+    ...renderWaiting(outcome),
   ];
   if (outcome.settings !== null) {
     lines.push(
@@ -379,12 +381,35 @@ function renderOlder(older: ReadonlyArray<string> = []): string[] {
   ];
 }
 
-function renderWaiting(waiting: ReadonlyArray<string> = []): string[] {
+/** The open files an import took in as private, or nothing. */
+function renderKeptPrivate(files: ReadonlyArray<string> = []): string[] {
+  if (files.length === 0) return [];
+  return [
+    `${files.length} file(s) have no mark that makes them private, and their page is private in ` +
+      "the store. The text of the file is the current one and the page stays private:",
+    ...files.map((path) => `  ${path}`),
+  ];
+}
+
+/** The files an import left for a later one, and how to go on without the text they wait for. */
+function renderWaiting({
+  waiting_for_store: waiting = [],
+  missing_texts: missing = [],
+}: Extract<MigrateStoreOutcome, { mode: "transition" }>): string[] {
   if (waiting.length === 0) return [];
   return [
-    `${waiting.length} file(s) wait: the store has a record whose text has not arrived, and it ` +
+    `${waiting.length} file(s) wait: the store has a record that has not arrived in full, and it ` +
       "may be a later one of the same page. Let sync finish, then run the command again:",
     ...waiting.map((path) => `  ${path}`),
+    ...(missing.length > 0
+      ? [
+          `Where a text is lost for good, give its record up on this machine once it is ${PENDING_BLOB_QUARANTINE_AGE_TEXT} ` +
+            "old, and run the command again:",
+          ...missing.map(
+            ({ shard, offset }) => `  o2b store shard quarantine ${shard} --offset ${offset}`,
+          ),
+        ]
+      : []),
   ];
 }
 
@@ -410,6 +435,7 @@ export function renderMigration(result: MigrationResult): string {
     `unparseable items kept in the backup: ${result.unparseable} (${result.unparseable_archive})`,
     ...renderSyncCopies(result.sync_copies, result.sync_copies_archive),
     ...renderOlder(result.older_than_store),
+    ...renderKeptPrivate(result.kept_private),
   );
   if (result.vault_files_kept.length > 0) {
     out.push(

@@ -1,11 +1,11 @@
 --- a/src/core/store-migration/migrate.ts
 +++ b/src/core/store-migration/migrate.ts
-@@ -1180,7 +1180,7 @@
-       sync_copies_archive: syncArchive?.dir ?? null,
-       ...ctx.older.finish(),
+@@ -1188,7 +1188,7 @@
+     const named = (): void => {
+       if (options.automatic !== true) ctx.left.named();
      };
 -    if (gaps.length > 0) {
 +    if (false) {
        save({ phase: "failed", reason: `${gaps.length} legacy item(s) are not in the store` });
+       named();
        return {
-         ok: false,

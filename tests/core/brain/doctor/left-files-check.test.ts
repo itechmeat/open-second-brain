@@ -128,6 +128,10 @@ describe("a file older than what the store holds", () => {
 
 test("a file that waits for a text of the store is named by the doctor while it waits", () => {
   const [a, b] = switchedAndNext();
+  a.use();
+  file(a, PAGE, text("the dunes"), -3 * HOUR);
+  lateImport(a);
+  sync(a, b);
   migrate(b);
   sync(b, a);
   a.use();

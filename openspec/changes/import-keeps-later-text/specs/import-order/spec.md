@@ -57,13 +57,28 @@ A file SHALL NOT add a field to a rule of which the store holds later words. Whe
 
 ### Requirement: An import waits for a text that has not arrived
 
-While the store holds a line of a page, a rule or the pinned context whose text has not arrived, an import SHALL leave the files of that kind out of the store and SHALL name them. The next import SHALL decide.
+While the store holds a line of a page, a rule or the pinned context whose text has not arrived, an import SHALL leave the files of that kind out of the store and SHALL name them, the lines they wait for and the command that gives such a line up. The next import SHALL decide. A page of which the store holds nothing SHALL be imported below every text of the store instead.
 
 #### Scenario: Sync brings the line before the text
 
-- **WHEN** the line of a later text is here, its text is not, and an old file at its path is imported
+- **WHEN** the store holds a page, the line of a later text of it is here without its text, and an old file at its path is imported
 - **THEN** the file is named as waiting and is not in the store
 - **AND** once the text is here the page has that text
+
+#### Scenario: A new page while another text is missing
+
+- **WHEN** the store holds nothing of a page and a line whose text has not arrived
+- **THEN** the page has the text of its file at once
+
+#### Scenario: A new page whose own text is the missing one
+
+- **WHEN** such a page came in from its file and the missing text turns out to be of the same page
+- **THEN** the page has that text, and the next import names the file
+
+#### Scenario: The last line of a shard is still being written
+
+- **WHEN** the shard of another machine changed within the last hour and its last line has no end
+- **THEN** the files of all three kinds wait as beside a missing text
 
 ### Requirement: An import makes no private page open
 
@@ -73,6 +88,16 @@ A file of a page the store holds as private SHALL be imported as private, also a
 
 - **WHEN** a page is private in the store and its file has no mark
 - **THEN** the shared part of the store holds nothing of the file
+
+#### Scenario: A later open file of a private page
+
+- **WHEN** the text of an open file becomes the current one of a page the store holds as private
+- **THEN** the page stays private, and the result names the file under `kept_private`
+
+#### Scenario: A private file beside an open page
+
+- **WHEN** a page is open in the store and an import sets a private file at its path aside
+- **THEN** the page keeps its text and is private, and the result names the file
 
 ### Requirement: A removal by a person keeps its force
 
@@ -101,6 +126,11 @@ The text of such a file SHALL be in the store once, as an earlier version, and t
 
 - **WHEN** `o2b brain migrate-store` imports such a file
 - **THEN** its report and `older_than_store` of its JSON name the path, and a second run imports nothing
+
+#### Scenario: The same text
+
+- **WHEN** a file says what the store holds of its page
+- **THEN** no result names it
 
 #### Scenario: A run that was stopped
 

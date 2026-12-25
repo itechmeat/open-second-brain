@@ -67,7 +67,7 @@ import {
   type RecordSums,
 } from "./journal.ts";
 import { dualWriteFromVault, type JournalScope } from "./journal-scope.ts";
-import { IMPORT_BATCH_ITEMS, ImportBatch } from "./import-batch.ts";
+import { IMPORT_BATCH_ITEMS, ImportBatch, type MissingText } from "./import-batch.ts";
 import type { LeftFileNotes } from "./transition-watermark.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
 import type { IncrementalReads } from "./incremental-reads.ts";
@@ -149,6 +149,8 @@ export interface PassResult {
   readonly heldBack: number;
   /** The items this pass left for a later import (`import-batch.ts`), by key. */
   readonly waits: ReadonlyArray<string>;
+  /** The lines of the store that left them, whose text has not arrived. */
+  readonly missing: ReadonlyArray<MissingText>;
   /** The `problems` that are items this pass could not parse (not the held-back ones). */
   readonly unparseable: ReadonlyArray<UnparseableItem>;
   /** What the sync tool's conflict copies and temp files became in this pass. */
@@ -568,6 +570,7 @@ function runPass(ctx: ConvertContext): PassResult {
     devices,
     heldBack,
     waits,
+    missing: batch.missing(),
     unparseable,
     syncCopies: copies.report(),
   };

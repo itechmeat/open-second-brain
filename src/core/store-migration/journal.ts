@@ -404,6 +404,10 @@ export function readVaultFile<T>(dir: string, stem: string, vault: string): T | 
 export interface LeftFiles {
   /** Older than what the store holds, and not yet named to a person. */
   readonly older: ReadonlyArray<string>;
+  /** Open, and taken in as private because the page is; not yet named to a person. */
+  readonly private: ReadonlyArray<string>;
+  /** Taken in at the weakest authority, because a text of the store that may be of the page is missing. */
+  readonly early: ReadonlyArray<string>;
   /** Left out of the store by the last import, until a text of the store has arrived. */
   readonly waiting: ReadonlyArray<string>;
 }
@@ -419,7 +423,12 @@ export function readLeftFiles(dir: string, vault: string): LeftFiles {
     const list = noted?.[of];
     return Array.isArray(list) ? list.filter((name) => typeof name === "string") : [];
   };
-  return { older: names("older"), waiting: names("waiting") };
+  return {
+    older: names("older"),
+    private: names("private"),
+    early: names("early"),
+    waiting: names("waiting"),
+  };
 }
 
 /**

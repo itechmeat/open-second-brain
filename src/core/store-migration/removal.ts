@@ -962,6 +962,14 @@ function removeUnderGate(
         "moved. Run the removal again once the machines on the old release are quiet",
     );
   }
+  const waiting = transition.waiting_for_store ?? [];
+  if (waiting.length > 0 && !forced) {
+    throw new Error(
+      `${waiting.length} file(s) of the legacy tree wait for a text of the brain store that has ` +
+        `not arrived (${waiting.slice(0, 5).join(", ")}); nothing was moved. Let sync finish and ` +
+        "run the removal again, or remove the tree anyway with --force",
+    );
+  }
   // No check refuses a resumed removal from here on: the folder of versions
   // an earlier run displaced is named without its rebuildable files.
   if (resumed !== null) progress.archive = resumed.archive;

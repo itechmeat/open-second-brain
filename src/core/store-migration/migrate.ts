@@ -135,6 +135,7 @@ import {
   MIGRATION_STREAM,
   type PartitionCut,
 } from "../store/switch-facts.ts";
+import { settleEarly } from "./import-batch.ts";
 import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import {
   holdGateFor,
@@ -379,6 +380,8 @@ export interface MigrationResult {
   readonly sync_copies: SyncCopyReport;
   /** As `TransitionResult.older_than_store` (`transition.ts`). */
   readonly older_than_store?: ReadonlyArray<string>;
+  /** As `TransitionResult.kept_private`. */
+  readonly kept_private?: ReadonlyArray<string>;
   /** The backup folder the kept conflict copies are in; null when none was kept. */
   readonly sync_copies_archive: string | null;
 }
@@ -1134,6 +1137,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       gcHint();
       last = convertPass(ctx);
     }
+    const early = settleEarly(store, ctx.left);
     if (options.refuseUnparseable === true && last.unparseable.length > 0) {
       const listed = last.unparseable
         .slice(0, 10)
@@ -1277,6 +1281,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       devices: legacyDevices(store, [...last.devices]),
       converged: true,
       heldBack: 0,
+      waits: early,
     });
     const viewWriter = finishSwitch(vault, at, store, agent, !later, host, options.hooks);
     save({ phase: "done" });

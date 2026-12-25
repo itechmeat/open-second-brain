@@ -6,13 +6,15 @@
  * machine still kept its pages in files.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { laneEntryInPrivate } from "../../../src/core/store/lane-pages.ts";
+import { isPrivatePageFile } from "../../../src/core/store/dual-write-records.ts";
 import {
+  foldLaneEntries,
   LANE_ENTRY_KIND,
   LANE_ENTRY_REMOVE_KIND,
   migratedMark,
@@ -48,7 +50,7 @@ import {
   text,
   write,
 } from "./fixtures/left-files.ts";
-import { migrateStore, rollback } from "./fixtures/outcome.ts";
+import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
 import { filesBelow } from "./fixtures/stopped-fs.ts";
 
 const { runAutoTransition } = await openStoreMigration().transition();
@@ -233,53 +235,114 @@ describe("what the import reads of the store", () => {
     expect(lateImport(a).named).toEqual([]);
   });
 
-  test("a file waits while a text of the store has not arrived, and the next import decides", () => {
+  /** `a` wrote a large text of `rel` whose line alone reached `b`. */
+  function textMissing(rel = PAGE, more = ""): readonly [Machine, Machine, string] {
     const [a, b] = switchedAndNext();
+    a.use();
+    file(a, PAGE, text("the cove"), -3 * HOUR);
+    lateImport(a);
+    sync(a, b);
     migrate(b);
     sync(b, a);
     a.use();
-    const large = text(`${STORE}${" and the marsh".repeat(20_000)}`);
-    write(a, large);
-    sync(a, b, (rel) => !rel.includes("blob"));
-    file(b, PAGE, text("the cove"), -HOUR);
-    // The missing text alone keeps the import from being complete. The file is
-    // an hour old by then: a fresh one is read again in any case.
-    const first = ahead(HOUR, () => lateImport(b, false));
-    expect([first.waiting, first.named]).toEqual([[PAGE], []]);
-    expect(first.shown).toContain(`  ${PAGE}\n`);
-    expect(b.records().some((r) => migratedMark(r)?.key === PAGE)).toBe(false);
-    sync(a, b);
-    // The import that runs by itself, which reads the tree only where something changed.
-    const auto = {
-      store: b.store(),
-      vault: b.vault,
+    const large = text(`${STORE}${" and the marsh".repeat(20_000)}`, more);
+    write(a, large, rel);
+    sync(a, b, (path) => !path.includes("blob"));
+    b.use();
+    return [a, b, large];
+  }
+  /** The import that runs by itself, which reads the tree only where something changed. */
+  const byItself = (m: Machine): ReturnType<typeof runAutoTransition> =>
+    runAutoTransition({
+      store: m.store(),
+      vault: m.vault,
       agent: "tester",
       at: migrationSite(),
       vaultId: null,
       trigger: "worker",
       preferenceText: MIGRATION_HOST.preferenceText,
-    } as const;
-    const second = ahead(HOUR, () => runAutoTransition(auto));
+    });
+
+  test("a file of a known page waits while a text of the store has not arrived, and the next import decides", () => {
+    const [a, b, large] = textMissing();
+    file(b, PAGE, text("the dunes"), -HOUR);
+    // The missing text alone keeps the import from being complete. The file is
+    // an hour old by then: a fresh one is read again in any case.
+    const first = ahead(HOUR, () => lateImport(b, false));
+    expect([first.waiting, first.named]).toEqual([[PAGE], []]);
+    expect(first.shown).toContain(`  ${PAGE}\n`);
+    // The line and the way on without its text, with the days it takes.
+    expect(first.shown).toMatch(
+      /7 days[^\n]+\n {2}o2b store shard quarantine shared\/events\/dev-a\/\d{4}-\d\d\.jsonl --offset \d+\n/,
+    );
+    expect(read(b)).toBe(text("the cove"));
+    sync(a, b);
+    const second = ahead(HOUR, () => byItself(b));
     expect(second).toMatchObject({ status: "imported", older_than_store: [PAGE] });
     expect(read(b)).toBe(large);
   });
 
-  test("a line a person gave up as damaged holds no file back", () => {
-    const a = switched();
-    const { path } = appendRecord(openStore({ root: a.storeRoot, device: "dev-b" }), {
-      partition: "shared",
-      stream: "events",
-      kind: LANE_ENTRY_KIND,
-      agent: "tester",
-      body: { authority: "agent", lane: "notes", entry: "gulls", text: "dune ".repeat(60_000) },
-    });
-    const partitionRoot = join(a.storeRoot, "shared");
-    for (const blob of filesBelow(join(partitionRoot, "blobs"))) rmSync(blob);
-    file(a, PAGE, text(FILE), -HOUR);
-    expect(lateImport(a, false).waiting).toEqual([PAGE]);
+  test("a page the store holds nothing of comes in beside a missing text, and the text wins once it is here", () => {
+    const NEXT = "Brain/notes/gulls.md";
+    const [a, b, large] = textMissing(NEXT);
+    file(b, NEXT, text("the dunes"), -HOUR);
+    file(b, "Brain/notes/knots.md", text("the shore"), -HOUR);
+    const first = ahead(HOUR, () => byItself(b));
+    expect(first).toMatchObject({ status: "imported", imported: 2 });
+    expect(first).not.toHaveProperty("waiting_for_store");
+    expect([read(b, NEXT), read(b, "Brain/notes/knots.md")]).toEqual([
+      text("the dunes"),
+      text("the shore"),
+    ]);
+    // Nothing changed in the tree: only the text arrived.
+    sync(a, b);
+    const second = ahead(3 * HOUR, () => byItself(b));
+    expect(second).toMatchObject({ status: "imported", older_than_store: [NEXT] });
+    expect([read(b, NEXT), read(b, "Brain/notes/knots.md")]).toEqual([large, text("the shore")]);
+    expect(lateImport(b).named).toEqual([NEXT]);
+    expect(lateImport(b).named).toEqual([]);
+  });
 
-    const lost = readShard(path, { partitionRoot }).records.find((r) => r.bodyState === "pending")!;
-    addQuarantine(a.storeRoot, {
+  test("a page that came in beside a missing text is edited in its file like any other", () => {
+    const [a, b] = textMissing("Brain/notes/gulls.md");
+    const NEXT = "Brain/notes/knots.md";
+    file(b, NEXT, text("the dunes"), -2 * HOUR);
+    lateImport(b, false);
+    file(b, NEXT, text("the shore"), -HOUR);
+    lateImport(b, false);
+    expect(read(b, NEXT)).toBe(text("the shore"));
+    sync(a, b);
+    b.use();
+    write(b, text(STORE), NEXT);
+    file(b, NEXT, text("the heath"), HOUR);
+    expect(lateImport(b).named).toEqual([]);
+    expect(read(b, NEXT)).toBe(text("the heath"));
+  });
+
+  test("an open file that comes in while a private text is missing is private", () => {
+    const NEXT = "Brain/notes/gulls.md";
+    const [a, b, large] = textMissing(NEXT, "visibility: private\n");
+    file(b, NEXT, text("the dunes"), -HOUR);
+    expect(lateImport(b, false).waiting).toEqual([]);
+    expect(read(b, NEXT)).toBe(text("the dunes"));
+    sync(a, b);
+    expect([lateImport(b).named, read(b, NEXT)]).toEqual([[NEXT], large]);
+    const shared = readPartition(join(b.storeRoot, "shared")).flatMap((shard) => shard.all);
+    expect(shared.some((r) => JSON.stringify(r.body).includes("the dunes"))).toBe(false);
+  });
+
+  test("a line a person gave up as damaged holds no file back", () => {
+    const [, b] = textMissing("Brain/notes/gulls.md");
+    file(b, PAGE, text(FILE), -HOUR);
+    expect(lateImport(b, false).waiting).toEqual([PAGE]);
+
+    const partitionRoot = join(b.storeRoot, "shared");
+    const [lost, path] = filesBelow(join(partitionRoot, "events", "dev-a"))
+      .flatMap((shard) =>
+        readShard(shard, { partitionRoot }).records.map((record) => [record, shard] as const),
+      )
+      .find(([record]) => record.bodyState === "pending")!;
+    addQuarantine(b.storeRoot, {
       partition: "shared",
       shard: relative(partitionRoot, path).split("\\").join("/"),
       offset: lost.offset,
@@ -288,8 +351,47 @@ describe("what the import reads of the store", () => {
       reason: "test",
     });
     // The shard still counts as one that cannot be read whole.
-    expect(lateImport(a, false).waiting).toEqual([]);
-    expect(read(a)).toBe(text(FILE));
+    expect(lateImport(b, false).waiting).toEqual([]);
+    expect(read(b)).toBe(text(FILE));
+  });
+
+  test("a file waits while the last line of another machine's shard is still being written", () => {
+    const [a, b] = switchedAndNext();
+    a.use();
+    file(a, PAGE, text("the cove"), -3 * HOUR);
+    lateImport(a);
+    sync(a, b);
+    migrate(b);
+    sync(b, a);
+    a.use();
+    write(a, text(STORE));
+    sync(a, b);
+    // The line of the text is here without its end.
+    const shard = filesBelow(join(b.storeRoot, "shared", "events", "dev-a"))
+      .toSorted()
+      .at(-1)!;
+    const whole = readFileSync(shard);
+    writeFileSync(shard, whole.subarray(0, whole.length - 20));
+    file(b, PAGE, text("the dunes"), -HOUR);
+    b.use();
+    expect(lateImport(b, false).waiting).toEqual([PAGE]);
+    expect(() => removeLegacy(b.vault)).toThrow(/wait/);
+    writeFileSync(shard, whole);
+    const second = lateImport(b);
+    expect([second.waiting, second.named, read(b)]).toEqual([[], [PAGE], text(STORE)]);
+  });
+
+  test("a last line that stays cut off holds nothing back", () => {
+    const [a, b] = textMissing();
+    sync(a, b);
+    const shard = filesBelow(join(b.storeRoot, "shared", "events", "dev-a"))
+      .toSorted()
+      .at(-1)!;
+    writeFileSync(shard, readFileSync(shard).subarray(0, -20));
+    file(b, PAGE, text("the dunes"), 2 * HOUR);
+    b.use();
+    expect(ahead(3 * HOUR, () => lateImport(b)).waiting).toEqual([]);
+    expect(read(b)).toBe(text("the dunes"));
   });
 });
 
@@ -325,6 +427,32 @@ describe("a file beside a private page of the store", () => {
     expect(shared(a, FILE)).toBe(false);
     if (stands !== null) expect(laneEntryInPrivate(a.vault, join(a.vault, PAGE))).toBe(true);
   });
+
+  test.each([
+    ["with other marks", "visibility: team\n", "visibility: [team, private]\n"],
+    ["with a comment in its head", "# the head\nsource: field\n", "# the head\nsource: field\n"],
+    ["without a mark", "", "visibility: private\n"],
+  ])(
+    "an open page %s moves there when a private file is set aside, also after a rollback",
+    (_, more, now) => {
+      const a = switched();
+      write(a, text(STORE, more));
+      file(a, PAGE, text(FILE, PRIVATE), HOUR);
+      expect(lateImport(a).named).toEqual([PAGE]);
+      expect(laneEntryInPrivate(a.vault, join(a.vault, PAGE))).toBe(true);
+      expect(read(a)).toContain(STORE);
+      expect(read(a)).toContain(now);
+      // A machine that holds only the shared part sees no page there.
+      const open = readPartition(join(a.storeRoot, "shared")).flatMap((shard) => shard.all);
+      expect(foldLaneEntries(open).entries.get("notes/terns")?.removed).toBe(true);
+      expect(lateImport(a).imported).toBe(0);
+
+      rollback(a.vault);
+      const restored = join(a.vault, PAGE);
+      expect(readFileSync(restored, "utf8")).toContain(STORE);
+      expect(isPrivatePageFile(restored)).toBe(true);
+    },
+  );
 
   test("on a machine without files a page an agent removed comes back as open as its file", () => {
     const a = onFiles().machine("dev-a");

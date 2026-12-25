@@ -2459,16 +2459,25 @@ store after it. This holds for a page, a rule and the pinned context:
 - Of a rule the words and the state are looked at apart. A rule you retired
   in the store stays retired when an older copy of its file is imported.
 - A page that is private in the store stays private, whatever its file says.
+  When its text becomes the current one and the file has no such mark, the
+  report names the file (`kept_private` with `--json`).
+- A private file makes the page in the store private, also when its text is
+  the older one.
 
-Sync can bring the line of a large page before its text. Until the text is
-here, the files of that kind (pages, rules or the pinned context) stay out of
-the store, and the report names them (`waiting_for_store` with `--json`). Run
-the command again once sync has finished.
+Sync can bring the line of a large page before its text, or a line before its
+end. Until the text is here, the files of that kind (pages, rules or the
+pinned context) stay out of the store, and the report names them
+(`waiting_for_store` with `--json`). Run the command again once sync has
+finished. A page the store holds nothing of comes in at once, and gives way if
+the missing text turns out to be its own. If a text is lost for good, the
+report has the command that gives its record up on this machine
+(`o2b store shard quarantine`, for a record of 7 days or more), after which
+the files come in (`missing_texts` with `--json`).
 
 The text of a file that does not win is in the store as an earlier version
 of the page, and the file itself stays where it is. The report of
 `o2b brain migrate-store` names each such file (`older_than_store` with
-`--json`). An import or a migration that ran by itself is read by nobody, so
+`--json`), unless it says the same as the store. An import or a migration that ran by itself is read by nobody, so
 the next `o2b brain migrate-store` names its files too, once, and doctor names
 them until then (`files-older-than-store`); it also names the files that wait
 (`files-wait-for-store`). To make its text the current one, write it into the page. Saving
