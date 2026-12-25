@@ -41,14 +41,34 @@ test("a share link keeps its address and loses its fragment, in every surroundin
     fc.property(
       shareLink,
       fc.constantFrom(["see ", " now"], ["[link](", ")"], ["<", ">"], ['{"url":"', '"}']),
-      fc.constantFrom({}, { redactTokens: true }, { redactInfra: true }),
-      ([address, fragment], [before, after], opts) => {
-        const out = redactRawOutput(`${before}${address}#${fragment}${after}`, opts);
-        expect(out).toBe(`${before}${address}#${REDACTION_PLACEHOLDER}${after}`);
+      ([address, fragment], [before, after]) => {
+        const link = `${before}${address}#${fragment}${after}`;
+        const end = `#${REDACTION_PLACEHOLDER}${after}`;
+        for (const opts of [{}, { redactInfra: true }]) {
+          expect(redactRawOutput(link, opts)).toBe(`${before}${address}${end}`);
+        }
+        // The token pass may take an id in the address for a token.
+        const out = redactRawOutput(link, { redactTokens: true });
+        expect(out.startsWith(`${before}${new URL(address).origin}/`)).toBe(true);
+        expect(out.endsWith(end)).toBe(true);
+        expect(out).not.toContain(VALUE_CORE);
       },
     ),
     { numRuns: REDACTION_RUNS },
   );
+});
+
+test("a share link whose id looks like a token loses its fragment with token redaction", () => {
+  const share = fakeCredential("a1B2c3D4", "e5F6g7H8", "i9J0k1L2");
+  for (const [address, fragment] of [
+    [`https://pass.proton.me/s/${share}`, VALUE_CORE],
+    ["https://send.bitwarden.com/", `${share}/${VALUE_CORE}`],
+    ["https://yopass.se/", `/f/${share}/${VALUE_CORE}`],
+  ]) {
+    const out = redactRawOutput(`see ${address}#${fragment} now`, { redactTokens: true });
+    expect(out).not.toContain(VALUE_CORE);
+    expect(out.endsWith(`#${REDACTION_PLACEHOLDER} now`)).toBe(true);
+  }
 });
 
 test("a share link in a redirect parameter and in any field of a tree loses its fragment", async () => {
