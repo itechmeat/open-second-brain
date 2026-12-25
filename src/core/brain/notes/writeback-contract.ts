@@ -1004,10 +1004,12 @@ function claudeCodeExcludes(scope: ClaudeCodeInstructionScope): (path: string) =
     const value = readClaudeCodeSettings(path)?.["claudeMdExcludes"];
     return Array.isArray(value) ? value.filter((entry) => typeof entry === "string") : [];
   });
-  const globs = patterns.map((pattern) => new Bun.Glob(slashed(pattern)));
   return (path) => {
     // The vault may be given through a linked folder; Claude Code sees the real one.
     const spellings = [path, join(realPathOf(dirname(path)), basename(path))].map(slashed);
-    return globs.some((glob) => spellings.some((spelling) => glob.match(spelling)));
+    return patterns.some((pattern) => {
+      const glob = new Bun.Glob(slashed(pattern));
+      return spellings.some((spelling) => glob.match(spelling));
+    });
   };
 }
