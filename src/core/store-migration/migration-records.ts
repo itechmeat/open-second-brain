@@ -432,6 +432,11 @@ export interface CutWait {
    */
   readonly onlyLogged?: boolean;
   /**
+   * Set with `unfinished` when nothing names a migration of `firstMachines`:
+   * their log ends here in a cut line that may be the one that does.
+   */
+  readonly cutLine?: boolean;
+  /**
    * Set with `marker` when only the marks of imported records name the
    * vault, and no migration is on record.
    */
@@ -678,6 +683,11 @@ export interface LoggedRun {
   readonly device: string;
   /** Set for this device when it has no run on record: it was set up again, or its state is lost. */
   readonly noRunHere?: boolean;
+  /**
+   * Set when a line cut at the end of the log is all there is: it may be the
+   * one that says that the device took its snapshot, or any other.
+   */
+  readonly cutLine?: boolean;
   readonly lines: ReadonlyArray<{
     /** Epoch ms, or null when the line carries no readable time. */
     readonly at: number | null;
@@ -828,8 +838,18 @@ export function firstMachineWait(
 ): CutWait {
   const cut = cutWait(store, cache);
   if (cut.missing.length > 0) return cut;
-  const unfinished = unfinishedMigrations(store, runs);
-  if (unfinished.length === 0) return cut;
+  // What is known to have begun decides first. A cut line may be of no
+  // migration at all, so it puts this machine ahead of no other either.
+  const unfinished = unfinishedMigrations(
+    store,
+    runs.filter((run) => run.cutLine !== true),
+  );
+  if (unfinished.length === 0) {
+    if (!runs.some((run) => run.cutLine === true)) return cut;
+    const cutLogs = unfinishedMigrations(store, runs);
+    if (cutLogs.length === 0) return cut;
+    return { ...cut, firstMachines: cutLogs, unfinished: true, cutLine: true };
+  }
   const { newest, uncertain } = newestRecordOfEachDevice(store);
   const onlyLogged = !unfinished.some((device) => newest.has(device) || uncertain.has(device));
   return {
@@ -852,6 +872,12 @@ const markerCopyOf = (storeId: string): string =>
 /** What `wait` waits for, as one sentence. */
 export function describeWait(wait: CutWait): string {
   const from = wait.firstMachines.join(", ") || "another device";
+  if (wait.cutLine === true) {
+    return (
+      `waiting for the rest of the log of ${from}: it ends here in a line that is not whole, ` +
+      "which may be the one that says that a migration of the vault into a brain store began there."
+    );
+  }
   if (wait.onlyLogged === true) {
     return (
       `waiting for the records of ${from}: the log of this vault says that it began to migrate ` +
@@ -881,6 +907,18 @@ export function describeWait(wait: CutWait): string {
  */
 export function waitAdvice(wait: CutWait, storeId: string): string {
   const from = wait.firstMachines.join(", ") || "the other device";
+  if (wait.cutLine === true) {
+    return (
+      "If sync is still bringing the log, run the migration again once it is here. If the line " +
+      `stays as it is, ${from} was stopped while it wrote it: run \`o2b brain migrate-store\` ` +
+      "there if it began to migrate, and `o2b brain note` with any text if it did not. After " +
+      "either its log no longer ends there. Let sync bring the log, then run the migration " +
+      "again. If that device will never sync again, run " +
+      "`o2b store device retire <device-id> --force` here, then run the migration again. Retire " +
+      "no other: what it imported and has not arrived is imported again here, and is in the " +
+      "store twice if it arrives after all."
+    );
+  }
   if (wait.onlyLogged === true) {
     return (
       "If sync is still bringing the store's files, run the migration again once they are here. " +

@@ -257,6 +257,48 @@ describe("the tail read", () => {
     expect(stages()).toEqual([unsaid]);
   });
 
+  test("a cut line at the end of a log counts only where it may begin a migration's snapshot", () => {
+    const ts = "2026-11-17T10:00:00Z";
+    const line = (kind: string, run_id: string, reason: string): string =>
+      JSON.stringify({ ts, kind, payload: { run_id, reason } });
+    const runs = (text: string, after?: string) => {
+      const path = join(logDir, `${day(7)}.dev-z.jsonl`);
+      writeFileSync(path, text);
+      const later = join(logDir, `${day(8)}.dev-z.jsonl`);
+      if (after === undefined) rmSync(later, { force: true });
+      else writeFileSync(later, after);
+      return loggedMigrationRuns(vault);
+    };
+    const one: ReturnType<typeof loggedMigrationRuns> = [
+      { device: "dev-z", cutLine: true, lines: [{ at: null, stage: 1 }] },
+    ];
+    const mark = line("snapshot", "store-migration-20261117T100000Z", "store-migration");
+    for (let end = 1; end < mark.length; end++) {
+      expect([mark.slice(0, end), runs(`${NOTE}\n${mark.slice(0, end)}`)]).toEqual([
+        mark.slice(0, end),
+        one,
+      ]);
+    }
+
+    // What is whole, ended by its writer, older than the newest shard or empty says nothing.
+    const cut = mark.slice(0, 60);
+    expect(runs(`${NOTE}\n${cut}\n`)).toEqual([]);
+    expect(runs(`${NOTE}\n${cut}`, `${NOTE}\n`)).toEqual([]);
+    expect(runs("")).toEqual([]);
+    expect(runs(NOTE)).toEqual([]);
+    expect(runs(`${NOTE}\n`, cut)).toEqual(one);
+    // A cut line that already shows something else is no snapshot of a migration.
+    const others = [
+      line("note", "store-migration-20261117T100000Z", "x").slice(0, 40),
+      line("store-migration-import", "migrate-20261117T100000Z", "x").slice(0, 60),
+      line("snapshot", "dream-20261117T100000Z", "dream").slice(0, 80),
+      '{"kind":"snap',
+      '{"ts":"yesterday',
+      "\0\0\0\0",
+    ];
+    for (const other of others) expect([other, runs(`${NOTE}\n${other}`)]).toEqual([other, []]);
+  });
+
   test("a read that comes back short makes the scan incomplete", () => {
     shard(3, "dev-z", [NOTE, NOTE, MARK("late")]);
     const real = fs.readSync;

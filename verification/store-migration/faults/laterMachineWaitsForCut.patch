@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/migration-records.ts
 +++ b/src/core/store-migration/migration-records.ts
-@@ -615,12 +615,8 @@
+@@ -620,12 +620,8 @@
      for (const entry of cut) {
        const held = shards.get(entry.shard);
        const givenUp = quarantinedIsHeld ? (held?.quarantined ?? 0) : 0;

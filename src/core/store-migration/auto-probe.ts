@@ -349,7 +349,7 @@ function judgeMarkScanAll(
       // may be the mark: the read says nothing about one.
       if (tail.cutStart) {
         incomplete ??= `the log shard ${file.name} has a line too long to read back to its start`;
-      } else if (tornLastLine(tail.text)) {
+      } else if (tornLastLine(tail.text) !== null) {
         incomplete ??= `the log shard ${file.name} ends in a line sync is still writing`;
       }
     }
@@ -394,18 +394,29 @@ function coveredShards(
  * A window that does not reach the start of its shard changes nothing, since
  * the import line comes after the snapshot. What the writer of a shard left
  * cut in it, it ends itself ({@link ownTornShards}).
+ *
+ * A device whose shards name no migration, and whose newest one ends in a cut
+ * line that may be such a snapshot ({@link mayBeginMark}), counts as one run
+ * of which nothing else is known (`cutLine`). Any other cut line, an empty
+ * shard and one that cannot be read tell of no run: a device that has nothing
+ * to do with a migration would hold up the others.
  */
 export function loggedMigrationRuns(vault: string): LoggedRun[] {
   const listing = listMarkShards(vault, "");
   if (!listing.ok) return [];
   return coveredShards(listing.files, "").flatMap(({ shardId, shards }) => {
     let more = false;
-    const lines = shards.flatMap((file) => {
+    let cutMark = false;
+    const lines = shards.flatMap((file, age) => {
       const tail = readMarkShard(file.path);
-      more ||= !tail.ok || tornLastLine(tail.text);
+      const torn = tail.ok ? tornLastLine(tail.text) : null;
+      more ||= !tail.ok || torn !== null;
+      if (age === 0 && torn !== null) cutMark = mayBeginMark(torn);
       return tail.ok ? runLinesIn(tail.text, more) : [];
     });
-    return lines.length === 0 ? [] : [{ device: shardId, lines }];
+    if (lines.length > 0) return [{ device: shardId, lines }];
+    const unsaid = { at: null, stage: RUN_STAGE.unsaid };
+    return cutMark ? [{ device: shardId, cutLine: true, lines: [unsaid] }] : [];
   });
 }
 
@@ -421,25 +432,48 @@ export function ownTornShards(vault: string, device: string): string[] {
   return coveredShards(own, "").flatMap(({ shards }) =>
     shards.flatMap(({ path }) => {
       const tail = readMarkShard(path);
-      return tail.ok && tornLastLine(tail.text) ? [path] : [];
+      return tail.ok && tornLastLine(tail.text) !== null ? [path] : [];
     }),
   );
 }
 
 /**
- * Whether the text ends in a line that is not whole: no newline after it,
- * and it does not parse. Every log append ends its line with a newline.
+ * The line that is not whole at the end of the text, or null: no newline
+ * after it, and it does not parse. Every log append ends its line with a
+ * newline.
  */
-function tornLastLine(text: string): boolean {
-  if (text === "" || text.endsWith("\n")) return false;
+function tornLastLine(text: string): string | null {
+  if (text === "" || text.endsWith("\n")) return null;
   const last = text.slice(text.lastIndexOf("\n") + 1);
-  if (last.trim() === "") return false;
+  if (last.trim() === "") return null;
   try {
     JSON.parse(last);
-    return false;
+    return null;
   } catch {
-    return true;
+    return last;
   }
+}
+
+/** The time a log line begins with, every digit a zero. */
+const MARK_TIME = "0000-00-00T00:00:00Z";
+
+/**
+ * How the snapshot line of a store migration begins, as far as every one of
+ * them is the same: the log writes the fields in this order, and the run id of
+ * a snapshot begins with its reason.
+ */
+const MARK_BEGIN =
+  `{"ts":"${MARK_TIME}","kind":"${BRAIN_LOG_EVENT_KIND.snapshot}",` +
+  `"payload":{"run_id":"${BRAIN_SNAPSHOT_REASON.storeMigration}-`;
+
+/**
+ * Whether the cut line `cut` can be the beginning of the snapshot line of a
+ * store migration: the two agree as far as the shorter one goes.
+ */
+function mayBeginMark(cut: string): boolean {
+  const timeEnd = MARK_BEGIN.indexOf(MARK_TIME) + MARK_TIME.length;
+  const begin = cut.slice(0, timeEnd).replace(/\d/g, "0") + cut.slice(timeEnd);
+  return begin.startsWith(MARK_BEGIN) || MARK_BEGIN.startsWith(begin);
 }
 
 /** One log line as this look reads it. */

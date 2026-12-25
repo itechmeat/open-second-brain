@@ -112,6 +112,14 @@ function runTo(m: VaultMachine, point: Point | null, meanwhile?: () => void): vo
 
 /** One resumed run on `m`: whether it ended, or that it waits. `during` runs once it reaches `step`. */
 function resume(m: VaultMachine, step?: Point, during?: () => void): boolean {
+  return resumed(m, step, during).ok;
+}
+
+function resumed(
+  m: VaultMachine,
+  step?: Point,
+  during?: () => void,
+): ReturnType<typeof migrateStore> {
   moveOn();
   m.use();
   const reached = (at: string): void => {
@@ -123,7 +131,7 @@ function resume(m: VaultMachine, step?: Point, during?: () => void): boolean {
   const hooks = { atStep: reached, beforeVerify: () => reached(BEFORE_VERIFY) };
   const outcome = migrateStore(m.vault, { settleMs: 0, resume: true, hooks });
   if (outcome.mode !== "waiting") expect(outcome.ok).toBe(true);
-  return outcome.ok;
+  return outcome;
 }
 
 const STORE = ".open-second-brain-store/";
@@ -346,6 +354,105 @@ function logOf(m: VaultMachine, device: string): string {
   const dir = join(m.vault, "Brain", "log");
   const shards = readdirSync(dir).filter((name) => name.endsWith(`.${device}.jsonl`));
   return join(dir, shards.toSorted().at(-1)!);
+}
+
+/** Places inside the snapshot line of a migration: its first byte, the time, the kind, the run id, its last byte. */
+const SNAPSHOT_CUTS = {
+  "after its first byte": () => 1,
+  "in its time": () => 15,
+  "in its kind": (line: string) => line.indexOf("snapshot") + 4,
+  "in its run id": (line: string) => line.indexOf("store-migration") + 20,
+  "before its last byte": (line: string) => line.length - 1,
+} satisfies Record<string, (line: string) => number>;
+
+/** `text` cut at `where` inside the snapshot line of the migration in it. */
+function cutInSnapshot(text: string, where: keyof typeof SNAPSHOT_CUTS): string {
+  const lines = text.split("\n");
+  const at = lines.findLastIndex((line) => line.includes('"reason":"store-migration"'));
+  expect(at).toBeGreaterThanOrEqual(0);
+  const cut = lines[at]!.slice(0, SNAPSHOT_CUTS[where](lines[at]!));
+  return [...lines.slice(0, at), cut].join("\n");
+}
+
+/** Runs whose log ends inside the line that would name them: nothing else in it tells of a migration. */
+export function everyCutSnapshotLineEnds(): void {
+  test.each([
+    ["dev-a", ["dev-a"]],
+    ["dev-b", ["dev-b"]],
+    ["both machines", ["dev-a", "dev-b"]],
+  ])("a crash of %s cut its snapshot line: every pair of stop points ends", (_label, crashed) => {
+    const wrong: Record<string, string> = {};
+    for (const first of ["snapshot-taken", "backed-up"] as const) {
+      for (const second of ["snapshot-taken", "backed-up"] as const) {
+        for (const where of ["after its first byte", "before its last byte"] as const) {
+          const outcome = settle("no earlier migration", [first, second], (a, b) => {
+            runTo(a, first);
+            runTo(b, second);
+            for (const m of [a, b]) {
+              if (!crashed.includes(m.name)) continue;
+              const log = logOf(m, m.name);
+              writeFileSync(log, cutInSnapshot(readFileSync(log, "utf8"), where));
+            }
+          });
+          if (outcome !== null) wrong[`dev-a at ${first}, dev-b at ${second}, ${where}`] = outcome;
+        }
+      }
+    }
+    expect(wrong).toEqual({});
+  });
+}
+
+/** A sync that has brought dev-b the log of dev-a up to a place inside its snapshot line. */
+export function everyArrivingSnapshotLineIsWaitedFor(): void {
+  const cuts = Object.keys(SNAPSHOT_CUTS) as Array<keyof typeof SNAPSHOT_CUTS>;
+  test.each(cuts)(
+    "an import whose snapshot line sync has brought cut %s is waited for",
+    (where) => {
+      const wrong: Record<string, string> = {};
+      for (const second of ["gate-closed", BACKUP_FAILS, "snapshot-taken", "backed-up"] as const) {
+        let said = "";
+        const outcome = settle("no earlier migration", [BEFORE_VERIFY, second], (a, b) => {
+          runTo(b, second);
+          runTo(a, BEFORE_VERIFY);
+          sync("dev-a", "dev-b", "the store late");
+          const arrived = logOf(b, "dev-a");
+          const whole = readFileSync(arrived, "utf8");
+          writeFileSync(arrived, cutInSnapshot(whole, where));
+          const met = resumed(b);
+          said = met.mode === "waiting" ? `${met.reason} ${met.advice}` : met.mode;
+          writeFileSync(arrived, whole);
+        });
+        if (!said.startsWith("waiting for the rest of the log of dev-a: ")) wrong[second] = said;
+        else if (!said.includes("`o2b store device retire <device-id> --force`"))
+          wrong[second] = said;
+        else if (outcome !== null) wrong[second] = outcome;
+      }
+      expect(wrong).toEqual({});
+    },
+  );
+
+  // The device is no machine of the migration: it only writes to the same log.
+  test.each([
+    ["may begin a migration's snapshot", '{"ts":"2026-11-17T10:00:00Z","', [false, true]],
+    ["shows another kind", '{"ts":"2026-11-17T10:00:00Z","kind":"note","payl', [true, true]],
+    ["is not there: the log is empty", "", [true, true]],
+  ])(
+    "the cut line of a third device %s: before and after it is retired",
+    (_label, cut, expected) => {
+      const tries = [false, true].map((retired) => {
+        let went = false;
+        settle("no earlier migration", ["backed-up", null], (a) => {
+          runTo(a, "backed-up");
+          writeFileSync(join(a.vault, "Brain", "log", "2026-11-17.dev-c.jsonl"), cut);
+          const store = openStore({ root: a.root(), device: "dev-a" });
+          if (retired) retireDevice(store, { device: "dev-c", agent: "tester", vault: null });
+          went = resume(a);
+        });
+        return went;
+      });
+      expect(tries).toEqual(expected);
+    },
+  );
 }
 
 /** Runs whose last log line a crash, or a sync that has not finished, left cut. */

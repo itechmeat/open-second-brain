@@ -2376,6 +2376,14 @@ and doctor say which one it is and what to run:
   folder of the vault. To keep a store of its own here, without the records
   of that machine, run `o2b store device retire <device-id> --force`. Then
   run the migration again.
+- **The log of the other machine ends in a cut line.** That line may be the
+  one that says that a migration began there. Mostly sync is still bringing
+  the rest. If the line stays as it is, the machine was stopped while it
+  wrote it: run `o2b brain migrate-store` there if it began to migrate, or
+  `o2b brain note` with any text if it did not, and let sync bring the log.
+  For a machine that will never sync again, run `o2b store device retire
+  <device-id> --force` here. An empty log, and one that cannot be read, are
+  not waited for, so let sync finish first.
 - **Two machines were both stopped during their migration.** One goes on
   and the other waits for it: first the one that may have imported
   something, then the one that began earlier. A migration writes a line in
