@@ -671,11 +671,14 @@ function appendLegacyLogEvent(
   return path;
 }
 
-/** End the last line of the log shard at `path`, which a crash left without its newline. */
+/**
+ * End the last line of the log shard at `path`, which a crash left without its
+ * newline. A shard that is gone meanwhile is left alone.
+ */
 export function endTornLogLine(vault: string, path: string): void {
   const release = acquireLogLock(brainDirsForWrite(vault, undefined, WRITE_LANE.audit).log);
   try {
-    appendSeparated(path, "", "\n", "");
+    if (existsSync(path)) appendSeparated(path, "", "\n", "");
   } finally {
     release();
   }

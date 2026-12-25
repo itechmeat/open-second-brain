@@ -422,8 +422,9 @@ export function loggedMigrationRuns(vault: string): LoggedRun[] {
 
 /**
  * The log shards of `device` in this look that end in a line that is not
- * whole. In the shards of this machine sync brings nothing more: its own
- * write was cut, so an import that line was to announce never began.
+ * whole. A machine asks it for its own ones: its write was cut there, so an
+ * import that line was to announce never began. Only on a machine that was set
+ * up again under its old name can sync still be bringing the rest of a shard.
  */
 export function ownTornShards(vault: string, device: string): string[] {
   const listing = listMarkShards(vault, "");
