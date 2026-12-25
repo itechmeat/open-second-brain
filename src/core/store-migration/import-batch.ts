@@ -778,7 +778,7 @@ export class ImportBatch {
       else if (moved && p.partition !== "private") madePrivate.push(p.key);
       if (placing.early === true) early.push(p.key);
     }
-    ctx.left?.add({ older, early, private: madePrivate });
+    ctx.left?.add({ older, early, private: madePrivate }, new Set(batch.map((p) => p.key)));
     appendRecords(ctx.store, moves);
     const inputs = batch.flatMap((p) => p.writes.map((w) => w.input));
     const written = appendRecords(

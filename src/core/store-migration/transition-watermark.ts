@@ -16,7 +16,7 @@
  * from a point whose content is in the store (`auto-transition.ts`).
  */
 
-import { lstatSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { stampKey } from "../fs/index.ts";
@@ -70,6 +70,7 @@ export function writeJson(dir: string, name: string, value: unknown): void {
  * are, so a run that goes on after a stopped one names the files of both. The
  * older ones, and those kept private, stay noted until a run has named them
  * to a person ({@link LeftFileNotes.named}): one that runs by itself does not.
+ * One that is taken in again, or is gone from `tree`, is named no more.
  */
 export class LeftFileNotes {
   private notes: LeftFiles;
@@ -77,14 +78,17 @@ export class LeftFileNotes {
   constructor(
     private readonly dir: string,
     private readonly vault: string,
+    private readonly tree: string = vault,
   ) {
-    this.notes = readLeftFiles(dir, vault);
+    this.notes = readLeftFiles(dir, vault, tree);
   }
 
-  /** Note `files` beside those noted before. */
-  add(files: Partial<Omit<LeftFiles, "waiting">>): void {
-    const noted = (of: "older" | "private" | "early"): ReadonlyArray<string> =>
-      [...new Set([...this.notes[of], ...(files[of] ?? [])])].toSorted();
+  /** Note `files` beside those noted before; what was noted of the files `takenIn` now is over. */
+  add(files: Partial<Omit<LeftFiles, "waiting">>, takenIn: ReadonlySet<string> = new Set()): void {
+    const noted = (of: "older" | "private" | "early"): ReadonlyArray<string> => {
+      const before = this.notes[of].filter((file) => of === "early" || !takenIn.has(file));
+      return [...new Set([...before, ...(files[of] ?? [])])].toSorted();
+    };
     this.write({
       ...this.notes,
       older: noted("older"),
@@ -114,7 +118,9 @@ export class LeftFileNotes {
     readonly older_than_store?: ReadonlyArray<string>;
     readonly kept_private?: ReadonlyArray<string>;
   } {
-    const { older, private: kept } = this.notes;
+    const there = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
+      files.filter((file) => existsSync(join(this.tree, file)));
+    const [older, kept] = [there(this.notes.older), there(this.notes.private)];
     return {
       ...(older.length > 0 ? { older_than_store: older } : {}),
       ...(kept.length > 0 ? { kept_private: kept } : {}),

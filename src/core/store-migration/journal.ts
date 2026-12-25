@@ -30,6 +30,7 @@ import {
   appendFileSync,
   chmodSync,
   closeSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -412,8 +413,13 @@ export interface LeftFiles {
   readonly waiting: ReadonlyArray<string>;
 }
 
-/** What the imports of `vault` on this machine noted of the files they left (`transition-watermark.ts`). */
-export function readLeftFiles(dir: string, vault: string): LeftFiles {
+/**
+ * What the imports of `vault` on this machine noted of the files they left
+ * (`transition-watermark.ts`). A file that is no longer in `tree`, where the
+ * files of the vault lie, is left out: there is nothing to look at. Of one taken
+ * in beside a missing text the store may still have to say what became of it.
+ */
+export function readLeftFiles(dir: string, vault: string, tree: string = vault): LeftFiles {
   const noted = readVaultFile<Partial<Record<keyof LeftFiles, unknown>>>(
     dir,
     LEFT_FILES_FILE,
@@ -423,11 +429,13 @@ export function readLeftFiles(dir: string, vault: string): LeftFiles {
     const list = noted?.[of];
     return Array.isArray(list) ? list.filter((name) => typeof name === "string") : [];
   };
+  const there = (of: keyof LeftFiles): string[] =>
+    names(of).filter((name) => existsSync(join(tree, name)));
   return {
-    older: names("older"),
-    private: names("private"),
+    older: there("older"),
+    private: there("private"),
     early: names("early"),
-    waiting: names("waiting"),
+    waiting: there("waiting"),
   };
 }
 

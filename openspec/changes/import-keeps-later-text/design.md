@@ -65,7 +65,7 @@ A file that says what the store says is not named: there is no text to look at. 
 
 The names are written down on this machine before the records of their batch. An import that goes on after a stop reports the files of both parts.
 
-Nobody reads the result of an import or a migration that ran by itself. So the list, and that of the files kept private, ends only with a run a person started, which names the files once: `o2b brain migrate-store`, or a rollback, whose report names the folder it copies them to. Until then doctor names them, as advice with that command, and the files that wait for a text of the store. A reader below local reach is told neither the files nor their number. The start of a session says nothing new.
+Nobody reads the result of an import or a migration that ran by itself. So the list, and that of the files kept private, ends only with a run a person started, which names the files once: `o2b brain migrate-store`, or a rollback, whose report names the folder it copies them to. Until then doctor names them, as advice with that command, and the files that wait for a text of the store. A name also ends when its file is taken in again, which judges it anew, and when the file is gone: neither has an older text to look at any more. A reader below local reach is told neither the files nor their number. The start of a session says nothing new.
 
 ## Known limits
 

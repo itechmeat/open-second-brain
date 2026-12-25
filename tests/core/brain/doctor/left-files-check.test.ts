@@ -4,6 +4,8 @@
  * names them until then.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { openStoreMigration } from "../../../../src/core/store-migration/index.ts";
@@ -111,6 +113,29 @@ describe("a file older than what the store holds", () => {
     expect(lateImport(b).named).toEqual([PAGE]);
     expect(advice(b, FILES_OLDER_THAN_STORE_CODE)).toEqual([]);
     expect(lateImport(b).named).toEqual([]);
+  });
+
+  test.each([
+    [
+      "is edited and taken in",
+      (m: Machine) => file(m, PAGE, text("the marsh"), 2 * HOUR),
+      "the marsh",
+    ],
+    ["is gone", (m: Machine) => rmSync(join(m.vault, PAGE)), "the pier"],
+  ])("is named no more once it %s", (_, change, stands) => {
+    const a = switched();
+    file(a, PAGE, text("the reef"), -3 * HOUR);
+    lateImport(a);
+    write(a, text("the pier"));
+    file(a, PAGE, text("the cove"), -HOUR);
+    expect(runsByItself(a)).toMatchObject({ older_than_store: [PAGE] });
+    expectAdvice(a, FILES_OLDER_THAN_STORE_CODE);
+
+    change(a);
+    runsByItself(a);
+    expect(read(a)).toBe(text(stands));
+    expect(advice(a, FILES_OLDER_THAN_STORE_CODE)).toEqual([]);
+    expect(lateImport(a).named).toEqual([]);
   });
 
   test("is not named again after a rollback, which puts it into the folder its report names", () => {

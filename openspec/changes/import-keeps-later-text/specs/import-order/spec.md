@@ -141,3 +141,8 @@ The text of such a file SHALL be in the store once, as an earlier version, and t
 
 - **WHEN** an import or the migration of a machine that ran by itself took such a file in
 - **THEN** doctor names the file and the command that lists them all, until a run a person started has named it once
+
+#### Scenario: A named file that changed
+
+- **WHEN** a file named so is edited and taken in as the current text, or is removed from the vault, before a person started a run
+- **THEN** neither doctor nor the next run names it as older

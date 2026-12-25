@@ -260,7 +260,7 @@ function importUnderLock(
     pool: dualWritePool(store, journal, scope, unmarked),
     preferenceText: options.preferenceText,
     scratch,
-    left: new LeftFileNotes(dir, options.identityOf ?? vault),
+    left: new LeftFileNotes(dir, options.identityOf ?? vault, vault),
     ...(hooks !== undefined ? { hooks } : {}),
     ...(incremental !== undefined ? { incremental } : {}),
   };
