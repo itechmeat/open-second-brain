@@ -34,7 +34,7 @@ import {
 import type { ConfigDiscovery } from "../core/types.ts";
 import { emitMcpRouteLatency, type McpRouteStatus } from "../core/audit/mcp-route-metrics.ts";
 import { createRouteScope } from "../core/answers/route-scope.ts";
-import { assertKnownArguments } from "./argument-guard.ts";
+import { assertKnownArguments, withCallGuidance } from "./argument-guard.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import {
   MigrationInProgressError,
@@ -101,6 +101,7 @@ import {
   type ToolDefinition,
   type VaultMissing,
   openRulePolicy,
+  wireTool,
 } from "./tool-contract.ts";
 import type { RequestIdentity } from "../core/serving/index.ts";
 import { runAsReader, withConfigFile } from "../core/paths/index.ts";
@@ -504,7 +505,8 @@ export class MCPServer {
    * handler, because a refused call is not a route to measure. Placing it
    * here rather than in `handleToolsCall` is what makes it cover the CLI
    * bridge too, while leaving the many tests that call `tool.handler`
-   * directly exactly as they were.
+   * directly exactly as they were. A handler's own refusal of an argument
+   * passes `withCallGuidance` on the way out, which adds the call to send.
    *
    * `onProgress` is the per-request half of the same idea: one seam, so
    * the request-scoped sink reaches every handler without editing any of
@@ -561,7 +563,7 @@ export class MCPServer {
           tool.handler(this.contextFor(identity, tool.name), args, onProgress),
         );
       } catch (exc) {
-        throw this.mapFrozen(tool, exc, identity, gate.refused);
+        throw withCallGuidance(tool, args, this.mapFrozen(tool, exc, identity, gate.refused));
       }
     }
     const start = performance.now();
@@ -575,7 +577,7 @@ export class MCPServer {
       );
     } catch (exc) {
       status = "error";
-      throw this.mapFrozen(tool, exc, identity, gate.refused);
+      throw withCallGuidance(tool, args, this.mapFrozen(tool, exc, identity, gate.refused));
     } finally {
       // The route metric is a vault continuity record: none without a vault.
       if (this.vault !== null) {
@@ -919,14 +921,7 @@ export class MCPServer {
     // callable but are not advertised - the list is what every client
     // pays tokens for.
     return {
-      tools: this.tools
-        .filter((t) => t.hidden !== true)
-        .map((t) => ({
-          name: t.name,
-          description: t.description,
-          inputSchema: t.inputSchema,
-          ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}),
-        })),
+      tools: this.tools.filter((t) => t.hidden !== true).map(wireTool),
     };
   }
 

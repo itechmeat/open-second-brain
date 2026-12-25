@@ -234,6 +234,25 @@ test(
 );
 
 test(
+  "a refused call that names a page says the same of a marked one and of one that is nowhere",
+  async () => {
+    const found: string[] = [];
+    for (const { name, inputSchema } of TOOLS) {
+      const declared = Object.keys((inputSchema["properties"] ?? {}) as Record<string, unknown>);
+      const ask: AskFor = (reach, page) => {
+        const args = Object.fromEntries(declared.map((key) => [key, `notes/${page}.md`]));
+        return callTool(at, reach, name, { ...args, not_an_argument: page });
+      };
+      expect(answers(await ask(TRANSPORT_REACH.remote, ABSENT)), name).toBe(false);
+      const kinds = await differing(TRANSPORT_REACH.remote, ask);
+      found.push(...kinds.map((kind) => `${name} tells ${kind} from absent`));
+    }
+    expect(found).toEqual([]);
+  },
+  SWEEP_TIMEOUT_MS,
+);
+
+test(
   "the calls of the probe catalogue name no marked page either",
   async () => {
     // A vault of its own: these calls write, and the other tests compare what is there.

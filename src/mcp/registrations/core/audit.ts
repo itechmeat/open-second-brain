@@ -11,14 +11,20 @@ import { SYNTHESIS_TOOLS } from "../../brain/synthesis-tools.ts";
 import type { ToolRegistration } from "../compose.ts";
 
 export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
-  { tool: "brain_observed_use", from: FEEDBACK_TOOLS, position: 7, brain: true },
+  { tool: "brain_observed_use", from: FEEDBACK_TOOLS, position: 7, replaces: false, brain: true },
   { tool: "brain_context_receipts", from: PACK_TOOLS, position: 17, brain: true },
   { tool: "brain_event_trace", from: PACK_TOOLS, position: 18, brain: true },
   { tool: "brain_agent_query", from: QUERY_TOOLS, position: 24, brain: true },
   { tool: "brain_agent_diff", from: QUERY_TOOLS, position: 27, brain: true },
   { tool: "brain_attestations", from: ATTEST_TOOLS, position: 37, brain: true },
-  { tool: "brain_token_impact", from: RECALL_TOOLS, position: 60, brain: true },
+  { tool: "brain_token_impact", from: RECALL_TOOLS, position: 60, replaces: false, brain: true },
   { tool: "brain_idea_lineage", from: SYNTHESIS_TOOLS, position: 91, brain: true },
-  { tool: "brain_generation_reports", from: GENERATION_TOOLS, position: 93, brain: true },
-  { tool: "brain_receipts", from: RECEIPT_TOOLS, position: 105, brain: true },
+  {
+    tool: "brain_generation_reports",
+    from: GENERATION_TOOLS,
+    position: 93,
+    replaces: false,
+    brain: true,
+  },
+  { tool: "brain_receipts", from: RECEIPT_TOOLS, position: 105, replaces: true, brain: true },
 ];

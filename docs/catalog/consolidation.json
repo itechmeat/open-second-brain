@@ -237,6 +237,7 @@
       "capabilities": [
         "Looks up one preference with its evidence trail, everything on a topic, or log events since a time",
         "Answers a topic query as of a past instant (--at) or with lapsed memories kept (--show-expired)",
+        "Reads up to 20 rules and signals by id in one `brain_query` call; of several selectors the narrowest answers",
         "Pins a rule against stale, expiry, rebuttal and quarantine retires; an outdated event still retires it",
         "Retires a rule as user-rejected with a reason that suppresses later signals on its topic and scope",
         "Merges two same-topic, same-scope rules: unions evidence, sums counters, retires the dropped one as merged",

@@ -120,7 +120,7 @@ describe("assertKnownArguments", () => {
     expect(data.declared_arguments).toEqual(["limit", "query", "session_id"]);
   });
 
-  test("an unknown argument with no near match says so and points at the schema", () => {
+  test("an unknown argument with no near match says so and shows the call to send", () => {
     let raised: MCPError | undefined;
     try {
       assertKnownArguments(closedTool(), { wombat: 1 });
@@ -130,7 +130,7 @@ describe("assertKnownArguments", () => {
     expect(raised).toBeInstanceOf(MCPError);
     expect(raised!.message).toContain("wombat");
     expect(raised!.message).toContain("no close match");
-    expect(raised!.message).toContain("inputSchema");
+    expect(raised!.message).toContain('Send: demo_tool {"query":"<string>"}');
     const data = raised!.data as UnknownArgumentData;
     expect(data.unknown_arguments).toEqual([{ name: "wombat" }]);
   });

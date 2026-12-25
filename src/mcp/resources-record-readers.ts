@@ -94,7 +94,7 @@ export async function readPreference(
   if (!view.refs.row(...recordRefs(normalized))) throw notFound(normalized, { BrainNotFoundError });
   let result;
   try {
-    result = queryByPreference(ctx.vault, normalized, recordReadsOf(ctx));
+    result = queryByPreference(ctx.vault, normalized, recordReadsOf(ctx), view.refs);
   } catch (err) {
     if (err instanceof BrainNotFoundError) {
       throw new MCPError(INTERNAL_ERROR, err.message);

@@ -10,7 +10,11 @@
  * always-loaded writer set with its own position, and the windows of the
  * named profiles with the tool's position among each window's additions
  * after the writer set. Positions decide every order, so the order in
- * which owners are listed or loaded never does.
+ * which owners are listed or loaded never does. It also states what a host
+ * is told about the tool beyond its `kind`: whether a writing tool
+ * replaces or only adds (`replaces`), and whether the tool can start a
+ * program outside the product (`startsPrograms`). The composition puts
+ * both on the definition it hands out.
  */
 
 import type { ToolDefinition } from "../tool-contract.ts";
@@ -28,6 +32,16 @@ export interface ToolRegistration {
   readonly from?: ReadonlyArray<ToolDefinition>;
   /** A factory that builds the definition once per table, instead of `from`. */
   readonly build?: ToolFactory;
+  /**
+   * Every writing tool states it and no reading one does: `true` when any
+   * form of the tool can delete or replace content the product does not keep
+   * readable, and in doubt; `false` when it only adds. A view, an index, a
+   * cache or a snapshot of the same day that the product derives itself is
+   * no such content.
+   */
+  readonly replaces?: boolean;
+  /** The tool can start a program outside the product (`ToolDefinition.startsPrograms`). */
+  readonly startsPrograms?: true;
   /** A member of `BRAIN_TOOLS`. */
   readonly brain?: true;
   /** The position in the always-loaded writer set; absent outside it. */
@@ -108,7 +122,29 @@ function ordered(registrations: ReadonlyArray<ToolRegistration>): ToolRegistrati
   return registrations.toSorted((a, b) => a.position - b.position);
 }
 
-/** The one definition of `registration` in its array or in `inline`. */
+/**
+ * `definition` with what its registration states for the host, itself when
+ * that is nothing. Throws, naming the tool, on a writing tool that does not
+ * state `replaces` and on a reading one that does.
+ */
+function marked(registration: ToolRegistration, definition: ToolDefinition): ToolDefinition {
+  const { tool, replaces, startsPrograms } = registration;
+  const reads = definition.kind === "read";
+  if (reads && replaces !== undefined) {
+    throw new Error(`the reading tool "${tool}" states \`replaces\``);
+  }
+  if (!reads && replaces === undefined) {
+    throw new Error(`the writing tool "${tool}" does not state \`replaces\``);
+  }
+  if (replaces === undefined && startsPrograms === undefined) return definition;
+  return {
+    ...definition,
+    ...(replaces === undefined ? {} : { replaces }),
+    ...(startsPrograms === undefined ? {} : { startsPrograms }),
+  };
+}
+
+/** The one definition of `registration` in its array or in `inline`, marked. */
 function definitionOf(
   registration: ToolRegistration,
   inline: ReadonlyArray<ToolDefinition>,
@@ -119,7 +155,7 @@ function definitionOf(
   if (matches.length > 1) {
     throw new Error(`${matches.length} definitions of tool "${registration.tool}"`);
   }
-  return matches[0]!;
+  return marked(registration, matches[0]!);
 }
 
 /** Every registration in table order with its resolved definition. */
@@ -148,7 +184,7 @@ export function instantiateTable(entries: ReadonlyArray<ComposedTool>): ToolDefi
     if (built.name !== registration.tool) {
       throw new Error(`the factory of tool "${registration.tool}" built "${built.name}"`);
     }
-    table.push(built);
+    table.push(marked(registration, built));
   }
   return table;
 }
