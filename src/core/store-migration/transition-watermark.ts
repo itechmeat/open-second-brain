@@ -16,35 +16,28 @@
  * from a point whose content is in the store (`auto-transition.ts`).
  */
 
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { stampKey } from "../fs/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { canonicalVault } from "../migration-gate.ts";
-import { vaultKey } from "../state/layout.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue, recordDestination } from "./catalogue.ts";
 import type { Locator } from "./destinations.ts";
-import { migrationDir, RUN_RECORD_MODE, WATERMARK_FILE } from "./journal.ts";
+import {
+  LEFT_FILES_FILE,
+  migrationDir,
+  readLeftFiles,
+  readVaultFile,
+  RUN_RECORD_MODE,
+  vaultFile,
+  WATERMARK_FILE,
+  type LeftFiles,
+} from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
 import { findSyncLeftovers, SYNC_COPY_RULE } from "./sync-leftovers.ts";
 
-/**
- * The device-local file `stem` of `vault`: a store may serve several
- * vaults, and each has its own baseline and its own throttle.
- */
-export function vaultFile(stem: string, vault: string): string {
-  return `${stem}-${vaultKey(canonicalVault(vault))}.json`;
-}
-
-/**
- * `stem` as `vault` keeps it, else the one file for all vaults an earlier
- * release wrote; null when neither can be read.
- */
-export function readVaultFile<T>(dir: string, stem: string, vault: string): T | null {
-  return readJson<T>(join(dir, vaultFile(stem, vault))) ?? readJson<T>(join(dir, `${stem}.json`));
-}
+export { vaultFile };
 
 export interface Watermark {
   /** Vault-relative path to the file's `stampKey`. */
@@ -65,53 +58,61 @@ export function heldPartitions(store: StoreHandle): string[] {
   return [...store.partitions].toSorted();
 }
 
-function readJson<T>(path: string): T | null {
-  try {
-    return JSON.parse(readFileSync(path, "utf8")) as T;
-  } catch {
-    return null;
-  }
-}
-
 /** Write `value` whole, for the owner alone: a watermark names every page, the private ones too. */
 export function writeJson(dir: string, name: string, value: unknown): void {
   atomicWriteFileSync(join(dir, name), `${JSON.stringify(value)}\n`, { mode: RUN_RECORD_MODE });
 }
 
-const OLDER_FILE = "older-than-store";
-
 /**
- * The files of an import or a migration that are older than what the store
- * holds, by vault-relative path, for its report. They are written down before
- * their records are, so a run that goes on after a stopped one names the
- * files of both.
+ * The files an import or a migration leaves beside what the store holds, for
+ * its report and for the doctor. Those older than the store are written down
+ * before their records are, so a run that goes on after a stopped one names
+ * the files of both, and they stay noted until a run has named them to a
+ * person ({@link LeftFileNotes.named}): an import that runs by itself does not.
  */
-export class OlderFiles {
-  private readonly names: Set<string>;
+export class LeftFileNotes {
+  private readonly older: Set<string>;
+  private waiting: ReadonlyArray<string>;
 
   constructor(
     private readonly dir: string,
     private readonly vault: string,
   ) {
-    const noted: unknown = readVaultFile(dir, OLDER_FILE, vault);
-    this.names = new Set(Array.isArray(noted) ? noted.filter((x) => typeof x === "string") : []);
+    const noted = readLeftFiles(dir, vault);
+    this.older = new Set(noted.older);
+    this.waiting = noted.waiting;
   }
 
-  add(names: ReadonlyArray<string>): void {
-    const before = this.names.size;
-    for (const name of names) this.names.add(name);
-    if (this.names.size > before) this.note([...this.names]);
+  addOlder(names: ReadonlyArray<string>): void {
+    const before = this.older.size;
+    for (const name of names) this.older.add(name);
+    if (this.older.size > before) this.write();
   }
 
-  /** The files of the run, which ends here. */
-  finish(): { readonly older_than_store?: ReadonlyArray<string> } {
-    if (this.names.size === 0) return {};
-    this.note([]);
-    return { older_than_store: [...this.names].toSorted() };
+  /** The files this import leaves for a later one, in the place of those the last one left. */
+  setWaiting(names: ReadonlyArray<string>): void {
+    if (names.length === 0 && this.waiting.length === 0) return;
+    this.waiting = names.toSorted();
+    this.write();
   }
 
-  private note(names: ReadonlyArray<string>): void {
-    writeJson(this.dir, vaultFile(OLDER_FILE, this.vault), names);
+  /** What a result says of them. */
+  report(): {
+    readonly older_than_store?: ReadonlyArray<string>;
+  } {
+    return this.older.size > 0 ? { older_than_store: [...this.older].toSorted() } : {};
+  }
+
+  /** A person is told of the older files: the next run does not name them again. */
+  named(): void {
+    if (this.older.size === 0) return;
+    this.older.clear();
+    this.write();
+  }
+
+  private write(): void {
+    const noted: LeftFiles = { older: [...this.older].toSorted(), waiting: this.waiting };
+    writeJson(this.dir, vaultFile(LEFT_FILES_FILE, this.vault), noted);
   }
 }
 

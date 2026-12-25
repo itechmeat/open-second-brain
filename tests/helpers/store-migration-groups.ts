@@ -95,7 +95,7 @@ export const STORE_MIGRATION_GROUPS: Readonly<
     "./backup.ts": ["knownVaultId", "readSyncCopiesArchive", "syncCopiesListPath"],
     "./cohort-here.ts": ["cohortStatusHere", "migrationStoreHere"],
     "./device-evidence.ts": ["legacyDeviceEvidence"],
-    "./journal.ts": ["migrationDir"],
+    "./journal.ts": ["migrationDir", "readLeftFiles"],
     "./lane-id-repair.ts": ["misfiledLaneIds"],
     "./migration-records.ts": ["legacyTreeRemovedRecords", "standingDoneRecords"],
     "./relocation-surface.ts": ["relocationSurface"],

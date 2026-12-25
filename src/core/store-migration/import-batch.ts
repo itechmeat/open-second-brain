@@ -78,7 +78,7 @@ import type { JournalScope } from "./journal-scope.ts";
 import { LEGACY_DEVICE_FIELD } from "../store/lane-records.ts";
 import { MIGRATED_FIELD } from "../store/constants.ts";
 import { writtenWhere, type WrittenWhere } from "./migration-records.ts";
-import type { OlderFiles } from "./transition-watermark.ts";
+import type { LeftFileNotes } from "./transition-watermark.ts";
 
 /** How many planned items wait before they are written. */
 export const IMPORT_BATCH_ITEMS = 512;
@@ -97,7 +97,7 @@ export interface ImportBatchContext {
   /** When the file of an item was last written, in milliseconds; 0 when that cannot be told. */
   readonly writtenAt: (key: string) => number;
   /** Where the files are noted that are older than what the store holds. */
-  readonly older?: OlderFiles;
+  readonly left?: LeftFileNotes;
   /** Called with the key of an item left for a later import. */
   readonly onWaits?: (key: string) => void;
   readonly afterItemAppended?: () => void;
@@ -545,7 +545,7 @@ export class ImportBatch {
       batch.push({ ...p, partition: writes[0]?.input.partition ?? p.partition, writes });
       if (placing.older === true) older.push(p.key);
     }
-    ctx.older?.add(older);
+    ctx.left?.addOlder(older);
     const inputs = batch.flatMap((p) => p.writes.map((w) => w.input));
     const written = appendRecords(
       ctx.store,

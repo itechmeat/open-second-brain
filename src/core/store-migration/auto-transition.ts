@@ -36,7 +36,7 @@ import { join } from "node:path";
 import { isSyncConflictName, parseShardedName } from "../brain/ledger-shards.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { migrationCatalogue, recordDestination } from "./catalogue.ts";
-import { closeRunRecords, migrationDir } from "./journal.ts";
+import { closeRunRecords, migrationDir, readVaultFile, vaultFile } from "./journal.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { legacyDevices } from "../store/switch-facts.ts";
 import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
@@ -44,9 +44,7 @@ import { MigrationWaitingError } from "./migration-records.ts";
 import {
   heldPartitions,
   legacyFileStamps,
-  readVaultFile,
   readWatermark,
-  vaultFile,
   writeJson,
 } from "./transition-watermark.ts";
 import type { ImportPlace } from "./place.ts";

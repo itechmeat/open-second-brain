@@ -135,7 +135,7 @@ import {
   MIGRATION_STREAM,
   type PartitionCut,
 } from "../store/switch-facts.ts";
-import { OlderFiles, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import {
   holdGateFor,
   MigrationGateBusyError,
@@ -1106,7 +1106,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       // starts from what this migration's final pass read.
       incremental: recordReads,
       scratch,
-      older: new OlderFiles(dir, vault),
+      left: new LeftFileNotes(dir, vault),
       onJournaled: (items: number): void => {
         counts = { journaled: counts!.journaled + items, planned: counts!.planned };
         progress();
@@ -1178,10 +1178,15 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
         syncArchive === null ? null : new Set(syncArchive.copies.map((c) => c.path)),
       ),
       sync_copies_archive: syncArchive?.dir ?? null,
-      ...ctx.older.finish(),
+      ...ctx.left.report(),
+    };
+    // The result of an automatic run is read by nobody.
+    const named = (): void => {
+      if (options.automatic !== true) ctx.left.named();
     };
     if (gaps.length > 0) {
       save({ phase: "failed", reason: `${gaps.length} legacy item(s) are not in the store` });
+      named();
       return {
         ok: false,
         ...base,
@@ -1275,6 +1280,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     });
     const viewWriter = finishSwitch(vault, at, store, agent, !later, host, options.hooks);
     save({ phase: "done" });
+    named();
     return {
       ok: true,
       ...base,

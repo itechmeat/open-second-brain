@@ -49,7 +49,7 @@ import { sameVaultPath } from "../state/layout.ts";
 import type { JournalScope } from "./journal-scope.ts";
 import { loadIncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
 import { legacyDevices } from "../store/switch-facts.ts";
-import { OlderFiles, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import type { ImportPlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
 
@@ -76,6 +76,12 @@ export interface TransitionImportOptions {
    * from an archive, or under a rollback, does not.
    */
   readonly recordWatermark?: boolean;
+  /**
+   * A person reads the result: the older files it names are not named again.
+   * Any other import keeps them for the next result a person reads, and for
+   * the doctor.
+   */
+  readonly named?: true;
   /**
    * The caller knows that this machine may import the tree, and asks for no
    * {@link lateImportWait}: a rollback, of the vault its backup names.
@@ -245,7 +251,7 @@ function importUnderLock(
     pool: dualWritePool(store, journal, scope, unmarked),
     preferenceText: options.preferenceText,
     scratch,
-    older: new OlderFiles(dir, options.identityOf ?? vault),
+    left: new LeftFileNotes(dir, options.identityOf ?? vault),
     ...(hooks !== undefined ? { hooks } : {}),
     ...(incremental !== undefined ? { incremental } : {}),
   };
@@ -282,13 +288,16 @@ function importUnderLock(
   if (options.recordWatermark === true) {
     recordImportWatermark(store, vault, { stamps, devices: legacy, converged, heldBack, waits });
   }
+  ctx.left.setWaiting(waits);
+  const left = ctx.left.report();
+  if (options.named === true) ctx.left.named();
   return {
     imported,
     passes: Math.min(passes, TRANSITION_MAX_PASSES),
     converged,
     unparseable,
     held_back: heldBack,
-    ...ctx.older.finish(),
+    ...left,
     ...(waits.length > 0 ? { waiting_for_store: waits.toSorted() } : {}),
     legacy_devices: legacy,
   };

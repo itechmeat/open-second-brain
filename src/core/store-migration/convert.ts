@@ -68,7 +68,7 @@ import {
 } from "./journal.ts";
 import { dualWriteFromVault, type JournalScope } from "./journal-scope.ts";
 import { IMPORT_BATCH_ITEMS, ImportBatch } from "./import-batch.ts";
-import type { OlderFiles } from "./transition-watermark.ts";
+import type { LeftFileNotes } from "./transition-watermark.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
 import type { IncrementalReads } from "./incremental-reads.ts";
 import { emptyTally, readFileItem, ScanAbort, scanCopyLines, scanLocator } from "./legacy-scan.ts";
@@ -121,7 +121,7 @@ export interface ConvertContext {
   /** Called after each batch of items is journaled, with how many it held. */
   readonly onJournaled?: (items: number) => void;
   /** Where the run notes the files that are older than what the store holds. */
-  readonly older?: OlderFiles;
+  readonly left?: LeftFileNotes;
   /** Items per import batch (`import-batch.ts`); the default when absent. */
   readonly batchItems?: number;
   /**
@@ -403,7 +403,7 @@ function runPass(ctx: ConvertContext): PassResult {
     matchCopy: (record) => ctx.pool.get(contentKey(record.kind, record.body))?.shift(),
     partitionFor: (records) => partitionFor(ctx.store, records),
     writtenAt: (key) => writtenAt(join(ctx.vault, key)),
-    ...(ctx.older !== undefined ? { older: ctx.older } : {}),
+    ...(ctx.left !== undefined ? { left: ctx.left } : {}),
     onWaits: (key) => waits.push(key),
     afterItemAppended: () => {
       imported += 1;

@@ -251,6 +251,7 @@ async function doctorMigrationReads(): Promise<DoctorMigrationPort> {
     migrationStoreHere: migration.migrationStoreHere,
     misfiledLaneIds: migration.misfiledLaneIds,
     ownMigrationRunRead: migration.ownMigrationRunRead,
+    readLeftFiles: migration.readLeftFiles,
     readSelfHealUpgradeLock: migration.readSelfHealUpgradeLock,
     readSyncCopiesArchive: migration.readSyncCopiesArchive,
     relocationSurface: migration.relocationSurface,

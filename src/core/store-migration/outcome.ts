@@ -195,6 +195,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
       result = importLateLegacyWrites(vault, options.at, store, agent, vaultId, {
         preferenceText: host.preferenceText,
         recordWatermark: true,
+        named: true,
         ...(options.hooks !== undefined ? { hooks: options.hooks } : {}),
         ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
       });

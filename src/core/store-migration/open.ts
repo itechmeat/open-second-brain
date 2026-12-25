@@ -158,7 +158,7 @@ export interface StoreMigrationDiagnosticsGroup
     >,
     Pick<typeof import("./cohort-here.ts"), "cohortStatusHere" | "migrationStoreHere">,
     Pick<typeof import("./device-evidence.ts"), "legacyDeviceEvidence">,
-    Pick<typeof import("./journal.ts"), "migrationDir">,
+    Pick<typeof import("./journal.ts"), "migrationDir" | "readLeftFiles">,
     Pick<typeof import("./lane-id-repair.ts"), "misfiledLaneIds">,
     Pick<
       typeof import("./migration-records.ts"),
@@ -442,6 +442,7 @@ export function openStoreMigration(): StoreMigrationHandle {
         migrationStoreHere: cohortHere.migrationStoreHere,
         legacyDeviceEvidence: deviceEvidence.legacyDeviceEvidence,
         migrationDir: journal.migrationDir,
+        readLeftFiles: journal.readLeftFiles,
         misfiledLaneIds: laneIdRepair.misfiledLaneIds,
         legacyTreeRemovedRecords: migrationRecords.legacyTreeRemovedRecords,
         standingDoneRecords: migrationRecords.standingDoneRecords,

@@ -2468,7 +2468,10 @@ the command again once sync has finished.
 The text of a file that does not win is in the store as an earlier version
 of the page, and the file itself stays where it is. The report of
 `o2b brain migrate-store` names each such file (`older_than_store` with
-`--json`). To make its text the current one, write it into the page. Saving
+`--json`). An import or a migration that ran by itself is read by nobody, so
+the next `o2b brain migrate-store` names its files too, once, and doctor names
+them until then (`files-older-than-store`); it also names the files that wait
+(`files-wait-for-store`). To make its text the current one, write it into the page. Saving
 the file again with the same content does nothing: each content of a file is
 imported once.
 
@@ -3329,6 +3332,8 @@ that come from the store, the migration and the view:
 | `store-migration-failed` | The last automatic migration attempt on this machine failed; the finding gives the reason and when the next automatic attempt is due. | Fix the cause the reason names and wait for the next start, or run `o2b brain migrate-store` yourself. |
 | `legacy-devices-pending` | This machine switched, but the named devices still write the legacy tree. | Migrate each named machine, and retire the ones that are gone with `o2b store device retire <device-id>`. |
 | `sync-conflict-copies-kept` | The migration kept sync conflict copies that differ from their originals (another version of a record or a single document) in its backup and imported none of them. Advice: nothing waits on it. | Look at the copies in the folder the finding names, copy what you want into the brain, then delete the list file it names. |
+| `files-older-than-store` | An import or a migration that ran by itself found files of the vault that are older than what the store holds. Advice: the store's text stands, theirs is kept as an earlier version. | Run `o2b brain migrate-store`, which lists them all and ends the advice; write a text you miss into its page. |
+| `files-wait-for-store` | Files of the vault are not in the store yet, because a text the store names has not arrived on this machine. Advice. | Let sync finish, then run `o2b brain migrate-store`. |
 | `legacy-tree-reappeared` | A `Brain/` folder is back in the vault after the legacy tree was removed. | Stop the writer the finding names and move the folder out of the vault. |
 | `migration-done-twice` | Two devices each ran the first migration of this vault, before either completion record had synced, so items both imported are in the store twice. | Nothing is lost and both records stay. Migrate every other machine only after one completion record has synced. |
 | `view-writer-silent` | The view writer has published nothing for more than 3 days. | Run `o2b view writer --here` on the machine that should render the view, with `--force` if the old writer is unreachable. |

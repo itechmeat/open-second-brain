@@ -1235,6 +1235,8 @@ export function rollbackMigration(
           preferenceText: options.preferenceText,
           waitMs: GATED_IMPORT_WAIT_MS,
           ownTree: true,
+          // The files older than the store go into the kept folder, which the report names.
+          named: true,
         });
         // Every held shard reads in full before anything is restored; the
         // records are read once the tree is restored, record by record.
