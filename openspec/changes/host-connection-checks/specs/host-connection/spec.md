@@ -18,7 +18,7 @@ How a registered connection is tried, and what the result says.
 #### Scenario: The command does not answer
 
 - **WHEN** the registered program is absent, ends early, or answers with something that is not the protocol
-- **THEN** the check fails, setup exits with a failure, and the reason is one line without the values the entry gives its program, those an install writes excepted, and without a credential of the caller's environment
+- **THEN** the check fails, setup exits with a failure, and the reason is one line without the values of the entry's environment, those an install writes excepted, and without a credential of its arguments or of the caller's environment
 
 #### Scenario: The search path has no such program
 

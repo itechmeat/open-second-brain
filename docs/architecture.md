@@ -243,7 +243,7 @@ from an edit by their content and not by the time of the file, and a switch
 the host keeps in an entry stays. The exception is a registration that Copilot
 CLI holds itself: its command line does not say what an entry holds, so an
 update registers both servers anew for the brain it runs for, and leaves them
-alone only where one of the two was taken out there. The hooks of Grok Build
+alone only where one of the two, or both, were taken out there. The hooks of Grok Build
 are told from an edit by the time of their file where an earlier release
 recorded none of their text. An entry the user changed by hand is kept;
 while its commands lack the flags, or while it names a program that is gone,

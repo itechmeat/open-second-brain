@@ -535,12 +535,12 @@ install of an earlier version):
    watch state names its main process: when the manager cannot say
    whether it runs, or the state is missing or names another process, it
    is left as it is with one line; a stopped unit of this store is
-   rewritten and started as before. When the service ran before
-   the update and answers no more after it while the manager does not
-   answer either, the update exits 1 and says that the manager did not
-   answer. Each such line names `o2b install --target <host> --apply` with
+   rewritten and started as before. Each such line names `o2b install --target <host> --apply` with
    the right machine config as the way to install the unit for a store on
-   purpose. A unit whose service runs a version newer than the update's,
+   purpose. When the service ran before the update and answers no more
+   after it while the manager does not answer either, the update exits 1,
+   says that the manager did not answer, and names the command that starts
+   the service. A unit whose service runs a version newer than the update's,
    or whose main process is not the service this store's state names, is
    left as it is too.
 4. A machine whose commands on PATH lead to a checkout (a Codex

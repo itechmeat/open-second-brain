@@ -85,6 +85,7 @@ Where Copilot CLI holds the registration, its command line names the servers and
 
 #### Scenario: One server was removed
 
+- **GIVEN** a record of this registration in the brain the update runs for
 - **WHEN** the user removed one of the two servers there and runs `o2b update`
 - **THEN** neither is registered again, and the output names the host and `--force`
 
