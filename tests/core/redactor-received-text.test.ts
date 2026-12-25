@@ -1,0 +1,148 @@
+/**
+ * `hideCredentials`: a text the product received, with its credentials,
+ * one-time codes and login links hidden and everything else in its place.
+ */
+import { describe, expect, test } from "bun:test";
+import * as fc from "fast-check";
+
+import { hideCredentials, redactRawOutput } from "../../src/core/redactor.ts";
+import { FAKE_VENDOR_KEY, fakeCredential } from "../helpers/fake-credentials.ts";
+
+const SECRET = fakeCredential("hunter", "2-Qx81");
+const HIDDEN = "***REDACTED***";
+
+describe("a private region keeps its tags and its place", () => {
+  test("credentials inside it are hidden, the rest of it is not", () => {
+    expect(hideCredentials(`a <private>note, key ${FAKE_VENDOR_KEY} here</private> b`)).toBe(
+      `a <private>note, key ${HIDDEN} here</private> b`,
+    );
+    expect(hideCredentials(`<private>\ntoken=${SECRET}\nfix the port\n</private>\nend`)).toBe(
+      `<private>\ntoken=${HIDDEN}\nfix the port\n</private>\nend`,
+    );
+  });
+
+  test("a label in front of a region has its value in it", () => {
+    for (const label of [
+      "password=",
+      "password: ",
+      "api_key = ",
+      "Authorization: Bearer ",
+      '{"password":"',
+      "token:\n",
+      "--password ",
+    ]) {
+      for (const text of [
+        `${label}<private>${SECRET}</private> b`,
+        `${label}<private>\n${SECRET}\n</private>`,
+        `<private>${label}</private>${SECRET} b`,
+        `${label}<private>${SECRET}`,
+      ]) {
+        const hidden = hideCredentials(text);
+        expect(hidden).not.toContain(SECRET);
+        expect(hidden).toContain("<private>");
+      }
+    }
+  });
+
+  test("a value the tag cut in two is hidden on both sides", () => {
+    const hidden = hideCredentials(`password=${SECRET}<private>${SECRET}</private>`);
+    expect(hidden).toBe(`password=${HIDDEN}<private>${HIDDEN}</private>`);
+  });
+
+  test("what follows a region that ends in a credential stays", () => {
+    const link = "https://mine.example/a";
+    expect(hideCredentials(`<private>token=${SECRET}</private>, then ${link}`)).toBe(
+      `<private>token=${HIDDEN}</private>, then ${link}`,
+    );
+  });
+});
+
+describe("no rule reads across the tag of a host block", () => {
+  test("a label at the end of a block takes neither the closing tag nor the next line", () => {
+    const text = "<system-reminder>\npassword: </system-reminder>\nuse tabs";
+    expect(hideCredentials(text)).toBe(text);
+  });
+
+  test("a credential in a tag is hidden, in one cut at the end too", () => {
+    expect(hideCredentials(`<private password=${SECRET}>x</private>`)).not.toContain(SECRET);
+    expect(hideCredentials(`<untrusted_source origin="a" token=${SECRET}`)).not.toContain(SECRET);
+  });
+});
+
+test("an unfinished tag stays a tag when what follows it is hidden", () => {
+  const text = `password=<system-reminder<b>${SECRET}\nmore`;
+  expect(hideCredentials(text)).toMatch(/^password=<system-reminder</);
+});
+
+test("a one-time code and a login link go, a marker around a hidden value stays whole", () => {
+  expect(hideCredentials("Your verification code is 483920.")).toBe(
+    `Your verification code is ${HIDDEN}.`,
+  );
+  expect(hideCredentials("your code is <private>483920</private>")).toBe(
+    `your code is <private>${HIDDEN}</private>`,
+  );
+  expect(
+    hideCredentials("open https://app.example/magic-link/Ab12Cd34Ef56Gh78Ij90 now"),
+  ).not.toContain("Ab12Cd34Ef56Gh78Ij90");
+  expect(
+    hideCredentials('@o2b feedback positive topic=keys principle="Rotate the token: monthly"'),
+  ).toBe(`@o2b feedback positive topic=keys principle="Rotate the token: ${HIDDEN}"`);
+});
+
+test("a text longer than the redactor's window loses nothing and is read to its end", () => {
+  const text = `${"fix the port\n".repeat(90_000)}token=${SECRET}`;
+  const hidden = hideCredentials(text);
+  expect(text.length).toBeGreaterThan(1024 * 1024);
+  expect(hidden).toBe(text.replace(SECRET, HIDDEN));
+});
+
+const credential = fc
+  .stringMatching(/^[a-z]{4}[A-Z]{3}[0-9]{4}[a-zA-Z0-9]{8,20}$/)
+  .filter((value) => !/^(?:true|null)/i.test(value));
+
+test("a labelled credential is hidden wherever it stands, and the rest is not", async () => {
+  let inRegion = 0;
+  await fc.assert(
+    fc.property(
+      credential,
+      fc.constantFrom("password=", "api_key: ", "Authorization: Bearer ", "secret = ", "--token "),
+      fc.constantFrom(
+        ["", ""],
+        ["<private>", "</private>"],
+        ["<system-reminder>\n", "\n</system-reminder>"],
+      ),
+      fc.constantFrom("", "fix the port\n", "see https://mine.example/a\n"),
+      (value, label, [open, close], before) => {
+        if (open === "<private>") inRegion++;
+        const hidden = hideCredentials(`${before}${open}${label}${value}${close}\nuse tabs`);
+        expect(hidden).not.toContain(value);
+        expect(hidden.startsWith(`${before}${open}`)).toBe(true);
+        expect(hidden.endsWith(`${close}\nuse tabs`)).toBe(true);
+      },
+    ),
+    { numRuns: 1000 },
+  );
+  expect(inRegion).toBeGreaterThan(100);
+});
+
+test("a text without tags hides at least what the common redactor hides", async () => {
+  let secrets = 0;
+  const word = fc.oneof(
+    credential,
+    fc.constantFrom("password=", "token: ", "\n", " ", '"', "mine", "secret: |\n  ", ", "),
+  );
+  await fc.assert(
+    fc.property(fc.array(word, { maxLength: 8 }), (words) => {
+      const text = words.join("");
+      const common = redactRawOutput(text);
+      if (common !== text) secrets++;
+      const hidden = hideCredentials(text);
+      for (const value of words) {
+        if (value.length > 14 && !common.includes(value)) expect(hidden).not.toContain(value);
+      }
+      if (common === text && !text.includes(HIDDEN)) expect(hidden).toBe(text);
+    }),
+    { numRuns: 5000 },
+  );
+  expect(secrets).toBeGreaterThan(500);
+});
