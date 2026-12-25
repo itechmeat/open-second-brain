@@ -1,8 +1,13 @@
 /**
  * What a search says about a hit, and what a refresh keeps, follow the text
- * a brain page has now: the section and the dates of a hit never come from a
- * text a later version replaced, and a refresh or a refused rebuild that keeps
- * the notes of a folder it cannot read keeps no replaced text with them.
+ * a brain page has now. Once a search has looked at the store, the section
+ * and the dates of a hit and the list of the notes from before its range come
+ * from no text a later version replaced; and after a refresh or a refused
+ * rebuild that kept the notes of a folder it cannot read, the next search
+ * leaves no replaced text beside them.
+ *
+ * Every search here looks at the store at once. Between two looks, a record
+ * of which only a part is replaced can still show the replaced part.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -94,6 +99,38 @@ describe("the section and the dates of a hit", () => {
   }
 });
 
+test("a record of which only the title is replaced shows it nowhere", async () => {
+  const goal = "Count the terns of the bay.";
+  write(
+    { kind: "topic-create", body: { title: OLD, goal, scope: "personal" } },
+    undefined,
+    OLD_TIME,
+  );
+  const config = fx.config();
+  await indexVault(config);
+  const [before] = await ask(config);
+  expect(before!.headingPath).toContain("oldword");
+  const inApril = () =>
+    search(config, {
+      query: "terns",
+      since: "2026-04-01",
+      transportReach: TRANSPORT_REACH.local,
+      backgroundBuild: hostReindexStartInput(),
+    });
+  expect(JSON.stringify((await inApril()).beforeWindow)).toContain("oldword");
+
+  write({ kind: "topic-rename", body: { title: NEW } }, undefined, NEW_TIME);
+  const after = await ask(config);
+  expect(JSON.stringify(after)).not.toMatch(REPLACED);
+  // The record stays for its goal, which nothing replaced.
+  const kept = after.find((r) => r.path === before!.path)!;
+  expect(kept.content).toContain(goal);
+  expect(after.some((r) => r.headingPath?.includes("newword"))).toBe(true);
+  const dated = await inApril();
+  expect(dated.beforeWindow?.map((n) => n.path)).toEqual([before!.path]);
+  expect(JSON.stringify([dated.beforeWindow, dated.results])).not.toMatch(REPLACED);
+});
+
 describe("while a folder of the vault cannot be read", () => {
   const NOTE = "Projects/one.md";
 
@@ -111,7 +148,7 @@ describe("while a folder of the vault cannot be read", () => {
   for (const denied of ["Projects", ""]) {
     const where = denied === "" ? "the whole vault" : "a folder";
     for (const force of [false, true])
-      test(`a ${force ? "forced run" : "refresh"} keeps the notes of ${where} and no replaced text`, async () => {
+      test(`a ${force ? "forced run" : "refresh"} keeps the notes of ${where}, and after the next search no replaced text`, async () => {
         fx.writeNote(NOTE, "# One\n\nA lantern.\n");
         write(page(OLD));
         const config = fx.config();

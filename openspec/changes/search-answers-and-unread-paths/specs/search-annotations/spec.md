@@ -31,7 +31,7 @@
 
 ### Requirement: A private value is not told to another machine
 
-For a caller on another machine a value inside a private region of the front matter SHALL be neither listed nor counted, also where the property filter of a search admits its page. A value the index holds SHALL count for that caller only while the page states it outside its private regions.
+For a caller on another machine a value inside a private region of the front matter SHALL be neither listed nor counted, also where the property filter of a search admits its page. A value the index holds SHALL count for that caller only while the page states it outside its private regions. The state of the checkout a handoff records SHALL be neither listed nor counted for that caller.
 
 #### Scenario: One of three pages hides its value
 
@@ -42,6 +42,11 @@ For a caller on another machine a value inside a private region of the front mat
 
 - **WHEN** a page was indexed with a `type` inside a private region and that line is gone since
 - **THEN** a caller on another machine is not told that `type`
+
+#### Scenario: A handoff records its checkout
+
+- **WHEN** a handoff holds `workspace_device: dev-1`
+- **THEN** that field and its value are listed on the owner's machine and not for a caller on another machine
 
 ### Requirement: The notes that carry a comment are listed
 

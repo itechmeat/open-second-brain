@@ -215,6 +215,27 @@ describe("the count of a value", () => {
     expect(Object.keys(await everything(local))).toContain("hidden_plan");
   });
 
+  test("the checkout a handoff records is told on this machine only", async () => {
+    const recorded = [
+      "workspace_repository: app-one@1a2b3c4d",
+      "workspace_branch: 0123456789ab",
+      "workspace_commit: abc1234",
+      "workspace_device: dev-1",
+    ];
+    note("open", ["project: app-one", ...recorded]);
+    note("closed", ["project: app-one", ...recorded, "salary: <private>5</private>"]);
+    await indexVault(config);
+    expect(await everything({ ...remote })).toEqual({ project: { "app-one": 2 } });
+    const key = "workspace_device";
+    expect((await listProperties(config, { ...remote, key })).properties).toEqual([]);
+    expect(await everything(local)).toMatchObject({
+      workspace_repository: { "app-one@1a2b3c4d": 2 },
+      workspace_branch: { "0123456789ab": 2 },
+      workspace_commit: { abc1234: 2 },
+      workspace_device: { "dev-1": 2 },
+    });
+  });
+
   test("what the index took from a private region is not told either, whatever the page says now", async () => {
     const hidden = ["<private>", "type: merger", "visibility: board", "pinned: true", "</private>"];
     for (const name of ["a", "b", "c"]) note(name, ["status: done", ...hidden]);

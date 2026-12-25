@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { BRAIN_STATE_REL } from "../brain/path-constants.ts";
 import { privateRegionSpans, stripPrivateRegions } from "../redactor.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { isVisible, pageVisibility } from "../paths/index.ts";
+import { CHECKOUT_FIELDS, isVisible, pageVisibility } from "../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import { scopeAxisReachable, scopeFromFrontmatter, type CompositeScope } from "../scope-key.ts";
 import {
@@ -62,16 +62,22 @@ export function readCachedFrontmatter(
   return readCachedFrontmatterEntry(cache, vault, path).meta;
 }
 
+const LOCAL_FIELDS: ReadonlySet<string> = new Set(Object.values(CHECKOUT_FIELDS));
+
 /**
  * The fields of a page as a caller on another machine may read them: a value
- * that stands in a `<private>` region, in part or whole, is taken out.
+ * that stands in a `<private>` region, in part or whole, is taken out, and so
+ * is the recorded state of a checkout.
  */
 export function openFields(
   vault: string | null,
   path: string,
-  meta: FrontmatterMap,
+  held: FrontmatterMap,
   cache: FrontmatterCache,
 ): FrontmatterMap {
+  const meta: FrontmatterMap = Object.fromEntries(
+    Object.entries(held).filter(([key]) => !LOCAL_FIELDS.has(key)),
+  );
   if (Object.keys(meta).length === 0) return meta;
   const text = pageTextAt(vault, path, cache);
   if (text === null) return {};
