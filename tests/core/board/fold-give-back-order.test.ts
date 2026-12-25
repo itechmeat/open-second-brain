@@ -197,6 +197,16 @@ describe("the rule for observed work, over generated histories", () => {
     return { records, cardOf };
   }
 
+  /** What a writer names as read: of the applied records those that no later one names. */
+  const headsOf = (applied: ReadonlyArray<StoreRecord>): string[] => {
+    const kinds = new Set([...MOVES, "card-create", "board-undo"]);
+    const moves = applied.filter((record) => kinds.has(record.kind));
+    const read = moves.map((r) => (r.body["seen"] as { lifecycle?: string[] })?.lifecycle ?? []);
+    return moves
+      .filter((record, index) => !read.slice(index + 1).some((seen) => seen.includes(record.id)))
+      .map((record) => record.id);
+  };
+
   const outcomeOf = (f: BoardFold, record: StoreRecord): string | undefined =>
     [...f.history.values()].flat().find((entry) => entry.record === record.id)?.outcome;
 
@@ -212,8 +222,20 @@ describe("the rule for observed work, over generated histories", () => {
     note: { readonly id: string; voided: boolean } | null = null;
     /** The applied records that moved the card, a move into its own column included. */
     readonly #movers = new Set<string>();
+    /** The rule's applied notes: what one gives a reason for falls with it. */
+    readonly #notes = new Set<string>();
     readonly #targets = new Map<string, string>();
-    readonly #stateAfter = new Map<string, string>();
+    readonly #stateAfter: Map<string, string>;
+
+    /** An account of the card the record `create` opened in `state`. */
+    constructor(create: string, state: string) {
+      this.#stateAfter = new Map([[create, state]]);
+    }
+
+    /** A refused record: its writer read the card as it stood. */
+    refused(record: StoreRecord, state: string): void {
+      this.#stateAfter.set(record.id, state);
+    }
 
     allows(record: StoreRecord, from: string): boolean {
       const { kind, body } = record;
@@ -239,8 +261,9 @@ describe("the rule for observed work, over generated histories", () => {
       }
       const [head] = (body["seen"] as { lifecycle: string[] }).lifecycle;
       const saw = this.#stateAfter.get(head!) ?? from;
+      const ofNote = target !== null && this.#notes.has(this.#root(target));
       const moved =
-        to !== from ||
+        (to !== from && !ofNote) ||
         MOVES.has(kind) ||
         (target !== null && this.#movers.has(target)) ||
         (kind === "card-claim" && saw === "todo");
@@ -248,6 +271,7 @@ describe("the rule for observed work, over generated histories", () => {
       if (MOVES.has(kind) || kind === "board-undo") this.#stateAfter.set(id, to);
       if (body["rule"] !== undefined) {
         this.note = kind === "card-note" ? { id, voided: false } : null;
+        if (this.note !== null) this.#notes.add(id);
         return false;
       }
       this.otherHand ||= moved;
@@ -265,7 +289,8 @@ describe("the rule for observed work, over generated histories", () => {
     await fc.assert(
       fc.property(steps, (history) => {
         const { records, cardOf } = recordsOf(history);
-        const account = new Account();
+        const opened = fold(records.slice(0, 1)).cards.get(OWN)!.state;
+        const account = new Account(records[0]!.id, opened);
         for (let index = 2; index < records.length; index += 1) {
           const record = records[index]!;
           const card = cardOf.get(record.id)!;
@@ -282,6 +307,7 @@ describe("the rule for observed work, over generated histories", () => {
             if (card === FOREIGN) reached.add("foreign card");
             else if (account.otherHand) reached.add("after another hand");
           }
+          if (card === OWN && !applied) account.refused(record, to);
           if (card === OWN && applied && account.take(record, from, to)) {
             reached.add(`hand ${record.kind}`);
           }
@@ -349,6 +375,11 @@ describe("the rule for observed work, over generated histories", () => {
           const alone = asked(20, OWN, ask, [head], by);
           const byHand = fold([...base, alone]).cards.get(OWN)!;
           if (outcomeOf(fold([...base, alone]), alone) !== "applied") return;
+          const moves = rule.map((r, index) => asked(30 + index, OWN, r, [head]));
+          const unopposed = fold([...base, ...moves]);
+          const ruled = moves.some(
+            (record) => MOVES.has(record.kind) && outcomeOf(unopposed, record) === "applied",
+          );
           for (const handAt of [20, 40]) {
             const hand = asked(handAt, OWN, ask, [head], by);
             const own = rule.map((r, index) => asked(30 + index, OWN, r, [head]));
@@ -363,11 +394,12 @@ describe("the rule for observed work, over generated histories", () => {
               waitingFor: byHand.waitingFor,
             });
             expect(late.map((record) => outcomeOf(f, record))).toEqual(late.map(() => "refused"));
-            const ruled = own.filter(
-              (record) => record.kind !== "card-note" && outcomeOf(f, record) === "applied",
+            const ownMoves = own.filter((record) => MOVES.has(record.kind));
+            expect(ownMoves.map((record) => outcomeOf(f, record))).toEqual(
+              ownMoves.map(() => "refused"),
             );
             reached.add(`${ask.kind} from ${from}`);
-            if (ruled.length > 0) reached.add(`${ask.kind} after a move of the rule`);
+            if (ruled && handAt === 40) reached.add(`${ask.kind} after a move of the rule`);
           }
         },
       ),
@@ -388,6 +420,231 @@ describe("the rule for observed work, over generated histories", () => {
         "board-undo after a move of the rule",
       ]),
     ).toEqual([]);
+  });
+
+  /** What a hand may ask beside the rule: its moves and what changes only claims and proposals. */
+  const besideAsks = (by: "human" | "agent"): ReadonlyArray<Ask> => [
+    ...handAsks(by).filter((ask) => ask !== "undo"),
+    // An agent's close without a relay proposes that the card is done.
+    { kind: "card-close", body: { authority: "agent", reason: "done" } },
+  ];
+  /** What the rule writes in one run, each move with its note. */
+  const RULE_RUNS: ReadonlyArray<ReadonlyArray<Ask>> = [
+    [RULE_DONE],
+    [RULE_NOTE, RULE_TO_TODO],
+    [RULE_TO_DOING],
+    [RULE_NOTE, RULE_TO_TODO, RULE_DONE],
+    [RULE_TO_DOING, RULE_DONE],
+  ];
+  type Later = { readonly ask: Ask | "undo"; readonly by: "human" | "agent" | "rule" };
+  const laterOf = (by: "human" | "agent"): fc.Arbitrary<Later> =>
+    fc.record({ by: fc.constant(by), ask: fc.constantFrom(...handAsks(by)) });
+  const later: fc.Arbitrary<Later> = fc.oneof(
+    laterOf("human"),
+    laterOf("agent"),
+    fc.record({ by: fc.constant("rule" as const), ask: fc.constantFrom(...RULE_ASKS) }),
+  );
+
+  /** What a fold shows, without its times and with its history in the order of the ids. */
+  const shown = (f: BoardFold): unknown =>
+    JSON.parse(
+      JSON.stringify(
+        {
+          cards: [...f.cards.values()],
+          proposals: f.proposals,
+          conflicts: f.conflicts,
+          history: [...f.history.values()]
+            .flat()
+            .toSorted((a, b) => (a.record < b.record ? -1 : 1)),
+        },
+        (key, value: unknown) => (key === "atMs" || key === "updatedMs" ? undefined : value),
+      ),
+    );
+
+  test("beside a move of the rule the order changes nothing: not the card, its claims and proposals, nor what is written later", async () => {
+    const reached = new Reached();
+    await fc.assert(
+      fc.property(
+        fc.constantFrom(...WAYS),
+        fc.boolean(),
+        fc.boolean(),
+        fc.constantFrom<"human" | "agent">("human", "agent"),
+        fc.nat(besideAsks("human").length - 1),
+        fc.constantFrom(...RULE_RUNS),
+        fc.array(later, { maxLength: 4 }),
+        (way, claimed, proposed, by, which, rule, then) => {
+          const base = [at(0, "card-create", observedCreate(OWN), "worker")];
+          let head = base[0]!.id;
+          for (const [index, ask] of way.entries()) {
+            const record = asked(1 + index, OWN, ask, [head]);
+            base.push(record);
+            if (ask.kind === "card-move") head = record.id;
+          }
+          const from = fold(base).cards.get(OWN)!.state;
+          const before = by === "agent" ? "other-agent" : "agent";
+          if (claimed && from === "doing") {
+            const ask: Ask = { kind: "card-claim", body: { authority: "agent" } };
+            base.push(asked(10, OWN, ask, [head], before));
+          }
+          if (proposed) base.push(asked(11, OWN, besideAsks(by).at(-1)!, [head], before));
+          const ask = besideAsks(by)[which]!;
+          const own = rule.map((r, index) => asked(30 + index, OWN, r, [head]));
+          const { id } = asked(60, OWN, ask, [head], by);
+          const laterIds = then.map((_, index) => asked(70 + index, OWN, RULE_NOTE, [head]).id);
+          const orders = [20, 40].map((time) => {
+            const records = [...base, { ...asked(time, OWN, ask, [head], by), id }, ...own];
+            let f = fold(records);
+            const states = [shown(f)];
+            for (const [index, step] of then.entries()) {
+              const inOrder = f.history.get(OWN)!.map((entry) => entry.record);
+              const applied = records
+                .filter((record) => outcomeOf(f, record) === "applied")
+                .toSorted((a, b) => inOrder.indexOf(a.id) - inOrder.indexOf(b.id));
+              const target = applied.findLast((record) => record.kind !== "card-create")?.id;
+              if (step.ask === "undo" && target === undefined) continue;
+              const next: Ask =
+                step.ask === "undo"
+                  ? {
+                      kind: "board-undo",
+                      body: { authority: step.by, relay: "take it back", target },
+                    }
+                  : step.ask;
+              const heads = headsOf(applied);
+              records.push({
+                ...asked(70 + index, OWN, next, heads, step.by),
+                id: laterIds[index]!,
+              });
+              f = fold(records);
+              states.push(shown(f));
+              if (outcomeOf(f, records.at(-1)!) === "applied") reached.add(`then ${next.kind}`);
+            }
+            return states;
+          });
+          expect(orders[1]).toEqual(orders[0]);
+          const first = fold([...base, { ...asked(40, OWN, ask, [head], by), id }, ...own]);
+          const ruled = own.some(
+            (r) => r.kind !== "card-note" && outcomeOf(first, r) === "applied",
+          );
+          reached.add(`${ask.kind} ${ruled ? "beside" : "over"} ${own.at(-1)!.kind}`);
+          if (claimed && from === "doing") reached.add("claimed before");
+          if (proposed) reached.add("proposed before");
+        },
+      ),
+      { ...RUNS, numRuns: 2000 },
+    );
+    expect(
+      reached.short([
+        "card-claim beside card-close",
+        "card-claim beside card-move",
+        "card-release beside card-close",
+        "card-move over card-close",
+        "card-move over card-move",
+        "card-close over card-close",
+        "card-close beside card-close",
+        "card-defer over card-close",
+        "claimed before",
+        "proposed before",
+        "then card-move",
+        "then card-close",
+        "then card-defer",
+        "then card-claim",
+        "then card-reopen",
+        "then board-undo",
+      ]),
+    ).toEqual([]);
+  });
+
+  /** A record of a hand and a close by the rule of the same moment, the hand's first and second. */
+  const besideClose = (
+    base: ReadonlyArray<StoreRecord>,
+    ask: Ask,
+    seen: string,
+  ): ReadonlyArray<{ hand: StoreRecord; records: ReadonlyArray<StoreRecord> }> =>
+    [20, 40].map((time) => {
+      const hand = asked(time, OWN, ask, [seen], "human");
+      return { hand, records: [...base, hand, asked(30, OWN, RULE_DONE, [seen])] };
+    });
+  const created = at(0, "card-create", observedCreate(OWN), "worker");
+  const by = { authority: "human" };
+
+  test("a card a person moves at the moment the rule closes it keeps its claim", () => {
+    const claim = asked(
+      1,
+      OWN,
+      { kind: "card-claim", body: { authority: "agent" } },
+      [created.id],
+      "agent",
+    );
+    const move: Ask = { kind: "card-move", body: { ...by, to: "waiting", waiting_for: "a word" } };
+    for (const { records } of besideClose([created, claim], move, created.id)) {
+      const { state, claims } = fold(records).cards.get(OWN)!;
+      expect({ state, claims: claims.map((held) => held.record) }).toEqual({
+        state: "waiting",
+        claims: [claim.id],
+      });
+    }
+  });
+
+  test("a card claimed at the moment the rule closes it can be moved and closed afterwards", () => {
+    const note = asked(1, OWN, RULE_NOTE, [created.id]);
+    const wait = asked(2, OWN, RULE_TO_TODO, [created.id]);
+    const claim: Ask = { kind: "card-claim", body: by };
+    const next: ReadonlyArray<readonly [Ask, string]> = [
+      [{ kind: "card-move", body: { ...by, to: "waiting", waiting_for: "a word" } }, "waiting"],
+      [{ kind: "card-close", body: { ...by, reason: "done" } }, "done"],
+    ];
+    for (const { records } of besideClose([created, note, wait], claim, wait.id)) {
+      const f = fold(records);
+      const applied = records.filter((record) => outcomeOf(f, record) === "applied");
+      for (const [ask, state] of next) {
+        const later = asked(50, OWN, ask, headsOf(applied), "human");
+        const after = fold([...records, later]);
+        expect(outcomeOf(after, later)).toBe("applied");
+        expect<string>(after.cards.get(OWN)!.state).toBe(state);
+      }
+    }
+  });
+
+  test.each([
+    ["deferral", { kind: "card-defer", body: { ...by, condition: "after the release" } }],
+    ["cancellation", { kind: "card-close", body: { ...by, reason: "cancelled" } }],
+  ] as ReadonlyArray<readonly [string, Ask]>)(
+    "a person's %s from the moment the rule closed the card can be undone",
+    (_name, ask) => {
+      for (const { hand, records } of besideClose([created], ask, created.id)) {
+        const undo: Ask = { kind: "board-undo", body: { ...by, target: hand.id } };
+        const taken = asked(50, OWN, undo, [hand.id], "human");
+        const after = fold([...records, taken]);
+        expect(outcomeOf(after, taken)).toBe("applied");
+        expect(after.cards.get(OWN)!.state).toBe("doing");
+      }
+    },
+  );
+
+  test("a claim of a card read in Doing leaves the card with the rule, whichever comes first", () => {
+    const claim: Ask = { kind: "card-claim", body: { authority: "agent" } };
+    const wait = asked(31, OWN, RULE_TO_TODO, [created.id]);
+    // Another agent that has read the move of the rule holds it in its place.
+    const release: Ask = { kind: "card-release", body: { authority: "agent" } };
+    const read = asked(35, OWN, release, [wait.id], "other-agent");
+    for (const [time, between] of [
+      [20, []],
+      [20, [read]],
+      [40, []],
+      [40, [read]],
+    ] as const) {
+      const records = [
+        created,
+        asked(time, OWN, claim, [created.id], "agent"),
+        asked(30, OWN, RULE_NOTE, [created.id]),
+        wait,
+        ...between,
+      ];
+      const { state, claims } = fold(records).cards.get(OWN)!;
+      expect({ state, claims: claims.length }).toEqual({ state: "todo", claims: 1 });
+      const done = asked(50, OWN, RULE_DONE, [wait.id]);
+      expect(outcomeOf(fold([...records, done]), done)).toBe("applied");
+    }
   });
 
   test("the board is the same in every order its records are read in, also read twice", async () => {

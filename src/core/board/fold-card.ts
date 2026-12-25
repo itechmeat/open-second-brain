@@ -249,10 +249,6 @@ export function newCardScratch(record: StoreRecord): CardScratch {
 /** Whether `body` is of the rule for observed work. */
 export const isObserved = (body: RecordBody): boolean => body["rule"] === RULE_OBSERVED;
 
-/** Whether `card` is in Done by the rule `observed`, which closes only what no other hand moved. */
-const closedByRule = (card: CardScratch): boolean =>
-  card.life.state === COLUMN_DONE && isObserved(card.create.body) && !card.otherHand;
-
 /** What the records applied so far say of `card` to the rule `observed`. */
 export function observedFacts(card: CardScratch): ObservedCardFacts {
   return {
@@ -264,16 +260,14 @@ export function observedFacts(card: CardScratch): ObservedCardFacts {
 
 /**
  * Keep whether another hand moved the card, after `record` was applied from
- * `from` (what its writer read) to `to`, on a card that was in `was`. A move
- * counts by what it asks for, not by what it changed, so it counts the same
- * whether a record of the rule from the same moment was applied before it.
+ * `from` (what its writer read) to `to`. A move counts by what it asks for,
+ * not by what it changed.
  */
 export function keepHand(
   card: CardScratch,
   record: StoreRecord,
   from: BoardState,
   to: BoardSourceState,
-  was: BoardState,
 ): void {
   if (isObserved(record.body)) {
     card.observedNote = record.kind === CARD_NOTE_KIND ? record.id : null;
@@ -284,7 +278,7 @@ export function keepHand(
     if (priorStateOf(undone) !== null) card.otherHand = true;
   } else if (
     groupOfRecord(record.kind, record.body).includes(GROUP_LIFECYCLE) ||
-    (record.kind === CARD_CLAIM_KIND && (from !== to || was !== card.life.state))
+    (record.kind === CARD_CLAIM_KIND && from !== to)
   ) {
     card.otherHand = true;
   }
@@ -377,8 +371,6 @@ export function applyCardRecord(
         ...base,
         state: STATE_DEFERRED,
         before: beforeColumn,
-        // The rule closed its card at the moment it was deferred: the deferral wins.
-        ...(closedByRule(card) ? { closeReason: null } : {}),
         deferUntil: text(body["until"]),
         deferCondition: text(body["condition"]),
       });
@@ -420,14 +412,13 @@ export function applyCardRecord(
       return;
     case CARD_CLAIM_KIND: {
       // A claim moves Inbox and To do to Doing; the effect keeps the column change.
+      // A card its writer read in Doing stays where only the rule has put it since.
+      const byRuleOnly = isObserved(card.create.body) && !card.otherHand;
+      const stays = byRuleOnly && from.state === COLUMN_DOING;
       let life: { prior: Life; after: Life } | null = null;
       const prior = { ...card.life };
-      if (prior.state === COLUMN_INBOX || prior.state === COLUMN_TODO) {
+      if (!stays && (prior.state === COLUMN_INBOX || prior.state === COLUMN_TODO)) {
         card.life = { ...prior, state: claimColumn(prior.state) };
-        life = { prior, after: { ...card.life } };
-      } else if (from.state === COLUMN_TODO && closedByRule(card)) {
-        // The rule closed its card at the moment it was claimed out of To do: the claim wins.
-        card.life = { ...prior, state: COLUMN_DOING, before: null, closeReason: null };
         life = { prior, after: { ...card.life } };
       }
       card.claims.push({

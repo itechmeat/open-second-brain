@@ -20,8 +20,11 @@
  *    no fold and is listed as refused in the history. A record of the rule
  *    `observed` is judged against the state the records applied before it
  *    give, with whose card it is and whether another hand moved it
- *    (`observedFacts`), so a move by another hand wins over one of the
- *    rule from the same moment, whichever is ordered first.
+ *    (`observedFacts`). A move of the rule that the writer of another
+ *    hand's record had not read is judged after that record
+ *    ({@link handsFirst}), so a move by another hand wins over one of the
+ *    rule from the same moment, whichever is ordered first, and the card
+ *    is the same in both orders.
  *  - **History.** A card's records are its history, each with authority,
  *    agent, time, reason and whether it was applied, refused or undone.
  *  - **Undo.** A `board-undo` restores what its target changed: the
@@ -124,7 +127,7 @@ import {
   type OriginKind,
   type WaitingOn,
 } from "./constants.ts";
-import { ChildIndex, groupBy, ProposalBook } from "./fold-index.ts";
+import { ChildIndex, groupBy, handsFirst, ProposalBook } from "./fold-index.ts";
 import { FIELD_GROUPS, groupHeads, groupOfRecord, seenOf } from "./heads.ts";
 import {
   claimColumn,
@@ -409,7 +412,7 @@ class BoardFolder implements CardContext {
     const id = body["card"] as string;
     this.aliases.set(id, card.id);
     card.evidence.push({ record: record.id, entries: body["evidence"] as BoardEvidenceEntry[] });
-    card.updatedMs = atMsOf(record);
+    card.updatedMs = Math.max(card.updatedMs, atMsOf(record));
     this.answerQuiet(card);
     const aliases = this.cardAliases.get(card.id) ?? [];
     aliases.push({
@@ -497,16 +500,15 @@ class BoardFolder implements CardContext {
     const card = existing ?? this.createCard(record);
     if (existing !== null) {
       // Only an applied record is the card's last record (the expiry and quiet clocks).
-      card.updatedMs = atMsOf(record);
+      card.updatedMs = Math.max(card.updatedMs, atMsOf(record));
       // An ack answers the quiet question after it closed the one it names, so its
       // effect keeps that one; any other record but a proposal before its own effect.
       if (record.kind !== CARD_PROPOSAL_KIND && record.kind !== CARD_ACK_KIND) {
         this.answerQuiet(card);
       }
       const parent = card.fields.parent;
-      const was = card.life.state;
       applyCardRecord(this, card, record, from!, to);
-      keepHand(card, record, from!.state, to, was);
+      keepHand(card, record, from!.state, to);
       this.childIndex.move(card.id, parent, card.fields.parent);
       if (record.kind === CARD_ACK_KIND) this.answerQuiet(card);
     }
@@ -706,7 +708,7 @@ export function foldBoard(
   const topics = topicsOfPlaced(placed, options.foldTopics);
   const { records } = prepareRecords(placed.map((p) => p.record));
   const folder = new BoardFolder(topics, options);
-  for (const record of records) {
+  for (const record of handsFirst(records)) {
     if ((BOARD_RECORD_KINDS as ReadonlyArray<string>).includes(record.kind)) {
       folder.apply(record, partitionsOf.get(record.id) ?? new Set());
     }

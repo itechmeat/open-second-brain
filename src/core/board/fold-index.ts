@@ -19,9 +19,23 @@
  *    and the order is put together when it is read, since the last
  *    give-back's sort decides the order of everything it held and later
  *    entries follow in the order they came.
+ *
+ * {@link handsFirst} gives the order the records are judged in.
  */
 
+import type { StoreRecord } from "../store-engine/index.ts";
+import {
+  BOARD_UNDO_KIND,
+  CARD_CLAIM_KIND,
+  CARD_CREATE_KIND,
+  CARD_NOTE_KIND,
+  COLUMN_TODO,
+  GROUP_LIFECYCLE,
+  parseRetryValue,
+  RULE_OBSERVED,
+} from "./constants.ts";
 import type { BoardProposal } from "./fold-types.ts";
+import { groupOfRecord, seenOf } from "./heads.ts";
 
 /** The cards whose parent is each card, kept current as parents change. */
 export class ChildIndex {
@@ -158,6 +172,80 @@ export class ProposalBook {
     }
     held.add(key);
   }
+}
+
+/** One card of the rule `observed`, as {@link handsFirst} follows it. */
+interface RuleCard {
+  /** The records of the card so far. */
+  readonly known: Set<string>;
+  /** The places of the rule's records no other hand is known to have read. */
+  unread: number[];
+}
+
+/**
+ * `records`, given in fold order, with each move of the rule `observed` that
+ * the writer of another hand's record had not read put behind that record:
+ * the hand's record names the lifecycle it read in `seen`, and what the rule
+ * wrote after that is judged as if it had come second. The note that gives
+ * a move to To do its reason stays with it. All other records keep their
+ * order.
+ */
+export function handsFirst(records: ReadonlyArray<StoreRecord>): ReadonlyArray<StoreRecord> {
+  const cards = new Map<string, RuleCard>();
+  /** The card a create of a retry key names first, for the later creates of the key. */
+  const byRetry = new Map<string, string>();
+  /** The card a record is of, by its id; also the card a joined one stands for. */
+  const cardOf = new Map<string, string>();
+  const out: Array<StoreRecord | null> = [];
+  const isMove = (place: number): boolean => {
+    const { kind, body } = out[place]!;
+    return groupOfRecord(kind, body).includes(GROUP_LIFECYCLE);
+  };
+  for (const record of records) {
+    const { id, kind, body } = record;
+    const byRule = body["rule"] === RULE_OBSERVED;
+    const target = kind === BOARD_UNDO_KIND ? String(body["target"]) : null;
+    let name = target === null ? String(body["card"]) : (cardOf.get(target) ?? "");
+    if (byRule && kind === CARD_CREATE_KIND) {
+      const key = parseRetryValue(body["retry"])?.key ?? id;
+      if (!byRetry.has(key)) byRetry.set(key, name);
+      cardOf.set(name, byRetry.get(key)!);
+      name = byRetry.get(key)!;
+      if (!cards.has(name)) cards.set(name, { known: new Set(), unread: [] });
+    }
+    name = cardOf.get(name) ?? name;
+    const card = cards.get(name);
+    const place = out.push(record) - 1;
+    if (card === undefined) continue;
+    cardOf.set(id, name);
+    card.known.add(id);
+    if (byRule) {
+      if (kind !== CARD_CREATE_KIND) card.unread.push(place);
+      continue;
+    }
+    const read = seenOf(body, GROUP_LIFECYCLE)?.filter((seen) => card.known.has(seen)) ?? [];
+    if (read.length === 0) {
+      // It is judged from the card as it stands, so it stays behind all of it.
+      if (kind === CARD_CLAIM_KIND || groupOfRecord(kind, body).includes(GROUP_LIFECYCLE)) {
+        card.unread = [];
+      }
+      continue;
+    }
+    const named = new Set(target === null ? read : [...read, target]);
+    const last = card.unread.findLastIndex((at) => named.has(out[at]!.id));
+    const after = card.unread.slice(last + 1);
+    const move = after.findIndex(isMove);
+    const noted =
+      move > 0 &&
+      out[after[move]!]!.body["to"] === COLUMN_TODO &&
+      out[after[move - 1]!]!.kind === CARD_NOTE_KIND;
+    card.unread = (move === -1 ? [] : after.slice(noted ? move - 1 : move)).map((at) => {
+      const moved = out[at]!;
+      out[at] = null;
+      return out.push(moved) - 1;
+    });
+  }
+  return out.filter((record) => record !== null);
 }
 
 /** `items` grouped by the name `nameOf` gives (none for `null`), each group in the items' order. */
