@@ -66,6 +66,10 @@ export function minedPrompt(text: string): string | null {
   return hideCredentials(words);
 }
 
+/** Whether a user turn is the host's or a model's, or one of a delegated agent. */
+const writtenByOthers = (turn: Pick<SessionTurn, "inserted" | "sidechain" | "agentId">): boolean =>
+  turn.inserted === true || turn.sidechain === true || turn.agentId !== undefined;
+
 /**
  * What the miners read of one turn, or null. A user turn the host or a model
  * wrote, or one of a delegated agent, whose briefs another agent wrote, holds
@@ -76,14 +80,22 @@ export function minedWords(
 ): string | null {
   if (turn.text === undefined || turn.text === "") return null;
   if (turn.role !== "user") return stripSignInSecrets(turn.text);
-  if (turn.inserted === true || turn.sidechain === true || turn.agentId !== undefined) return null;
+  if (writtenByOthers(turn)) return null;
   return minedPrompt(turn.text);
+}
+
+/** How often each line stands in `lines`. */
+function countsOf(lines: ReadonlyArray<string>): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const line of lines) counts.set(line, (counts.get(line) ?? 0) + 1);
+  return counts;
 }
 
 /**
  * The lines of a request a card may show, each in the parts its private
  * regions leave. A line that held a secret is left out whole, not shown with
- * the secret hidden, and so is one a longer secret runs through. Nothing is
+ * the secret hidden, and so is one a longer secret runs through, wherever else
+ * the same line stands. Nothing is
  * shown of a turn the person did not write, nor of a message `leavesOut`, the
  * capture boundary's judgement of the text as received, takes out.
  */
@@ -92,13 +104,16 @@ export function shownLines(
   leavesOut: (text: string) => boolean,
 ): string[][] {
   if (turn.role !== "user" || turn.text === undefined) return [];
-  if (turn.inserted === true || turn.sidechain === true || turn.agentId !== undefined) return [];
+  if (writtenByOthers(turn)) return [];
   const words = personWords(turn.text);
   if (words === null || leavesOut(turn.text)) return [];
-  const untouched = new Set(stripPrivateRegions(hideCredentials(words)).split(/\r?\n/u));
-  return stripPrivateRegions(words)
-    .split(/\r?\n/u)
-    .filter((line) => untouched.has(line) && hideCredentials(line) === line)
+  const received = stripPrivateRegions(words).split(/\r?\n/u);
+  const [before, after] = [
+    received,
+    stripPrivateRegions(hideCredentials(words)).split(/\r?\n/u),
+  ].map(countsOf);
+  return received
+    .filter((line) => after!.get(line) === before!.get(line) && hideCredentials(line) === line)
     .map((line) => line.split(PRIVATE_REGION_PLACEHOLDER));
 }
 

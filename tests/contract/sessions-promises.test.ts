@@ -490,6 +490,15 @@ describe("7. a card shows only lines that need no hiding", () => {
     ]);
   });
 
+  test("a line that is hidden in one place is shown in none", () => {
+    const text = "password=\nexample-value\nfix the port\nexample-value\nfix the port";
+    expect(shownLines(said(text), nothingLeftOut)).toEqual([
+      ["password="],
+      ["fix the port"],
+      ["fix the port"],
+    ]);
+  });
+
   test("a turn nobody typed and a message the boundary leaves out show nothing", () => {
     const text = "fix the port";
     expect(shownLines(said(text), nothingLeftOut)).toEqual([["fix the port"]]);
