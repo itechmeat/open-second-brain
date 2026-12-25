@@ -179,6 +179,7 @@ import {
   importLateLegacyWrites,
   type TransitionResult,
 } from "./transition.ts";
+import { LeftFileNotes } from "./transition-watermark.ts";
 import { filesKeptAsEarlier } from "./import-batch.ts";
 import type { GatePlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
@@ -1235,8 +1236,6 @@ export function rollbackMigration(
           preferenceText: options.preferenceText,
           waitMs: GATED_IMPORT_WAIT_MS,
           ownTree: true,
-          // The files older than the store go into the kept folder, which the report names.
-          named: true,
         });
         // Every held shard reads in full before anything is restored; the
         // records are read once the tree is restored, record by record.
@@ -1259,8 +1258,10 @@ export function rollbackMigration(
           for (const path of changedOutsideImport(vault, extracted.brainRoot)) {
             if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));
           }
-          // The restore writes the store's later text over these.
-          for (const rel of filesKeptAsEarlier(store)) {
+          // The restore writes the store's later text over the first, and the
+          // others wait for a text of the store, so no record has theirs.
+          const notRestored = [...filesKeptAsEarlier(store), ...(late.waiting_for_store ?? [])];
+          for (const rel of new Set(notRestored)) {
             const path = join(vault, rel);
             if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));
           }
@@ -1422,6 +1423,9 @@ export function rollbackMigration(
     unbindVaultFromStore(store.root, options.at.dirs);
     const tokensAside = options.removeDeviceTokens(dir, vaultTokens);
     dropDeviceFreeze(vault, dir);
+    // The files older than the store are in the kept folder, which the report
+    // names: a rollback that stopped before here left them for the next run.
+    new LeftFileNotes(dir, vault).named();
     writeMigrationState(dir, {
       ...migration,
       phase: "rolled-back",

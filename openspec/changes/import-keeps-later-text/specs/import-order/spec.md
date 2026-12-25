@@ -13,8 +13,14 @@ An import or a migration SHALL NOT let a file replace a page, a rule or the pinn
 
 #### Scenario: A file edited after the text of the store
 
-- **WHEN** the store took the page from its file before, and the file was edited after the page was rewritten in the store
+- **WHEN** the store took the page from its file before, and the file was edited after the page was rewritten in the store, by a writer of the same standing
 - **THEN** the page has the text of the file
+
+#### Scenario: A later file without a mark beside the text of a person
+
+- **WHEN** a person rewrote the page in the store, and its file was edited later without a mark that a person wrote it
+- **THEN** the page keeps the text of the person, and the result names the file
+- **AND** the page is private when the file says it is
 
 #### Scenario: A machine beside one whose clock is ahead
 
@@ -79,6 +85,17 @@ While the store holds a line of a page, a rule or the pinned context whose text 
 
 - **WHEN** the shard of another machine changed within the last hour and its last line has no end
 - **THEN** the files of all three kinds wait as beside a missing text
+
+#### Scenario: A shard that cannot be read
+
+- **WHEN** a shard of the store cannot be read while a file of a known page is imported
+- **THEN** the file is named as waiting, and the first import after the shard can be read decides
+
+#### Scenario: Old files are removed or rolled back beside such a line
+
+- **WHEN** a file waits for a text of the store and its machine removes the old files from the vault
+- **THEN** the files stay in the vault or go back into it, unless the removal was forced, whose result names the file
+- **AND** a rollback copies the waiting file aside and names the folder
 
 #### Scenario: A machine migrates beside such a line
 

@@ -6,28 +6,32 @@
  * machine still kept its pages in files.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 
+import { removedLines } from "../../../src/cli/brain/verbs/migrate-store-forms.ts";
 import { renderOutcome } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { BRAIN_SNAPSHOTS_REL } from "../../../src/core/brain/paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { PREFERENCE_SET_KIND, STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { laneEntryInPrivate } from "../../../src/core/store/lane-pages.ts";
 import { isPrivatePageFile } from "../../../src/core/store/dual-write-records.ts";
-import {
-  foldLaneEntries,
-  LANE_ENTRY_KIND,
-  LANE_ENTRY_REMOVE_KIND,
-  migratedMark,
-} from "../../../src/core/store/lane-records.ts";
+import { foldLaneEntries, LANE_ENTRY_REMOVE_KIND } from "../../../src/core/store/lane-records.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import { openStore } from "../../../src/core/store/store-open.ts";
 import { openStoreMigration } from "../../../src/core/store-migration/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
@@ -54,19 +58,24 @@ import {
 } from "./fixtures/left-files.ts";
 import { AUTO_MIGRATION_ENV, endHistory } from "./fixtures/import-histories.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
+import { LEGACY_ARCHIVE_DIR, migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
 import { filesBelow } from "./fixtures/stopped-fs.ts";
 
 const { runAutoTransition } = await openStoreMigration().transition();
+const { migrationDir, readLeftFiles } = await openStoreMigration().diagnostics();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 afterEach(endHistory);
 
-/** Cut the end off the last line of the first machine's shard on `m`, and return the shard. */
-function cutLastLine(m: Machine): string {
-  const shard = filesBelow(join(m.storeRoot, "shared", "events", "dev-a"))
+/** The last shard of the first machine on `m`. */
+const lastShard = (m: Machine): string =>
+  filesBelow(join(m.storeRoot, "shared", "events", "dev-a"))
     .toSorted()
     .at(-1)!;
+
+/** Cut the end off the last line of the first machine's shard on `m`, and return the shard. */
+function cutLastLine(m: Machine): string {
+  const shard = lastShard(m);
   writeFileSync(shard, readFileSync(shard).subarray(0, -20));
   return shard;
 }
@@ -189,7 +198,8 @@ describe("a page and a file left at its path", () => {
     const content = text(FILE, BY_PERSON);
     file(m, PAGE, content, at * MINUTE);
     const { named } = lateImport(m);
-    expect(read(m)).toBe(stands === FILE ? content : stands === null ? null : text(stands));
+    const whole = stands === null ? null : text(stands);
+    expect(read(m)).toBe(stands === FILE ? content : whole);
     expect(named).toEqual(stands === FILE ? [] : [PAGE]);
     const again = lateImport(m);
     expect([again.imported, again.named]).toEqual([0, []]);
@@ -393,7 +403,8 @@ describe("what the import reads of the store", () => {
     expect(read(b)).toBe(text(FILE));
   });
 
-  test("a file waits while the last line of another machine's shard is still being written", () => {
+  /** A machine whose file of a known page waits, because a line of the store has no end yet. */
+  function waitingFile(): { m: Machine; arrives: () => void } {
     const [a, b] = switchedAndNext();
     a.use();
     file(a, PAGE, text("the cove"), -3 * HOUR);
@@ -404,20 +415,99 @@ describe("what the import reads of the store", () => {
     a.use();
     write(a, text(STORE));
     sync(a, b);
-    // The line of the text is here without its end.
-    const shard = filesBelow(join(b.storeRoot, "shared", "events", "dev-a"))
-      .toSorted()
-      .at(-1)!;
+    const shard = join(b.storeRoot, relative(a.storeRoot, lastShard(a)));
     const whole = readFileSync(shard);
-    writeFileSync(shard, whole.subarray(0, whole.length - 20));
-    file(b, PAGE, text("the dunes"), -HOUR);
+    cutLastLine(b);
+    file(b, PAGE, text(FILE), -HOUR);
     b.use();
-    expect(lateImport(b, false).waiting).toEqual([PAGE]);
-    expect(() => removeLegacy(b.vault)).toThrow(/wait/);
-    writeFileSync(shard, whole);
-    const second = lateImport(b);
-    expect([second.waiting, second.named, read(b)]).toEqual([[], [PAGE], text(STORE)]);
+    return { m: b, arrives: () => writeFileSync(shard, whole) };
+  }
+
+  test("a file waits while the last line of another machine's shard is still being written", () => {
+    const { m, arrives } = waitingFile();
+    expect(lateImport(m, false).waiting).toEqual([PAGE]);
+    expect(() => removeLegacy(m.vault)).toThrow(/wait/);
+    arrives();
+    const second = lateImport(m);
+    expect([second.waiting, second.named, read(m)]).toEqual([[], [PAGE], text(STORE)]);
   });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a file of a known page waits while a shard of the store cannot be read",
+    () => {
+      const [a, b] = switchedAndNext();
+      a.use();
+      file(a, PAGE, text("the cove"), -3 * HOUR);
+      lateImport(a);
+      sync(a, b);
+      migrate(b);
+      b.use();
+      write(b, text(STORE));
+      sync(b, a);
+      const [shard] = filesBelow(join(a.storeRoot, "shared", "events", "dev-b"));
+      file(a, PAGE, text(FILE), -HOUR);
+      chmodSync(shard!, 0o000);
+      try {
+        const first = lateImport(a, false);
+        expect([first.waiting, first.named]).toEqual([[PAGE], []]);
+      } finally {
+        chmodSync(shard!, 0o600);
+      }
+      const second = lateImport(a);
+      expect([second.waiting, second.named, read(a)]).toEqual([[], [PAGE], text(STORE)]);
+    },
+  );
+
+  test("a rollback copies a file that waits aside before it restores the tree", () => {
+    const { m } = waitingFile();
+    const { legacy_tree_kept: kept } = rollback(m.vault);
+    expect(readFileSync(join(kept!, PAGE), "utf8")).toBe(text(FILE));
+  });
+
+  test("a removal that finds a file waiting in the archive puts the tree back, and names the file once it is imported", async () => {
+    const { m, arrives } = waitingFile();
+    const store = m.store();
+    const archive = join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, "2026-11-08T10-00-00-000Z");
+    mkdirSync(archive, { recursive: true });
+    renameSync(join(m.vault, "Brain"), join(archive, "Brain"));
+    writeFileSync(
+      join(migrationDir(store), "removal.json"),
+      `${JSON.stringify({ vault: m.vault, at: "2026-11-08T10:00:00.000Z", archive })}\n`,
+    );
+    expect(() => removeLegacy(m.vault)).toThrow(/^1 file\(s\) .* wait .*; the tree was put back/);
+    expect(readFileSync(join(m.vault, PAGE), "utf8")).toBe(text(FILE));
+    m.use();
+    expect(m.records().some((r) => r.kind === "legacy-tree-removed")).toBe(false);
+
+    arrives();
+    const done = removeLegacy(m.vault);
+    if (!done.removed) throw new Error(`not removed: ${done.reason}`);
+    expect(done.older_than_store).toEqual([PAGE]);
+    const { describeBytes } = await openStoreMigration().groups("sizes");
+    expect(removedLines(done, { describeBytes })).toContain(`  ${PAGE}`);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a rollback that stops before the tree is restored names the older files in its next run",
+    () => {
+      const a = switched();
+      write(a, text(STORE));
+      file(a, PAGE, text(FILE), -HOUR);
+      const notes = join(a.vault, "Brain", "notes");
+      chmodSync(notes, 0o500);
+      try {
+        expect(() => rollback(a.vault)).toThrow();
+      } finally {
+        chmodSync(notes, 0o700);
+      }
+      a.use();
+      const left = (): unknown => readLeftFiles(migrationDir(a.store()), a.vault).older;
+      expect(left()).toEqual([PAGE]);
+      expect(rollback(a.vault).legacy_tree_kept).not.toBeNull();
+      a.use();
+      expect(left()).toEqual([]);
+    },
+  );
 
   test("a machine does not change to the store beside such a line while it holds a rule in a file", () => {
     const [a, b] = switchedAndNext();
@@ -442,8 +532,8 @@ describe("what the import reads of the store", () => {
     };
     const first = byItself();
     expect([first.outcome, first.error]).toEqual([AUTO_MIGRATION_OUTCOME.waiting, null]);
-    expect(first.wait?.reason).toMatch(/^1 file\(s\) of the vault wait/);
-    expect(first.wait?.reason).not.toContain("terns");
+    expect(first.wait?.reason).toMatch(/^files of the vault wait/);
+    expect(first.wait?.reason).not.toMatch(/terns|\d/);
     const taken = snapshots();
     const byPerson = migrateStore(b.vault, FAST);
     expect(byPerson).toMatchObject({ mode: "waiting", ok: false, wait: { files: [rule] } });

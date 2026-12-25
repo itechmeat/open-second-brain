@@ -58,6 +58,8 @@ import { brainVerbContext, parse, usageError } from "../helpers.ts";
 import { failWith, writeJson } from "../../output.ts";
 import {
   cohortLines,
+  renderKeptPrivate,
+  renderOlder,
   runForceReleaseGate,
   runRemoveLegacy,
   runRollback,
@@ -376,28 +378,6 @@ export function renderSyncCopies(report: SyncCopyReport, archive: string | null)
   }
   for (const temp of report.temps) out.push(`  ignored temp file: ${temp}`);
   return out;
-}
-
-/** The files an import put below what the store holds, or nothing. */
-function renderOlder(older: ReadonlyArray<string> = []): string[] {
-  if (older.length === 0) return [];
-  return [
-    `${older.length} file(s) are older than what the store holds of the page, the rule or the ` +
-      "pinned context. What the store holds stays, and the text of the file is kept in the store " +
-      "as an earlier version. Saving such a file again does not make its text the current one; " +
-      "write the text into the page instead:",
-    ...older.map((path) => `  ${path}`),
-  ];
-}
-
-/** The open files an import took in as private, or nothing. */
-function renderKeptPrivate(files: ReadonlyArray<string> = []): string[] {
-  if (files.length === 0) return [];
-  return [
-    `${files.length} file(s) have no mark that makes them private, and their page is private in ` +
-      "the store. The text of the file is the current one and the page stays private:",
-    ...files.map((path) => `  ${path}`),
-  ];
 }
 
 /** The files an import left for a later one, and how to go on without the text they wait for. */

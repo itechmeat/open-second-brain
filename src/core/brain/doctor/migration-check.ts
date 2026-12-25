@@ -230,6 +230,9 @@ function keptCopiesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
   });
 }
 
+/** How many of the files left in the vault one finding names. */
+const LEFT_FILES_NAMED = 5;
+
 /** The advice on the files the imports of this machine left beside what the store holds. */
 function leftFilesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
   const store = ctx.policy.migrationStoreHere(ctx.host.migrationSite(ctx.configPath));
@@ -237,10 +240,11 @@ function leftFilesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
   const left = ctx.policy.readLeftFiles(ctx.policy.migrationDir(store), ctx.vault);
   // Below local reach a path can name a private page, and the count says
   // what the caller cannot read.
-  const which = (files: ReadonlyArray<string>): string =>
-    withholdsPrivate(ctx)
-      ? ""
-      : ` (${files.length}: ${files.slice(0, 5).join(", ")}${files.length > 5 ? ", ..." : ""})`;
+  const which = (files: ReadonlyArray<string>): string => {
+    if (withholdsPrivate(ctx)) return "";
+    const more = files.length > LEFT_FILES_NAMED ? ", ..." : "";
+    return ` (${files.length}: ${files.slice(0, LEFT_FILES_NAMED).join(", ")}${more})`;
+  };
   if (left.older.length > 0) {
     out.uncertain.push({
       code: FILES_OLDER_THAN_STORE_CODE,

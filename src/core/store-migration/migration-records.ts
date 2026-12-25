@@ -928,10 +928,10 @@ const markerCopyOf = (storeId: string): string =>
 export function describeWait(wait: CutWait): string {
   const from = wait.firstMachines.join(", ") || "another device";
   if (wait.files !== undefined) {
-    // Without their names: this sentence is also read where a private one may not be.
+    // Without their names or number: this sentence is also read where a private one may not be.
     return (
-      `${wait.files.length} file(s) of the vault wait, because a record of the brain store has ` +
-      "not arrived in full and may be a later one of them."
+      "files of the vault wait, because a record of the brain store has not arrived in full and " +
+      "may be a later one of them."
     );
   }
   if (wait.cutLine === true) {
@@ -971,8 +971,9 @@ export function waitAdvice(wait: CutWait, storeId: string): string {
   const from = wait.firstMachines.join(", ") || "the other device";
   if (wait.files !== undefined) {
     return (
-      "Let sync finish, then run the migration again. If the record stays cut off, it holds " +
-      "nothing up any more one hour after its file last changed on this machine."
+      "Let sync finish, then run the migration again. A last line that stays cut off holds " +
+      "nothing up any more one hour after its file last changed on this machine; a record whose " +
+      "text is missing holds the files up until the text is here, and the next run names its file."
     );
   }
   if (wait.cutLine === true) {

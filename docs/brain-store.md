@@ -2461,7 +2461,9 @@ store after it. This holds for a page, a rule and the pinned context:
   text, whatever file lies at its path.
 - For a page the store took from a file before, the later one wins: the text
   of the store, or the file when it was edited after that text. The time of a
-  file is its modification time, so keep it when you copy a vault.
+  file is its modification time, so keep it when you copy a vault. A text a
+  person wrote in the store also stands over a later file that does not say a
+  person wrote it (`origin_channel: cli` in its head).
 - A page a person removed in the store stays removed. One an agent removed
   comes back only with a file written after the removal.
 - Of a rule the words and the state are looked at apart. A rule you retired
@@ -2480,10 +2482,13 @@ finished. A page the store holds nothing of comes in at once, and gives way if
 the missing text turns out to be its own. If a text is lost for good, the
 report has the command that gives its record up on this machine
 (`o2b store shard quarantine`, for a record of 7 days or more), after which
-the files come in (`missing_texts` with `--json`). A machine that still works
-from its files and has such a file does not switch to the store meanwhile: the
-command says that it waits, and a migration that runs by itself tries again at
-the next start.
+the files come in (`missing_texts` with `--json`). A last line that stays cut
+off holds the files back for one hour after its file last changed on this
+machine. A file of the store that cannot be read holds them back too, until its
+permissions are repaired. A machine that still works from its files does not
+switch to the store meanwhile, and giving a record up does not change that: a
+migration needs every text of the store. The command says what is missing, and
+a migration that runs by itself tries again at the next start.
 
 The text of a file that does not win is in the store as an earlier version
 of the page, and the file itself stays where it is. The report of
@@ -2491,7 +2496,7 @@ of the page, and the file itself stays where it is. The report of
 `--json`), unless it says the same as the store. An import or a migration that ran by itself is read by nobody, so
 the next `o2b brain migrate-store` names its files too, once, and doctor names
 them until then (`files-older-than-store`); it also names the files that wait
-(`files-wait-for-store`). To make its text the current one, write it into the page. Saving
+(`files-wait-for-store`), and not those kept private. To make its text the current one, write it into the page. Saving
 the file again with the same content does nothing: each content of a file is
 imported once.
 

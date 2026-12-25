@@ -65,14 +65,14 @@ function advice(m: Machine, code: string, withholdsPrivate = false) {
   return (result.uncertain ?? []).filter((finding) => finding.code === code);
 }
 
-/** The doctor names `PAGE` and the command, and below local reach only the command. */
+/** The doctor names `PAGE`, the number of files and the command, and below local reach only the command. */
 function expectAdvice(m: Machine, code: string): void {
   const [local, ...more] = advice(m, code);
   expect(more).toEqual([]);
-  expect(local?.message).toContain(PAGE);
+  expect(local?.message).toContain(`(1: ${PAGE})`);
   expect(local?.message).toContain("o2b brain migrate-store");
   const [remote] = advice(m, code, true);
-  expect(remote?.message).not.toContain("terns");
+  expect(remote?.message).not.toMatch(/terns|\(\d/);
   expect(remote?.message).toContain("o2b brain migrate-store");
 }
 

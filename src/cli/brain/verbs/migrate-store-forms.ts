@@ -260,6 +260,28 @@ export function summariseList(items: ReadonlyArray<string>, shown: number = LIST
   return `${items.slice(0, shown).join(", ")} and ${items.length - shown} more`;
 }
 
+/** The files an import put below what the store holds, or nothing. */
+export function renderOlder(older: ReadonlyArray<string> = []): string[] {
+  if (older.length === 0) return [];
+  return [
+    `${older.length} file(s) are older than what the store holds of the page, the rule or the ` +
+      "pinned context. What the store holds stays, and the text of the file is kept in the store " +
+      "as an earlier version. Saving such a file again does not make its text the current one; " +
+      "write the text into the page instead:",
+    ...older.map((path) => `  ${path}`),
+  ];
+}
+
+/** The open files an import took in as private, or nothing. */
+export function renderKeptPrivate(files: ReadonlyArray<string> = []): string[] {
+  if (files.length === 0) return [];
+  return [
+    `${files.length} file(s) have no mark that makes them private, and their page is private in ` +
+      "the store. The text of the file is the current one and the page stays private:",
+    ...files.map((path) => `  ${path}`),
+  ];
+}
+
 type RemovedResult = Extract<ReturnType<Removal["removeLegacy"]>, { readonly removed: true }>;
 
 /** The text report of a removal that moved the tree, one line per fact. */
@@ -287,6 +309,15 @@ export function removedLines(
         `${result.replaced}, and what only they say may not be in the brain store`,
     );
   }
+  const waiting = result.waiting_for_store ?? [];
+  if (waiting.length > 0) {
+    lines.push(
+      `warning: ${waiting.length} file(s) were not imported, because a text of the brain store ` +
+        "they wait for has not arrived; they are in the archive only:",
+      ...waiting.map((path) => `  ${path}`),
+    );
+  }
+  lines.push(...renderOlder(result.older_than_store), ...renderKeptPrivate(result.kept_private));
   lines.push(...cohortLines(result));
   if (result.forced && result.stopped.length > 0) {
     lines.push(
