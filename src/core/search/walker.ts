@@ -51,13 +51,47 @@ export interface WalkedFile {
   readonly observedAtMs: number;
 }
 
-function isInsideVault(absTarget: string, vaultReal: string): boolean {
-  try {
-    const r = realpathSync(absTarget);
-    return r === vaultReal || r.startsWith(vaultReal + sep);
-  } catch {
-    return false;
-  }
+/** A path of the walk that exists and could not be looked at. */
+export interface UnreadPath {
+  /** Vault-relative POSIX path; the empty string is the vault root. */
+  readonly relPath: string;
+  /** What the system answered. */
+  readonly message: string;
+}
+
+/** The answers that say a path no longer holds what it held. */
+const GONE_CODES: ReadonlySet<unknown> = new Set(["ENOENT", "ENOTDIR", "ELOOP"]);
+
+/**
+ * What the failed read `error` says about its path: null when the path is
+ * gone (a link that leads only to itself holds nothing either), else the
+ * message of the failure, which leaves open whether the path still holds
+ * what it held.
+ */
+export function unreadMessage(error: unknown): string | null {
+  if (GONE_CODES.has((error as NodeJS.ErrnoException | null)?.code)) return null;
+  return errorText(error);
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Whether a walk of `config` would yield a note at a path: the scope rules
+ * and the index admission let it in, and it is no page of the archived
+ * legacy tree. Decided by the path alone, so it answers for a note that
+ * cannot be read now.
+ */
+export function walkAdmits(
+  config: ResolvedSearchConfig,
+  scope: WalkScope,
+): (relPath: string) => boolean {
+  const skipBrainRoot = legacyTreeArchived(config);
+  return (relPath) =>
+    !(skipBrainRoot && (relPath === BRAIN_ROOT_REL || relPath.startsWith(`${BRAIN_ROOT_REL}/`))) &&
+    scope.matchScope(relPath, config.scopeRules).inScope &&
+    scope.admitToIndex(relPath).admit;
 }
 
 /**
@@ -93,13 +127,29 @@ export function legacyTreeArchived(config: ResolvedSearchConfig): boolean {
  * indexer can pipeline reads + writes without buffering the whole tree.
  * The scope decisions are checked by this call, not by the first step of
  * the iteration.
+ *
+ * `onUnread` is told every path that exists and could not be looked at: a
+ * folder that cannot be listed, an entry that cannot be examined. Such a
+ * path yields nothing, and without the callback nothing tells it from an
+ * empty one. A path that is gone, and one the scope rules leave out, is
+ * not told; a root that cannot be listed always is. The caller reads the
+ * content of a file, so it finds a file whose content cannot be read by
+ * itself ({@link unreadMessage}).
  */
-export function walkVault(config: ResolvedSearchConfig, scope: WalkScope): Generator<WalkedFile> {
+export function walkVault(
+  config: ResolvedSearchConfig,
+  scope: WalkScope,
+  onUnread?: (path: UnreadPath) => void,
+): Generator<WalkedFile> {
   requirePolicyOperations(scope, WALK_SCOPE_MEMBERS, "walkVault");
-  return walkedFiles(config, scope);
+  return walkedFiles(config, scope, onUnread);
 }
 
-function* walkedFiles(config: ResolvedSearchConfig, scope: WalkScope): Generator<WalkedFile> {
+function* walkedFiles(
+  config: ResolvedSearchConfig,
+  scope: WalkScope,
+  onUnread: ((path: UnreadPath) => void) | undefined,
+): Generator<WalkedFile> {
   // No vault (design D14): there are no notes to walk; the index holds the
   // brain store's records only.
   const vault = config.vault;
@@ -134,11 +184,28 @@ function* walkedFiles(config: ResolvedSearchConfig, scope: WalkScope): Generator
   const inArchive = (real: string): boolean =>
     brainReal !== null && (real === brainReal || real.startsWith(brainReal + sep));
 
-  function* walk(dir: string): Generator<WalkedFile> {
+  const tellUnread = (relPath: string, error: unknown): void => {
+    const message = onUnread === undefined ? null : unreadMessage(error);
+    if (message !== null) onUnread?.({ relPath, message });
+  };
+  const mayHoldNotes = (relPath: string): boolean =>
+    scope.mayDescend(relPath, rules) &&
+    !(skipBrainRoot && relPath === BRAIN_ROOT_REL) &&
+    scope.admitToIndex(relPath).admit;
+  const isNoteInScope = (name: string, relPath: string): boolean =>
+    name.toLowerCase().endsWith(".md") &&
+    scope.matchScope(relPath, rules).inScope &&
+    scope.admitToIndex(relPath).admit;
+
+  function* walk(dir: string, dirRel: string): Generator<WalkedFile> {
     let entries: Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true, encoding: "utf8" }) as Dirent[];
-    } catch {
+    } catch (e) {
+      // A root that is gone in the middle of a run (an unmounted disk) is no
+      // proof that its notes were deleted.
+      if (dirRel === "") onUnread?.({ relPath: "", message: errorText(e) });
+      else tellUnread(dirRel, e);
       return;
     }
     // Sort by name so two identical vaults produce the same traversal
@@ -162,56 +229,62 @@ function* walkedFiles(config: ResolvedSearchConfig, scope: WalkScope): Generator
       const observedAtMs = Date.now();
       try {
         stat = statSync(absPath);
-      } catch {
+      } catch (e) {
+        // What the entry is comes from the listing. A link, or an entry the
+        // file system gives no type for, may be a folder or a note.
+        if (
+          (!entry.isFile() && mayHoldNotes(relPath)) ||
+          (!entry.isDirectory() && isNoteInScope(entry.name, relPath))
+        ) {
+          tellUnread(relPath, e);
+        }
         continue;
       }
 
       if (stat.isDirectory()) {
         // Descent, not membership: an allowlist root may live below a
-        // directory that holds no included file of its own.
-        if (!scope.mayDescend(relPath, rules)) continue;
-        if (skipBrainRoot && relPath === BRAIN_ROOT_REL) continue;
-        // Index-admission predicate (seam 2): skip descending into an
+        // directory that holds no included file of its own. The
+        // index-admission predicate (seam 2) skips descending into an
         // excluded lane directory (e.g. the exact-state lane) entirely.
-        if (!scope.admitToIndex(relPath).admit) continue;
+        if (!mayHoldNotes(relPath)) continue;
         let dirReal: string;
         try {
           dirReal = realpathSync(absPath);
-        } catch {
+        } catch (e) {
+          tellUnread(relPath, e);
           continue;
         }
         if (dirReal !== vaultReal && !dirReal.startsWith(vaultReal + sep)) continue;
         if (inArchive(dirReal)) continue;
         if (seenDirs.has(dirReal)) continue;
         seenDirs.add(dirReal);
-        yield* walk(absPath);
+        yield* walk(absPath, relPath);
         continue;
       }
 
       if (!stat.isFile()) continue;
-      if (!entry.name.toLowerCase().endsWith(".md")) continue;
-      if (isLinkHint && !isInsideVault(absPath, vaultReal)) continue;
-      if (isLinkHint && brainReal !== null) {
-        let fileReal: string;
-        try {
-          fileReal = realpathSync(absPath);
-        } catch {
-          continue;
-        }
-        if (inArchive(fileReal)) continue;
-      }
       // File-level rule too: a `path/to/file.md` entry in
       // `vault.ignore_paths` excludes that exact file, and a declared
       // `vault.include_paths` admits only what it names.
-      if (!scope.matchScope(relPath, rules).inScope) continue;
       // Index-admission predicate (seam 2): the exact-state lane and any
       // other lane-owned artifact never enters the index. Defaults to
       // admit, so all existing non-lane content is yielded unchanged.
-      if (!scope.admitToIndex(relPath).admit) continue;
+      if (!isNoteInScope(entry.name, relPath)) continue;
+      if (isLinkHint) {
+        let fileReal: string;
+        try {
+          fileReal = realpathSync(absPath);
+        } catch (e) {
+          tellUnread(relPath, e);
+          continue;
+        }
+        if (fileReal !== vaultReal && !fileReal.startsWith(vaultReal + sep)) continue;
+        if (inArchive(fileReal)) continue;
+      }
 
       yield { absPath, relPath, stat, observedAtMs };
     }
   }
 
-  yield* walk(vaultReal);
+  yield* walk(vaultReal, "");
 }

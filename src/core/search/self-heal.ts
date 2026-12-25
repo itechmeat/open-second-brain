@@ -22,12 +22,14 @@
 
 import { MissingOperationError } from "../paths/index.ts";
 import { existsSync } from "node:fs";
+import { closeDatabase } from "../sqlite-close.ts";
 
 import { refreshEntitiesInPlace } from "./entity-refresh.ts";
 import { countStoredEmbeddings } from "./parked-index.ts";
-import { reindexVaultUnless, type IndexVaultOptions } from "./indexer.ts";
+import { indexVault, reindexVaultUnless, type IndexVaultOptions } from "./indexer.ts";
 import { inspectIndex, planIndexRepair, upgradeIndexInPlace } from "./index-repair.ts";
 import { SearchError } from "./search-error.ts";
+import { openReadDatabase } from "./store/lifecycle.ts";
 import type { IndexStats, ResolvedSearchConfig } from "./types.ts";
 
 export type { IndexCondition, IndexRepairPlan } from "./index-repair.ts";
@@ -52,14 +54,30 @@ export {
  * returns `null` without building when the index is already current - a
  * concurrent healer finished first - so two self-heals never rebuild in a
  * row over each other's work.
+ *
+ * Notes of the index that cannot be read stop the rebuild
+ * (`INDEX_SOURCE_UNREADABLE`) while the index opens and answers; the next
+ * self-heal tries again. An index that does not open at that moment, for
+ * whatever reason, is replaced by one of the readable notes.
  */
 export async function rebuildIndexForSelfHeal(
   config: ResolvedSearchConfig,
   opts?: IndexVaultOptions,
 ): Promise<IndexStats | null> {
   const before = countStoredEmbeddings(config.dbPath);
-  const stats = await reindexVaultUnless(config, () => inspectIndex(config) === "current", opts);
+  const stats = await reindexVaultUnless(config, () => inspectIndex(config) === "current", {
+    ...opts,
+    skipUnreadable: opts?.skipUnreadable === true || (() => !opensForReading(config)),
+  });
   if (stats === null) return null;
+  // Named here too: a self-heal's statistics may have no reader.
+  if (stats.unread !== undefined) {
+    // eslint-disable-next-line no-console
+    console.error(
+      "search index rebuilt without what could not be read: " +
+        stats.unread.map((u) => `${u.path} (${u.message})`).join("; "),
+    );
+  }
   // An unknown count before is not zero: the rebuild kept the previous
   // index (it never removes one it cannot count), and the notice says so.
   if (before === null || before > 0) {
@@ -91,6 +109,16 @@ export async function rebuildIndexForSelfHeal(
   return stats;
 }
 
+/** Whether a search could open the index at this moment. */
+function opensForReading(config: ResolvedSearchConfig): boolean {
+  try {
+    closeDatabase(openReadDatabase(config, false).db);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** What {@link healIndex} did. */
 export type HealOutcome =
   | { readonly kind: "current" }
@@ -105,6 +133,11 @@ export type HealOutcome =
  * that could not take the lock and finds the index still old is rethrown
  * rather than rebuilt over: another writer holds the index, and a
  * rebuild would only queue behind it to discard what it just did.
+ *
+ * A rebuild refused for notes that cannot be read is refused again at every
+ * start until they can be, so the index it leaves in place is refreshed
+ * like by any index run: new and changed notes get in, without embeddings.
+ * The refusal is thrown either way.
  */
 export async function healIndex(
   config: ResolvedSearchConfig,
@@ -135,6 +168,34 @@ export async function healIndex(
     await refreshEntitiesInPlace(config);
     if (inspectIndex(config) === "current") return { kind: "migrated" };
   }
-  const stats = await rebuildIndexForSelfHeal(config, opts);
+  let stats: IndexStats | null;
+  try {
+    stats = await rebuildIndexForSelfHeal(config, opts);
+  } catch (e) {
+    if (e instanceof SearchError && e.code === "INDEX_SOURCE_UNREADABLE") {
+      await refreshRefusedIndex(config, opts);
+    }
+    throw e;
+  }
   return stats === null ? { kind: "current" } : { kind: "rebuilt", stats };
+}
+
+/** The index run of a heal whose rebuild was refused. Its own failure is named, not thrown. */
+async function refreshRefusedIndex(
+  config: ResolvedSearchConfig,
+  opts: IndexVaultOptions | undefined,
+): Promise<void> {
+  try {
+    await indexVault(config, {
+      ...(opts?.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
+      ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
+    });
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
+    // eslint-disable-next-line no-console
+    console.error(
+      `the refresh of ${config.dbPath} after its refused rebuild failed: ` +
+        `${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
 }

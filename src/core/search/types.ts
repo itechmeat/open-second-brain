@@ -342,6 +342,24 @@ export interface EmbeddingWithheld {
   readonly detail: string;
 }
 
+/**
+ * A path of the vault that exists and could not be read, and what became of
+ * the indexed notes at or below it.
+ */
+export interface IndexUnreadPath {
+  /** Vault-relative path; `.` is the vault root. */
+  readonly path: string;
+  /** What the system answered. */
+  readonly message: string;
+  /** Indexed notes at or below the path that stay in the index. */
+  readonly kept: number;
+  /**
+   * Notes of the replaced index a rebuild was told to publish without.
+   * Absent when there are none.
+   */
+  readonly leftOut?: number;
+}
+
 export interface IndexStats {
   readonly added: number;
   readonly updated: number;
@@ -374,6 +392,15 @@ export interface IndexStats {
     readonly path: string;
     readonly message: string;
   }>;
+  /**
+   * The paths this run could not read, whether or not the index holds a
+   * note under them. A path that concerns an indexed note is among
+   * {@link errors} too; one that concerns none (a system folder at the root
+   * of a disk) is no failure of the run. A rebuild asks the index it
+   * replaces, and when that one cannot be read every unread path is an
+   * error. Absent when every path was read.
+   */
+  readonly unread?: ReadonlyArray<IndexUnreadPath>;
   /**
    * Frontmatter lines this run's scanner could not express as a
    * `key: value` pair or a block-list item, and therefore dropped
