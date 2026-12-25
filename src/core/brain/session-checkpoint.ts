@@ -190,8 +190,12 @@ function signalKey(sessionId: string, index: number): string {
 }
 
 /** The semantic identity of a whole checkpoint for idempotency hashing:
- * every item's content, never timestamps or allocated slugs. */
-function checkpointPayloadFields(input: SessionCheckpointInput): Record<string, unknown> {
+ * every item's content, never timestamps or allocated slugs. The summary is
+ * read through `asStored`. */
+function checkpointPayloadFields(
+  input: SessionCheckpointInput,
+  asStored: <T>(summary: T) => T = stripSignInSecretsIn,
+): Record<string, unknown> {
   return {
     session_id: input.sessionId.trim(),
     signals: (input.signals ?? []).map((s) => ({
@@ -204,7 +208,7 @@ function checkpointPayloadFields(input: SessionCheckpointInput): Record<string, 
     })),
     // Hashed as the summary stores them, without one-time codes and login
     // links: a digest of the original beside it would tell a short code.
-    ...stripSignInSecretsIn({
+    ...asStored({
       request: input.request,
       decisions: input.decisions ? [...input.decisions] : undefined,
       learnings: input.learnings ? [...input.learnings] : undefined,
@@ -279,7 +283,11 @@ function saveUnderConfig(
   // same session throws rather than silently overwriting the checkpoint.
   const existing = lookupKey(vault, key);
   if (existing) {
-    if (existing.contentHash === contentHash) {
+    // A checkpoint saved before codes and links were left out has the digest
+    // of the text as given; that of the retry is compared here, never stored.
+    const sameAsGiven = (): boolean =>
+      existing.contentHash === computePayloadHash(checkpointPayloadFields(input, (s) => s));
+    if (existing.contentHash === contentHash || sameAsGiven()) {
       const ref = (existing.ref ?? {}) as {
         signals?: ReadonlyArray<CheckpointSignalResult>;
         summary?: { id: string } | null;

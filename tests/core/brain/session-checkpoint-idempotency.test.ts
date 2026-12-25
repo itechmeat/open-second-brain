@@ -14,8 +14,10 @@ import { join } from "node:path";
 
 import { saveSessionCheckpoint } from "../../../src/core/brain/session-checkpoint.ts";
 import {
+  computePayloadHash,
   IdempotencyPayloadMismatchError,
   lookupKey,
+  rememberKey,
 } from "../../../src/core/brain/idempotency-ledger.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
@@ -93,6 +95,49 @@ describe("saveSessionCheckpoint idempotency covers provenance (CR #127.6)", () =
         sourceTurnIds: ["t1", "t3"],
       }),
     ).toThrow(IdempotencyPayloadMismatchError);
+  });
+});
+
+describe("a checkpoint saved before one-time codes were taken out of its digest", () => {
+  test("the same retry dedupes, another code is a mismatch, and no digest of a code is written", () => {
+    const save = (code: string) =>
+      saveSessionCheckpoint(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+        ...base,
+        request: `Your sign-in code is ${code}`,
+      });
+    const digestOf = (code: string) =>
+      computePayloadHash({
+        session_id: base.sessionId,
+        signals: [],
+        request: `Your sign-in code is ${code}`,
+      });
+    const key = `checkpoint:${base.sessionId}`;
+    rememberKey(vault, {
+      key,
+      contentHash: digestOf("482913"),
+      createdAt: base.createdAt,
+      ref: { signals: [], summary: { id: "sum-1" }, diaryWritten: false },
+    });
+
+    const retry = save("482913");
+    expect([retry.deduped, retry.summary]).toEqual([true, { id: "sum-1" }]);
+    let refusal: unknown;
+    try {
+      save("731946");
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(IdempotencyPayloadMismatchError);
+    expect(JSON.stringify([refusal, String(refusal)])).not.toContain(digestOf("731946"));
+
+    // A new checkpoint keeps the digest without the code only.
+    rmSync(join(vault, "Brain"), { recursive: true, force: true });
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    expect(save("482913").deduped).toBe(false);
+    expect(lookupKey(vault, key)!.contentHash).not.toBe(digestOf("482913"));
   });
 });
 
