@@ -60,7 +60,7 @@ A capture that is repeated after a crash SHALL leave the same signals, facts and
 
 ### Requirement: A broken event does not hold up the others
 
-An event that cannot be read, or whose capture failed or crashed three times, SHALL be set aside with a note that names the kind of error and the time and holds nothing of the event's text. A refused write SHALL not count as a failure of the event. Doctor and the next session start SHALL name events that were set aside.
+An event that cannot be read, or whose capture failed or crashed three times, SHALL be set aside with a note that names the kind of error and the time and holds nothing of the event's text. A write refused for a temporary cause SHALL not count as a failure of the event; a lasting refusal SHALL. Doctor and the next session start SHALL name events that were set aside.
 
 #### Scenario: A malformed event before a valid one
 

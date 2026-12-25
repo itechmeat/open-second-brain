@@ -10,14 +10,14 @@ Open Second Brain captures a session through hooks and through the import of tra
 
 ## What a user sees
 
-| Situation | Before | After |
-|---|---|---|
-| A background task reports a link | the link becomes a fact "the user said" | nothing is stored |
-| An imported transcript holds a skill's text, a reminder, a command's output | links, addresses and amounts in it become facts | only typed text counts |
-| The store cannot be written for an hour | the events of that hour are gone | they are captured by the next hook run after the store is writable |
-| An event that can never be captured | silent loss | set aside, named by doctor and at the next session start |
-| A prompt is sent | the capture hook works about 0.25 s | the hook writes one file and returns |
-| Codex closes a session | the capture may be cut at 3 s | the hook hands over, the work continues without the host |
+| Situation                                                                   | Before                                          | After                                                              |
+| --------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------ |
+| A background task reports a link                                            | the link becomes a fact "the user said"         | nothing is stored                                                  |
+| An imported transcript holds a skill's text, a reminder, a command's output | links, addresses and amounts in it become facts | only typed text counts                                             |
+| The store cannot be written for an hour                                     | the events of that hour are gone                | they are captured by the next hook run after the store is writable |
+| An event that can never be captured                                         | silent loss                                     | set aside, named by doctor and at the next session start           |
+| A prompt is sent                                                            | the capture hook works about 0.25 s             | the hook writes one file and returns                               |
+| Codex closes a session                                                      | the capture may be cut at 3 s                   | the hook hands over, the work continues without the host           |
 
 No command, tool, setting or skill is added.
 
@@ -93,11 +93,11 @@ A dream session leaves no entry: the hook asks for its mark and its first line b
 
 Measured on Linux, small store, warm files, median of 7 runs before the change. The hook that was built was measured on a busier machine, beside the old one.
 
-| Hook at session end | Files before | Time before | After |
-|---|---|---|---|
-| `session-capture` | 464 | 234 ms | 80 files, 41 ms where the old hook took 163 ms |
-| `pulse-session-end` | 276 | 80 ms | not started by the host |
-| `gap-promote` | 268 | 63 ms | not started by the host |
+| Hook at session end | Files before | Time before | After                                          |
+| ------------------- | ------------ | ----------- | ---------------------------------------------- |
+| `session-capture`   | 464          | 234 ms      | 80 files, 41 ms where the old hook took 163 ms |
+| `pulse-session-end` | 276          | 80 ms       | not started by the host                        |
+| `gap-promote`       | 268          | 63 ms       | not started by the host                        |
 
 The pins hold the finished hook at 80 files on each of its routes, and its worker at no more than the figures of before. The total work does not shrink: it moves to a process nobody waits for. An ordinary prompt starts such a process before this change too, for the context cache.
 
@@ -105,27 +105,27 @@ On Linux the started worker survived the kill of the hook's whole process group.
 
 ## Modules and doors
 
-| Place | Change | Imports, loads, census |
-|---|---|---|
-| `core/text` | `personWords`, a name of the door | leaf, nothing added |
-| `core/paths` | `SessionTurn.typed` | a type |
-| `core/redactor.ts` | `hideCredentials`, for the miners and the outbox | imports nothing |
-| `core/brain/sessions` | adapter marks, `minedPrompt` and `minedWords` in `dream-transcript.ts`, import | `core/text` through its door |
-| `core/brain/session-lifecycle.ts` | asks `minedPrompt` and `minedWords`; `event_id`; tells a refused write | no file more than before on any route |
-| `core/brain/lifecycle` | `lifecycle-line.ts`, the look for the line of an event; `capture-event.ts`, the capture that is repeated | loaded for an event of the outbox only |
-| `core/store/write-refusal.ts` | the closed list of temporary causes | read by the capture and the outbox |
-| `core/rules` | the capture boundary says when it is closed | nothing added |
-| `core/audit/dedup-index-cache.ts` | the content hashes of signals that wait for approval | one more folder read |
-| `core/project-history/resume` | takes the ends that still wait from its caller | nothing added |
-| `core/delivery/anticipatory-queue.ts` | becomes the outbox | write sites in the census of writes |
-| `core/delivery/capture-entry.ts` | the form of an entry, its fields and settings | the redactor and `core/paths` |
-| `core/maintenance/o2b-command.ts` | the start of a detached process with a time limit | nothing added |
-| `core/store/constants.ts` | the folder's name, for the hook, doctor and the notice | a name only |
-| `core/brain/doctor`, `core/brain/runtime-notices.ts`, `core/install/ownership.ts` | name the outbox; doctor reads it through a member of its host, which `core/serving` supplies | read names and ages, no text |
-| `hooks/session-capture.ts`, `hooks.json` and its Codex and Grok forms | the short hook, one command at the end | everything but the short route is loaded on demand |
-| `hooks/lib/capture-worker.ts` and the files beside it | the worker, the parts of an end, the wait of a start, the files older versions left | loaded by the worker, or where the hook captures itself |
+| Place                                                                             | Change                                                                                                   | Imports, loads, census                                  |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `core/text`                                                                       | `personWords`, a name of the door                                                                        | leaf, nothing added                                     |
+| `core/paths`                                                                      | `SessionTurn.typed`                                                                                      | a type                                                  |
+| `core/redactor.ts`                                                                | `hideCredentials`, for the miners and the outbox                                                         | imports nothing                                         |
+| `core/brain/sessions`                                                             | adapter marks, `minedPrompt` and `minedWords` in `dream-transcript.ts`, import                           | `core/text` through its door                            |
+| `core/brain/session-lifecycle.ts`                                                 | asks `minedPrompt` and `minedWords`; `event_id`; tells a refused write                                   | no file more than before on any route                   |
+| `core/brain/lifecycle`                                                            | `lifecycle-line.ts`, the look for the line of an event; `capture-event.ts`, the capture that is repeated | loaded for an event of the outbox only                  |
+| `core/store/write-refusal.ts`                                                     | the closed list of temporary causes                                                                      | read by the capture and the outbox                      |
+| `core/rules`                                                                      | the capture boundary says when it is closed                                                              | nothing added                                           |
+| `core/audit/dedup-index-cache.ts`                                                 | the content hashes of signals that wait for approval                                                     | one more folder read                                    |
+| `core/project-history/resume`                                                     | takes the ends that still wait from its caller                                                           | nothing added                                           |
+| `core/delivery/anticipatory-queue.ts`                                             | becomes the outbox                                                                                       | write sites in the census of writes                     |
+| `core/delivery/capture-entry.ts`                                                  | the form of an entry, its fields and settings                                                            | the redactor and `core/paths`                           |
+| `core/maintenance/o2b-command.ts`                                                 | the start of a detached process with a time limit                                                        | nothing added                                           |
+| `core/store/constants.ts`                                                         | the folder's name, for the hook, doctor and the notice                                                   | a name only                                             |
+| `core/brain/doctor`, `core/brain/runtime-notices.ts`, `core/install/ownership.ts` | name the outbox; doctor reads it through a member of its host, which `core/serving` supplies             | read names and ages, no text                            |
+| `hooks/session-capture.ts`, `hooks.json` and its Codex and Grok forms             | the short hook, one command at the end                                                                   | everything but the short route is loaded on demand      |
+| `hooks/lib/capture-worker.ts` and the files beside it                             | the worker, the parts of an end, the wait of a start, the files older versions left                      | loaded by the worker, or where the hook captures itself |
 
-`core/brain/link-graph` does not change: the miner receives text that is already cleaned. No reader of private pages is added. Built again: the OpenClaw bundle, the Codex mirror, the catalog index, the package list.
+`core/brain/link-graph` changes in one point: the miner receives text that is already cleaned, so it counts a credential hidden before it as a refused secret. No reader of private pages is added. Built again: the OpenClaw bundle, the Codex mirror, the catalog index, the package list.
 
 ## Windows and macOS
 
@@ -136,36 +136,36 @@ On Linux the started worker survived the kill of the hook's whole process group.
 
 ## Failure cases
 
-| Case | Result |
-|---|---|
-| Hook killed before the rename | a temporary file, swept after ten minutes; the event is lost, as when the host never starts the hook |
-| Worker killed during a capture | the next run repeats it; nothing is stored twice |
-| Two workers | one holds the lock, the other leaves |
-| Worker stopped while a child of it captures | the child holds the lock of the session, the next worker skips its entries |
-| Host that ends a session without ever having sent an event of it | the end is captured as any other |
-| Worker of an older version beside a new one | two events may be captured at the same time; the store's own lock keeps every write whole |
-| Entry for a vault that is gone | captured into the store as a hook without a vault does; when the store is gone too it is parked after three attempts |
-| Entry whose vault a pointer named, and that vault is gone | parked after three attempts with the reason `RecordedVaultGone`, never captured into another one; a machine whose brain is the store serves it from there |
-| Folder of the session gone before the capture | vault and project come from the entry |
-| Machine on which neither a vault nor a store is set up | the entry is removed, nothing can hold it |
-| Files left by an older version in the temporary folder | the worker removes this user's own files of the exact name pattern after one day |
-| Requests left by an older version in the queue of the context cache | removed; the cache is rebuilt by the next prompt |
-| Clock moved back | entries keep their order by name; an entry from the future is not expired |
+| Case                                                                | Result                                                                                                                                                    |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hook killed before the rename                                       | a temporary file, swept after ten minutes; the event is lost, as when the host never starts the hook                                                      |
+| Worker killed during a capture                                      | the next run repeats it; nothing is stored twice                                                                                                          |
+| Two workers                                                         | one holds the lock, the other leaves                                                                                                                      |
+| Worker stopped while a child of it captures                         | the child holds the lock of the session, the next worker skips its entries                                                                                |
+| Host that ends a session without ever having sent an event of it    | the end is captured as any other                                                                                                                          |
+| Worker of an older version beside a new one                         | two events may be captured at the same time; the store's own lock keeps every write whole                                                                 |
+| Entry for a vault that is gone                                      | captured into the store as a hook without a vault does; when the store is gone too it is parked after three attempts                                      |
+| Entry whose vault a pointer named, and that vault is gone           | parked after three attempts with the reason `RecordedVaultGone`, never captured into another one; a machine whose brain is the store serves it from there |
+| Folder of the session gone before the capture                       | vault and project come from the entry                                                                                                                     |
+| Machine on which neither a vault nor a store is set up              | the entry is removed, nothing can hold it                                                                                                                 |
+| Files left by an older version in the temporary folder              | the worker removes this user's own files of the exact name pattern after one day                                                                          |
+| Requests left by an older version in the queue of the context cache | removed; the cache is rebuilt by the next prompt                                                                                                          |
+| Clock moved back                                                    | entries keep their order by name; an entry from the future is not expired                                                                                 |
 
 ## Verification
 
-| Statement | Level | Pair | Fault the check must catch | Check |
-|---|---|---|---|---|
-| Text inside a host block of an imported or live user turn, a recall fence included, never becomes a fact, a marker, a signal or a line of the handoff note | law | "use tabs" followed by a recall fence with "prefers spaces": one signal, use tabs; without the fence the same one signal | only the opening tag is removed | property in `tests/core/text/person-words.test.ts` and in `tests/core/brain/sessions/mined-words.test.ts` |
-| A user turn that is wholly a host's prompt or a disguised tool result is left out of mining and of the handoff note | law | a task notification with a link gives nothing; the same link typed gives a fact | the miner ignores the mark `inserted` | property in `tests/core/brain/sessions/mined-words.test.ts` |
-| The person's words outside a host block are mined as in a turn without one, a turn without a block is mined as before apart from hidden credentials, and cleaning twice equals cleaning once | law | "fix the port" with and without a reminder behind it | a block is recognised inside a sentence | property in `tests/core/text/person-words.test.ts` |
-| An event leaves the outbox only after its capture succeeded, and a crash between any two writes stores it neither twice nor not at all | protocol | a write refused once: captured at the next run; a kill after the lifecycle line: one line | the entry is removed before the capture; the log is not asked | `verification/capture-outbox`, invariants `noEventLost` and `oneLinePerEvent`, each with control and witness; kill at every step in `tests/core/brain/anticipatory-queue.test.ts`, over the real capture in `tests/hooks/session-capture-kill.test.ts` |
-| A malformed event is parked with a note and newer events are still captured, and a refused write parks nothing | protocol | a malformed event before a valid one: the first parked, the second captured | a refused write counts as an attempt | `verification/capture-outbox`, invariant `refusalParksNothing` |
-| The hook writes the event and returns without waiting for the capture | example | the store's lock held for 5 seconds: the hook returns, the event is captured after the release | the hook captures inline | `tests/hooks/session-capture-outbox.test.ts` |
-| A session end is recorded, together with the end of its pulse lines and the promotion of gaps, when the host kills the hook and its process group after the hand-over | law | a capture of 8 seconds: the hook is back inside the limit and the line is in the store afterwards | the child ends with the hook | `tests/hooks/session-end-worker.test.ts`; `verification/capture-outbox`, invariants `endPartsRun` and `runningSessionKept` |
-| A session end is recorded once, also when the hook fires twice or the next session starts before the worker ends | protocol | two firings: one line; resumed and ended again: two lines | the id of an end is random | `verification/capture-outbox`, invariant `oneLinePerEvent`; `tests/hooks/session-end-worker.test.ts` |
-| An event that was set aside is named by doctor and at the next session start, without its text | example | one parked entry: one notice; none: byte-equal output | the parked folder is not read | `tests/core/brain/doctor-outbox.test.ts` |
-| No file of the outbox holds a credential, a one-time code, a variable that is not on the list or the content of a written file | law | a prompt with a generated key: the key is in no file; the same prompt without it: unchanged | the payload is written as received | property in `tests/core/delivery/capture-entry.test.ts` |
+| Statement                                                                                                                                                                                    | Level    | Pair                                                                                                                     | Fault the check must catch                                    | Check                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Text inside a host block of an imported or live user turn, a recall fence included, never becomes a fact, a marker, a signal or a line of the handoff note                                   | law      | "use tabs" followed by a recall fence with "prefers spaces": one signal, use tabs; without the fence the same one signal | only the opening tag is removed                               | property in `tests/core/text/person-words.test.ts` and in `tests/core/brain/sessions/mined-words.test.ts`                                                                                                                                              |
+| A user turn that is wholly a host's prompt or a disguised tool result is left out of mining and of the handoff note                                                                          | law      | a task notification with a link gives nothing; the same link typed gives a fact                                          | the miner ignores the mark `inserted`                         | property in `tests/core/brain/sessions/mined-words.test.ts`                                                                                                                                                                                            |
+| The person's words outside a host block are mined as in a turn without one, a turn without a block is mined as before apart from hidden credentials, and cleaning twice equals cleaning once | law      | "fix the port" with and without a reminder behind it                                                                     | a block is recognised inside a sentence                       | property in `tests/core/text/person-words.test.ts`                                                                                                                                                                                                     |
+| An event leaves the outbox only after its capture succeeded, and a crash between any two writes stores it neither twice nor not at all                                                       | protocol | a write refused once: captured at the next run; a kill after the lifecycle line: one line                                | the entry is removed before the capture; the log is not asked | `verification/capture-outbox`, invariants `noEventLost` and `oneLinePerEvent`, each with control and witness; kill at every step in `tests/core/brain/anticipatory-queue.test.ts`, over the real capture in `tests/hooks/session-capture-kill.test.ts` |
+| A malformed event is parked with a note and newer events are still captured, and a refused write parks nothing                                                                               | protocol | a malformed event before a valid one: the first parked, the second captured                                              | a refused write counts as an attempt                          | `verification/capture-outbox`, invariant `refusalParksNothing`                                                                                                                                                                                         |
+| The hook writes the event and returns without waiting for the capture                                                                                                                        | example  | the store's lock held for 5 seconds: the hook returns, the event is captured after the release                           | the hook captures inline                                      | `tests/hooks/session-capture-outbox.test.ts`                                                                                                                                                                                                           |
+| A session end is recorded, together with the end of its pulse lines and the promotion of gaps, when the host kills the hook and its process group after the hand-over                        | law      | a capture of 8 seconds: the hook is back inside the limit and the line is in the store afterwards                        | the child ends with the hook                                  | `tests/hooks/session-end-worker.test.ts`; `verification/capture-outbox`, invariants `endPartsRun` and `runningSessionKept`                                                                                                                             |
+| A session end is recorded once, also when the hook fires twice or the next session starts before the worker ends                                                                             | protocol | two firings: one line; resumed and ended again: two lines                                                                | a second firing looks for an earlier end only                 | `verification/capture-outbox`, invariant `oneLinePerEvent`; `tests/hooks/session-end-worker.test.ts`                                                                                                                                                   |
+| An event that was set aside is named by doctor and at the next session start, without its text                                                                                               | example  | one parked entry: one notice; none: byte-equal output                                                                    | the parked folder is not read                                 | `tests/core/brain/doctor-outbox.test.ts`                                                                                                                                                                                                               |
+| No file of the outbox holds a credential, a one-time code, a variable that is not on the list or the content of a written file                                                               | law      | a prompt with a generated key: the key is in no file; the same prompt without it: unchanged                              | the payload is written as received                            | property in `tests/core/delivery/capture-entry.test.ts`                                                                                                                                                                                                |
 
 A new model folder `verification/capture-outbox/` holds the protocol. Its states: the entries with their attempts, the store writable or not, the stored content and lines, the parked entries, the workers. Its actions: write, second firing, a start that is lost, claim, hand over to a child, look, fact, line, the two end parts, settle, crash of the worker and of the child, park, a store that opens and closes. It has one worker at a time and one child: a second worker finds the lock and leaves, or comes after a crash and meets the child that outlived the first.
 

@@ -36,7 +36,7 @@ Slices 1 and 2 can be built side by side. Slice 3 needs neither. 4 needs 3. 5 ne
 
 - [x] 5.1 Test first: `tests/core/brain/sessions/mined-words.test.ts` with one turn of each kind and the counts expected by hand; `session-lifecycle.test.ts`, `session-lifecycle.interrupted.test.ts` and `session-lifecycle.boundary.test.ts` for the live path; a turn without a block gives byte-equal results.
 - [x] 5.2 `minedPrompt` and `minedWords` in `src/core/brain/sessions/dream-transcript.ts`, `import.ts`, the module's door and page.
-- [x] 5.3 `src/core/brain/session-lifecycle.ts`: prompt, interrupted end, handoff. Order: boundary, blocks, sign-in secrets, miners.
+- [x] 5.3 `src/core/brain/session-lifecycle.ts`: prompt, interrupted end, handoff. Order: boundary, secrets, blocks, miners.
 
 ## 6. The end of a session (side by side with 7)
 
