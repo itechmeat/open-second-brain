@@ -45,11 +45,14 @@ marker of the vault (`vault-id.json`) and where its id comes from when the
 marker is gone are outside too: the model has one vault, and
 `tests/core/store-migration/one-import-table.test.ts` generates the states
 of the marker. A machine that has received nothing at all of the first
-migration cannot know of it; `migration-done-twice` reports that. The model
-uses small integer counts for data that runs over many files or records:
-the number of roots, the number of legacy log lines and the number of
-items a cut names. Every comparison the properties depend on keeps its
-outcome when the counts stand for any larger finite population.
+migration cannot know of it; `migration-done-twice` reports that. Which of
+two stopped first machines goes on, and the log line that says an import
+begins, are outside as well: the model has one first machine, and the tables
+of `tests/core/store-migration/stopped-pairs*.test.ts` run every pair on the
+real code. The model uses small integer counts for data that runs over many
+files or records: the number of roots, the number of legacy log lines and
+the number of items a cut names. Every comparison the properties depend on
+keeps its outcome when the counts stand for any larger finite population.
 
 ## Model layout
 

@@ -44,12 +44,15 @@ import { dirname, join } from "node:path";
 import { brainConfigPath } from "../brain/paths.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/log-jsonl.ts";
+import { appendLogEvent, isEntryLogged } from "../brain/log.ts";
 import {
+  asMigrationGateHolder,
   readMigrationGate,
   readMigrationGateState,
   recordMigrationGateProgress,
 } from "../migration-gate.ts";
 import { BRAIN_ROOT_REL, lookAtDirectory } from "../fs/index.ts";
+import { errorMessage } from "../strings.ts";
 import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
@@ -79,7 +82,7 @@ import {
 import { migrationCatalogue } from "./catalogue.ts";
 import { acquireTransitionImportLock } from "./transition.ts";
 import { waitForFirstMachine } from "./later.ts";
-import { otherDeviceMigrationMarks } from "./auto-probe.ts";
+import { loggedMigrationRuns, otherDeviceMigrationMarks } from "./auto-probe.ts";
 import {
   carryFreezeToDevice,
   dropDeviceFreeze,
@@ -153,7 +156,13 @@ import {
   type DeviceTokenPlacement,
   type StoreMigrationHost,
 } from "./migration-host.ts";
-import { MissingOperationError, requireMembers, UNCONFIGURED_AGENT_NAME } from "../paths/index.ts";
+import {
+  BRAIN_LOG_EVENT_KIND,
+  isoSecond,
+  MissingOperationError,
+  requireMembers,
+  UNCONFIGURED_AGENT_NAME,
+} from "../paths/index.ts";
 import { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 import type { GatePlace, MigrationSite, StatePlace } from "./place.ts";
 import { FALLBACK_AGENT_NAME } from "../store/constants.ts";
@@ -162,20 +171,35 @@ export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
 /** What this machine waits for before it may take itself for a first or a later one. */
 function firstMachine(vault: string, store: StoreHandle, options: MigrationOptions): CutWait {
-  // This device's own mark orders its run among the others, while that run
-  // has not ended: a mark from before it is of a migration that is over.
-  const read = readMigrationState(migrationDir(store));
-  const run = read.kind === "state" ? read.state : null;
-  const unended = run?.phase === "in-progress" || run?.phase === "failed";
-  // The log tells whole seconds.
-  const since = unended
-    ? Math.floor(Date.parse(run.attempted_at ?? run.started_at) / 1000) * 1000
-    : Number.NaN;
-  return waitForFirstMachine(store, options.waitMs ?? 0, () =>
-    otherDeviceMigrationMarks(vault, "").marks.filter(
-      ({ device, at }) => device !== store.device || (unended && (at === null || at >= since)),
-    ),
-  );
+  return waitForFirstMachine(store, options.waitMs ?? 0, () => loggedMigrationRuns(vault));
+}
+
+/**
+ * Say in the log of `vault` that run `runId` of `device` begins to import
+ * ({@link loggedMigrationRuns}). A line that cannot be written stops the run
+ * when its snapshot is in the log, which then says that nothing was imported.
+ * Where that is not there either, no other machine learns of the run from
+ * the log, and it goes on as it did when the snapshot could not be logged.
+ */
+function logImport(vault: string, device: string, runId: string, snapshot: string): void {
+  try {
+    asMigrationGateHolder(vault, () =>
+      appendLogEvent(vault, {
+        timestamp: isoSecond(new Date()),
+        eventType: BRAIN_LOG_EVENT_KIND.storeMigrationImport,
+        body: { run_id: runId, snapshot },
+      }),
+    );
+  } catch (error) {
+    // Only the day page lacks it; the machines read the log's rows.
+    if (isEntryLogged(error)) return;
+    const { marks, incomplete } = otherDeviceMigrationMarks(vault, "");
+    if (incomplete !== null || marks.some((mark) => mark.device === device)) throw error;
+    process.stderr.write(
+      `warning: the log of the vault does not say that migration '${runId}' imports: ` +
+        `${errorMessage(error)}.\n`,
+    );
+  }
 }
 
 /** The most passes the final delta pass may take before the run gives up. */
@@ -916,17 +940,14 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
 
   const now = new Date().toISOString();
   const resuming = options.resume === true && previous?.phase === "in-progress";
-  // A failed run left its mark in the log, and the other machines order this one by it.
-  const failed = previous?.phase === "failed" ? previous.started_at : undefined;
-  const attempt = resuming || failed !== undefined ? (previous!.attempted_at ?? failed) : undefined;
   let state: MigrationState = {
     run_id: resuming ? previous!.run_id : `${MIGRATION_RUN_PREFIX}${now.replace(/[-:.]/g, "")}`,
     phase: "in-progress",
     started_at: resuming ? previous!.started_at : now,
-    ...(attempt !== undefined ? { attempted_at: attempt } : {}),
     updated_at: now,
     backed_up: resuming ? previous!.backed_up : false,
     ...(resuming && previous!.freeze !== undefined ? { freeze: previous!.freeze } : {}),
+    ...(resuming && previous!.import_logged === true ? { import_logged: true } : {}),
   };
   const save = (next: Partial<MigrationState>): void => {
     state = { ...state, ...next, updated_at: new Date().toISOString() };
@@ -1028,6 +1049,13 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // skills/ folder, never into the store (design D14, task 2.10).
     const skills = backupStep(() => placeVaultFiles(vault, catalogue));
     options.hooks?.afterBackup?.();
+    // The log can reach another machine before the store files do. It says
+    // that this run imports before there is anything of it to wait for.
+    const snapshot = backup?.snapshot ?? null;
+    if (state.import_logged !== true && snapshot !== null) {
+      backupStep(() => logImport(vault, store.device, state.run_id, snapshot));
+      save({ import_logged: true });
+    }
     if (cohortRecordDue(store, later)) {
       settingsRecord(store, agent, MIGRATION_COHORT_KIND, cohortBody(vaultId, cohort));
     }

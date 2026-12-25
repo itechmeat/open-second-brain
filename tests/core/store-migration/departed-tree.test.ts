@@ -42,6 +42,7 @@ import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-w
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
+import { isOwnLine } from "./fixtures/own-lines.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -110,7 +111,7 @@ const importedItems = (m: VaultMachine): string[] =>
   recordsAt(m.root())
     .flatMap((r) => {
       const mark = r.body["migrated"] as { readonly key: string } | undefined;
-      return mark === undefined || r.body["event_type"] === "snapshot" ? [] : [mark.key];
+      return mark === undefined || isOwnLine(r) ? [] : [mark.key];
     })
     .toSorted();
 
@@ -517,7 +518,7 @@ describe("two migrations that began together and stopped", () => {
     expect(cohortsOf(b, "dev-b")).toEqual([]);
   });
 
-  test("nor do two wait for each other where the one that began first has none", () => {
+  test("nor do two wait for each other where the one that took its snapshot first has none", () => {
     start();
     stops(b, {
       atStep: (step: string): void => {
@@ -528,7 +529,8 @@ describe("two migrations that began together and stopped", () => {
     });
     dropCohortOfB();
     both();
-    finish(a, b);
+    // dev-b took its snapshot first, dev-a began to import first.
+    finish(b, a);
   });
 });
 

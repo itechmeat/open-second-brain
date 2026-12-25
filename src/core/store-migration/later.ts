@@ -20,7 +20,7 @@ import {
   mustWait,
   type CutShardCache,
   type CutWait,
-  type DeviceMark,
+  type LoggedRun,
 } from "./migration-records.ts";
 
 /**
@@ -30,17 +30,17 @@ import {
 export function waitForFirstMachine(
   store: StoreHandle,
   budgetMs: number,
-  marks: () => ReadonlyArray<DeviceMark> = () => [],
+  runs: () => ReadonlyArray<LoggedRun> = () => [],
   intervalMs = 1000,
 ): CutWait {
   const deadline = Date.now() + budgetMs;
   // Each poll reads only the shards sync changed since the one before.
   const cache: CutShardCache = new Map();
-  let wait = firstMachineWait(store, marks(), cache);
+  let wait = firstMachineWait(store, runs(), cache);
   while (mustWait(wait) && Date.now() < deadline) {
     const pause = Math.min(intervalMs, deadline - Date.now());
     if (pause > 0) sleepSync(pause);
-    wait = firstMachineWait(store, marks(), cache);
+    wait = firstMachineWait(store, runs(), cache);
   }
   return wait;
 }

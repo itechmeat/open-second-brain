@@ -490,6 +490,8 @@ describe("o2b brain init of another vault beside a finished migration", () => {
     expect(refused.returncode).toBe(1);
     expect(refused.stderr).toContain("missing or short");
     expect(refused.stderr).toContain(`with ${STORE_ROOT_ENV} set to an empty folder`);
+    expect(refused.stderr).toContain("Never do that for the same vault");
+    expect(refused.stderr).toContain("still waits for those files");
 
     const empty = join(env.parent, "empty");
     mkdirSync(empty);
@@ -511,6 +513,7 @@ describe("o2b brain init of another vault beside a finished migration", () => {
     expect(refused.returncode).toBe(1);
     expect(refused.stderr).toContain(`${left} holds records and no store.json yet`);
     expect(refused.stderr).toContain("move that folder out of the store");
+    expect(refused.stderr).toContain("Stop syncing that folder here first");
 
     renameSync(left, join(env.parent, "private-aside"));
     expect((await initOther()).returncode).toBe(0);

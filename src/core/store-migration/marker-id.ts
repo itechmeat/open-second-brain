@@ -91,7 +91,8 @@ function ifAnotherVault(wait: CutWait): string {
     return (
       "If it is another vault, try again once sync has finished. If those files will never come, " +
       `run \`o2b brain init\` once with ${STORE_ROOT_ENV} set to an empty folder, which gives the ` +
-      "vault an id of its own"
+      "vault an id of its own. Never do that for the same vault: it would be imported twice. The " +
+      "migration of the other vault into this store still waits for those files"
     );
   }
   return (

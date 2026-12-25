@@ -2351,6 +2351,15 @@ and doctor say which one it is and what to run:
   folder of the vault. To keep a store of its own here, without the records
   of that machine, run `o2b store device retire <device-id> --force`. Then
   run the migration again.
+- **Two machines were both stopped during their migration.** One goes on
+  and the other waits for it: first the one that may have imported
+  something, then the one that began earlier. A migration writes a line in
+  the log of the vault before it imports anything, so the other machine also
+  waits when the log arrives before the files of the store. Release 2.6.4 and
+  earlier wrote no such line. Two machines that both stopped on such a release
+  before they imported anything can wait for each other: run `o2b store
+  device retire <device-id> --force` on one of them, with the id of the
+  other, and migrate that one first.
 - **The vault has no identity marker** (`Brain/vault-id.json`). The marker
   tells which imported records belong to this vault, so nothing is imported
   without it. When the store lies in the vault, the store tells the id, by
@@ -2372,8 +2381,11 @@ and doctor say which one it is and what to run:
   that never finished holds that up, finish it on its machine, or run `o2b
   store device retire <device-id>` for a machine that will never sync again.
   Where a file of the store is lost for good, run `o2b brain init` once with
-  `OPEN_SECOND_BRAIN_STORE_ROOT` set to an empty folder. Where this machine
-  left a partition and kept its files, move that folder out of the store.
+  `OPEN_SECOND_BRAIN_STORE_ROOT` set to an empty folder. That is for another
+  vault only, and its migration into this store still waits for the lost
+  file. Where this machine left a partition and kept its files, move that
+  folder out of the store. Stop syncing the folder on this machine before you
+  move it, or your sync tool deletes it on the other machines too.
 
 A store of which only `store.json` has arrived looks like a new one, and
 `o2b brain init` gives a new id beside it. Let sync finish before you run it.
@@ -2820,10 +2832,11 @@ the byte offset of the line:
 ledger kept in this machine's device-local state, the line's offset and the
 hash of its bytes. The shard then reads as whole on this machine; the line
 stays in the file and no other machine is affected. A migration on this
-machine that waits for the shard counts the line as arrived. The entry matches only
-those bytes at that offset: a different line written there, or another bad
-line of the same shard, is a gap again. The last line of a shard this
-machine writes is refused, because its writer may still be appending. A
+machine that waits for the shard counts the line as arrived. If a good copy of
+the line arrives later, what it holds can be in the store twice. The entry
+matches only those bytes at that offset: a different line written there, or
+another bad line of the same shard, is a gap again. The last line of a shard
+this machine writes is refused, because its writer may still be appending. A
 quarantined record whose blob arrives later reads with its body, with no
 step of yours. The rollback, the late import of the transition, the
 migration preflight and the legacy removal still refuse while any record

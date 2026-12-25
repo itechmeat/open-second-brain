@@ -4,7 +4,8 @@
  * can be stopped at, whichever run began first and whatever lies behind them
  * (a rollback, a retired machine), one goes on and the other follows it once
  * sync has run. They never wait for each other for ever, and a machine that
- * had imported nothing yet imports nothing the other did.
+ * had imported nothing yet imports nothing the other did, also where sync
+ * brings the files of the other one piece by piece or while it works.
  */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 
@@ -14,6 +15,7 @@ import { openStore } from "../../../../src/core/store/store-open.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { MIGRATION_HOST } from "../../../helpers/store-migration-operations.ts";
 import { migrateStore, rollback } from "./outcome.ts";
+import { isOwnLine } from "./own-lines.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./vault-fleet.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 8);
@@ -31,6 +33,15 @@ const POINTS = [
   "device-switched",
 ] as const;
 type Point = (typeof POINTS)[number];
+/** The points that leave a run in states of their own, for the tables of what lies behind. */
+const DISTINCT_POINTS: ReadonlyArray<Point> = [
+  "gate-closed",
+  BACKUP_FAILS,
+  "backed-up",
+  BEFORE_VERIFY,
+  "migration-done",
+];
+const HOUR_MS = 3_600_000;
 
 let fleet: VaultFleet | null = null;
 const RealDate = Date;
@@ -94,16 +105,35 @@ function runTo(m: VaultMachine, point: Point | null, meanwhile?: () => void): vo
   between();
 }
 
-/** One resumed run on `m`: whether it ended, or that it waits. */
-function resume(m: VaultMachine): boolean {
+/** One resumed run on `m`: whether it ended, or that it waits. `during` runs once it reaches `step`. */
+function resume(m: VaultMachine, step?: Point, during?: () => void): boolean {
   moveOn();
   m.use();
-  const outcome = migrateStore(m.vault, { settleMs: 0, resume: true });
+  const reached = (at: string): void => {
+    if (during === undefined || at !== step) return;
+    during();
+    moveOn();
+    m.use();
+  };
+  const hooks = { atStep: reached, beforeVerify: () => reached(BEFORE_VERIFY) };
+  const outcome = migrateStore(m.vault, { settleMs: 0, resume: true, hooks });
   if (outcome.mode !== "waiting") expect(outcome.ok).toBe(true);
   return outcome.ok;
 }
 
-const sync = (from: string, to: string) => fleet!.syncVault(from, to);
+const STORE = ".open-second-brain-store/";
+/** What sync has not brought yet of the files of another machine. */
+const LATE = {
+  "nothing late": () => false,
+  "the store late": (rel: string) => rel.startsWith(STORE),
+  "the settings late": (rel: string) => rel.startsWith(STORE) && rel.includes("/settings/"),
+  "all but the settings late": (rel: string) =>
+    rel.startsWith(STORE) && !rel.includes("/settings/"),
+} satisfies Record<string, (rel: string) => boolean>;
+type Late = keyof typeof LATE;
+
+const sync = (from: string, to: string, late: Late = "nothing late") =>
+  fleet!.syncVault(from, to, { skip: LATE[late] });
 const both = (): void => {
   sync("dev-a", "dev-b");
   sync("dev-b", "dev-a");
@@ -141,11 +171,11 @@ function imported(m: VaultMachine): { readonly twice: string[]; readonly ids: nu
   m.use();
   const times = new Map<string, number>();
   const ids = new Set<string>();
-  for (const { body } of m.records()) {
-    const mark = body["migrated"] as
+  for (const record of m.records()) {
+    const mark = record.body["migrated"] as
       | { key: string; sum: string; part?: number; vault?: { vault_id: string } }
       | undefined;
-    if (mark === undefined || body["event_type"] === "snapshot") continue;
+    if (mark === undefined || isOwnLine(record)) continue;
     if (mark.vault !== undefined) ids.add(mark.vault.vault_id);
     const item = `${mark.key} ${mark.sum} ${mark.part ?? 0}`;
     times.set(item, (times.get(item) ?? 0) + 1);
@@ -153,8 +183,19 @@ function imported(m: VaultMachine): { readonly twice: string[]; readonly ids: nu
   return { twice: [...times].filter(([, n]) => n > 1).map(([item]) => item), ids: ids.size };
 }
 
-/** Stop dev-a and dev-b at `at`, let sync run, and resume both until they end; what is wrong then. */
-function settle(history: History, crossed: boolean, at: readonly [Point, Point]): string | null {
+/** Whether a run stopped at `point`, or one that ended (null), had imported. */
+const hadImported = (point: Point | null): boolean =>
+  point === null || POINTS.indexOf(point) >= POINTS.indexOf(BEFORE_VERIFY);
+
+/**
+ * Run `story` on dev-a and dev-b, let sync run, and resume both until they
+ * end; what is wrong then. `at` is where each stood before they met.
+ */
+function settle(
+  history: History,
+  at: readonly [Point | null, Point | null],
+  story: (a: VaultMachine, b: VaultMachine) => void,
+): string | null {
   fleet = makeVaultFleet(["dev-a", "dev-b", "dev-c"]);
   try {
     const trio = ["dev-a", "dev-b", "dev-c"].map((name) => fleet!.machine(name));
@@ -163,11 +204,7 @@ function settle(history: History, crossed: boolean, at: readonly [Point, Point])
     initStore({ root: a.root() });
     both();
     HISTORIES[history](trio as unknown as Trio);
-    if (crossed) runTo(a, at[0], () => runTo(b, at[1]));
-    else {
-      runTo(a, at[0]);
-      runTo(b, at[1]);
-    }
+    story(a, b);
     both();
     let ended = false;
     for (let round = 0; round < 3 && !ended; round++) {
@@ -180,8 +217,7 @@ function settle(history: History, crossed: boolean, at: readonly [Point, Point])
     if (!ended) return "both wait";
     const { twice, ids } = imported(b);
     // Two machines that had both imported before they met did so on their own.
-    const [aHad, bHad] = at.map((point) => POINTS.indexOf(point) >= POINTS.indexOf(BEFORE_VERIFY));
-    if (twice.length > 0 && !(aHad && bHad)) return `${twice.length} item(s) twice`;
+    if (twice.length > 0 && !at.every(hadImported)) return `${twice.length} item(s) twice`;
     return ids === 1 ? null : `${ids} vault ids`;
   } finally {
     fleet.cleanup();
@@ -195,11 +231,103 @@ export function everyPairEnds(history: History): void {
     ["one run began within the other", true],
     ["one run after the other", false],
   ])(`${history}, %s: every pair of stop points ends`, (_label, crossed) => {
+    const points = history === "no earlier migration" ? POINTS : DISTINCT_POINTS;
     const wrong: Record<string, string> = {};
-    for (const first of POINTS) {
-      for (const second of POINTS) {
-        const answer = settle(history, crossed, [first, second]);
-        if (answer !== null) wrong[`dev-a at ${first}, dev-b at ${second}`] = answer;
+    for (const first of points) {
+      for (const second of points) {
+        const outcome = settle(history, [first, second], (a, b) => {
+          if (crossed) runTo(a, first, () => runTo(b, second));
+          else {
+            runTo(a, first);
+            runTo(b, second);
+          }
+        });
+        if (outcome !== null) wrong[`dev-a at ${first}, dev-b at ${second}`] = outcome;
+      }
+    }
+    expect(wrong).toEqual({});
+  });
+}
+
+/** The table of a sync that brings dev-b the files of dev-a in pieces, dev-b being resumed between. */
+export function everyLateArrivalEnds(): void {
+  const lates = ["the store late", "the settings late", "all but the settings late"] as const;
+  const ends = [BACKUP_FAILS, "backed-up", BEFORE_VERIFY, "migration-done", null] as const;
+  const stops = ["gate-closed", BACKUP_FAILS, "snapshot-taken", "backed-up"] as const;
+  test.each(lates)("%s: a machine that had imported nothing imports nothing twice", (late) => {
+    const wrong: Record<string, string> = {};
+    for (const first of ends) {
+      for (const second of stops) {
+        for (const older of ["dev-a", "dev-b"]) {
+          const outcome = settle("no earlier migration", [first, second], (a, b) => {
+            if (older === "dev-b") runTo(b, second);
+            runTo(a, first);
+            if (older === "dev-a") runTo(b, second);
+            sync("dev-a", "dev-b", late);
+            resume(b);
+          });
+          const where = `dev-a at ${first ?? "its end"}, dev-b at ${second}, ${older} first`;
+          if (outcome !== null) wrong[where] = outcome;
+        }
+      }
+    }
+    expect(wrong).toEqual({});
+  });
+}
+
+/** The table of a sync, and a try of dev-b, while the resumed run of dev-a is under way. */
+export function everySyncDuringARunEnds(): void {
+  const steps = ["snapshot-taken", "backed-up", BEFORE_VERIFY] as const;
+  test.each(Object.keys(LATE) as Late[])(
+    "a try while the other one works, %s: it waits",
+    (late) => {
+      const wrong: Record<string, string> = {};
+      for (const first of [BACKUP_FAILS, "snapshot-taken", "backed-up"] as const) {
+        for (const second of [BACKUP_FAILS, "backed-up"] as const) {
+          for (const step of steps) {
+            // A run that resumes behind its backup takes no snapshot again.
+            if (first === "backed-up" && step === "snapshot-taken") continue;
+            const tries: boolean[] = [];
+            const outcome = settle("no earlier migration", [first, second], (a, b) => {
+              runTo(a, first);
+              runTo(b, second);
+              both();
+              resume(a, step, () => {
+                sync("dev-a", "dev-b", late);
+                tries.push(resume(b));
+              });
+            });
+            const where = `dev-a at ${first}, dev-b at ${second}, sync while dev-a is at ${step}`;
+            if (tries.join() !== "false") wrong[where] = `it did not wait once: ${tries.join()}`;
+            else if (outcome !== null) wrong[where] = outcome;
+          }
+        }
+      }
+      expect(wrong).toEqual({});
+    },
+  );
+}
+
+/** The table of a clock that was wrong at the first try of dev-a and right at its second. */
+export function everyCorrectedClockEnds(): void {
+  test.each([
+    ["fast", 3 * HOUR_MS],
+    ["slow", -3 * HOUR_MS],
+  ])("a clock that was %s at the first try: every pair ends", (_label, off) => {
+    const wrong: Record<string, string> = {};
+    for (const early of ["gate-closed", BACKUP_FAILS, "backed-up"] as const) {
+      for (const first of ["snapshot-taken", BEFORE_VERIFY] as const) {
+        for (const second of [BACKUP_FAILS, BEFORE_VERIFY] as const) {
+          const outcome = settle("no earlier migration", [first, second], (a, b) => {
+            ahead += off;
+            runTo(a, early);
+            ahead -= off;
+            runTo(a, first);
+            runTo(b, second);
+          });
+          const where = `dev-a at ${early}, then at ${first}, dev-b at ${second}`;
+          if (outcome !== null) wrong[where] = outcome;
+        }
       }
     }
     expect(wrong).toEqual({});

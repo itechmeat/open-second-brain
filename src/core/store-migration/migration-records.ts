@@ -661,42 +661,54 @@ function fileStampOf(path: string): string | null {
   }
 }
 
-/** A migration of another device that the synced log names, with its time in ms when it is readable. */
-export interface DeviceMark {
+/** How far a run is known to have come, in the order in which runs go on. */
+export const RUN_STAGE = Object.freeze({
+  /** It may have imported: records of it are here, or the log says that its import began. */
+  importing: 0,
+  /** Its release never wrote when an import began, so its mark leaves that open. */
+  unsaid: 1,
+  /** It took its snapshot, and the log would say so if it had begun to import. */
+  prepared: 2,
+} as const);
+
+export type RunStage = (typeof RUN_STAGE)[keyof typeof RUN_STAGE];
+
+/** What the synced log says of the migrations of one device, a line at a time. */
+export interface LoggedRun {
   readonly device: string;
-  readonly at: number | null;
+  readonly lines: ReadonlyArray<{
+    /** Epoch ms, or null when the line carries no readable time. */
+    readonly at: number | null;
+    readonly stage: RunStage;
+  }>;
 }
 
-/** Where the run of a device began: its first record, or its mark in the log when `record` is null. */
+/** Where the run of a device stands and when it began. */
 interface RunStart {
   readonly device: string;
-  /** Milliseconds, as the record or the mark tells them. */
+  readonly stage: RunStage;
+  /** Milliseconds: of its first record, or of the oldest line that puts it at that stage. */
   readonly at: number;
-  readonly record: StoreRecord | null;
 }
 
-const startAt = (record: StoreRecord): RunStart => ({
-  device: record.device,
-  at: parseHlc(record.hlc)?.physical ?? 0,
-  record,
-});
-
 /**
- * The order of two runs, the same on every machine that sees both starts:
- * by time, a mark before a record of the same millisecond, then as records
- * order, or by device id.
+ * Whether run `a` goes on and `b` waits for it, the same on every machine
+ * that holds the log and the records of both. A run that may have imported
+ * goes before one that has not, whenever they began: only its machine knows
+ * what it wrote, and an import beside it would write that twice. Within a
+ * stage the older one goes, then the lower device id. Of two runs whose
+ * stage is unsaid neither goes on, since either may have finished.
  */
-function compareStarts(a: RunStart, b: RunStart): number {
-  if (a.at !== b.at) return a.at < b.at ? -1 : 1;
-  if (a.record !== null && b.record !== null) return compareRecords(a.record, b.record);
-  if (a.record !== null || b.record !== null) return a.record === null ? -1 : 1;
-  return a.device < b.device ? -1 : a.device > b.device ? 1 : 0;
+function goesFirst(a: RunStart, b: RunStart): boolean {
+  if (a.stage !== b.stage) return a.stage < b.stage;
+  if (a.stage === RUN_STAGE.unsaid) return false;
+  return a.at !== b.at ? a.at < b.at : a.device < b.device;
 }
 
 /**
  * The other devices that began to migrate into this store without a record
  * here that says they finished, sorted. Their import marks, the cohort they
- * recorded or their mark in the synced log (`marks`) are here, and their
+ * recorded or their lines in the synced log (`runs`) are here, and their
  * `migration-done` is not: it is still on its way, or their run stopped
  * half way. A machine that imported now would take itself for the first one
  * and import again whatever has not arrived.
@@ -709,15 +721,15 @@ function compareStarts(a: RunStart, b: RunStart): number {
  *  - a device that switched as a later machine, once any completion is
  *    here: that completion's cut is what is waited for;
  *  - a device a person retired for good ({@link deviceStillWaitedOn});
- *  - a device that began after this machine's own run, still to be
- *    resumed: of two that began together the earlier one goes on, so they
- *    never wait for each other. A run begins with the cohort it recorded;
- *    before it has one, with its mark in the log, or with what it imported
- *    when that is older. So `marks` names this device's own mark too.
+ *  - a device whose run goes after this machine's own, still to be resumed
+ *    ({@link goesFirst}): one of two that were stopped goes on, so they do
+ *    not wait for each other for ever. So `runs` names this device too, and
+ *    all its lines count, whichever attempt wrote them and whatever its
+ *    clock said then: the other machine sees them all as well.
  */
 export function unfinishedMigrations(
   store: StoreHandle,
-  marks: ReadonlyArray<DeviceMark> = [],
+  runs: ReadonlyArray<LoggedRun> = [],
 ): string[] {
   // A completion that stands makes this a later machine: the cuts decide.
   if (standingDoneRecords(store).length > 0) return [];
@@ -750,25 +762,31 @@ export function unfinishedMigrations(
       },
     );
   }
-  const logged = new Map<string, number>();
-  for (const { device, at } of marks) {
+  const logged = new Map<string, RunStart>();
+  for (const { device, lines } of runs) {
+    // What a switched device did is told by its records.
+    if (switched.has(device)) continue;
     const undone = rolledBack.get(device);
     const undoneAt = undone === undefined ? undefined : (parseHlc(undone.hlc)?.physical ?? 0);
-    if (undoneAt !== undefined && (at === null || undoneAt >= at)) continue;
-    // A mark whose time cannot be read comes before every other.
-    logged.set(device, at ?? Number.NEGATIVE_INFINITY);
+    for (const { at, stage } of lines) {
+      if (undoneAt !== undefined && (at === null || undoneAt >= at)) continue;
+      const seen = logged.get(device);
+      if (seen !== undefined && seen.stage < stage) continue;
+      const same = seen?.stage === stage ? seen.at : Number.POSITIVE_INFINITY;
+      // A line whose time cannot be read comes before every other.
+      const oldest = Math.min(same, at ?? Number.NEGATIVE_INFINITY);
+      logged.set(device, { device, stage, at: oldest });
+    }
   }
-  /** Where the run of `device` began, or null when nothing here tells of one. */
+  /** The oldest record of the run of `device`: its cohort, or what an earlier release imported. */
+  const firstRecordOf = (device: string): StoreRecord | undefined =>
+    cohorts.get(device) ?? imported.get(device);
+  /** Where the run of `device` stands, or null when nothing here tells of one. */
   const startOf = (device: string): RunStart | null => {
-    // The cohort is the first record of a run ({@link cohortRecordDue}).
-    const cohort = cohorts.get(device);
-    if (cohort !== undefined) return startAt(cohort);
-    const first = imported.get(device);
-    const record = first === undefined ? null : startAt(first);
-    const mark = switched.has(device) ? undefined : logged.get(device);
-    if (mark === undefined) return record;
-    const at: RunStart = { device, at: mark, record: null };
-    return record === null || compareStarts(at, record) < 0 ? at : record;
+    const record = firstRecordOf(device);
+    // A record tells the time finer than the log, whose lines tell whole seconds.
+    if (record === undefined) return logged.get(device) ?? null;
+    return { device, stage: RUN_STAGE.importing, at: parseHlc(record.hlc)?.physical ?? 0 };
   };
   const own = switched.has(store.device) ? null : startOf(store.device);
   const out = new Set<string>();
@@ -776,10 +794,11 @@ export function unfinishedMigrations(
     const start = startOf(device);
     if (start === null) continue;
     const since = switched.get(device);
-    if (since !== undefined && start.record !== null) {
-      if (completed || compareRecords(since, start.record) < 0) continue;
+    const record = firstRecordOf(device);
+    if (since !== undefined && record !== undefined) {
+      if (completed || compareRecords(since, record) < 0) continue;
     }
-    if (own !== null && compareStarts(own, start) < 0) continue;
+    if (own !== null && goesFirst(own, start)) continue;
     out.add(device);
   }
   out.delete(store.device);
@@ -795,12 +814,12 @@ export function unfinishedMigrations(
  */
 export function firstMachineWait(
   store: StoreHandle,
-  marks: ReadonlyArray<DeviceMark> = [],
+  runs: ReadonlyArray<LoggedRun> = [],
   cache: CutShardCache = new Map(),
 ): CutWait {
   const cut = cutWait(store, cache);
   if (cut.missing.length > 0) return cut;
-  const unfinished = unfinishedMigrations(store, marks);
+  const unfinished = unfinishedMigrations(store, runs);
   if (unfinished.length === 0) return cut;
   const { newest, uncertain } = newestRecordOfEachDevice(store);
   const onlyLogged = !unfinished.some((device) => newest.has(device) || uncertain.has(device));
@@ -858,9 +877,10 @@ export function waitAdvice(wait: CutWait, storeId: string): string {
       "If sync is still bringing the store's files, run the migration again once they are here. " +
       `If ${from} keeps its store outside the vault, sync never brings it: move it into the vault ` +
       "there with `o2b store move-into-vault`, let sync bring it, and set `store_root` on this " +
-      `machine to the folder ${STORE_VAULT_DIR} of the vault. If this machine is to keep a store ` +
-      `of its own, without the records of ${from}, run \`o2b store device retire <device-id> ` +
-      "--force`. Then run the migration again."
+      `machine to the folder ${STORE_VAULT_DIR} of the vault. If the migration stopped half way on ` +
+      `${from}, finish it there first. If it waits there for this machine in turn, or this ` +
+      `machine is to keep a store of its own, without the records of ${from}, run ` +
+      "`o2b store device retire <device-id> --force` here. Then run the migration again."
     );
   }
   if (wait.unfinished === true) {

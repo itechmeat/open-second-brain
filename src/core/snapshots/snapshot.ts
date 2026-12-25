@@ -174,7 +174,7 @@ import {
 } from "../brain/policy/config-exports.ts";
 import { isoSecond } from "../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
-import type { BrainSnapshotReason } from "../brain/types.ts";
+import { BRAIN_SNAPSHOT_REASON, type BrainSnapshotReason } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import type { WriteLane } from "../store/freeze-gate.ts";
 import { closeDatabase } from "../sqlite-close.ts";
@@ -1240,7 +1240,15 @@ function logSnapshotEvent(
     appendLogEvent(vault, {
       timestamp: isoSecond(now),
       eventType: BRAIN_LOG_EVENT_KIND.snapshot,
-      body: { run_id: runId, reason, size_bytes: String(sizeBytes) },
+      body: {
+        run_id: runId,
+        reason,
+        size_bytes: String(sizeBytes),
+        // A migration that imports says so in a line of its own.
+        ...(reason === BRAIN_SNAPSHOT_REASON.storeMigration
+          ? { import_event: BRAIN_LOG_EVENT_KIND.storeMigrationImport }
+          : {}),
+      },
     });
   } catch (err) {
     process.stderr.write(

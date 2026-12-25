@@ -496,7 +496,8 @@ export function refuseArrivingShards(root: string, held: ReadonlySet<StorePartit
   const dirs = unread.map((p) => partitionDir(root, p)).join(", ");
   throw new Error(
     `${dirs} holds records and no store.json yet; let sync finish, or, if this machine left ` +
-      "that partition for good, move that folder out of the store",
+      "that partition for good, move that folder out of the store. Stop syncing that folder here " +
+      "first, or it is deleted on the other machines too",
   );
 }
 

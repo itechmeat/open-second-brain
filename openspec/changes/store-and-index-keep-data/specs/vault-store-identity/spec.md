@@ -47,7 +47,17 @@ A machine that finds records or a log line of a migration another machine began,
 #### Scenario: Two machines began and both were stopped
 
 - **WHEN** two machines of a vault were each stopped at any point of their migration, and sync has brought each the files of the other
-- **THEN** the run that began first goes on when it is resumed, and the other goes on after it
+- **THEN** a run that had imported goes before one that had not, of two that are equally far the older one goes on, and the other goes on after it
+
+#### Scenario: The log arrives before the store
+
+- **WHEN** a machine that was stopped before it imported anything has received the log of a machine that began to import, and not yet all files of its store
+- **THEN** the machine waits, whichever of the two began first, and imports nothing the other one did
+
+#### Scenario: The clock was set right between two attempts
+
+- **WHEN** the clock of a machine was wrong during its first attempt and right during the next one, and another machine was stopped too
+- **THEN** one of the two goes on when it is resumed, and the other goes on after it
 
 #### Scenario: The first machine is gone for good
 
