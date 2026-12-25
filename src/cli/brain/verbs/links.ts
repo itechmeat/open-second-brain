@@ -4,7 +4,7 @@
  * path format. Dry-run by default; `--write` applies.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { searchConfigOperations } from "../../helpers.ts";
 import { join } from "node:path";
 
@@ -19,7 +19,7 @@ import {
   REMOTE_DENY_VISIBILITY_TOKEN,
   remoteDenyVisibilityTokens,
 } from "../../../core/paths/index.ts";
-import { parseFrontmatter } from "../../../core/vault.ts";
+import { parseFrontmatter, parseFrontmatterText } from "../../../core/vault.ts";
 import { refusedByBusyLock, withNoteLock } from "../../../core/store/local-lock.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { fail, ok, okJson } from "../../output.ts";
@@ -100,14 +100,17 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
       .links();
     const knownIndex = buildWikilinkIndex(knownPaths);
 
-    // Read at most once each, and only for a link that would gain a folder.
+    const marksPrivate = (meta: Parameters<typeof remoteDenyVisibilityTokens>[0]): boolean =>
+      remoteDenyVisibilityTokens(meta).includes(REMOTE_DENY_VISIBILITY_TOKEN);
+    // Read at most once each, and only for a link that would gain a folder;
+    // again for a note that changed, whose links are judged anew.
     const absByPage = new Map(files.map((f) => [pageOf(f.relPath), f.absPath]));
     const privateByPage = new Map<string, boolean>();
     const isPrivate = (page: string): boolean => {
       let judged = privateByPage.get(page);
       if (judged === undefined) {
         const [meta] = parseFrontmatter(absByPage.get(page)!);
-        judged = remoteDenyVisibilityTokens(meta).includes(REMOTE_DENY_VISIBILITY_TOKEN);
+        judged = marksPrivate(meta);
         privateByPage.set(page, judged);
       }
       return judged;
@@ -126,9 +129,9 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
           text,
           mode,
           knownIndex,
-          (resolved) => !isPrivate(resolved) || isPrivate(pageOf(file.relPath)),
+          (resolved) => !isPrivate(resolved) || marksPrivate(parseFrontmatterText(text)[0]),
         );
-      const result = normalized(before);
+      let result = normalized(before);
       if (result.changed === 0 && result.ambiguous.length === 0) continue;
       // The human view renders its own pages: a link rewritten there would
       // be read back as the owner's edit.
@@ -150,14 +153,23 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
         try {
           withNoteLock(abs, () => {
             const held = readFileSync(abs, "utf8");
-            const content = held === before ? result.content : normalized(held).content;
-            atomicWriteFileSync(abs, content, { expectBefore: held });
+            if (held !== before) {
+              privateByPage.clear();
+              result = normalized(held);
+              if (result.changed === 0) return;
+            }
+            atomicWriteFileSync(abs, result.content, { expectBefore: held });
           });
         } catch (err) {
+          // Gone since the walk found it: no link of it is left to rewrite.
+          if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT" && !existsSync(abs)) {
+            continue;
+          }
           if (!refusedByBusyLock(err) && !isFileDrift(err)) throw err;
           left.push({ path: file.relPath, reason: (err as Error).message });
           continue;
         }
+        if (result.changed === 0 && result.ambiguous.length === 0) continue;
       }
       changes.push({
         path: file.relPath,
