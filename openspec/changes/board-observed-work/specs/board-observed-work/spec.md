@@ -77,6 +77,11 @@ A card from observed work SHALL be named only after a request the transcript mar
 - **WHEN** a worker started for one session looks at another whose own settings leave a request out
 - **THEN** nothing of that request is in a card
 
+#### Scenario: The settings go while the session runs
+
+- **WHEN** settings that leave a request out are gone at the next event of the same session
+- **THEN** nothing of that request is in a card, and the session waits until they are back
+
 ### Requirement: The card follows the work
 
 A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository the work touched, all as the transcript stood when the worker read it; its evidence SHALL be the subject of the commit. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
@@ -198,7 +203,7 @@ The record of a session's work SHALL lie in this device's state, SHALL hold no t
 
 ### Requirement: A record goes after a last look
 
-The record of a session's work SHALL go seven days after its last change. When its card is still in Doing it SHALL get one last look first, which takes the session as ended. When git is asked at that look and does not answer in time, the card SHALL go to To do with a note that says so. A last look that fails otherwise, or that lost its record to another worker, SHALL be repeated for at most seven more days.
+The record of a session's work SHALL go seven days after its last change. When its card is still in Doing it SHALL get one last look first, which takes the session as ended. When git is asked at that look and gives no answer, for want of time or because its run failed, the card SHALL go to To do with a note that says so. A last look that fails otherwise, or that lost its record to another worker, SHALL be repeated for at most seven more days.
 
 #### Scenario: Nothing happened for more than seven days
 
