@@ -98,11 +98,17 @@ describe("the capture outbox model", () => {
     expect(guidedProblems("model.qnt", narrowed)).toHaveLength(1);
   });
 
-  test("decisions.md names every trace that refuted a rule", () => {
+  test("decisions.md names every trace that refuted a rule, and kept traces only", () => {
     const names = SCHEDULES.map((schedule) => schedule.name);
     for (const name of Object.keys(REFUTED)) {
       expect(names).toContain(name);
       expect(read("decisions.md")).toContain(`\`${name}\``);
     }
+    // The rows of the fault patches name what a property reports, not a trace.
+    const text = read("decisions.md").replace(/^.*\.patch`.*$/gm, "");
+    const quoted = [...text.matchAll(/`([a-z]+(?:-[a-z]+)+)`/g)].map(([, name]) => name!);
+    const traces = quoted.filter((name) => name !== "capture-own-words");
+    expect(traces.length).toBeGreaterThan(0);
+    expect(traces.filter((name) => !names.includes(name))).toEqual([]);
   });
 });

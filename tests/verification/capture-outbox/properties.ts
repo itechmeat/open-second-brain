@@ -248,6 +248,8 @@ class World {
     if ((act === "pulse" || act === "gaps") && !this.open) this.partRefused.add(before!);
     if (act === "claim" || act === "delegate" || act === "childTakes") this.sawLook(hand);
     this.judge();
+    // Only a claim may go another way: the worker parks the event, or finds its session busy.
+    if (other !== null && !drains) throw new Error(`${other} after ${this.done.join("; ")}`);
   }
 
   private sawLook(hand: HandName): void {

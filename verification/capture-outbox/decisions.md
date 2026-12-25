@@ -76,8 +76,14 @@ or behind the other one, with one exception, named in the third assumption below
 
 ## Assumptions
 
-1. A living holder of a lock is never judged dead. The lock names the process and
-   its start, and a dead holder's lock is free for the next.
+1. A living holder of a lock is never judged dead: a stated deviation from rule 3.2
+   of the verification rules. The lock names the process and its start, and one whose
+   start cannot be compared counts as living (`unknownHolderIsLive`). Only a record
+   that cannot be read goes by its age, because its writer died while writing it. What
+   is left out is a writer that was only stopped for that long, and a holder whose
+   process the next one cannot see, as in another container on the same folder. Then
+   two processes can capture the two firings of one end side by side, and
+   `oneLinePerEvent` does not hold: the end can have two lines. No event is lost.
 2. The start of a resumed session is written before the later end of that session,
    because the host waits for the hook of a start. An end may be written late,
    behind its second firing or behind the start.

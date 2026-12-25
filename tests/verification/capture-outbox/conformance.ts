@@ -76,6 +76,13 @@ interface Message {
   readonly ended?: unknown;
 }
 
+/** What a run of the worker counted, its faults as text. */
+interface DrainEnded {
+  readonly failed: number;
+  readonly parked: number;
+  readonly faults: ReadonlyArray<string>;
+}
+
 /** One process of the outbox, spoken to one command and one answer at a time. */
 class Hand {
   private readonly proc;
@@ -329,7 +336,13 @@ export class ConformanceSession {
       key: file.replace(/(?:-a\d)?\.json$/, ""),
       own: { settings: captureSettingsOf({}), cwd: apart ? this.marks : this.root },
     });
-    if (answer.next === undefined) return null;
+    if (answer.next === undefined) {
+      const { failed, faults } = answer.ended as DrainEnded;
+      if (failed > 0 || faults.length > 0) {
+        throw new Error(`the worker took no event: ${JSON.stringify(answer.ended)}`);
+      }
+      return null;
+    }
     const taken = this.eventOf(answer.id);
     this.held.set("worker", {
       event: taken,
@@ -351,13 +364,20 @@ export class ConformanceSession {
     return taken;
   }
 
-  /** End the run of the worker: its capture answers, and the outbox acts on the answer. */
-  private async settle(): Promise<void> {
+  /**
+   * End the run of the worker: its capture answers, and the outbox acts on the
+   * answer. What it told in place of a capture or a refusal, else `null`.
+   */
+  private async settle(): Promise<string | null> {
     const { event, refused, next, apart, answered } = this.heldBy("worker");
     if (refused || next === "fact") this.counted(event).refusals += 1;
     const said = apart ? { outcome: answered ?? "done" } : {};
-    await this.process("worker").ask({ cmd: "settle", open: this.open, ...said });
+    const { ended } = await this.process("worker").ask({ cmd: "settle", open: this.open, ...said });
     this.held.delete("worker");
+    const { failed, parked, faults } = ended as DrainEnded;
+    return failed > 0 || parked > 0 || faults.length > 0
+      ? `the capture of ${event} failed: ${JSON.stringify(ended)}`
+      : null;
   }
 
   private async kill(name: HandName): Promise<void> {
@@ -441,8 +461,7 @@ export class ConformanceSession {
         return null;
       }
       case "settle":
-        await this.settle();
-        return null;
+        return this.settle();
       case "crash": {
         // A child whose worker died counts nothing more: its attempt has failed already.
         const awaited = this.nextOf("worker") === "waits";
