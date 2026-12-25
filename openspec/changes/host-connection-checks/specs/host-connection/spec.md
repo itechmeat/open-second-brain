@@ -8,7 +8,13 @@ How a registered connection is tried, and what the result says.
 
 ### Requirement: The connection is tried as the host would try it
 
-`o2b setup` for a host whose file it writes, `o2b install --target <host> --check` and `o2b doctor --readiness` SHALL start the command the host's file holds, with its arguments and environment, and run `initialize` and `tools/list` over that connection. Only the entries of Open Second Brain SHALL be started. The check SHALL end every process it started itself.
+`o2b setup` for a host whose file it writes, `o2b install --target <host> --check` and `o2b doctor --readiness` SHALL start the command the host's file holds, with its arguments and environment, and run `initialize` and `tools/list` over that connection. The file SHALL be the one the host reads, found by the home folder and the environment; the path in the install record SHALL NOT decide it. Only the entries of Open Second Brain SHALL be started. The check SHALL end every process it started itself.
+
+#### Scenario: The record names another file
+
+- **GIVEN** an install record whose path is not the file of the host
+- **WHEN** the connection is checked
+- **THEN** the entry in the host's own file is tried, nothing of the recorded file is started, and without an entry in the host's own file the result is "not checked"
 
 #### Scenario: A working registration
 

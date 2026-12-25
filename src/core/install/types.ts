@@ -82,6 +82,12 @@ export interface InstallEnv {
   readonly recordedFiles?: boolean;
 }
 
+/** Where the files of the hosts are: the home folder, and the variables that move them. */
+export interface HostPlace {
+  readonly home: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+}
+
 /** The read of the `install:` block, supplied by the caller of a run. */
 export type InstallBlockReader = (
   vault: string,
@@ -231,6 +237,12 @@ export interface InstallAdapter {
    * there now. A host without this member starts none from a file.
    */
   registeredCommands?(env: InstallEnv): ReadonlyArray<RegisteredCommand>;
+  /**
+   * The file the host reads our entries from, by its home and environment
+   * alone and never by what the install record says. A host without this
+   * member has no such file.
+   */
+  entriesFile?(place: HostPlace): string;
   /**
    * The keys the host keeps in an entry of ours itself, the switch that
    * turns the entry off among them. A host without one has none in a file.

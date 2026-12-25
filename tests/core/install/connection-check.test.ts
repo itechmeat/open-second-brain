@@ -64,20 +64,44 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 /** The arguments with which this runtime is the small server. */
 const serving = (script: WireServerScript): string[] => [SERVER, JSON.stringify(script)];
 
-/** Record each host with the text of its file, or with none. */
-function record(files: Readonly<Record<string, string | null>>): void {
+/** The file each host reads, below the home folder. */
+const HOST_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  aider: [".aider.conf.yml"],
+  codex: [".codex", "config.toml"],
+  "copilot-cli": [".config", "github-copilot", "mcp.json"],
+  cursor: [".cursor", "mcp.json"],
+  "gemini-cli": [".gemini", "settings.json"],
+  grok: [".grok", "config.toml"],
+  kiro: [".kiro", "settings.json"],
+  opencode: [".config", "opencode", "opencode.json"],
+};
+const hostFile = (target: string): string => join(home, ...HOST_FILES[target]!);
+
+/** The caller's environment without the variables that move the folder of a host. */
+const HOST_ENV: Readonly<Record<string, string | undefined>> = {
+  ...process.env,
+  XDG_CONFIG_HOME: undefined,
+  CODEX_HOME: undefined,
+  GROK_HOME: undefined,
+};
+
+function put(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+}
+
+/** Record each host with the text of its file, or with none; `at` is the path of every record. */
+function record(files: Readonly<Record<string, string | null>>, at?: string): void {
   const installs = Object.entries(files).map(([target, text]) => {
-    const path = text === null ? null : join(home, `${target}.conf`);
-    if (path !== null) writeFileSync(path, text!);
+    if (text !== null) put(hostFile(target), text);
+    const path = at ?? (text === null ? null : hostFile(target));
     return [
       target,
       { target, applied_at: "2026-01-01", operation: "json-merge", config_path: path },
     ];
   });
-  const manifest = manifestPath(vault);
-  mkdirSync(dirname(manifest), { recursive: true });
-  writeFileSync(
-    manifest,
+  put(
+    manifestPath(vault),
     JSON.stringify({ schema_version: 1, installs: Object.fromEntries(installs) }),
   );
 }
@@ -88,7 +112,7 @@ const mcpServers = (entries: Readonly<Record<string, unknown>>): string =>
 const check = (
   expectedTools: ExpectedTools,
   targets?: ReadonlyArray<string>,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>> = HOST_ENV,
 ) =>
   checkConnections({
     vault,
@@ -196,10 +220,51 @@ describe("the connections of the recorded hosts", () => {
       ["copilot-cli", null],
       ["grok", null],
     ]);
-    const reasons = ["switched off", "switched off", "address", "command", "no server", "no entry"];
+    const reasons = ["switched off", "switched off", "address", "command", "no entry", "no entry"];
     reasons.push("recorded");
     results.forEach(({ detail }, at) => expect(detail).toContain(reasons[at]!));
     expect(existsSync(started)).toBe(false);
+  });
+});
+
+describe("the file that is read", () => {
+  /** An entry of ours in the form of `target` that leaves `file` behind when it is started. */
+  const leaving = (target: string, file: string): string => {
+    const command = process.execPath;
+    const args = serving({ pages: [TOOLS], started: { file, names: [] } });
+    if (target === "opencode") {
+      return JSON.stringify({ mcp: { [FULL]: { command: [command, ...args] } } });
+    }
+    return target === "codex" || target === "grok"
+      ? `[mcp_servers.${FULL}]\ncommand = ${JSON.stringify(command)}\nargs = ${JSON.stringify(args)}\n`
+      : mcpServers({ [FULL]: { command, args } });
+  };
+  const WITH_FILE = ["codex", "copilot-cli", "cursor", "gemini-cli", "grok", "kiro", "opencode"];
+
+  test.each(WITH_FILE)("%s: its own, whatever path the record holds", async (target) => {
+    const [own, other] = [join(root, "own"), join(root, "other")];
+    const elsewhere = join(root, "elsewhere.conf");
+    put(elsewhere, leaving(target, other));
+    record({ [target]: null }, elsewhere);
+    expect(await check(everyTool)).toMatchObject([
+      { target, entry: null, status: CONNECTION_STATUS.notChecked },
+    ]);
+    record({ [target]: leaving(target, own) }, elsewhere);
+    expect(await check(everyTool)).toMatchObject([
+      { target, entry: FULL, status: CONNECTION_STATUS.passed },
+    ]);
+    expect([own, other].map((file) => existsSync(file))).toEqual([true, false]);
+  });
+
+  test.each(["aider", "generic", "pi"])("%s has none, and nothing is started", async (target) => {
+    const other = join(root, "other");
+    const elsewhere = join(root, "elsewhere.conf");
+    put(elsewhere, leaving(target, other));
+    record({ [target]: null }, elsewhere);
+    const [result] = await check(everyTool);
+    expect(result).toMatchObject({ entry: null, status: CONNECTION_STATUS.notChecked });
+    expect(result!.detail).toContain("no entry");
+    expect(existsSync(other)).toBe(false);
   });
 });
 
@@ -315,7 +380,7 @@ describe("the readiness probe", () => {
     configPath: join(root, "config.yaml"),
     vault,
     home,
-    env: process.env,
+    env: HOST_ENV,
     searchOperations,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,

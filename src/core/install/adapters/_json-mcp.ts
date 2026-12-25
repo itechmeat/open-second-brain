@@ -59,6 +59,7 @@ import {
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
+  type HostPlace,
   type InstallAdapter,
   type InstallEnv,
   type InstallPlan,
@@ -77,7 +78,7 @@ export interface JsonMcpAdapterSpec extends MergeOpts {
   readonly target: InstallTargetId;
   readonly label: string;
   /** Resolves the absolute path to the runtime's config file. */
-  resolveConfigPath(env: InstallEnv): string;
+  resolveConfigPath(place: HostPlace): string;
   /** Extra notes attached to `detect.notes` / plan output. */
   readonly notes?: ReadonlyArray<string>;
   /** Plan-level post-install reminders (e.g. "restart Cursor app"). */
@@ -201,6 +202,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
     target: spec.target,
     label: spec.label,
     ...(spec.hostKeys && { hostKeys: spec.hostKeys }),
+    entriesFile: (place: HostPlace) => spec.resolveConfigPath(place),
 
     detect(env: InstallEnv): DetectResult {
       const path = spec.resolveConfigPath(env);

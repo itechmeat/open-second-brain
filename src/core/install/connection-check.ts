@@ -1,8 +1,10 @@
 /**
  * Try the connections of the recorded hosts: each of our entries in the file
- * a host keeps is started as it stands there and has to list the tools this
- * version lists for the same arguments and settings (`wire-probe.ts`). What
- * cannot be tried is an outcome of its own with its reason, never a pass.
+ * a host reads is started as it stands there and has to list the tools this
+ * version lists for the same arguments and settings (`wire-probe.ts`). Which
+ * file that is follows from the host (`InstallAdapter.entriesFile`); the
+ * install record says only which hosts there are. What cannot be tried is an
+ * outcome of its own with its reason, never a pass.
  */
 
 import { readFileSync } from "node:fs";
@@ -11,7 +13,7 @@ import { registerRecordedAdapters } from "./adapters/recorded.ts";
 import { readManifest } from "./manifest.ts";
 import { runScriptIndex } from "./payload.ts";
 import { readRegisteredEntries, type RegisteredCommandEntry } from "./registered-entries.ts";
-import type { ManifestEntry } from "./types.ts";
+import type { HostPlace, InstallAdapter, ManifestEntry } from "./types.ts";
 import { probeWire, startEnvironment, WIRE_END_BUDGET_MS } from "./wire-probe.ts";
 
 /** How long `o2b setup` and `o2b install --check` wait for the answers of a server. */
@@ -87,7 +89,7 @@ export async function checkConnections(
   const found: Array<ConnectionResult | Trial> = [];
   for (const target of check.targets ?? Object.keys(installs)) {
     const recorded = Object.hasOwn(installs, target) ? installs[target] : undefined;
-    for (const item of entriesOf(target, recorded, registry.get(target)?.hostKeys)) {
+    for (const item of entriesOf(target, recorded, registry.get(target), check)) {
       // The names of one entry after those of another, from an environment of its own.
       // oxlint-disable-next-line no-await-in-loop
       found.push("status" in item ? item : await trialOf(target, item, check));
@@ -104,13 +106,14 @@ function notChecked(target: string, entry: string | null, detail: string): Conne
 function entriesOf(
   target: string,
   recorded: ManifestEntry | undefined,
-  hostKeys: ReadonlyArray<string> | undefined,
+  adapter: InstallAdapter | undefined,
+  place: HostPlace,
 ): ReadonlyArray<ConnectionResult | RegisteredCommandEntry> {
   if (recorded === undefined) {
     return [notChecked(target, null, "no registration of this host is recorded")];
   }
-  const path = recorded.config_path;
-  if (path === null) {
+  const path = recorded.config_path === null ? undefined : adapter?.entriesFile?.(place);
+  if (path === undefined) {
     return [notChecked(target, null, "the host keeps no entry in a file Open Second Brain writes")];
   }
   let raw: string;
@@ -119,7 +122,7 @@ function entriesOf(
   } catch (err) {
     return [notChecked(target, null, `${path} could not be read: ${(err as Error).message}`)];
   }
-  const entries = readRegisteredEntries(raw, hostKeys);
+  const entries = readRegisteredEntries(raw, adapter?.hostKeys);
   if (entries.length === 0) {
     return [notChecked(target, null, `${path} names no server of Open Second Brain`)];
   }

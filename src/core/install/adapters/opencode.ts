@@ -96,6 +96,7 @@ import {
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
+  type HostPlace,
   type InstallEnv,
   type InstallPlan,
   type InstallStep,
@@ -117,13 +118,13 @@ const V1_SHAPE_PATH: ReadonlyArray<string> = Object.freeze(["mcp"]);
 const OUR_KEYS = [O2B_KEY_FULL, O2B_KEY_WRITER] as const;
 const FIX_HINT = "o2b install --target opencode --apply";
 
-function opencodeDir(env: InstallEnv): string {
+function opencodeDir(env: HostPlace): string {
   const xdg = env.env["XDG_CONFIG_HOME"];
   const base = xdg && xdg.length > 0 ? xdg : join(env.home, ".config");
   return join(base, "opencode");
 }
 
-function configPath(env: InstallEnv): string {
+function configPath(env: HostPlace): string {
   const dir = opencodeDir(env);
   const jsonc = join(dir, JSONC_FILENAME);
   // `.jsonc` is the config only when it is the only file present; with

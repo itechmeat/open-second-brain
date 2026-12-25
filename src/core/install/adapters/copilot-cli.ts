@@ -78,6 +78,7 @@ import {
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
+  type HostPlace,
   type InstallAdapter,
   type InstallEnv,
   type InstallPlan,
@@ -214,7 +215,7 @@ export function resetCopilotRunner(): void {
 
 // ---------- helpers ----------
 
-function fallbackPath(env: InstallEnv): string {
+function fallbackPath(env: HostPlace): string {
   const xdg = env.env["XDG_CONFIG_HOME"];
   const base = xdg && xdg.length > 0 ? xdg : join(env.home, ".config");
   return join(base, "github-copilot", "mcp.json");
@@ -360,6 +361,7 @@ function uninstallViaFile(
 export const copilotCliAdapter: InstallAdapter = {
   target: TARGET,
   label: LABEL,
+  entriesFile: fallbackPath,
 
   detect(env: InstallEnv): DetectResult {
     const cliAvailable = activeRunner.available();

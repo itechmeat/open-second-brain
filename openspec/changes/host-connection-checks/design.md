@@ -70,7 +70,7 @@ Copies are not pruned: they appear only when an entry changes, as for instructio
 | The host keeps no entry in a file we write | not checked, with the reason |
 
 5. Setup for a host with an adapter replaces its in-process check by this one. For a host with its own plugin mechanism it keeps the in-process check and prints "connection: not checked" with the reason. `--check` runs the same check. The readiness report gets the probe `connections`, all hosts at once.
-6. Only entries under our own names are started. No value of the environment is printed.
+6. Only entries under our own names are started, and only from the file the host itself reads. The adapter names it from the home folder and the environment (`entriesFile`); the path in the install record does not decide it, because the record can come from the folder of the brain. A host without such a file (Aider, Pi, `generic`) is not checked. No value of the environment is printed.
 7. A server does the daily upkeep of its brain after the first `tools/list` and may start a dream at `initialize`. A check must not set that off. It therefore starts the server with a variable of its own, `OPEN_SECOND_BRAIN_CONNECTION_CHECK`, above the environment of the entry. A server that sees it answers and does nothing else: no upkeep, no migration, no dream, no repair, no shared process. It is no setting and stands in no list of settings. Turning the single switches off was rejected: with the migration off the upgrade of an old brain would start by itself. A program of an earlier version does not know the variable and does what it does for its host.
 8. The check covers the registered command, not a shared server behind it, which `o2b mcp status` reports.
 

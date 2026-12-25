@@ -108,6 +108,7 @@ import {
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
+  type HostPlace,
   type InstallAdapter,
   type InstallEnv,
   type InstallPlan,
@@ -211,11 +212,11 @@ export function resetCodexRunner(): void {
  * the session roots, and two copies of a relocation rule is two answers
  * waiting to disagree.
  */
-function codexHome(env: InstallEnv): string {
+function codexHome(env: HostPlace): string {
   return resolveCodexHome({ home: env.home, env: env.env });
 }
 
-function configPath(env: InstallEnv): string {
+function configPath(env: HostPlace): string {
   return join(codexHome(env), "config.toml");
 }
 
@@ -399,6 +400,7 @@ export const codexAdapter: InstallAdapter = {
   label: LABEL,
   // The switch of a server: https://learn.chatgpt.com/docs/config-file/config-reference
   hostKeys: ["enabled"],
+  entriesFile: configPath,
 
   detect(env: InstallEnv): DetectResult {
     const path = configPath(env);

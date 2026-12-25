@@ -66,6 +66,7 @@ import type {
   ApplyOpts,
   ApplyResult,
   DetectResult,
+  HostPlace,
   InstallEnv,
   InstallPlan,
   ManifestEntry,
@@ -82,12 +83,12 @@ const LABEL = "Grok Build";
 const FIX_HINT = "o2b install --target grok --apply";
 const SERVER_NAMES = [O2B_KEY_FULL, O2B_KEY_WRITER] as const;
 
-function grokHome(env: InstallEnv): string {
+function grokHome(env: HostPlace): string {
   const override = env.env["GROK_HOME"];
   return override && override.length > 0 ? override : join(env.home, ".grok");
 }
 
-function configPath(env: InstallEnv): string {
+function configPath(env: HostPlace): string {
   return join(grokHome(env), "config.toml");
 }
 
@@ -221,6 +222,7 @@ export const grokAdapter = {
   label: LABEL,
   // The switch of a server, as `grok mcp disable` writes it.
   hostKeys: ["enabled"],
+  entriesFile: configPath,
 
   /**
    * The status vocabulary has a member for "this machine is not one this
