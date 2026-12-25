@@ -65,8 +65,16 @@ import {
 } from "../decision-model/questions.ts";
 import { runDecision } from "../decision-model/run.ts";
 import type { DecisionRunResult } from "../decision-model/index.ts";
-import { buildCandidateState, mayLeaveMachine } from "../decision-model/state.ts";
-import { pageVisibility } from "../paths/index.ts";
+import {
+  buildCandidateState,
+  decisionTextLeavesMachine,
+  mayLeaveMachine,
+} from "../decision-model/state.ts";
+import {
+  declaresVisibilityUnclearly,
+  pageVisibility,
+  remoteDenyVisibilityTokens,
+} from "../paths/index.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../redactor.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import {
@@ -115,6 +123,12 @@ interface SkillEgressText {
   readonly privateRegions: ReadonlyArray<string> | null;
 }
 
+const WITHHELD_SKILL: SkillEgressText = Object.freeze({
+  fullText: "",
+  visibility: null,
+  privateRegions: null,
+});
+
 export interface DecisionSkillAttachmentOptions extends BuildSkillAttachmentOptions {
   readonly protectToOwner: OwnerProtection;
   readonly config: ResolvedDecisionModelConfig | null | undefined;
@@ -128,17 +142,23 @@ export interface DecisionSkillAttachmentOptions extends BuildSkillAttachmentOpti
   readonly tokenImpact?: boolean;
 }
 
-function readSkillForEgress(skill: SkillEntry): SkillEgressText {
+/**
+ * The text of one skill and its privacy facts. A model on another machine is
+ * judged by the page rule of every other text that leaves: a visibility that
+ * cannot be told is null, and an informal privacy marker reserves the skill.
+ */
+function readSkillForEgress(skill: SkillEntry, leavesMachine: boolean): SkillEgressText {
   try {
     const raw = readFileSync(skill.skillFile, "utf8");
+    if (leavesMachine && declaresVisibilityUnclearly(raw)) return WITHHELD_SKILL;
     const [meta, body] = parseFrontmatterText(raw);
     return {
       fullText: `${skill.description}\n\n${body.trim()}`,
-      visibility: pageVisibility(meta),
+      visibility: leavesMachine ? remoteDenyVisibilityTokens(meta) : pageVisibility(meta),
       privateRegions: privateRegionTexts(raw),
     };
   } catch {
-    return { fullText: "", visibility: null, privateRegions: null };
+    return WITHHELD_SKILL;
   }
 }
 
@@ -268,11 +288,10 @@ export async function buildSkillAttachmentWithDecision(
   if (shortlist.length === 0) return notApplied();
 
   const byName = new Map(opts.skills.map((s) => [s.name, s]));
+  const leavesMachine = decisionTextLeavesMachine({ config: cfg, env: opts.env });
   const egress = shortlist.map((item): SkillEgressText => {
     const skill = byName.get(item.name);
-    return skill === undefined
-      ? { fullText: "", visibility: null, privateRegions: null }
-      : readSkillForEgress(skill);
+    return skill === undefined ? WITHHELD_SKILL : readSkillForEgress(skill, leavesMachine);
   });
   // Names that may not appear in a record, known before any request so a
   // record written early (cost gate, budget) masks them too.

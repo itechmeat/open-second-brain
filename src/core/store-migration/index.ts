@@ -21,6 +21,7 @@ export type {
   StoreMigrationUpdateGroup,
   StoreMigrationTransitionGroup,
   StoreMigrationLaneRepairGroup,
+  StoreMigrationMarkerGroup,
   StoreMigrationRelocationGroup,
   StoreMigrationStateGroup,
   StoreMigrationReportGroup,

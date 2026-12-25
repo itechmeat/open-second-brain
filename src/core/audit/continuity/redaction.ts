@@ -10,8 +10,8 @@ import {
   REDACTION_PLACEHOLDER,
   redactRawOutput,
   siblingPairDeclaresSecret,
+  stripPrivateAndSignIn,
   stripPrivateRegions,
-  stripSignInSecrets,
 } from "../../redactor.ts";
 
 export interface SafePayloadResult {
@@ -134,7 +134,7 @@ export function safeContinuityPayload(
       // quadratic on a run of open tags (21.8 s at 720 KB).
       if (privateRegionTexts(value).length > 0) sawPrivate = true;
       const stripped = stripPrivateRegions(value);
-      const redacted = redactRawOutput(stripSignInSecrets(stripped));
+      const redacted = redactRawOutput(stripPrivateAndSignIn(value));
       if (redacted.includes(REDACTION_PLACEHOLDER) && redacted !== stripped) sawRedaction = true;
       return redacted;
     }

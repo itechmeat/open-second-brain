@@ -306,6 +306,15 @@ export function expectHookCrash(call: () => unknown, crash: string): void {
   throw new Error(`the call was expected to stop at the hook that throws "${crash}"`);
 }
 
+/** The `migrated` mark of a record the first machine imported, of an item no other machine has. */
+export const FIRST_MACHINE_MARK = {
+  key: "Brain/log/2026-10-31.dev-a.jsonl#1",
+  sum: "0".repeat(64),
+  part: 0,
+  parts: 1,
+  vault: null,
+} as const;
+
 export const TINY_LOG = "Brain/log/2026-11-05.dev-a.jsonl";
 
 export function logRow(n: number, text = `row ${n}`): string {
@@ -603,7 +612,11 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             stream: "events",
             kind: "note",
             agent: "t",
-            body: { text: "first-machine-record" },
+            body: {
+              text: "first-machine-record",
+              // The mark of a migration whose completion has not arrived.
+              ...(initial === "unfinished" ? { migrated: FIRST_MACHINE_MARK } : {}),
+            },
           });
           const eventPath = join(b.storeRoot, "shared", ...record.rel.split("/"));
           let savedShard: string | null = null;
@@ -611,25 +624,28 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             savedShard = readFileSync(eventPath, "utf8");
             rmSync(eventPath, { force: true });
           }
-          appendRecord(writer, {
-            partition: "shared",
-            stream: MIGRATION_STREAM,
-            kind: "migration-done",
-            agent: "t",
-            body: {
-              authority: "human",
-              vault_id: null,
-              device: "dev-a",
-              cuts: {
-                shared: {
-                  cut: [{ shard: record.rel, count: 2, last: record.record.id }],
-                  cut_hash: "hash",
+          const complete = (): void => {
+            appendRecord(writer, {
+              partition: "shared",
+              stream: MIGRATION_STREAM,
+              kind: "migration-done",
+              agent: "t",
+              body: {
+                authority: "human",
+                vault_id: null,
+                device: "dev-a",
+                cuts: {
+                  shared: {
+                    cut: [{ shard: record.rel, count: 2, last: record.record.id }],
+                    cut_hash: "hash",
+                  },
                 },
+                imported: 1,
               },
-              imported: 1,
-            },
-          });
-          context = { mode: null, eventPath, savedShard };
+            });
+          };
+          if (initial !== "unfinished") complete();
+          context = { mode: null, eventPath, savedShard, lastId: record.record.id, complete };
         }
         break;
       case "removalAfterVerifiedCopy":
@@ -931,6 +947,10 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               if (typeof saved === "string") {
                 writeFileSync(String(context["eventPath"]), saved);
               }
+              return;
+            }
+            if (choice === "completion") {
+              (context["complete"] as () => void)();
               return;
             }
             if (choice !== "other") throw new Error(`unexpected deliver choice ${choice}`);
@@ -1302,7 +1322,11 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           } catch {
             // no manifest yet
           }
-          const records = countMigrated(b.storeRoot);
+          // The line that says the import begins is no part of the tree the model holds.
+          const begun = b
+            .records()
+            .filter((r) => r.body["event_type"] === "store-migration-import").length;
+          const records = countMigrated(b.storeRoot) - begun;
           return {
             surfaces,
             sources,
@@ -1361,10 +1385,12 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           }
           const shard = new Set<string>();
           for (const record of rows) {
-            if (record.id === cutLastId) shard.add("last");
+            if (record.id === context["lastId"]) shard.add("last");
             else if (record.kind === "note") shard.add("other");
           }
           return {
+            marks: rows.some((r) => r.device === "dev-a" && r.body["migrated"] !== undefined),
+            completion: done !== undefined,
             cutCount,
             cutLast: cutLastId === "" ? "" : "last",
             shard: sorted(shard),

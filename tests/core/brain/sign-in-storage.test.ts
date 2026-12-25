@@ -25,7 +25,7 @@ import {
   DEFAULT_SUMMARY_MARKERS,
 } from "../../../src/core/delivery/post-compact-audit.ts";
 import { extractPreCompactRecords } from "../../../src/core/delivery/pre-compact-extract.ts";
-import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
+import { buildHandoffNote, writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { processDirsEnv, restrictToOwner } from "../../../src/core/runtime/index.ts";
 import { writeCaptureNote } from "../../../src/core/sources/capture/capture-note.ts";
 import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
@@ -239,6 +239,21 @@ describe("received text is stored without sign-in secrets", () => {
     expect(made).not.toContain(CODE);
     expect(made).not.toContain(LINK_VALUE);
     expect(made).toContain(KEPT);
+  });
+
+  test("a code whose words stand in a private region", () => {
+    const text = `<private>Your login code is</private> ${CODE}, ${KEPT}`;
+    const turn = { role: "user" as const, text, turnId: "t", timestamp: "2026-08-16T12:00:00Z" };
+    const kept = [
+      buildHandoffNote([turn], { sessionId: "s", agent: "a", now: NOW }),
+      sanitizePayloadText(text),
+      JSON.stringify(safeContinuityPayload({ note: text })),
+    ];
+    for (const out of kept) {
+      expect(out).not.toContain(CODE);
+      expect(out).not.toContain("Your login code");
+      expect(out).toContain(KEPT);
+    }
   });
 
   test("no digest is made from the code itself", () => {

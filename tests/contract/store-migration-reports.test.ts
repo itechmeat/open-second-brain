@@ -1479,7 +1479,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       run_id: "migrate-20261218T120000000Z",
       device: "dev-a",
       store_root: "<root>/store",
-      imported: 25,
+      imported: 26,
       passes: 2,
       unparseable: 1,
       unparseable_archive:
@@ -1554,8 +1554,8 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterMigrate: {
       shards: "<id>",
-      shardDigest: "0323d773618dc594cbec31f5a07149b7a65dd6455ae94bb568edc0fb1daa8f3f",
-      treeDigest: "1a7a2a1552c6b2d4df7c5db1c2bb7efeed9a97e0bac21d21535388726f7a7cf3",
+      shardDigest: "4c8f1b4d8a9dfe192fe5733b75ba9ae2087a0335cfd708653ad2f99c2495322b",
+      treeDigest: "fc3c685ac484954f6e71a5960db60fa456812d33a69aac7cf789cb5897120667",
     },
     transitionReport: {
       status: "imported",
@@ -1568,15 +1568,15 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterTransition: {
       shards: "<id>",
-      shardDigest: "37c9093e7d907fc3a4206dd4dffd23c2f615702f747df738b352afdad4d03b76",
-      treeDigest: "292a29e23a25d3b706e6a69963513aac91b5eec14471803a463531da5e087181",
+      shardDigest: "63c39a72a206a9315f63a9baf08dfe1e1a74b5094de95cfbbcd0576de45e9505",
+      treeDigest: "30132d97fe132993df4389e73f54ade02ad5006ca5c9bfaf7fa7fbfc00f9d020",
     },
     rollbackReport: {
       ok: true,
       device: "dev-a",
       restored_files: 14,
       restored_backups: 3,
-      replayed: ["<id>", "<id>"],
+      replayed: ["<id>", "<id>", "<id>"],
       no_legacy_form: {
         "migration-cohort": 1,
         "migration-done": 1,
@@ -1594,8 +1594,8 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRollback: {
       shards: "<id>",
-      shardDigest: "9aefe470595e59fe14d432fb6d7876300e53900a62c327ca326173d7aa6365c1",
-      treeDigest: "458485cf8162a03700d0912b6a0959f7043667933882fb2523848cd544f4d19b",
+      shardDigest: "0b50695222988a2b241d74a38c54864bc71412030cf88534f6f3ecd185c14f4b",
+      treeDigest: "1c6123eecc504e76eda0750e99adfd4d0bacb5386d8cf55fc5c7c955acb82408",
     },
     reMigrateReport: {
       mode: "migration",
@@ -1603,7 +1603,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       run_id: "migrate-20261218T120000000Z",
       device: "dev-a",
       store_root: "<root>/store",
-      imported: 1,
+      imported: 2,
       passes: 2,
       unparseable: 1,
       unparseable_archive:
@@ -1680,8 +1680,8 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterReMigrate: {
       shards: "<id>",
-      shardDigest: "565c550d419c37730e12e8614408bc9b924c4fe4caacd848410b4431703ff7d5",
-      treeDigest: "4c26aa424126b83a56c20e42f41d7782b05552c75abcb3673772b33e500b3793",
+      shardDigest: "38149d2c652604529378c1aae7bbddbd01d210230543201fa86c65eefa0dca69",
+      treeDigest: "6e21558cee081ae020d19c6109fe4801c62a62e70fbd7fd3eea950997a52dcb3",
     },
     removalReport: {
       removed: true,
@@ -1695,7 +1695,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       skipped_sizes: [
         {
           path: "Brain/log/2026-12-18.dev-a.md",
-          bytes: 236,
+          bytes: 426,
         },
         {
           path: ".open-second-brain/brain.sqlite",
@@ -1706,7 +1706,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
           bytes: 13,
         },
       ],
-      skipped_bytes: 265,
+      skipped_bytes: 455,
       forced: true,
       stopped: [],
       tree_already_left: false,
@@ -1728,7 +1728,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRemoval: {
       shards: "<id>",
-      shardDigest: "a553e5f5f880ee0a91acd60155d6434daa17b676af13fd622a41a0e1761236c9",
+      shardDigest: "22e4a660d467c334b56c56a2b18785970fce0c1439d29b52a4da12003a7daf8e",
       treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     },
   },

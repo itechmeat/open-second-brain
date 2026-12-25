@@ -86,8 +86,9 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
   schedule("oneRunnerPerVault", "live", [attempt("rollback")]),
   schedule("backupBeforeImport", "two", [attempt("verifyBackup"), attempt("importRecords")]),
   schedule("importOnce", "ready", [attempt("runCrashA"), resume("resume")]),
-  schedule("laterMachineWaitsForCut", "short", [
+  schedule("laterMachineWaitsForCut", "unfinished", [
     attempt("laterMigrate"),
+    deliver("completion"),
     deliver("other"),
     attempt("laterMigrate"),
   ]),

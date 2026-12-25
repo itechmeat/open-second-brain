@@ -41,7 +41,7 @@ import { dirname, resolve } from "node:path";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { HeldPageUnreadableError, keepHeldFieldsInText, readPageToReplace } from "../../vault.ts";
 import { renderGitDigest } from "./digest.ts";
-import { repoKey as deriveRepoKey } from "./identity.ts";
+import { gitDigestPath, repoKey as deriveRepoKey } from "./identity.ts";
 import {
   isRepository,
   readCommitsBySha,
@@ -56,7 +56,6 @@ import {
 import type { GitCommit, GitHistoryEntry, GitTag } from "./reader.ts";
 import {
   appendGitRecords,
-  gitDigestPath,
   gitStatePath,
   listGitCommits,
   listGitTags,

@@ -42,14 +42,17 @@ import {
   type EmbeddingSpendPlan,
   FORCE_COST_FLAG,
   formatEstimatedUsd,
-  planEmbeddingSpend,
   priceSpendPlan,
   unpricedRefusalMessage,
 } from "./embedding-spend.ts";
 import { embeddingPriceRecommendations } from "./price-recommendations.ts";
 import type { EmbeddingPriceSource } from "./embeddings/pricing.ts";
 import { makeProvider } from "./embeddings/provider.ts";
-import { resolveProviderConsent, providerConsentIsDeclined } from "./provider-consent.ts";
+import {
+  embeddingTextLeavesMachine,
+  providerConsentIsDeclined,
+  resolveProviderConsent,
+} from "./provider-consent.ts";
 import {
   embeddingSignature,
   isStaleSignature,
@@ -101,6 +104,8 @@ import {
 } from "./store/writer-lock.ts";
 import {
   describeUnreadableIndex,
+  type IndexPeek,
+  peekReadonlyIndex,
   CHUNKER_VERSION_STATE_KEY,
   EMBEDDING_PREFIX_QUERY_STATE_KEY,
   EMBEDDING_PREFIX_PASSAGE_STATE_KEY,
@@ -118,7 +123,7 @@ import {
   formatEmbedderRecordContradiction,
   readEmbedderRecordCensusSync,
 } from "./store/embedder-audit.ts";
-import { peekPendingVectorsSync } from "./store/counts.ts";
+import { peekPendingVectorsSync, type PendingVectorTally } from "./store/counts.ts";
 import { peekVisibilityColumnCensus } from "./store/visibility-tag.ts";
 import { indexedSnapshotStale, Store } from "./store.ts";
 import {
@@ -143,14 +148,36 @@ import { purgeStoreRecords } from "./brain-store/ingest.ts";
 import { STORE_INDEX_GENERATION_KEY } from "./brain-store/constants.ts";
 import { STORE_RECORD_PATH_PREFIX } from "../sources/provenance/store-record-path.ts";
 import {
+  cacheForRecheck,
+  type FrontmatterCache,
+  pageTextForRemote,
+  readCachedFrontmatterEntry,
+} from "../sources/provenance/reach-read.ts";
+import {
+  carriesPrivateText,
+  PRIVATE_REGION_PLACEHOLDER,
+  privateRegionTexts,
+  stripPrivateRegions,
+} from "../redactor.ts";
+import {
   callableVisibilitySurfaces,
   excludedCallableVisibilitySurfaces,
 } from "./visibility-surface-registry.ts";
 import type { ChunkInput } from "./store/chunks.ts";
 import type { LinkInput } from "./store/links.ts";
-import type { ChunkHoldExclusion, PendingVectorScope } from "./store/chunks.ts";
+import {
+  chunkContent,
+  countChunks,
+  type ChunkHoldExclusion,
+  findPendingChunkPages,
+  type PendingChunkPage,
+  type PendingVectorScope,
+} from "./store/chunks.ts";
 import {
   chunkWindowDiagnosticCode,
+  EMBEDDING_WITHHELD_REASON,
+  type EmbeddingWithheld,
+  type EmbeddingWithheldReason,
   CHUNK_HOLD_REASON,
   type ChunkWindowCensus,
   type EmbedderRecordCensus,
@@ -168,7 +195,7 @@ import {
 import { SearchError } from "./search-error.ts";
 import type { ValidityWindow } from "./validity.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
-import { remoteDenyVisibilityTokens } from "../paths/index.ts";
+import { remoteDenyVisibilityTokens, visibilityIsUnclear } from "../paths/index.ts";
 import { closeDatabase } from "../sqlite-close.ts";
 import { renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
 import {
@@ -185,15 +212,22 @@ import {
   writeParkMarker,
 } from "./store/lifecycle.ts";
 import {
+  bothHeldReleaseStep,
   countStoredEmbeddings,
+  keeperOf,
   keptParkedIndexes,
-  keptParkedReasons,
-  parkedIndexPaths,
+  liveIndexGoneRefusal,
+  onlyCopyParkedRefusal,
   parkedIndexReleaseStep,
   parkedIndexStates,
   plainParkedTarget,
+  superfluousIndex,
   unreadableParkedRefusal,
+  weighParkedIndexes,
+  type Holding,
   type KeptParkedIndex,
+  type LiveIndex,
+  type ParkedIndexStatus,
   type ParkedIndexTarget,
 } from "./parked-index.ts";
 import { finishInterruptedSetAsides } from "./parked-set-aside.ts";
@@ -270,6 +304,8 @@ interface MutableStats {
   /** Held-back-over-window chunks (F2); frozen out of the stats when zero. */
   embeddingsHeld: number;
   heldChunks: HeldChunkRecord[];
+  /** What the phase kept from a provider on another machine, when it did. */
+  embeddingsWithheld: EmbeddingWithheld | undefined;
   errors: Array<{ readonly path: string; readonly message: string }>;
   frontmatterNotices: DegradationNotice[];
   relationViolations: IndexStats["relationViolations"];
@@ -304,6 +340,7 @@ function newStats(): MutableStats {
     // zero means the frozen stats carry neither hold field at all.
     embeddingsHeld: 0,
     heldChunks: [],
+    embeddingsWithheld: undefined,
     errors: [],
     frontmatterNotices: [],
     relationViolations: [],
@@ -351,6 +388,7 @@ function freezeStats(s: MutableStats, durationMs: number): IndexStats {
     ...(s.embeddingsHeld === 0
       ? {}
       : { embeddingsHeld: s.embeddingsHeld, heldChunks: Object.freeze([...s.heldChunks]) }),
+    ...(s.embeddingsWithheld === undefined ? {} : { embeddingsWithheld: s.embeddingsWithheld }),
     errors: Object.freeze([...s.errors]),
     frontmatterNotices: Object.freeze([...s.frontmatterNotices]),
     relationViolations: Object.freeze([...s.relationViolations]),
@@ -1187,7 +1225,9 @@ function censusChunkWindow(
  */
 async function formatChunkWindowMeasured(
   census: Extract<ChunkWindowCensus, { verdict: "over-window" | "estimate-undecided" }>,
+  withTotal: boolean,
 ): Promise<string> {
+  const total = withTotal ? ` of ${census.chunksMeasured}` : "";
   const { requireNextStep } = await import("../answers/next-step.ts");
   const step = requireNextStep(chunkWindowDiagnosticCode(census));
   const levers =
@@ -1195,7 +1235,7 @@ async function formatChunkWindowMeasured(
     `${CHUNK_SIZE_CONFIG_KEY}, or exclude the page from embedding. Then run: ${step.nextCommand}`;
   if (census.verdict === "estimate-undecided") {
     return (
-      `${census.chunksUndecided} of ${census.chunksMeasured} indexed chunk(s) cannot be ` +
+      `${census.chunksUndecided}${total} indexed chunk(s) cannot be ` +
       `placed inside the ${census.windowTokens}-token input window declared for ` +
       `${census.model}: the census cannot bound a token window with character counts - the ` +
       `average-rate estimate reads high on ordinary prose, and non-Latin scripts and dense ` +
@@ -1209,7 +1249,7 @@ async function formatChunkWindowMeasured(
       ? ""
       : ` A further ${census.chunksUndecided} chunk(s) the census cannot place either way.`;
   return (
-    `${census.chunksOverWindow} of ${census.chunksMeasured} indexed chunk(s) cannot fit the ` +
+    `${census.chunksOverWindow}${total} indexed chunk(s) cannot fit the ` +
     `${census.windowTokens}-token input window declared for ${census.model} even at a ` +
     `conservative estimate; chunks proved over the window are held back from embedding ` +
     `rather than sent and truncated, and \`o2b search status\` names the held ones in its ` +
@@ -1256,6 +1296,8 @@ export interface EmbeddingPhaseTally {
    */
   embeddingsHeld?: number;
   heldChunks?: HeldChunkRecord[];
+  /** What this phase kept from a provider on another machine; absent when nothing was. */
+  embeddingsWithheld?: EmbeddingWithheld;
   /**
    * The cost gate's own verdict for this phase's census, set just before
    * the first provider call (t_9d155d0e). `forced` is true only when a
@@ -1303,6 +1345,232 @@ export interface EmbeddingPhaseOptions {
 
 /** One entry of the embedding phase's pending census. */
 type PendingCensusEntry = EmbeddingSpendPlan["pending"][number];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Which text an embedding provider may get
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** What may leave the machine of one page: nothing, or all but its private regions. */
+type PageForProvider =
+  | { readonly reason: EmbeddingWithheldReason }
+  | { readonly reason: null; readonly hash: string; readonly regions: ReadonlyArray<string> };
+
+/**
+ * The rule: a provider on another machine gets of a page what a caller on
+ * another machine may read ({@link pageTextForRemote}), without its private
+ * regions, which are cut as they are for every other endpoint.
+ */
+function judgePage(
+  vault: string | null,
+  path: string,
+  indexed: ReadonlyArray<string> | null,
+  cache: FrontmatterCache,
+): PageForProvider {
+  const page = pageTextForRemote(vault, path, indexed, cache);
+  if (page.refusal !== null) return { reason: EMBEDDING_WITHHELD_REASON[page.refusal] };
+  return { reason: null, hash: sha256Hex(page.text), regions: privateRegionTexts(page.text) };
+}
+
+/** `text` of a page without its private regions, or `null` when a part of one would remain. */
+function textForProvider(text: string, regions: ReadonlyArray<string>): string | null {
+  const stripped = stripPrivateRegions(text);
+  if (carriesPrivateText(stripped, regions)) return null;
+  // Nothing but cut regions: no text is left to embed.
+  if (stripped !== text && stripped.split(PRIVATE_REGION_PLACEHOLDER).join("").trim() === "") {
+    return null;
+  }
+  return stripped;
+}
+
+/**
+ * The same rule for a text taken from a page and not from the index: the
+ * text to send, or `null` when it stays. `leavesMachine` is the answer of
+ * `embeddingTextLeavesMachine` for the provider that would get it.
+ */
+export function embeddingTextGate(
+  vault: string | null,
+  leavesMachine: boolean,
+): (path: string, text: string) => string | null {
+  if (!leavesMachine) return (_path, text) => text;
+  const cache: FrontmatterCache = new Map();
+  return (path, text) => {
+    const page = judgePage(vault, path, [], cache);
+    return page.reason === null ? textForProvider(text, page.regions) : null;
+  };
+}
+
+/** The tokens of a visibility column, or `null` when it holds no measurement. */
+function measuredVisibility(column: string | null): ReadonlyArray<string> | null {
+  if (column === null) return null;
+  try {
+    const tokens: unknown = JSON.parse(column);
+    return Array.isArray(tokens) && tokens.every((t) => typeof t === "string") ? tokens : null;
+  } catch {
+    return null;
+  }
+}
+
+const WITHHELD_WORDS: Readonly<Record<EmbeddingWithheldReason, string>> = Object.freeze({
+  [EMBEDDING_WITHHELD_REASON.private]: "private",
+  [EMBEDDING_WITHHELD_REASON.unreadable]: "with a visibility that cannot be read",
+  [EMBEDDING_WITHHELD_REASON.internal]: "log or digest",
+  [EMBEDDING_WITHHELD_REASON.region]: "in the part with a private region only",
+});
+
+/** The counts of what stays, frozen and with their sentence; `null` when nothing does. */
+function embeddingWithheldOf(
+  pageReasons: ReadonlyMap<string, EmbeddingWithheldReason>,
+  records: number,
+  chunks: number,
+): EmbeddingWithheld | null {
+  if (chunks === 0) return null;
+  const reasons: Partial<Record<EmbeddingWithheldReason, number>> = {};
+  for (const reason of pageReasons.values()) reasons[reason] = (reasons[reason] ?? 0) + 1;
+  const parts = Object.values(EMBEDDING_WITHHELD_REASON).flatMap((reason) =>
+    reasons[reason] === undefined ? [] : [`${reasons[reason]} ${WITHHELD_WORDS[reason]}`],
+  );
+  const who = [
+    ...(parts.length === 0 ? [] : [`${pageReasons.size} page(s) (${parts.join(", ")})`]),
+    ...(records === 0 ? [] : [`${records} brain store record(s)`]),
+  ].join(" and ");
+  return Object.freeze({
+    pages: pageReasons.size,
+    records,
+    chunks,
+    reasons: Object.freeze(reasons),
+    detail:
+      `${who} stay out of embedding, because the ` +
+      "embedding provider is on another machine; search finds them by words",
+  });
+}
+
+/** The two reads the census makes, over an open store or a bare handle. */
+interface PendingReads {
+  readonly pages: (scope?: PendingVectorScope, hold?: ChunkHoldExclusion) => PendingChunkPage[];
+  readonly content: (chunkId: number) => string | null;
+}
+
+/** The pending chunks a provider on another machine may get, and the count of the rest. */
+interface OutboundCensus {
+  readonly pending: PendingCensusEntry[];
+  readonly withheld: EmbeddingWithheld | null;
+  /** Chunks whose page changed since it was indexed: still owed a vector, by the next index run. */
+  readonly changed: number;
+  /** The page and its hash behind each pending chunk. */
+  readonly pageOf: ReadonlyMap<number, { readonly path: string; readonly hash: string }>;
+  /** What the pages were read through. */
+  readonly cache: FrontmatterCache;
+}
+
+function outboundCensus(
+  reads: PendingReads,
+  config: Pick<ResolvedSearchConfig, "vault">,
+  scope: PendingVectorScope | undefined,
+  hold: ChunkHoldExclusion | undefined,
+  firstOwedOnly = false,
+): OutboundCensus {
+  const cache: FrontmatterCache = new Map();
+  const verdicts = new Map<string, PageForProvider>();
+  const pending: PendingCensusEntry[] = [];
+  const pageOf = new Map<number, { path: string; hash: string }>();
+  const reasons = new Map<string, EmbeddingWithheldReason>();
+  const records = new Set<string>();
+  let chunks = 0;
+  let changed = 0;
+  for (const row of reads.pages(scope, hold)) {
+    if (firstOwedOnly && pending.length + changed > 0) break;
+    let page = verdicts.get(row.path);
+    if (page === undefined) {
+      page = judgePage(config.vault, row.path, measuredVisibility(row.visibility), cache);
+      verdicts.set(row.path, page);
+    }
+    if (page.reason === null && page.hash !== row.documentHash) {
+      // The regions of the page as it is now say nothing of the text the
+      // index took from it before.
+      changed++;
+      continue;
+    }
+    let reason = page.reason;
+    if (page.reason === null) {
+      const content = reads.content(row.chunkId);
+      if (content === null) continue;
+      const text = textForProvider(content, page.regions);
+      if (text !== null) {
+        pending.push({ chunkId: row.chunkId, content: text });
+        pageOf.set(row.chunkId, { path: row.path, hash: page.hash });
+        continue;
+      }
+      reason = EMBEDDING_WITHHELD_REASON.region;
+    }
+    chunks++;
+    if (row.path.startsWith(STORE_RECORD_PATH_PREFIX)) records.add(row.path);
+    else reasons.set(row.path, reason!);
+  }
+  // Both stay for the same reason, a reservation. The count names the pages
+  // whose mark cannot be read apart, because their owner may want to mend it.
+  for (const [path, reason] of firstOwedOnly ? [] : reasons) {
+    if (reason !== EMBEDDING_WITHHELD_REASON.private) continue;
+    const { meta } = readCachedFrontmatterEntry(cache, config.vault, path);
+    if (visibilityIsUnclear(meta)) reasons.set(path, EMBEDDING_WITHHELD_REASON.unreadable);
+  }
+  const withheld = embeddingWithheldOf(reasons, records.size, chunks);
+  return { pending, withheld, changed, pageOf, cache };
+}
+
+function storeReads(store: Store): PendingReads {
+  return {
+    pages: (scope, hold) => store.findPendingChunkPages(scope, hold),
+    content: (chunkId) => store.chunkContent(chunkId),
+  };
+}
+
+/** What stays out of embedding when that is all that waits, else `null`; reads up to the first page owed. */
+function withheldWhenNothingIsOwed(
+  store: Store,
+  config: ResolvedSearchConfig,
+): EmbeddingWithheld | null {
+  const hold = chunkHoldExclusion(config) ?? undefined;
+  const census = outboundCensus(storeReads(store), config, undefined, hold, true);
+  return census.pending.length + census.changed > 0 ? null : census.withheld;
+}
+
+/** Options of {@link planEmbeddingSpend}. */
+export interface EmbeddingSpendPlanOptions {
+  /** Path scope of the pending census; vault-wide when absent. */
+  readonly scope?: PendingVectorScope;
+  /** A forced plan never blocks. */
+  readonly forced?: boolean;
+}
+
+/** A spend plan with what its census kept from the provider. */
+export interface PendingSpendPlan extends EmbeddingSpendPlan {
+  readonly withheld: EmbeddingWithheld | null;
+  /** Chunks that wait for an index run first: their page changed since the last one. */
+  readonly changed: number;
+}
+
+/**
+ * Plan the spend of embedding every pending chunk in scope. Reads only:
+ * {@link runEmbeddingPhase} remains the only spender and throws on a
+ * blocked verdict. Chunks held under the config's own key are not
+ * pending, and neither is text that may not reach the provider: both leave
+ * the census before they can be priced.
+ */
+export function planEmbeddingSpend(
+  store: Store,
+  config: ResolvedSearchConfig,
+  opts: EmbeddingSpendPlanOptions = {},
+): PendingSpendPlan {
+  const hold = chunkHoldExclusion(config) ?? undefined;
+  const census = embeddingTextLeavesMachine(config.semantic)
+    ? outboundCensus(storeReads(store), config, opts.scope, hold)
+    : { pending: store.findChunksWithoutEmbeddings(opts.scope, hold), withheld: null, changed: 0 };
+  return {
+    ...priceSpendPlan(census.pending, config, opts.forced),
+    withheld: census.withheld,
+    changed: census.changed,
+  };
+}
 
 /**
  * Split a pending census into what the embedding phase may send and what
@@ -1412,12 +1680,17 @@ export async function runEmbeddingPhase(
     );
   }
 
+  // What a provider on another machine may get is decided here, at the one
+  // place that sends, whatever plan was handed in.
+  const outbound = embeddingTextLeavesMachine(config.semantic)
+    ? outboundCensus(storeReads(store), config, opts.scope, chunkHoldExclusion(config) ?? undefined)
+    : null;
+  if (outbound !== null && outbound.withheld !== null) {
+    stats.embeddingsWithheld = outbound.withheld;
+  }
   // A handed-in plan keeps its census but is priced and gated again here,
   // unforced: the verdict this phase acts on is always its own.
-  const initialPlan =
-    opts.plan !== undefined
-      ? priceSpendPlan(opts.plan.pending, config)
-      : planEmbeddingSpend(store, config, opts.scope ? { scope: opts.scope } : {});
+  const initialPlan = phasePlan(store, config, opts, outbound);
   const pending = initialPlan.pending;
   if (pending.length === 0) return;
 
@@ -1507,8 +1780,10 @@ export async function runEmbeddingPhase(
     // phase of an index run - abort between batches, never mid-batch.
     safeguard?.checkpoint();
     operations.throwIfAborted(signal, "index");
-    const batch = embeddable.slice(i, i + superBatch);
-    progress?.advance(INDEX_STAGE.embed, batch.length);
+    const judged = embeddable.slice(i, i + superBatch);
+    progress?.advance(INDEX_STAGE.embed, judged.length);
+    const batch = unchangedSinceCensus(judged, outbound, config);
+    if (batch.length === 0) continue;
     const texts = batch.map((p) => p.content);
     const vectors = await provider.embed(texts, "passage");
     stats.embeddingsRetries += provider.consumeRetryCount?.() ?? 0;
@@ -1538,6 +1813,51 @@ export async function runEmbeddingPhase(
       stats.embeddingsComputed++;
     }
   }
+}
+
+/** The plan the phase acts on: its own census, or the handed-in one cut to what may be sent. */
+function phasePlan(
+  store: Store,
+  config: ResolvedSearchConfig,
+  opts: EmbeddingPhaseOptions,
+  outbound: OutboundCensus | null,
+): EmbeddingSpendPlan {
+  if (outbound === null) {
+    return opts.plan !== undefined
+      ? priceSpendPlan(opts.plan.pending, config)
+      : planEmbeddingSpend(store, config, opts.scope ? { scope: opts.scope } : {});
+  }
+  if (opts.plan === undefined) return priceSpendPlan(outbound.pending, config);
+  const asked = new Set(opts.plan.pending.map((p) => p.chunkId));
+  return priceSpendPlan(
+    outbound.pending.filter((p) => asked.has(p.chunkId)),
+    config,
+  );
+}
+
+/**
+ * The chunks of a batch whose page still reads as it did when it was judged.
+ * A long run asks again right before it sends, so a page that was marked
+ * private meanwhile is left for the next run to judge.
+ */
+function unchangedSinceCensus(
+  batch: PendingCensusEntry[],
+  outbound: OutboundCensus | null,
+  config: Pick<ResolvedSearchConfig, "vault">,
+): PendingCensusEntry[] {
+  if (outbound === null) return batch;
+  const paths = new Set(batch.flatMap((chunk) => outbound.pageOf.get(chunk.chunkId)?.path ?? []));
+  const cache = cacheForRecheck(outbound.cache, config.vault, paths);
+  const hashes = new Map<string, string | null>();
+  return batch.filter((chunk) => {
+    const page = outbound.pageOf.get(chunk.chunkId);
+    if (page === undefined) return false;
+    if (!hashes.has(page.path)) {
+      const now = judgePage(config.vault, page.path, [], cache);
+      hashes.set(page.path, now.reason === null ? now.hash : null);
+    }
+    return hashes.get(page.path) === page.hash;
+  });
 }
 
 /** What an embedding pass about to run on this config is predicted to spend. */
@@ -1701,31 +2021,28 @@ async function reindexInto(
     // A set-aside stopped between two renames is finished first, so the
     // parked names read below are the real ones (`parked-set-aside.ts`).
     finishInterruptedSetAsides(config.dbPath, lease);
-    // The refusal the swap would end in, decided BEFORE the build: both
-    // parked names held and neither of them releasable is knowable now -
-    // the parked names and their readability are known up front - and
-    // deciding it here means the operator gets the answer in a second and
-    // no staging index of the full size is written for a build that
-    // cannot be swapped in. The swap keeps its own check for the two
-    // things only it can know (the live index's integrity verdict, and
-    // whether a removal succeeds).
+    // The refusal the swap would end in, decided BEFORE the build, by the
+    // same {@link planParkName} the swap follows: the answer comes before
+    // embeddings are computed and paid for, and no staging index of the
+    // full size is written for a build that cannot be swapped in. Nothing
+    // is removed here. Whether a removal succeeds only the swap can know.
     //
-    // The preflight counts the stored embeddings and runs the same
-    // integrity check the swap runs, and both read the index in full: on a
-    // large one they block this thread for longer than a heartbeat can
-    // wait, and the lease would go stale under the rebuild that holds it.
+    // The plan counts the stored embeddings and scans the indexes, and
+    // both read a file in full: on a large one they block this thread for
+    // longer than a heartbeat can wait, and the lease would go stale under
+    // the rebuild that holds it.
     // The lease is kept fresh off this thread for the same work the swap
     // keeps it fresh through, so a writer that took the lock over in the
     // meantime is refused before the build, not at the swap.
-    const parkRefusal = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
-      preflightParkNames(config.dbPath, opts?.target ?? plainParkedTarget(config.dbPath)),
+    const plan = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
+      planParkName(config.dbPath, opts?.target ?? plainParkedTarget(config.dbPath)),
     );
-    if (parkRefusal !== null) {
+    if (plan?.kind === "refuse") {
       throw new SearchError(
         "INDEX_LOCKED",
         `the rebuild of ${config.dbPath} found earlier indexes parked at both ` +
           `${config.dbPath}.bak and ${config.dbPath}.old, so it swapped nothing in and removed ` +
-          `neither: ${parkRefusal}`,
+          `neither: ${plan.reason}`,
       );
     }
     recorder = new IndexBuildRecorder(config.dbPath, Date.now, () => leaseStillHeld(lease));
@@ -1895,24 +2212,25 @@ async function reindexInto(
     // The live index is parked at a free parked name: `.bak`, or `.old`
     // beside an earlier `.bak` (one that still holds stored embeddings a
     // keyword-only rebuild cannot recompute). When both hold an earlier
-    // index - a rebuild that died before verifying its successor - the live
-    // index decides between them, if it passes the same check.
+    // index, one name is freed first, by the plan made before the build.
     let parkPath = freeParkPath(bakPath, oldPath);
     if (parkPath === null) {
-      lease.assertHeld();
-      const blocked = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
-        settleParkedBesideLive(
-          config.dbPath,
-          lease,
-          opts?.target ?? plainParkedTarget(config.dbPath),
-        ),
+      const target = opts?.target ?? plainParkedTarget(config.dbPath);
+      const blocked = await freeParkedName(
+        config.dbPath,
+        () => checkIndexFile(newPath, builtGeneration).kind === "verified",
+        lease,
+        target,
       );
       parkPath = freeParkPath(bakPath, oldPath);
-      if (parkPath === null) {
+      // A name is asked for again, never assumed: parking at one that is
+      // taken would clear the log of the index that is there.
+      if (blocked !== null || parkPath === null) {
         throw new SearchError(
           "INDEX_LOCKED",
           `the rebuild of ${config.dbPath} found earlier indexes parked at both ${bakPath} and ` +
-            `${oldPath}, so it swapped nothing in and removed neither: ${blocked}`,
+            `${oldPath}, so it swapped nothing in and removed neither: ` +
+            (blocked ?? liveIndexGoneRefusal(target)),
         );
       }
     }
@@ -1942,9 +2260,11 @@ async function reindexInto(
       // and the crash restore reunites them by this record, not by name.
       lease.assertHeld();
       writeParkMarker(config.dbPath, park);
+      const held = holdForPark(config.dbPath);
       try {
         parkSqliteFileSet(config.dbPath, park, SWAP_RENAME_SEAMS, () => lease.assertHeld());
       } catch (err) {
+        closeDatabase(held);
         clearMarkerIfLiveWhole(config.dbPath, lease);
         throw new SearchError(
           "INDEX_LOCKED",
@@ -1952,7 +2272,7 @@ async function reindexInto(
         );
       }
       try {
-        const stray = sqliteJournalsPresent(config.dbPath);
+        const stray = clearStrayJournals(config.dbPath, lease);
         if (stray.length > 0) {
           throw new SearchError(
             "INDEX_LOCKED",
@@ -1986,6 +2306,8 @@ async function reindexInto(
           `${what}; the previous index could not be put back (${rollback}) and stays at ` +
             `${park}, where the next open of the index restores it`,
         );
+      } finally {
+        closeDatabase(held);
       }
     });
     lease.assertHeld();
@@ -1993,9 +2315,9 @@ async function reindexInto(
     // the renames restores it. Parked indexes are removed only here, once
     // the new live index has been opened for writing, passed an integrity
     // check, is the file this rebuild built and has no sibling left beside
-    // it; one that holds more stored embeddings than the new index is kept
-    // (a keyword-only rebuild cannot recompute them, and the rebuild notice
-    // points at it). A new index that fails the check is swapped back out
+    // it; one that holds more stored embeddings than any sound index beside
+    // it is kept (a keyword-only rebuild cannot recompute them, and the
+    // rebuild notice points at it). A new index that fails the check is swapped back out
     // and the previous one restored.
     const verdict = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
       checkIndexFile(config.dbPath, builtGeneration),
@@ -2006,11 +2328,12 @@ async function reindexInto(
         rollBackCorruptSwap(config.dbPath, park, verdict.fault, lease),
       );
     }
+    let superfluous: ReadonlySet<string> = new Set();
     if (verdict.kind === "verified") {
       lease.assertHeld();
-      keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () => {
+      superfluous = keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () => {
         lease.assertHeld();
-        pruneParkedIndexes(config.dbPath, builtVectors, lease);
+        return pruneParkedIndexes(config.dbPath, builtVectors, lease);
       });
     }
     // What is still parked beside the new live index, and why: the rebuild
@@ -2023,6 +2346,7 @@ async function reindexInto(
         ? parkedIndexesLeftBeside(
             config.dbPath,
             builtVectors,
+            superfluous,
             opts?.target ?? plainParkedTarget(config.dbPath),
           )
         : [];
@@ -2239,7 +2563,9 @@ type IndexFileVerdict =
  */
 function checkIndexFile(dbPath: string, generation: string | null | undefined): IndexFileVerdict {
   const unverified: IndexFileVerdict = { kind: "unverified" };
-  if (generation === null || sqliteJournalsPresent(dbPath).length > 0) return unverified;
+  if (generation === null) return unverified;
+  letGoOfEmptyLog(dbPath);
+  if (sqliteJournalsPresent(dbPath).length > 0) return unverified;
   let db: Database;
   try {
     db = new Database(dbPath);
@@ -2277,40 +2603,226 @@ function checkIndexFile(dbPath: string, generation: string | null | undefined): 
   return verdict;
 }
 
+/**
+ * Have SQLite remove an empty `-wal` beside the index at `dbPath`. A
+ * read-only look at an index in WAL mode, such as the count of its stored
+ * embeddings, creates one and may not remove it, and the next check would
+ * take the index for one in use. While something has it open it stays.
+ */
+function letGoOfEmptyLog(dbPath: string): void {
+  try {
+    const journals = sqliteJournalsPresent(dbPath);
+    if (journals.length === 0 || journals.some((path) => statSync(path).size > 0)) return;
+    const db = new Database(dbPath, { readwrite: true });
+    try {
+      db.query("SELECT count(*) FROM sqlite_schema").get();
+    } finally {
+      closeDatabase(db);
+    }
+  } catch {
+    // the check that follows says what is there
+  }
+}
+
 /** The first of `candidates` that holds no parked main file, or null. */
 function freeParkPath(...candidates: string[]): string | null {
   return candidates.find((p) => !existsSync(p)) ?? null;
 }
 
+/** {@link passesScan}, once a file, with what is `known` of some already. */
+function soundness(known: Iterable<readonly [string, boolean]>): (path: string) => boolean {
+  const scans = new Map(known);
+  return (path) => {
+    const sound = scans.get(path) ?? passesScan(path);
+    scans.set(path, sound);
+    return sound;
+  };
+}
+
 /**
- * The step that has just verified the live index at `dbPath` (holding
- * `liveVectors` stored embeddings, null when that count cannot be read)
- * removes the parked indexes it supersedes: every one but the single
- * parked index holding the most stored embeddings, and that one too unless
- * it holds more than the live index. A parked index whose count cannot be
- * read is kept, and so is every parked index while the live count cannot
- * be read. What is kept stays under the parked name it has (moving a set
- * between parked names is itself a split a stop could leave), so the
- * rebuild notice names the parked paths that exist. A removal that fails
- * is left for the next verified rebuild.
+ * The live index at `dbPath`, just verified and holding `liveVectors`
+ * stored embeddings, and the parked ones: every parked index goes that
+ * another one makes superfluous ({@link keeperOf}). What is kept stays
+ * under the parked name it has (moving a set between parked names is itself
+ * a split a stop could leave). Returns the paths it set out to remove: a
+ * removal that fails is left for the next verified rebuild.
  */
-function pruneParkedIndexes(dbPath: string, liveVectors: number | null, lease: WriterLease): void {
-  const parked = parkedIndexStates(dbPath);
-  const keep = new Set<string>(
-    keptParkedReasons(parked, { present: true, vectors: liveVectors }).keys(),
-  );
-  for (const p of parked) {
-    if (keep.has(p.path)) continue;
+function pruneParkedIndexes(
+  dbPath: string,
+  liveVectors: number | null,
+  lease: WriterLease,
+): ReadonlySet<string> {
+  const superfluous = new Set<string>();
+  if (liveVectors === null) return superfluous;
+  const isSound = soundness([[dbPath, true]]);
+  let stays: ReadonlyArray<Holding> = [
+    { path: dbPath, vectors: liveVectors },
+    ...parkedIndexStates(dbPath),
+  ];
+  for (const parked of stays.slice(1).toReversed()) {
+    if (keeperOf(parked, stays, isSound) === undefined) continue;
+    superfluous.add(parked.path);
+    stays = stays.filter((o) => o !== parked);
     lease.assertHeld();
-    discardQuietlySet(p.path, lease);
+    discardQuietlySet(parked.path, lease);
   }
+  return superfluous;
+}
+
+/** How a rebuild that finds both parked names taken gets one free. */
+type ParkPlan =
+  /** Remove the parked index at `path`. */
+  | { readonly kind: "remove"; readonly path: string; readonly keeper: string }
+  /** Put the parked index at `path` back over a live index that is damaged. */
+  | { readonly kind: "put-back"; readonly path: string; readonly fault: string }
+  | { readonly kind: "refuse"; readonly reason: string };
+
+/**
+ * How the swap gets a parked name for the live index at `dbPath`, or why it
+ * cannot, worded as the step that frees one. Null when a name is free or
+ * there is no live index to park. Removes nothing. The check before the
+ * build and the swap both ask here, so a build that is started, and its
+ * embeddings paid for, is not refused afterwards over the same files.
+ *
+ * One of the three indexes goes when {@link superfluousIndex} finds one.
+ * The new index does not count, proven whole or not: until it is live the
+ * next rebuild may throw it away, so embeddings only it and a removed index
+ * held would be gone. When the damaged live index goes, its keeper takes its
+ * place, and the swap parks that one again.
+ */
+function planParkName(dbPath: string, target: ParkedIndexTarget): ParkPlan | null {
+  if (!existsSync(dbPath) || freeParkPath(dbPath + ".bak", dbPath + ".old") !== null) return null;
+  const parked = parkedIndexStates(dbPath);
+  const live: Holding = { path: dbPath, vectors: countStoredEmbeddings(dbPath) };
+  const verdict = checkIndexFile(dbPath, undefined);
+  const isSound = soundness(
+    verdict.kind === "unverified" ? [] : [[dbPath, verdict.kind === "verified"]],
+  );
+  const freed = superfluousIndex(live, parked, isSound, verdict.kind === "corrupt");
+  if (freed !== undefined) {
+    return freed.goes === live && verdict.kind === "corrupt"
+      ? { kind: "put-back", path: freed.keeper.path, fault: verdict.fault }
+      : { kind: "remove", path: freed.goes.path, keeper: freed.keeper.path };
+  }
+  const unreadable = parked.filter((p) => p.vectors === null).map((p) => p.path);
+  return {
+    kind: "refuse",
+    reason:
+      unreadable.length > 0
+        ? unreadableParkedRefusal(unreadable, target)
+        : onlyCopyParkedRefusal(
+            parked.map((p) => p.path),
+            target,
+          ),
+  };
+}
+
+/**
+ * Carry out {@link planParkName} at the swap, once `newIsWhole` says that
+ * the index just built can take the place: with a broken one the name would
+ * be freed for nothing. Returns why no name could be freed, or null when
+ * nothing stands in the way: a name is free, or the live index went away
+ * during the wait, so the caller asks for the name again.
+ *
+ * The plan found a way before the build, so a refusal now means that a
+ * search has a damaged live index open and keeps it from being judged. The
+ * search ends soon; it is waited for as the searches of the staging file are.
+ */
+async function freeParkedName(
+  dbPath: string,
+  newIsWhole: () => boolean,
+  lease: WriterLease,
+  target: ParkedIndexTarget,
+): Promise<string | null> {
+  const deadline = Date.now() + STAGING_SWAP_BUDGET_MS;
+  const replan = (): ParkPlan | null => {
+    lease.assertHeld();
+    return keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, () =>
+      planParkName(dbPath, target),
+    );
+  };
+  let plan = replan();
+  while (plan?.kind === "refuse" && Date.now() < deadline) {
+    // eslint-disable-next-line no-await-in-loop
+    await Bun.sleep(50);
+    plan = replan();
+  }
+  if (plan === null) return null;
+  if (plan.kind === "refuse") return plan.reason;
+  if (!keepWriterLeasesFresh(WRITER_LEASE_BLOCKING_BUDGET_MS, newIsWhole)) {
+    return "the new index could not be proven whole; run the rebuild again";
+  }
+  lease.assertHeld();
+  const { path } = plan;
+  if (plan.kind === "remove") {
+    discardQuietlySet(path, lease);
+    return existsSync(path)
+      ? `${path} could not be removed (another process may have it open), though ${plan.keeper} holds as many stored embeddings; run the rebuild again once nothing else has it open`
+      : null;
+  }
+  try {
+    // The damaged index goes first and the marker names the one to come back:
+    // a stop between two moves then leaves no journal beside a main file it
+    // does not belong to, and the next command that writes finishes the move.
+    writeParkMarker(dbPath, path);
+    discardSqliteFileSet(dbPath, undefined, () => lease.assertHeld());
+    unparkSqliteFileSet(path, dbPath, undefined, () => lease.assertHeld());
+    return null;
+  } catch (e) {
+    const failed =
+      `the live index fails its check (${plan.fault}) and ${path} could not be put ` +
+      `back over it (${e instanceof Error ? e.message : String(e)}); stop everything that uses ` +
+      "the index";
+    // Once the damaged file is gone, a journal at its name is the parked index's own.
+    return existsSync(dbPath)
+      ? `${failed}, move ${dbPath} together with its -wal, -shm and -journal files out of the ` +
+          "folder, and the next open of the index restores the parked one"
+      : `${failed} and run the rebuild again, which restores the parked one; leave every file ` +
+          `beside ${dbPath} where it is`;
+  }
+}
+
+/**
+ * Whether the file at `dbPath` is an index, of any schema version, whose
+ * scan completes and finds no damage. It is opened for reading only and may
+ * be in use, unlike what {@link checkIndexFile} accepts: this decides that
+ * the file stays, not that it is the one a rebuild built.
+ */
+function passesScan(dbPath: string): boolean {
+  let db: Database;
+  try {
+    db = new Database(dbPath, { readonly: true });
+  } catch {
+    return false;
+  }
+  try {
+    readSchemaVersion(db);
+    return runIntegrityCheck(db).ok;
+  } catch {
+    return false;
+  } finally {
+    closeDatabase(db);
+  }
+}
+
+/**
+ * The parked indexes beside the index at `dbPath` as `o2b search status`
+ * reports them, scanned by the check a rebuild uses.
+ */
+export function parkedIndexStatus(
+  dbPath: string,
+  live: LiveIndex,
+  target: ParkedIndexTarget,
+): ReadonlyArray<ParkedIndexStatus> {
+  return weighParkedIndexes(dbPath, live, target, soundness([]));
 }
 
 /**
  * The parked indexes that are still beside the live index after a verified
  * rebuild: the ones the rule keeps, and the ones whose removal failed (a
- * reader may hold one open). The rebuild's end line names them, so a file
- * that stays beside the index is never a surprise.
+ * reader may hold one open), which `superfluous` names. The rebuild's end
+ * line names them, so a file that stays beside the index is never a
+ * surprise.
  *
  * `target` is the index the release step must act on: the caller carries
  * it in, so the step names the index this run names.
@@ -2318,20 +2830,33 @@ function pruneParkedIndexes(dbPath: string, liveVectors: number | null, lease: W
 function parkedIndexesLeftBeside(
   dbPath: string,
   liveVectors: number | null,
+  superfluous: ReadonlySet<string>,
   target: ParkedIndexTarget,
 ): ReadonlyArray<KeptParkedIndex> {
   const left = parkedIndexStates(dbPath);
+  // One that should be gone is weighed against nothing: its count must not
+  // hide the reason of the one that stays because of it.
+  const staying = left.filter((p) => !superfluous.has(p.path));
   const kept = new Map<string, KeptParkedIndex>(
-    keptParkedIndexes(left, { present: true, vectors: liveVectors }, target).map((p) => [
+    keptParkedIndexes(staying, { present: true, vectors: liveVectors }, target).map((p) => [
       p.path,
       p,
     ]),
   );
+  // Two that hold embeddings nothing sound beside them holds too: the next
+  // rebuild is refused before it builds, so no rebuild releases either.
+  if (staying.length > 1 && staying.every((p) => p.vectors !== null)) {
+    const release = bothHeldReleaseStep(
+      left.map((p) => p.path),
+      target,
+    );
+    return left.map((p) => ({ ...p, reason: "richer" as const, release }));
+  }
   return left.map((p) => {
     const k = kept.get(p.path);
     if (k !== undefined) return k;
-    // Not kept by the rule, so the rebuild tried to remove it and the
-    // removal did not succeed: the file is still there.
+    // The rebuild tried to remove it and the removal did not succeed: the
+    // file is still there.
     return {
       ...p,
       reason: "removal-failed" as const,
@@ -2341,123 +2866,6 @@ function parkedIndexesLeftBeside(
       ),
     };
   });
-}
-
-/**
- * Whether the swap could park the live index at a free parked name -
- * decided BEFORE the build, because the parked names and their readability
- * are known up front. Null when the swap can park it (a name is free, or
- * the swap's prune would free one), else why it cannot: the same wording
- * the swap's own refusal uses, for the same state.
- *
- * Nothing is removed here. The prune itself stays at the swap, where the
- * live index has been verified - nothing parked is removed before a
- * verified successor exists - and where a removal that fails is reported.
- *
- * The preflight refuses only what the swap would refuse, and says only
- * what it has established:
- *
- *   - a live index whose stored vectors cannot be counted is left to the
- *     build and the swap: it may be a file that fails its check, and the
- *     swap restores the parked `.old` over such a live index, which frees
- *     the name this preflight would have refused for;
- *   - a live index that FAILS its check is left to the build and the swap
- *     for the same reason: the swap puts the parked `.old` back over it.
- *     The verdict comes from the same check the swap runs
- *     ({@link checkIndexFile}), so the two agree on what a live index is;
- *   - whether a removal the prune attempts actually succeeds stays at the
- *     swap, where the removal is made.
- */
-function preflightParkNames(dbPath: string, target: ParkedIndexTarget): string | null {
-  const bakPath = dbPath + ".bak";
-  const oldPath = dbPath + ".old";
-  // Nothing to park aside: the swap has no live index to move.
-  if (!existsSync(dbPath)) return null;
-  // A name is free: the swap parks the live index there.
-  if (freeParkPath(bakPath, oldPath) !== null) return null;
-  const liveVectors = countStoredEmbeddings(dbPath);
-  if (liveVectors === null) {
-    // The live index cannot be weighed against the parked ones: the swap
-    // judges it (it restores the parked `.old` over a live index that
-    // fails its check), so the preflight says nothing about it.
-    return null;
-  }
-  // The same order the swap's own refusal names them in.
-  const parked = parkedIndexStates(dbPath);
-  const keep = keptParkedReasons(parked, { present: true, vectors: liveVectors });
-  // The swap's prune removes every parked index but the kept ones, so a
-  // name frees and the swap can park the live index.
-  if (keep.size < parked.length) return null;
-  // No name can be freed by the prune. The swap refuses only when the live
-  // index is not the failed successor it replaces: one that fails its
-  // check is put back over by the parked `.old`, which frees a name. The
-  // same check the swap runs decides it here, so the preflight refuses
-  // only what the swap would refuse.
-  if (checkIndexFile(dbPath, undefined).kind === "corrupt") return null;
-  const unreadable = parked.filter((p) => p.vectors === null).map((p) => p.path);
-  if (unreadable.length === 0) {
-    // Every parked index is readable and every one of them is kept: the
-    // prune would remove none, and the swap's own attempt decides whether
-    // a removal fails.
-    return null;
-  }
-  return unreadableParkedRefusal(unreadable, target);
-}
-
-/**
- * Both parked names are taken and a live index is present: a rebuild
- * died after swapping its index in and before verifying it, or the parked
- * indexes are ones no verified rebuild may remove (an unreadable one, one
- * richer in stored vectors than the live index). The live index is checked
- * now; verified, it supersedes the parked indexes {@link
- * pruneParkedIndexes} says it does, which may free a name. Found corrupt,
- * it is the failed successor: the newest parked index is put back over it.
- * Which parked set was the failed successor's predecessor is not recorded
- * once it was published; restoring `.old` keeps `.bak` where it is, the
- * restored index is parked again by the rebuild that called this, and the
- * parked sets are then pruned by the same verified rule as after any
- * rebuild.
- *
- * Returns why no name is free, worded as the step that frees one, for the
- * caller's refusal when both names are still taken. Nothing parked is
- * removed here unless the verified rule says so, so a parked index whose
- * stored vectors cannot be counted stays until the operator moves it out
- * of the way: the refusal names it.
- */
-function settleParkedBesideLive(
-  dbPath: string,
-  lease: WriterLease,
-  target: ParkedIndexTarget,
-): string {
-  const verdict = checkIndexFile(dbPath, undefined);
-  if (verdict.kind === "verified") {
-    const liveVectors = countStoredEmbeddings(dbPath);
-    lease.assertHeld();
-    pruneParkedIndexes(dbPath, liveVectors, lease);
-    if (liveVectors === null) {
-      return "the live index passes its check but its stored vectors could not be counted, so neither parked index can be weighed against it; run the rebuild again";
-    }
-    const unreadable = parkedIndexPaths(dbPath).filter(
-      (p) => existsSync(p) && countStoredEmbeddings(p) === null,
-    );
-    if (unreadable.length > 0) return unreadableParkedRefusal(unreadable, target);
-    return "a parked index the live index supersedes could not be removed (another process may have it open); run the rebuild again once nothing else has it open";
-  }
-  if (verdict.kind === "corrupt") {
-    try {
-      lease.assertHeld();
-      unparkSqliteFileSet(dbPath + ".old", dbPath, undefined, () => lease.assertHeld());
-      return "the live index failed its check and the parked one was put back";
-    } catch (e) {
-      return (
-        `the live index fails its check (${verdict.fault}) and ${dbPath}.old could not be put ` +
-        `back over it (${e instanceof Error ? e.message : String(e)}); stop everything that uses ` +
-        `the index, move ${dbPath} together with its -wal, -shm and -journal files out of the ` +
-        "folder, and the next open of the index restores the parked one"
-      );
-    }
-  }
-  return "the live index could not be checked (another handle on it, or a busy scan), so it cannot decide between them; run the rebuild again once nothing else has the index open";
 }
 
 /**
@@ -2533,8 +2941,73 @@ function clearMarkerIfLiveWhole(dbPath: string, lease: WriterLease): void {
 function discardSiblings(path: string, lease: WriterLease): void {
   for (const sibling of sqliteSiblingsPresent(path)) {
     lease.assertHeld();
-    unlinkWithRetry(sibling);
+    try {
+      unlinkWithRetry(sibling);
+    } catch (err) {
+      // A connection that closes removes its own journals.
+      if ((err as NodeJS.ErrnoException | null)?.code !== "ENOENT") throw err;
+    }
   }
+}
+
+/**
+ * Hold the live index at `dbPath` with a read of its own while the swap
+ * moves it, so that no search can change its journal mode meanwhile. A
+ * search turns an index in DELETE mode into a WAL one, and that writes a
+ * rollback journal at the live path, which the new index would roll back.
+ * The index is put in DELETE mode first when nothing else has it open: a
+ * search that opened it before the swap and reads it after creates no file
+ * then. With other searches on it the index stays in WAL mode, and
+ * {@link clearStrayJournals} removes what they may still create.
+ *
+ * Null on Windows, where an open handle refuses the rename and a rename
+ * that worked proves that nobody has the file open; and for a live index
+ * that cannot be read, which no search can change either.
+ */
+function holdForPark(dbPath: string): Database | null {
+  if (process.platform === "win32" || !existsSync(dbPath)) return null;
+  let db: Database | null = null;
+  try {
+    db = new Database(dbPath, { readwrite: true });
+    db.exec("PRAGMA busy_timeout = 5000");
+    try {
+      db.exec("PRAGMA journal_mode = DELETE");
+    } catch {
+      // another connection has it open: it stays in WAL mode
+    }
+    db.exec("BEGIN");
+    db.query("SELECT count(*) FROM sqlite_schema").get();
+    return db;
+  } catch {
+    closeDatabase(db);
+    return null;
+  }
+}
+
+/** Passes {@link clearStrayJournals} makes; each search creates its files at most once. */
+const STRAY_JOURNAL_PASSES = 100;
+
+/**
+ * Remove the journals a search left at the live path after the previous
+ * index was moved aside. SQLite checks that the main file is there and
+ * then creates its `-wal` and `-shm`; a search caught between the two
+ * creates them once the file has gone, and nobody would remove them. An
+ * empty log holds no commit, and a `-shm` is only the index of a log, so
+ * both can go; the search keeps reading through the handles it has.
+ *
+ * Returns the files that stay, for the caller's refusal: a journal with
+ * content is never removed, because it may hold what someone committed.
+ */
+function clearStrayJournals(dbPath: string, lease: WriterLease): string[] {
+  for (let pass = 0; pass < STRAY_JOURNAL_PASSES; pass++) {
+    const written = sqliteJournalsPresent(dbPath).filter(
+      (p) => (statSync(p, { throwIfNoEntry: false })?.size ?? 0) > 0,
+    );
+    if (written.length > 0) return written;
+    if (sqliteSiblingsPresent(dbPath).length === 0) return [];
+    discardSiblings(dbPath, lease);
+  }
+  return sqliteSiblingsPresent(dbPath);
 }
 
 /** {@link discardSqliteFileSet} that leaves what it cannot remove for the next rebuild. */
@@ -2557,11 +3030,13 @@ const STAGING_SWAP_BUDGET_MS = 30_000;
  * The most file operations one swap can make, each retried for at most
  * {@link STAGING_SWAP_BUDGET_MS} on Windows: removing journals of nothing
  * at the parked name and beside the staging file (3 + 3), parking the live
- * set (4 renames) and undoing a park that failed part way (4), renaming
- * the new index in (1), and putting the previous index back after a failed
- * swap (4) with that move's own undo (4).
+ * set (4 renames) and undoing a park that failed part way (4), removing
+ * what a search left at the live path (3; a further pass is rare and its
+ * removals have the short budget), renaming the new index in (1), and
+ * putting the previous index back after a failed swap (4) with that move's
+ * own undo (4).
  */
-const SWAP_MAX_FILE_OPERATIONS = 23;
+const SWAP_MAX_FILE_OPERATIONS = 26;
 
 /**
  * How long the lease is kept fresh through the swap: every retry budget the
@@ -2676,7 +3151,24 @@ function restoreLiveFromBak(bakPath: string, dbPath: string, lease: WriterLease)
  */
 export const HELD_CHUNK_REPORT_CAP = 20;
 
-export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexStatusSnapshot> {
+/** What a caller of {@link indexStatus} may ask it to leave out. */
+export interface IndexStatusOptions {
+  /** `false`: no warning names the chunk total, for a caller that is not told it. */
+  readonly chunkTotal?: boolean;
+  /**
+   * How far the pages that wait for a vector are read when the provider is on
+   * another machine. `full` (the default) reads each of them, for the refresh
+   * estimate and the count of what stays. `owed` stops at the first one that
+   * may be sent, and names the count only when there is none. `none` reads no
+   * page and names neither.
+   */
+  readonly pendingPages?: "full" | "owed" | "none";
+}
+
+export async function indexStatus(
+  config: ResolvedSearchConfig,
+  opts: IndexStatusOptions = {},
+): Promise<IndexStatusSnapshot> {
   let store: Store;
   try {
     store = await Store.open(config, { mode: "read" });
@@ -2805,7 +3297,7 @@ export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexSt
       chunkWindow !== null &&
       (chunkWindow.verdict === "over-window" || chunkWindow.verdict === "estimate-undecided")
     ) {
-      warnings.push(await formatChunkWindowMeasured(chunkWindow));
+      warnings.push(await formatChunkWindowMeasured(chunkWindow, opts.chunkTotal !== false));
     }
 
     // What the index holds back right now (chunk skip-and-hold, F2), read
@@ -2842,10 +3334,22 @@ export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexSt
     // without loading a chunk body.
     let estimatedRefreshCostUsd: number | null = 0;
     let refreshPriceSource: EmbeddingPriceSource | null = null;
+    let embeddingWithheld: EmbeddingWithheld | null = null;
     if (config.semantic.enabled) {
       const { quote } = activeSpendQuote(config);
       refreshPriceSource = quote.source;
-      if (quote.usdPerMtok !== null && quote.usdPerMtok > 0) {
+      if (config.semantic.provider !== "disabled" && embeddingTextLeavesMachine(config.semantic)) {
+        // What stays on this machine is no refresh the index owes.
+        const depth = opts.pendingPages ?? "full";
+        if (depth === "full") {
+          const plan = planEmbeddingSpend(store, config);
+          embeddingWithheld = plan.withheld;
+          estimatedRefreshCostUsd = plan.pending.length === 0 ? 0 : plan.estimatedUsd;
+        } else {
+          estimatedRefreshCostUsd = null;
+          if (depth === "owed") embeddingWithheld = withheldWhenNothingIsOwed(store, config);
+        }
+      } else if (quote.usdPerMtok !== null && quote.usdPerMtok > 0) {
         estimatedRefreshCostUsd = planEmbeddingSpend(store, config).estimatedUsd;
       } else if (
         quote.usdPerMtok === null &&
@@ -2880,6 +3384,7 @@ export async function indexStatus(config: ResolvedSearchConfig): Promise<IndexSt
       // over a curated model serializes the bytes it always has.
       ...(chunkWindowUndeclared === null ? {} : { chunkWindowUndeclared }),
       ...(heldChunks === undefined ? {} : { heldChunks }),
+      ...(embeddingWithheld === null ? {} : { embeddingWithheld }),
       warnings: Object.freeze(warnings),
     });
   } finally {
@@ -3272,6 +3777,7 @@ export async function indexCheck(
   const pendingVectors = readPendingVectorCensus(
     config.dbPath,
     config.semantic.enabled ? (chunkHoldExclusion(config) ?? undefined) : undefined,
+    config,
   );
 
   // The record-vs-data embedder audit (nothing-writes-silently, unit G).
@@ -3342,6 +3848,10 @@ export async function indexCheck(
  * plan and the backfill exclude them. Callers without a configuration
  * in hand omit it and read the raw anti-join.
  *
+ * `config` names the provider the vectors would come from: with one on
+ * another machine, text that may not reach it is counted as withheld and
+ * not as pending, since no run will ever embed it there.
+ *
  * Exported for the brain doctor's embeddings-health check, which
  * consolidates this census beside the index counts instead of deriving
  * a private copy whose unrecorded contract could drift from this one.
@@ -3349,13 +3859,24 @@ export async function indexCheck(
 export function readPendingVectorCensus(
   dbPath: string,
   hold?: ChunkHoldExclusion,
+  config?: Pick<ResolvedSearchConfig, "vault" | "semantic">,
 ): PendingVectorCensus {
-  const peek = peekPendingVectorsSync(dbPath, hold);
+  const outside =
+    config !== undefined &&
+    config.semantic.enabled &&
+    config.semantic.provider !== "disabled" &&
+    embeddingTextLeavesMachine(config.semantic);
+  const peek = outside
+    ? peekOutboundVectorsSync(dbPath, config, hold)
+    : peekPendingVectorsSync(dbPath, hold);
   if (peek.kind === "read") {
+    const withheld: EmbeddingWithheld | null =
+      "withheld" in peek.value ? (peek.value.withheld as EmbeddingWithheld | null) : null;
     return Object.freeze({
       verdict: "measured" as const,
       pending: peek.value.pending,
       chunks: peek.value.chunks,
+      ...(withheld === null ? {} : { withheld }),
     });
   }
   return Object.freeze({
@@ -3364,6 +3885,26 @@ export function readPendingVectorCensus(
       peek.kind === "absent"
         ? `no search index at ${dbPath}`
         : describeUnreadableIndex(dbPath, peek.detail),
+  });
+}
+
+/** {@link peekPendingVectorsSync} for a provider on another machine, on one read-only handle. */
+function peekOutboundVectorsSync(
+  dbPath: string,
+  config: Pick<ResolvedSearchConfig, "vault">,
+  hold: ChunkHoldExclusion | undefined,
+): IndexPeek<PendingVectorTally & { readonly withheld: EmbeddingWithheld | null }> {
+  return peekReadonlyIndex(dbPath, (_read, db) => {
+    const { pending, withheld, changed } = outboundCensus(
+      {
+        pages: (scope, held) => findPendingChunkPages(db, scope, held),
+        content: (chunkId) => chunkContent(db, chunkId),
+      },
+      config,
+      undefined,
+      hold,
+    );
+    return { pending: pending.length + changed, chunks: countChunks(db), withheld };
   });
 }
 
@@ -3496,7 +4037,10 @@ function buildRecommendations(input: BuildRecommendationsInput): string[] {
         `The pending-vector count is unrecorded, not zero (${census.reason}). ` +
           FIRST_VECTORS_RECOMMENDATION,
       );
-    } else if (census.pending === census.chunks) {
+    } else if (
+      census.pending === census.chunks ||
+      (census.pending > 0 && census.pending + (census.withheld?.chunks ?? 0) === census.chunks)
+    ) {
       // Every chunk there is - including none at all, on an index that
       // holds no chunks yet - is waiting for its first vector.
       recs.push(FIRST_VECTORS_RECOMMENDATION);

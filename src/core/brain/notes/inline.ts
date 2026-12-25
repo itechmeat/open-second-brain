@@ -42,6 +42,7 @@
  * an explicit error naming the field instead of a silent drop.
  */
 
+import { privateLinesOf } from "../../redactor.ts";
 import { spellingsOf } from "../../short-name.ts";
 import type { MarkdownMarkerGrammar } from "../text/neutralize-markdown.ts";
 
@@ -186,6 +187,8 @@ export interface ParsedMarker {
   /** Verbatim text of the source marker — for rewriter / audit. */
   readonly originText: string;
   readonly shape: MarkerShape;
+  /** The marker touches a private region of its text: what is made of it stays private. */
+  readonly inPrivateRegion?: true;
 }
 
 /**
@@ -929,8 +932,13 @@ export function discoverMarkersDetailed(content: string): MarkerDiscoveryResult 
     }
     i++;
   }
+  const isPrivate = out.length === 0 ? () => false : privateLinesOf(content);
   return Object.freeze({
-    markers: Object.freeze(out),
+    markers: Object.freeze(
+      out.map((marker) =>
+        isPrivate(marker) ? { ...marker, inPrivateRegion: true as const } : marker,
+      ),
+    ),
     malformed,
     issues: Object.freeze(issues),
   });

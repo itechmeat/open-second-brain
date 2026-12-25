@@ -60,6 +60,85 @@ releases have none, so this step reports nothing to do.
 
 ## Upgrading from 2.6.4
 
+**A remote embedding provider no longer gets private pages.** This concerns
+you only when semantic search is on and its provider is on another machine.
+Private pages, pages whose visibility cannot be told, pages that repeat one
+of these, the logs, the page index and other lists of notes, and the records of
+the brain store are found by words from now on, not by meaning;
+vectors that exist are kept. `o2b search status` prints how many pages stay
+out. Text that earlier releases sent cannot be called back: ask the provider
+about deletion. A provider on this machine works as before,
+unless a proxy is set for it: then name its host in `NO_PROXY`. The same holds
+for a decision model on this machine and private records. Details:
+[Private text and embeddings](cli-reference.md#private-text-and-embeddings).
+
+**Pages closed to remote readers.** A page whose visibility cannot be told, for
+example because the key is quoted or the frontmatter block is not finished, is
+now closed to a reader on another machine as a private page is. Until now it
+was open to such a reader, so look at what those pages hold if you serve your
+brain to others. `o2b brain doctor` on the machine of the brain counts them and
+names the first five (`visibility-unclear`), also when the memory is in the
+store alone. To open such a page, write the
+mark plainly, for example `visibility: team`, or take it out. To keep it closed,
+nothing is needed: when the product writes the page again, it sets a plain
+`visibility: private` in place of a mark it could not read. On this machine
+nothing changes.
+
+A closed page is not read elsewhere, but some signs of it remain there: a few
+figures count it, a write to its name is refused, and an open page that links to
+it is shown as you wrote it. Where a name alone tells too much, keep it off open
+pages and choose another file name.
+
+**Private parts of open pages.** The text between `<private>` and `</private>`
+is no longer shown to a reader on another machine; until now it was. Look at
+what such parts hold if you serve your brain to others: what was read before
+cannot be called back. The page itself stays open, and a search for a word of
+the part still finds it. Run `o2b search index` after you mark a part, so that
+the search follows. An agent on another machine can no longer replace the text
+of a page that holds such a part; it can add to a note, and the rest is changed
+on the machine that keeps the page. It can still delete a whole note. If such an
+agent edited your notes before, look for `***PRIVATE***` in them: there it wrote
+over a part it could not see, and `o2b brain writes` shows the write. On this
+machine you see what you saw.
+
+**Signals from private notes.** In a brain that still keeps its memory as files
+under `Brain/`, an `@o2b` marker in a private note now makes a private signal.
+Signals, rules and skill drafts that an earlier release made of such markers
+stay as they are. If you put markers into private notes, look through
+`Brain/inbox/`, `Brain/processed/` and `Brain/preferences/`, and add
+`visibility: private` where the text came from one.
+
+**Private names on open pages.** In the same kind of brain, earlier releases
+could write the name of a private page, or words of it, on an open one. What
+changes by itself and what is left to you:
+
+- `Brain/preferences/`: the lines under "Recent applications" and "Recent
+  violations" that name a private note go at the next nightly pass, not at the
+  update. Run `o2b brain dream` once before the next `o2b search index`, or the
+  index still reads the old lines. A note that was deleted since cannot be
+  judged any more; look for such a line yourself.
+- `Brain/retired/`: a page that is there is not written again. Where an open
+  rule was merged into a private one, remove the `superseded_by` field and the
+  line that starts with "Superseded by", or add `visibility: private`.
+- `Brain/triggers/`: nothing to do. The folder is closed to remote readers and
+  is not sent anywhere; `brain_trigger` still answers.
+- `Brain/decisions/candidates/` and `Brain/projects/arch/`: drafts and lists of
+  decisions made while the digest of the repository was private stay open. Add
+  `visibility: private` to them. New drafts take the mark of the digest.
+- `Brain/entities/` and `Brain/handoffs/`: add the mark where an entity took
+  over the text of a private one, or a handoff lists a private note. In
+  `Brain/entities/`, a "Sources" list can name a private note as well.
+- `Brain/inbox/` and `Brain/processed/`: the `entities:` line of a signal taken
+  from a conversation can name a private entity. Take the id out or add the mark.
+- `Brain/reports/`: add the mark to a report that cites a private page.
+- `Brain/obligations/`, `captured/` and `Brain/sources/`: earlier releases filed
+  a private capture as an open page when `o2b brain inbox-drain --apply` ran.
+  Add the mark to such a page. From now on a private capture stays in the inbox.
+- Notes with a "Related (repair-lane)" section, a `related:` field or links the
+  nightly pass set, and rules derived from a private rule: where one names
+  something private, take the name out or add the mark. The commands do not
+  write such a link again.
+
 This release takes retired rules off the Rules page. Up to 2.6.4 a rule
 with any record in the private partition (the private history a brain
 gathers beside the shared version the pages show) was retired, confirmed
@@ -960,8 +1039,8 @@ for Codex, and included in the Grok hook install; flag off keeps its stdout
 byte-identical to an install without it.
 To turn the brief off, set `counterparty_brief_enabled: "false"` or clear the
 trigger list; per-hook detail lives in `hooks/README.md`. One limit stated
-plainly, the same one `brain_context_pack` already carries: a readable page
-may name a private page, and no per-page gate rewrites prose.
+plainly: a readable page may name a private page in its own words, and they
+are not rewritten.
 
 **`brain_context_pack` gains an opt-in `entity_facts` section, off by
 default.** With `entity_facts_context_pack: "true"` in the machine-local main

@@ -21,7 +21,10 @@
  * `[[src/cli/main.ts:120-145]]`, a log shard link, free text) is resolved
  * by the reference reader the log's per-reader views use
  * (`brain/artifact-ref-resolve.ts`): when it names a page, that page is
- * judged, and when it names none it names nothing private. A claim source
+ * judged. A wikilink that finds none there is looked up as a person means
+ * it, among the notes with that name or alias (`vaultNoteNames`, which the
+ * remote readers ask too), and each of them is judged. What names no page
+ * either way names nothing private. A claim source
  * that is neither a wikilink nor a `.md` path (a URL, free text) is judged
  * only when it names a file.
  *
@@ -53,9 +56,10 @@ import {
 import { extractId } from "../brain/wikilink.ts";
 import { pathIsInside } from "../path-safety.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
-import { extractWikilinks } from "../vault.ts";
+import { extractWikilinks, type NoteNames, vaultNoteNames } from "../vault.ts";
 import {
   ANCHORED_WIKILINK_RE,
+  isBrainArtifactId,
   stripBrainIdPrefix,
   stripWikilinkDecoration,
 } from "../brain/wikilink.ts";
@@ -162,7 +166,19 @@ export function logRefsNamePrivatePage(
     fromStore,
     batchScope(batch, vault, fromStore, configPath),
     configPath,
+    batchNotes(batch, vault),
   );
+}
+
+/**
+ * Whether one of the sources a page is about to cite is a private page. A page
+ * writes a bare name as a link, so it is judged as one too.
+ */
+export function citationsNamePrivatePage(vault: string, cited: ReadonlyArray<string>): boolean {
+  const refs = cited.flatMap((ref) =>
+    ANCHORED_WIKILINK_RE.test(ref.trim()) ? [ref] : [ref, `[[${ref.trim()}]]`],
+  );
+  return logRefsNamePrivatePage(vault, refs);
 }
 
 /** What one batch of many rows ({@link withPrivacyBatch}) works out once per vault. */
@@ -170,6 +186,8 @@ interface PrivacyBatch {
   readonly fromStore: Map<string, boolean>;
   readonly scopes: Map<string, ArtifactRefScope>;
   readonly judges: Map<string, RowPrivacyJudge>;
+  /** The names of the notes, for the whole operation; what a name leads to is judged each time. */
+  readonly notes: Map<string, NoteNames>;
 }
 
 let batch: PrivacyBatch | null = null;
@@ -186,6 +204,16 @@ function batchFromStore(b: PrivacyBatch, vault: string | null, configPath?: stri
     b.fromStore.set(key, fromStore);
   }
   return fromStore;
+}
+
+function batchNotes(b: PrivacyBatch, vault: string | null): NoteNames | undefined {
+  if (vault === null) return undefined;
+  let notes = b.notes.get(vault);
+  if (notes === undefined) {
+    notes = vaultNoteNames(vault);
+    b.notes.set(vault, notes);
+  }
+  return notes;
 }
 
 function batchScope(
@@ -259,12 +287,28 @@ export function endPrivacyBatchChunk(): void {
 
 function runPrivacyBatch<T>(fn: () => T): T {
   if (batch !== null) return fn();
-  batch = { fromStore: new Map(), scopes: new Map(), judges: new Map() };
+  batch = { fromStore: new Map(), scopes: new Map(), judges: new Map(), notes: new Map() };
   try {
     return fn();
   } finally {
     batch = null;
   }
+}
+
+/**
+ * A file of a code repository or an address: a link to it names no note. A
+ * colon alone makes no address, for a note's name or alias may hold one.
+ */
+const NO_NOTE_RE =
+  /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
+
+/** The notes the wikilink `ref` may mean by their name or alias; none for any other text. */
+function linkedNotes(notes: NoteNames, ref: string): ReadonlyArray<string> {
+  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
+  if (body === undefined) return [];
+  const target = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(/\.md$/iu, "");
+  // An id names its record alone, and that one was looked for.
+  return NO_NOTE_RE.test(target) || isBrainArtifactId(target) ? [] : notes.named(target);
 }
 
 /** {@link logRefsNamePrivatePage} with the store-only verdict worked out once by the caller. */
@@ -275,6 +319,7 @@ function refsNamePrivatePage(
   fromStore: boolean,
   scope?: ArtifactRefScope,
   configPath?: string,
+  notes: NoteNames | undefined = vault === null ? undefined : vaultNoteNames(vault),
 ): boolean {
   // Only the guess itself is spared the missing-page rule: the same id
   // written into the event's body is a reference it carries, judged like
@@ -323,6 +368,10 @@ function refsNamePrivatePage(
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
+    if (rel === null || !existsSync(resolve(vault, rel))) {
+      const named = notes === undefined ? [] : linkedNotes(notes, ref);
+      if (named.some((path) => isPrivatePageFile(resolve(vault, path)))) return true;
+    }
     if (rel === null) continue;
     // A path outside the vault names no page anyone may be shown. `resolve`,
     // not `join`: a relative path stays under the vault either way, and an
@@ -453,6 +502,7 @@ export function rowNamesPrivatePage(
       batchScope(batch, vault, fromStore, configPath),
       !fromStore,
       configPath,
+      batchNotes(batch, vault),
     );
     batch.judges.set(key, judge);
   }
@@ -486,6 +536,7 @@ function makeRowJudge(
   knownScope: ArtifactRefScope | undefined,
   remember: boolean,
   configPath?: string,
+  notes: NoteNames | undefined = vault === null ? undefined : vaultNoteNames(vault),
 ): RowPrivacyJudge {
   let fromStore: boolean | undefined = knownFromStore;
   let scope: ArtifactRefScope | undefined = knownScope;
@@ -495,7 +546,7 @@ function makeRowJudge(
     if (verdict === undefined) {
       fromStore ??= vault === null || judgesFromStore(vault, configPath);
       if (vault !== null) scope ??= artifactRefScope(vault, fromStore, configPath);
-      verdict = refsNamePrivatePage(vault, [ref], undefined, fromStore, scope, configPath);
+      verdict = refsNamePrivatePage(vault, [ref], undefined, fromStore, scope, configPath, notes);
       if (remember) verdicts.set(ref, verdict);
     }
     return verdict;

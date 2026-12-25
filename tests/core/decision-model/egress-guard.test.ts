@@ -72,11 +72,11 @@ describe("providerKeepsDataLocal", () => {
       ...resolvedProviderEntries(cfg)[0]!,
       baseUrl: "http://127.0.0.1:8000",
     };
-    expect(providerKeepsDataLocal(entry)).toBe(true);
+    expect(providerKeepsDataLocal(entry, ENV)).toBe(true);
     const localhost = { ...entry, baseUrl: "http://localhost:3000" };
-    expect(providerKeepsDataLocal(localhost)).toBe(true);
+    expect(providerKeepsDataLocal(localhost, ENV)).toBe(true);
     const v6 = { ...entry, baseUrl: "http://[::1]:8080" };
-    expect(providerKeepsDataLocal(v6)).toBe(true);
+    expect(providerKeepsDataLocal(v6, ENV)).toBe(true);
   });
 
   test("a hosted entry does not", () => {
@@ -84,7 +84,7 @@ describe("providerKeepsDataLocal", () => {
       ...resolvedProviderEntries(cfg)[0]!,
       baseUrl: "https://api.typesafe.ai",
     };
-    expect(providerKeepsDataLocal(hosted)).toBe(false);
+    expect(providerKeepsDataLocal(hosted, ENV)).toBe(false);
   });
 });
 
@@ -165,7 +165,7 @@ describe("mayShareRecord", () => {
       },
       defaultConfigPath(),
     );
-    expect(mayShareRecord(hosted, "topic_route", false)).toBe(true);
+    expect(mayShareRecord(hosted, "topic_route", false, ENV)).toBe(true);
     const loopback = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
@@ -179,7 +179,7 @@ describe("mayShareRecord", () => {
       },
       defaultConfigPath(),
     );
-    expect(mayShareRecord(loopback, "topic_route", false)).toBe(true);
+    expect(mayShareRecord(loopback, "topic_route", false, ENV)).toBe(true);
   });
 
   test("a private record goes only to a chain that is local end to end", () => {
@@ -196,7 +196,7 @@ describe("mayShareRecord", () => {
       },
       defaultConfigPath(),
     );
-    expect(mayShareRecord(loopback, "topic_route", true)).toBe(true);
+    expect(mayShareRecord(loopback, "topic_route", true, ENV)).toBe(true);
     const hosted = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
@@ -210,7 +210,42 @@ describe("mayShareRecord", () => {
       },
       defaultConfigPath(),
     );
-    expect(mayShareRecord(hosted, "topic_route", true)).toBe(false);
+    expect(mayShareRecord(hosted, "topic_route", true, ENV)).toBe(false);
+  });
+
+  test("a model on this machine that a proxy stands before is no local chain", () => {
+    const loopback = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        markSource: processDirsEnv(),
+        env: {},
+        config: { decision_model_enabled: "true", decision_model_provider: "laya" },
+        vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
+      },
+      defaultConfigPath(),
+    );
+    const head = {
+      title: "Halcyon acquisition",
+      description: null,
+      goal: null,
+      privateFields: { title: true, description: false, goal: false },
+    };
+    const proxied = { HTTP_PROXY: "http://proxy.example:3128" };
+    for (const [env, mayGo] of [
+      [proxied, false],
+      [{ ...proxied, NO_PROXY: "example.com" }, false],
+      [{ ...proxied, NO_PROXY: "localhost,127.0.0.1" }, true],
+      [{ HTTP_PROXY: "" }, true],
+    ] as const) {
+      expect(mayShareRecord(loopback, "topic_route", true, env)).toBe(mayGo);
+      expect(mayShareRecord(loopback, "topic_route", false, env)).toBe(true);
+      expect(shareableHeadFields(loopback, "topic_route", head, env).title).toBe(
+        mayGo ? head.title : "",
+      );
+    }
   });
 
   test("a mixed chain counts as hosted", () => {
@@ -230,7 +265,7 @@ describe("mayShareRecord", () => {
       defaultConfigPath(),
     );
     expect(resolvedProviderEntries(mixed).length).toBe(2);
-    expect(mayShareRecord(mixed, "topic_route", true)).toBe(false);
+    expect(mayShareRecord(mixed, "topic_route", true, ENV)).toBe(false);
   });
 
   test("the opt-in arms one use at a time", () => {
@@ -250,8 +285,8 @@ describe("mayShareRecord", () => {
       },
       defaultConfigPath(),
     );
-    expect(mayShareRecord(opted, "topic_route", true)).toBe(true);
-    expect(mayShareRecord(opted, "neighbour_relevant", true)).toBe(false);
+    expect(mayShareRecord(opted, "topic_route", true, ENV)).toBe(true);
+    expect(mayShareRecord(opted, "neighbour_relevant", true, ENV)).toBe(false);
   });
 });
 
@@ -277,7 +312,7 @@ describe("shareableHeadFields", () => {
       },
       defaultConfigPath(),
     );
-    expect(shareableHeadFields(hosted, "topic_route", head)).toEqual({
+    expect(shareableHeadFields(hosted, "topic_route", head, ENV)).toEqual({
       title: "",
       description: "Shard compaction",
       goal: "",
@@ -298,7 +333,7 @@ describe("shareableHeadFields", () => {
       },
       defaultConfigPath(),
     );
-    expect(shareableHeadFields(opted, "topic_route", head).title).toBe("Halcyon acquisition");
+    expect(shareableHeadFields(opted, "topic_route", head, ENV).title).toBe("Halcyon acquisition");
   });
 });
 

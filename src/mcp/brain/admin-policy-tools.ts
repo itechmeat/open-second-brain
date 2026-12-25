@@ -14,7 +14,7 @@ import { callerEnv, loadSecretInvocation } from "../../core/runtime/index.ts";
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
-import { reachView } from "../../core/sources/reach-view.ts";
+import { pageSendVisibility, reachView } from "../../core/sources/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { StandingRulesWriteRefusedError } from "../../core/brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
@@ -70,6 +70,7 @@ export async function labelsSuggest(
         thresholdsPath: decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
         resolveSecret: resolveConfiguredSecret,
         pack: loadSchemaPack(ctx.vault),
+        noteVisibility: pageSendVisibility(ctx.vault),
         ...(dimensions.length > 0 ? { dimensions } : {}),
         configPath: ctx.configPath ?? defaultConfigPath(),
       },

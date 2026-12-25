@@ -165,13 +165,19 @@ export interface WriteVaultIdentityOptions {
   /** Clock for `created_at`; injected so a test can pin the stamp. */
   readonly now?: Date;
   /**
-   * What every machine of this vault holds alike (`vault-seed.ts`): the id
+   * What every machine of this vault holds alike (`log-jsonl.ts`): the id
    * a missing marker gets is derived from it, so two machines that mint
    * the marker before they see each other's mint the same id, and a store
    * created from the same datum before the marker existed has the id the
    * marker leads to (`init-store.ts`). Absent: a random id.
    */
   readonly seed?: string | null;
+  /**
+   * The id this vault is known by, when its marker left with the tree
+   * another machine moved out (`store-migration/migrate.ts`). It comes
+   * before {@link seed}.
+   */
+  readonly id?: string | null;
 }
 
 /** The vault id a marker minted from `seed` carries (same form as a random one). */
@@ -206,9 +212,10 @@ export function writeVaultIdentity(
   const identity: VaultIdentity = Object.freeze({
     schema_version: VAULT_IDENTITY_SCHEMA_VERSION,
     vault_id:
-      opts.seed === undefined || opts.seed === null
+      opts.id ??
+      (opts.seed === undefined || opts.seed === null
         ? randomBytes(VAULT_ID_BYTES).toString("hex")
-        : vaultIdFromSeed(opts.seed),
+        : vaultIdFromSeed(opts.seed)),
     created_at: (opts.now ?? new Date()).toISOString(),
   });
   const path = vaultIdentityPath(vault);

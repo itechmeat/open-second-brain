@@ -9,10 +9,14 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the source-reference route by name.
  */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts";
+import {
+  listStagedCaptures,
+  writeCaptureNote,
+} from "../../src/core/sources/capture/capture-note.ts";
+import { withOperationPrivacy } from "../../src/core/store/operation-scope.ts";
 import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { existingObligationSlug } from "../../src/core/commitments/obligations.ts";
 import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
@@ -108,4 +112,28 @@ test("a vault past its storage cap refuses the source-reference route on a switc
   expect(parsed.items).toHaveLength(1);
   expect(parsed.items[0]!.classification).toBe("unroutable");
   expect(parsed.items[0]!.reason).toContain("capacity_exhausted");
+});
+
+test("a private capture stays staged on a switched machine, an open one beside it is routed", async () => {
+  bench = switchedVault();
+  const { vault } = bench;
+  withOperationPrivacy(true, () => capture(vault, "a private clinic idea"));
+  capture(vault, "a standalone atomic idea");
+  const [hidden] = listStagedCaptures(vault).filter((c) => c.body.includes("clinic"));
+
+  const res = await runCli(["brain", "inbox-drain", "--vault", vault, "--apply", "--json"], {
+    env: bench.env,
+  });
+  expect(res.returncode).toBe(0);
+  const parsed = JSON.parse(res.stdout) as {
+    routed: number;
+    items: Array<{ id: string; routed: boolean; reason: string }>;
+  };
+  expect(parsed.routed).toBe(1);
+  expect(parsed.items.find((item) => item.id === hidden!.id)).toMatchObject({
+    routed: false,
+    reason: expect.stringContaining("the capture is private"),
+  });
+  expect(listStagedCaptures(vault).map((c) => c.id)).toEqual([hidden!.id]);
+  expect(readdirSync(join(vault, "captured")).join()).not.toContain("clinic");
 });

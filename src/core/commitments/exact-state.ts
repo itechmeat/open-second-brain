@@ -36,6 +36,7 @@ import { readStreamRecords } from "../store/read/stream-read.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
+import { assertKeepsPrivateParts } from "../store/lane-reach-guard.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { keepHeldFieldsInText, parseFrontmatterText, readPageToReplace } from "../vault.ts";
 import { brainStateDir, exactStatePath, validateSlug } from "../brain/paths.ts";
@@ -133,7 +134,8 @@ export function writeExactState(
   const routed = routeWrite({
     legacy: () => {
       const path = exactStatePath(vault, slug);
-      const [held] = readPageToReplace(path);
+      const [held, text] = readPageToReplace(path);
+      assertKeepsPrivateParts(text, normalised);
       atomicWriteFileSync(
         path,
         keepHeldFieldsInText(held, renderPage(slug, normalised, updatedAt)),

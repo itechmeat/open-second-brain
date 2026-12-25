@@ -12,7 +12,7 @@
 
 import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { matchFrontmatterBlock, parseFrontmatterText } from "../../vault.ts";
+import { matchFrontmatterBlock, parseReservedFrontmatter } from "../../vault.ts";
 import { stripPrivateRegions, stripSignInSecrets } from "../../redactor.ts";
 import { isSourceHidden, readSourceOrigin, SourceTrustError } from "../intake/source-trust.ts";
 import { INTAKE_TRUST, type IntakeTrust, sourceContentHashFrontmatter } from "../../text/index.ts";
@@ -150,7 +150,7 @@ export function archivableSourceText(path: string, bytes: Uint8Array): string {
   const text = UTF8_LENIENT.decode(bytes);
   const format = sourceFormatOf(path);
   if (format === null || !isTableFormat(format)) return stripSignInSecrets(text);
-  const visible = stripPrivateRegions(text);
+  const visible = stripPrivateRegions(stripSignInSecrets(text));
   const mark = visible.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : 0;
   const body = visible.slice(mark);
   const head = mark + (matchFrontmatterBlock(body)?.length ?? 0);
@@ -308,6 +308,6 @@ export function deriveSourceSection(
  * those sections onto a default-visibility page - remotely served.
  */
 function sourceVisibility(bytes: Uint8Array): readonly string[] {
-  const [meta] = parseFrontmatterText(UTF8_LENIENT.decode(bytes));
+  const [meta] = parseReservedFrontmatter(UTF8_LENIENT.decode(bytes));
   return [...remoteDenyVisibilityTokens(meta)];
 }

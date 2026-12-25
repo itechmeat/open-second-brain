@@ -20,7 +20,9 @@
  *
  * A quote leaves the machine only when its subject note resolves, is not
  * private, and the quote carries no part of the note's `<private>`
- * regions; the tension page itself must not be private either.
+ * regions; the tension page itself must not be private either. For a model
+ * on another machine the note must also say its visibility clearly and hold
+ * no private region at all: a stored quote does not say where it stood.
  */
 
 import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
@@ -34,8 +36,7 @@ import type {
   PageEgressFacts,
   VerdictPairInput,
 } from "../decision-model/index.ts";
-import { remoteDenyVisibilityTokens } from "../paths/index.ts";
-import { readLanePage } from "../store/lane-pages.ts";
+import { readLanePage, readLaneText } from "../store/lane-pages.ts";
 import { parseFrontmatter } from "../vault.ts";
 import type { TensionNoteWalk, TensionRecord, TensionWalkFilesPolicy } from "./tensions.ts";
 
@@ -113,14 +114,13 @@ function resolveSubjects(
 }
 
 /**
- * The visibility tokens of a tension page, read through the lane API: on
- * a store-only machine the page is a store record with no file behind it.
- * `null` (never sent) when it cannot be read.
+ * The text of a tension page, read through the lane API: on a store-only
+ * machine the page is a store record with no file behind it. `null` (never
+ * sent) when it cannot be read.
  */
-function tensionPageVisibility(vault: string, path: string): ReadonlyArray<string> | null {
+function tensionPageText(vault: string, path: string): string | null {
   try {
-    const page = readLanePage(vault, path);
-    return page === null ? null : remoteDenyVisibilityTokens(page.frontmatter);
+    return readLanePage(vault, path) === null ? null : readLaneText(vault, path);
   } catch {
     return null;
   }
@@ -131,7 +131,7 @@ function side(
   facts: PageEgressFacts,
   pageAllowed: boolean,
 ): VerdictPairInput["sideA"] {
-  if (!pageAllowed) return { text: "", visibility: null, privateRegions: null };
+  if (!pageAllowed || !facts.quotable) return { text: "", visibility: null, privateRegions: null };
   return { text: quote, visibility: facts.visibility, privateRegions: facts.privateRegions };
 }
 
@@ -162,6 +162,7 @@ export async function verifyTensions(
   const { advisoryDecisionConfig, advisoryUseActive, pageEgressFacts } =
     await openDecisionModel().advisory();
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
+  const to = { config: cfg, env: opts.env };
   if (!advisoryUseActive(cfg, "tension")) {
     return { available: false, reason: "decision_model_off", rows: plain(records) };
   }
@@ -184,13 +185,15 @@ export async function verifyTensions(
     if (abs === undefined) return pageEgressFacts(null);
     let f = facts.get(abs);
     if (f === undefined) {
-      f = pageEgressFacts(abs);
+      f = pageEgressFacts(abs, to);
       facts.set(abs, f);
     }
     return f;
   };
   const pairs: VerdictPairInput[] = records.map((t) => {
-    const pageAllowed = mayLeaveMachine(tensionPageVisibility(vault, t.path));
+    const page = tensionPageText(vault, t.path);
+    const pageAllowed =
+      page !== null && mayLeaveMachine(pageEgressFacts(t.path, to, page).visibility);
     return {
       id: t.slug,
       a: t.subjectA,

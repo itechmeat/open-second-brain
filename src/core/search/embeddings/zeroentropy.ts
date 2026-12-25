@@ -73,10 +73,13 @@ function resolveHttp(config: ResolvedEmbeddingConfig): ResolvedHttp {
 export interface ZeroEntropyProviderOptions {
   /** Override default `[1000, 2000]` ms backoffs (used by tests). */
   readonly backoffMs?: ReadonlyArray<number>;
+  /** Whether the configured endpoint is on this machine; the factory answers it. */
+  readonly textStaysOnMachine?: boolean;
 }
 
 export class ZeroEntropyProvider implements EmbeddingProvider {
   readonly name = "zeroentropy";
+  readonly textStaysOnMachine: boolean;
   readonly model: string;
   private _dimension: number | null;
   private readonly config: ResolvedEmbeddingConfig;
@@ -92,6 +95,7 @@ export class ZeroEntropyProvider implements EmbeddingProvider {
 
   constructor(config: ResolvedEmbeddingConfig, opts?: ZeroEntropyProviderOptions) {
     this.config = config;
+    this.textStaysOnMachine = opts?.textStaysOnMachine === true;
     this.http = resolveHttp(config);
     this.model = config.model!;
     this._dimension = config.dimension;

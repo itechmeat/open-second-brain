@@ -91,6 +91,7 @@
 import { lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, posix, resolve } from "node:path";
 
+import { textAtReach } from "../store/lane-reach-guard.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { ROUTE_STAGE, timeStageSync } from "../answers/route-scope.ts";
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
@@ -947,7 +948,7 @@ export function lintPagesWithContext(
         );
         continue;
       }
-      raw = readFileSync(absolute, "utf8");
+      raw = textAtReach(readFileSync(absolute, "utf8"));
     } catch (err) {
       skipped.push(skip(page, PAGE_LINT_SKIP_REASON.unreadable, failureCode(err)));
       continue;

@@ -37,6 +37,7 @@ import {
   type NoteWriteOp,
   MAX_BATCH_OPERATIONS,
   WRITE_BATCH_RECEIPT_STATUS,
+  PRIVATE_PARTS_HELD_CODE,
   WriteBatchError,
   type WriteBatchReceiptStatus,
 } from "../../paths/index.ts";
@@ -80,6 +81,7 @@ import { writeBatchPrivacy } from "./write-batch-privacy.ts";
 import type { NoteBatchPolicy, NoteTargetPolicy } from "./note-walk.ts";
 import type { OperationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
+import { KEEP_PRIVATE_PART, privatePartsRefusal } from "../../store/lane-reach-guard.ts";
 import { BRAIN_APPLY_RESULT } from "../types.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
 import {
@@ -964,6 +966,22 @@ function projectUpdateNote(
       index,
       `operation ${index}: refusing to replace the body of ${target.relPath} with an empty ` +
         "one; pass allow_empty to clear the note deliberately",
+      { path: target.relPath },
+    );
+  }
+  // A caller that was shown a placeholder never writes over the private part
+  // it stands for: neither the body nor a frontmatter value that holds one.
+  const replaced: Array<readonly [string, string]> = Object.entries(op.frontmatter ?? {}).map(
+    ([key, value]) => [JSON.stringify(state.frontmatter[key]) ?? "", JSON.stringify(value) ?? ""],
+  );
+  if (op.body !== undefined) replaced.push([state.body, op.body]);
+  for (const [held, next] of replaced) {
+    const lost = privatePartsRefusal(held, next, KEEP_PRIVATE_PART.write);
+    if (lost === null) continue;
+    throw new WriteBatchError(
+      PRIVATE_PARTS_HELD_CODE,
+      index,
+      `operation ${index}: update_note at ${target.relPath}: ${lost}`,
       { path: target.relPath },
     );
   }

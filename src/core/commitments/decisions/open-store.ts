@@ -59,8 +59,8 @@ import {
   assertLaneWrite,
   lanePageExists,
   listLaneFiles,
-  parseLanePage,
   readLaneFile,
+  readLanePageToReplace,
   readLaneText,
   rewriteLaneText,
   writeLaneText,
@@ -946,7 +946,7 @@ export function resolveOpenDecision(
         ...(input.origin !== undefined ? { origin: input.origin } : {}),
         ...(input.readable !== undefined ? { readable: input.readable } : {}),
         // The page repeats the question's title, so it repeats its reservation.
-        visibility: [...remoteDenyVisibilityTokens(parseLanePage(vault, record.path)[0])],
+        visibility: [...remoteDenyVisibilityTokens(readLanePageToReplace(vault, record.path)[0])],
       });
       decisionId = minted.record.id;
     }

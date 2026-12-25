@@ -110,6 +110,5 @@
 {"rule":"L4","file":"src/core/brain/undated-quantity.ts","count":1}
 {"rule":"L4","file":"src/core/brain/vault-identity.ts","count":1}
 {"rule":"L4","file":"src/core/brain/vault-instruction-file.ts","count":1}
-{"rule":"L4","file":"src/core/brain/vault-seed.ts","count":1}
 {"rule":"L4","file":"src/core/brain/wikilink.ts","count":1}
 {"rule":"L4","file":"src/core/brain/yaml-parse.ts","count":1}

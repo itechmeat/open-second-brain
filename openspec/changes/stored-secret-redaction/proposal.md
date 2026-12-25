@@ -8,7 +8,7 @@ Text that reaches the memory is served by search, copied by sync and written int
 
 1. A table that lists settings and their values is stored with the value hidden when the setting is named as a credential, in the note and in the archived copy of the source.
 2. A stored activity row hides the value of a field named as a credential, whatever the value looks like.
-3. The value of an assignment hidden with token redaction off is hidden with it on.
+3. The value of an assignment that stands by itself, hidden with token redaction off, is hidden with it on.
 4. A credential that follows a terminal colour code is hidden like any other.
 5. A share link of 1Password, Bitwarden Send, Proton Pass, Keeper or Yopass keeps its address and loses its key.
 6. One-time codes and login links are taken out of received text before it is stored: captured messages, session transcripts and what is made from them, and ingested sources. The source file itself is not changed.

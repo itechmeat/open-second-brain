@@ -169,6 +169,7 @@ function waitingReason(
   now: number,
   agent: AgentReach,
   decisions: DreamDecisionReads,
+  env: Readonly<Record<string, string | undefined>>,
 ): DreamWaitingReason {
   // The agent never takes private work it is not allowed (agent-executor).
   const agentReady = agent.ready && (agent.privateAllowed || item.partition !== "private");
@@ -189,7 +190,7 @@ function waitingReason(
     return "not-reached";
   }
   if (item.release === RELEASE_SHADOW && mode === "shadow") return "shadow";
-  if (item.release === RELEASE_EGRESS_REFUSED && !decisions.mayShareRecord(cfg, use, true)) {
+  if (item.release === RELEASE_EGRESS_REFUSED && !decisions.mayShareRecord(cfg, use, true, env)) {
     return "needs-local-executor";
   }
   if (item.release === RELEASE_COST_GATE) return "cost-gate";
@@ -231,7 +232,7 @@ function waitingReasons(
   );
   const agent = agentReach(place, env);
   return (item) => ({
-    reason: waitingReason(item, cfg, now, agent, decisions),
+    reason: waitingReason(item, cfg, now, agent, decisions, env),
     agent: modelMode(item.operation, cfg, decisions) === "off",
   });
 }

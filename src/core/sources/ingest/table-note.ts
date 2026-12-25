@@ -816,8 +816,9 @@ export function tableNote(path: string, bytes: Uint8Array): TableNoteResult {
   if (text.includes(NUL)) return skip(TABLE_NOTE_SKIP_REASON.containsNul);
   // A private region follows the vault-wide rule before any parsing, so a
   // region that spans records hides every row between its tags, not only
-  // the cells that hold a tag.
-  text = stripPrivateRegions(text);
+  // the cells that hold a tag. The codes go first: a region can hold the words
+  // that name one.
+  text = stripPrivateRegions(stripSignInSecrets(text));
 
   const delimiter = format === SOURCE_FORMAT.tsv ? TABLE_DELIMITER.tab : csvDelimiter(text);
   const parsed = parseRecords(text, DELIMITER_CHAR[delimiter], format === SOURCE_FORMAT.csv);

@@ -10,7 +10,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
-import * as deviceStateLayout from "../../../src/core/store-migration/device-state-layout.ts";
 import * as journal from "../../../src/core/store-migration/journal.ts";
 import {
   MIGRATION_BACKUP_DIR,
@@ -199,7 +198,7 @@ describe("the layout's imports", () => {
     expect(SETTLING.filter((file) => reach.has(file))).toEqual([]);
   });
 
-  test("the four directory names are defined once, in the layout, and the migration reads them there", () => {
+  test("the names of the migration's folders are defined once, in the layout, and the migration reads them there", () => {
     expect([
       MIGRATION_STATE_DIR,
       MIGRATION_LOCAL_DIR,
@@ -211,8 +210,10 @@ describe("the layout's imports", () => {
       "MIGRATION_LOCAL_DIR",
       "MIGRATION_BACKUP_DIR",
       "MIGRATION_BACKUP_FILES_DIR",
+      "MIGRATION_SYNC_COPIES_DIR",
+      "MIGRATION_SYNC_COPIES_LIST",
     ];
-    expect(names.filter((name) => name in deviceStateLayout || name in journal)).toEqual([]);
+    expect(names.filter((name) => name in journal)).toEqual([]);
     for (const consumer of ["journal.ts", "local-state.ts", "backup.ts"]) {
       expect(targetsOf(`${MIGRATION_PREFIX}${consumer}`)).toContain(LAYOUT);
     }

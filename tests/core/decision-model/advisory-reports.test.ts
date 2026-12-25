@@ -28,11 +28,16 @@ import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { FakeChoiceProvider } from "../../helpers/fake-choice-decision.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { pageSendVisibility } from "../../../src/core/sources/reach-view.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { governWritePath } from "../../helpers/policy-capabilities.ts";
 
 let vault: string;
+/** The entry's operation: the page rule over the note and the notes it repeats. */
+const noteVisibility = (rel: string, leavesMachine: boolean) =>
+  pageSendVisibility(vault)(rel, leavesMachine);
+
 beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "o2b-dm-reports-"));
   mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
@@ -174,6 +179,7 @@ describe("buildLabelsReport", () => {
         markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack: PACK,
+        noteVisibility,
         config,
         provider,
 
@@ -191,6 +197,7 @@ describe("buildLabelsReport", () => {
         markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack: PACK,
+        noteVisibility,
         config,
         provider,
 

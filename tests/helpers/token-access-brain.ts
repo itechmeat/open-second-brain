@@ -20,6 +20,7 @@ import type { JsonRpcResponse, RequestIdentity } from "../../src/core/serving/in
 import { MCPServer } from "../../src/mcp/server.ts";
 import { mcpHarness, type McpHarness } from "./in-process-mcp.ts";
 import { searchOperations } from "./search-ports.ts";
+import { markerOperation } from "./store-migration-site.ts";
 import { tempDirs } from "./temp-dir.ts";
 import { makeTestStore, type TestStore } from "./test-store.ts";
 import { treeEntries } from "./vault-digest.ts";
@@ -105,7 +106,9 @@ async function seedBrain(
 ): Promise<SeededBrain> {
   const h = mcpHarness(mkTemp, { brain: files, config: RECORDING });
   const { bootstrapBrain } = await openInstall().brain();
-  if (files) bootstrapBrain(h.vault, { configPath: h.configPath });
+  if (files) {
+    bootstrapBrain(h.vault, { configPath: h.configPath, ...markerOperation(h.configPath) });
+  }
   const skills = join(h.root, "skills");
   mkdirSync(join(skills, SKILL), { recursive: true });
   writeFileSync(

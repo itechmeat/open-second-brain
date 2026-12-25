@@ -63,6 +63,7 @@ import { activeOperationPrivate } from "./operation-scope.ts";
 import { valueCarriesPrivateRegion } from "./private-region.ts";
 import { NoStoreError } from "../store-engine/index.ts";
 import { openStore } from "./store-open.ts";
+import { recordedVaultId } from "./switch-facts.ts";
 import { readStoreId } from "./store-inspect.ts";
 import type { StoreHandle } from "./store-handle.ts";
 import {
@@ -388,11 +389,14 @@ export function storeFor(device: string, context: DualWriteContext): StoreHandle
   return handle;
 }
 
-/** The id of the vault written, or `null` when it has no identity marker or none was named. */
-function vaultIdOf(context: DualWriteContext): string | null {
+/**
+ * The id of the vault written: its identity marker, else the one id the
+ * store it lies around tells. `null` when neither does, or no vault was named.
+ */
+function vaultIdOf(context: DualWriteContext, store: StoreHandle): string | null {
   const vault = context.vault?.trim();
   if (vault === undefined || vault === "") return null;
-  return readVaultIdentity(vault)?.vault_id ?? null;
+  return readVaultIdentity(vault)?.vault_id ?? recordedVaultId(store, vault);
 }
 
 function defaultAgent(): string {
@@ -424,7 +428,7 @@ export function appendStoreRecords(
   records: ReadonlyArray<DualWriteRecord>,
   context: DualWriteContext,
 ): AppendResult[] {
-  const vaultId = vaultIdOf(context);
+  const vaultId = vaultIdOf(context, store);
   const scoped = activeOperationPrivate();
   const joined = records.filter((record) => record.located === undefined);
   const isPrivate =

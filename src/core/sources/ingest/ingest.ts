@@ -119,6 +119,7 @@ import {
   type MarkdownNeutralizeMode,
 } from "../../brain/text/neutralize-markdown.ts";
 import {
+  assertLaneKeepsPrivateParts,
   assertLaneWrite,
   lanePageExists,
   parseLanePage,
@@ -126,7 +127,8 @@ import {
   withHeldFields,
   writeLanePage,
 } from "../../store/lane-pages.ts";
-import { withPrivateShown } from "../../store/caller-reach.ts";
+import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
+import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
 import {
   assertCreateMatchAtReach,
   assertLaneWriteAtReach,
@@ -452,7 +454,12 @@ export function ingestSource(
   // The summary target's own reach (a fold that may miss a record, a key
   // whose winning record is held in `private`) and every write of the
   // intake, judged before the archive, the entity pages and the row.
-  if (!target.withheld) assertLaneWriteAtReach(vault, [absPath]);
+  if (!target.withheld) {
+    assertLaneWriteAtReach(vault, [absPath]);
+    if (opts.readable?.(summaryPath) !== false) {
+      assertLaneKeepsPrivateParts(vault, absPath, input.summary);
+    }
+  }
   assertIntakeAtReach(vault, input.extraction, {
     policy: opts.policy,
     agent: opts.agent,
@@ -537,6 +544,14 @@ export function ingestSource(
     }
   }
 
+  // A source named by a note's title or alias is no path a reader could judge
+  // the page by, so what it means is asked now. A caller below local reach is
+  // not told that such a page is there.
+  const namesPrivate =
+    trust === INTAKE_TRUST.untrusted &&
+    !privateWithheld() &&
+    logRefsNamePrivatePage(vault, [sourceLink]);
+
   const rendered: FrontmatterMap = {
     kind: BRAIN_SOURCE_KIND,
     source_path: canonicalSource,
@@ -571,7 +586,10 @@ export function ingestSource(
     created_at: kept.createdAt,
     updated_at: stamp,
     tags: ["brain", "brain/source"],
-    ...visibilityFrontmatter(kept.visibility, derivation?.visibility),
+    ...visibilityFrontmatter(
+      kept.visibility,
+      namesPrivate ? [REMOTE_DENY_VISIBILITY_TOKEN] : derivation?.visibility,
+    ),
     // The content class, stamped server-side like every other
     // deterministic prompt-derived writer's output (the creation merge in
     // `createNote` is the pattern): the summary prose is the calling

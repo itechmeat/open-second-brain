@@ -556,11 +556,11 @@ export async function detectSemanticDocumentDedup(
   opts: SemanticDocumentDedupOptions,
   configPath: string,
 ): Promise<SemanticDocumentDedupResult> {
-  const { resolveSearchConfig, makeProvider } = await (
+  const { resolveSearchConfig, makeProvider, embeddingTextGate } = await (
     await import("../../../search/index.ts")
   )
     .openSearch()
-    .groups("config", "embedding");
+    .groups("config", "embedding", "index");
   const provider =
     opts.provider === undefined
       ? resolveConfiguredProvider(
@@ -594,7 +594,18 @@ export async function detectSemanticDocumentDedup(
   if (provider === null || !providerProducesVectors(provider)) return lexical();
 
   const { records, read, listed } = collectDocumentRecords(vault, opts.readable);
-  const compared = records.filter((r) => tokenise(r.body).size >= NEAR_DUPLICATE_MIN_TOKENS);
+  // A provider on another machine compares only what it may get. The other
+  // documents, and those that are records of the store, are in no pair of
+  // this result; `detectDocumentDedup` compares them.
+  const sendable = embeddingTextGate(vault, provider.textStaysOnMachine !== true);
+  const texts: string[] = [];
+  const compared = records.filter((r) => {
+    if (tokenise(r.body).size < NEAR_DUPLICATE_MIN_TOKENS) return false;
+    const text = sendable(r.path, r.body);
+    if (text === null) return false;
+    texts.push(text);
+    return true;
+  });
   // The same coverage notice the lexical layer owes (review M9), wrapped
   // around whichever result this run answers.
   const withCap = (result: SemanticDocumentDedupResult): SemanticDocumentDedupResult =>
@@ -607,7 +618,7 @@ export async function detectSemanticDocumentDedup(
 
   let vectors: number[][];
   try {
-    vectors = await provider.embed(compared.map((r) => r.body));
+    vectors = await provider.embed(texts);
   } catch {
     return lexical();
   }

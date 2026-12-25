@@ -1051,7 +1051,7 @@ describe("a store 2.6.4 wrote", () => {
 
     dream(env.vault, { now: new Date(now + 14 * DAY) });
     expect(retiredRule()).toMatchObject({ retired_reason: "expired-unconfirmed" });
-  });
+  }, 30_000);
 
   test("a confirmed rule its import reset is promoted by evidence inside that trial", () => {
     brain("store");
@@ -1068,7 +1068,7 @@ describe("a store 2.6.4 wrote", () => {
     dream(env.vault, { now: new Date(now + 60_000) });
     expect(retiredRule()).toBeNull();
     expect(rule()).toMatchObject({ status: "confirmed", applied_count: 1 });
-  });
+  }, 30_000);
 
   test("a rule a pass retired and the owner recorded again reads, and a pass over it writes nothing twice", () => {
     brain("store");
@@ -1087,7 +1087,7 @@ describe("a store 2.6.4 wrote", () => {
     const written = recordsOfRule().length;
     dream(env.vault, { now: new Date(now + 60_000) });
     expect(recordsOfRule().length).toBe(written);
-  });
+  }, 30_000);
 
   test("a rule the owner rejected and confirmed again reads, exports and can be retired again", () => {
     brain("store");

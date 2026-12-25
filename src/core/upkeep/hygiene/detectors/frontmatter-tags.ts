@@ -29,12 +29,9 @@
  * and one document can carry several distinct values).
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
 import { isObsidianTagValue } from "../../../text/index.ts";
-import { hygieneFindingId, walkedPageShown } from "./id.ts";
+import { hygieneFindingId, walkedPageShown, walkedPageText } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 /** The one frontmatter field this detector audits. */
@@ -55,7 +52,8 @@ function compareStrings(a: string, b: string): number {
 
 /** The field's values for one document, whatever spelling stored them. */
 function frontmatterTagValues(vault: string, path: string): string[] {
-  const content = readFileSync(join(vault, path), "utf8");
+  const content = walkedPageText(vault, path);
+  if (content === null) return [];
   const [metadata] = parseFrontmatterText(content);
   const field = metadata[TAGS_FIELD];
   if (Array.isArray(field)) return field.filter((v) => v !== "");

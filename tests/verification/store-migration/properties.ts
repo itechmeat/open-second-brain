@@ -57,6 +57,7 @@ import {
   rollbackEntry,
   runMigrationEntry,
   signalPage,
+  FIRST_MACHINE_MARK,
   TINY_LOG,
   type Sandbox,
 } from "./adapter.ts";
@@ -103,7 +104,7 @@ export const SITUATIONS: Readonly<Record<StoreMigrationRow, ReadonlyArray<string
   oneRunnerPerVault: ["live", "dead"],
   backupBeforeImport: ["valid", "tampered"],
   importOnce: ["crash", "clean"],
-  laterMachineWaitsForCut: ["cutPresent", "cutShort", "cutMissing"],
+  laterMachineWaitsForCut: ["cutPresent", "cutShort", "cutMissing", "completionMissing"],
   removalAfterVerifiedCopy: ["gapBlocked", "cleanRemoved"],
   removalWaitsForCohort: ["clean", "pending", "forced", "inFlight"],
   nothingLeavesUnkept: ["one", "two", "clean", "collision"],
@@ -119,7 +120,7 @@ export const PROPERTY_RUNS: Readonly<Record<StoreMigrationRow, number>> = {
   oneRunnerPerVault: 24,
   backupBeforeImport: 24,
   importOnce: 24,
-  laterMachineWaitsForCut: 60,
+  laterMachineWaitsForCut: 80,
   removalAfterVerifiedCopy: 24,
   removalWaitsForCohort: 96,
   nothingLeavesUnkept: 48,
@@ -404,15 +405,23 @@ async function importOnce(history: {
   }
 }
 
-function laterStore(sandbox: Sandbox, cut: "present" | "short" | "missing", text: string): void {
+/** What of the first machine's migration reached the later one. */
+type LaterCut = "present" | "short" | "missing" | "unfinished";
+
+function laterStore(sandbox: Sandbox, cut: LaterCut, text: string): void {
   const writer = openStore({ root: sandbox.storeRoot, device: "dev-a" });
   const record = appendRecord(writer, {
     partition: "shared",
     stream: "events",
     kind: "note",
     agent: "t",
-    body: { text: `first-machine-record-${text}` },
+    body: {
+      text: `first-machine-record-${text}`,
+      ...(cut === "unfinished" ? { migrated: FIRST_MACHINE_MARK } : {}),
+    },
   });
+  // The records of the migration are here, and its completion is not.
+  if (cut === "unfinished") return;
   appendRecord(writer, {
     partition: "shared",
     stream: MIGRATION_STREAM,
@@ -439,7 +448,7 @@ function laterStore(sandbox: Sandbox, cut: "present" | "short" | "missing", text
 }
 
 async function laterMachineWaitsForCut(history: {
-  readonly cut: "present" | "short" | "missing";
+  readonly cut: LaterCut;
   readonly text: string;
 }): Promise<string[]> {
   const sandbox = makeSandbox("o2b-prop-later-", { device: "dev-b" });
@@ -455,8 +464,13 @@ async function laterMachineWaitsForCut(history: {
     } else if (outcome.mode !== "migration" || !outcome.ok) {
       throw violation("laterMachineWaitsForCut", "the later machine did not run after the cut");
     }
-    if (outcome.mode === "waiting") return [history.cut === "missing" ? "cutMissing" : "cutShort"];
-    return ["cutPresent"];
+    const situations = {
+      present: "cutPresent",
+      short: "cutShort",
+      missing: "cutMissing",
+      unfinished: "completionMissing",
+    } as const;
+    return [situations[history.cut]];
   } finally {
     sandbox.cleanup();
   }
@@ -1027,14 +1041,8 @@ export async function runProperty(row: StoreMigrationRow): Promise<Record<string
       const cases = await sample(
         fc.record({
           cut: fc
-            .integer({ min: 0, max: 2 })
-            .map(
-              (n) =>
-                (n === 0 ? "present" : n === 1 ? "short" : "missing") as
-                  | "present"
-                  | "short"
-                  | "missing",
-            ),
+            .integer({ min: 0, max: 3 })
+            .map((n) => (["present", "short", "missing", "unfinished"] as const)[n]!),
           text: fc.integer({ min: 0, max: 999 }).map((n) => `later-${latinLetters(n)}`),
         }),
         PROPERTY_RUNS[row],

@@ -18,7 +18,6 @@ import { join } from "node:path";
 
 import {
   isUsableLocalDeviceId,
-  readDeviceId,
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
@@ -28,7 +27,7 @@ import {
 import { ulidFromSeed } from "../store/ulid.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
-import { legacyLogSeed } from "../brain/vault-seed.ts";
+import { legacyLogSeed } from "../brain/log-jsonl.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
 import { STORE_PARTITIONS } from "../store-engine/index.ts";
 import { initStore } from "../store/store-init.ts";
@@ -195,7 +194,7 @@ export function ensureBrainStore(options: EnsureBrainStoreOptions): EnsureBrainS
  * however far its sync of the log has come.
  *
  * A vault with a legacy tree and no marker yet has its marker minted here,
- * before the store, from the oldest legacy log line (`vault-seed.ts`; a
+ * before the store, from the oldest legacy log line (`log-jsonl.ts`; a
  * random id when the log has none), and the store id derives from the
  * marker as written. So the marker and the store agree for good: the seed
  * is read once, and a log shard that arrives afterwards and would seed
@@ -231,11 +230,14 @@ function bindExisting(
   };
 }
 
-/** Bind the store to this machine's device, when it has a usable one. */
+/**
+ * Bind the store to this machine's device, unless the machine opted out of
+ * one. A second machine's first `o2b init` has no id yet, so it is made
+ * here: without it the init could not record that the machine uses the store.
+ */
 function bindThisDevice(root: string, storeId: string, configPath: string | undefined): void {
-  const device = readDeviceId(configPath ?? null);
-  if (device !== null && isUsableLocalDeviceId(device, process.platform))
-    bindStoreIdentity(root, storeId, device);
+  const device = resolveDeviceId(configPath);
+  if (isUsableLocalDeviceId(device, process.platform)) bindStoreIdentity(root, storeId, device);
 }
 
 /** A brain with no legacy `Brain/` tree: there is nothing before this store to adopt. */

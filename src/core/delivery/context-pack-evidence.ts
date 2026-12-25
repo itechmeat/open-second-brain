@@ -176,6 +176,12 @@ export interface ContextPackEvidenceInput {
   readonly sampleId: string;
   /** What the acting agent asserts about the sample, if anything. */
   readonly claim?: ContextPackEvidenceClaim;
+  /**
+   * The receipt as the poster may see it at its reach; absent, as it is
+   * stored. A figure it leaves out is unrecorded for this poster, so an
+   * answer never confirms the text of a page the poster may not read.
+   */
+  readonly receiptAtReach?: (receipt: ContinuityRecord) => ContinuityRecord;
 }
 
 export interface ContextPackEvidenceFilter {
@@ -196,10 +202,15 @@ export interface ContextPackEvidenceFilter {
  * and the inability is NAMED in the return value, so no caller can
  * mistake it for "no evidence exists".
  */
-export function resolveContextPackEvidence(vault: string, sampleId: string): ContextPackEvidence {
+export function resolveContextPackEvidence(
+  vault: string,
+  sampleId: string,
+  receiptAtReach?: (receipt: ContinuityRecord) => ContinuityRecord,
+): ContextPackEvidence {
   let receipt: ContinuityRecord | null;
   try {
     receipt = getContextReceipt(vault, sampleId);
+    if (receipt !== null && receiptAtReach !== undefined) receipt = receiptAtReach(receipt);
   } catch {
     return Object.freeze({
       resolved: false as const,
@@ -274,7 +285,7 @@ export function recordContextPackEvidence<G>(
 ): ContinuityRecord | null {
   return emitGatedTelemetry(gate, () => {
     const sampleId = requireSampleId(input.sampleId);
-    const evidence = resolveContextPackEvidence(vault, sampleId);
+    const evidence = resolveContextPackEvidence(vault, sampleId, input.receiptAtReach);
     const claimed = claimTokens(input.claim);
     const judgement = judgeClaimTokens(evidence, claimed);
     const payload: Record<string, unknown> = {

@@ -238,7 +238,7 @@ Two important properties of this flow:
 Four independent paths land a signal in `Brain/inbox/`:
 
 - **Live** - the agent calls `brain_feedback` (MCP) or `o2b brain feedback` (CLI) the moment the rule is formulated. This is the path the end-to-end sequence above documents.
-- **Inline** - the user (or agent) writes an `@o2b` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@o2b✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@o2b feedback negative topic=... principle="..."` or a fenced ` ```o2b` block with YAML inside.
+- **Inline** - the user (or agent) writes an `@o2b` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@o2b✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@o2b feedback negative topic=... principle="..."` or a fenced ` ```o2b` block with YAML inside. What a marker makes has the visibility of its note, and is private inside a `<private>` region.
 - **Session import** - `o2b brain import-session <path>` reads a Claude Code / Codex CLI / Hermes session JSONL and extracts both `@o2b` markers from message text and replays of `brain_feedback` tool-use calls. Useful when MCP was not available at recording time or the agent did not make the call live. Since v1.50.0 the same verb also sweeps the machine: `--status` reports per-runtime coverage over the session roots this build declares, `--discover` lists the logs that have never been imported, and `--discover --all` imports them through the same code path a named path takes. A content-digest ledger under `<vault>/.open-second-brain/` keeps a re-run from re-parsing a log whose bytes have not changed.
 - **Lifecycle hook** - Claude Code / Codex hooks run `hooks/session-capture.ts` (`o2b-hook session-capture`), which captures the payload in-process through the same core entry point as the CLI bridge `o2b brain session-hook` (it does not start that verb), handing an event that needs the signal dedup index to a detached worker. `UserPromptSubmit` prompt markers and `PostToolUse` `brain_feedback` inputs are captured immediately through the same signal dedup hash, while SessionStart / Stop / SubagentStop / SessionEnd / PostCompact observations append non-blocking lifecycle audit/log rows. The PostToolUse replay takes the tool under the name the host gives it (`brain_feedback`, or `mcp__<server>__brain_feedback` and `<server>__brain_feedback` for an MCP tool; the plugin's matcher is `(^|__)brain_feedback$`) and skips a call the host reports as failed. A payload creates a signal when its `tool_input` passes the `brain_feedback` validation (topic, a `positive` or `negative` sign, a principle that passes the quality gate) and the session is captured; it counts as deduped when a signal with the same hash (topic, sign, principle, scope) already exists in the inbox, processed or archived signals, on either layout.
 
@@ -1426,6 +1426,18 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   `signature.ts` kernel canonicalises `<provider>:<model>:<dimension>`
   and prices it; `embedding_cost_gate_usd` refuses an over-budget run
   unless `--force-cost`.
+- **Private text stays here.** A provider on another machine gets what a
+  remote reader may read: no private page, no page whose visibility
+  cannot be told, no log, digest, list of notes or store record, no
+  `<private>` region, and no page that repeats one of these, such as a
+  tension or a pledge. A reranker and a decision model on another machine
+  follow it too. The rule stands at the one place that sends page text and asks
+  the page itself, again right before each batch. Such chunks are not
+  pending, are not priced and are reported as a count. In a hybrid search
+  they take the semantic share from their own keyword score, so a missing
+  vector does not push them down. A loopback endpoint and the `local`
+  provider get every page. See
+  [Private text and embeddings](cli-reference.md#private-text-and-embeddings).
 - **Embedding spend (v1.72.0).** A price quote names its source:
   `builtin` (the frozen table; the local embedder is builtin and free),
   `operator` (the `embedding_price_model` / `embedding_price_usd_per_mtok`
@@ -1625,9 +1637,15 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   cannot be counted is kept while that count cannot be read, because it
   may be the only copy of stored embeddings a keyword-only rebuild
   cannot compute again - no later rebuild removes it either; a parked
-  index that can be read is kept only while it holds more stored
-  embeddings than the live index, and a verified rebuild removes it once
-  the index that rebuild builds holds as many as it does. `o2b search
+  index that can be read is kept only while no other index that passes
+  its check, live or parked, holds at least as many stored embeddings,
+  and a verified rebuild removes it once one does. The same rule decides
+  when both names are held and the swap needs one of them, before the
+  new index counts; when neither may go, the rebuild is refused before
+  it builds. While both stay, `o2b search status` names the set-aside
+  that frees a name, as the end line of the rebuild does; it scans the
+  indexes for that only when both names are taken and both can be
+  counted. `o2b search
   status` reports a parked index the live index outweighs as one the
   rule does not keep, without promising the next rebuild removes it: a
   keyword-only rebuild builds none, and may keep it again. The step that
@@ -1685,21 +1703,28 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   leaves the record for that writer. A lease loss during a file-set move
   stops the next rename and names any stranded paths; a parked set is not
   restored over an occupied live path. When both `.bak` and `.old` are
-  taken by indexes no verified rebuild may remove (one whose stored
-  embeddings cannot be counted, one richer in them than the live index),
+  taken and neither may go (its stored embeddings cannot be counted, or
+  no other index that passes its check, live or parked, holds as many),
   the rebuild refuses with `INDEX_LOCKED` and removes neither; the
-  message names the unreadable parked file and the `o2b search
-  set-aside` command that moves it aside, after which the next
-  rebuild parks the live index at the freed name. That refusal is
-  decided before the build whenever it can be: the parked names and
-  their readability are known up front, so the operator gets the answer
-  without a full build and no staging index of the full size is written
-  for a build that could not be swapped in. The preflight refuses only
-  what the swap would refuse: a live index that fails its integrity
-  check is left to the swap, which puts the parked `.old` back over it
-  and frees the name it needs, and whether a removal succeeds stays at
-  the swap too. A staging index a late refusal leaves behind is the one
-  a later resumed rebuild uses. When the check after the swap cannot complete (on
+  message names the unreadable parked files, or both files when both can
+  be read, and the `o2b search set-aside` command that moves one aside,
+  after which the next rebuild parks the live index at the freed name.
+  That refusal is decided before the build, by the plan the swap follows,
+  so the answer comes without a full build and no staging index of the
+  full size is written for a build that could not be swapped in. The
+  plan judges a live index that fails its integrity check by the same
+  rule: a parked index, `.old` or `.bak`, takes its place, which frees
+  the name, only when that one passes its check and holds at least as
+  many stored embeddings. Three things only the swap can know: whether a
+  removal succeeds, whether a search holds a damaged live index open (it
+  is waited for, up to 30 seconds), and whether the live index is moved
+  away during that wait. Then the rebuild is refused at the swap and names
+  the step that helps. It changes neither parked index, unless the removal
+  of one fails part way: that one can then be left without its log, and so
+  without its newest entries. A removal starts only while another index
+  that passed its check holds at least as many stored embeddings. A staging
+  index a late refusal leaves behind is not used again: the next rebuild
+  starts afresh, with `search_resume_reindex` too. When the check after the swap cannot complete (on
   POSIX a search still holding the renamed file keeps its log beside
   it), the rebuild still succeeds: it says so on stderr and in
   `swap_unverified` of `o2b search reindex --json`, names where the
@@ -1911,7 +1936,10 @@ shape) surface draft ADR candidates under
 `Brain/decisions/candidates/` with matched-signal provenance. A
 candidate's identity is its commit sha: re-runs never duplicate, and
 an existing file is never touched, so operator curation owns the
-draft from the moment it exists.
+draft from the moment it exists. The digest note says how private a
+repository is: mark it `visibility: private`, and new drafts are private
+too. A list of decisions `o2b brain architect` writes for the first time
+takes the same mark; one that is open leaves the private drafts out.
 
 Architecture knowledge gets the same treatment via `o2b brain
 architect <project-path>`: a scanner that uses the built-in runtime
@@ -2458,7 +2486,9 @@ flowchart LR
 
 `o2b brain init` creates the legacy `Brain/` tree only on a machine that
 has not switched to the store; on a switched machine it writes the store
-and refuses `--primary-agent`. On such a legacy tree, `Brain/_brain.yaml` defaults are sensible for most uses; tune them in
+and refuses `--primary-agent`. Where the vault has no `Brain/` folder and its
+store holds records or is used by another machine, it creates nothing and names
+`o2b init --vault`, which connects the machine to the store. On such a legacy tree, `Brain/_brain.yaml` defaults are sensible for most uses; tune them in
 place when real usage reveals different timing. `Brain/_BRAIN.md` is
 the per-vault contract for agents — agents read it at the top of any
 session that interacts with this vault, and `o2b brain init --force`

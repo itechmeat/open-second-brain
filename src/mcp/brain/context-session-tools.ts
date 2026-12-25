@@ -20,6 +20,7 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "../tool-error-codes.ts";
 import { type ServerContext } from "../tool-contract.ts";
+import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceStr, coerceInt, unknownOperationError } from "../coerce.ts";
 
 export async function toolBrainWriteSession(
@@ -46,7 +47,18 @@ export async function toolBrainWriteSession(
     openPanelSession,
     readWriteSession,
     sessionEnvelope,
+    sessionTargetWithheld,
   } = await (await import("../../core/brain/notes/index.ts")).openNotes().session();
+  const readable = readableAtContextReachOrUndefined(ctx);
+  /** The session id, refused like an unknown one while the caller may not read its target. */
+  const requireReadableSession = (): string => {
+    const id = requireSessionId();
+    const target = readWriteSession(ctx.vault, id, new Date().toISOString()).session?.targetPath;
+    if (target !== undefined && sessionTargetWithheld(ctx.vault, target, readable)) {
+      throw unknownSession(id);
+    }
+    return id;
+  };
   try {
     switch (op) {
       case "open": {
@@ -68,6 +80,7 @@ export async function toolBrainWriteSession(
               agent,
               topic,
               requireReview,
+              readable,
               ...(personas && personas.length > 0 ? { personas } : {}),
               ...(target ? { targetPath: target } : {}),
             }),
@@ -97,6 +110,7 @@ export async function toolBrainWriteSession(
             targetPath: target,
             intent,
             requireReview,
+            readable,
             ...(schemaType ? { schemaType } : {}),
             ...(prompt ? { prompt } : {}),
             ...(typeof retryCap === "number" ? { retryCap } : {}),
@@ -104,7 +118,7 @@ export async function toolBrainWriteSession(
         );
       }
       case "submit": {
-        const id = requireSessionId();
+        const id = requireReadableSession();
         const text = coerceStr(args, "text", true)!;
         // The schema pack read and the write binding, loaded where the tool submits.
         const policy = await (
@@ -126,28 +140,28 @@ export async function toolBrainWriteSession(
         return asRecord(
           approveSession(
             ctx.vault,
-            { sessionId: requireSessionId(), policy },
+            { sessionId: requireReadableSession(), policy },
             ctx.configPath ?? defaultConfigPath(),
           ),
         );
       }
       case "abandon":
-        return asRecord(abandonSession(ctx.vault, { sessionId: requireSessionId() }));
+        return asRecord(abandonSession(ctx.vault, { sessionId: requireReadableSession() }));
       case "status": {
-        const id = requireSessionId();
+        const id = requireReadableSession();
         const probe = readWriteSession(ctx.vault, id, new Date().toISOString());
         if (probe.error !== null) throw new MCPError(INVALID_PARAMS, probe.error);
         if (probe.session === null) {
-          throw new MCPError(INVALID_PARAMS, `unknown write-session: ${id}`, {
-            code: WRITE_SESSION_REASON_CODE["unknown-session"],
-          });
+          throw unknownSession(id);
         }
         return asRecord(sessionEnvelope(probe.session));
       }
       case "list": {
         const limit = coerceInt(args, "limit", 100, 1, 500);
         const offset = cursorOffsetArg("brain_write_session", args);
-        const sessions = listWriteSessions(ctx.vault, new Date().toISOString());
+        const sessions = listWriteSessions(ctx.vault, new Date().toISOString()).filter(
+          ({ targetPath }) => !sessionTargetWithheld(ctx.vault, targetPath, readable),
+        );
         const page = pageSlice(sessions, offset, limit);
         return {
           // `total` counts every session in the list across pages; the
@@ -171,6 +185,13 @@ export async function toolBrainWriteSession(
     }
     throw err;
   }
+}
+
+/** The refusal of a session id that names no session the caller may see. */
+function unknownSession(id: string): MCPError {
+  return new MCPError(INVALID_PARAMS, `unknown write-session: ${id}`, {
+    code: WRITE_SESSION_REASON_CODE["unknown-session"],
+  });
 }
 
 /**

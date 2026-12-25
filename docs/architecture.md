@@ -204,7 +204,8 @@ never shared between machines. `scratch_brain: true` says that the brain
 this file names is one for trying things out: there the owner's commands
 run without a terminal
 ([cli-reference.md](cli-reference.md#the-owners-commands)). It counts for
-nothing when the file names the brain of the account's own config file.
+nothing when the file names the brain of the account's own config file or
+lies beside that file.
 
 Machine-local config may contain absolute paths. It must not contain secrets.
 

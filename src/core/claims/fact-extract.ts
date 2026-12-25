@@ -38,10 +38,15 @@ import {
 import { appendLogEvent } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
-import { REDACTION_PLACEHOLDER, sanitiseTextField } from "../redactor.ts";
+import {
+  PRIVATE_REGION_PLACEHOLDER,
+  REDACTION_PLACEHOLDER,
+  sanitiseTextField,
+  stripPrivateRegions,
+} from "../redactor.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
-import { buildEntityIndex } from "./entities/index-builder.ts";
+import { buildEntityIndex, mayNameEntity } from "./entities/index-builder.ts";
 import {
   MIN_ANCHOR_FORM_LENGTH,
   entityMatchForms,
@@ -60,7 +65,7 @@ export interface ExtractedFact {
   readonly family: FactFamily;
   /** Whitespace-collapsed matched span, length-capped. */
   readonly text: string;
-  /** 1-based line number in the (sanitised) input. */
+  /** 1-based line number in the (sanitised) input, its private regions cut. */
   readonly line: number;
 }
 
@@ -158,7 +163,8 @@ function collapse(span: string): string {
  */
 export function extractFacts(text: string): ExtractedFact[] {
   if (!text || text.trim().length === 0) return [];
-  const lines = sanitise(text).split(/\r?\n/);
+  // A fact goes into an open signal, so a private region gives none.
+  const lines = sanitise(stripPrivateRegions(text)).split(/\r?\n/);
   const out: ExtractedFact[] = [];
   const seenSpans = new Set<string>();
 
@@ -178,7 +184,11 @@ export function extractFacts(text: string): ExtractedFact[] {
         const end = start + m[0]!.length;
         if (family !== "url" && urlRanges.some(([s, e]) => start < e && end > s)) continue;
         // What is left of a login link names no page; the span may be cut before it.
-        if (family === "url" && m[0]!.includes(REDACTION_PLACEHOLDER)) {
+        // Nor does a link with a private part: what stands behind it may be its key.
+        if (
+          family === "url" &&
+          [REDACTION_PLACEHOLDER, PRIVATE_REGION_PLACEHOLDER].some((mark) => m[0]!.includes(mark))
+        ) {
           urlRanges.push([start, end] as const);
           continue;
         }
@@ -684,7 +694,14 @@ export function routeExtractedFacts(
       withheld++;
       continue;
     }
-    const anchors = unionAnchors(input.linkDerivedEntityIds, entityAnchors(anchorables, fact.text));
+    // The signal is open, so the name of a private entity stays off it.
+    const anchors = unionAnchors(
+      input.linkDerivedEntityIds,
+      entityAnchors(anchorables, fact.text),
+    ).filter((id) => {
+      const entity = entityIndex.entities.find((each) => each.id === id);
+      return entity === undefined || mayNameEntity(vault, null, entity);
+    });
     const topic = `fact-${fact.family}`;
     try {
       const result = input.host.writeSignal(

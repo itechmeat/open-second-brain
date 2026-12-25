@@ -111,6 +111,7 @@
         "Registers named endpoints with env-key failover lists (`search provider add|list|show|remove|presets`)",
         "Refuses a run priced over `embedding_cost_gate_usd` (0 = off) unless `--force-cost`; quotes cost per model",
         "`search vector-backfill` embeds only chunks that have no vector, dry-run unless `--apply`, scoped by `--path`",
+        "Sends a provider on another machine no private page, log or store record: words find them, status counts them",
         "Stamps the model, dimension, sqlite-vec version and query/passage prefixes on the stored vectors",
         "Warns before a model shutdown from a dated survey or the `embeddings.sunset_at` and `sunset_model` pair"
       ],

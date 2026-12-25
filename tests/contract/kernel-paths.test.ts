@@ -302,6 +302,7 @@ const MAINTENANCE_AND_DIAGNOSTIC_NAMES = {
   ATTESTATION_CHECK_CODE: "attestation-stale-or-diverged",
   RECEIPT_CONTENT_DRIFT_CODE: "receipt-content-drift",
   GIT_TRACKED_DERIVED_STATE_CODE: "git-tracked-derived-state",
+  STORE_SET_ASIDE_CODE: "store-set-aside",
   STORE_SHARD_CORRUPT_LINE_CODE: "store-shard-corrupt-line",
   ENTITY_QUOTE_VARIANT_COLLISION_CODE: "entity-quote-variant-collision",
   STORAGE_CAPACITY_WARN_CODE: "storage-capacity-warn",

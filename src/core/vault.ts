@@ -48,7 +48,7 @@
 
 import { STORE_VAULT_DIR } from "./fs/index.ts";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, isAbsolute, join, posix, relative } from "node:path";
 
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
 import {
@@ -65,8 +65,14 @@ import {
   emitDegradationNotice,
 } from "./integrity/index.ts";
 import { vaultRelative } from "./path-safety.ts";
-import { type TransportReach } from "./paths/index.ts";
-import { remoteDenyVisibilityTokens } from "./paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
+import { isGeneratedListRel } from "./brain/path-constants.ts";
+import {
+  judgedFrontmatter,
+  pageVisibility,
+  remoteDenyVisibilityTokens,
+  visibilityIsUnclear,
+} from "./paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./paths/index.ts";
 import type { FrontmatterMap, FrontmatterValue } from "./text/index.ts";
 import type { VaultPage } from "./types.ts";
@@ -260,7 +266,7 @@ export function parseFrontmatterTextWithNotices(
   const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
   const block = matchFrontmatterBlock(text);
   if (!block) {
-    return [{}, text.trim(), notices];
+    return [judgedFrontmatter({}, text, block), text.trim(), notices];
   }
 
   const fmBlock = block.block;
@@ -336,7 +342,7 @@ export function parseFrontmatterTextWithNotices(
     metadata[key] = stripQuotes(value);
   }
 
-  return [metadata, body, notices];
+  return [judgedFrontmatter(metadata, text, block), body, notices];
 }
 
 /** Bound one source line to {@link NOTICE_LINE_MAX} for a one-line notice. */
@@ -402,10 +408,14 @@ export class FrontmatterKeyError extends Error {
  * back as frontmatter, and the empty pair is the only spelling that
  * keeps the body where the body belongs (and {@link matchFrontmatterBlock}
  * now reads that pair back as the empty block it is).
+ *
+ * Fields that were read from a page whose reservation the parser could not
+ * read ({@link visibilityIsUnclear}) are written with a plain one: what the
+ * parser dropped is not in the map, and a page printed from it would be open.
  */
 export function formatFrontmatter(metadata: FrontmatterMap, body: string): string {
   const lines: string[] = ["---"];
-  for (const [key, value] of Object.entries(metadata)) {
+  for (const [key, value] of Object.entries(withReservation(metadata))) {
     if (!isFrontmatterKey(key)) throw new FrontmatterKeyError(key);
     lines.push(`${key}: ${formatYamlValue(value)}`);
   }
@@ -448,7 +458,8 @@ export class HeldPageUnreadableError extends Error {
  * The fields and text of the page at `path`, for a writer about to replace
  * it whole. A page that does not exist holds nothing. Unlike
  * {@link parseFrontmatter}, a failed read is never an empty page here: the
- * writer would drop the reservation it did not see.
+ * writer would drop the reservation it did not see. The fields are those of
+ * {@link parseReservedFrontmatter}.
  *
  * @throws {HeldPageUnreadableError} when the page exists and cannot be read.
  */
@@ -460,7 +471,29 @@ export function readPageToReplace(path: string): readonly [FrontmatterMap, strin
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return [{}, ""];
     throw new HeldPageUnreadableError(path, err);
   }
-  return parseFrontmatterText(text);
+  return parseReservedFrontmatter(text);
+}
+
+/**
+ * {@link parseFrontmatterText} for a writer whose page takes over the
+ * visibility of this one: a reservation in a form the parser does not read is
+ * returned as a plain one ({@link withReservation}).
+ */
+export function parseReservedFrontmatter(text: string): readonly [FrontmatterMap, string] {
+  const [fields, body] = parseFrontmatterText(text);
+  return [withReservation(fields), body];
+}
+
+/**
+ * `fields`, reserved by a field of its own when only the verdict on the head
+ * reserves them. The page counts as withheld while its head is there, and a
+ * writer that renders the parsed fields alone would write it open.
+ */
+function withReservation(fields: FrontmatterMap): FrontmatterMap {
+  if (!visibilityIsUnclear(fields)) return fields;
+  const declared = pageVisibility(fields);
+  if (declared.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return fields;
+  return { ...fields, visibility: [...declared, REMOTE_DENY_VISIBILITY_TOKEN] };
 }
 
 /**
@@ -1381,6 +1414,14 @@ export interface VaultWalkOptions {
   readonly site?: string;
 }
 
+/** The notes of a vault, asked for by what a link calls them. */
+export interface NoteNames {
+  /** Every note, by its vault-relative path with `/` separators. */
+  readonly paths: () => ReadonlyArray<string>;
+  /** The notes with that name, or with that end of their path, else those with that alias. */
+  readonly named: (name: string) => ReadonlyArray<string>;
+}
+
 export interface ListVaultPagesOptions extends VaultWalkOptions {
   /**
    * How far the caller of this walk reached, minted by the transport
@@ -1423,10 +1464,51 @@ const UNMEASURABLE_PAGE_VISIBILITY: ReadonlyArray<string> = Object.freeze([
   REMOTE_DENY_VISIBILITY_TOKEN,
 ]);
 
-/** The two notes a page with this frontmatter quotes: a tension quotes two, any other page none. */
+/**
+ * The notes a page with this frontmatter quotes: a tension quotes two, a
+ * pledge the page its promise was read from, any other page none.
+ */
 export function quotedNotes(meta: FrontmatterMap): ReadonlyArray<string> {
-  const { type, subject_a: a, subject_b: b } = meta;
-  return type === "tension" && typeof a === "string" && typeof b === "string" ? [a, b] : [];
+  const { type, subject_a: a, subject_b: b, source } = meta;
+  if (type === "tension" && typeof a === "string" && typeof b === "string") return [a, b];
+  if (typeof source !== "string" || !PLEDGE_KEYS.every((key) => key in meta)) return [];
+  const page = pageNamedBy(source);
+  return page === null ? [] : [page];
+}
+
+/** The keys every pledge page is written with, beside its `source`. */
+const PLEDGE_KEYS: ReadonlyArray<string> = Object.freeze(["due", "evidence", "fulfilled"]);
+/** The kinds of page that restate one source: a distillation and an ingest summary. */
+const RESTATING_KINDS: ReadonlyArray<string> = Object.freeze([
+  "brain-distillation",
+  "brain-source",
+]);
+
+/**
+ * The page a distillation or an ingest summary restates, or `null` for any
+ * other page. The source may as well be an address, a file outside the vault
+ * or a page named without its ending, so whether a page stands there is the
+ * caller's to ask.
+ */
+export function restatedNote(meta: FrontmatterMap): string | null {
+  const { kind, source_path: source } = meta;
+  if (typeof kind !== "string" || !RESTATING_KINDS.includes(kind)) return null;
+  if (typeof source !== "string" || source.trim() === "" || source.includes("://")) return null;
+  return pageNamedBy(source) ?? pageNamedBy(`${unlinked(source)}.md`);
+}
+
+/** The name a recorded source holds, its link brackets taken off. */
+function unlinked(source: string): string {
+  return source
+    .trim()
+    .replace(/^\[\[(.*)\]\]$/u, "$1")
+    .trim();
+}
+
+/** The Markdown page a recorded source names; `null` for free text. */
+function pageNamedBy(source: string): string | null {
+  const page = posix.normalize(unlinked(source).replaceAll("\\", "/"));
+  return page.toLowerCase().endsWith(".md") ? page : null;
 }
 
 /**
@@ -1437,12 +1519,22 @@ export function quotedNotes(meta: FrontmatterMap): ReadonlyArray<string> {
  * its path, or by the `id:` it declares; an id that a withheld note declares
  * too is withheld. `readable` answers false for a page that quotes itself, so
  * two that name each other end the question.
+ *
+ * A page that restates a source ({@link restatedNote}) is asked the same while
+ * the source is a page of the vault (`exists`); one that restates anything
+ * else, or a page that is gone, is judged by its own frontmatter alone. A
+ * source recorded as an absolute path into `vault` is the page there.
  */
 export function quotesReadable(
+  vault: string,
   meta: FrontmatterMap,
   readable: (rel: string) => boolean,
   declaring: (id: string) => ReadonlyArray<string>,
+  exists: (rel: string) => boolean,
 ): boolean {
+  const named = restatedNote(meta);
+  const source = named !== null && isAbsolute(named) ? vaultRelative(named, vault) : named;
+  if (source !== null && exists(source) && !readable(source)) return false;
   return quotedNotes(meta).every((subject) => {
     if (readable(subject)) return true;
     const notes = declaring(subject);
@@ -1500,8 +1592,10 @@ export function declaredNoteIds(
  * substitutes {@link UNMEASURABLE_PAGE_VISIBILITY} for it, which is the
  * same substitution those roots make.
  *
- * A tension page is dropped with either note it quotes
- * ({@link quotesReadable}), over the same walk.
+ * A page is dropped with any note it quotes or restates
+ * ({@link quotesReadable}), over the same walk. Below local reach a page that
+ * lists the notes of the vault ({@link isGeneratedListRel}) is dropped too: its
+ * frontmatter alone may name a private one.
  */
 export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): VaultPage[] {
   const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
@@ -1518,7 +1612,13 @@ export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): V
       opts.reach,
     ),
   );
-  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).map((w) => w.page);
+  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach)
+    .filter(
+      (w) =>
+        opts.reach === TRANSPORT_REACH.local ||
+        !isGeneratedListRel(vaultRelative(w.page.path, vaultDir)),
+    )
+    .map((w) => w.page);
   pages.sort((a, b) => COLLATOR.compare(a.title.toLowerCase(), b.title.toLowerCase()));
   return pages;
 }
@@ -1531,17 +1631,25 @@ function withQuotesReadable(
   reach: TransportReach,
 ): ReadonlyArray<WalkedPage> {
   const quotes = (w: WalkedPage): boolean => quotedNotes(w.page.metadata).length > 0;
-  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(quotes)) return kept;
+  const repeats = (w: WalkedPage): boolean => quotes(w) || restatedNote(w.page.metadata) !== null;
+  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(repeats)) return kept;
   const relOf = (w: WalkedPage): string => vaultRelative(w.page.path, vaultDir);
-  const shown = new Set(kept.filter((w) => !quotes(w)).map(relOf));
+  const keptByRel = new Map(kept.map((w) => [relOf(w), w]));
+  const rels = new Set(walked.map(relOf));
   const ids = declaredNoteIds(walked.map((w) => ({ rel: relOf(w), meta: w.page.metadata })));
-  return kept.filter((w) =>
+  const shown = (w: WalkedPage, asked: ReadonlySet<string>): boolean =>
     quotesReadable(
+      vaultDir,
       w.page.metadata,
-      (rel) => shown.has(rel),
+      (rel) => {
+        const note = keptByRel.get(rel);
+        if (note === undefined || quotes(note) || asked.has(rel)) return false;
+        return shown(note, new Set([...asked, rel]));
+      },
       (id) => ids.get(id) ?? [],
-    ),
-  );
+      (rel) => rels.has(rel),
+    );
+  return kept.filter((w) => shown(w, new Set()));
 }
 
 /** Where {@link walk} reports what it discarded, and under which name. */
@@ -1593,6 +1701,93 @@ export function listVaultNotePaths(vaultDir: string, opts: VaultWalkOptions = {}
   return out;
 }
 
+/**
+ * The notes of a vault by name and by alias, whatever the case, as a person who
+ * writes `[[name]]` means them. The writers that judge what a page cites and the
+ * readers that judge what a page names share it, so neither knows a spelling the
+ * other does not. A name that several notes have gives all of them. A file owns
+ * its name: an alias is asked only where no note has it.
+ *
+ * The vault is walked when a name is first asked for, and the heads of its notes
+ * are read when a name is first asked for that no file has. One value serves one
+ * operation.
+ */
+export function vaultNoteNames(vault: string): NoteNames {
+  const key = (name: string): string => name.trim().normalize("NFC").toLowerCase();
+  let listed: ReadonlyArray<string> | undefined;
+  let byStem: Map<string, string[]> | undefined;
+  let byAlias: Map<string, string[]> | undefined;
+  const pathKey = new Map<string, string>();
+  const paths = (): ReadonlyArray<string> =>
+    (listed ??= listVaultNotePaths(vault, { skipFiles: [] }));
+  const stems = (): Map<string, string[]> => {
+    if (byStem !== undefined) return byStem;
+    byStem = new Map();
+    for (const rel of paths()) {
+      pathKey.set(rel, `/${key(rel)}`);
+      heldUnder(byStem, key(pathStem(rel)), rel);
+    }
+    return byStem;
+  };
+  const aliases = (): Map<string, string[]> => {
+    if (byAlias !== undefined) return byAlias;
+    byAlias = new Map();
+    for (const rel of paths()) {
+      for (const alias of new Set(noteAliases(join(vault, rel)).map(key))) {
+        heldUnder(byAlias, alias, rel);
+      }
+    }
+    return byAlias;
+  };
+  const byName = (name: string): ReadonlyArray<string> => {
+    const held = stems().get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
+    if (held.length === 0 || !name.includes("/")) return held;
+    const asked = `/${key(name)}.md`;
+    return held.filter((rel) => pathKey.get(rel)!.endsWith(asked));
+  };
+  return {
+    paths,
+    named: (name) => {
+      if (key(name) === "") return [];
+      const held = byName(name);
+      return held.length > 0 ? held : (aliases().get(key(name)) ?? []);
+    },
+  };
+}
+
+function heldUnder(index: Map<string, string[]>, name: string, rel: string): void {
+  const held = index.get(name);
+  if (held === undefined) index.set(name, [rel]);
+  else held.push(rel);
+}
+
+/** The aliases the head of a note declares, one or a list; none when it cannot be read. */
+function noteAliases(path: string): ReadonlyArray<string> {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return [];
+  }
+  const head = text.slice(0, matchFrontmatterBlock(text)?.length ?? 0);
+  if (!head.includes("aliases")) return [];
+  const declared: unknown = parseFrontmatterText(head)[0]["aliases"];
+  return (Array.isArray(declared) ? declared : [declared]).filter(
+    (alias): alias is string => typeof alias === "string",
+  );
+}
+
+/** Every file of the vault, notes included, by its vault-relative path with `/` separators. */
+export function listVaultFilePaths(vaultDir: string): Array<string> {
+  const out: string[] = [];
+  walkBasenames(vaultDir, vaultDir, new Set(DEFAULT_SKIP_DIRS), new Set(), out, {
+    sink: undefined,
+    site: LIST_VAULT_NOTE_PATHS_SITE,
+    anyFile: true,
+  });
+  return out;
+}
+
 const LIST_VAULT_BASENAMES_SITE = "vault.listVaultBasenames";
 const LIST_VAULT_NOTE_PATHS_SITE = "vault.listVaultNotePaths";
 
@@ -1602,7 +1797,7 @@ function walkBasenames(
   skipDirs: Set<string>,
   skipFiles: Set<string>,
   out: string[],
-  notices: WalkNoticeSink,
+  notices: WalkNoticeSink & { readonly anyFile?: boolean },
 ): void {
   let entries;
   try {
@@ -1630,7 +1825,7 @@ function walkBasenames(
       continue;
     }
     if (!entry.isFile()) continue;
-    if (!entry.name.toLowerCase().endsWith(".md")) continue;
+    if (notices.anyFile !== true && !entry.name.toLowerCase().endsWith(".md")) continue;
     if (skipFiles.has(entry.name.toLowerCase())) continue;
     const rel = relative(root, full);
     const parts = rel.split(/[\\/]/);

@@ -710,7 +710,9 @@ class HtmlScanner {
     }
     if (RCDATA_ELEMENTS.has(name)) {
       // Stripped after decoding, so an encoded `&lt;private&gt;` hides too (fail-closed).
-      const content = stripPrivateRegions(decodeAll(this.readUntilEndTag(name)));
+      const content = stripPrivateRegions(
+        stripSignInSecrets(decodeAll(this.readUntilEndTag(name))),
+      );
       if (name === TITLE_ELEMENT) {
         if (this.title === null) {
           const lines = collapsedLines(content).join(LINE_FEED).trim();

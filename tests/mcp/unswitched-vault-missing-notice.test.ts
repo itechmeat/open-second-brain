@@ -80,7 +80,7 @@ for (const shape of STORE_SHAPES) {
     expect(existsSync(env.vault)).toBe(false);
   }, 60_000);
 
-  test(`brain_doctor reports the missing folder ahead of the brain-root-absent entry (${shape.label})`, async () => {
+  test(`brain_doctor reports the missing folder ahead of the absent brain layer (${shape.label})`, async () => {
     env = unswitchedVaultGone(
       `o2b-mcp-gone-doctor-${shape.withStore ? "store" : "nostore"}-`,
       shape.withStore,
@@ -99,10 +99,14 @@ for (const shape of STORE_SHAPES) {
     for (const word of MISSING_VAULT_WORDS)
       expect(String(warnings[0]?.["message"])).toContain(word);
     expect(warnings[0]?.["next_command"]).toBe("o2b status");
-    // The brain-root-absent finding and its advice stay, second.
-    const absent = warnings.find((w) => w["code"] === "brain-root-absent");
+    // The finding for the absent layer and its advice stay, second: beside
+    // a store the way on is to connect to it, not a new brain.
+    const [code, advice] = shape.withStore
+      ? ["store-not-connected", "o2b init --vault <path>"]
+      : ["brain-root-absent", "o2b brain init"];
+    const absent = warnings.find((w) => w["code"] === code);
     expect(absent).toBeDefined();
-    expect(absent?.["next_command"]).toBe("o2b brain init");
+    expect(absent?.["next_command"]).toBe(advice);
     expect(warnings.indexOf(absent!)).toBeGreaterThan(0);
   }, 60_000);
 

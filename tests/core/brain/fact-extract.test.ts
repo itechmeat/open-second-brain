@@ -8,6 +8,7 @@
  * bare numbers never extract.
  */
 
+import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import { describe, expect, test } from "bun:test";
 
 import { extractFacts, factDedupHash } from "../../../src/core/claims/fact-extract.ts";
@@ -141,4 +142,12 @@ describe("fact dedup hashing", () => {
     const text = "site https://x.dev, mail a@b.dev, cost $5";
     expect(extractFacts(text)).toEqual(extractFacts(text));
   });
+});
+
+test("a link with a private part gives no fact: what stands behind it may be its key", () => {
+  const key = fakeCredential("a1B2c3D4", "e5F6g7H8", "i9J0k1L2");
+  const text = `see https://app.example.com/login/<private>x</private>${key} and https://docs.example.com/a`;
+  const facts = extractFacts(text);
+  expect(JSON.stringify(facts)).not.toContain(key);
+  expect(facts.map((fact) => fact.text)).toEqual(["https://docs.example.com/a"]);
 });
