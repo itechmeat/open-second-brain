@@ -41,15 +41,18 @@
  * project, or the next step's.
  */
 
-import { realpathSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
 import {
+  bareRepositoryRoot,
   isNoProjectFolder,
   isPathInside,
   readOwnRegularFile,
+  realOrResolved,
   repositoryRoot,
+  type RepositoryRoot,
   systemTempRoots,
 } from "../fs/index.ts";
 import { linkedPointersAbove } from "../paths/index.ts";
@@ -85,15 +88,6 @@ export interface ProjectIdentityOptions {
 
 /** The largest git `config` read, in bytes. */
 const CONFIG_MAX_BYTES = 256 * 1024;
-
-/** The real path, or the resolved path when it cannot be resolved. */
-function real(path: string): string {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return resolve(path);
-  }
-}
 
 function isDirectory(path: string): boolean {
   try {
@@ -181,7 +175,7 @@ function remotesOfFile(
   budget: IncludeBudget = { seen: new Set(), files: 0, bytes: 0 },
 ): Array<{ name: string; url: string }> {
   if (depth > INCLUDE_DEPTH_MAX) return out;
-  const place = real(file);
+  const place = realOrResolved(file);
   if (budget.seen.has(place)) return out;
   budget.seen.add(place);
   if (budget.files >= INCLUDE_FILES_MAX) return out;
@@ -312,11 +306,11 @@ export function projectPlaceOf(
 ): ProjectPlace | null {
   if (dir === null || dir === undefined || dir.trim() === "") return null;
   try {
-    const start = real(dir);
+    const start = realOrResolved(dir);
     if (vault !== null) {
       const linked = pointerPlace(start, vault, options);
       if (linked !== null) return linked;
-      if (isPathInside(start, real(vault), process.platform)) return null;
+      if (isPathInside(start, realOrResolved(vault), process.platform)) return null;
     }
     const repository = repositoryRoot(start);
     if (repository === null || !isDirectory(repository.folder)) return null;
@@ -333,21 +327,24 @@ export function projectPlaceOf(
     ) {
       return null;
     }
-    const remote =
-      repository.gitDir === null
-        ? null
-        : remoteNameOfGitDir(repository.gitDir, options.homeDir ?? homedir());
-    const remoteKey = remote === null ? null : scopedRuleKey(remote);
-    if (remote !== null && remoteKey !== null) {
-      return { identity: { key: remoteKey, name: remote, via: "remote" }, root: repository.folder };
-    }
-    const key = scopedRuleKey(repository.name);
-    return key === null
-      ? null
-      : { identity: { key, name: repository.name, via: "repository" }, root: repository.folder };
+    return repositoryPlace(repository, options);
   } catch {
     return null;
   }
+}
+
+/** The project of a repository: its remote's name, or its own. */
+function repositoryPlace(
+  { gitDir, folder, name }: RepositoryRoot,
+  options: ProjectIdentityOptions,
+): ProjectPlace | null {
+  const remote = gitDir === null ? null : remoteNameOfGitDir(gitDir, options.homeDir ?? homedir());
+  const remoteKey = remote === null ? null : scopedRuleKey(remote);
+  if (remote !== null && remoteKey !== null) {
+    return { identity: { key: remoteKey, name: remote, via: "remote" }, root: folder };
+  }
+  const key = scopedRuleKey(name);
+  return key === null ? null : { identity: { key, name, via: "repository" }, root: folder };
 }
 
 /** A project as an event recorded it, for a working folder that is gone since. */
@@ -374,6 +371,8 @@ export function goneProjectPlaceOf(
   if (isThere && via !== "repository") return projectPlaceOf(folder, vault, options);
   if (refusedFolder(folder, vault, options)) return null;
   // No link applied to the folder that is gone, so none above the main folder names it now.
+  const bare = isThere ? bareRepositoryRoot(folder) : null;
+  if (bare !== null) return repositoryPlace(bare, options);
   if (isThere) return projectPlaceOf(folder, null, options);
   if (name === undefined) return null;
   const key = scopedRuleKey(name);

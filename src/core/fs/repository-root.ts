@@ -112,10 +112,24 @@ function rootFromGitFile(d: string): RepositoryRoot {
     const main = dirname(commonDir);
     return { name: basename(main), folder: main, checkout: d, gitDir: commonDir };
   }
-  const bare = /\.git$/i.test(name) ? name.slice(0, -".git".length) : name;
+  const bare = bareName(name);
   return bare === ""
     ? { ...own, gitDir: commonDir }
     : { name: bare, folder: commonDir, checkout: d, gitDir: commonDir };
+}
+
+function bareName(name: string): string {
+  return /\.git$/i.test(name) ? name.slice(0, -".git".length) : name;
+}
+
+/**
+ * The repository `folder` is when it is a bare one, or `null`. No walk finds
+ * it: only the `.git` file of a linked worktree leads to it.
+ */
+export function bareRepositoryRoot(folder: string): RepositoryRoot | null {
+  const name = bareName(basename(folder));
+  const isBare = name !== "" && gitEntry(folder) === null && firstLine(join(folder, "HEAD"));
+  return isBare ? { name, folder, checkout: folder, gitDir: folder } : null;
 }
 
 /** The repository root of `dir` (see the module docblock), or `null` when it is in no repository. */
@@ -193,7 +207,7 @@ export function isNoProjectFolder(folder: string, places: NoProjectPlaces): bool
 }
 
 /** The real path, or the resolved path when it cannot be resolved. */
-function realOrResolved(path: string): string {
+export function realOrResolved(path: string): string {
   try {
     return realpathSync.native(path);
   } catch {

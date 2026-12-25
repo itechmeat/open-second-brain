@@ -29,9 +29,10 @@
  * to nothing is outside projects too. No working directory is no group.
  */
 
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
+import { realOrResolved } from "../fs/index.ts";
 import { scopedRuleKey, writerSessionKey } from "../text/index.ts";
 import { requireOperationFacts } from "../paths/index.ts";
 import {
@@ -65,15 +66,6 @@ export interface PulseProjectIdentity {
 
 /** A caller's project, or `outside` for "Outside projects". */
 export type PulseProject = PulseProjectIdentity | "outside";
-
-/** The real path, or the resolved path when it cannot be resolved. */
-function canonical(path: string): string {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return resolve(path);
-  }
-}
 
 /**
  * The project of a caller in `dir` serving `vault`; `null` with no working
@@ -121,7 +113,7 @@ export function pulseProjectAt(
 ): PulseProjectPlace | null {
   requireOperationFacts(host, PLACE_HOST, "pulseProjectAt");
   if (dir === null || dir.trim() === "") return null;
-  const folder = canonical(dir);
+  const folder = realOrResolved(dir);
   const place = projectOfFolder(folder, vault, host);
   if (known === undefined) return place;
   const earlier = earlierProjectOf(folder, place.project, host);
@@ -152,7 +144,7 @@ export function pulseEarlierProjectOf(
 ): PulseProjectIdentity | null {
   requireOperationFacts(host, PLACE_HOST, "pulseEarlierProjectOf");
   if (dir === null || dir.trim() === "") return null;
-  const folder = canonical(dir);
+  const folder = realOrResolved(dir);
   return earlierProjectOf(folder, projectOfFolder(folder, vault, host).project, host);
 }
 
@@ -208,7 +200,9 @@ export function pulseGoneProjectOf(
   const { project } = pulsePlaceOf(goneProjectPlaceOf(recorded, vault, placeOptions(host)));
   const { folder } = recorded;
   // From a folder that is gone the walk would end in whatever repository encloses it.
-  const earlier = existsSync(folder) ? earlierProjectOf(canonical(folder), project, host) : null;
+  const earlier = existsSync(folder)
+    ? earlierProjectOf(realOrResolved(folder), project, host)
+    : null;
   return { project, earlier };
 }
 

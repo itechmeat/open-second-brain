@@ -60,7 +60,9 @@ export {
 } from "./regular-file.ts";
 export type { BoundedHash, NoFollowReadResult, RegularHeadRead } from "./regular-file.ts";
 export {
+  bareRepositoryRoot,
   isNoProjectFolder,
+  realOrResolved,
   repositoryRoot,
   repositoryRootName,
   repositoryRootNameBefore,
