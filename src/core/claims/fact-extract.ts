@@ -38,7 +38,12 @@ import {
 import { appendLogEvent } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
-import { sanitiseTextField, stripPrivateRegions } from "../redactor.ts";
+import {
+  PRIVATE_REGION_PLACEHOLDER,
+  REDACTION_PLACEHOLDER,
+  sanitiseTextField,
+  stripPrivateRegions,
+} from "../redactor.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
 import { buildEntityIndex, mayNameEntity } from "./entities/index-builder.ts";
@@ -178,6 +183,15 @@ export function extractFacts(text: string): ExtractedFact[] {
         const start = m.index ?? 0;
         const end = start + m[0]!.length;
         if (family !== "url" && urlRanges.some(([s, e]) => start < e && end > s)) continue;
+        // What is left of a login link names no page; the span may be cut before it.
+        // Nor does a link with a private part: what stands behind it may be its key.
+        if (
+          family === "url" &&
+          [REDACTION_PLACEHOLDER, PRIVATE_REGION_PLACEHOLDER].some((mark) => m[0]!.includes(mark))
+        ) {
+          urlRanges.push([start, end] as const);
+          continue;
+        }
         const span = collapse(m[0]!);
         if (span.length === 0) continue;
         // NUL separator cannot collide with sanitised span text; written

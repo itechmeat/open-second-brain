@@ -22,9 +22,12 @@
 import { fenceFor } from "../../markdown-fence.ts";
 import {
   isSecretKeyName,
+  keyHidesValue,
+  keyWords,
   REDACTION_PLACEHOLDER,
   redactRawOutput,
-  stripPrivateRegions,
+  stripPrivateAfterCodes,
+  stripSignInSecrets,
 } from "../../redactor.ts";
 import { countChunkTokens } from "../../text/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
@@ -207,9 +210,20 @@ function utf8Length(text: string): number {
 }
 
 type Records = string[][];
+/** Where a field stands in the parsed text, its quotes included. */
+interface FieldSpan {
+  readonly start: number;
+  readonly end: number;
+}
+/** A quote that never closes leaves the records before the open one and the place where that one starts. */
 type ParseOutcome =
   | { readonly ok: true; readonly records: Records }
-  | { readonly ok: false; readonly record: number };
+  | {
+      readonly ok: false;
+      readonly record: number;
+      readonly records: Records;
+      readonly start: number;
+    };
 
 /**
  * Split `text` into records. Records end at CRLF, LF or a lone CR outside
@@ -217,28 +231,39 @@ type ParseOutcome =
  * record. With `quoting`, a field that opens with `"` is quoted (`""` is a
  * literal quote, delimiters and line breaks are literal), text after the
  * closing quote is appended literally, and a bare `"` elsewhere is kept.
- * Stops after `maxRecords` records. Linear in the input.
+ * Stops after `maxRecords` records. With `spans`, the place of each field
+ * is pushed there, record by record. Linear in the input.
  */
 function parseRecords(
   text: string,
   delimiter: string,
   quoting: boolean,
   maxRecords = Number.POSITIVE_INFINITY,
+  spans?: FieldSpan[][],
 ): ParseOutcome {
   const records: Records = [];
   let record: string[] = [];
+  let recordSpans: FieldSpan[] = [];
   let field = "";
+  let fieldStart = 0;
   let recordStarted = false;
+  let recordStart = 0;
   let fieldStarted = false;
   let inQuotes = false;
   let i = 0;
-  const endRecord = (): void => {
+  const endField = (): void => {
     record.push(field);
-    records.push(record);
-    record = [];
+    if (spans !== undefined) recordSpans.push({ start: fieldStart, end: i });
     field = "";
-    recordStarted = false;
     fieldStarted = false;
+  };
+  const endRecord = (): void => {
+    endField();
+    records.push(record);
+    spans?.push(recordSpans);
+    record = [];
+    recordSpans = [];
+    recordStarted = false;
   };
   while (i < text.length && records.length < maxRecords) {
     const ch = text[i]!;
@@ -257,15 +282,16 @@ function parseRecords(
       continue;
     }
     if (ch === CR || ch === LF) {
-      i += ch === CR && text[i + 1] === LF ? 2 : 1;
       if (recordStarted) endRecord();
+      i += ch === CR && text[i + 1] === LF ? 2 : 1;
+      fieldStart = i;
       continue;
     }
+    if (!recordStarted) recordStart = i;
     recordStarted = true;
     if (ch === delimiter) {
-      record.push(field);
-      field = "";
-      fieldStarted = false;
+      endField();
+      fieldStart = i + 1;
     } else if (quoting && ch === QUOTE && !fieldStarted) {
       inQuotes = true;
       fieldStarted = true;
@@ -275,7 +301,7 @@ function parseRecords(
     }
     i += 1;
   }
-  if (inQuotes) return { ok: false, record: records.length + 1 };
+  if (inQuotes) return { ok: false, record: records.length + 1, records, start: recordStart };
   if (recordStarted && records.length < maxRecords) endRecord();
   return { ok: true, records };
 }
@@ -295,6 +321,367 @@ function csvDelimiter(text: string): TableDelimiter {
   const semicolon = first(TABLE_DELIMITER.semicolon);
   if (semicolon >= 2 && semicolon > comma) return TABLE_DELIMITER.semicolon;
   return TABLE_DELIMITER.comma;
+}
+
+/** Words of a column header that say the column holds the value of a setting. */
+const VALUE_COLUMN_WORDS: ReadonlySet<string> = new Set(["value", "values", "val"]);
+/** The column count of a plain list of names and values. */
+const NAME_VALUE_COLUMNS = 2;
+/** The word that ends the name of a key (`openai_key`). */
+const KEY_WORD = "key";
+const TOKEN_WORD = "token";
+/** Words that make a name ending in {@link KEY_WORD} an ordinary one. */
+const ORDINARY_KEY_WORDS: ReadonlySet<string> = new Set([
+  "cache",
+  "composite",
+  "dedupe",
+  "foreign",
+  "hot",
+  "idempotency",
+  "index",
+  "issue",
+  "object",
+  "partition",
+  "primary",
+  "public",
+  "row",
+  "shortcut",
+  "sort",
+  "translation",
+  "unique",
+]);
+/** Words before `token` in the names of a language model's marks and of prices. */
+const ORDINARY_TOKEN_WORDS: ReadonlySet<string> = new Set([
+  "bos",
+  "cls",
+  "eos",
+  "first",
+  "last",
+  "mask",
+  "max",
+  "min",
+  "pad",
+  "per",
+  "sep",
+  "special",
+  "stop",
+  "unk",
+]);
+/** Words of the text ids of an interface (`form.label.password`). */
+const INTERFACE_WORDS: ReadonlySet<string> = new Set([
+  "caption",
+  "hint",
+  "i18n",
+  "label",
+  "placeholder",
+  "title",
+  "tooltip",
+]);
+/** First words of a cell of several words that names a task or a switch, not a setting. */
+const ACTION_WORDS: ReadonlySet<string> = new Set([
+  "add",
+  "allow",
+  "change",
+  "check",
+  "create",
+  "delete",
+  "fix",
+  "forgot",
+  "forgotten",
+  "generate",
+  "has",
+  "hide",
+  "is",
+  "missing",
+  "needs",
+  "no",
+  "remove",
+  "renew",
+  "require",
+  "requires",
+  "reset",
+  "revoke",
+  "rotate",
+  "set",
+  "show",
+  "test",
+  "update",
+]);
+/** Words after a credential's name that say which one it is (`password_prod`, `Password (new)`). */
+const VARIANT_WORDS: ReadonlySet<string> = new Set([
+  "admin",
+  "backup",
+  "current",
+  "dev",
+  "hash",
+  "live",
+  "main",
+  "new",
+  "old",
+  "prod",
+  "production",
+  "root",
+  "staging",
+  "test",
+  "user",
+]);
+/** Headings of a second column that holds no value of a setting. */
+const ORDINARY_HEADINGS: ReadonlySet<string> = new Set([
+  "assignee",
+  "clicks",
+  "comment",
+  "count",
+  "datatype",
+  "date",
+  "definition",
+  "description",
+  "done",
+  "frequency",
+  "hits",
+  "label",
+  "meaning",
+  "message",
+  "note",
+  "notes",
+  "owner",
+  "price",
+  "priority",
+  "required",
+  "result",
+  "sessions",
+  "size",
+  "state",
+  "status",
+  "summary",
+  "text",
+  "title",
+  "total",
+  "translation",
+  "type",
+  "url",
+  "users",
+  "views",
+  "visits",
+]);
+/** A value that is no credential under any name: a switch, nothing, or a decimal number. */
+const PLAIN_VALUE_RE = /^(?:true|false|yes|no|on|off|none|null|nil|n\/a|-|\d+\.\d+)$/i;
+/** A value under a name that only ends in `key`: long, with letters and digits, and neither an id in parts nor a file. */
+const KEY_VALUE_RE = /^(?=.*[A-Za-z])(?=.*\d)(?!.*\/[^/]*\.[a-z0-9]{1,5}$)[^\s:]{16,}$/i;
+/** A cell that is a value rather than a heading: letters and digits meet in it again and again. */
+const VALUE_CELL_RE = /^(?:\S*?(?:[A-Za-z]\d|\d[A-Za-z])){3}/;
+/** Words a name cell has at most; a longer cell is a sentence. */
+const NAME_CELL_MAX_WORDS = 3;
+/** Code units a name cell has at most, so a long cell is never judged as a name. */
+const NAME_CELL_MAX_CHARS = 128;
+const SENTENCE_PUNCTUATION_RE = /[.,;:!?](?:\s|$)/u;
+const WHITESPACE_RE = /\s+/u;
+
+/** What a cell names: a credential, something with a key of its own, or neither. */
+type NamedValue = "credential" | "key" | null;
+
+/**
+ * What a cell names. A credential is a name, not a sentence or a task, that
+ * the redactor would hide the value of ({@link keyHidesValue}), also with a
+ * word after it that says which one. One identifier of several words that
+ * ends in `key` may name a credential or an id: its value decides.
+ */
+function namedValue(cell: string): NamedValue {
+  if (cell.length > NAME_CELL_MAX_CHARS) return null;
+  const name = cell.trim().replace(/[:=]$/u, "").trimEnd();
+  if (name === "" || SENTENCE_PUNCTUATION_RE.test(name)) return null;
+  const parts = name.split(WHITESPACE_RE);
+  const words = keyWords(name);
+  if (parts.length > NAME_CELL_MAX_WORDS || words.length === 0) return null;
+  if (parts.length > 1 && ACTION_WORDS.has(words[0]!)) return null;
+  if (name.includes(".") && words.some((word) => INTERFACE_WORDS.has(word))) return null;
+  const last = words.at(-1)!;
+  const before = words.at(-2) ?? "";
+  if (last === KEY_WORD && ORDINARY_KEY_WORDS.has(before)) return null;
+  if (last === TOKEN_WORD && ORDINARY_TOKEN_WORDS.has(before)) return null;
+  if (keyHidesValue(name)) return "credential";
+  let end = words.length;
+  while (end > 1 && VARIANT_WORDS.has(words[end - 1]!)) end -= 1;
+  if (end < words.length && keyHidesValue(words.slice(0, end).join("_"))) return "credential";
+  return parts.length === 1 && words.length > 1 && last === KEY_WORD ? "key" : null;
+}
+
+/** What ends a heading that names several credentials or one of them: a number, a plural. */
+const HEADING_END_RE = /(?:s?[ _-]{0,4}\d{1,4}|s)$/iu;
+/** The words of a heading after its name (`Password for admin account`). */
+const HEADING_PURPOSE_RE = /\s(?:for|of)\s.*$/iu;
+
+/**
+ * What the heading of a column names: what a cell names ({@link namedValue}),
+ * also in the plural, numbered or with a purpose after it. A column of
+ * `tokens` may hold counts, so its values decide.
+ */
+function namedColumn(heading: string): NamedValue {
+  const named = namedValue(heading);
+  if (named !== null || heading.length > NAME_CELL_MAX_CHARS) return named;
+  const name = heading.trim().replace(HEADING_PURPOSE_RE, "");
+  const one = namedValue(name.replace(HEADING_END_RE, ""));
+  return one === "credential" && /tokens[ _-]{0,4}\d*$/iu.test(name) ? "key" : one;
+}
+
+/** Whether `value` is hidden under a name of the kind `named`. */
+function hidesValue(named: NamedValue, value: string): boolean {
+  if (named === "credential") return !PLAIN_VALUE_RE.test(value.trim());
+  return named === "key" && KEY_VALUE_RE.test(value.trim());
+}
+
+/**
+ * How the rows of a table are read as settings: the columns that hold the
+ * value of a setting (empty when the table is no such list), the width of
+ * the header, whether the first record is a row as well, and whether a
+ * first column headed as the value may be the name of a first setting
+ * (`min_value,3`), so that a row can name its credential there.
+ */
+interface SettingsLayout {
+  readonly valueColumns: ReadonlySet<number>;
+  readonly width: number;
+  readonly firstRecordIsRow: boolean;
+  readonly nameMayComeFirst: boolean;
+}
+
+/**
+ * The layout of a table from its first record: columns headed as values, or
+ * a table of exactly two columns, whose second one is the value unless its
+ * heading says otherwise. In the latter the first record counts as a row,
+ * because an export without a header starts with data.
+ */
+function settingsLayout(first: ReadonlyArray<string>): SettingsLayout {
+  let width = first.length;
+  while (width > NAME_VALUE_COLUMNS && first[width - 1]!.trim() === "") width -= 1;
+  const headed = first.flatMap((name, column) =>
+    name.length <= NAME_CELL_MAX_CHARS &&
+    keyWords(name).some((word) => VALUE_COLUMN_WORDS.has(word))
+      ? [column]
+      : [],
+  );
+  const pair =
+    width === NAME_VALUE_COLUMNS && !ORDINARY_HEADINGS.has(first[1]!.trim().toLowerCase());
+  if (headed.length > 0) {
+    const nameMayComeFirst =
+      pair && headed.length === 1 && headed[0] === 0 && keyWords(first[0]!).length > 1;
+    return { valueColumns: new Set(headed), width, firstRecordIsRow: false, nameMayComeFirst };
+  }
+  return {
+    valueColumns: new Set(pair ? [1] : []),
+    width,
+    firstRecordIsRow: pair,
+    nameMayComeFirst: false,
+  };
+}
+
+/**
+ * Whether the cell at each column of `record` is the value of a setting
+ * named as a credential. Cells past the header belong to the value: an
+ * unquoted delimiter in it splits them off. The names are read from the
+ * source cells, so call this before anything in the record is hidden.
+ */
+function credentialValues(
+  record: ReadonlyArray<string>,
+  layout: SettingsLayout,
+): (column: number) => boolean {
+  const { valueColumns, width } = layout;
+  const isValue = (column: number): boolean => valueColumns.has(column) || column >= width;
+  if (valueColumns.size === 0) return () => false;
+  const names = record.flatMap((cell, column) => (isValue(column) ? [] : [namedValue(cell)]));
+  const named = names.includes("credential") ? "credential" : names.includes("key") ? "key" : null;
+  const firstNamed = layout.nameMayComeFirst ? namedValue(record[0] ?? "") : null;
+  return (column) => {
+    const cell = record[column] ?? "";
+    if (column > 0 && hidesValue(firstNamed, cell)) return true;
+    return isValue(column) && hidesValue(named, cell);
+  };
+}
+
+/** The records of a text with the place of each field, as they were read. */
+interface PlacedRecords {
+  readonly records: Records;
+  readonly spans: ReadonlyArray<ReadonlyArray<FieldSpan>>;
+}
+
+/**
+ * The readings of a table for its archived copy. One whose quoting never
+ * closes is read twice: with quotes up to the open one, and line by line
+ * from the first field that crosses a line break on, since a quote out of
+ * place may have joined lines there.
+ */
+function placedRecords(text: string, delimiter: string, csv: boolean): PlacedRecords[] {
+  const spans: FieldSpan[][] = [];
+  const parsed = parseRecords(text, delimiter, csv, Number.POSITIVE_INFINITY, spans);
+  const quoted = { records: parsed.records, spans };
+  if (parsed.ok) return [quoted];
+  const joined = parsed.records.findIndex((record) => record.some((cell) => /[\r\n]/u.test(cell)));
+  const from = joined === -1 ? parsed.start : spans[joined]![0]!.start;
+  const tail: FieldSpan[][] = [];
+  const lines = parseRecords(text.slice(from), delimiter, false, Number.POSITIVE_INFINITY, tail);
+  const placed = tail.map((record) =>
+    record.map(({ start, end }) => ({ start: from + start, end: from + end })),
+  );
+  return [quoted, { records: lines.records, spans: placed }];
+}
+
+/**
+ * The text of the CSV or TSV source at `path` with the cells that hold a
+ * credential by their name replaced: the value of a setting named as one,
+ * and the column headed as one, with the cells past the header under a last
+ * heading. One-time codes and login links go out of their cell. Every other character stays,
+ * quoting and line ends included. Private regions are expected to be taken
+ * out already.
+ */
+export function hideTableCredentials(path: string, text: string): string {
+  const format = tableFormatOf(path);
+  const csv = format === SOURCE_FORMAT.csv;
+  const delimiter = DELIMITER_CHAR[csv ? csvDelimiter(text) : TABLE_DELIMITER.tab];
+  const readings = placedRecords(text, delimiter, csv);
+  const first = readings.find(({ records }) => records.length > 0)?.records[0];
+  if (first === undefined) return text;
+  const layout = settingsLayout(first);
+  const columnNames = first.slice(0, layout.width).map((name) => namedColumn(name));
+  // In a list without a header a random value beside the first name shows
+  // that it heads no column; the note hides the names below it all the same.
+  if (layout.firstRecordIsRow && VALUE_CELL_RE.test(first[1]!.trim())) columnNames[0] = null;
+  // Below a first name such as `tokens` a cell may be the name of a setting.
+  const mayHoldNames =
+    layout.firstRecordIsRow && columnNames[0] === "key" && namedValue(first[0]!) === null;
+  const edits: { readonly span: FieldSpan; readonly text: string }[] = [];
+  for (const { records, spans } of readings) {
+    for (const [index, record] of records.entries()) {
+      const isHeader = record === first;
+      const holdsValue =
+        isHeader && !layout.firstRecordIsRow ? () => false : credentialValues(record, layout);
+      for (const [column, cell] of record.entries()) {
+        if (cell === "") continue;
+        const span = spans[index]![column]!;
+        const isName = mayHoldNames && column === 0 && namedValue(cell) !== null;
+        const heading =
+          isHeader || isName ? null : columnNames[Math.min(column, layout.width - 1)]!;
+        if (holdsValue(column) || heading === "credential" || hidesValue(heading, cell)) {
+          edits.push({ span, text: REDACTION_PLACEHOLDER });
+        } else if (readings.length === 1) {
+          // Without its quotes, since a code may have to end the text it is
+          // in; text may follow the closing quote.
+          const close = csv && text[span.start] === '"' ? text.lastIndexOf('"', span.end - 1) : -1;
+          const inner = close > span.start ? { start: span.start + 1, end: close } : span;
+          const given = text.slice(inner.start, inner.end);
+          const kept = stripSignInSecrets(given);
+          if (kept !== given) edits.push({ span: inner, text: kept });
+        }
+      }
+    }
+  }
+  if (readings.length > 1) edits.sort((a, b) => a.span.start - b.span.start);
+  const out: string[] = [];
+  let copied = 0;
+  for (const edit of edits) {
+    // Two readings may name parts of one place; it is replaced once.
+    if (edit.span.start >= copied) out.push(text.slice(copied, edit.span.start), edit.text);
+    copied = Math.max(copied, edit.span.end);
+  }
+  out.push(text.slice(copied));
+  return out.join("");
 }
 
 /** A cell cut to {@link TABLE_NOTE_MAX_CELL_CHARS} code points, the last one the marker. */
@@ -324,15 +711,15 @@ interface PreparedLine {
 /**
  * Cut, redact, cap and escape one record. Only the first
  * {@link CELL_SCAN_MAX_CHARS} code units of a cell are read, and a cell
- * longer than that counts as cut. A cell under a column whose
- * header names a credential is replaced whole (the header is kept: names
- * only); every other cell, header cells included (the first record may be
- * data), goes through the value pass. No bare-token pass: it would erase
- * order ids, SKUs and hashes, which are table data.
+ * longer than that counts as cut. A cell `holdsCredential` answers for is
+ * replaced whole; every other cell, header cells included (the first record may be
+ * data), loses its one-time codes and login links while its line breaks
+ * still stand, and goes through the value pass. No bare-token pass: it would
+ * erase order ids, SKUs and hashes, which are table data.
  */
 function prepareLine(
   record: ReadonlyArray<string>,
-  credentialColumns: ReadonlyArray<boolean>,
+  holdsCredential: (column: number) => boolean,
 ): PreparedLine {
   const kept = record.slice(0, TABLE_NOTE_MAX_COLUMNS);
   let redacted = 0;
@@ -341,9 +728,9 @@ function prepareLine(
     const windowCut = raw.length > CELL_SCAN_MAX_CHARS;
     const window = windowCut ? raw.slice(0, CELL_SCAN_MAX_CHARS) : raw;
     const clean =
-      credentialColumns[column] === true && raw.length > 0
+      raw.length > 0 && holdsCredential(column)
         ? REDACTION_PLACEHOLDER
-        : redactRawOutput(window, CELL_REDACTION);
+        : redactRawOutput(stripSignInSecrets(window), CELL_REDACTION);
     if (clean !== window) redacted += 1;
     const capped = capCell(clean);
     if (capped.cut || windowCut) cellsCut = true;
@@ -429,8 +816,9 @@ export function tableNote(path: string, bytes: Uint8Array): TableNoteResult {
   if (text.includes(NUL)) return skip(TABLE_NOTE_SKIP_REASON.containsNul);
   // A private region follows the vault-wide rule before any parsing, so a
   // region that spans records hides every row between its tags, not only
-  // the cells that hold a tag.
-  text = stripPrivateRegions(text);
+  // the cells that hold a tag. The codes go first: a region can hold the words
+  // that name one.
+  text = stripPrivateAfterCodes(text);
 
   const delimiter = format === SOURCE_FORMAT.tsv ? TABLE_DELIMITER.tab : csvDelimiter(text);
   const parsed = parseRecords(text, DELIMITER_CHAR[delimiter], format === SOURCE_FORMAT.csv);
@@ -441,10 +829,24 @@ export function tableNote(path: string, bytes: Uint8Array): TableNoteResult {
   }
 
   const credentialColumns = headerRecord.map((name) => isSecretKeyName(name));
-  const header = prepareLine(headerRecord, []);
-  const rows = dataRecords
-    .slice(0, TABLE_NOTE_MAX_ROWS)
-    .map((record) => prepareLine(record, credentialColumns));
+  const layout = settingsLayout(headerRecord);
+  // Cells past a last heading that names a credential are the rest of its value.
+  const lastNamed = namedColumn(headerRecord[layout.width - 1]!);
+  const header = prepareLine(
+    headerRecord,
+    layout.firstRecordIsRow ? credentialValues(headerRecord, layout) : () => false,
+  );
+  const rows = dataRecords.slice(0, TABLE_NOTE_MAX_ROWS).map((record) => {
+    const holdsValue = credentialValues(record, layout);
+    return prepareLine(
+      record,
+      (column) =>
+        credentialColumns[column] === true ||
+        (column >= layout.width &&
+          (lastNamed === "credential" || hidesValue(lastNamed, record[column] ?? ""))) ||
+        holdsValue(column),
+    );
+  });
 
   // Groups are added while the section, with room for the closing line,
   // stays within the byte cap; the last group needs no closing line when

@@ -15,6 +15,7 @@
  * that cannot be written costs the capture nothing.
  */
 
+import { stripSignInSecrets, stripSignInSecretsIn } from "../redactor.ts";
 import type { PackStampReads, SearchConfigOperations } from "../search/index.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
@@ -559,6 +560,9 @@ async function captureEvent(
     counters.suppressed_messages++;
     promptText = undefined;
   }
+  // The boundary judged the prompt as it was received; what is kept from it
+  // holds no one-time code and no login link.
+  if (promptText !== undefined) promptText = stripSignInSecrets(promptText);
 
   if (mayWrite && promptText !== undefined) {
     captureMarkers(vault, normalized, promptText, captureOpts, now, ensureDedup, counters);
@@ -664,8 +668,9 @@ async function captureEvent(
             counters.suppressed_messages++;
             continue;
           }
-          captureMarkers(vault, normalized, turn.text, captureOpts, now, ensureDedup, counters);
-          const facts = extractFacts(turn.text);
+          const kept = stripSignInSecrets(turn.text);
+          captureMarkers(vault, normalized, kept, captureOpts, now, ensureDedup, counters);
+          const facts = extractFacts(kept);
           if (facts.length === 0) continue;
           const routed = routeExtractedFacts(
             vault,
@@ -1062,7 +1067,7 @@ async function captureToolFeedback(
   counters: MutableCounters,
 ): Promise<void> {
   const { validateBrainFeedbackInput } = await import("./sessions/validate-feedback.ts");
-  const validated = await validateBrainFeedbackInput(payload.toolInput);
+  const validated = await validateBrainFeedbackInput(stripSignInSecretsIn(payload.toolInput));
   if (!validated.ok) {
     counters.malformed++;
     return;
