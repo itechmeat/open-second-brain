@@ -435,7 +435,7 @@ describe("brain settings and brain_settings on a store-only machine", () => {
         method: "tools/call",
         params: {
           name: "brain_settings",
-          arguments: { action: "set", name: "dream.apply_drafts", value: "review" },
+          arguments: { action: "set", name: "dream.auto", value: false },
         },
       },
       { agent: "edge-agent", via: "token" },

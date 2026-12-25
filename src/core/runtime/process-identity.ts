@@ -87,7 +87,8 @@ function windowsIdentity(pid: number, timeoutMs: number): string | null {
 
 function psIdentity(pid: number, timeoutMs: number): string | null {
   const out = query(
-    "ps",
+    // By its path on macOS: a caller with a poor PATH still gets an answer.
+    process.platform === "darwin" ? "/bin/ps" : "ps",
     ["-o", "lstart=", "-p", String(pid)],
     {
       ...process.env,

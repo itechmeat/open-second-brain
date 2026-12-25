@@ -12,7 +12,7 @@
  * envelope - locking the custody store must not be an authentication
  * outage, which is the property the ciphertext design could not give.
  *
- * Every mint, rotation and revocation appends a no-values record to the
+ * Every mint, rotation, limit and revocation appends a no-values record to the
  * secret-custody audit, the same trail `secrets.json` writes. Names are
  * `mcp_token_<slug>` - underscores only - so a `$secret:NAME` reference
  * (whose grammar admits no dashes) can address them. Reads go through an
@@ -26,6 +26,13 @@
  * when no device copy exists yet), under a device-local lock; the
  * custody audit goes where the audit writer routes it (the store), so
  * nothing is written into the vault.
+ *
+ * A record may carry a limit: an access (`read` or `write`) and an end.
+ * {@link limitsOf} is the one place that says what the two members mean,
+ * for the resolve, for the map of a rollback and for the listing. A map in
+ * which any record carries one is written in a newer version of the format,
+ * so a release that knows no limits refuses it as a whole instead of
+ * reading a limited token as a full one ({@link tokenMapVersion}).
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -104,7 +111,14 @@ function withTokenWrite<T>(
   return withLocalLock(path, fn);
 }
 
+/** The version of a map in which no record carries a limit. */
 export const MCP_TOKENS_SCHEMA_VERSION = 1;
+
+/**
+ * The version of a map in which a record carries a limit. Releases without
+ * limits refuse every version but the first.
+ */
+export const MCP_TOKENS_LIMITED_SCHEMA_VERSION = 2;
 
 /** How much of the material the non-secret display prefix keeps. */
 export const TOKEN_PREFIX_LENGTH = 12;
@@ -137,6 +151,19 @@ const TOKEN_NAME_RE = /^mcp_token_[a-z0-9_]+$/;
 
 export type McpTokenStatus = "active" | "revoked";
 
+/** What the holder of a token may do: read alone, or read and write. */
+export type McpTokenAccess = "read" | "write";
+
+/**
+ * A change of a token's limits. A member left out leaves that limit as it
+ * is; the access `write` and the end `null` take it away.
+ */
+export interface McpTokenLimitChange {
+  readonly access?: McpTokenAccess;
+  /** An ISO 8601 instant with a zone, or `null` for no end. */
+  readonly expiresAt?: string | null;
+}
+
 /** The stored view of one token. No member ever carries the material. */
 export interface McpTokenRecord {
   name: string;
@@ -157,11 +184,89 @@ export interface McpTokenRecord {
    * the same sha256 at-rest form as `token_hash`.
    */
   rotated_from_hash?: string;
+  /**
+   * What the holder may do; absent means write. Typed as the text the file
+   * holds: a value that is not known allows reading only
+   * ({@link limitsOf}).
+   */
+  access?: string;
+  /**
+   * The instant from which the token authenticates nothing; absent means
+   * no end, a value that is no instant that it has passed.
+   */
+  expires_at?: string;
 }
 
 interface TokenStoreFile {
-  readonly version: number;
   readonly tokens: Record<string, McpTokenRecord>;
+}
+
+/** The two limit members of a record, as a file holds them. */
+export interface McpTokenLimitMembers {
+  readonly access?: unknown;
+  readonly expires_at?: unknown;
+}
+
+const INSTANT_RE = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * The epoch milliseconds of an ISO 8601 instant that names its zone, or null.
+ * `Date.parse` alone reads far more: a bare year, a day, a time in the zone
+ * of whoever reads it, and a day the calendar does not have.
+ */
+export function instantMs(value: unknown): number | null {
+  const day = typeof value === "string" ? INSTANT_RE.exec(value)?.[1] : undefined;
+  if (day === undefined) return null;
+  const midnight = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(midnight) || !new Date(midnight).toISOString().startsWith(day)) return null;
+  const ms = Date.parse(value as string);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** Whether a record carries a limit, whatever its value and its status. */
+export function carriesTokenLimit(record: McpTokenLimitMembers): boolean {
+  return record.access !== undefined || record.expires_at !== undefined;
+}
+
+/**
+ * What the stored members of a record allow. Absent members are the token of
+ * before: it may write and has no end. Every access but `write` may only
+ * read, and an end that is no instant has passed, so a value nobody defined
+ * never gives more.
+ */
+export function limitsOf(record: McpTokenLimitMembers): { mayWrite: boolean; endsAtMs: number } {
+  return {
+    mayWrite: record.access === undefined || record.access === "write",
+    endsAtMs:
+      record.expires_at === undefined
+        ? Number.POSITIVE_INFINITY
+        : (instantMs(record.expires_at) ?? Number.NEGATIVE_INFINITY),
+  };
+}
+
+/**
+ * The narrower of two records' limits, member by member: reading over
+ * writing and the earlier end. For a map that takes over what another map
+ * says about the same token.
+ */
+export function narrowerTokenLimits(
+  a: McpTokenLimitMembers,
+  b: McpTokenLimitMembers,
+): McpTokenLimitMembers {
+  const [left, right] = [limitsOf(a), limitsOf(b)];
+  const access = left.mayWrite && !right.mayWrite ? b.access : a.access;
+  const end = right.endsAtMs < left.endsAtMs ? b.expires_at : a.expires_at;
+  return {
+    ...(access === undefined ? {} : { access }),
+    ...(end === undefined ? {} : { expires_at: end }),
+  };
+}
+
+/** The version a map of these records is written in. */
+export function tokenMapVersion(tokens: Readonly<Record<string, McpTokenLimitMembers>>): number {
+  return Object.values(tokens).some(carriesTokenLimit)
+    ? MCP_TOKENS_LIMITED_SCHEMA_VERSION
+    : MCP_TOKENS_SCHEMA_VERSION;
 }
 
 export class McpTokenStoreError extends Error {
@@ -197,11 +302,10 @@ export function isPlaceholderAgentName(agent: string): boolean {
 }
 
 const EMPTY_STORE: TokenStoreFile = Object.freeze({
-  version: MCP_TOKENS_SCHEMA_VERSION,
   tokens: Object.freeze({}),
 });
 
-/** The name rule mint/rotate/revoke enforce. */
+/** The name rule every writer enforces. */
 export function isValidMcpTokenName(name: string): boolean {
   return TOKEN_NAME_RE.test(name);
 }
@@ -216,6 +320,8 @@ export function isValidMcpTokenName(name: string): boolean {
  * credential some agent still holds. A placeholder agent name refuses
  * with {@link McpTokenPlaceholderAgentError}: every writer would record
  * the credential's calls under a name that is nobody in particular.
+ * `limits` are the limits the token is born with, so it never exists
+ * without them.
  */
 export function mintAgentToken(
   vault: string,
@@ -223,19 +329,23 @@ export function mintAgentToken(
   agent: string,
   configPath: string,
   protectToOwner: OwnerProtection,
+  limits: McpTokenLimitChange = {},
 ): { tokenMaterial: string; record: McpTokenRecord } {
   requireOwnerProtection(protectToOwner);
   const cleanName = validatedName(name);
   const cleanAgent = validatedAgent(cleanName, agent);
   const tokenMaterial = mintMaterial();
-  const record: McpTokenRecord = {
-    name: cleanName,
-    agent: cleanAgent,
-    status: "active",
-    token_hash: hashOf(tokenMaterial),
-    token_prefix: tokenMaterial.slice(0, TOKEN_PREFIX_LENGTH),
-    created_at: isoSecondAt({ nowMs: Date.now() }),
-  };
+  const record = withLimits(
+    {
+      name: cleanName,
+      agent: cleanAgent,
+      status: "active",
+      token_hash: hashOf(tokenMaterial),
+      token_prefix: tokenMaterial.slice(0, TOKEN_PREFIX_LENGTH),
+      created_at: isoSecondAt({ nowMs: Date.now() }),
+    },
+    limits,
+  );
   withTokenWrite(vault, configPath, protectToOwner, () => {
     const file = readTokenStore(vault, configPath, protectToOwner);
     if (file.tokens[cleanName] !== undefined) {
@@ -244,11 +354,13 @@ export function mintAgentToken(
       );
     }
     writeTokenStore(vault, configPath, protectToOwner, {
-      version: MCP_TOKENS_SCHEMA_VERSION,
       tokens: { ...file.tokens, [cleanName]: record },
     });
   });
-  auditToken(vault, "mcp_token_minted", cleanName, { agent: cleanAgent });
+  auditToken(vault, "mcp_token_minted", cleanName, {
+    agent: cleanAgent,
+    ...(carriesTokenLimit(record) ? auditedLimits(record) : {}),
+  });
   return { tokenMaterial, record };
 }
 
@@ -259,8 +371,9 @@ export function mintAgentToken(
  * as `rotated_from_hash`), so the caller still holding the old material
  * authenticates while the new one is being placed and dies when the
  * window closes - the next resolve picks all of this up with no server
- * restart (the mtime cache re-reads). A revoked record refuses -
- * revocation is terminal; mint a new name to start over.
+ * restart (the mtime cache re-reads). The limits of the record stay, for
+ * the new material and for the replaced one in its window. A revoked record
+ * refuses - revocation is terminal; mint a new name to start over.
  */
 export function rotateAgentToken(
   vault: string,
@@ -285,7 +398,6 @@ export function rotateAgentToken(
     }
     agent = existing.agent;
     writeTokenStore(vault, configPath, protectToOwner, {
-      version: MCP_TOKENS_SCHEMA_VERSION,
       tokens: {
         ...file.tokens,
         [cleanName]: {
@@ -303,6 +415,47 @@ export function rotateAgentToken(
     tokenMaterial,
     record: readTokenStore(vault, configPath, protectToOwner).tokens[cleanName]!,
   };
+}
+
+/**
+ * Change the limits of one token that is not revoked; every other record
+ * stays as it is, and the next resolve holds the holder to the change. A
+ * limit that `change` takes away leaves the record without its member, so a
+ * map without limits is again one that every release reads. A token past its
+ * end can be given another one: ending is no revocation.
+ */
+export function limitAgentToken(
+  vault: string,
+  name: string,
+  change: McpTokenLimitChange,
+  configPath: string,
+  protectToOwner: OwnerProtection,
+): McpTokenRecord {
+  requireOwnerProtection(protectToOwner);
+  const cleanName = validatedName(name);
+  let limited: McpTokenRecord | undefined;
+  withTokenWrite(vault, configPath, protectToOwner, () => {
+    const file = readTokenStore(vault, configPath, protectToOwner);
+    const existing = file.tokens[cleanName];
+    if (existing === undefined) {
+      throw new McpTokenStoreError(`unknown token: ${JSON.stringify(cleanName)}`);
+    }
+    if (existing.status === "revoked") {
+      throw new McpTokenStoreError(
+        `token ${JSON.stringify(cleanName)} is revoked; a revoked token authenticates nothing, ` +
+          "whatever its limits",
+      );
+    }
+    limited = withLimits(existing, change);
+    writeTokenStore(vault, configPath, protectToOwner, {
+      tokens: { ...file.tokens, [cleanName]: limited },
+    });
+  });
+  auditToken(vault, "mcp_token_limited", cleanName, {
+    agent: limited!.agent,
+    ...auditedLimits(limited!),
+  });
+  return limited!;
 }
 
 /**
@@ -330,10 +483,7 @@ export function revokeAgentToken(
       vault,
       configPath,
       protectToOwner,
-      {
-        version: MCP_TOKENS_SCHEMA_VERSION,
-        tokens: { ...file.tokens, [cleanName]: { ...existing, status: "revoked" } },
-      },
+      { tokens: { ...file.tokens, [cleanName]: { ...existing, status: "revoked" } } },
       "warn",
     );
     revoked = true;
@@ -367,9 +517,11 @@ export function listAgentTokensAt(path: string, protectToOwner: OwnerProtection)
 }
 
 /**
- * Whether any token is minted at all - the non-empty-map half of the
+ * Whether the map holds tokens - the non-empty-map half of the
  * transport's `mcp_tokens_required` enforcement and of the non-loopback
- * bind rule. Read behind the same mtime cache as
+ * bind rule. A record of any status counts, a revoked or an ended one
+ * included: a server that requires tokens keeps requiring one after the
+ * last token is revoked. Read behind the same mtime cache as
  * {@link resolveAgentForToken}, so minting the first token tightens a
  * running server without a restart.
  */
@@ -389,7 +541,24 @@ export function hasAnyAgentToken(
  */
 export function hasAnyAgentTokenAt(path: string, protectToOwner: OwnerProtection): boolean {
   requireOwnerProtection(protectToOwner);
-  return activeHashIndex(path, protectToOwner).size > 0;
+  return tokenIndex(path, protectToOwner).holdsTokens;
+}
+
+/**
+ * Whether a token that is not revoked carries a limit, an ended one
+ * included. The server asks at its start: without the credential
+ * requirement such a limit binds nobody who leaves the credential out.
+ */
+export function hasLimitedAgentTokenAt(path: string, protectToOwner: OwnerProtection): boolean {
+  requireOwnerProtection(protectToOwner);
+  return tokenIndex(path, protectToOwner).holdsLimitedToken;
+}
+
+/** A presented credential's agent and token, and whether the stored access lets it write. */
+export interface ResolvedAgentToken {
+  readonly agent: string;
+  readonly name: string;
+  readonly mayWrite: boolean;
 }
 
 /**
@@ -400,7 +569,8 @@ export function hasAnyAgentTokenAt(path: string, protectToOwner: OwnerProtection
  * behind an mtime cache, which is what lets a CLI-side rotation take
  * effect here on the next request without a restart; a hash carried over
  * from a rotation resolves beside the current one until its
- * {@link ROTATION_GRACE_MS} window closes and is skipped once it has.
+ * {@link ROTATION_GRACE_MS} window closes and is skipped once it has. A
+ * token past its end answers like an unknown one, both materials included.
  */
 export function resolveAgentForToken(
   vault: string,
@@ -408,7 +578,7 @@ export function resolveAgentForToken(
   configPath: string,
   protectToOwner: OwnerProtection,
   nowMs: () => number,
-): { agent: string; name: string } | null {
+): ResolvedAgentToken | null {
   requireOwnerProtection(protectToOwner);
   return resolveAgentForTokenAt(
     readPath(vault, configPath, protectToOwner),
@@ -421,26 +591,27 @@ export function resolveAgentForToken(
 /**
  * {@link resolveAgentForToken} for the token file at `path` (see
  * {@link hasAnyAgentTokenAt}). `nowMs` is the caller's clock: read once
- * when the index is observed and once again at the grace check, so a
- * rotation's window is judged at the instant of the request.
+ * when the index is observed and once again at the checks of the end and the
+ * grace, so both are judged at the instant of the request.
  */
 export function resolveAgentForTokenAt(
   path: string,
   presented: string,
   protectToOwner: OwnerProtection,
   nowMs: () => number,
-): { agent: string; name: string } | null {
+): ResolvedAgentToken | null {
   requireOwnerProtection(protectToOwner);
   if (typeof presented !== "string" || presented.length === 0) return null;
-  const index = activeHashIndex(path, protectToOwner, nowMs());
+  const { active } = tokenIndex(path, protectToOwner, nowMs());
   const digest = hashOf(presented);
   const now = nowMs();
-  for (const [storedHash, entry] of index) {
+  for (const [storedHash, entry] of active) {
+    if (now >= entry.endsAtMs) continue;
     // A grace-window entry past its window answers exactly like an
     // unknown hash - the material is dead, not erroring.
     if (entry.graceUntil !== undefined && now >= entry.graceUntil) continue;
     if (timingSafeEqual(Buffer.from(storedHash, "hex"), Buffer.from(digest, "hex"))) {
-      return { agent: entry.agent, name: entry.name };
+      return { agent: entry.agent, name: entry.name, mayWrite: entry.mayWrite };
     }
   }
   return null;
@@ -477,6 +648,39 @@ function validatedAgent(name: string, agent: string): string {
   return trimmed;
 }
 
+/** `record` with `change` applied; a limit taken away leaves no member behind. */
+function withLimits(record: McpTokenRecord, change: McpTokenLimitChange): McpTokenRecord {
+  const next = { ...record };
+  if (change.access !== undefined) {
+    if (change.access !== "read" && change.access !== "write") {
+      throw new McpTokenStoreError(
+        `a token's access is read or write, got: ${JSON.stringify(change.access)}`,
+      );
+    }
+    if (change.access === "write") delete next.access;
+    else next.access = change.access;
+  }
+  if (change.expiresAt === null) {
+    delete next.expires_at;
+  } else if (change.expiresAt !== undefined) {
+    if (instantMs(change.expiresAt) === null) {
+      throw new McpTokenStoreError(
+        "a token's end is an ISO 8601 instant with a zone, got: " +
+          JSON.stringify(change.expiresAt),
+      );
+    }
+    next.expires_at = change.expiresAt;
+  }
+  return next;
+}
+
+/** The limits of a record as an audit row states them, an absent one by what it means. */
+function auditedLimits(record: McpTokenRecord): Record<string, unknown> {
+  // Only an absent access means writing; any other value that is not known only reads.
+  const access = record.access === undefined ? "write" : record.access;
+  return { access, expires_at: record.expires_at ?? null };
+}
+
 function mintMaterial(): string {
   return `${MATERIAL_PREFIX}${randomBytes(32).toString("base64url")}`;
 }
@@ -498,12 +702,18 @@ function readTokenStoreAt(path: string, protectToOwner: OwnerProtection): TokenS
   // Same custody posture as `secrets.json`: a store that arrived by copy
   // keeps whatever ACL it came with, and the read re-applies owner-only.
   if (process.platform === "win32") protectToOwner(path, "file");
-  const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
-  if (
-    parsed === null ||
-    typeof parsed !== "object" ||
-    (parsed as { version?: unknown }).version !== MCP_TOKENS_SCHEMA_VERSION
-  ) {
+  const text = readFileSync(path, "utf8");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new McpTokenStoreError(`MCP token store is corrupt: ${path}`);
+  }
+  const version =
+    parsed === null || typeof parsed !== "object"
+      ? undefined
+      : (parsed as { version?: unknown }).version;
+  if (version !== MCP_TOKENS_SCHEMA_VERSION && version !== MCP_TOKENS_LIMITED_SCHEMA_VERSION) {
     throw new McpTokenStoreError(`MCP token store is corrupt or from a newer version: ${path}`);
   }
   const tokens = (parsed as { tokens?: unknown }).tokens;
@@ -530,9 +740,11 @@ function readTokenStoreAt(path: string, protectToOwner: OwnerProtection): TokenS
         `MCP token store entry ${JSON.stringify(key)} is corrupt: ${path}`,
       );
     }
+    // The limit members are not checked here: a value nobody defined narrows
+    // its own token (`limitsOf`) and costs no other holder its access.
     records[key] = record as McpTokenRecord;
   }
-  return { version: MCP_TOKENS_SCHEMA_VERSION, tokens: records };
+  return { tokens: records };
 }
 
 function writeTokenStore(
@@ -555,7 +767,8 @@ function writeTokenStore(
         "Resolve the icacls warning above and run the command again",
     );
   }
-  writeFileSync(tmp, JSON.stringify(file, null, 2) + "\n");
+  const map = { version: tokenMapVersion(file.tokens), tokens: file.tokens };
+  writeFileSync(tmp, JSON.stringify(map, null, 2) + "\n");
   renameWithRetry(tmp, path);
   // The writer is the one reader whose cache must not survive its own
   // write: dropping the entry makes the next resolve re-stat, so an
@@ -574,27 +787,44 @@ interface CacheEntry {
    * hash resolving as current here.
    */
   readonly stamp: string;
-  readonly index: ReadonlyMap<string, HashIndexEntry>;
+  readonly index: TokenIndex;
+}
+
+/** What the readers of a request ask of one token map. */
+interface TokenIndex {
+  /** The hashes that resolve while their token has not ended. */
+  readonly active: ReadonlyMap<string, HashIndexEntry>;
+  /** {@link hasAnyAgentTokenAt}. */
+  readonly holdsTokens: boolean;
+  /** {@link hasLimitedAgentTokenAt}. */
+  readonly holdsLimitedToken: boolean;
 }
 
 /** One resolvable hash: the live credential, or a rotation's grace entry. */
 interface HashIndexEntry {
   readonly agent: string;
   readonly name: string;
+  readonly mayWrite: boolean;
+  /** Epoch ms from which the token answers nothing, for both its hashes. */
+  readonly endsAtMs: number;
   /** Epoch ms when a grace-window entry dies; absent for the current hash. */
   readonly graceUntil?: number;
 }
 
-/** The active-token hash index per store path, refreshed when the file changes. */
+/** The token index per store path, refreshed when the file changes. */
 const cacheByPath = new Map<string, CacheEntry>();
 
-const EMPTY_INDEX: ReadonlyMap<string, HashIndexEntry> = new Map();
+const EMPTY_INDEX: TokenIndex = {
+  active: new Map(),
+  holdsTokens: false,
+  holdsLimitedToken: false,
+};
 
-function activeHashIndex(
+function tokenIndex(
   path: string,
   protectToOwner: OwnerProtection,
   observedAtMs?: number,
-): ReadonlyMap<string, HashIndexEntry> {
+): TokenIndex {
   if (!existsSync(path)) {
     cacheByPath.delete(path);
     return EMPTY_INDEX;
@@ -607,11 +837,16 @@ function activeHashIndex(
   if (cached !== undefined && cached.stamp === stamp) {
     return cached.index;
   }
-  const index = new Map<string, HashIndexEntry>();
-  for (const record of Object.values(readTokenStoreAt(path, protectToOwner).tokens)) {
+  const records = Object.values(readTokenStoreAt(path, protectToOwner).tokens);
+  const active = new Map<string, HashIndexEntry>();
+  for (const record of records) {
     if (record.status !== "active") continue;
-    const entry: HashIndexEntry = { agent: record.agent, name: record.name };
-    index.set(record.token_hash, entry);
+    const entry: HashIndexEntry = {
+      agent: record.agent,
+      name: record.name,
+      ...limitsOf(record),
+    };
+    active.set(record.token_hash, entry);
     // The rotation grace: the hash this record replaced resolves beside
     // the current one until its window closes. A second rotation
     // overwrites the carried hash, so only the PREVIOUS material is ever
@@ -624,13 +859,18 @@ function activeHashIndex(
     ) {
       const rotatedAt = Date.parse(record.rotated_at);
       if (Number.isFinite(rotatedAt)) {
-        index.set(record.rotated_from_hash, {
+        active.set(record.rotated_from_hash, {
           ...entry,
           graceUntil: rotatedAt + ROTATION_GRACE_MS,
         });
       }
     }
   }
+  const index: TokenIndex = {
+    active,
+    holdsTokens: records.length > 0,
+    holdsLimitedToken: records.some((r) => r.status === "active" && carriesTokenLimit(r)),
+  };
   cacheByPath.set(path, { stamp, index });
   return index;
 }
@@ -639,7 +879,7 @@ function activeHashIndex(
 
 function auditToken(
   vault: string,
-  action: "mcp_token_minted" | "mcp_token_rotated" | "mcp_token_revoked",
+  action: "mcp_token_minted" | "mcp_token_rotated" | "mcp_token_limited" | "mcp_token_revoked",
   name: string,
   details: Record<string, unknown>,
 ): void {

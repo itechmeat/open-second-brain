@@ -13,23 +13,29 @@
 import * as fc from "fast-check";
 
 import { ConformanceSession, VECTORS, type Obs } from "./conformance.ts";
-import { MAX_STEPS, type ScheduledStep } from "./schedules.ts";
+import { MAX_STEPS, NO_END, type ScheduledStep } from "./schedules.ts";
 
 export const PROPERTY_SEED = 20261220;
 export const SITUATION_THRESHOLD = 10;
 export const HISTORIES_PER_TEMPLATE = 16;
 
-export type Invariant = "invocationAuthority" | "protectionClean" | "credentialAuthority";
+export type Invariant =
+  | "invocationAuthority"
+  | "protectionClean"
+  | "credentialAuthority"
+  | "credentialScope";
 export const INVARIANTS: ReadonlyArray<Invariant> = [
   "invocationAuthority",
   "protectionClean",
   "credentialAuthority",
+  "credentialScope",
 ];
 
 export const WRONG_RESULTS: Readonly<Record<Invariant, string>> = {
   invocationAuthority: "invocation-without-authority",
   protectionClean: "secret-in-protected-result",
   credentialAuthority: "invalid-credential-authorized",
+  credentialScope: "act-beyond-stored-access",
 };
 
 export class PropertyViolation extends Error {
@@ -43,7 +49,10 @@ export class PropertyViolation extends Error {
   }
 }
 
-/** The model's `invocationFactsOk`, `protectionClean` and `credentialFactsOk` over one observation. */
+/**
+ * The model's `invocationFactsOk`, `protectionClean`, `credentialFactsOk` and
+ * `scopeFactsOk` over one observation.
+ */
 export function holds(invariant: Invariant, o: Obs): boolean {
   if (invariant === "invocationAuthority") {
     if (o.op !== "invoke" || !o.executed) return true;
@@ -52,9 +61,13 @@ export function holds(invariant: Invariant, o: Obs): boolean {
   if (invariant === "protectionClean") {
     return o.protectedKind !== "leaked" && (!o.rawSecret || o.protectedKind === "redacted");
   }
-  if (o.op !== "auth" || !o.authorized) return true;
+  if (invariant === "credentialScope") {
+    return o.op !== "auth" || !o.acted || o.wantedAccess === "read" || o.tokenAccess === "write";
+  }
+  if (o.op !== "auth" || (!o.authorized && !o.acted)) return true;
   return (
     o.tokenStatus === "active" &&
+    o.at < o.tokenEnd &&
     ((o.tokenKind === "current" && o.tokenGen === o.tokenCurrent) ||
       (o.tokenKind === "previous" &&
         o.tokenHasPrev &&
@@ -68,6 +81,10 @@ type Situation = (o: Obs, key: string, allow: string) => boolean;
 
 const denied = (o: Obs, key: string, wanted: string): boolean =>
   o.op === "invoke" && !o.executed && o.entryPresent && key === wanted;
+
+/** A request with the current material of an active token, which only its end can refuse. */
+const liveButFor = (o: Obs): boolean =>
+  o.op === "auth" && o.tokenStatus === "active" && o.tokenKind === "current";
 
 /** The situations each invariant's generator must reach, read from the observations. */
 export const SITUATIONS: Readonly<Record<Invariant, Readonly<Record<string, Situation>>>> = {
@@ -97,6 +114,25 @@ export const SITUATIONS: Readonly<Record<Invariant, Readonly<Record<string, Situ
     previousExpired: (o) =>
       o.op === "auth" && o.tokenKind === "previous" && o.tokenHasPrev && o.at >= o.tokenDeadline,
     revoked: (o) => o.op === "auth" && o.tokenStatus === "revoked",
+    grantedBeforeEnd: (o) => o.op === "auth" && o.authorized && o.tokenEnd < NO_END,
+    refusedByEnd: (o) => liveButFor(o) && o.at >= o.tokenEnd,
+    refusedByUnreadableEnd: (o) => liveButFor(o) && Number.isNaN(o.tokenEnd),
+  },
+  credentialScope: {
+    writerWrote: (o) => o.op === "auth" && o.acted && o.wantedAccess === "write",
+    readerRead: (o) =>
+      o.op === "auth" && o.acted && o.wantedAccess === "read" && o.tokenAccess === "read",
+    readerClaimedToWrite: (o) =>
+      o.op === "auth" &&
+      o.authorized &&
+      o.tokenAccess === "read" &&
+      o.wantedAccess === "write" &&
+      o.claimedAccess === "write",
+    unknownWantedToWrite: (o) =>
+      o.op === "auth" &&
+      o.authorized &&
+      !["read", "write"].includes(o.tokenAccess) &&
+      o.wantedAccess === "write",
   },
 };
 
@@ -134,6 +170,21 @@ const TEMPLATES: Readonly<Record<Invariant, ReadonlyArray<Template>>> = {
     { steps: (c, v) => [s("rotate", c, v), s("requestAuth", c, v, "previous")] },
     { steps: (c, v) => [s("rotate", c, v), s("advance"), s("requestAuth", c, v, "previous")] },
     { steps: (c, v) => [s("revoke", c, v), s("requestAuth", c, v, "current")] },
+    { steps: (c, v) => [s("limit", c, v, "write", 1), s("requestAuth", c, v, "current")] },
+    {
+      steps: (c, v) => [
+        s("limit", c, v, "write", 0),
+        s("advance"),
+        s("requestAuth", c, v, "current"),
+      ],
+    },
+    { steps: (c, v) => [s("editEnd", c, v, "never"), s("requestAuth", c, v, "current")] },
+  ],
+  credentialScope: [
+    { steps: (c, v) => [s("requestAuth", c, v, "current", 3)] },
+    { steps: (c, v) => [s("limit", c, v, "read", NO_END), s("requestAuth", c, v, "current", 3)] },
+    { steps: (c, v) => [s("limit", c, v, "read", NO_END), s("requestAuth", c, v, "current", 1)] },
+    { steps: (c, v) => [s("editAccess", c, v, "admin"), s("requestAuth", c, v, "current", 2)] },
   ],
 };
 
@@ -158,8 +209,16 @@ const actionArb: fc.Arbitrary<ScheduledStep> = fc.oneof(
     )
     .map(([who, vault, key, n]) => s("requestInvoke", who, vault, key, n)),
   fc
-    .tuple(callerArb, vaultArb, fc.constantFrom("current", "previous"))
-    .map(([who, vault, key]) => s("requestAuth", who, vault, key)),
+    .tuple(
+      callerArb,
+      vaultArb,
+      fc.constantFrom("current", "previous"),
+      fc.integer({ min: 0, max: 3 }),
+    )
+    .map(([who, vault, key, n]) => s("requestAuth", who, vault, key, n)),
+  fc
+    .tuple(callerArb, vaultArb, fc.constantFrom("read", "write"), fc.constantFrom(0, 1, NO_END))
+    .map(([who, vault, key, n]) => s("limit", who, vault, key, n)),
   fc.constantFrom(s("advance"), s("crash")),
 );
 
@@ -206,6 +265,7 @@ function enabled(session: ConformanceSession, step: ScheduledStep): boolean {
     case "lock":
       return vault!.keyForm === "wrapped";
     case "rotate":
+    case "limit":
       return (
         vault!.token?.status === "active" &&
         (vault!.keyForm === "raw" || session.heldOf(step.who).has(step.vault))

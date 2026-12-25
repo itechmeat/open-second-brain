@@ -1483,7 +1483,8 @@ recorded without it is not yet classified and never stands on About me.
 Existing rules start unclassified. An agent classifies them in batches
 with `brain_rules` (`unclassified` lists them, `classify` sets `about` on up
 to 100 at once); you classify with `o2b brain rules classify <pref-id>...
---about <subject>`, which always wins over an agent's classification.
+--about <subject>` (behind an agent session's shell prefix with
+`--as-owner` at its end), which always wins over an agent's classification.
 Nothing is deleted or retired. The session start tells an agent how many
 rules await classification and names the action; the hygiene report
 (`o2b brain hygiene scan`) counts them too.
@@ -1610,7 +1611,10 @@ truncation, and the render report names the command for a deliberate one:
 lines hidden, reworded, added) and the exact command that applies it,
 `o2b view accept <page> --apply <id>`. A file cut short (the page's first
 lines and nothing after, or a page that lost its id line or title) stays
-refused. Only you run it: the pulse gate keeps it from an agent's shell.
+refused. Only you run it: at your terminal as it stands, or with
+`--as-owner` where there is no terminal, such as behind the shell prefix of
+an agent's session; a call that nothing shows to be yours is refused
+([the owner's commands](cli-reference.md#the-owners-commands)).
 
 To see or restore an older version of a page:
 
@@ -2397,7 +2401,9 @@ and an older machine changed. The MCP token map of the machine goes back into
 the vault, so a token revoked since the switch stays revoked; when the vault's
 map changed too, the machine's is set aside and named (`device_tokens_aside`).
 A token map the machine already had before the migration stays on it. In both
-cases a token revoked or rotated there since is revoked in the vault's map too.
+cases a token revoked or rotated there since is revoked in the vault's map too,
+and a token whose access was narrowed or whose end was brought forward there
+keeps that limit in the vault's map.
 When the place of a
 backed-up file in the vault is reached through a link, no backed-up file is
 put back and the rollback stops with the path: replace the link with a plain
@@ -2510,7 +2516,7 @@ tree may be the only other copy of what that shard holds; fix the shard
 read only in part (a record whose blob has not arrived) is the case
 `--force` goes past.
 The setting is shared by every machine of the store,
-and only you set it:
+and only you set it, at your terminal, or elsewhere with `--as-owner`:
 
 <!-- doc-test: scenario=migration machine=laptop exit=0 expect="migration.silent_device_days" -->
 ```sh
@@ -2811,7 +2817,8 @@ at them with `o2b brain schema report`; if they are right, adopt them with
 that refused), which records the records and your name in the audit row.
 Adoption alone works only on a store-only machine; an empty batch there
 (no `--mutation`, or `--mutation '[]'`) changes no entry.
-An agent cannot adopt. A record under `brain.schema.` for a name the pack
+An agent cannot adopt, not from its shell either: outside your own terminal
+add `--as-owner`. A record under `brain.schema.` for a name the pack
 does not read is no part of the pack and needs no adoption.
 
 Panel personas are store records once a machine is switched: curate them
@@ -2869,7 +2876,9 @@ still on disk (the store is the truth there):
   `o2b brain standing-rules set --file my-rules.md`;
   `o2b brain standing-rules show` prints them, `clear` removes them, and
   `--project <name>`, `--harness <id>` or `--host <device id>` names one
-  scoped rule file instead. No agent tool writes them.
+  scoped rule file instead. No agent tool writes them, and `set` and
+  `clear` are refused in an agent's shell: outside your own terminal add
+  `--as-owner`.
 - **Who wrote a Brain page, and what a write may answer.** Each stored
   version of a Brain page carries the standing of whoever decided it: you
   (a command, or a tool call made on your explicit request), an agent, or
@@ -2970,7 +2979,8 @@ still on disk (the store is the truth there):
   apply and nothing is written until every shard reads again. Where that archive is gone (or the
   tree was removed on another machine), the built-in folder names apply
   until you set the map yourself:
-  `o2b brain settings set vault_map.document "$(cat _vault-map.yaml)"`.
+  `o2b brain settings set vault_map.document "$(cat _vault-map.yaml)"`
+  (outside your own terminal with `--as-owner`).
 - **Consumed and archived signals.** A signal page's state on a legacy
   machine is its folder. A page that sits in `Brain/inbox/processed/` or
   `Brain/inbox/archived/` with no state of its own (moved there by hand)

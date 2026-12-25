@@ -414,8 +414,8 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "the tmp-plus-rename half of the per-agent MCP token store's write, which must " +
         "land at mode 0600 at creation, so no shared writer serves it. The store is " +
         "hash-at-rest by design: the bytes a rotation displaces are the previous hash " +
-        "and non-secret prefix, never a credential, and overwriting them is the rotate " +
-        "or revoke doing its job. Custody state sits outside every snapshot archive. " +
+        "and non-secret prefix, never a credential, and overwriting them is the rotate, " +
+        "limit or revoke doing its job. Custody state sits outside every snapshot archive. " +
         "The removal drops only the empty new file that could not be restricted.",
     },
     "src/core/store-migration/local-state.ts": {

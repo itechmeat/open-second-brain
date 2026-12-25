@@ -31,7 +31,7 @@ o2b_shared_forward() {
   [[ "${1:-}" == "mcp" ]] || return 0
   # Management verbs, HTTP and probes are not shared (the shared process
   # refuses the dream executor itself, and the forwarder then falls back).
-  case "${2:-}" in token | shared) return 0 ;; esac
+  case "${2:-}" in token | shared | http) return 0 ;; esac
   local word previous=""
   for word in "${@:2}"; do
     case "$word" in

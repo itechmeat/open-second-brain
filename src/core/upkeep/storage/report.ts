@@ -16,7 +16,8 @@
  * a fresh census is the fact), and the one `storage_usage` sample the
  * invocation records. Each report therefore appends exactly one sample;
  * the series keeps accumulating precisely because the report was asked
- * for.
+ * for. A caller that may only read (`unrecorded`) gets the same report,
+ * and its sample says `appended: false`.
  *
  * ## Reach honesty
  *
@@ -87,6 +88,8 @@ export interface BuildStorageReportOptions {
   /** The readers of the storage block. */
   readonly policy: StorageReportPort;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Report without recording the sample, for a caller that may only read. */
+  readonly unrecorded?: boolean;
 }
 
 /**
@@ -123,6 +126,7 @@ export function buildStorageReport(
   const sample = sampleStorageUsage(opts.vault, {
     configPath,
     platformDirsEnv: opts.platformDirsEnv,
+    ...(opts.unrecorded === true ? { unrecorded: true } : {}),
   });
   const forecast = forecastStorageUsage(opts.vault, {
     capBytes: storage.cap_bytes,

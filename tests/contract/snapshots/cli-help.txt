@@ -53,12 +53,15 @@ o2b doctor - Run health checks on vault, config, and plugins:
   doctor selftest  Init, index, write, search and concurrent writes on a throwaway vault and search store
 
 o2b mcp - Run the optional MCP tool server:
-  mcp token   Mint, rotate, revoke, or list per-agent MCP tokens
+  mcp token   Mint, limit, rotate, revoke, or list per-agent MCP tokens
   mcp shared  Run, inspect, drain or hand over the shared MCP process of this user and config
+  mcp http    Run the network server in the background: start, stop, restart, status, logs
 
-o2b mcp token - Mint, rotate, revoke, or list per-agent MCP tokens:
+o2b mcp token - Mint, limit, rotate, revoke, or list per-agent MCP tokens:
   mcp token mint    Mint one named token; the material is shown exactly once
-      flags: --agent --name --vault --config
+      flags: --agent --name --access --expires --vault --config
+  mcp token limit   Change what one named token may do and when it ends
+      flags: --name --access --expires --vault --config
   mcp token rotate  Re-mint one named token; the new material is shown exactly once
       flags: --name --vault --config
   mcp token revoke  Revoke one named token; the material stops authenticating
@@ -75,6 +78,18 @@ o2b mcp shared - Run, inspect, drain or hand over the shared MCP process of this
       flags: --socket --config
   mcp shared handover  Make the shared process stop accepting and its watch module, serve its sessions to the end, and exit
       flags: --socket --config
+
+o2b mcp http - Run the network server in the background: start, stop, restart, status, logs:
+  mcp http start    Start the HTTP server detached from this terminal
+      flags: --host --port --vault --config --repo --scope --writer-only --tool-profile --allow-tool --disable-tool --max-tools
+  mcp http stop     Let the background server finish its requests and end
+  mcp http restart  Stop it and start the installed version with the same arguments
+  mcp http status   Show the background server: pid, address, versions
+      flags: --json
+  mcp http logs     Print the background server's log
+      flags: --lines --follow
+  mcp http serve    The server itself (run by the service manager)
+      flags: --host --port --vault --config --repo --scope --writer-only --tool-profile --allow-tool --disable-tool --max-tools
 
 o2b secrets - Inspect $secret:NAME references without printing values:
   secrets list    List $secret:NAME references found in the config
@@ -517,9 +532,9 @@ o2b search - Search the vault index:
   search query                  Search the vault index
       flags: --vault --config --db --limit --semantic --keyword-only --match-mode --kind --source --path --keyword-weight --semantic-weight --auto-refresh --property --degree --visibility --agent-scope --query-doc --expand --disclosure --profile --evidence-pack --include-superseded --since --until --global --no-record-access --verbose --explain
   search index                  Incrementally update the search index
-      flags: --vault --config --db --embeddings --force --force-cost --concurrency --verbose --progress --freshen --freshen-state
+      flags: --vault --config --db --embeddings --force --force-cost --concurrency --verbose --progress --freshen --freshen-state --unrecorded
   search reindex                Rebuild the search index
-      flags: --vault --config --db --embeddings --force-cost --concurrency --verbose --progress --cron-template --interval --format --self-heal
+      flags: --vault --config --db --embeddings --force-cost --concurrency --verbose --progress --cron-template --interval --format --self-heal --unrecorded
   search watch                  Watch the vault and incrementally sync the index on .md edits
   search status                 Print search index status
   search check                  Run search pre-flight diagnostics; --integrity adds a full structural scan of the index file, --no-probe skips the live embedding-provider call

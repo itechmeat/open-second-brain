@@ -134,6 +134,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
           flag("progress", "boolean"),
           flag("freshen", "string"),
           flag("freshen-state", "string"),
+          flag("unrecorded", "boolean"),
         ]),
         command("reindex", "Rebuild the search index", [
           flag("vault", "string"),
@@ -148,6 +149,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
           flag("interval", "string"),
           flag("format", "string"),
           flag("self-heal", "string"),
+          flag("unrecorded", "boolean"),
         ]),
         command("watch", "Watch the vault and incrementally sync the index on .md edits"),
         command("status", "Print search index status"),

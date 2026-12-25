@@ -5,7 +5,11 @@ import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 import type { GraphImportMode } from "../../../core/brain/portability/index.ts";
 import { bankImportOperations, brainVerbContext, parse, resolveBrainAgent } from "../helpers.ts";
+import { OWNER_STATEMENT_FLAG } from "../../../core/store/constants.ts";
 import { fail } from "../../output.ts";
+
+/** The owner's form of the import, as the lines that name it print it. */
+const TRUSTED = `--trusted-restore ${OWNER_STATEMENT_FLAG}`;
 
 const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
 
@@ -31,7 +35,8 @@ const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
  * when the words are the same, as failed when they are not; so does a rule
  * the owner retired, named as failed. Pass `--trusted-restore` to restore
  * the carried state verbatim over all of them - the round-trip of a backup
- * the operator vouches for. A rule the owner forgot stays forgotten either
+ * the operator vouches for, and so the owner's command alone (`OWNER_VERBS`).
+ * A rule the owner forgot stays forgotten either
  * way.
  */
 export async function cmdBrainBankImport(argv: string[]): Promise<number> {
@@ -121,10 +126,12 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
     for (const failure of p.failed) {
       lines.push(`  ${failure.id ?? `#${failure.index}`}: ${failure.reason} (${failure.detail})`);
     }
+    // The way to the carried state is named only where it goes through.
     for (const id of p.kept) {
-      lines.push(
-        `  ${id}: kept as this brain holds it, nothing written; use --trusted-restore to take the carried state`,
-      );
+      const more = p.keptAhead.includes(id)
+        ? "it has moved on here since the bundle was made"
+        : `the owner takes the carried state with ${TRUSTED}`;
+      lines.push(`  ${id}: kept as this brain holds it, nothing written; ${more}`);
     }
     // A field set here since the backup is no part of the bundle, and the
     // restore leaves it: named, so nobody takes the rule for the bundle's.
@@ -145,7 +152,7 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
     // rules it tried to land live.
     for (const id of p.demotedToUnconfirmed) {
       lines.push(
-        `  ${id}: restored unconfirmed (trial window restarted); use --trusted-restore to keep the carried status`,
+        `  ${id}: restored unconfirmed (trial window restarted); the owner keeps the carried status with ${TRUSTED}`,
       );
     }
     // A contention this import created: the dream pass plans nothing for a

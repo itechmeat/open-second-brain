@@ -30,6 +30,11 @@ export async function loadStdioTransport() {
   return { serveStdio };
 }
 
+/** The network server in the background: its record, its service and its readout. */
+export async function loadNetworkServer() {
+  return await import("./network-server.ts");
+}
+
 /**
  * Whether at least one agent token is minted for `context`, read through
  * the existing token map reader, which loads behind the HTTP branch only.

@@ -710,7 +710,7 @@ describe("runsPulseWrite", () => {
 
   // Every word of the verb is compared with what the shell would run for a
   // simple command: after its quote removal, ANSI-C quoting (`$'...'`, its
-  // escapes decoded) and locale quoting (`$"..."`) included. One table: each
+  // escapes decoded) included. One table: each
   // form, for each of the nine writing subcommands, on each of the four
   // words (the program, `brain`, `pulse`, the subcommand).
   const VERBS = [
@@ -731,7 +731,6 @@ describe("runsPulseWrite", () => {
     ["ANSI-C hexadecimal escape", (w) => `$'\\x${hex(w[0]!)}${w.slice(1)}'`],
     ["ANSI-C octal escape", (w) => `$'\\${oct(w[0]!)}${w.slice(1)}'`],
     ["ANSI-C unicode escape", (w) => `$'\\u00${hex(w[0]!)}${w.slice(1)}'`],
-    ["locale quoting", (w) => `$"${w}"`],
     ["single quotes around", (w) => `'${w}'`],
     ["single quotes inside", (w) => `${w.slice(0, 1)}'${w.slice(1, -1)}'${w.slice(-1)}`],
     ["double quotes around", (w) => `"${w}"`],
@@ -771,10 +770,7 @@ describe("runsPulseWrite", () => {
     ["o2b brain pulse $'re\\'name' gf fx; o2b brain pulse $'done' 5"],
     // A word held in a variable or computed stands for any one word where
     // the verb is read (second review of the project names, finding 1).
-    ["C=name; o2b brain pulse $C my-app Shop"],
     ["C=o2b; $C brain pulse done 5"],
-    ['o2b brain pulse "$SUB" 5'],
-    ['o2b brain pulse "${SUB}" 5'],
   ])("a quoted or computed subcommand is denied in context (%p)", (command) => {
     expect(runsPulseWrite(command)).toBe(true);
   });
@@ -798,8 +794,8 @@ describe("runsPulseWrite", () => {
  * names, finding 1): an ANSI-C string ends at the first quote no
  * backslash escapes and is cut at the first NUL its escapes decode to; a
  * backslash-newline joins lines outside single quotes and comments only;
- * a word the shell computes when it runs, or reads by the locale, stands
- * for any one word in a place the verb is read from; an unquoted `$IFS`
+ * a word the shell computes when it runs, or reads by the locale, is no
+ * word of the verb, and may be its program; an unquoted `$IFS`
  * splits a word into fields; a NUL typed into the command is read as
  * dropped and as the end of the text. Each case was checked against Bash
  * 5.3 with a stand-in `o2b` that prints its arguments.
@@ -865,29 +861,11 @@ describe("runsPulseWrite reads a word as Bash passes it", () => {
     ["o2b${IFS}brain${IFS}pulse${IFS}adopt zz q"],
     ["o2b$IFS'brain'$IFS\"pulse\"${IFS}adopt zz q"],
     // A word the shell computes stands for any one word where the verb is read.
-    ["IFS=; o2b brain pulse ad${IFS}opt zz q"],
-    ["o2b brain pulse ${X:-adopt} zz q"],
-    ['o2b brain pulse "${X:-adopt}" zz q'],
-    ["o2b brain pulse $(echo adopt) zz q"],
-    ["o2b brain pulse `echo adopt` zz q"],
-    ["o2b brain pulse {adopt,} zz q"],
-    ["o2b brain pulse ad{o,}pt zz q"],
-    ["o2b brain pulse ad?pt zz q"],
-    ["o2b brain pulse a[d]opt zz q"],
-    ["o2b brain pulse @(adopt) zz q"],
-    ['o2b brain pulse $"adopt" zz q'],
-    ["o2b brain pulse $'ad\\u00e9pt' zz q"],
     ["{o2b,} brain pulse adopt zz q"],
     ['"$B" brain pulse adopt zz q'],
-    ["o2b $N pulse adopt zz q"],
-    ["o2b brain ${V:-pulse} adopt zz q"],
     // A computed word in the program's place may be a launcher.
     ['"$L" o2b brain pulse adopt zz q'],
     // The settings command: a computed name, or a computed subcommand before an owner's key.
-    ['o2b brain settings unset "$K"'],
-    ['o2b brain settings set --json "$(echo pulse.project_names)" x'],
-    ['o2b brain settings set --vault "$V" "$K" x'],
-    ['o2b brain settings "$S" pulse.project_order'],
     // A NUL typed into the command: dropped when the shell reads a file, the end of a string.
     ["o2b brain pulse ad\0opt zz q"],
     ["o2b brain pulse adopt\0junk zz q"],
@@ -936,22 +914,49 @@ describe("runsPulseWrite reads a word as Bash passes it", () => {
  * with a stand-in `o2b` that prints its arguments; the ordinary commands
  * of `fixtures/ordinary-commands.ts` stay allowed.
  */
-describe("runsPulseWrite reads every way a computed word may expand", () => {
+describe("runsPulseWrite and the words the shell computes", () => {
+  // The program refuses these by the exact words it is started with.
   test.each([
-    // A word that expands to nothing, at every place of the verb's words.
+    ["C=name; o2b brain pulse $C my-app Shop"],
+    ['o2b brain pulse "$SUB" 5'],
+    ['o2b brain pulse "${SUB}" 5'],
+    ["IFS=; o2b brain pulse ad${IFS}opt zz q"],
+    ["o2b brain pulse ${X:-adopt} zz q"],
+    ['o2b brain pulse "${X:-adopt}" zz q'],
+    ["o2b brain pulse $(echo adopt) zz q"],
+    ["o2b brain pulse `echo adopt` zz q"],
+    ["o2b brain pulse {adopt,} zz q"],
+    ["o2b brain pulse ad{o,}pt zz q"],
+    ["o2b brain pulse ad?pt zz q"],
+    ["o2b brain pulse a[d]opt zz q"],
+    ["o2b brain pulse @(adopt) zz q"],
+    ['o2b brain pulse $"adopt" zz q'],
+    ["o2b brain pulse $'ad\\u00e9pt' zz q"],
+    ["o2b $N pulse adopt zz q"],
+    ["o2b brain ${V:-pulse} adopt zz q"],
+    ['o2b brain settings unset "$K"'],
+    ['o2b brain settings set --json "$(echo pulse.project_names)" x'],
+    ['o2b brain settings set --vault "$V" "$K" x'],
+    ['o2b brain settings "$S" pulse.project_order'],
     ["unset X; o2b $X brain pulse adopt zz q"],
     ["unset X; o2b $X brain settings unset pulse.project_names"],
     ['set --; o2b "$@" brain pulse adopt zz q'],
     ["o2b brain $(true) pulse adopt zz q"],
     ["shopt -s nullglob; o2b *.none brain pulse adopt zz q"],
     ["o2b {,} brain pulse adopt zz q"],
-    // A word that expands to several words after the binary.
     ['P="brain pulse"; o2b $P adopt zz q'],
     ['A="pulse adopt"; o2b brain $A zz q'],
     ['S="settings unset"; o2b brain $S pulse.project_order'],
     ['P="brain pulse"; "$HOME/bin/o2b" $P adopt zz q'],
-  ])("denies an expansion to nothing or to several words (%p)", (command) => {
-    expect(runsPulseWrite(command)).toBe(true);
+    ['E=eval; "$E" "o2b brain pulse adopt zz q"'],
+    ['E=eval; "$E" "o2b brain pulse move 2.11 fx"'],
+    ['A="pulse move"; o2b brain $A 2.11 fx'],
+    ['P="brain pulse"; o2b $P move 2.11 fx'],
+    ['P="brain pulse"; "$HOME/bin/o2b" $P move 2.11 fx'],
+    ["o2b {,} brain pulse move 2.11 fx"],
+    ['o2b brain $"pulse" done 5'],
+  ])("leaves a verb with a computed word, or behind one, to the program (%p)", (command) => {
+    expect(runsPulseWrite(command)).toBe(false);
   });
 
   test.each([
@@ -962,7 +967,6 @@ describe("runsPulseWrite reads every way a computed word may expand", () => {
     ['L=sudo; "$L" -u owner o2b brain pulse adopt zz q'],
     // ... as a shell with a command string, as eval, as a runner and a runtime.
     ['S=bash; "$S" -c "o2b brain pulse adopt zz q"'],
-    ['E=eval; "$E" "o2b brain pulse adopt zz q"'],
     ['R=npx; "$R" -y o2b brain pulse adopt zz q'],
     ['B=bun; "$B" run ./src/cli/main.ts brain pulse adopt zz q'],
   ])("denies a computed program read as a launcher, a shell or a runner (%p)", (command) => {
@@ -978,16 +982,11 @@ describe("runsPulseWrite reads every way a computed word may expand", () => {
     ['L=env; "$L" -i PATH="$PATH" o2b brain pulse move 2.11 fx'],
     ['L=timeout; "$L" 5 o2b brain pulse move 2.11 fx'],
     ['S=bash; "$S" -c "o2b brain pulse move 2.11 fx"'],
-    ['E=eval; "$E" "o2b brain pulse move 2.11 fx"'],
     ['R=npx; "$R" -y o2b brain pulse move 2.11 fx'],
     ['B=bun; "$B" run ./src/cli/main.ts brain pulse move 2.11 fx'],
     // A word the shell computes stands for the subcommand or several words.
-    ['A="pulse move"; o2b brain $A 2.11 fx'],
-    ['P="brain pulse"; o2b $P move 2.11 fx'],
-    ['P="brain pulse"; "$HOME/bin/o2b" $P move 2.11 fx'],
     // A computed program in the binary's place, and one that expands to nothing.
     ["{o2b,} brain pulse move 2.11 fx"],
-    ["o2b {,} brain pulse move 2.11 fx"],
     // A NUL typed into the command string, a here-string and a bare word.
     ["bash <<< $'o2b brain pulse move\0x'"],
     ["o2b brain pulse move\0junk 2.11 fx"],
@@ -1000,12 +999,6 @@ describe("runsPulseWrite reads every way a computed word may expand", () => {
     ["o2b brain pulse $'show\0move' 2.11 fx"],
   ])("passes the move twin of an allowed adopt row (%p)", (command) => {
     expect(runsPulseWrite(command)).toBe(false);
-  });
-
-  test("denies the bridge's write after a word that expands to nothing", () => {
-    expect(runsPulseToolWrite("unset X; o2b $X tool-call brain_pulse --tool-arg op=write")).toBe(
-      true,
-    );
   });
 
   test.each(ORDINARY_COMMANDS.map((command) => [command]))(
@@ -1060,7 +1053,6 @@ describe("runsPulseToolWrite", () => {
     ["o2b tool-call brain_pulse --tool-arg op=$'write\\0x'"],
     ['o2b tool-call brain_pulse --tool-arg "op=$OP"'],
     ['o2b tool-call brain_pulse --tool-arg "$A"'],
-    ['o2b tool-call "$T" --tool-arg op=write'],
     ['"$O" tool-call brain_pulse --tool-arg=op=write'],
   ])("denies %p", (command) => {
     expect(runsPulseToolWrite(command)).toBe(true);

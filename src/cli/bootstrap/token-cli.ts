@@ -1,29 +1,40 @@
 /**
  * `o2b mcp token` (write-side-trust, Task 14).
  *
- * The management sub-dispatcher riding the `mcp` command: mint, rotate,
- * revoke, and list the named per-agent MCP tokens. This is the store's
- * operator surface - the transport reads the same store per request, so
- * a rotation or revocation here lands on a running server's NEXT
- * request with no restart.
+ * The management sub-dispatcher riding the `mcp` command: mint, limit,
+ * rotate, revoke, and list the named per-agent MCP tokens. `mint`, `limit`
+ * and `rotate` are the owner's commands (`OWNER_VERBS`). This is the
+ * store's operator surface - the transport reads the same store per
+ * request, so a limit, rotation or revocation here lands on a running
+ * server's NEXT request with no restart.
  *
- *   o2b mcp token mint --agent ada [--name mcp_token_ada]
+ *   o2b mcp token mint --agent ada [--name mcp_token_ada] [--access read] [--expires 30d]
+ *   o2b mcp token limit --name mcp_token_ada [--access read|write] [--expires <value>]
  *   o2b mcp token rotate --name mcp_token_ada
  *   o2b mcp token revoke --name mcp_token_ada
  *   o2b mcp token list
  *
  * The material of a mint or rotation is printed exactly once with a
  * shown-once notice; `list` prints metadata only, because the store
- * holds only hashes and prefixes. Exit codes follow the same table
+ * holds only hashes and prefixes. A limit binds its holder only while
+ * `mcp_tokens_required` is on: without it a request from this machine needs
+ * no token at all. So no call here leaves a limit on a token while the
+ * setting is off, and the listing says so beside a token that has one
+ * already. Exit codes follow the same table
  * style as the install verbs: 0 ok, 1 runtime (unknown name, refused
- * mint), 2 usage (bad verb, missing flag, a placeholder agent, no vault).
+ * mint), 2 usage (bad verb, missing flag, a placeholder agent, no vault, a
+ * value that is no access or no end, a limit while the setting is off).
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
 import { VAULT_NOT_CONFIGURED_REASON } from "../../core/install/env.ts";
 import {
+  carriesTokenLimit,
+  instantMs,
   isPlaceholderAgentName,
   isValidMcpTokenName,
+  limitAgentToken,
+  limitsOf,
   listAgentTokens,
   McpTokenPlaceholderAgentError,
   McpTokenStoreError,
@@ -31,9 +42,14 @@ import {
   revokeAgentToken,
   ROTATION_GRACE_MS,
   rotateAgentToken,
+  type McpTokenLimitChange,
+  type McpTokenRecord,
 } from "../../core/brain/secrets/token-store.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
+import { loadHttpTransport } from "../../core/serving/index.ts";
+import { isoSecondAt } from "../../core/paths/index.ts";
+import { OWNER_CALL_HELP, OWNER_STATEMENT_FLAG } from "../../core/store/constants.ts";
 
 /** Every code this dispatcher can return, named once. */
 export const TOKEN_EXIT = Object.freeze({
@@ -44,6 +60,7 @@ export const TOKEN_EXIT = Object.freeze({
 
 export const MCP_TOKEN_VERBS: ReadonlyArray<string> = Object.freeze([
   "mint",
+  "limit",
   "rotate",
   "revoke",
   "list",
@@ -119,6 +136,86 @@ function parseVerbFlags(
   return new Map(Object.entries(flags));
 }
 
+/** The two flags that limit a token, of `mint` and of `limit`. */
+const LIMIT_FLAGS = { access: { type: "string" }, expires: { type: "string" } } as const;
+
+const HOUR_MS = 3_600_000;
+const SPAN_MS: Readonly<Record<string, number>> = { h: HOUR_MS, d: 24 * HOUR_MS };
+
+const EXPIRES_FORMS =
+  "a number of days (30d) or hours (12h), an ISO 8601 instant with a zone " +
+  "(2027-01-31T18:00:00Z), or never";
+
+/** The end `--expires` names, as the map stores it; `null` for none. */
+function parseEnd(given: string, nowMs: number): string | null {
+  const value = given.trim();
+  if (value === "never") return null;
+  const span = /^(\d{1,6})([dh])$/.exec(value);
+  const endMs = span === null ? instantMs(value) : nowMs + Number(span[1]) * SPAN_MS[span[2]!]!;
+  // Whole seconds, as every time of the map; read back, for a year the form cannot hold.
+  const end = endMs === null ? null : isoSecondAt({ nowMs: endMs });
+  const storedMs = instantMs(end);
+  if (end === null || storedMs === null) {
+    throw new CliError(`--expires takes ${EXPIRES_FORMS}; got: ${JSON.stringify(given)}`);
+  }
+  if (storedMs <= nowMs) {
+    throw new CliError(
+      `--expires ${JSON.stringify(given)} is not in the future; to end a token now, revoke it`,
+    );
+  }
+  return end;
+}
+
+/** The change `--access` and `--expires` ask for; a flag left out changes nothing. */
+function parseLimits(flags: TokenFlags): McpTokenLimitChange {
+  const access = flags.get("access") as string | undefined;
+  const expires = flags.get("expires") as string | undefined;
+  if (access !== undefined && access !== "read" && access !== "write") {
+    throw new CliError(`--access takes read or write; got: ${JSON.stringify(access)}`);
+  }
+  return {
+    ...(access === undefined ? {} : { access }),
+    ...(expires === undefined ? {} : { expiresAt: parseEnd(expires, Date.now()) }),
+  };
+}
+
+/** Whether a server started now would demand a token, by the server's own reading. */
+async function tokensRequired(flags: TokenFlags): Promise<boolean> {
+  const { resolveMcpTokensRequired } = await loadHttpTransport();
+  return resolveMcpTokensRequired(configFlag(flags));
+}
+
+/** Whether a limit stands on the record once `change` is applied to it. */
+function staysLimited(record: McpTokenRecord | undefined, change: McpTokenLimitChange): boolean {
+  const access = change.access === undefined ? record?.access : change.access;
+  const end = change.expiresAt === undefined ? record?.expires_at : change.expiresAt;
+  return (access !== undefined && access !== "write") || (end !== undefined && end !== null);
+}
+
+const LIMIT_NEEDS_REQUIREMENT =
+  "a limited token needs mcp_tokens_required: true in the config; while it is off, a request " +
+  "from this machine needs no token, so the limit would bind nobody. A running HTTP server reads " +
+  "the setting only at its start: turn it on, restart the server, then limit the token";
+
+/** What a token may do and until when, by the rule the server resolves it by. */
+function describeLimits(record: McpTokenRecord): string {
+  const { mayWrite, endsAtMs } = limitsOf(record);
+  const access =
+    mayWrite || record.access === "read"
+      ? `access ${mayWrite ? "write" : "read"}`
+      : `access read (the stored ${JSON.stringify(record.access)} is not known)`;
+  if (record.expires_at === undefined) return `${access}, no end`;
+  if (endsAtMs === Number.NEGATIVE_INFINITY) {
+    return `${access}, ended (the stored end ${JSON.stringify(record.expires_at)} is no instant)`;
+  }
+  return `${access}, ${endsAtMs <= Date.now() ? "ended" : "ends"} ${record.expires_at}`;
+}
+
+/** The `limits:` line of a limited record, nothing for any other. */
+function limitLine(record: McpTokenRecord): string {
+  return carriesTokenLimit(record) ? `  limits: ${describeLimits(record)}\n` : "";
+}
+
 export async function handleMcpTokenCommand(argv: ReadonlyArray<string>): Promise<number> {
   if (argv.length === 0) {
     return usage(`o2b mcp token requires a verb: ${MCP_TOKEN_VERBS.join(", ")}`);
@@ -126,14 +223,23 @@ export async function handleMcpTokenCommand(argv: ReadonlyArray<string>): Promis
   const verb = argv[0]!;
   const rest = argv.slice(1);
   switch (verb) {
+    case "-h":
+    case "--help":
+      process.stdout.write(
+        `usage: o2b mcp token <${MCP_TOKEN_VERBS.join("|")}>\nOf mint, limit and rotate:\n` +
+          OWNER_CALL_HELP,
+      );
+      return TOKEN_EXIT.ok;
     case "mint":
-      return tokenMint(rest);
+      return await tokenMint(rest);
+    case "limit":
+      return await tokenLimit(rest);
     case "rotate":
-      return tokenRotate(rest);
+      return await tokenRotate(rest);
     case "revoke":
       return tokenRevoke(rest);
     case "list":
-      return tokenList(rest);
+      return await tokenList(rest);
     default:
       return usage(
         `unknown mcp token verb: ${verb}. Expected one of: ${MCP_TOKEN_VERBS.join(", ")}`,
@@ -141,15 +247,16 @@ export async function handleMcpTokenCommand(argv: ReadonlyArray<string>): Promis
   }
 }
 
-function tokenMint(argv: string[]): number {
+async function tokenMint(argv: string[]): Promise<number> {
   let flags: TokenFlags;
+  let limits: McpTokenLimitChange;
   try {
     flags = parseVerbFlags(argv, {
       agent: { type: "string" },
       name: { type: "string" },
-      vault: { type: "string" },
-      config: { type: "string" },
+      ...LIMIT_FLAGS,
     });
+    limits = parseLimits(flags);
   } catch (e) {
     if (e instanceof CliError) return usage(e.message);
     throw e;
@@ -165,6 +272,9 @@ function tokenMint(argv: string[]): number {
       `token name must be mcp_token_<slug> (lowercase [a-z0-9_]), got: ${JSON.stringify(name)}`,
     );
   }
+  if (staysLimited(undefined, limits) && !(await tokensRequired(flags))) {
+    return usage(LIMIT_NEEDS_REQUIREMENT);
+  }
   let tokenMaterial: string;
   let record: ReturnType<typeof mintAgentToken>["record"];
   try {
@@ -174,6 +284,7 @@ function tokenMint(argv: string[]): number {
       agent,
       configFlag(flags) ?? defaultConfigPath(),
       restrictToOwner,
+      limits,
     ));
   } catch (e) {
     return storeFailure(e);
@@ -182,13 +293,62 @@ function tokenMint(argv: string[]): number {
     `token: ${record.name} minted for agent ${JSON.stringify(record.agent)} - ` +
       "shown exactly once, stored only as a hash\n" +
       `  ${tokenMaterial}\n` +
+      limitLine(record) +
       `  ${SHOWN_ONCE_NOTICE}\n` +
       `  ${HTTP_BOUNDARY_NOTICE}\n`,
   );
   return TOKEN_EXIT.ok;
 }
 
-function tokenRotate(argv: string[]): number {
+async function tokenLimit(argv: string[]): Promise<number> {
+  let flags: TokenFlags;
+  let change: McpTokenLimitChange;
+  try {
+    flags = parseVerbFlags(argv, { name: { type: "string" }, ...LIMIT_FLAGS });
+    change = parseLimits(flags);
+  } catch (e) {
+    if (e instanceof CliError) return usage(e.message);
+    throw e;
+  }
+  const vault = vaultFromFlags(flags);
+  if (vault === "") return usage(`o2b mcp token limit: ${VAULT_NOT_CONFIGURED_REASON}`);
+  const name = (flags.get("name") as string | undefined)?.trim() ?? "";
+  if (name === "") return usage("o2b mcp token limit requires --name <mcp_token_...>");
+  if (change.access === undefined && change.expiresAt === undefined) {
+    return usage(
+      "o2b mcp token limit requires --access read|write, --expires <value>, or both; " +
+        `--expires takes ${EXPIRES_FORMS}`,
+    );
+  }
+  const config = configFlag(flags) ?? defaultConfigPath();
+  let record: McpTokenRecord;
+  try {
+    const existing = listAgentTokens(vault, config, restrictToOwner).find((t) => t.name === name);
+    if (
+      existing?.status === "active" &&
+      staysLimited(existing, change) &&
+      !(await tokensRequired(flags))
+    ) {
+      return usage(
+        `${LIMIT_NEEDS_REQUIREMENT}. To take every limit off this token: ` +
+          "--access write --expires never",
+      );
+    }
+    record = limitAgentToken(vault, name, change, config, restrictToOwner);
+  } catch (e) {
+    return storeFailure(e);
+  }
+  const restart = carriesTokenLimit(record)
+    ? "; one started before mcp_tokens_required was on has to be restarted first"
+    : "";
+  process.stdout.write(
+    `token: ${record.name} of agent ${JSON.stringify(record.agent)}: ${describeLimits(record)}; ` +
+      `a running server holds it to that from the next request${restart}\n`,
+  );
+  return TOKEN_EXIT.ok;
+}
+
+async function tokenRotate(argv: string[]): Promise<number> {
   let flags: TokenFlags;
   try {
     flags = parseVerbFlags(argv, {
@@ -216,15 +376,34 @@ function tokenRotate(argv: string[]): number {
   } catch (e) {
     return storeFailure(e);
   }
+  const ended = limitsOf(record).endsAtMs <= Date.now();
+  const graceMinutes = ROTATION_GRACE_MS / 60_000;
+  const sameMap =
+    flags.has("vault") || flags.has("config")
+      ? " (with the --vault and --config of this command)"
+      : "";
   process.stdout.write(
-    `token: ${record.name} rotated for agent ${JSON.stringify(record.agent)} - the previous ` +
-      `material keeps authenticating for ${ROTATION_GRACE_MS / 60_000} minutes while you place ` +
-      "the new one, then stops on its own; the new material is shown exactly once, stored only " +
-      "as a hash\n" +
+    `token: ${record.name} rotated for agent ${JSON.stringify(record.agent)} - ` +
+      (ended
+        ? "it has ended, so neither the previous nor the new material works until it gets a new " +
+          `end${sameMap}; the previous material then works only within ${graceMinutes} minutes of ` +
+          "this rotation; "
+        : `the previous material keeps authenticating for ${graceMinutes} minutes ` +
+          "while you place the new one, then stops on its own; ") +
+      "the new material is shown exactly once, stored only as a hash\n" +
       `  ${tokenMaterial}\n` +
+      limitLine(record) +
       `  ${SHOWN_ONCE_NOTICE}\n` +
       `  ${HTTP_BOUNDARY_NOTICE}\n`,
   );
+  if (ended) {
+    const { emitNextStep } = await import("../advisory-rail.ts");
+    emitNextStep(
+      "mcp-token-ended",
+      { command: "mcp", argv: ["token", "rotate", ...argv], jsonRequested: false },
+      `o2b mcp token limit --name ${record.name} --expires <value> ${OWNER_STATEMENT_FLAG}`,
+    );
+  }
   return TOKEN_EXIT.ok;
 }
 
@@ -265,7 +444,7 @@ function tokenRevoke(argv: string[]): number {
   return TOKEN_EXIT.ok;
 }
 
-function tokenList(argv: string[]): number {
+async function tokenList(argv: string[]): Promise<number> {
   let flags: TokenFlags;
   try {
     flags = parseVerbFlags(argv, {
@@ -278,12 +457,19 @@ function tokenList(argv: string[]): number {
   }
   const vault = vaultFromFlags(flags);
   if (vault === "") return usage(`o2b mcp token list: ${VAULT_NOT_CONFIGURED_REASON}`);
-  const records = listAgentTokens(vault, configFlag(flags) ?? defaultConfigPath(), restrictToOwner);
+  let records: McpTokenRecord[];
+  try {
+    records = listAgentTokens(vault, configFlag(flags) ?? defaultConfigPath(), restrictToOwner);
+  } catch (e) {
+    return storeFailure(e);
+  }
   if (records.length === 0) {
     process.stdout.write("tokens: no tokens minted\n");
     return TOKEN_EXIT.ok;
   }
   const width = Math.max(...records.map((r) => r.name.length));
+  // Asked only for a map with a limited token: nothing else depends on it.
+  const binding = !records.some(carriesTokenLimit) || (await tokensRequired(flags));
   // A live token under a placeholder name keeps authenticating: it was
   // minted before the mint refused such names, and the flag is where the
   // operator learns it. A revoked one authenticates nothing, so it is
@@ -293,13 +479,23 @@ function tokenList(argv: string[]): number {
     const row =
       `  ${r.name.padEnd(width)}  ${r.status.padEnd(7)}  ${r.agent}  ${r.token_prefix}  ` +
       `created ${r.created_at}${rotated}`;
-    return r.status === "active" && isPlaceholderAgentName(r.agent)
-      ? [
-          row,
-          "    placeholder agent name: the identity layer treats it as absent; " +
-            "mint a token for a real agent name and revoke this one",
-        ]
-      : [row];
+    const under = [row];
+    if (carriesTokenLimit(r)) {
+      under.push(`    limits: ${describeLimits(r)}`);
+      if (!binding && r.status === "active") {
+        under.push(
+          "    mcp_tokens_required is off: a request from this machine needs no token, so the " +
+            "limit binds nobody; turn it on and restart the HTTP server",
+        );
+      }
+    }
+    if (r.status === "active" && isPlaceholderAgentName(r.agent)) {
+      under.push(
+        "    placeholder agent name: the identity layer treats it as absent; " +
+          "mint a token for a real agent name and revoke this one",
+      );
+    }
+    return under;
   });
   process.stdout.write(`tokens (${records.length})\n${lines.join("\n")}\n`);
   return TOKEN_EXIT.ok;

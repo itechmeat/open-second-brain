@@ -172,9 +172,11 @@ Any one of these:
    `o2b brain settings set decision_model.enabled false`. That is the
    operator's command, and only the operator can run it: the key is
    operator-only, so the `brain_settings` tool refuses an agent's write
-   to it with `operator_only_setting` on every machine, switched or not.
-   Ask the operator to run the command; never try to turn the feature
-   back on.
+   to it with `operator_only_setting` on every machine, switched or not,
+   and `o2b` refuses the command in an agent's shell with `owner-only`.
+   Give the operator the command to type, with `--as-owner` at its end so
+   that it runs behind a session's shell prefix too; never type it
+   yourself, and never try to turn the feature back on.
 
 Unsetting the key variable also stops every request, except to a keyless
 loopback `laya` or `openjev` server, which needs none.
