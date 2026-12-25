@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, rmdirSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { assertPageNotLocked, atomicWriteFileSync, isLockedPageFile } from "../fs-atomic.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
 import {
@@ -1279,6 +1279,9 @@ export function acceptSkillProposal(
     ) {
       throw new LaneEntryWithheldError();
     }
+    // Before the journal: a skill its owner locked is neither rewritten nor
+    // put back, so there is nothing to undo.
+    if (skillDraft !== null) assertPageNotLocked(materializedPath);
     let journal: SkillAcceptJournalEntry = {
       slug,
       id,
@@ -1638,7 +1641,8 @@ function resolveSkillAccept(
       // The recorded path, never a re-derived one: a `mature_page` accept
       // materializes under the skills root, which the slug does not name.
       const target = journal.materializedPath ?? procedurePath(vault, journal.slug);
-      removeLanePage(vault, target, snapshotGate);
+      // One the owner locked meanwhile is theirs by now and stays.
+      if (!isLockedPageFile(target)) removeLanePage(vault, target, snapshotGate);
       // A skill directory this sequence created is now empty; leaving it
       // would make `discoverSkills` report a root with a nameless hole in
       // it. `rmdirSync` refuses a non-empty directory, which is exactly the
@@ -1650,7 +1654,11 @@ function resolveSkillAccept(
           // Non-empty or already gone; either way nothing more to undo.
         }
       }
-    } else if (undo.restore !== null && journal.materializedPath !== undefined) {
+    } else if (
+      undo.restore !== null &&
+      journal.materializedPath !== undefined &&
+      !isLockedPageFile(journal.materializedPath)
+    ) {
       // The incumbent EXISTED and a scored rewrite may have replaced its
       // bytes mid-sequence: restore the captured incumbent body. This is
       // the one rollback in the module that restores CONTENT, not just

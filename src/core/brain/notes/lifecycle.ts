@@ -159,10 +159,12 @@ import {
 import { basename, dirname, join, posix } from "node:path";
 
 import {
+  assertPageNotLocked,
   atomicCopyFileSync,
   isFileAlreadyExists,
   isFileDrift,
   renameWithRetry,
+  UnreadablePageError,
 } from "../../fs-atomic.ts";
 import { assertOutsideCore, ensureInsideVault } from "../../path-safety.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
@@ -817,14 +819,31 @@ function relocateBytes(
       const reason = err instanceof Error ? err.message : String(err);
       throw new Error(`${reason}${stays}`, { cause: err });
     }
-    if (!refusedByBusyLock(err)) throw err;
-    throw new NoteLifecycleError(
-      "note_busy",
-      `${source.relPath} was left as it is: another writer on this machine holds it; ` +
-        "try again shortly",
-      source.relPath,
-    );
+    throwBusyNote(err, source);
   }
+}
+
+/**
+ * Refuse a note its owner locked. One that cannot be read passes: the owner
+ * may delete it, and a move refuses it right before it drops the old name.
+ */
+function assertNotKnownLocked(abs: string): void {
+  try {
+    assertPageNotLocked(abs);
+  } catch (err) {
+    if (!(err instanceof UnreadablePageError)) throw err;
+  }
+}
+
+/** Throw `err`, a busy lock of the note `source` as the refusal `note_busy`. */
+function throwBusyNote(err: unknown, source: ResolvedNoteTarget): never {
+  if (!refusedByBusyLock(err)) throw err;
+  throw new NoteLifecycleError(
+    "note_busy",
+    `${source.relPath} was left as it is: another writer on this machine holds it; ` +
+      "try again shortly",
+    source.relPath,
+  );
 }
 
 /**
@@ -850,6 +869,7 @@ export function relocateFileBytes(
   onCreated?: () => void,
 ): void {
   const move = (): void => {
+    assertPageNotLocked(fromAbs);
     mkdirSync(dirname(toAbs), { recursive: true });
     moveName(fromAbs, toAbs, label, sameEntry, onCreated);
   };
@@ -1084,6 +1104,8 @@ export async function noteLifecycle(
   if (sourceStat === null || !sourceStat.isFile()) {
     throw new NoteLifecycleError("source_missing", `no note file at ${source.relPath}`);
   }
+  // Every action drops the name the note has now; the plan is refused too.
+  assertNotKnownLocked(source.abs);
   const destination = resolveDestination(vault, input, source);
   // A destination that names the SAME entry as the source is not
   // occupied by anything - see {@link namesSameEntry}. That is the
@@ -1185,6 +1207,10 @@ export async function noteLifecycle(
   const { cascade, evidence } = deleteLinked
     ? planCascade(vault, source.relPath, inboundFiles, reported, effects.traceNoteDerivations)
     : { cascade: null, evidence: null };
+  // One locked page keeps the whole set, as the note itself does above.
+  if (cascade !== null && !isStoreOnly({ vault })) {
+    for (const rel of cascade.deletionSet.slice(1)) assertPageNotLocked(join(vault, rel));
+  }
 
   // The guard asserts what the operation will REMOVE. Without a cascade
   // that is one file and the number worth guarding is the collateral -
@@ -1249,7 +1275,14 @@ export async function noteLifecycle(
             }
           }
           assertOutsideCore(vault, source.abs);
-          unlinkSync(source.abs);
+          try {
+            withNoteLock(source.abs, () => {
+              assertNotKnownLocked(source.abs);
+              unlinkSync(source.abs);
+            });
+          } catch (err) {
+            throwBusyNote(err, source);
+          }
           // By path, with the reason. The paths are sorted, so the signals of
           // the inbox go before the rules that rest on them.
           const stayed = new Map<string, string>();

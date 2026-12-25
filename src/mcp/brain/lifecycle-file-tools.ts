@@ -2,6 +2,7 @@ import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
+import { LockedPageError } from "../../core/fs-atomic.ts";
 /**
  * Note lifecycle MCP tool: `brain_note_lifecycle` (B2, t_9571a47f).
  *
@@ -292,7 +293,7 @@ async function toolBrainNoteLifecycle(
     );
     return renderResult(res);
   } catch (err) {
-    // The three typed refusals reach the caller as the caller's fault,
+    // The typed refusals reach the caller as the caller's fault,
     // each keeping the code it decides on. A count-guard mismatch also
     // carries the number it measured, because "you said 5, it is 1" is
     // the whole of the remedy.
@@ -302,7 +303,7 @@ async function toolBrainNoteLifecycle(
       const data = { code: err.code, ...busy };
       throw new MCPError(rpcCodeFor(err.code), `${TOOL}: ${err.message}`, data);
     }
-    if (err instanceof CreateNoteError) {
+    if (err instanceof CreateNoteError || err instanceof LockedPageError) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, { code: err.code });
     }
     if (err instanceof CountGuardError) {

@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { BRAIN_CONFIG_FILE } from "../../../../src/core/brain/path-constants.ts";
 import {
@@ -27,6 +27,7 @@ import {
   atomicWriteText,
   isLockedPage,
   isLockedPageFile,
+  lockedPagesUnder,
   LockedPageError,
   UnreadablePageError,
 } from "../../../../src/core/fs-atomic.ts";
@@ -246,6 +247,35 @@ describe("the pages of the product", () => {
     expect(isLockedPageFile(page)).toBe(false);
     expect(() => assertPageNotLocked(page)).not.toThrow();
   });
+});
+
+test("the locked pages below a folder are listed, hidden ones and deep ones too", () => {
+  for (const [rel, text] of [
+    ["a.md", LOCKED],
+    ["open.md", OPEN],
+    ["note.txt", LOCKED],
+    [".hidden/b.md", LOCKED],
+    ["deep/er/c.MD", LOCKED],
+  ] as const) {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  }
+  if (!IS_WINDOWS) symlinkSync(join(dir, "a.md"), join(dir, "link.md"));
+  expect(lockedPagesUnder(dir)).toEqual({
+    locked: [join(dir, ".hidden", "b.md"), join(dir, "a.md"), join(dir, "deep", "er", "c.MD")],
+    unread: [],
+  });
+  expect(lockedPagesUnder(join(dir, "none"))).toEqual({ locked: [], unread: [] });
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)("a page and a folder that cannot be read are named apart", () => {
+  writeFileSync(page, LOCKED);
+  mkdirSync(join(dir, "shut"));
+  chmodSync(page, 0o000);
+  chmodSync(join(dir, "shut"), 0o000);
+  const found = lockedPagesUnder(dir);
+  chmodSync(join(dir, "shut"), 0o700);
+  expect(found).toEqual({ locked: [], unread: [page, join(dir, "shut")] });
 });
 
 test("a sharing violation of the read is waited out, and one that lasts is refused", () => {

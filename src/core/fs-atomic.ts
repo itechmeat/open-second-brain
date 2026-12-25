@@ -106,8 +106,9 @@ export interface AtomicWriteOptions {
    */
   readonly beforeRename?: () => void;
   /**
-   * The target is a file of this program outside every vault, a cache say:
-   * one that cannot be read is replaced, since nobody can have locked it.
+   * The target is a file only this program keeps, a cache or a page of its own
+   * at a fixed name: one that cannot be read is replaced, since no owner's note
+   * stands there.
    */
   readonly ownFile?: boolean;
   /**
@@ -647,7 +648,7 @@ export class LockedPageError extends Error {
   /** `what` says what is locked, when that is not the page at `path` itself. */
   constructor(path: string, what = `${basename(path)} is locked by its owner`) {
     super(
-      `${what} (PAGE_LOCKED), so nothing was changed. To allow the change, take the line \`locked: true\` ` +
+      `${what} (PAGE_LOCKED), so it was left as it is. To allow the change, take the line \`locked: true\` ` +
         "out of the front matter of the page in an editor, then try again",
     );
     this.name = "LockedPageError";

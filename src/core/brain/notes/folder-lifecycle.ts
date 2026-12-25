@@ -91,8 +91,9 @@ import {
   type Dirent,
   type Stats,
 } from "node:fs";
-import { dirname, join, posix, sep, win32 } from "node:path";
+import { dirname, join, posix, relative, sep, win32 } from "node:path";
 
+import { LockedPageError, lockedPagesUnder } from "../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertExpectedCount } from "../../answers/count-guard.ts";
 import {
@@ -589,6 +590,32 @@ function subtreeHoldsMarkdown(vault: string, fromRel: string): boolean {
   return false;
 }
 
+/** How many locked pages the refusal of a folder names. */
+const LOCKED_NAMES_SHOWN = 10;
+
+/**
+ * Refuse a folder that holds a page its owner locked, one the move would
+ * leave behind included, with the names of such pages the caller may read. A
+ * page that cannot be read is named by the reference scan and by its own move.
+ */
+function assertNoLockedPage(
+  folderAbs: string,
+  folderRel: string,
+  readable: (rel: string) => boolean,
+): void {
+  const { locked } = lockedPagesUnder(folderAbs);
+  if (locked.length === 0) return;
+  const names = locked
+    .map((abs) => `${folderRel}/${relative(folderAbs, abs).split(sep).join("/")}`)
+    .filter(readable);
+  const shown = names.slice(0, LOCKED_NAMES_SHOWN).join(", ");
+  const more = names.length > LOCKED_NAMES_SHOWN ? " and more" : "";
+  throw new LockedPageError(
+    folderAbs,
+    `${folderRel} holds what its owner locked${shown === "" ? "" : `: ${shown}${more}`}`,
+  );
+}
+
 /** `readdirSync`, or `null` when the directory cannot be read. */
 function readdirOrNull(target: string): string[] | null {
   try {
@@ -1057,6 +1084,7 @@ export async function folderLifecycle(
     throw new NoteLifecycleError("source_missing", `no note folder at ${source.relPath}`);
   }
   const reported = (rel: string): boolean => input.readable?.(rel) ?? true;
+  assertNoLockedPage(sourceFolder.abs, sourceRel, reported);
   const destination = resolveFolderDestination(vault, input, sourceFolder);
   // A destination that IS the source's directory entry - the case-only
   // folder rename on a host that folds case - cannot be performed by

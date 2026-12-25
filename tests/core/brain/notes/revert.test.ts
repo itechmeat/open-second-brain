@@ -60,7 +60,7 @@ import { BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { holdNote, withStepBeforeName } from "../../../helpers/held-note.ts";
+import { holdNote, withStepBeforeLock, withStepBeforeName } from "../../../helpers/held-note.ts";
 import { makeStoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "../store-only/fixtures.ts";
 
@@ -299,6 +299,49 @@ describe("planNoteRevert refusals", () => {
     const entry = planNoteRevert(vault, { agent: A }).entries[0]!;
     expect(entry.action).toBe(NOTE_REVERT_ACTION.refuse);
     expect(entry.reason).toBe(NOTE_REVERT_REFUSAL.unrecorded);
+  });
+
+  test("a page its owner locked refuses PAGE_LOCKED, and opens when the line is gone", () => {
+    const text = (mark: string): string => `---\n${mark}\n---\nv2\n`;
+    seedWrite({ bytes: "v0", agent: SEED, at: at(1) });
+    seedWrite({ bytes: text("locked: false"), agent: A, at: at(2) });
+    expect(planNoteRevert(vault, { agent: A }).entries[0]!.action).toBe(NOTE_REVERT_ACTION.restore);
+    // The mark is named, not the drift the owner's edit is as well.
+    for (const locked of [text("locked: true"), text('Locked: "TRUE" # mine')]) {
+      writeFileSync(join(vault, TARGET), locked);
+      const plan = planNoteRevert(vault, { agent: A });
+      expect(plan.entries[0]!.reason).toBe(NOTE_REVERT_REFUSAL.pageLocked);
+      expect(plan.entries[0]!.reason).toBe("PAGE_LOCKED");
+      expect(() =>
+        applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath,
+        }),
+      ).toThrow(NoteRevertError);
+      expect(noteBytes()).toBe(locked);
+    }
+  });
+
+  test("a page its owner locks after the plan is asked again under the lock", async () => {
+    seedTwoUpdatesByA();
+    const { digest } = planNoteRevert(vault, { agent: A });
+    const locked = "---\nlocked: true\n---\nmine\n";
+    const result = await withStepBeforeLock(
+      join(vault, TARGET),
+      () => writeFileSync(join(vault, TARGET), locked),
+      () =>
+        applyNoteRevert(vault, { agent: A }, digest, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          now: new Date(at(9)),
+          agent: REVERTER,
+          configPath,
+        }),
+    );
+    expect(result.applied).toEqual([]);
+    expect(JSON.stringify(result)).toContain("PAGE_LOCKED");
+    expect(noteBytes()).toBe(locked);
   });
 
   test("a missing before-image refuses image-missing", () => {

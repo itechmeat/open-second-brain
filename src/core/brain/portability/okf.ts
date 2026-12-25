@@ -1545,6 +1545,9 @@ const FOREIGN_MACHINERY_KEYS: ReadonlySet<string> = new Set([
 export function stripOkfMachinery(meta: FrontmatterMap): FrontmatterMap {
   const out: FrontmatterMap = { ...meta };
   for (const key of FOREIGN_MACHINERY_KEYS) delete out[key];
+  // The mark by which an owner locks a page counts in any case, and it is the
+  // word of that vault's owner, not of this one.
+  for (const key of Object.keys(out)) if (key.toLowerCase() === "locked") delete out[key];
   return out;
 }
 

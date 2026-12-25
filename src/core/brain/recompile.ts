@@ -28,7 +28,7 @@ import { detectAdapterFromHead } from "./sessions/registry.ts";
 import { readSessionDetectHead } from "../paths/index.ts";
 import type { SessionTurn } from "../paths/index.ts";
 import { isoDate } from "../paths/index.ts";
-import { renameWithRetry } from "../fs-atomic.ts";
+import { assertPageNotLocked, renameWithRetry } from "../fs-atomic.ts";
 import { lanePagesInStore } from "../store/lane-entry-store.ts";
 import { parseLanePage, readLaneText, removeLanePage } from "../store/lane-pages.ts";
 import { lanePlaceOf } from "../store/lane-paths.ts";
@@ -169,7 +169,10 @@ export function archivePage(
   assertVaultIdentityForWrite(vault);
   const dir = join(snapshotsDir(vault), `hygiene-${isoDate(now)}`);
   // A stored lane page is no file, so its place on disk is not asked.
-  if (!isStoredLanePage(vault, page)) assertOutsideCore(vault, page);
+  if (!isStoredLanePage(vault, page)) {
+    assertOutsideCore(vault, page);
+    assertPageNotLocked(page);
+  }
   assertOutsideCore(vault, dir);
   mkdirSync(dir, { recursive: true });
   let target = join(dir, basename(page));
