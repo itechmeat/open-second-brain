@@ -22,7 +22,6 @@ import {
   fchownSync,
   fstatSync,
   fsyncSync,
-  futimesSync,
   linkSync,
   lstatSync,
   mkdirSync,
@@ -77,8 +76,6 @@ export interface AtomicWriteOptions {
    * churn in a vault the user is also hand-editing.
    */
   readonly skipIfUnchanged?: boolean;
-  /** The modification time the file has from its first moment under its name; now when omitted. */
-  readonly writtenAt?: Date;
   /**
    * Compare-before-write. When set, the target must still hold exactly these
    * bytes (a string) or still be absent (`null`), checked before the temp
@@ -582,7 +579,6 @@ export function atomicWriteFileSync(
       writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
       const owner = opts.ownerForAdministrator;
       if (owner !== undefined && fstatSync(fd).uid === 0) tryChown(fd, owner.uid, owner.gid);
-      if (opts.writtenAt !== undefined) futimesSync(fd, opts.writtenAt, opts.writtenAt);
     },
     (tmpPath) => {
       if (expected === null) {

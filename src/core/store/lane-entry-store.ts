@@ -16,14 +16,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { isSyncConflictName } from "../brain/ledger-shards.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { canonicalJson } from "../integrity/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import {
-  addFrontmatterValue,
-  formatFrontmatter,
-  FrontmatterEditError,
-  parseFrontmatterText,
-} from "../vault.ts";
 import { privateWithheld } from "./caller-reach.ts";
 import { TOMBSTONE } from "./fold.ts";
 import {
@@ -37,15 +30,11 @@ import {
   foldLaneEntries,
   isLaneEntryId,
   LANE_ENTRY_KIND,
-  LANE_ENTRY_REMOVE_KIND,
   laneEntryKey,
   laneEntryRecord,
   laneEntryRemoveRecord,
   migratedMark,
-  pageRecordsHumanDecision,
-  removalStandsUntil,
   STANDING_RULE_LANE,
-  withoutEarlierVersions,
   type LaneEntryValue,
 } from "./lane-records.ts";
 import {
@@ -57,19 +46,13 @@ import {
 } from "./lane-raw.ts";
 import { opaqueFields } from "./operation-privacy.ts";
 import { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
-import { textCarriesPrivateRegion } from "./private-region.ts";
 import { protectionStore } from "./read/protection-store.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
 import { rowNamesPrivatePage } from "./reference-privacy.ts";
 import { storeOnlyMode } from "./store-only.ts";
-import { DEVICE_SWITCHED_KIND, switchesAround, wroteBesideFiles } from "./switch-facts.ts";
+import { DEVICE_SWITCHED_KIND, MIGRATION_STREAM, switchesAround } from "./switch-facts.ts";
 import type { Authority } from "./constants.ts";
-import {
-  prepareRecords,
-  STORE_PARTITIONS,
-  type StorePartition,
-  type StoreRecord,
-} from "../store-engine/index.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { authorityFromOrigin, type DualWriteRecord } from "./dual-write.ts";
 import { strongerAuthority } from "./lane-authority.ts";
 
@@ -538,13 +521,7 @@ export function laneTextLandsPrivate(
  */
 export { laneTextParts } from "./lane-raw.ts";
 
-// ----- A file an earlier release left at a lane path ------------------------------
-//
-// Such a file is history once the import of late writes took it in; until
-// then it is the only copy of its page. A machine of an earlier release puts
-// its text over whatever the store holds when it imports the file. A writer
-// that takes any target by name (a write session) and finds one waiting
-// writes into the file, and the import brings its text along.
+// ----- A file at a lane path the store holds no page for -------------------------
 
 /**
  * Why no page of the store can stand at the `Brain/`-relative path
@@ -567,62 +544,30 @@ export function laneTargetRefusal(brainRel: string): string | null {
     : null;
 }
 
-/** The text of the lane file at `path`, in parts as a record holds them. */
-function pageParts(
-  path: string,
-  text: string,
-): { fields: Record<string, unknown>; body: string; raw?: string } {
-  const { fields, body } = laneTextParts(path, text);
-  const raw = rawToKeep(path, text, fields, body);
-  return { fields, body, ...(raw !== undefined ? { raw } : {}) };
-}
-
 /**
- * What the file at a lane path is to the store of this machine:
- *
- *  - `waiting`: the only copy of its page, because the store never held the
- *    entry, or holds it only as removed and never took in this file.
- *  - `history`: the store decides without it. It holds the entry, took the
- *    file in before, or a person removed the page. Such a removal gives way
- *    only to a file of a person, and only when it was made beside files.
- *  - `unknown`: the file or a part of the store cannot be read, so the file
- *    may be either. A record this machine gave up (quarantined) leaves
- *    nothing open, as it holds back no import.
+ * Whether the import of late writes passes over the file at `path`, so the
+ * store decides alone what the page there is: the store took this very text
+ * in from a file before. A text a run imported counts by its fields and text,
+ * as the journal of the import does. A copy a machine wrote beside its file
+ * counts byte for byte, and only for a file not dated in the future, over
+ * which whatever is written now stays the later one. Any doubt answers no: a
+ * file or a part of the store that cannot be read, its switch records included.
  */
-export type LeftFile = WaitingFile | { readonly state: "history" } | { readonly state: "unknown" };
-
-export interface WaitingFile {
-  readonly state: "waiting";
-  readonly text: string;
-  /** Whether the import makes it the page: no removal, or none that stands over the file. */
-  readonly isPage: boolean;
-  /** The time (ms) up to which a removal stands over a file here; `null` when none does. */
-  readonly removedAt: number | null;
-  /** Whether the page would stay removed after the import of a file with this text. */
-  readonly staysRemoved: (text: string) => boolean;
-}
-
-const HISTORY: LeftFile = { state: "history" };
-const UNKNOWN: LeftFile = { state: "unknown" };
-
-/** The removal that holds a lane path, judged as the import judges it. */
-interface StoredRemoval {
-  /** {@link removalStandsUntil}. */
-  readonly until: number;
-  /** Whether a part of the store could not be read. */
-  readonly gap: boolean;
-  /** Whether the store holds a version with this text, or one that came `fromFile`. */
-  readonly holds: (text: string, fromFile: boolean) => boolean;
-  /** Whether a file with this text loses against the removal by its authority alone. */
-  readonly outranks: (text: string) => boolean;
-}
-
-/** The removal at the lane path `path`; `null` when the records read now show none. */
-function storedRemoval(vault: string, path: string): StoredRemoval | null {
+export function fileTakenIn(vault: string, path: string): boolean {
   const store = protectionStore(undefined, { needShared: true });
-  if (store === null) return null;
+  if (store === null || foldIncomplete()) return false;
+  let text: string;
+  let page: ReturnType<typeof laneTextParts>;
+  let writtenAt: number;
+  try {
+    text = readFileSync(path, "utf8");
+    page = laneTextParts(path, text);
+    writtenAt = statSync(path).mtimeMs;
+  } catch {
+    return false;
+  }
   const { lane, entry } = placeOf(vault, path);
-  const reads = STORE_PARTITIONS.filter((partition) => store.partitions.has(partition)).map(
+  const pages = STORE_PARTITIONS.filter((partition) => store.partitions.has(partition)).map(
     (partition) =>
       readStreamRecords(
         store.root,
@@ -630,134 +575,31 @@ function storedRemoval(vault: string, path: string): StoredRemoval | null {
         { stream: "events" },
         {
           keep: ({ kind, body }) =>
-            (kind === LANE_ENTRY_KIND || kind === LANE_ENTRY_REMOVE_KIND) &&
-            body["lane"] === lane &&
-            body["entry"] === entry,
+            kind === LANE_ENTRY_KIND && body["lane"] === lane && body["entry"] === entry,
         },
       ),
   );
-  const { records } = prepareRecords(reads.flatMap((read) => read.records));
-  const key = laneEntryKey(lane, entry);
-  const state = foldLaneEntries(withoutEarlierVersions(records)).entries.get(key);
-  const removal = state?.history.find(({ record }) => record.id === state.winner);
-  if (state === undefined || removal?.value !== TOMBSTONE) return null;
-  const around = switchesAround(store);
-  // What an import wrote, or a machine beside the same text in its file: the
-  // import knows such a file and passes it over.
-  const cameFromFile = (record: StoreRecord): boolean =>
-    migratedMark(record) !== null || around(record).last?.kind !== DEVICE_SWITCHED_KIND;
-  const partsOf = (text: string): ReturnType<typeof pageParts> | null => {
-    try {
-      return pageParts(path, text);
-    } catch {
-      return null;
-    }
-  };
-  const versions = foldLaneEntries(records).entries.get(key)?.history ?? [];
-  return {
-    // A removal of this machine before its switch is followed by that switch.
-    until: removalStandsUntil(
-      removal,
-      state.history,
-      (record) => wroteBesideFiles(record, around(record), null),
-      Date.now(),
-    ),
-    gap: reads.some(({ unreadable }) => unreadable.length > 0),
-    outranks: (text) => {
-      const page = partsOf(text);
-      return removal.authority === "human" && !(page && pageRecordsHumanDecision(page.fields));
-    },
-    holds: (text, fromFile) => {
-      const page = partsOf(text);
-      if (page === null) return false;
-      // The import tells files apart by what they say, not by their layout.
-      return versions.some(
-        ({ record, value }) =>
-          value !== TOMBSTONE &&
-          sameEntry(value, page.fields, page.body, value.raw) &&
-          (!fromFile || cameFromFile(record)),
-      );
-    },
-  };
-}
-
-/** The file at the store-held lane path `path` ({@link LeftFile}), or `null` when none is there. */
-export function leftFileAt(vault: string, path: string): LeftFile | null {
-  if (!existsSync(path)) return null;
-  const { value, removed } = storeEntryRead(vault, path);
-  if (value !== null) return HISTORY;
-  const removal = removed ? storedRemoval(vault, path) : null;
-  if (removal?.until === Infinity) return HISTORY;
-  if (wholeLaneStoreFold().unreadable.length > 0 || removal?.gap === true) return UNKNOWN;
-  if (removed && removal === null) return UNKNOWN;
-  let text: string;
-  let writtenAt: number;
-  try {
-    // The text before its time: a save in between then shows as a change of
-    // the text that was read, and never as an old file with a new text.
-    text = readFileSync(path, "utf8");
-    writtenAt = statSync(path).mtimeMs;
-  } catch (exc) {
-    return (exc as NodeJS.ErrnoException).code === "ENOENT" ? null : UNKNOWN;
-  }
-  if (removal === null) {
-    return { state: "waiting", text, isPage: true, removedAt: null, staysRemoved: () => false };
-  }
-  const isPage = writtenAt >= removal.until;
-  // Of a file written since the removal, a version no file brought says nothing.
-  if (removal.holds(text, isPage) || removal.outranks(text)) return HISTORY;
-  return {
-    state: "waiting",
-    text,
-    isPage,
-    removedAt: Number.isFinite(removal.until) ? removal.until : null,
-    staysRemoved: (next) => removal.holds(next, true) || removal.outranks(next),
-  };
+  const settings = readStreamRecords(store.root, "shared", { stream: MIGRATION_STREAM });
+  if ([...pages, settings].some(({ unreadable }) => unreadable.length > 0)) return false;
+  const around = switchesAround(settings.records);
+  const raw = rawToKeep(path, text, page.fields, page.body);
+  const versions = foldLaneEntries(pages.flatMap(({ records }) => records)).entries;
+  return (versions.get(laneEntryKey(lane, entry))?.history ?? []).some(({ record, value }) => {
+    if (value === TOMBSTONE) return false;
+    if (migratedMark(record) !== null) return sameEntry(value, page.fields, page.body, value.raw);
+    return (
+      around(record).last?.kind !== DEVICE_SWITCHED_KIND &&
+      sameEntry(value, page.fields, page.body, raw) &&
+      writtenAt <= Date.now()
+    );
+  });
 }
 
 /**
- * Whether a caller below local reach may not replace the waiting file at
- * `path`: it is marked private, or cannot be read. The store holds no record
- * of its page that the reach guard of a lane write could judge.
+ * Whether a caller below local reach may not be told of the file at `path`,
+ * of which the store may hold nothing: it is marked private, or cannot be
+ * read. The store holds no record the reach guard of a lane write could judge.
  */
 export function leftFileWithheld(path: string): boolean {
   return privateWithheld() && isPrivatePageFile(path);
-}
-
-/**
- * `text` as it may take the place of the lane file at `path`: with
- * `visibility: private` added when the file's page is private, by its mark
- * or by what it says, and `text` has no such mark. The store keeps a
- * private entry private whatever a new text says; nothing but the file
- * itself says so of a page the store has not taken in. A private page the
- * text names is no reason to leave the mark out: that page can be opened
- * before the import, and when it is this one, this write opens it. A
- * private region in the text is one, in place of a file without a mark: the
- * import keeps such a page private by itself. A file that cannot be judged
- * counts as private.
- */
-export function textKeepingPrivacy(vault: string, path: string, text: string): string {
-  if (isPrivateFrontmatter(laneTextParts(path, text).fields)) return text;
-  let held = isPrivatePageFile(path);
-  if (!held) {
-    if (textCarriesPrivateRegion(text)) return text;
-    try {
-      const file = pageParts(path, readFileSync(path, "utf8"));
-      held = isPrivateEntry(vault, file.fields, file.body, file.raw);
-    } catch {
-      held = true;
-    }
-  }
-  if (!held) return text;
-  // The writer's other lines stay byte for byte, nested values and comments
-  // among them, which the parsed fields do not hold.
-  try {
-    return addFrontmatterValue(text, "visibility", REMOTE_DENY_VISIBILITY_TOKEN);
-  } catch (exc) {
-    if (!(exc instanceof FrontmatterEditError)) throw exc;
-    // A fence that never closes: the parser reads no field there, and all of
-    // the text stands below the new head.
-    const [frontmatter, rest] = parseFrontmatterText(text);
-    return formatFrontmatter({ ...frontmatter, visibility: REMOTE_DENY_VISIBILITY_TOKEN }, rest);
-  }
 }

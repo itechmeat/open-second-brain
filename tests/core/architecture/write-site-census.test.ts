@@ -2008,8 +2008,11 @@ const DIRECT_WRITE_ROWS = 105;
  * 138 -> 139: `src/core/brain/notes/lifecycle.ts` copies a note that moves
  * to another device through the shared atomic writer instead of
  * `copyFileSync`, so a copy cut short leaves nothing under the new name.
+ * 139 -> 138: a write session writes its pages through the lane page store
+ * alone, so `src/core/brain/notes/write-session/engine.ts` calls the
+ * shared writer no more.
  */
-const SHARED_HELPER_ROWS = 139;
+const SHARED_HELPER_ROWS = 138;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2339,8 +2342,9 @@ const UNSTAMPED_DIRECT_ROWS = 104;
  * 132 -> 134: two device-local records of the store migration, and no note.
  * 134 -> 135: the move of a note to another device, which keeps its bytes
  * and with them the origin channel it was written with.
+ * 135 -> 134: a write session writes its pages through the lane page store alone.
  */
-const UNSTAMPED_SHARED_ROWS = 135;
+const UNSTAMPED_SHARED_ROWS = 134;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

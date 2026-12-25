@@ -261,12 +261,12 @@ export function inFoldOrder(prepared: ReadonlyArray<StoreRecord>): ReadonlyArray
 /** Whether the owner takes repairs back with `record`. */
 export const isRepairUndo = (record: StoreRecord): boolean => record.kind === REPAIR_UNDO_KIND;
 
-/** `records` as {@link foldPreferences} reads them beside `undos`: without the repairs these take back. */
-export function withoutUndoneRepairs(
-  records: ReadonlyArray<StoreRecord>,
+/** Records as {@link foldPreferences} reads them beside `undos`, folded once: without the repairs these take back. */
+export function withoutRepairsUndoneBy(
   undos: ReadonlyArray<StoreRecord>,
-): ReadonlyArray<StoreRecord> {
-  return withoutVoidedRepairs(records, foldRepairUndos(undos));
+): (records: ReadonlyArray<StoreRecord>) => ReadonlyArray<StoreRecord> {
+  const undone = foldRepairUndos(undos);
+  return (records) => withoutVoidedRepairs(records, undone);
 }
 
 /** The fields a set offers: a state record or copy offers only its state fields. */

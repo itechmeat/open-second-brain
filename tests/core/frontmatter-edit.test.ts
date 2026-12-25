@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
-  addFrontmatterValue,
   editFrontmatterText,
   editPageFrontmatter,
   formatFrontmatter,
@@ -179,33 +178,5 @@ describe("editing a page on disk", () => {
     writeFileSync(page, "two\n");
     expect(() => writeEditedPage(page, raw, raw)).toThrow(FrontmatterEditError);
     expect(readFileSync(page, "utf8")).toBe("two\n");
-  });
-});
-
-describe("addFrontmatterValue", () => {
-  const page = (field: string): string => `---\ntitle: T\n${field}\n---\n\nBody.\n`;
-
-  test.each([
-    ["a list over several lines", "visibility: [\n  team,\n  ops,\n]"],
-    ["a list that begins on its line", "visibility: [team,\n  ops]"],
-    ["a list whose first item holds a bracket", 'visibility: ["a]b",\n  ops]'],
-    ["a list whose first line ends in a comment", "visibility: [team, # us]\n  ops]"],
-    ["a list of lists that goes on", "visibility: [[[Team]],\n  ops]"],
-    ["block text", "visibility: |\n  team"],
-    ["folded text", "visibility: >\n  team"],
-    ["a map", "visibility: {level: team}"],
-  ])("refuses %s rather than drop what it holds", (_, field) => {
-    expect(() => addFrontmatterValue(page(field), "visibility", "private")).toThrow(
-      FrontmatterEditError,
-    );
-  });
-
-  test("adds to a list on one line and to one below a comment", () => {
-    const added = (field: string): string =>
-      addFrontmatterValue(page(field), "visibility", "private");
-    expect(added("visibility: [team, ops]")).toBe(page("visibility: [team, ops, private]"));
-    expect(added("visibility: # us\n  - team")).toBe(
-      page("visibility:\n  # us\n  - team\n  - private"),
-    );
   });
 });

@@ -717,6 +717,12 @@ describe("a file beside a private page of the store", () => {
     ["with other marks", "visibility: team\n", "visibility: [team, private]\n"],
     ["with a comment in its head", "# the head\nsource: field\n", "# the head\nsource: field\n"],
     ["without a mark", "", "visibility: private\n"],
+    ...['visibility: ["a]b\n  c", ops]\n', 'visibility: [{name: "a]b"},\n  ops]\n'].map(
+      (declared, i) => {
+        const lines = `${declared}place:\n  coast: north # of the river\n`;
+        return [`with the lines ${i + 1} an edit would lose`, lines, lines] as const;
+      },
+    ),
   ])(
     "an open page %s moves there when a private file is set aside, also after a rollback",
     (_, more, now) => {

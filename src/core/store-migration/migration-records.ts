@@ -63,7 +63,6 @@ import {
   sharedSettings,
   switchedDevices,
   switchesAround,
-  wroteBesideFiles,
   type PartitionCut,
 } from "../store/switch-facts.ts";
 
@@ -147,7 +146,7 @@ export function unseenSettingsShards(store: HeldStore): UnseenSettingsShards {
  * dual-written copy of a legacy item.
  */
 export function writtenWhileSwitched(store: HeldStore): (record: StoreRecord) => boolean {
-  const around = switchesAround(store);
+  const around = switchesAround(sharedSettings(store));
   return (record) => around(record).last?.kind === DEVICE_SWITCHED_KIND;
 }
 
@@ -171,8 +170,9 @@ export interface WrittenWhere {
 
 /** {@link WrittenWhere} for `store`, its switch records read once. */
 export function writtenWhere(store: HeldStore & { readonly device: string }): WrittenWhere {
-  const around = switchesAround(store);
-  const back = sharedSettings(store)
+  const settings = sharedSettings(store);
+  const around = switchesAround(settings);
+  const back = settings
     .filter((r) => r.kind === DEVICE_UNSWITCHED_KIND && isHuman(r))
     .toSorted(compareRecords)
     .at(-1);
@@ -181,7 +181,11 @@ export function writtenWhere(store: HeldStore & { readonly device: string }): Wr
       migratedMark(record) === null &&
       around(record).last?.kind === DEVICE_SWITCHED_KIND &&
       (back === undefined || compareRecords(record, back) > 0),
-    besideFiles: (record) => wroteBesideFiles(record, around(record), store.device),
+    besideFiles: (record) => {
+      const { last, next } = around(record);
+      if (last?.kind === DEVICE_SWITCHED_KIND) return false;
+      return record.device === store.device || next?.kind === DEVICE_SWITCHED_KIND;
+    },
   };
 }
 
