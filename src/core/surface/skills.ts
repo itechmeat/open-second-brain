@@ -156,11 +156,17 @@ function readDeprecated(raw: FrontmatterValue): true | string | undefined {
 /** A one-line value without the comment behind it. Quotes and a list keep a `#`. */
 function withoutComment(value: string): string {
   const text = value.trim();
-  const whole = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[[^\]]*\])(?=[ \t]+#|$)/.exec(text);
+  const whole =
+    /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\]"'])*\])(?=[ \t]+#|$)/.exec(
+      text,
+    );
   if (whole !== null) return whole[0];
   const comment = text.search(/(?<![^ \t])#/);
   return comment === -1 ? text : text.slice(0, comment).trimEnd();
 }
+
+/** An item of a list written one to a line, and its text. */
+const LIST_ITEM_RE = /^\s*-(?:\s+(.*)|)$/;
 
 /** The key and the value of a front matter line, as the parser reads them. */
 const fieldOf = (line: string) => KEY_VALUE_RE.exec(line.trim());
@@ -182,8 +188,15 @@ function deprecatedValue(skillFile: string): FrontmatterValue {
     if (value === "") {
       const below = lines.slice(at + 1).filter((line) => !/^\s*(?:#.*)?$/.test(line));
       const end = below.findIndex((line) => indentOf(line) <= indentOf(lines[at]!));
-      const wrapped = below.slice(0, end === -1 ? below.length : end).map((line) => line.trim());
-      if (!/^-(?:\s|$)/.test(wrapped[0] ?? "")) value = withoutComment(wrapped.join(" "));
+      if (LIST_ITEM_RE.test(below[0] ?? "")) {
+        const past = below.findIndex((line) => !LIST_ITEM_RE.test(line));
+        const items = below.slice(0, past === -1 ? below.length : past);
+        const texts = items.map((line) => withoutComment(LIST_ITEM_RE.exec(line)![1] ?? ""));
+        lines.splice(at + 1, lines.length, ...texts.map((text) => `- ${text}`));
+      } else {
+        const wrapped = below.slice(0, end === -1 ? below.length : end);
+        value = withoutComment(wrapped.map((line) => line.trim()).join(" "));
+      }
     }
     lines[at] = `deprecated: ${value}`;
   }
