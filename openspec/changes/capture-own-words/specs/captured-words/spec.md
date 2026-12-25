@@ -31,7 +31,7 @@ Session import, live capture, the capture of an interrupted session and the hand
 
 ### Requirement: A host block is recognised by its place
 
-A host block SHALL count only when its opening tag starts a line, and SHALL be removed with its content. A block that is not closed SHALL be removed to the end of the text. A turn without a host block SHALL be mined exactly as before, and removing the blocks twice SHALL give the same text as removing them once.
+A host block SHALL count only when its opening tag starts a line or stands right behind another host block, and SHALL be removed with its content. A block that is not closed SHALL be removed to the end of the text. A turn without a host block SHALL be mined as before, apart from credentials, one-time codes and login links, which SHALL be hidden before a turn is mined. Removing the blocks twice SHALL give the same text as removing them once.
 
 #### Scenario: A tag in a sentence
 
