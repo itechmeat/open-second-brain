@@ -351,8 +351,8 @@ export function queryByLogSince(vault: string, since: Date): ReadonlyArray<Brain
 
 /**
  * What may follow the prefix of an id: the alphabet validateSlug() enforces.
- * It is asked before a path is formed, so an id of a caller
- * (`pref-../../etc/passwd`) never names a file outside its folder.
+ * It is asked before a path is formed, so an id of a caller that holds
+ * folder separators never names a file outside its folder.
  */
 const SLUG_RE = /^[A-Za-z0-9._-]+$/;
 
