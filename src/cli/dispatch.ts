@@ -645,11 +645,18 @@ export function doctorExitCode(
   return DOCTOR_EXIT.ok;
 }
 
+/** The program an entry of a host starts, as the entry states it. */
+interface RegisteredProgram {
+  readonly command: string;
+  readonly args: ReadonlyArray<string>;
+}
+
 /**
  * The hosts registered from this vault whose entry is not the one this
  * version writes, or null when there is none: a healthy doctor prints what
  * it did before. An old entry can lack what a release changed in the
- * command itself, which the host starts as it stands. Registrations that
+ * command itself, which the host starts as it stands. An entry the user
+ * changed stays, and is a fault once the program it names is gone. Registrations that
  * cannot be read are named as not checked, and are no fault of this check:
  * the `installed_runtimes` probe of `--readiness` counts them as one it
  * could not measure.
@@ -674,6 +681,7 @@ async function checkHostRegistrations(
     const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe });
     const found = driftedRegistrations(await registerRecordedAdapters(vault), env);
     if (found.length === 0) return null;
+    const absent = await absentPrograms(found, env);
     const { platformWord } = await import("../core/shell-quote.ts");
     const command = ({ target, brain }: (typeof found)[number]) =>
       brain === undefined
@@ -681,7 +689,8 @@ async function checkHostRegistrations(
         : `o2b install --target ${target} --vault ${platformWord(brain)} --apply`;
     const message = found
       .map((host) => {
-        const { target, reason, byHand, unprotected, brain } = host;
+        const { target, reason, byHand, unprotected, brain, unreadable } = host;
+        if (unreadable) return `${target}: could not be checked: ${reason.replace(/\s+/g, " ")}`;
         const again = `\`${command(host)}\` writes it again`;
         if (brain !== undefined) {
           return (
@@ -690,14 +699,22 @@ async function checkHostRegistrations(
           );
         }
         if (!byHand) return `${target}: ${reason}`;
+        const gone = absent.get(target);
+        if (gone !== undefined) {
+          return `${target}: changed by hand and kept, but it cannot start: ${gone}; ${again}`;
+        }
         return unprotected
           ? `${target}: changed by hand and kept, but it still starts commands that read the ` +
               `settings files of the project you are in; ${again}`
           : `${target}: changed by hand, so \`o2b update\` keeps it; ${again}`;
       })
       .join("; ");
-    // What the user changed and keeps is no fault while its commands carry the start flags.
-    const faults = found.filter(({ byHand, unprotected }) => !byHand || unprotected);
+    // What the user changed and keeps is no fault while its programs are there
+    // and its commands carry the start flags.
+    const faults = found.filter(
+      ({ target, byHand, unprotected, unreadable }) =>
+        !unreadable && (!byHand || unprotected || absent.has(target)),
+    );
     if (faults.length === 0) return { name, ok: true, message };
     const plain = faults.some(({ byHand, brain }) => !byHand && brain === undefined);
     const fix = plain ? "o2b update" : command(faults[0]!);
@@ -707,6 +724,30 @@ async function checkHostRegistrations(
     const why = (exc as Error).message.replace(/\s+/g, " ");
     return { name, ok: true, message: `could not check the commands your hosts start: ${why}` };
   }
+}
+
+/**
+ * By host, what is missing of the program that a registration kept as the
+ * user changed it starts. Only a path that is not there counts: a bare name
+ * may still be found by the host itself.
+ */
+async function absentPrograms(
+  found: ReadonlyArray<{ target: string; commands?: ReadonlyArray<RegisteredProgram> }>,
+  { env, cwd }: { env: Readonly<Record<string, string | undefined>>; cwd: string },
+): Promise<ReadonlyMap<string, string>> {
+  const absent = new Map<string, string>();
+  // Loaded only for a changed registration: every other doctor run needs no probe.
+  if (!found.some(({ commands }) => commands !== undefined && commands.length > 0)) return absent;
+  const { openInstall } = await import("../core/install/index.ts");
+  const { COMMAND_PROBE_VERDICT, probeCommandResolvability } = await openInstall().commandProbe();
+  for (const { target, commands = [] } of found) {
+    for (const { command, args } of commands) {
+      if (absent.has(target) || command.trim() === "") continue;
+      const { verdict, detail } = probeCommandResolvability(command, args, { env, cwd });
+      if (verdict === COMMAND_PROBE_VERDICT.absent) absent.set(target, detail);
+    }
+  }
+  return absent;
 }
 
 async function cmdDoctor(argv: string[]): Promise<number> {

@@ -113,6 +113,9 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     "./adapters/recorded.ts": ["registerRecordedAdapters"],
     "./update.ts": ["driftedRegistrations", "runUpdate"],
   },
+  commandProbe: {
+    "./command-probe.ts": ["COMMAND_PROBE_VERDICT", "probeCommandResolvability"],
+  },
   brain: {
     "./init.ts": ["bootstrapBrain"],
   },
@@ -155,6 +158,7 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "InstallAiderGroup",
     "InstallBoardHostGroup",
     "InstallBrainGroup",
+    "InstallCommandProbeGroup",
     "InstallConfigTemplateGroup",
     "InstallEnvironmentGroup",
     "InstallFrictionGroup",

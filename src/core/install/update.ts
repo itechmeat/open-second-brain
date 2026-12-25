@@ -129,6 +129,8 @@ export interface DriftedRegistration {
   readonly brain?: string;
   /** The programs a registration kept as the user changed it starts; absent for one an update writes. */
   readonly commands?: ReadonlyArray<RegisteredCommand>;
+  /** The file of the host could not be read, so nothing is known of its registration. */
+  readonly unreadable?: boolean;
 }
 
 /** From `run` to the file of ours it starts, in a hook command and in a list of arguments. */
@@ -162,7 +164,8 @@ const UNPROTECTED_NOTE =
  * Every host registered from `env.vault` whose registration drifted
  * ({@link registrationDrift}): an update writes it again, or keeps it
  * because the user changed it. A host that works with another brain now is
- * named only while its commands lack the start flags.
+ * named only while its commands lack the start flags. A host whose file
+ * cannot be read is named with the reason and hides nothing of the others.
  */
 export function driftedRegistrations(
   registry: Registry,
@@ -170,7 +173,7 @@ export function driftedRegistrations(
 ): ReadonlyArray<DriftedRegistration> {
   const env = { ...given, recordedFiles: true };
   const { installs } = readManifest(env.vault);
-  return registry.list().flatMap((adapter): DriftedRegistration[] => {
+  const judged = (adapter: InstallAdapter): DriftedRegistration[] => {
     if (installs[adapter.target] === undefined || hostAbsent(adapter.detect(env).status)) return [];
     const other = adapter.otherBrain?.(env);
     if (other !== undefined) {
@@ -190,6 +193,17 @@ export function driftedRegistrations(
     const reason = drift ?? "our entries were changed by hand";
     const unprotected = byHand && startsWithoutFlags(installs[adapter.target]);
     return [{ target: adapter.target, reason, byHand, unprotected, ...(byHand && { commands }) }];
+  };
+  return registry.list().flatMap((adapter): DriftedRegistration[] => {
+    try {
+      return judged(adapter);
+    } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
+      const reason = (exc as Error).message;
+      return [
+        { target: adapter.target, reason, byHand: false, unprotected: false, unreadable: true },
+      ];
+    }
   });
 }
 

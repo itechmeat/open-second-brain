@@ -61,7 +61,7 @@
  * manifest recorded and asks one question per registered client config:
  * does the Open Second Brain command it registered still resolve to an
  * executable? It is read-only - a registration that stopped resolving is
- * reported with the `o2b install <target> --apply` recovery line, never
+ * reported with the `o2b update --target <target> --force` recovery line, never
  * rewritten.
  *
  * The `client_versions` probe (t_8e49ec96) slots beside it and reads the
@@ -1071,7 +1071,8 @@ function statusForProbeOutcome(outcome: CommandProbeOutcome): ReadinessStatus {
  * table in the detail and the counts travelling with the winning bucket -
  * the same shape {@link probeInstalledRuntimes} reports in. Every row is
  * read-only: the only command printed is the recovery line
- * `o2b install <target> --apply`.
+ * `o2b update --target <target> --force`, which writes an entry again also
+ * where the user changed it.
  *
  * Grading follows the false-alarm bound the design settles. A
  * proved-absent path-form command is a `fail` carrying the recovery line.
@@ -1175,7 +1176,7 @@ function registeredCommandRow(
         status: READINESS_STATUS.unknown,
         detail:
           `recorded config ${configPath} does not exist; ` +
-          `'o2b install ${target} --check' answers whether the registration is gone`,
+          `'o2b install --target ${target} --check' answers whether the registration is gone`,
       };
     }
     return {
@@ -1232,14 +1233,16 @@ function probeRegisteredEntries(
       throw err;
     }
     const status = statusForProbeOutcome(outcome);
-    // The recovery line rides exactly the rows that proved their fault.
+    // The recovery line rides exactly the rows that proved their fault. An
+    // entry the user changed is written again only with --force.
+    const repair = `o2b update --target ${target} --force`;
     const setupFix = `o2b setup --target ${target} --apply --yes`;
     const summary =
       `command '${entry.command}': ${outcome.detail}` +
       (outcome.verdict === COMMAND_PROBE_VERDICT.absent
         ? origin?.kind === "registry"
-          ? `; stale_registration: fix: ${setupFix}`
-          : ` - fix: o2b install ${target} --apply`
+          ? `; stale_registration: fix: ${repair}`
+          : ` - fix: ${repair}`
         : "") +
       (isOlderVersion(origin?.version, OPEN_SECOND_BRAIN_VERSION)
         ? `; registration_version: ${origin!.version} is older than running ${OPEN_SECOND_BRAIN_VERSION}; fix: ${setupFix}`

@@ -5,7 +5,7 @@
  * program in front of the server, a hook of their own, a server taken out.
  */
 import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -61,10 +61,14 @@ async function registrations(): Promise<object | undefined> {
 const grokConfig = () => join(home, ".grok", "config.toml");
 const grokHooks = () => join(home, ".grok", "hooks", "open-second-brain.json");
 
+/** A program of the user that starts another one. */
+const proxy = () => join(home, "with-proxy");
+
 /** The user starts the first server through a program of their own. */
 function wrapCommand(): string {
+  writeFileSync(proxy(), "");
   const before = read(grokConfig());
-  const after = before.replace(/^command = ".*"$/m, 'command = "/home/u/bin/with-proxy"');
+  const after = before.replace(/^command = ".*"$/m, () => `command = ${JSON.stringify(proxy())}`);
   expect(after).not.toBe(before);
   writeFileSync(grokConfig(), after);
   return after;
@@ -215,6 +219,79 @@ test("Codex left with another brain is no drift", async () => {
   });
   expect(stderr).not.toContain("drift detected");
   expect(read(config)).toBe(theirs);
+});
+
+describe("a kept entry whose program is gone", () => {
+  const cursorConfig = () => join(home, ".cursor", "mcp.json");
+  const programs = () =>
+    Object.values(
+      (JSON.parse(read(cursorConfig())) as { mcpServers: Record<string, { command: string }> })
+        .mcpServers,
+    ).map(({ command }) => command);
+  const command = "o2b update --target cursor --force";
+
+  /** The user starts the first server through `program`; the programs we wrote are returned. */
+  async function startThrough(program: string): Promise<string[]> {
+    mkdirSync(join(home, ".cursor"));
+    await install("cursor");
+    const ours = programs();
+    const config = JSON.parse(read(cursorConfig())) as {
+      mcpServers: Record<string, { command: string }>;
+    };
+    config.mcpServers["open-second-brain"]!.command = program;
+    writeFileSync(cursorConfig(), JSON.stringify(config, null, 2));
+    return ours;
+  }
+
+  test("fails the doctor, which names the program and the command that repairs it", async () => {
+    const ours = await startThrough(proxy());
+    expect((await update("cursor")).returncode).toBe(4);
+    expect(programs()).toContain(proxy());
+
+    expect(await registrations()).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(proxy()),
+      fix: command,
+    });
+    const { returncode, stdout } = await cli("doctor", "--readiness", "--json");
+    const { readiness } = JSON.parse(stdout) as {
+      readiness: Array<{ status: string; detail: string }>;
+    };
+    const probe = readiness.find(({ detail }) => detail.includes(proxy()));
+    expect({ returncode, probe }).toMatchObject({
+      returncode: 1,
+      probe: { status: "fail", detail: expect.stringContaining(`fix: ${command}`) },
+    });
+
+    // The printed line, run as it stands.
+    expect((await cli(...command.split(" ").slice(1))).returncode).toBe(0);
+    expect(programs()).toEqual(ours);
+    expect(await registrations()).toBeUndefined();
+  });
+
+  test("is no fault while the program is only a name the host may find", async () => {
+    await startThrough("with-proxy-of-mine");
+    expect(await registrations()).toMatchObject({
+      ok: true,
+      message: expect.stringContaining("changed by hand"),
+    });
+  });
+});
+
+test("a host file that cannot be read hides no fault of another host", async () => {
+  mkdirSync(join(home, ".cursor"));
+  await install("cursor");
+  await install("grok");
+  wrapCommand();
+  rmSync(proxy());
+  const file = join(home, ".cursor", "mcp.json");
+  for (const text of ["{", '{"mcpServers": []}']) {
+    writeFileSync(file, text);
+    const found = (await registrations()) as { message: string };
+    expect(found).toMatchObject({ ok: false, fix: "o2b update --target grok --force" });
+    expect(found.message).toContain(proxy());
+    expect(found.message).toContain(`cursor: could not be checked: ${file}`);
+  }
 });
 
 test("the doctor says when it cannot compare the registrations", async () => {

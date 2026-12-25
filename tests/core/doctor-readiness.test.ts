@@ -649,7 +649,7 @@ describe("probeRegisteredCommands", () => {
     expect(v.detail).toContain(launcher);
   });
 
-  test("a proved-absent command path fails with the o2b install recovery line", async () => {
+  test("a proved-absent command path fails with the command that writes the entry again", async () => {
     writeConfig("");
     const stale = join(tmp, "bin", "gone-o2b");
     const cursorConfig = join(home, ".cursor", "mcp.json");
@@ -659,10 +659,10 @@ describe("probeRegisteredCommands", () => {
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain("cursor");
     expect(v.detail).toContain("does not exist");
-    expect(v.detail).toContain("o2b install cursor --apply");
+    expect(v.detail).toContain("fix: o2b update --target cursor --force");
   });
 
-  test("a missing registry launcher names stale registration and setup repair", async () => {
+  test("a missing registry launcher names stale registration and its repair", async () => {
     writeConfig("");
     const bun = join(tmp, "bin", "bun");
     const launcher = join(tmp, "global", "node_modules", "open-second-brain", "bin", "o2b.js");
@@ -691,7 +691,7 @@ describe("probeRegisteredCommands", () => {
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain("stale_registration");
-    expect(v.detail).toContain("o2b setup --target cursor --apply --yes");
+    expect(v.detail).toContain("stale_registration: fix: o2b update --target cursor --force");
   });
 
   test("an older registry origin version is informational and names setup repair", async () => {
@@ -774,6 +774,7 @@ describe("probeRegisteredCommands", () => {
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.unknown);
     expect(v.detail).toContain(missing);
+    expect(v.detail).toContain("o2b install --target cursor --check");
   });
 
   test("a config without an Open Second Brain command entry is skipped per-entry, naming the file", async () => {
@@ -970,7 +971,7 @@ describe("probeRegisteredCommands", () => {
     writeFileSync(
       toml,
       // Serialize through the product's own TOML writer - byte for byte
-      // what `o2b install grok --apply` records. A template that inlines
+      // what `o2b install --target grok --apply` records. A template that inlines
       // the raw platform paths is NOT valid TOML on Windows: a basic
       // string's backslash is an escape sequence, so `C:\Users\...` fails
       // the value parse and the probe can only answer "malformed"
@@ -989,7 +990,7 @@ describe("probeRegisteredCommands", () => {
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain("grok");
     expect(v.detail).toContain(script);
-    expect(v.detail).toContain("o2b install grok --apply");
+    expect(v.detail).toContain("fix: o2b update --target grok --force");
   });
 
   test("the aggregate is worst-of fail over unknown, skipped and pass", async () => {

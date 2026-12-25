@@ -56,7 +56,9 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/install/doctor-hermes-parity.ts": 2,
   "src/core/install/doctor-readiness.ts": 8,
   "src/core/egress/consent-stamp.ts": 1,
-  "src/core/install/adapters/codex.ts": 1,
+  // Whether the Codex CLI is on the path, and the environment it starts with:
+  // both the path of the process that installs, read at the call.
+  "src/core/install/adapters/codex.ts": 2,
   "src/core/install/adapters/copilot-cli.ts": 1,
   "src/core/install/adapters/pi.ts": 1,
   "src/core/install/command-probe.ts": 1,

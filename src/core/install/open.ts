@@ -123,6 +123,12 @@ export interface InstallUpdateGroup
     Pick<typeof import("./adapters/recorded.ts"), "registerRecordedAdapters">,
     Pick<typeof import("./update.ts"), "driftedRegistrations" | "runUpdate"> {}
 
+/** The commandProbe group: whether the program a host was told to start is still there. */
+export interface InstallCommandProbeGroup extends Pick<
+  typeof import("./command-probe.ts"),
+  "COMMAND_PROBE_VERDICT" | "probeCommandResolvability"
+> {}
+
 /** The brain group: the creation of a brain in a vault, or in a store without one. */
 export interface InstallBrainGroup extends Pick<typeof import("./init.ts"), "bootstrapBrain"> {}
 
@@ -185,6 +191,7 @@ export interface InstallGroups {
   readonly versions: InstallVersionsGroup;
   readonly launchers: InstallLaunchersGroup;
   readonly update: InstallUpdateGroup;
+  readonly commandProbe: InstallCommandProbeGroup;
   readonly brain: InstallBrainGroup;
   readonly store: InstallStoreGroup;
   readonly configTemplate: InstallConfigTemplateGroup;
@@ -217,6 +224,7 @@ export interface InstallHandle {
   versions(): Promise<InstallVersionsGroup>;
   launchers(): Promise<InstallLaunchersGroup>;
   update(): Promise<InstallUpdateGroup>;
+  commandProbe(): Promise<InstallCommandProbeGroup>;
   brain(): Promise<InstallBrainGroup>;
   store(): Promise<InstallStoreGroup>;
   configTemplate(): Promise<InstallConfigTemplateGroup>;
@@ -362,6 +370,13 @@ export function openInstall(): InstallHandle {
         registerRecordedAdapters: recorded.registerRecordedAdapters,
         driftedRegistrations: update.driftedRegistrations,
         runUpdate: update.runUpdate,
+      };
+    },
+    async commandProbe(): Promise<InstallCommandProbeGroup> {
+      const commandProbe = await import("./command-probe.ts");
+      return {
+        COMMAND_PROBE_VERDICT: commandProbe.COMMAND_PROBE_VERDICT,
+        probeCommandResolvability: commandProbe.probeCommandResolvability,
       };
     },
     async brain(): Promise<InstallBrainGroup> {
