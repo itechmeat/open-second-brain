@@ -588,6 +588,43 @@ describe("work in more than one checkout", () => {
     ]);
   });
 
+  test("a commit alone in a second repository is work there: never Done", async () => {
+    const at = setup();
+    const server = new Repository(at.e, at.clock, "server");
+    await worked(at, "fix the port in the client");
+    at.session.commit(at.repository, "fix: the port");
+    at.session.cwd = server.top;
+    at.session.ask("now add a timeout to the server");
+    await at.session.event("prompt");
+    server.write("a.ts", "with a timeout");
+    at.session.commit(server, "feat: a timeout");
+    await at.session.event("end");
+    expect([board(), said()]).toEqual([
+      [["fix the port in the client", "todo"]],
+      "the session ended and work in another repository was not checked",
+    ]);
+  });
+
+  test.each([
+    ["after", "a linked working tree could not be checked"],
+    ["before", "work in another repository was not checked"],
+  ] as const)(
+    "a linked tree git does not know any more, %s the first look at it: To do, not Done",
+    async (when, cause) => {
+      const at = setup();
+      const tree = at.repository.linked("side");
+      await worked(at);
+      at.session.edit(tree, "b.ts");
+      if (when === "after") await at.session.event("turn-over");
+      rmSync(join(at.repository.top, ".git", "worktrees"), { recursive: true });
+      at.session.commit(at.repository, "fix: the port");
+      await at.session.event("turn-over");
+      expect(only().column).toBe("doing");
+      await at.session.event("end");
+      expect([only().column, said()]).toEqual(["todo", `the session ended and ${cause}`]);
+    },
+  );
+
   test("a file in no repository changes nothing about the card", async () => {
     const at = setup();
     await worked(at);
@@ -744,6 +781,49 @@ test("a card with an open child is not closed; it is once the child is", async (
   expect(cards()[0]!.column).toBe("done");
 });
 
+type Host = ReturnType<typeof observedContext>["host"];
+/** A host that has read `what` and gives the answer when the test lets it go. */
+function held(clock: Clock, what: "transcript" | "commits") {
+  let letGo!: () => void;
+  let reached!: () => void;
+  const asked = new Promise<void>((resolve) => (reached = resolve));
+  const free = new Promise<void>((resolve) => (letGo = resolve));
+  const wait = async <T>(answer: T | Promise<T>): Promise<T> => {
+    const read = await answer;
+    reached();
+    await free;
+    return read;
+  };
+  const { host } = observedContext(clock);
+  const slow: Host =
+    what === "transcript"
+      ? { ...host, readTranscript: (...args) => wait(host.readTranscript(...args)) }
+      : {
+          ...host,
+          git: { ...REAL_GIT, commitsSince: (...args) => wait(REAL_GIT.commitsSince(...args)) },
+        };
+  return { host: slow, asked, letGo };
+}
+
+/** Change the one device record there is. */
+function changeRecord(
+  e: StoreEnv,
+  change: (record: Record<string, Record<string, unknown>>) => unknown,
+): void {
+  const file = recordFile(e);
+  writeFileSync(file, JSON.stringify(change(JSON.parse(deviceRecords(e)[0]!))));
+}
+
+/** The path of the first device record there is. */
+function recordFile(e: StoreEnv): string {
+  const state = join(e.parent, "state");
+  const names = readdirSync(state, { recursive: true, encoding: "utf8" });
+  return join(
+    state,
+    names.find((name) => /observed-work[\\/].+\.json$/.test(name))!,
+  );
+}
+
 describe("a record that was not changed for seven days", () => {
   test("a session resumed then, with a turn longer than a minute, gets its card", async () => {
     const at = setup();
@@ -795,6 +875,63 @@ describe("a record that was not changed for seven days", () => {
     ]);
   });
 
+  test("git that does not answer about work without a card yet: the last look is tried again", async () => {
+    const at = setup();
+    await worked(at);
+    const { host } = observedContext(at.clock);
+    const silent = (): never => {
+      throw new Error("no answer");
+    };
+    const git = { readWorkCheckout: silent, commitsSince: silent, uncommittedPaths: silent };
+    at.clock.tick(8 * DAY);
+    const first = await otherEvent(at.e, at.clock, { host: { ...host, git } });
+    expect([first.failed.length, deviceRecords(at.e).length, board()]).toEqual([1, 1, []]);
+    at.clock.tick(HOUR);
+    await otherEvent(at.e, at.clock);
+    expect(board()).toEqual([["fix the port in the settings", "todo"]]);
+  });
+
+  test("a worker killed before it moved the card to To do: the last look moves it", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    // What such a worker leaves: the end is read and the card noted as parked.
+    changeRecord(at.e, ({ piece, ...record }) => ({
+      ...record,
+      idle: true,
+      ended: at.clock.now,
+      piece: { ...piece, parked: piece["worked"] },
+    }));
+    at.clock.tick(8 * DAY);
+    await otherEvent(at.e, at.clock);
+    expect(only().column).toBe("todo");
+    at.clock.tick(8 * DAY);
+    await otherEvent(at.e, at.clock);
+    expect(deviceRecords(at.e)).toEqual([]);
+  });
+
+  test("a last look that lost its record to another worker leaves it to that one", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    at.clock.tick(8 * DAY);
+    const first = held(at.clock, "transcript");
+    const early = otherEvent(at.e, at.clock, { host: first.host });
+    await first.asked;
+    at.clock.tick(HOUR);
+    const second = held(at.clock, "transcript");
+    const late = otherEvent(at.e, at.clock, { host: second.host });
+    await second.asked;
+    first.letGo();
+    expect((await early).failed).toEqual([]);
+    second.letGo();
+    await late;
+    expect(only().column).toBe("todo");
+    at.clock.tick(8 * DAY);
+    await otherEvent(at.e, at.clock);
+    expect(deviceRecords(at.e)).toEqual([]);
+  });
+
   test("a last look that fails is tried again, and after seven days more the record goes", async () => {
     const at = setup();
     await worked(at);
@@ -813,78 +950,53 @@ describe("a record that was not changed for seven days", () => {
   });
 });
 
-test.skipIf(IS_WINDOWS)(
-  "a record that cannot be removed or is damaged holds no other back",
-  async () => {
+test("a record that cannot be removed or is damaged holds no other back", async () => {
+  const at = setup();
+  await at.session.event("prompt");
+  const file = recordFile(at.e);
+  const record = JSON.parse(deviceRecords(at.e)[0]!) as Record<string, unknown>;
+  const settled = { ...record, idle: true, changed: 0, piece: null };
+  // It expired, and a folder that is not empty stands where its file is to be removed.
+  rmSync(file);
+  mkdirSync(join(file, "x"), { recursive: true });
+  writeFileSync(join(dirname(file), "1.json"), JSON.stringify(settled));
+  writeFileSync(
+    join(dirname(file), "0.json"),
+    JSON.stringify({ ...settled, session: "s-0", piece: undefined }),
+  );
+  const other = new Session(at.e, at.clock, "s-2", at.repository.top);
+  other.ask("fix the port in the settings");
+  other.edit(at.repository);
+  const answer = await other.event("turn-over");
+  expect(answer.failed.map(({ session }) => session)).toEqual(["s-1"]);
+  expect(board()).toEqual([["fix the port in the settings", "doing"]]);
+});
+
+test.each([
+  ["strict", "open", []],
+  ["open", "strict", [["fix the port in the settings", "doing"]]],
+] as const)(
+  "the messages of a session are judged by the settings it was captured under: %s ones, looked at under %s ones",
+  async (own, looking, shownBoard) => {
     const at = setup();
-    await at.session.event("prompt");
-    const state = join(at.e.parent, "state");
-    const file = join(
-      state,
-      readdirSync(state, { recursive: true, encoding: "utf8" }).find((name) =>
-        /observed-work\/.+\.json$/.test(name),
-      )!,
-    );
-    const record = JSON.parse(deviceRecords(at.e)[0]!) as Record<string, unknown>;
-    writeFileSync(
-      join(dirname(file), "0.json"),
-      JSON.stringify({ ...record, idle: true, piece: undefined }),
-    );
+    const { host } = observedContext(at.clock);
+    const judging = {
+      ...host,
+      shownLines: async ({ vault }: { readonly vault: string }) =>
+        vault === "strict" ? () => [] : host.shownLines({ vault, config: "" }),
+    };
+    const under = (vault: string) => ({ host: judging, settings: { vault, config: vault } });
+    at.session.ask("fix the port in the settings");
+    await at.session.event("prompt", under(own));
+    at.session.edit(at.repository);
+    at.clock.tick(HOUR);
     const other = new Session(at.e, at.clock, "s-2", at.repository.top);
-    other.ask("fix the port in the settings");
-    other.edit(at.repository);
-    const answer = await other.event("turn-over");
-    expect([answer.failed, board()]).toEqual([[], [["fix the port in the settings", "doing"]]]);
+    await other.event("prompt", under(looking));
+    expect<unknown>(board()).toEqual(shownBoard);
   },
 );
 
-test("the messages of a session are judged by the settings it was captured under", async () => {
-  const at = setup();
-  const { host } = observedContext(at.clock);
-  const asked: string[] = [];
-  const judging = {
-    ...host,
-    shownLines: async ({ vault }: { readonly vault: string }) => {
-      asked.push(vault);
-      const shown = await host.shownLines({ vault, config: "" });
-      return vault === "strict" ? () => [] : shown;
-    },
-  };
-  const under = (vault: string) => ({ host: judging, settings: { vault, config: vault } });
-  at.session.ask("fix the port in the settings");
-  await at.session.event("prompt", under("strict"));
-  at.session.edit(at.repository);
-  at.clock.tick(HOUR);
-  const other = new Session(at.e, at.clock, "s-2", at.repository.top);
-  await other.event("prompt", under("open"));
-  expect([board(), new Set(asked)]).toEqual([[], new Set(["open", "strict"])]);
-});
-
 describe("two workers, one of them judged dead while it runs", () => {
-  type Host = ReturnType<typeof observedContext>["host"];
-  /** A host that has read `what` and gives the answer when the test lets it go. */
-  function held(clock: Clock, what: "transcript" | "commits") {
-    let letGo!: () => void;
-    let reached!: () => void;
-    const asked = new Promise<void>((resolve) => (reached = resolve));
-    const free = new Promise<void>((resolve) => (letGo = resolve));
-    const wait = async <T>(answer: T | Promise<T>): Promise<T> => {
-      const read = await answer;
-      reached();
-      await free;
-      return read;
-    };
-    const { host } = observedContext(clock);
-    const slow: Host =
-      what === "transcript"
-        ? { ...host, readTranscript: (...args) => wait(host.readTranscript(...args)) }
-        : {
-            ...host,
-            git: { ...REAL_GIT, commitsSince: (...args) => wait(REAL_GIT.commitsSince(...args)) },
-          };
-    return { host: slow, asked, letGo };
-  }
-
   test("the late one does not put its old record over the new one: a cancelled request stays without a card", async () => {
     const at = setup();
     await worked(at);
@@ -1020,6 +1132,24 @@ describe("one budget for what git is asked", () => {
     at.clock.tick(60_000);
     await otherEvent(at.e, at.clock);
     expect(only().column).toBe("done");
+  });
+
+  test("a git that hangs in the first half of a last look leaves no card in Doing", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    at.session.ask("and commit it");
+    at.session.commit(at.repository, "fix: the port");
+    at.clock.tick(8 * DAY);
+    const { host } = observedContext(at.clock);
+    const { git, given } = slowGit(Number.POSITIVE_INFINITY);
+    const answer = await otherEvent(at.e, at.clock, { host: { ...host, git } });
+    expect([given.length, answer.failed, only().column, said()]).toEqual([
+      1,
+      [],
+      "todo",
+      "the session ended and git gave no answer about its work",
+    ]);
   });
 
   test("a caller with less time gives git less, never more; with none left only the event is kept", async () => {

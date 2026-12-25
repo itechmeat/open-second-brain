@@ -37,7 +37,7 @@ card, or behind the card, and of two workers at once.
 
 Specification, requirement "The card follows the work".
 
-> A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository
+> A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository the work touched, all as the transcript stood when the worker read it
 
 > **WHEN** a running turn commits a first step and another session on the device sends a prompt
 > **THEN** the card stays in Doing until the turn is over

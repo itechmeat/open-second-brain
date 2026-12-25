@@ -79,7 +79,7 @@ A card from observed work SHALL be named only after a request the transcript mar
 
 ### Requirement: The card follows the work
 
-A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository; its evidence SHALL be the subject of the commit. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
+A card from observed work SHALL go to Done when the turn that did the work is over, a commit since the request touches a file of the work and no file of the work has uncommitted changes in any working tree of the repository the work touched, all as the transcript stood when the worker read it; its evidence SHALL be the subject of the commit. It SHALL go to To do with a note of what is open when its session ended, or was silent for twelve hours, with the work not done. From To do it SHALL return to Doing when its session works on.
 
 #### Scenario: Work is committed
 
@@ -118,7 +118,7 @@ A card from observed work SHALL go to Done when the turn that did the work is ov
 
 ### Requirement: What was not checked is not called done
 
-A card from observed work SHALL NOT go to Done while a child card is open, or when the work changed a file of another repository, which is not asked. When the work changed more files than its record names, no file of the checkout SHALL have uncommitted changes. When its session ended it SHALL go to To do with a note that names the cause. Files in no repository SHALL be left out.
+A card from observed work SHALL NOT go to Done while a child card is open, when the work changed a file of another repository, which is not asked, when a commit of the session is in another repository it works in, or when git does not know a linked working tree of the work any more. When the work changed more files than its record names, no file of the checkout SHALL have uncommitted changes. When its session ended it SHALL go to To do with a note that names the cause. Files in no repository SHALL be left out.
 
 #### Scenario: Work in two repositories
 
@@ -128,11 +128,11 @@ A card from observed work SHALL NOT go to Done while a child card is open, or wh
 #### Scenario: A child card is open
 
 - **WHEN** the work is committed, a child of the card is open and the session ends
-- **THEN** the card is in To do with a note that names the child, and in Done at a look after the child was closed
+- **THEN** the card is in To do with a note that says a child card is open, and in Done at a look after the child was closed
 
 ### Requirement: A removed folder or a slow git loses no card
 
-When the folder of the work is gone, the commits SHALL be asked in the repository's common folder, nothing SHALL count as uncommitted, and a commit since the request that touches a file of the work SHALL close the card. All that git is asked in one run SHALL share one time budget; when it is used up nothing SHALL move, and the next run SHALL begin with the sessions not looked at.
+When the folder of the work is gone, the commits SHALL be asked in the repository's common folder, nothing SHALL count as uncommitted, and a commit since the request that touches a file of the work SHALL close the card. All that git is asked in one run SHALL share one time budget; when it is used up nothing SHALL move, a last look aside, and the next run SHALL begin with the sessions not looked at.
 
 #### Scenario: A linked working tree was committed, merged and removed
 
@@ -146,7 +146,7 @@ When the folder of the work is gone, the commits SHALL be asked in the repositor
 
 #### Scenario: Git takes too long
 
-- **WHEN** git used up the time of a run before every session was looked at
+- **WHEN** git used up the time of a run before every session was looked at, and no look was a last one
 - **THEN** no card moves without an answer, and the next run looks at the sessions left out first
 
 ### Requirement: The rule has a narrow permission
@@ -198,7 +198,7 @@ The record of a session's work SHALL lie in this device's state, SHALL hold no t
 
 ### Requirement: A record goes after a last look
 
-The record of a session's work SHALL go seven days after its last change. When its card is still in Doing it SHALL get one last look first, which takes the session as ended; a last look that fails SHALL be repeated for at most seven more days.
+The record of a session's work SHALL go seven days after its last change. When its card is still in Doing it SHALL get one last look first, which takes the session as ended. When git is asked at that look and does not answer in time, the card SHALL go to To do with a note that says so. A last look that fails otherwise, or that lost its record to another worker, SHALL be repeated for at most seven more days.
 
 #### Scenario: Nothing happened for more than seven days
 
