@@ -267,7 +267,23 @@ describe("the lines of the page", () => {
   });
 
   test("a value below its label goes with the label, and the line after it stays", () => {
-    for (const label of ["Password:", "api_key =", "Password:\n", "Authorization:\nBearer"]) {
+    const labels = [
+      ...[
+        "Password:",
+        "api_key =",
+        "Password:\n",
+        "**Password:**",
+        "`Password:`",
+        "- **Password**:",
+      ],
+      ...[
+        "Password:\n```",
+        "Password:\n\n```text",
+        "Authorization:\nBearer",
+        "Authorization:\nBasic",
+      ],
+    ];
+    for (const label of labels) {
       const page = note(`${label}\n${secrets.password}\nTODO: tag it`);
       expect([label, kept(page)]).toEqual([label, []]);
       expect(page).toContain("- TODO: tag it");
@@ -286,8 +302,13 @@ describe("the lines of the page", () => {
   });
 
   test("a line that ends in a colon takes no harmless line with it", () => {
-    const words = "Do this:\n- Fix the importer\nFiles:\nsrc/core/token.ts\nThen ship it";
-    expect(note(words)).toContain(words);
+    for (const words of [
+      "Do this:\n- Fix the importer\nFiles:\nsrc/core/token.ts\nThen ship it",
+      "Steps for the token:\n- add tests\n- ship it",
+      "Fix password:\n- TODO: add the reset form",
+    ]) {
+      expect(note(words)).toContain(words);
+    }
   });
 
   test("an invisible character hides no secret, and a line without one keeps it", () => {

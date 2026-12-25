@@ -18,6 +18,7 @@ import {
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
 } from "../../brain/path-constants.ts";
+import { isRecordRelPath } from "../../record-path.ts";
 import type { SignalLifecycle } from "../fold-signals.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
 import { readEntitiesOf, type StoreEntities } from "./store-entities.ts";
@@ -97,6 +98,18 @@ export function preferencePageRel(slug: string, retired: boolean): string {
 /** The page rel of a signal in `state`. */
 export function signalPageRel(id: string, state: SignalLifecycle): string {
   return posix.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
+}
+
+/**
+ * The page rel of a signal in `state` whose record names `recorded` as its
+ * page: an imported signal keeps the name of the file it came from. The name
+ * counts only from a record path: a synced peer can write any (FORMAT.md,
+ * Trust), and a Windows-style one would keep its backslashes.
+ */
+export function signalRecordRel(id: string, state: SignalLifecycle, recorded: unknown): string {
+  return isRecordRelPath(recorded) && recorded.endsWith(PAGE_EXT)
+    ? posix.join(SIGNAL_FOLDER[state], posix.basename(recorded))
+    : signalPageRel(id, state);
 }
 
 /**

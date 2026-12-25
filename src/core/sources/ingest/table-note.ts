@@ -659,6 +659,21 @@ export function visibleTableText(
   });
 }
 
+/** `text` with the one-time codes and login links out of every cell its quoted reading finished. */
+function withoutSignInCells(text: string, delimiter: string, csv: boolean): string {
+  const spans: FieldSpan[][] = [];
+  parseRecords(text, delimiter, csv, Number.POSITIVE_INFINITY, spans);
+  const out: string[] = [];
+  let copied = 0;
+  for (const span of spans.flat()) {
+    const { start, end } = insideQuotes(text, span, csv);
+    out.push(text.slice(copied, start), stripSignInSecrets(text.slice(start, end)));
+    copied = end;
+  }
+  out.push(text.slice(copied));
+  return out.join("");
+}
+
 /**
  * The text of the CSV or TSV source at `path` with the cells that hold a
  * credential by their name replaced: the value of a setting named as one,
@@ -667,11 +682,17 @@ export function visibleTableText(
  * quoting and line ends included. Private regions are expected to be taken
  * out already.
  */
-export function hideTableCredentials(path: string, text: string): string {
-  const format = tableFormatOf(path);
-  const csv = format === SOURCE_FORMAT.csv;
-  const delimiter = DELIMITER_CHAR[csv ? csvDelimiter(text) : TABLE_DELIMITER.tab];
-  const readings = placedRecords(text, delimiter, csv);
+export function hideTableCredentials(path: string, given: string): string {
+  const csv = tableFormatOf(path) === SOURCE_FORMAT.csv;
+  const delimiter = DELIMITER_CHAR[csv ? csvDelimiter(given) : TABLE_DELIMITER.tab];
+  let text = given;
+  let readings = placedRecords(text, delimiter, csv);
+  if (readings.length > 1) {
+    // The two readings part the text at different places, so the cells that
+    // ended before the quote lose their codes in a pass of its own.
+    text = withoutSignInCells(text, delimiter, csv);
+    readings = placedRecords(text, delimiter, csv);
+  }
   const first = readings.find(({ records }) => records.length > 0)?.records[0];
   if (first === undefined) return text;
   const layout = settingsLayout(first);
@@ -698,9 +719,9 @@ export function hideTableCredentials(path: string, text: string): string {
           edits.push({ span, text: REDACTION_PLACEHOLDER });
         } else if (readings.length === 1) {
           const inner = insideQuotes(text, span, csv);
-          const given = text.slice(inner.start, inner.end);
-          const kept = stripSignInSecrets(given);
-          if (kept !== given) edits.push({ span: inner, text: kept });
+          const words = text.slice(inner.start, inner.end);
+          const kept = stripSignInSecrets(words);
+          if (kept !== words) edits.push({ span: inner, text: kept });
         }
       }
     }

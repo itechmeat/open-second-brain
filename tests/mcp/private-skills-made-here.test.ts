@@ -169,9 +169,13 @@ describe.each(["files", "store"] as const)("a brain kept as %s", (mode) => {
     expect(isPrivate()).toBe(false);
     put("Brain/skills/steps/SKILL.md", secret("steps"));
     expect(isPrivate()).toBe(true);
+    // A name that is none of a skill cannot be judged.
+    put(rewrite, "---\nkind: brain-skill-proposal\nrewrites_skill: ../steps\n---\n\nText.\n");
+    expect(isPrivate()).toBe(true);
   });
 
-  test.each([
+  // Only a store has a part that other machines read.
+  test.skipIf(mode === "files").each([
     ["private", secret("clinic-lyon")],
     ["open", open("clinic-lyon")],
   ])("a batch that makes a note beside a skill that is %s", async (mark, skill) => {
@@ -184,7 +188,6 @@ describe.each(["files", "store"] as const)("a brain kept as %s", (mode) => {
       ],
     });
     const shared = join(vault, "..", "store", "shared");
-    if (mode === "files") return;
     const written = readdirSync(shared, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"))

@@ -70,9 +70,8 @@ import {
   heldInStore,
   insideBrain,
   isPrivateEntry,
-  laneFileOfPrivateSkill,
+  laneSkillJudge,
   legacyPagePrivate,
-  livesInPrivate,
   lanePagesInStore,
   replacedShared,
   sameEntry,
@@ -474,6 +473,7 @@ export function writeLanePage(
                 undefined,
                 opts.authority,
                 standing.holderAuthority(vault, fold, path),
+                opts.configPath,
               ),
             ];
           },
@@ -682,7 +682,8 @@ export function removeLanePage(
  * staged page). One operation: on a store-only machine the old entry's
  * tombstone and the new entry are written together: the tombstone in the
  * partition the entry lives in, the new entry there too, or in `private`
- * when the rewritten page is private.
+ * when the rewritten page is private or the page is one of a private skill at
+ * either path.
  * On an unswitched machine a plain move is a rename; a rewrite writes the
  * new page (refusing one that exists) and then removes the old one.
  */
@@ -701,11 +702,20 @@ export function moveLanePage(
         from,
         snapshotGate,
         // The new page and the removal of the old one share one recovery point.
+        // What leaves a private page or skill stays private, whatever the new
+        // words say of themselves.
         () =>
-          writeLanePage(vault, to, rewrite.frontmatter, rewrite.body, {
-            overwrite: false,
-            vaultForRelativePath: vault,
-          }),
+          withOperationPrivacy(
+            () =>
+              legacyPagePrivate(vault, from) ||
+              storedEntryPrivate(vault, from) ||
+              laneSkillJudge(vault, wholeLaneStoreFold())(from),
+            () =>
+              writeLanePage(vault, to, rewrite.frontmatter, rewrite.body, {
+                overwrite: false,
+                vaultForRelativePath: vault,
+              }),
+          ),
       );
       return;
     }
@@ -732,10 +742,9 @@ export function moveLanePage(
   // whose page is private raises it to `private`, as does an entry it
   // replaces that is private (nothing lowers an entry's partition) and a
   // fold that may miss a record (the entry may have been raised in it).
+  const ofSkill = laneSkillJudge(vault, wholeLaneStoreFold());
   const isPrivate =
-    livesInPrivate(value) ||
-    storedEntryPrivate(vault, to) ||
-    laneFileOfPrivateSkill(vault, wholeLaneStoreFold(), to) ||
+    [from, to].some((path) => storedEntryPrivate(vault, path) || ofSkill(path)) ||
     (rewrite !== undefined && isPrivateEntry(vault, rewrite.frontmatter, rewrite.body));
   standing.readBackAppended(
     vault,
@@ -760,7 +769,7 @@ export function moveLanePage(
               rewrite?.frontmatter ?? source.value.fields,
               rewrite?.body ?? source.value.text,
               isPrivate ||
-                source.partition === "private" ||
+                reach.entryPrivateInFold(vault, fold, from) ||
                 reach.entryPrivateInFold(vault, fold, to),
               "located",
               rewrite === undefined ? source.value.raw : undefined,
@@ -853,7 +862,10 @@ export function moveLaneTree(
           fold,
           kept.map((path) => movedTo(path).to),
         );
-        return kept.flatMap((path) => laneMoveRecords(vault, fold, movedTo(path), storedContent));
+        const ofSkill = laneSkillJudge(vault, fold);
+        return kept.flatMap((path) =>
+          laneMoveRecords(vault, fold, movedTo(path), storedContent, ofSkill),
+        );
       }, context(vault)),
     ),
   );

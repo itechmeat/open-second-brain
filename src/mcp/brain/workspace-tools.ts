@@ -139,12 +139,14 @@ function toolBrainIntention(
 // ----- brain_trigger (Workspace Insight Suite) ------------------------------
 
 /** What a trigger about how a rule was used says of times and ages. */
-const USE_TIMES_RE = / for \d+ days \(last: [^)]*\)| \(\S+ to \S+\)/gu;
+const USE_TIMES_RE = / for \d+ days \(last: [^)]*\)| \(\S+ to \S+\)/u;
 
 /**
  * One stored trigger for this caller. Its words are written once, with the
  * figures of the owner: below local reach they tell no time a rule was used
- * or confirmed, since that use may stand beside a withheld page.
+ * or confirmed, since that use may stand beside a withheld page. A scan goes
+ * by the figures of the owner for every caller: it writes into the owner's own
+ * queue, where a rule in use must not be called unused.
  */
 function triggerToJson(ctx: ServerContext, record: TriggerRecord): Record<string, unknown> {
   const tellsUses = record.kind === "stale_claim" || record.kind === "batch_inflation";

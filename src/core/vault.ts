@@ -1619,11 +1619,14 @@ export function pageMark(file: string): PageMark | null {
  * folders of the path as given are asked, and those of the place it really is,
  * so a link to such a file is judged as the file; a caller that knows its paths
  * hold no link passes `throughLinks` false. Each folder is asked once for the
- * life of the returned function.
+ * life of the returned function. `markOf` says what the skill in a folder says
+ * of itself, for a caller that keeps skills elsewhere than in files; `top` is
+ * the vault as that folder spells it.
  */
 export function insideWithheldSkill(
   vaultDir: string,
   throughLinks = true,
+  markOf: (folder: string, top: string) => PageMark | null = skillFolderMark,
 ): (file: string) => boolean {
   const root = resolve(vaultDir);
   const asked = new Map<string, boolean>();
@@ -1631,7 +1634,7 @@ export function insideWithheldSkill(
     if (folder === top || dirname(folder) === folder) return false;
     let answer = asked.get(folder);
     if (answer === undefined) {
-      answer = withheld(dirname(folder), top) || skillFolderMark(folder) === "withheld";
+      answer = withheld(dirname(folder), top) || markOf(folder, top) === "withheld";
       asked.set(folder, answer);
     }
     return answer;
@@ -1713,11 +1716,12 @@ export function rewrittenSkillOpen(
 /**
  * Whether a page with this frontmatter rewrites a skill of the vault that is
  * withheld: what is written from it is private too. A skill that is gone, or
- * kept outside the vault, is no sign of a private one.
+ * kept outside the vault, is no sign of a private one; a name that cannot be
+ * judged is.
  */
 export function rewritesWithheldSkill(vaultDir: string, meta: FrontmatterMap): boolean {
   if (meta["kind"] !== SKILL_PROPOSAL_KIND || meta[REWRITES_SKILL_KEY] === undefined) return false;
-  return marksOfSkill(vaultDir, meta[REWRITES_SKILL_KEY])?.includes("withheld") === true;
+  return marksOfSkill(vaultDir, meta[REWRITES_SKILL_KEY])?.includes("withheld") ?? true;
 }
 
 /** The marks of the skills called `name`, by folder of skills; `null` for what is no name of one. */

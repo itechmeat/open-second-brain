@@ -745,16 +745,19 @@ describe("a file beside a private page of the store", () => {
     },
   );
 
+  const REWRITE = "kind: brain-skill-proposal\nrewrites_skill: terns\n";
   test.each([
-    ["private", true],
-    ["open", false],
+    ["a file of a skill", "private", "Brain/notes/SKILL.md", "", true],
+    ["a file of a skill", "open", "Brain/notes/SKILL.md", "", false],
+    ["a rewrite of a skill", "private", "skills/terns/SKILL.md", REWRITE, true],
+    ["a rewrite of a skill", "open", "skills/terns/SKILL.md", REWRITE, false],
   ])(
-    "an open page moves there when a file of a skill is set aside: a skill that is %s",
-    (_, moves) => {
+    "an open page moves there when %s is set aside: a skill that is %s",
+    (_, __, skill, head, moves) => {
       const a = switched();
       write(a, text(STORE));
-      file(a, "Brain/notes/SKILL.md", `---\nname: terns\n${moves ? PRIVATE : ""}---\nSteps.\n`, 0);
-      file(a, PAGE, text(FILE), -HOUR);
+      file(a, skill, `---\nname: terns\n${moves ? PRIVATE : ""}---\nSteps.\n`, 0);
+      file(a, PAGE, text(FILE).replace("kind: note\n", head || "kind: note\n"), -HOUR);
       expect(lateImport(a).named).toEqual([PAGE]);
       expect(laneEntryInPrivate(a.vault, join(a.vault, PAGE))).toBe(moves);
       expect(read(a)).toContain(STORE);

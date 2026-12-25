@@ -365,13 +365,19 @@ export interface ShownLinks {
 /** A link in double brackets alone. */
 const DOUBLE_BRACKETS_RE = /!?\[\[(?:(?!\]\]|\[\[)[^\n])+\]\]/gu;
 
+/** A day of the log, as the product names it (`logShardWikilink`). */
+const LOG_DAY_RE = /^Brain\/log\/\d{4}-\d{2}-\d{2}(?:\.[a-z0-9-]+)?(?:\.md)?$/u;
+
 /**
- * A link to a day of the log as the product writes it (`logShardWikilink`). The
- * day reserves nothing, since each of its events is judged by what it names, and
- * whether it has a page must not show. So the link stays, and nothing is asked
- * about the page.
+ * Whether all that a record or a text names here is a day of the log. The day
+ * reserves nothing, since each of its events is judged by what it names, and
+ * whether it has a page must not show. So the link stays in every spelling, and
+ * nothing is asked about the page. An entry that was made from the page of a
+ * day is another matter: {@link recordedRefShown} withholds it with that page.
  */
-const LOG_DAY_LINK_RE = /^\[\[Brain\/log\/\d{4}-\d{2}-\d{2}(?:\.[a-z0-9-]+)?\]\]$/u;
+const isLogDay = (ref: string): boolean =>
+  ref.length <= LONGEST_SOURCE &&
+  spelledLinks(ref).every(({ forms }) => forms.some((form) => LOG_DAY_RE.test(posixForm(form))));
 
 /** The address a label is defined as, without its angles and its title. */
 const definedAddress = (defined: string): string =>
@@ -387,8 +393,7 @@ const definedAddress = (defined: string): string =>
  * code, so there only `[[…]]` that names a page held back gives way.
  */
 export function shownLinks(sources: Pick<RecordedSources, "verdict">): ShownLinks {
-  const verdict = (ref: string): Verdict =>
-    LOG_DAY_LINK_RE.test(ref) ? "none" : sources.verdict(ref);
+  const verdict = (ref: string): Verdict => (isLogDay(ref) ? "none" : sources.verdict(ref));
   const shown = (ref: string): boolean => SHOWN.has(verdict(ref));
   const textOf = (text: string): string => {
     const code = maskCodeRegions(text, (region) => IN_CODE.repeat(region.length));

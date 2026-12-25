@@ -301,13 +301,17 @@ export function queryByRuleTopic(
   // vs directory entries deterministically.
   const reach = reachView(vault, resolvedTransportReach(options.transportReach));
   const readFrom = new Map<BrainSignal | BrainPreference | BrainRetired, string>();
-  for (const folder of SIGNAL_FOLDERS) {
-    for (const read of collectSignals(records, vault, folder, want, reach)) {
-      signals.push(read.signal);
-      readFrom.set(read.signal, read.readFrom);
-    }
+  // By time and then by page: a folder is listed in another order than the store.
+  const reads = SIGNAL_FOLDERS.flatMap((folder) =>
+    collectSignals(records, vault, folder, want, reach),
+  ).toSorted(
+    (a, b) =>
+      a.signal.created_at.localeCompare(b.signal.created_at) || (a.readFrom < b.readFrom ? -1 : 1),
+  );
+  for (const read of reads) {
+    signals.push(read.signal);
+    readFrom.set(read.signal, read.readFrom);
   }
-  signals.sort((a, b) => a.created_at.localeCompare(b.created_at));
   // Expiration filter (C5): drop signals past their expiration_date
   // unless the caller opts into showExpired. The files stay on disk —
   // this is a read-path filter, orthogonal to dream retirement.

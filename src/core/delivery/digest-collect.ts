@@ -7,7 +7,12 @@
 
 import { posix } from "node:path";
 import { everyArtifactRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
-import { logEntriesAtReach, logEntryAtReach } from "../brain/log-events-at-reach.ts";
+import {
+  logEntriesAtReach,
+  logEntryAtReach,
+  textShown,
+  withoutPrivateEntries,
+} from "../brain/log-events-at-reach.ts";
 import { computeAgentSummary } from "./digest-agent-summary.ts";
 import { findMergeCandidates } from "../rules/merge-candidates.ts";
 import { computeMostApplied } from "../rules/most-applied.ts";
@@ -166,7 +171,8 @@ export function collectDigestData(
   const idToPrinciple = new Map<string, string>();
   for (const { pref } of preferences) idToPrinciple.set(pref.id, pref.principle);
   for (const { ret } of retiredAll) idToPrinciple.set(ret.id, ret.principle);
-  const logEntries = logEntriesAtReach(refs, readLogsInWindow(vault, since, until));
+  const logged = readLogsInWindow(vault, since, until);
+  const logEntries = logEntriesAtReach(refs, logged);
   // A shift or contradiction line is one string naming its preference
   // inside other text, so the event-level filter above cannot resolve it;
   // the parsed id is asked on its own. The id resolves through the Brain
@@ -178,10 +184,17 @@ export function collectDigestData(
     gatedOwnerScopeView(vault, agentScope, configPath, settings),
     refs,
   );
-  // Both bands of a shift were worked out from every use of the rule.
-  const confidenceShifts = extractConfidenceShifts(logEntries, idToPrinciple).filter(
-    (row) => scopedRefs.visible(row.id) && !recounted.has(brainArtifactSlug(row.id)),
-  );
+  // Both bands of a shift were worked out from every use of the rule, so a row
+  // of the log tells them to no reader from afar. Here they are told of a rule
+  // that has no use withheld from the reader, without the counts of that time.
+  const isAfar = refs.withholdsPrivate === true;
+  const confidenceShifts = extractConfidenceShifts(
+    withoutPrivateEntries(logged, isAfar),
+    idToPrinciple,
+    (text, at) => textShown(refs, text, at),
+  )
+    .filter((row) => scopedRefs.visible(row.id) && !recounted.has(brainArtifactSlug(row.id)))
+    .map((row) => (isAfar ? { ...row, applied_count: null, violated_count: null } : row));
   const contradictions = extractContradictions(logEntries, idToPrinciple).filter((row) =>
     scopedRefs.visible(row.id),
   );
@@ -494,6 +507,7 @@ export function daysStaleFor(ret: BrainRetired): number | null {
 export function extractConfidenceShifts(
   entries: ReadonlyArray<BrainLogEntry>,
   idToPrinciple: ReadonlyMap<string, string>,
+  isShown: (text: string, at: string) => boolean = () => true,
 ): ReadonlyArray<DigestJsonConfidenceShift> {
   const out: DigestJsonConfidenceShift[] = [];
   for (const e of entries) {
@@ -503,6 +517,7 @@ export function extractConfidenceShifts(
     const shifts = e.body["confidence_shifts"];
     if (Array.isArray(shifts)) {
       for (const raw of shifts) {
+        if (!isShown(raw, e.timestamp)) continue;
         const parsed = parseShiftLine(raw, idToPrinciple);
         if (parsed) out.push(parsed);
       }

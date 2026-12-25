@@ -29,6 +29,7 @@ import { createPledgePage } from "../../src/core/commitments/pledges.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { foldLaneEntries } from "../../src/core/store/lane-records.ts";
 import {
   moveLanePage,
   readLaneText,
@@ -417,6 +418,34 @@ describe("private-partition lane entries are withheld below local reach", () => 
       outcome: WITHHELD_ERROR,
       records: before,
     });
+  });
+
+  // The writer builds its records itself, here over a page that was stored
+  // before its skill was marked: what is shared of it goes too.
+  test.each([
+    ["legacy", "private"],
+    ["legacy", "open"],
+    ["store", "private"],
+    ["store", "open"],
+  ] as const)("in %s mode the memory patch writer beside a skill that is %s", (mode, mark) => {
+    lane = makeLaneEnv(mode, "o2b-patch-skill-");
+    const { vault } = lane;
+    const page = join(vault, "Brain", "notes", "kit", "page.md");
+    // Written by a person where the patch may replace that: the tombstone of
+    // what was shared must not outrank the entry that follows it.
+    writeLanePage(vault, page, { title: "Steps" }, "zqbeside\n", {
+      ...(mode === "legacy" ? { authority: "human" } : {}),
+      vaultForRelativePath: vault,
+    });
+    const skill = `---\nname: kit\n${mark === "private" ? "visibility: private\n" : ""}---\n\nBody.\n`;
+    writeLaneText(vault, join(dirname(page), "SKILL.md"), skill);
+    const target = resolveMemoryTarget(vault, relative(vault, page));
+    writeMemoryPatches(vault, [{ target, patch: { status: "done" } }], () => {});
+    const stands = (partition: "shared" | "private") =>
+      foldLaneEntries(lane!.laneRecords(partition)).entries.get("notes/kit/page")?.value?.fields;
+    const [open, hidden] = [stands("shared"), stands("private")];
+    expect((mark === "private" ? hidden : open)?.["status"]).toBe("done");
+    expect(mark === "private" ? open : hidden).toBeUndefined();
   });
 
   test("a decision whose review obligation is withheld is refused before anything is written", async () => {

@@ -754,9 +754,11 @@ export async function hygieneScanOperations(): Promise<HygieneScanPort> {
   };
 }
 
-/** The hygiene scan of an operator snapshot, bound to its operations. */
-export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
-  const operations = await hygieneScanOperations();
+/** The hygiene scan of an operator snapshot, bound to its operations as `forReader` gives them. */
+export async function snapshotHygieneScan(
+  forReader: (operations: HygieneScanPort) => Promise<HygieneScanPort>,
+): Promise<SnapshotHygieneScan> {
+  const operations = await forReader(await hygieneScanOperations());
   const { runHygieneScan } = await (
     await import("../core/upkeep/index.ts")
   )

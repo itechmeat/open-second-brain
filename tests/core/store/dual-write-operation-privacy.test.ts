@@ -532,6 +532,28 @@ const CASES: Record<string, Case> = {
       });
     },
   },
+  "create_note (watched foreign owner beside a private skill)": {
+    triggers: ["open", "target"],
+    minRecords: 2,
+    heldPrivateRecord: true,
+    seed: (trigger) => {
+      watchOwnerWrites();
+      writePage(
+        "Notes/kit/SKILL.md",
+        trigger === "target" ? "name: kit\nvisibility: private" : "name: kit",
+      );
+    },
+    run: () => {
+      createNote(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        path: "Notes/kit/owned.md",
+        frontmatter: { owner: "agent-cross-owner" },
+        content: "plain body",
+        configPath: defaultConfigPath(),
+      });
+    },
+  },
   pin: {
     triggers: ["open", "target", "link", "region"],
     minRecords: 2,

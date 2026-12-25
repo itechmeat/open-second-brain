@@ -19,8 +19,8 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { afterEach, describe, expect, mock, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -36,18 +36,6 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import { readResource } from "../../src/mcp/resources.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
-
-/** Makes the judge of the rules fail for one request, as a log lost while it is read would. */
-const JUDGE_ERROR = "the log is gone";
-let judgeFails = false;
-const recordAtReach = { ...(await import("../../src/mcp/brain/record-at-reach.ts")) };
-await mock.module("../../src/mcp/brain/record-at-reach.ts", () => ({
-  ...recordAtReach,
-  rulesAtReach: (...args: Parameters<typeof recordAtReach.rulesAtReach>) => {
-    if (judgeFails) throw new Error(JUDGE_ERROR);
-    return recordAtReach.rulesAtReach(...args);
-  },
-}));
 
 const MARKER = "zzwithheldprinciplezz";
 const PRIVATE_SLUG = "withheld";
@@ -363,17 +351,22 @@ describe("the active digest treats a withheld preference as absent at remote rea
     expect(await resource(f, TRANSPORT_REACH.remote)).toContain("confidence: low (0.00)");
   });
 
-  test("rules that cannot be judged cost a remote caller the digest, not the answer", async () => {
+  test("settings nobody can read cost a remote caller the digest, and neither the answer", async () => {
     const f = fixture(true);
     await context(f, TRANSPORT_REACH.local);
-    judgeFails = true;
-    const remote = await contextPayload(f, TRANSPORT_REACH.remote).finally(() => {
-      judgeFails = false;
-    });
+    // The digest is read by then; who may see what of it stands in the settings.
+    rmSync(f.configPath);
+    mkdirSync(f.configPath);
+    const error = expect.stringContaining("failed to read plugin config");
+    const remote = await contextPayload(f, TRANSPORT_REACH.remote);
     // The file it was made from holds the withheld rule, so nothing of it is served.
-    expect(remote).toMatchObject({ error: JUDGE_ERROR, counts: { confirmed: 0 } });
+    expect(remote).toMatchObject({ error, counts: { confirmed: 0 } });
     expect(remote.content).not.toContain("Prefer short sentences.");
     expect(remote.content).not.toContain(MARKER);
     expect(remote.pinned).toBeDefined();
+    // The owner may see all of it, and keeps it beside the error.
+    const local = await contextPayload(f, TRANSPORT_REACH.local);
+    expect(local).toMatchObject({ error, counts: { confirmed: 2 } });
+    expect(local.content).toContain(MARKER);
   });
 });

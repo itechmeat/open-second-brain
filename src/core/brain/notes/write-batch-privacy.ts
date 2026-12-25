@@ -40,11 +40,7 @@ import type { NoteEvidencePrivacyPolicy, NoteTargetPolicy } from "./note-walk.ts
 import { type PlatformDirsEnv, requirePolicyOperations } from "../../paths/index.ts";
 import { existsSync } from "node:fs";
 
-import {
-  isInPrivateSkill,
-  isPrivateFrontmatter,
-  isPrivatePageFile,
-} from "../../store/dual-write-records.ts";
+import { isPrivateFrontmatter, isPrivatePageFile } from "../../store/dual-write-records.ts";
 import {
   callerInput,
   opaqueFields,
@@ -54,6 +50,7 @@ import {
   type PrivacyVerdict,
 } from "../../store/operation-privacy.ts";
 import type { AppendApplyEvidenceInput } from "../../rules/index.ts";
+import { insideWithheldSkill } from "../../vault.ts";
 import { brainNotePrivacy } from "./note.ts";
 import { NOTE_TARGET_POLICY_MEMBERS, resolveNoteTarget } from "./create-note.ts";
 import { createNotePrivacy, type JudgedCreate } from "./create-note-privacy.ts";
@@ -68,7 +65,7 @@ type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[5]>;
 export type JudgedOperation =
   | { readonly kind: "apply_evidence"; readonly input: AppendApplyEvidenceInput }
   | { readonly kind: "append_log_line"; readonly input: { readonly text: string } }
-  | ({ readonly kind: "create_note"; readonly path: string } & JudgedCreate)
+  | ({ readonly kind: "create_note" } & JudgedCreate)
   | {
       readonly kind: "update_note";
       readonly path: string;
@@ -113,11 +110,14 @@ export function writeBatchPrivacy(
   return operationPrivacy(vault, {
     content: [callerInput({ operations, requestId: requestId ?? null }, BATCH_INPUT_OPAQUE)],
     inherit: [
-      () =>
-        operations.some((op) => {
+      () => {
+        // One for the batch: notes of one folder ask about it once.
+        const ofSkill = insideWithheldSkill(vault);
+        return operations.some((op) => {
           const verdict = operationVerdict(
             vault,
             op as JudgedOperation,
+            ofSkill,
             readable,
             platformDirsEnv,
             configPath,
@@ -125,7 +125,8 @@ export function writeBatchPrivacy(
             memo,
           );
           return typeof verdict === "function" ? verdict() : verdict;
-        }),
+        });
+      },
     ],
   });
 }
@@ -133,6 +134,7 @@ export function writeBatchPrivacy(
 function operationVerdict(
   vault: string,
   op: JudgedOperation,
+  ofSkill: (file: string) => boolean,
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
@@ -145,23 +147,18 @@ function operationVerdict(
     case "append_log_line":
       return brainNotePrivacy(vault, op.input);
     case "create_note":
-      // Judged before the note is there, so its folder is asked by its place.
-      return createNotePrivacy(vault, op, () =>
-        isInPrivateSkill(
-          resolveNoteTarget(vault, op.path, platformDirsEnv, configPath, policy, memo).abs,
-          vault,
-        ),
-      );
+      return createNotePrivacy(vault, op, ofSkill);
     case "update_note":
       return operationPrivacy(vault, {
         target: () =>
-          pageIsPrivate(vault, op.path, platformDirsEnv, configPath, policy, memo) ||
+          pageIsPrivate(vault, op.path, ofSkill, platformDirsEnv, configPath, policy, memo) ||
           isPrivateFrontmatter(op.frontmatter ?? {}),
         content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
       });
     case "append_note":
       return operationPrivacy(vault, {
-        target: () => pageIsPrivate(vault, op.path, platformDirsEnv, configPath, policy, memo),
+        target: () =>
+          pageIsPrivate(vault, op.path, ofSkill, platformDirsEnv, configPath, policy, memo),
         content: [text({ content: op.content })],
       });
     default:
@@ -177,6 +174,7 @@ function text(value: unknown): JudgedContent {
 function pageIsPrivate(
   vault: string,
   path: string,
+  ofSkill: (file: string) => boolean,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
   policy: NoteTargetPolicy,
@@ -188,5 +186,5 @@ function pageIsPrivate(
   } catch {
     return true;
   }
-  return !existsSync(abs) || isPrivatePageFile(abs, vault);
+  return !existsSync(abs) || isPrivatePageFile(abs, vault, ofSkill);
 }

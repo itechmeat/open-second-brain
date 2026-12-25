@@ -123,6 +123,9 @@ const WORD_END_RE = /[.:!?-]+$/u;
 /** {@link WORD_END_RE} with the underscores that close an emphasis, which can end a name too. */
 const EMPHASIS_END_RE = /[_.:!?-]+$/u;
 
+/** The marks of an emphasis around a word. */
+const EMPHASIS_RE = /^[*_]+|[*_]+$/gu;
+
 /** What is left of a line up to the next file name of a page: a name can hold spaces. */
 const TO_PAGE_END_RE = /[^\n]{0,255}?\.md(?![\p{L}\p{N}])/uy;
 
@@ -131,6 +134,12 @@ const WORD_START_RE = /(?<=^|[\s"'`([{<])[^\s"'`([{<]/gu;
 
 /** The most words before a path that are read as the start of its first folder. */
 const FOLDER_WORDS = 5;
+
+/** The most words after a path into the brain that are read as the rest of its name. */
+const NAME_WORDS = 8;
+
+/** One more word of a name without its extension, with the space before it. */
+const NEXT_WORD_RE = /[^\S\n]+[^\s"'`()[\]{}<>|]+/uy;
 
 const PAGE_EXT_RE = /\.md$/u;
 
@@ -144,6 +153,8 @@ const WHOLE_ID_RE = /^(?:pref|ret|sig)-[^\\/\r\n]+$/u;
 
 /** What one string of a log event names. */
 interface TextNames {
+  /** The string as the name of one page, in each of its spellings. */
+  readonly values: ReadonlySet<string>;
   /** The ids of memory records. */
   readonly ids: Set<string>;
   /** The targets of links and the paths, without label, heading and lines. */
@@ -157,18 +168,50 @@ interface TextNames {
   readonly inPaths: Map<string, ReadonlyArray<string>>;
 }
 
+/** Escaped characters, read run by run: one that cannot be read leaves the others. */
+const ESCAPES_RE = /(?:%[0-9a-f]{2})+/giu;
+
+const unescaped = (run: string): string => {
+  try {
+    return decodeURIComponent(run);
+  } catch {
+    return run;
+  }
+};
+
 /**
- * The records and pages `text` names: each `[[link]]`, each id of a memory
- * record that stands as a word of its own, and each path to a page. A label
- * is read too, since it can hold an id.
+ * `text` and what else spells the same names: without the escapes of a Markdown
+ * destination, and with each accented letter as one character or as two, since
+ * a page may have either in its name.
  */
+function spellingsOf(text: string): ReadonlySet<string> {
+  const plain = text.includes("%") ? [text, text.replace(ESCAPES_RE, unescaped)] : [text];
+  return new Set(plain.flatMap((one) => [one, one.normalize("NFC"), one.normalize("NFD")]));
+}
+
+/** What `text` names, in each of its spellings. */
 function namesOf(text: string): TextNames {
+  const values = new Set<string>();
   const names: TextNames = {
+    values,
     ids: new Set(),
     pages: new Set(),
     spaced: new Set(),
     inPaths: new Map(),
   };
+  for (const spelling of spellingsOf(text)) {
+    values.add(spelling).add(targetOf(spelling).replace(LINE_RANGE_RE, ""));
+    addNames(names, spelling);
+  }
+  return names;
+}
+
+/**
+ * Adds the records and pages `text` names: each `[[link]]`, each id of a memory
+ * record that stands as a word of its own, and each path to a page. A label
+ * is read too, since it can hold an id.
+ */
+function addNames(names: TextNames, text: string): void {
   const addWhole = (name: string): void => {
     if (WHOLE_ID_RE.test(name)) names.ids.add(name.replace(PAGE_EXT_RE, ""));
   };
@@ -192,10 +235,28 @@ function namesOf(text: string): TextNames {
       const spelled = stripWikilinkDecoration(word).replace(WORD_END_RE, "");
       const path = spelled.replace(LINE_RANGE_RE, "");
       addPath(names, path);
+      // Emphasis around a path is no part of it, but a name can begin or end so too.
+      const plain = path.replace(EMPHASIS_RE, "").replace(LINE_RANGE_RE, "");
+      if (plain !== path) addPath(names, plain);
       for (const page of spacedPages(text, index, path)) names.spaced.add(page);
+      for (const page of namesFrom(text, index, path)) names.spaced.add(page);
     }
   }
-  return names;
+}
+
+/** The pages `path` may be the start of, one word after another, when it ends without `.md`. */
+function namesFrom(text: string, index: number, path: string): ReadonlyArray<string> {
+  if (!path.startsWith(BRAIN_PREFIX) || PAGE_EXT_RE.test(path)) return [];
+  const pages: string[] = [];
+  let name = path;
+  NEXT_WORD_RE.lastIndex = index + path.length;
+  for (let count = 0; count < NAME_WORDS; count++) {
+    const word = NEXT_WORD_RE.exec(text)?.[0];
+    if (word === undefined) break;
+    name += word;
+    pages.push(`${name}.md`, `${name.replace(/[\p{P}\p{S}]+$/u, "")}.md`);
+  }
+  return pages;
 }
 
 /**
@@ -265,19 +326,27 @@ function pageShown(refs: ArtifactRefView, page: string): boolean {
 const isGone = (pages: NamedPages, page: string): boolean =>
   PAGE_EXT_RE.test(page) && !pages.hasPath(page);
 
+/** What a text leads to when all of it is one reference. */
+const targetOf = (text: string): string =>
+  stripWikilinkDecoration(ANCHORED_WIKILINK_RE.exec(text.trim())?.[1] ?? text);
+
 /** Whether `text` is the id of a rule, or a link to one with whatever follows it. */
 function isRuleRef(text: string): boolean {
-  const target = stripWikilinkDecoration(ANCHORED_WIKILINK_RE.exec(text.trim())?.[1] ?? text);
+  const target = targetOf(text);
   return isRecordId(target) && !target.startsWith(SIGNAL_ID_PREFIX) && !PAGE_EXT_RE.test(target);
 }
 
 /** May the reader see everything `text`, logged at `at`, names? */
 export function textShown(refs: ArtifactRefView, text: string, at?: string): boolean {
   if (refs.filtersNothing) return true;
-  const { ids, pages, spaced, inPaths } = namesFor(refs, text);
-  // Judged below: the id of a rule, by the page that had it at `at`, and a path,
-  // since a page can have left it.
-  if (!isRuleRef(text) && !pages.has(text) && !refs.visible(text)) return false;
+  const { values, ids, pages, spaced, inPaths } = namesFor(refs, text);
+  // Judged below: the id of a rule, by the page that had it at `at`, and a path
+  // in the vault, since a page can have left it. No page left a path outside.
+  const isJudgedBelow = (value: string): boolean =>
+    pages.has(value) && refs.pages?.inVault(value) === true;
+  if (!isRuleRef(text) && ![...values].every((it) => isJudgedBelow(it) || refs.visible(it))) {
+    return false;
+  }
   const idShown = (id: string): boolean => recordShown(refs, id, at);
   return (
     [...ids].every(idShown) &&
@@ -356,10 +425,10 @@ export function trimTransitions<K extends string>(
 
 /**
  * What a list of a dream says about every use of a rule, after the rule: how
- * many there were, and when.
+ * many there were, when, and the bands of confidence they gave.
  */
 const FIGURES_IN: Readonly<Record<string, RegExp>> = {
-  confidence_shifts: / \([^()]*\)$/u,
+  confidence_shifts: / \w+ -> \w+(?: \([^()]*\))?$/u,
   reconciliations: / <- applied .*$/su,
 };
 

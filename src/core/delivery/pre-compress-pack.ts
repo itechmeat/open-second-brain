@@ -117,7 +117,7 @@ export interface PreCompressOptions {
   readonly restricted?: boolean;
   /** The reader's view of the log, for the counts of the head. */
   readonly refs?: ArtifactRefView;
-  /** Gives a rule the figures this reader may see: they order the walk and stand in the head. */
+  /** Gives a rule as this reader may see it, for the walk and for the head. */
   readonly ruleShown?: RuleShown;
 }
 
@@ -139,13 +139,14 @@ function collectConfirmed(
   // Listing and parse come from the shared delivery-path walk
   // (context-integrity-gates, Unit A); the confirmed-status filter is
   // this surface's own and stays here.
-  for (const { name, pref } of collectPreferences(dir, { ownerScope }).entries) {
+  for (const { name, pref: stored } of collectPreferences(dir, { ownerScope }).entries) {
+    const pref = ruleShown?.(stored) ?? stored;
     if (pref.status !== BRAIN_PREFERENCE_STATUS.confirmed) continue;
     if (readable !== undefined && !readable(posix.join(BRAIN_PREFERENCES_REL, name))) continue;
     out.push({
       id: pref.id,
       principle: pref.principle,
-      confidence: (ruleShown?.(pref) ?? pref).confidence_value ?? Number.NEGATIVE_INFINITY,
+      confidence: pref.confidence_value ?? Number.NEGATIVE_INFINITY,
       createdAt: pref.created_at,
     });
   }

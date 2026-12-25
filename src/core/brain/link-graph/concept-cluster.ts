@@ -72,8 +72,8 @@ export interface BuildConceptClusterOptions {
    */
   readonly ownerScope?: string | null;
   /**
-   * The view of a caller below local reach: a page it hides links nothing, and
-   * neither does a log event that names one (passed to the backlink index).
+   * The view of a caller below local reach, asked by both producers: a page it
+   * hides links and mentions nothing, and neither does a log event that names one.
    */
   readonly refs?: ArtifactRefView;
 }
@@ -125,6 +125,7 @@ export function buildConceptCluster(
         policy,
         ...(opts.unlinkedLimit !== undefined ? { limit: opts.unlinkedLimit } : {}),
         ownerScope: scope,
+        ...(opts.refs === undefined ? {} : { reachView: opts.refs }),
       })
     : Object.freeze([] as MentionRef[]);
 

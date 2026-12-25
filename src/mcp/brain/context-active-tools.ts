@@ -318,10 +318,13 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       }
     } catch (err) {
       error = (err as Error)?.message ?? String(err);
-      // What was read above is the file of every reader, which this one may not see.
-      content = "";
-      counts = EMPTY_CONTEXT_COUNTS;
-      generatedAt = null;
+      // What was read above is the file of every reader, which one below local
+      // reach may not see. The owner keeps it beside the error.
+      if (contextReach(ctx) !== TRANSPORT_REACH.local) {
+        content = "";
+        counts = EMPTY_CONTEXT_COUNTS;
+        generatedAt = null;
+      }
     }
   }
 

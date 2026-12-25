@@ -46,6 +46,8 @@ import { lstatSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
+import type { FrontmatterMap } from "../text/index.ts";
+import { rewritesWithheldSkill } from "../vault.ts";
 import { PartitionUnavailableError } from "../store-engine/index.ts";
 import { LOG_CHAIN_FIELDS } from "../brain/log.ts";
 import { LOG_EVENT_KIND, VAULT_ID_FIELD } from "../store/constants.ts";
@@ -406,7 +408,9 @@ function runPass(ctx: ConvertContext): PassResult {
     matchCopy: (record) => ctx.pool.get(contentKey(record.kind, record.body))?.shift(),
     partitionFor: (records) => partitionFor(ctx.store, records),
     writtenAt: (key) => writtenAt(join(ctx.vault, key)),
-    ofPrivateSkill: (key) => isInPrivateSkill(join(ctx.vault, key), ctx.vault),
+    ofPrivateSkill: (key, fields) =>
+      isInPrivateSkill(join(ctx.vault, key), ctx.vault) ||
+      rewritesWithheldSkill(ctx.vault, fields as FrontmatterMap),
     ...(ctx.left !== undefined ? { left: ctx.left } : {}),
     onWaits: (key) => waits.push(key),
     afterItemAppended: () => {

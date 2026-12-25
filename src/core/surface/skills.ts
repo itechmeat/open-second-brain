@@ -235,14 +235,15 @@ function skillPage(skillFile: string): string | null {
 }
 
 /**
- * Whether a link in the place of `file` leads out of the skill at `folder` or
- * into a withheld skill inside it: the text there says nothing of itself.
+ * Whether a link in the place of `file` leads out of the skill at `folder`, or
+ * one in the place of either leads into a withheld skill: the text there says
+ * nothing of itself. The folders are asked up to `root`, which holds the skills.
  */
-function leadsAway(folder: string, file: string): boolean {
+function leadsAway(root: string, folder: string, file: string): boolean {
   try {
     const dir = realpathSync(folder);
     const real = realpathSync(file);
-    return !real.startsWith(dir + sep) || insideWithheldSkill(dir)(real);
+    return !real.startsWith(dir + sep) || insideWithheldSkill(root)(file);
   } catch {
     return true;
   }
@@ -252,7 +253,7 @@ function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
   const path = join(root, dir);
   const skillFile = join(path, SKILL_FILE_NAME);
   if (!existsSync(skillFile)) return null;
-  if (privateWithheld() && leadsAway(path, skillFile)) return null;
+  if (privateWithheld() && leadsAway(root, path, skillFile)) return null;
   const text = skillPage(skillFile);
   if (text === null) return null;
   const [meta, body] = parseFrontmatterText(text);

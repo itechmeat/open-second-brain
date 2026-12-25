@@ -9,7 +9,11 @@
 import { logDayReader } from "../../core/audit/log-days.ts";
 import type { ArtifactRefView, FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
-import { logEntryAtReach, textShown } from "../../core/brain/log-events-at-reach.ts";
+import {
+  logEntriesAtReach,
+  logEntryAtReach,
+  textShown,
+} from "../../core/brain/log-events-at-reach.ts";
 import {
   BRAIN_APPLY_RESULT,
   BRAIN_PREFERENCE_STATUS,
@@ -25,6 +29,8 @@ import {
   type EvidenceRow,
   openRules,
   type RulesDiagnosticReadsGroup,
+  type RulesDreamPassGroup,
+  type RulesDreamScanGroup,
   type RuleShown,
 } from "../../core/rules/index.ts";
 import { isPathReadableAtReach } from "../../core/sources/provenance/reach-read.ts";
@@ -98,17 +104,9 @@ export interface RecordAtReach {
   /** A text of a record, its links judged. */
   readonly text: (text: string) => string;
   /**
-   * The figures of the rule `id` over the uses the caller may see: those `log`
-   * holds, and those of the rules merged into it.
-   */
-  readonly figures: (
-    id: string,
-    stored: EvidenceFigures,
-    log: ReadonlyArray<BrainLogEntry>,
-  ) => EvidenceFigures;
-  /**
-   * The rule with those figures and the standing that follows from them; the
-   * rule itself when no use of it is withheld.
+   * The rule with the figures of the uses the caller may see, those `log` holds
+   * and those of the rules merged into it, and with the standing that follows
+   * from them; the rule itself when no use of it is withheld.
    */
   readonly rule: <T extends Rule>(stored: T, log: ReadonlyArray<BrainLogEntry>) => T;
   /** The page of the rule `stored`, `shown` by {@link rule}; with nothing to hide it stays as it is. */
@@ -144,13 +142,12 @@ export async function recordAtReach(
   vault: string,
   served: string | null,
 ): Promise<RecordAtReach> {
-  const { figures, rule } = await evidenceAtReach(refs, vault, served);
+  const { rule } = await evidenceAtReach(refs, vault, served);
   const fields = fieldsAtReach(links);
 
   return {
     fields,
     text: links.text,
-    figures,
     rule,
     page: (text, stored, shown) => {
       const [meta, body] = parseFrontmatterText(text);
@@ -196,10 +193,14 @@ function fieldsAtReach(links: ShownLinks): RecordAtReach["fields"] {
   };
 }
 
-/** The log events that tell of a use, or of the rule whose uses these became. */
+/**
+ * The log events that tell of a use, of the rule whose uses these became, and
+ * of a pass that counted them.
+ */
 const USES: ReadonlySet<string> = new Set([
   BRAIN_LOG_EVENT_KIND.applyEvidence,
   BRAIN_LOG_EVENT_KIND.merge,
+  BRAIN_LOG_EVENT_KIND.dream,
 ]);
 
 /** The {@link USES} in the whole log of `vault`, read once, when they are first asked for. */
@@ -234,16 +235,18 @@ export async function rulesAtReach(
   return (stored) => fields(isUnused(stored) ? stored : rule(stored, wholeLog()));
 }
 
-/** What the checks of the doctor read the rules with. */
-export type RuleReads = Pick<
-  RulesDiagnosticReadsGroup,
-  "parsePreference" | "storePreferenceRecords"
+/** What a pass reads the rules and their uses with, as far as it reads them. */
+export type RuleReads = Partial<
+  Pick<RulesDiagnosticReadsGroup, "parsePreference" | "storePreferenceRecords"> &
+    Pick<RulesDreamScanGroup, "parsePreferenceMeta"> &
+    Pick<RulesDreamPassGroup, "readEvidenceDays">
 >;
 
 /**
- * `policy` for a pass of the doctor whose findings quote how a rule was used:
- * each rule has the figures the reader `refs` judges for may see. Its
- * references stay whole, for a check that looks for a page that is missing.
+ * `policy` for a pass whose findings follow from how a rule was used (the
+ * doctor, the hygiene scan, the preview of a dream): each rule has the figures
+ * the reader `refs` judges for may see, and the log the uses. The references of
+ * a rule stay whole, for a check that looks for a page that is missing.
  */
 export async function countedRuleReads<T extends RuleReads>(
   refs: ArtifactRefView,
@@ -253,12 +256,27 @@ export async function countedRuleReads<T extends RuleReads>(
   const { rule, wholeLog } = await evidenceAtReach(refs, vault, vault);
   const counted = (stored: BrainPreference): BrainPreference =>
     isUnused(stored) ? stored : rule(stored, wholeLog());
+  const { parsePreference, parsePreferenceMeta, readEvidenceDays, storePreferenceRecords } = policy;
   const reads: RuleReads = {
-    parsePreference: (...args) => counted(policy.parsePreference(...args)),
-    storePreferenceRecords: (...args) => {
-      const read = policy.storePreferenceRecords(...args);
-      return { ...read, records: read.records.map((r) => ({ ...r, pref: counted(r.pref) })) };
-    },
+    ...(parsePreference && {
+      parsePreference: (...args) => counted(parsePreference(...args)),
+    }),
+    ...(parsePreferenceMeta && {
+      parsePreferenceMeta: (...args) => counted(parsePreferenceMeta(...args)),
+    }),
+    ...(readEvidenceDays && {
+      readEvidenceDays: (...args) =>
+        readEvidenceDays(...args).map((day) => ({
+          ...day,
+          entries: logEntriesAtReach(refs, day.entries),
+        })),
+    }),
+    ...(storePreferenceRecords && {
+      storePreferenceRecords: (...args) => {
+        const read = storePreferenceRecords(...args);
+        return { ...read, records: read.records.map((r) => ({ ...r, pref: counted(r.pref) })) };
+      },
+    }),
   };
   return { ...policy, ...reads };
 }
@@ -273,9 +291,7 @@ async function evidenceAtReach(
   vault: string | null,
   served: string | null,
 ): Promise<
-  Pick<RecordAtReach, "figures" | "rule"> & {
-    readonly wholeLog: () => ReadonlyArray<BrainLogEntry>;
-  }
+  Pick<RecordAtReach, "rule"> & { readonly wholeLog: () => ReadonlyArray<BrainLogEntry> }
 > {
   const cfg = await confidenceSettings(served);
   const { evidenceShown } = await openRules().evidenceFigures();
@@ -286,20 +302,18 @@ async function evidenceAtReach(
   let merged: UsesBySlug | undefined;
   const rowsOf = (id: string, log: ReadonlyArray<BrainLogEntry>): ReadonlyArray<EvidenceRow> => {
     const slug = brainArtifactSlug(id);
-    merged ??= mergedUses(wholeLog(), usesOf(wholeLog()));
+    merged ??= mergedUses(wholeLog(), usesOf(wholeLog()), liveCounts);
     return [...(usesOf(log).get(slug) ?? []), ...(merged.get(slug) ?? [])];
   };
-  const figures: RecordAtReach["figures"] = (id, stored, log) =>
-    isUnused(stored) ? stored : evidenceShown(stored, rowsOf(id, log), cfg, liveCounts);
   return {
-    figures,
     wholeLog,
     rule: (stored, log) => {
-      const { id } = stored;
-      const counted = figures(id, stored, log);
+      if (isUnused(stored)) return stored;
+      const rows = rowsOf(stored.id, log);
+      const counted = evidenceShown(stored, rows, cfg, liveCounts);
       if (EVIDENCE_FIELDS.every((key) => counted[key] === stored[key])) return stored;
       const standing =
-        stored.kind === "brain-retired" ? {} : standingShown(stored, counted, rowsOf(id, log), cfg);
+        stored.kind === "brain-retired" ? {} : standingShown(stored, counted, rows, cfg);
       const shown = { ...stored, ...counted, ...standing };
       Reflect.deleteProperty(shown, TREND);
       return shown;
@@ -320,9 +334,11 @@ function standingShown(
   cfg: BrainConfig,
 ): Pick<BrainPreference, "status" | "confirmed_at"> {
   const { confirmed, quarantine } = BRAIN_PREFERENCE_STATUS;
+  // The condition `planRefresh` of the dream pass sets a rule in quarantine by.
   const isDoubted = violated >= applied && applied > cfg.confidence.low_max_applied;
   const isSettled = stored.status === confirmed || stored.status === quarantine;
-  const status = !isSettled ? stored.status : isDoubted ? quarantine : confirmed;
+  const settledAs = isDoubted ? quarantine : confirmed;
+  const status = isSettled ? settledAs : stored.status;
 
   const timeOf = (iso: string | null): number => Date.parse(iso ?? "");
   const uses = rows.filter((row) => row.result === BRAIN_APPLY_RESULT.applied);
@@ -338,27 +354,61 @@ function standingShown(
 
 type UsesBySlug = ReadonlyMap<string, ReadonlyArray<EvidenceRow>>;
 
+/** A merge of the log: the rule kept, the one dropped, and when. */
+interface Merge {
+  readonly at: number;
+  readonly keep: string;
+  readonly drop: string;
+}
+
 /**
  * For each rule the uses of the rules merged into it, also through a third one:
- * its figures count them, and the log has them under the slug they were made for.
+ * its figures count them, and the log has them under the slug they were made
+ * for. A slug can be used again after its rule was merged. On page files a pass
+ * counts every use of a slug for the rule it was last merged into
+ * (`resolveMergeAlias` of the dream pass); a merge since then, and each one in
+ * the store (`liveCounts`), handed over what the rule had by that moment.
  */
-function mergedUses(log: ReadonlyArray<BrainLogEntry>, uses: UsesBySlug): UsesBySlug {
-  const keptAs = new Map<string, string>();
-  for (const { eventType, body } of log) {
+function mergedUses(
+  log: ReadonlyArray<BrainLogEntry>,
+  uses: UsesBySlug,
+  liveCounts: boolean,
+): UsesBySlug {
+  const merges: Merge[] = [];
+  let lastPass = -Infinity;
+  for (const { eventType, timestamp, body } of log) {
+    const at = Date.parse(timestamp);
+    if (eventType === BRAIN_LOG_EVENT_KIND.dream && !liveCounts) lastPass = Math.max(lastPass, at);
     if (eventType !== BRAIN_LOG_EVENT_KIND.merge) continue;
     const { keep, drop } = body;
     if (typeof keep !== "string" || typeof drop !== "string") continue;
-    keptAs.set(brainArtifactSlug(drop), brainArtifactSlug(keep));
+    merges.push({ at, keep: brainArtifactSlug(keep), drop: brainArtifactSlug(drop) });
   }
-  const merged = new Map<string, EvidenceRow[]>();
+  const inOrder = merges.toSorted((a, b) => a.at - b.at);
+  const merged = new Map<string, ReadonlyArray<EvidenceRow>>();
+  const add = (slug: string, rows: ReadonlyArray<EvidenceRow>): void => {
+    const had = merged.get(slug) ?? [];
+    // A rule that gets back what it handed over has it among its uses already.
+    const known = new Set([...(uses.get(slug) ?? []), ...had]);
+    merged.set(slug, [...had, ...rows.filter((row) => !known.has(row))]);
+  };
+
+  const keptAs = new Map<string, string>();
+  for (const { at, keep, drop } of inOrder) if (at <= lastPass) keptAs.set(drop, keep);
   for (const dropped of keptAs.keys()) {
     const passed = new Set([dropped]);
     let kept = keptAs.get(dropped);
     while (kept !== undefined && !passed.has(kept)) {
       passed.add(kept);
-      merged.set(kept, [...(merged.get(kept) ?? []), ...(uses.get(dropped) ?? [])]);
+      add(kept, uses.get(dropped) ?? []);
       kept = keptAs.get(kept);
     }
+  }
+  for (const { at, keep, drop } of inOrder) {
+    // The pass counted the uses of a slug merged by then for another rule.
+    if (at <= lastPass || keptAs.has(drop)) continue;
+    const own = (uses.get(drop) ?? []).filter((row) => Date.parse(row.timestamp) <= at);
+    add(keep, [...own, ...(merged.get(drop) ?? [])]);
   }
   return merged;
 }

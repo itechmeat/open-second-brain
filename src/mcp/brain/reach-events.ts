@@ -37,11 +37,12 @@ import { shapeStoredTextForDelivery } from "../../core/answers/delivery-shaping.
 import { withoutPrivateParts } from "../../core/redactor.ts";
 import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
 import type { RuleShown } from "../../core/rules/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import type { RecordAtReach } from "./record-at-reach.ts";
+import type { RecordAtReach, RuleReads } from "./record-at-reach.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import {
   readableAtContextReach,
@@ -209,6 +210,23 @@ export async function rulesShown(
   if (local) return {};
   const { rulesAtReach } = await import("./record-at-reach.ts");
   return { ruleShown: await rulesAtReach(refs, vault) };
+}
+
+/**
+ * `policy` for a pass whose findings follow from how the rules were used: below
+ * local reach it is given the uses this caller may see and their figures.
+ */
+export async function rulesCountedFor<T extends RuleReads>(
+  ctx: ServerContext,
+  policy: T,
+): Promise<T> {
+  const reach = contextReach(ctx);
+  if (reach === TRANSPORT_REACH.local) return policy;
+  const { countedRuleReads } = await import("./record-at-reach.ts");
+  const vault = contextVault(ctx);
+  // With no vault every page is a store record and no owner gate is set.
+  const refs = vault === null ? reachView(vault, reach) : requestRefView(ctx);
+  return countedRuleReads(refs, vault, policy);
 }
 
 /**

@@ -27,13 +27,28 @@ export function isPrivateFrontmatter(frontmatter: Readonly<Record<string, unknow
 }
 
 /**
- * {@link isPrivateFrontmatter} for a page on disk. Every brain writer that
+ * Whether a page with these fields is private wherever it lies: they reserve
+ * it, or it is a staged rewrite of a private skill (`rewritesWithheldSkill`).
+ * With no `vault` there is no such skill.
+ */
+export function fieldsReserve(
+  vault: string | null,
+  fields: Readonly<Record<string, unknown>>,
+): boolean {
+  return (
+    isPrivateFrontmatter(fields) ||
+    (vault !== null && rewritesWithheldSkill(vault, fields as FrontmatterMap))
+  );
+}
+
+/**
+ * {@link fieldsReserve} for a page on disk. Every brain writer that
  * decides a record's partition from a file goes through here, so one rule
  * decides privacy everywhere. A file that exists but cannot be read counts as
  * private, the partition that leaks nothing. So does a file of a private skill
- * of the vault, which carries no mark of its own (`insideWithheldSkill`), and a
- * staged rewrite of one (`rewritesWithheldSkill`); with no `vault` there is no
- * such file. `ofSkill` answers for the folder rule where many files are asked.
+ * of the vault, which carries no mark of its own (`insideWithheldSkill`); with
+ * no `vault` there is no such file. `ofSkill` answers for the folder rule where
+ * many files are asked.
  */
 export function isPrivatePageFile(
   path: string,
@@ -47,11 +62,7 @@ export function isPrivatePageFile(
     return true;
   }
   const [meta] = parseFrontmatterText(text);
-  return (
-    isPrivateFrontmatter(meta) ||
-    (vault !== null && rewritesWithheldSkill(vault, meta)) ||
-    ofSkill(path)
-  );
+  return fieldsReserve(vault, meta) || ofSkill(path);
 }
 
 /** Whether the file at `path` is one of a private skill of `vault`. */

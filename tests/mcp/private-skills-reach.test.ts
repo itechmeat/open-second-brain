@@ -112,6 +112,30 @@ describe("a skill that may not be read elsewhere", () => {
     expect(await call(local, "get_skill", { name: "linked" })).toContain("Surgery");
   });
 
+  test("a link in the place of a skill's folder is judged where it leads", async () => {
+    own("clinic", "---\nname: clinic\nvisibility: private\n---\n");
+    own("open-one", "---\nname: open-one\n---\n");
+    const skills = join(vault, "Brain", "skills");
+    for (const [link, of] of [
+      ["into-private", "clinic"],
+      ["into-open", "open-one"],
+    ] as const) {
+      mkdirSync(join(skills, of, "docs"));
+      writeFileSync(join(skills, of, "docs", "SKILL.md"), `---\nname: ${link}\n---\n\nSurgery.\n`);
+      writeFileSync(join(skills, of, "docs", "more.md"), "Surgery.\n");
+      symlinkSync(join(of, "docs"), join(skills, link));
+    }
+    const shown = (await listed(remote)).skills.map(({ name }) => name);
+    expect(shown).toEqual(["into-open", "open-one", "pack-boxes"]);
+    for (const file of [{}, { file_path: "more.md" }]) {
+      const ask = (reach: TransportReach, name: string) =>
+        call(reach, "get_skill", { name, ...file });
+      expect(await ask(remote, "into-private")).not.toContain("Surgery");
+      expect(await ask(local, "into-private")).toContain("Surgery");
+      expect(await ask(remote, "into-open")).toContain("Surgery");
+    }
+  });
+
   test("the shipped skill of the same name answers, and names no other copy", async () => {
     own("mine", "---\nname: pack-boxes\nvisibility: private\n---\n\nMine.\n");
     const [skill] = (await listed(remote)).skills;

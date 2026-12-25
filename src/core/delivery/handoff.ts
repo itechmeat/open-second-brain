@@ -13,7 +13,12 @@ import { join, relative, resolve } from "node:path";
 
 import type { CheckoutState } from "../audit/lineage/git-identity.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { redactRawOutput, stripPrivateAndSignIn, stripSignInSecrets } from "../redactor.ts";
+import {
+  REDACTION_PLACEHOLDER,
+  redactRawOutput,
+  stripPrivateAndSignIn,
+  stripSignInSecrets,
+} from "../redactor.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { assertLaneWrite, withHeldFields, writeLanePage } from "../store/lane-pages.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
@@ -160,11 +165,63 @@ function withoutSecrets(text: string): string {
   });
 }
 
-/** A line, or a run of lines, whose end still waits for the value of a secret. */
+/** A line whose end still waits for the value of a secret, without the marks around it. */
 const AWAITS_VALUE_RE = /(?:[:=]|\b(?:bearer|basic|token))[ \t]*["'`]?$/iu;
 
-/** The most lines a label may take before its value. */
-const MAX_LABEL_LINES = 2;
+/** The marks of a list, a quote, a heading and emphasis around the words of a line. */
+const LINE_MARKS_RE = /^(?:[-*+>#]+[ \t]+)*[*_`]*|[*_`]+$/gu;
+
+/** What may stand between a label and its value: a fence, bare marks or the word of a scheme. */
+const BEFORE_VALUE_RE = /^(?:(?:`{3,}|~{3,})\S*|["'`*_>-]+|basic|bearer|token)$/iu;
+
+/** Stands for a value, to ask whether a label is one of a secret. */
+const VALUE_PROBE = "x1y2z3w4";
+
+const hideSecrets = (value: string): string => withoutSecrets(stripSignInSecrets(value));
+
+/** The label a secret is given below, or null when `line` ends in none. */
+function openLabel(line: string): string | null {
+  const label = neutralizeSingleLine(line).trim().replace(LINE_MARKS_RE, "").replace(/[*`]/gu, "");
+  if (!AWAITS_VALUE_RE.test(label)) return null;
+  const probed = `${label} ${VALUE_PROBE}`;
+  return hideSecrets(probed) === probed ? null : label;
+}
+
+/**
+ * `text` with each value hidden that stands on a line below its label. One
+ * word is the value whatever it looks like; of several words only what the
+ * label would hide on its own line, and a list below a label is no value.
+ */
+function withoutValuesBelow(text: string): string {
+  const out: string[] = [];
+  let label: string | null = null;
+  for (const line of text.split("\n")) {
+    const plain = neutralizeSingleLine(line).trim();
+    const isBetween = label !== null && (plain === "" || BEFORE_VALUE_RE.test(plain));
+    if (isBetween) {
+      out.push(line);
+      continue;
+    }
+    const nextLabel = openLabel(line);
+    if (label === null || nextLabel !== null) {
+      out.push(line);
+      label = nextLabel;
+      continue;
+    }
+    const words = plain.replace(LINE_MARKS_RE, "");
+    if (!/\s/u.test(words)) out.push(line.replace(plain, REDACTION_PLACEHOLDER));
+    else if (/^[-*+]\s/u.test(plain)) out.push(line);
+    else {
+      const joined = `${label} ${words}`;
+      const hidden = hideSecrets(joined);
+      out.push(
+        hidden === joined ? line : hidden.slice(hidden.startsWith(label) ? label.length + 1 : 0),
+      );
+    }
+    label = null;
+  }
+  return out.join("\n");
+}
 
 /**
  * What was said, line by line without its secrets, by the rule the block of a
@@ -173,33 +230,15 @@ const MAX_LABEL_LINES = 2;
  * neither stays as it was said.
  */
 function saidWithoutSecrets(text: string): string {
-  const hide = (value: string): string => withoutSecrets(stripSignInSecrets(value));
-  const out: string[] = [];
-  /** The lines from an unfinished label on: where they start in `out`, and as one line. */
-  let open: { readonly at: number; readonly line: string; readonly lines: number } | null = null;
-  for (const line of withoutSecrets(stripPrivateAndSignIn(text)).split("\n")) {
-    const plain = neutralizeSingleLine(line).trim();
-    if (plain === "") {
-      out.push(line);
-      continue;
-    }
-    if (open !== null) {
-      const joined = `${open.line} ${plain}`;
-      const hidden = hide(joined);
-      if (hidden !== joined) {
-        out.splice(open.at, out.length - open.at, hidden);
-        open = null;
-        continue;
-      }
-    }
-    const shown = plain === line.trim() ? plain : hide(plain);
-    out.push(shown === plain ? line : shown);
-    if (!AWAITS_VALUE_RE.test(shown)) open = null;
-    else if (open !== null && open.lines < MAX_LABEL_LINES) {
-      open = { at: open.at, line: `${open.line} ${shown}`, lines: open.lines + 1 };
-    } else open = { at: out.length - 1, line: shown, lines: 1 };
-  }
-  return out.join("\n");
+  return withoutSecrets(withoutValuesBelow(stripPrivateAndSignIn(text)))
+    .split("\n")
+    .map((line) => {
+      const plain = neutralizeSingleLine(line).trim();
+      if (plain === line.trim()) return line;
+      const shown = hideSecrets(plain);
+      return shown === plain ? line : shown;
+    })
+    .join("\n");
 }
 
 /**
@@ -226,9 +265,7 @@ export function buildHandoffNote(
   const learned = collectMatching(turns, QUOTED_ROLES, LEARNED_RE);
   const nextSteps = collectMatching(turns, QUOTED_ROLES, NEXT_RE);
   // Two paths may differ in the hidden part alone.
-  const files = new Set(
-    collectChangedFiles(turns).map((file) => withoutSecrets(stripSignInSecrets(file))),
-  );
+  const files = new Set(collectChangedFiles(turns).map(hideSecrets));
 
   return [
     `# Handoff - ${opts.sessionId}`,

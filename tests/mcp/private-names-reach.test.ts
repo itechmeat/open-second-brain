@@ -370,14 +370,28 @@ describe.each(MODES)("a brain in %s", (mode) => {
   test("a link to a day of the log reads the same whether the day has a page or not", async () => {
     const at = brain(mode);
     log(at, 1, BRAIN_LOG_EVENT_KIND.note, { text: "An open milestone" });
-    const never = "2026-05-03";
+    const links = (day: string): string[] => [
+      `[[Brain/log/${day}]]`,
+      `[[Brain/log/${day}.md]]`,
+      `[[Brain/log/${day}|that day]]`,
+      `[[Brain/log/${day}#Notes]]`,
+      `[that day](Brain/log/${day}.md)`,
+      `[that day](Brain/log/${day}.md "A day")`,
+      `Brain/log/${day}`,
+      `Brain/log/${day}.md`,
+    ];
     for (const [slug, day] of [
       ["one", DAY],
-      ["two", never],
+      ["two", "2026-05-03"],
     ] as const) {
-      retire(at, rule(at, slug, { refs: [`[[Brain/log/${day}]]`] }), `[[Brain/log/${day}]]`);
-      const { preference } = await query(at, REMOTE, { preference: `ret-${slug}` });
-      expect(preference.retired_by).toBe(`[[Brain/log/${day}]]`);
+      for (const [index, link] of links(day).entries()) {
+        const name = `${slug}-${index}`;
+        const principle = `Words of ${link}`;
+        retire(at, rule(at, name, { refs: [link], principle }), link);
+        const { preference } = await query(at, REMOTE, { preference: `ret-${name}` });
+        expect(preference).toMatchObject({ retired_by: link, evidenced_by: [link] });
+        expect(preference.principle).toContain(principle);
+      }
     }
   });
 
@@ -386,16 +400,45 @@ describe.each(MODES)("a brain in %s", (mode) => {
     for (const slug of ["café", "cafe-open", HIDDEN]) {
       retire(at, rule(at, slug, { hidden: slug !== "cafe-open" }), "[[Brain/log/2026-05-03]]");
     }
-    const open = ["see _pref-cafe-open_ too", "about pref-cafe-open."];
-    logNotes(at, [
+    const open = [
+      "see _pref-cafe-open_ too",
+      "about pref-cafe-open.",
+      "see _Brain/retired/ret-cafe-open.md_ too",
+    ];
+    const withheld = [
       "[[pref-café|Words of it]]",
       "about pref-café, done",
+      // The accent as a letter of its own.
+      "about pref-café, done".normalize("NFD"),
+      "[[pref-café]]".normalize("NFD"),
       `about _pref-${HIDDEN}_ today`,
       `about __pref-${HIDDEN}__.`,
+      `see _Brain/retired/ret-${HIDDEN}.md_`,
+      `see **Brain/preferences/pref-${HIDDEN}.md** too`,
+      `see **Brain/retired/ret-${HIDDEN}.md:3**`,
+      `see [it](Brain/retired/ret%2D${HIDDEN}.md)`,
+    ];
+    logNotes(at, [...withheld, ...open]);
+    expect(await notesAt(at, REMOTE)).toEqual(open);
+    expect(await notesAt(at, LOCAL)).toHaveLength(withheld.length + open.length);
+  });
+
+  test("a value that is a path outside the vault is withheld", async () => {
+    const at = brain(mode);
+    const open = [
+      "notes/lost.md",
+      "notes/lost.md:3",
+      "100% done",
+      "see /srv/elsewhere/plan.md today",
+    ];
+    logNotes(at, [
+      "/srv/elsewhere/plan.md",
+      "/srv/elsewhere/plan.md:3",
+      "../elsewhere/plan.md",
+      "[[../elsewhere/plan.md|the plan]]",
       ...open,
     ]);
     expect(await notesAt(at, REMOTE)).toEqual(open);
-    expect(await notesAt(at, LOCAL)).toHaveLength(6);
   });
 
   test("a signal named by the place it was moved from is judged by its record", async () => {
@@ -540,6 +583,37 @@ describe("in the store", () => {
     expect(await notesAt(at, REMOTE)).toEqual(texts.slice(3));
   });
 
+  test("of two records of one name the withheld one decides", async () => {
+    const at = brain("store");
+    const add = (id: string, page: string, hidden: boolean): void => {
+      const partition = hidden ? "private" : "shared";
+      const { body } = partitionRecords(at.storeRoot, "shared").find(
+        ({ kind }) => kind === "signal",
+      )!;
+      appendRecord(openStore({ root: at.storeRoot, device: "dev-a" }), {
+        partition,
+        stream: "events",
+        kind: "signal",
+        agent: "tester",
+        body: { ...body, id, path: `Brain/inbox/${page}.md` },
+      });
+    };
+    signal(at, "seed");
+    // The name of one page is the id of another record, in both orders.
+    add("sig-2026-04-01-a", "sig-2026-04-01-b", false);
+    add("sig-2026-04-01-b", "sig-2026-04-01-b-page", true);
+    add("sig-2026-04-02-a", "sig-2026-04-02-b", true);
+    add("sig-2026-04-02-b", "sig-2026-04-02-b-page", false);
+    // Two pages of one name.
+    add("sig-2026-04-03-a", "sig-2026-04-03-c", true);
+    add("sig-2026-04-03-b", "sig-2026-04-03-c", false);
+    add("sig-2026-04-04-a", "sig-2026-04-04-c", false);
+    add("sig-2026-04-04-b", "sig-2026-04-04-c", true);
+    const asked = ["01-b", "02-b", "03-c", "04-c"].map((name) => `about sig-2026-04-${name} today`);
+    logNotes(at, [...asked, "about sig-2026-04-02-b-page today"]);
+    expect(await notesAt(at, REMOTE)).toEqual(["about sig-2026-04-02-b-page today"]);
+  });
+
   test("a private record that waits for its body may be the one a row is about", async () => {
     const at = brain("store");
     rule(at, "open");
@@ -568,6 +642,26 @@ describe("in the store", () => {
       reason: "test",
     });
     expect(await notesAt(at, REMOTE)).toEqual(["about pref-open"]);
+    // It may be about any topic, whether the machine has a vault or not.
+    const dream = {
+      timestamp: `${DAY}T00:09:00Z`,
+      eventType: BRAIN_LOG_EVENT_KIND.dream,
+      body: { run_id: "run-1", contradictions: ["somewhere"] },
+    } satisfies BrainLogEntry;
+    for (const vault of [at.vault, null]) {
+      expect(logEntriesAtReach(reachView(vault, REMOTE), [dream])).toEqual([]);
+    }
+  });
+
+  test("a machine without a vault tells a topic no page is about", () => {
+    const at = brain("store");
+    rule(at, "open");
+    const dream = {
+      timestamp: `${DAY}T00:09:00Z`,
+      eventType: BRAIN_LOG_EVENT_KIND.dream,
+      body: { run_id: "run-1", contradictions: ["somewhere"] },
+    } satisfies BrainLogEntry;
+    expect(logEntriesAtReach(reachView(null, REMOTE), [dream])).toEqual([dream]);
   });
 });
 
@@ -575,8 +669,10 @@ describe("in the store", () => {
 const HIDDEN_NOTE = `notes/${HIDDEN}.md`;
 const HOUR_MS = 3_600_000;
 const DAY_HOURS = 24;
+/** One clock for every time a test writes and then expects. */
+const STARTED_MS = Date.now();
 const ago = (hours: number): string =>
-  `${new Date(Date.now() - hours * HOUR_MS).toISOString().slice(0, 19)}Z`;
+  `${new Date(STARTED_MS - hours * HOUR_MS).toISOString().slice(0, 19)}Z`;
 
 type Use = readonly [hours: number, result: "applied" | "violated", hidden?: "hidden"];
 
@@ -624,6 +720,18 @@ function ruleSince(
 
 const ruleOf = async (at: StoreEnv, reach: TransportReach, id: string) =>
   (await query(at, reach, { preference: id }))["preference"];
+
+/** Every answer that is worked out from how the rules were used. */
+const MADE_FROM_RULES: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  ["brain_pre_compress_pack", {}],
+  ["brain_brief", { view: "morning" }],
+  ["brain_brief", { view: "operator" }],
+  ["brain_stale_scan", {}],
+  ["brain_review_candidates", {}],
+  ["brain_dream", { dry_run: true }],
+  ["brain_retention", {}],
+  ["brain_hygiene", {}],
+];
 
 describe.each(MODES)("a rule with withheld uses, in %s", (mode) => {
   test("the page tells the standing its open uses gave it", async () => {
@@ -703,6 +811,149 @@ describe.each(MODES)("a rule with withheld uses, in %s", (mode) => {
     expect(await merges(LOCAL)).toEqual([figures, figures]);
   });
 
+  test("a pass after a page became private leaves the rule open that was used beside it", async () => {
+    const at = brain(mode);
+    rule(at, "open");
+    useRule(at, "open", [
+      [50, "applied", "hidden"],
+      [49, "applied", "hidden"],
+    ]);
+    pageAt(at, HIDDEN_NOTE, true);
+    const readElsewhere = (): string[] =>
+      (mode === "store" ? partitionRecords(at.storeRoot, "shared") : [])
+        .map((record) => JSON.stringify(record))
+        .filter((record) => record.includes(HIDDEN));
+    const before = readElsewhere();
+    await tool(at, LOCAL, "brain_dream", {});
+    // The pass repeats none of these uses where another machine reads.
+    expect(readElsewhere()).toEqual(before);
+    expect(await ruleOf(at, LOCAL, "pref-open")).toMatchObject({ applied_count: 2 });
+    expect(await ruleOf(at, REMOTE, "pref-open")).toMatchObject({
+      status: "confirmed",
+      applied_count: 0,
+      last_evidence_at: null,
+    });
+  });
+
+  test("a slug merged twice hands over its uses as the counts have them", async () => {
+    // The state after the second merge, and after the pass that follows it.
+    const figures = async (isWithheld: boolean, reach: TransportReach) => {
+      const at = brain(mode);
+      const unseen = (...uses: Use[]): Use[] => only(isWithheld, ...uses);
+      const pass = (hours: number) => tool(at, LOCAL, "brain_dream", { now: ago(hours) });
+      const merge = (keep: string, hours: number): void => {
+        mergePreferences(at.vault, `pref-${keep}`, "pref-drop", {
+          policy: testRulePolicy,
+          configPath: at.configPath,
+          platformDirsEnv: processDirsEnv(),
+          agentName: "tester",
+          now: new Date(ago(hours)),
+        });
+      };
+      const counts = async () => {
+        const out: Record<string, unknown> = {};
+        pageAt(at, HIDDEN_NOTE, true);
+        for (const slug of ["keep", "other"]) {
+          const { applied_count, violated_count } = await ruleOf(at, reach, `pref-${slug}`);
+          out[slug] = [applied_count, violated_count];
+        }
+        pageAt(at, HIDDEN_NOTE, false);
+        return out;
+      };
+      const live = { topic: "one", status: "confirmed" } as const;
+      for (const slug of ["keep", "other", "drop"]) {
+        ruleSince(at, slug, 100, { ...live, confirmed_at: ago(99) });
+      }
+      useRule(at, "drop", [[90, "applied"], ...unseen([89, "violated", "hidden"])]);
+      useRule(at, "keep", [[80, "applied"]]);
+      await pass(75);
+      merge("keep", 70);
+      if (mode === "files") {
+        // The page of the first rule makes room for that of the second.
+        const retired = join(at.vault, "Brain", "retired");
+        renameSync(join(retired, "ret-drop.md"), join(retired, "ret-drop-2.md"));
+      }
+      ruleSince(at, "drop", 60, { ...live, confirmed_at: ago(59) });
+      useRule(at, "drop", [[50, "applied"], ...unseen([49, "applied", "hidden"])]);
+      useRule(at, "keep", [[40, "applied"]]);
+      useRule(at, "other", [[39, "applied"]]);
+      const merged = await counts();
+      await pass(35);
+      merge("other", 30);
+      const again = await counts();
+      await pass(20);
+      return [merged, again, await counts()];
+    };
+    const own = await figures(true, LOCAL);
+    const shown = await figures(true, REMOTE);
+    const without = await figures(false, REMOTE);
+    expect(shown).toEqual(without);
+    expect(own).not.toEqual(without);
+  });
+
+  test("what is made from the rules is the same with the withheld uses and without", async () => {
+    const answers = async (isWithheld: boolean, reach: TransportReach) => {
+      const at = brain(mode);
+      const [longAgo, later] = [250, 200].map((days) => days * DAY_HOURS) as [number, number];
+      const unseen = (...uses: Use[]): Use[] => only(isWithheld, ...uses);
+      ruleSince(at, "doubted", 60, { principle: `Beside [[notes/${HIDDEN}]]` });
+      useRule(at, "doubted", [
+        ...[40, 39, 38].map((hours): Use => [hours, "applied"]),
+        ...unseen(...[30, 29, 28, 27].map((hours): Use => [hours, "violated", "hidden"])),
+      ]);
+      ruleSince(at, "gone", 60, { status: "confirmed", confirmed_at: ago(59) });
+      useRule(at, "gone", unseen([50, "applied", "hidden"], [49, "applied", "hidden"]));
+      ruleSince(at, "trial", 60, {});
+      await tool(at, LOCAL, "brain_dream", {});
+      moveToRetired(
+        at.vault,
+        join(at.vault, "Brain", "preferences", "pref-gone.md"),
+        "stale-no-evidence",
+        { now: new Date(ago(2)), retired_by: "[[Brain/log/x]]" },
+      );
+      // A pass would write a row of today about rules this old.
+      for (const [slug, open] of [
+        ["stale", 1],
+        ["idle", 0],
+      ] as const) {
+        const seen = isWithheld ? later - 1 : longAgo;
+        ruleSince(at, slug, 260 * DAY_HOURS, {
+          status: "confirmed",
+          confirmed_at: ago(255 * DAY_HOURS),
+          applied_count: open + (isWithheld ? 1 : 0),
+          violated_count: isWithheld ? 1 : 0,
+          last_evidence_at: open === 0 && !isWithheld ? null : ago(seen),
+        });
+        useRule(at, slug, [
+          ...only<Use>(open === 1, [longAgo, "applied"]),
+          ...unseen([later, "applied", "hidden"], [later - 1, "violated", "hidden"]),
+        ]);
+      }
+      // No pass has seen these uses yet.
+      useRule(at, "trial", unseen([20, "applied", "hidden"], [19, "applied", "hidden"]));
+      pageAt(at, HIDDEN_NOTE, true);
+      const out: Record<string, string> = {};
+      for (const [name, args] of MADE_FROM_RULES) {
+        // A time of the last hour is the moment of a pass or of the answer.
+        out[`${name} ${JSON.stringify(args)}`] = (await tool(at, reach, name, args))
+          .replace(/dream-[-\d]+/gu, "RUN")
+          .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/gu, (time) =>
+            time > ago(1) ? "NOW" : time,
+          );
+      }
+      return out;
+    };
+    const without = await answers(false, REMOTE);
+    const withheld = await answers(true, REMOTE);
+    const own = await answers(true, LOCAL);
+    for (const [read, text] of Object.entries(without)) {
+      expect([read, withheld[read]]).toEqual([read, text]);
+      expect(withheld[read]).not.toContain(HIDDEN);
+      // The owner's answer counts them, or there would be nothing to leave out.
+      expect([read, own[read]]).not.toEqual([read, text]);
+    }
+  });
+
   test("the diagnosis quotes its open uses alone", async () => {
     const at = brain(mode);
     const [shown, hidden] = [250, 200].map((days) => days * DAY_HOURS) as [number, number];
@@ -756,7 +1007,8 @@ describe.each(MODES)("a rule with withheld uses, in %s", (mode) => {
     const bodyAt = async (reach: TransportReach) =>
       (await query(at, reach, { since: "2026-05-01" }))["events"][0].body;
     expect(await bodyAt(REMOTE)).toMatchObject({
-      confidence_shifts: [`${link} high -> medium`],
+      // The bands count every use, so they would tell of a withheld one.
+      confidence_shifts: [link],
       reconciliations: [`${link} deadline ${DAY}`],
     });
     expect((await bodyAt(LOCAL)).confidence_shifts[0]).toEndWith("(applied: 9, violated: 4)");
@@ -791,7 +1043,11 @@ describe.each(MODES)("a rule with withheld uses, in %s", (mode) => {
         eventType: BRAIN_LOG_EVENT_KIND.dream,
         body: {
           run_id: "run-1",
-          confidence_shifts: ["[[pref-open|Words]] high -> medium (applied: 1, violated: 1)"],
+          confidence_shifts: [
+            "[[pref-open|Words]] high -> medium (applied: 1, violated: 1)",
+            "[[pref-fresh|Words]] medium -> low (applied: 3, violated: 2)",
+            `[[pref-${HIDDEN}|Words]] low -> low (applied: 3, violated: 2)`,
+          ],
         },
       },
       { deviceId: "" },
@@ -813,7 +1069,11 @@ describe.each(MODES)("a rule with withheld uses, in %s", (mode) => {
     expect(remote.text).toContain("Words beside (link withheld)");
     expect(remote.text).toContain("Old words of (link withheld)");
     expect(remote.text).toContain('"signal_count": 1');
-    expect(remote.text).not.toContain('"from": "high"');
+    // Every use of the other rule is open.
+    expect(remote.confidence_shifts).toMatchObject([
+      { id: "pref-fresh", from: "medium", to: "low", applied_count: null, violated_count: null },
+    ]);
+    expect(local.confidence_shifts).toHaveLength(3);
     const active = await answer(at, REMOTE, "resources/read", { uri: "o2b://preferences/active" });
     expect(active).toContain("Words beside (link withheld)");
   });
@@ -946,13 +1206,19 @@ describe("on page files", () => {
     pageAt(at, `Daily Notes/${HIDDEN}.md`, true);
     pageAt(at, `notes/pref-open ${HIDDEN}.md`, true);
     pageAt(at, "notes/The open plan.md", false);
+    pageAt(at, "Brain/entities/An open plan.md", false);
     rule(at, "open");
     const open = [
       "moved notes/The open plan.md away",
       "moved Brain/entities/The lost plan.md away",
       "read notes/a and then wrote README.md too",
+      "moved Brain/entities/An open plan away",
+      "moved [it](Brain/entities/An%20open%20plan.md)",
     ];
     logNotes(at, [
+      `moved Brain/entities/The ${HIDDEN} plan away`,
+      `moved Brain/entities/The ${HIDDEN} plan, then the rest`,
+      `moved [it](Brain/entities/The%20${HIDDEN}%20plan.md)`,
       `moved Brain/entities/The ${HIDDEN} plan.md away`,
       `moved "Brain/entities/The ${HIDDEN} plan.md:3" away`,
       `read Daily Notes/${HIDDEN}.md today`,
@@ -977,6 +1243,13 @@ describe("on page files", () => {
     const all = ["about pref-open", "about pref-byname", "somewhere"];
     expect(await rows(() => {})).toEqual(all);
     const inBrain = (at: StoreEnv, ...rest: string[]): string => join(at.vault, "Brain", ...rest);
+    // A folder of signals holds no rule, and an id with a page is still told.
+    const signals = (at: StoreEnv) => {
+      const inbox = inBrain(at, "inbox");
+      if (existsSync(inbox)) renameSync(inbox, inBrain(at, "inbox-before"));
+      writeFileSync(inbox, "");
+    };
+    expect(await rows(signals)).toEqual([all[0]!]);
     // A folder in the place of a page cannot be read by anyone.
     const page = `pref-${HIDDEN}.md`;
     expect(await rows((at) => mkdirSync(inBrain(at, "preferences", page)))).toEqual([all[0]!]);

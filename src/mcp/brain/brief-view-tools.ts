@@ -70,6 +70,7 @@ import {
   logEntriesFor,
   recordReadable,
   requestRefView,
+  rulesCountedFor,
   rulesShown,
 } from "./reach-events.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
@@ -111,6 +112,7 @@ export async function toolBrainMorningBrief(
   const agentScope = coerceAgentScope(ctx, args, true);
   const readable = readableAtContextReachOrUndefined(ctx);
   const policy = await openRulePolicy();
+  const isLocal = contextReach(ctx) === TRANSPORT_REACH.local;
   const brief = buildMorningBrief(
     ctx.vault,
     {
@@ -119,7 +121,8 @@ export async function toolBrainMorningBrief(
       topK,
       ...(agentScope !== undefined ? { agentScope } : {}),
       ...(readable !== undefined ? { readable } : {}),
-      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      withholdsPrivate: !isLocal,
+      ...(await rulesShown(isLocal, requestRefView(ctx), ctx.vault)),
       // The board's quiet questions at local reach only (change task-board, design L4.4).
       privateBoard:
         contextReach(ctx) === TRANSPORT_REACH.local
@@ -621,7 +624,7 @@ export async function toolBrainOperatorSummary(
   const readable = readableAtContextReachOrUndefined(ctx);
   if (includeDream) {
     const { dream, loadDreamOperations } = await openDream().groups("pass", "operations");
-    const operations = await loadDreamOperations();
+    const operations = await rulesCountedFor(ctx, await loadDreamOperations());
     try {
       // The one view behind this dispatcher that runs a consolidation
       // pass. It is a DRY RUN, and it still walks the whole Brain tree,

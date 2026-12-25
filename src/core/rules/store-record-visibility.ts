@@ -21,7 +21,7 @@ import type { ArtifactRef, ArtifactRefView } from "../brain/artifact-ref-view.ts
 import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { isRemotelyReadable, REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { TransportReach } from "../paths/index.ts";
-import { memoryFromStore } from "../store/read/memory-ids.ts";
+import { memoryEntities, memoryFromStore } from "../store/read/memory-ids.ts";
 import { type StoreMemoryPage, storeRecordPages } from "./memory-pages.ts";
 import { join } from "node:path";
 import { laneEntryInPrivate, lanePagesInStore } from "../store/lane-entry-store.ts";
@@ -31,6 +31,7 @@ import {
   laneRefMatch,
   namedPagesOf,
   storeLaneEntryAt,
+  unreadRecords,
 } from "../brain/artifact-ref-resolve.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
@@ -68,15 +69,18 @@ export function storeRecordLookup(vault: string | null): StoreRecordLookup | nul
   return (rel) => {
     const spelled = rel.replace(/\\/g, "/");
     if (memory) {
-      byRel ??= new Map(
-        storeRecordPages(vault, { signalStates: "all" }).map((page) => [page.rel, page] as const),
-      );
+      const all = () => privateLast(storeRecordPages(vault, { signalStates: "all" }));
+      byRel ??= new Map(all().map((page) => [page.rel, page] as const));
       const page = byRel.get(spelled);
       if (page !== undefined) return page;
     }
     return lanes ? (storeLaneEntryAt(root, spelled) ?? undefined) : undefined;
   };
 }
+
+/** The pages in the order in which a map by name keeps the private one of two (fail closed). */
+const privateLast = (pages: ReadonlyArray<StoreMemoryPage>): StoreMemoryPage[] =>
+  pages.toSorted((a, b) => Number(a.private) - Number(b.private));
 
 /**
  * What a visibility rule reads of a record: its vault-relative page path,
@@ -130,7 +134,7 @@ export function storeRecordRefView(
     bySlug: Map<string, StoreMemoryPage>;
   } | null = null;
   let listed: ReturnType<typeof storeRecordPages> | null = null;
-  const allPages = () => (listed ??= storeRecordPages(null, { signalStates: "all" }));
+  const allPages = () => (listed ??= privateLast(storeRecordPages(null, { signalStates: "all" })));
   const lookup = (spelled: string): StoreMemoryPage | undefined => {
     if (pages === null) {
       const all = allPages();
@@ -206,6 +210,7 @@ export function storeRecordRefView(
       hasNotes: false,
       names: () => new Set(allPages().map((page) => page.id)),
       heads: allPages,
+      unread: () => unreadRecords(memoryEntities({ vault: null })),
     }),
   });
 }

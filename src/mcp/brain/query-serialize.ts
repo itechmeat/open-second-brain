@@ -20,7 +20,7 @@ import { preferenceOwner } from "../../core/paths/index.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { recordDelivery, type RecordDelivery, UNPROBED_DELIVERY_REL } from "./reach-events.ts";
-import type { EvidenceFigures, RulesRecordReadsGroup } from "../../core/rules/index.ts";
+import type { RulesRecordReadsGroup } from "../../core/rules/index.ts";
 
 /**
  * The page an agent contribution's provenance is probed from, or null
