@@ -297,6 +297,14 @@ export function isOperatorOnlySetting(word: string): boolean {
 /** The flag with which the owner states that a call is their own, where no terminal shows it. */
 export const OWNER_STATEMENT_FLAG = "--as-owner";
 
+/** How the owner makes such a call, for the help of each command that is the owner's. */
+export const OWNER_CALL_HELP =
+  "This is the owner's command. It runs at the owner's own terminal. Where there is none, in a\n" +
+  "script or a timer of the owner's or behind the shell prefix of an agent's session, and in a\n" +
+  `terminal an agent's program opened, the owner adds ${OWNER_STATEMENT_FLAG} (before a --). The flag is\n` +
+  "the owner's statement that the owner makes the call: an agent never writes it, it gives the\n" +
+  "owner the command to type. A child session is refused with it too.\n";
+
 /** A command that is the owner's alone. */
 export interface OwnerVerb {
   /** The words after the program: for each place, every word that may stand there. */
@@ -354,6 +362,10 @@ export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
     onlyWith: "--trusted-restore",
     agent: "imports a bundle without --trusted-restore",
   },
+  // Each can give its caller an access to the network server; `revoke` gives nobody one.
+  { words: [["mcp"], ["token"], ["mint", "limit", "rotate"]] },
+  { words: [["bootstrap"]], onlyWith: "--token" },
+  { words: [["bootstrap"]], onlyWith: "--rotate" },
 ]);
 
 /**
@@ -372,6 +384,9 @@ export const OWNER_VERB_SWITCHES: ReadonlySet<string> = Object.freeze(
     "--force",
     "--adopt-unattested",
     "--trusted-restore",
+    "--token",
+    "--rotate",
+    "--check",
     OWNER_STATEMENT_FLAG,
   ]),
 );

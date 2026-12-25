@@ -26,10 +26,10 @@ import {
 } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { STORE_PARTITIONS } from "../core/store-engine/index.ts";
-import { OWNER_STATEMENT_FLAG, ownerVerbIn, type OwnerVerbFound } from "../core/store/constants.ts";
+import { ownerVerbIn, type OwnerVerbFound } from "../core/store/constants.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { CliError } from "./argparse.ts";
-import { wantsJsonFlag } from "./json-helpers.ts";
+import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
 import type {
   ReindexStartInput,
   SearchConfigOperations,
@@ -513,14 +513,6 @@ function actsOnScratchBrain(argv: ReadonlyArray<string>): boolean {
   }
 }
 
-/** How the owner makes such a call, for the help of each command that is the owner's. */
-export const OWNER_CALL_HELP =
-  "This is the owner's command. It runs at the owner's own terminal. Where there is none, in a\n" +
-  "script or a timer of the owner's or behind the shell prefix of an agent's session, and in a\n" +
-  `terminal an agent's program opened, the owner adds ${OWNER_STATEMENT_FLAG} (before a --). The flag is\n` +
-  "the owner's statement that the owner makes the call: an agent never writes it, it gives the\n" +
-  "owner the command to type. A child session is refused with it too.\n";
-
 /** What a refused call reads. How the owner runs it is told in the command's help, not here. */
 function ownerOnly({ entry, name }: OwnerVerbFound, child: boolean): string {
   // The help of `brain` stands per verb, any other command's at the word before the last.
@@ -530,12 +522,12 @@ function ownerOnly({ entry, name }: OwnerVerbFound, child: boolean): string {
   const instead = entry.agent === undefined ? "" : `${entry.agent}, or `;
   if (child) {
     return (
-      `o2b ${name} records the owner's own authority, and a child session never does. Nothing was ` +
+      `o2b ${name} acts with the owner's own authority, and a child session never does. Nothing was ` +
       "written. It puts the question for the owner into its report, which its parent raises or decides."
     );
   }
   return (
-    `o2b ${name} records the owner's own authority, and nothing shows that the owner makes this ` +
+    `o2b ${name} acts with the owner's own authority, and nothing shows that the owner makes this ` +
     "call: it runs at no terminal, or in a shell an agent's program opened. Nothing was written. " +
     `An agent does not run this command: it ${instead}gives the owner the command to type. If ` +
     `this is the owner's own script or terminal, ${help} says how the owner runs it there.`
@@ -561,7 +553,8 @@ export function ownerCall(command: string, rest: ReadonlyArray<string>): string[
   if (actsOnScratchBrain(argv)) return argv;
   const message = ownerOnly(verb, child);
   const reason = child ? "child-session" : "owner-only";
-  if (wantsJsonFlag(argv)) {
+  // Any other command's text goes into the envelope the entry makes around it.
+  if (wantsJsonFlag(argv) && ownsInternalJson(command, argv)) {
     const answer = { ok: false, status: "refused", reason, message };
     process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
   } else process.stderr.write(`error: ${reason}: ${message}\n`);

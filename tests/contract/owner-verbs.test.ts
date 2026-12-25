@@ -159,6 +159,7 @@ describe("a call that nothing shows to be the owner's", () => {
       ["brain", "pulse", "name", "o2b", "--", "Shop", OWNER_STATEMENT_FLAG],
       // The statement as the value of another flag is that value.
       ["brain", "pulse", "reopen", "o2b1", "--reason", OWNER_STATEMENT_FLAG],
+      ["mcp", "token", "mint", "--agent", OWNER_STATEMENT_FLAG],
       // A `--` that is the value of a flag ends nothing: the import is a trusted one.
       ["brain", "bank-import", "x", "--agent", "--", "--trusted-restore"],
     ]) {
@@ -204,6 +205,7 @@ describe("a call that is the owner's by its statement, or meets a scratch brain"
       ["brain", "repair", OWNER_STATEMENT_FLAG, "undo", "--rule", "x"],
       // Behind a flag that takes no value it is the statement.
       ["brain", "pulse", "name", "web", "--clear", OWNER_STATEMENT_FLAG],
+      ["bootstrap", "--token", OWNER_STATEMENT_FLAG],
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one run at a time
       passes(await runCli(words, { env: stated }), words.join(" "));
@@ -234,7 +236,12 @@ describe("a call that is the owner's by its statement, or meets a scratch brain"
         env: { ...env, OPEN_SECOND_BRAIN_SESSION_ROLE: "child" },
       });
       expect(run.returncode).toBe(1);
-      expect(JSON.parse(run.stdout)).toMatchObject({ reason: "child-session" });
+      const answer = JSON.parse(run.stdout);
+      // A command without a JSON answer of its own has its text in the envelope of the entry.
+      if ("stderr" in answer) {
+        expect(answer).toMatchObject({ ok: false, code: 1, stdout: "" });
+        expect(answer.stderr).toStartWith("error: child-session: ");
+      } else expect(answer).toMatchObject({ reason: "child-session" });
       expect(wroteNothing()).toBe(true);
     },
   );
@@ -248,6 +255,9 @@ describe("a call that is the owner's by its statement, or meets a scratch brain"
       ["brain", "schema", "apply"],
       ["dream", "queue"],
       ["dream", "queue", "retry", "x"],
+      ["mcp", "token", "list"],
+      ["mcp", "token", "revoke", "--name", "mcp_token_x"],
+      ["bootstrap", "--target", "codex", "--check"],
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one run at a time
       const run = await runCli([...words, OWNER_STATEMENT_FLAG], { env });
@@ -405,6 +415,7 @@ describe("the table", () => {
         "standing-rules",
       ].map((name) => `brain/verbs/${name}.ts`),
       ...["brain/verbs/schema.ts", "view.ts", "dream/queue.ts"],
+      ...["bootstrap/run.ts", "bootstrap/token-cli.ts"],
     ]) {
       const source = readFileSync(join(ROOT, "src", "cli", file), "utf8");
       const found = [...source.matchAll(DECLARED_RE)];

@@ -41,7 +41,8 @@ One pull request.
 - [x] 4.2 Help texts, `docs/cli-reference.md`, `docs/pulse-web.md`, `scratch_brain` where the configuration keys are listed, and the limits of the check: a mistake and overreach, not a hostile process of the same user.
 - [x] 4.3 The changelog, led by the change for scripts and timers.
 - [x] 4.4 Every command the product prints for the owner to type holds the statement.
-- [x] 4.5 The feature catalog, the plugin mirrors and the bundle.
+- [x] 4.5 The commands that hand out a token for the network server, or change one, are in the table; their help, their printed commands and the documents say how the owner runs them.
+- [x] 4.6 The feature catalog, the plugin mirrors and the bundle.
 
 ## 5. Checks
 

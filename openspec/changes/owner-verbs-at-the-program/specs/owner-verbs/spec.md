@@ -79,6 +79,25 @@ An owner's verb SHALL run only when one of standard input, output and error is a
 - **WHEN** an agent's shell with no terminal runs `o2b brain schema apply --adopt-unattested`
 - **THEN** the program exits 1 with reason `owner-only`, and the same command without the flag runs as before
 
+### Requirement: Who may reach the brain over the network is the owner's to say
+
+`o2b mcp token mint`, `limit` and `rotate`, and `o2b bootstrap` with `--token` or `--rotate` SHALL be owner's verbs. `o2b mcp token revoke` and `list`, `o2b mcp http`, `o2b uninstall` and every other call of `o2b bootstrap` SHALL run as before.
+
+#### Scenario: A token
+
+- **WHEN** an agent's shell with no terminal runs `o2b mcp token mint --agent ada`, `o2b mcp token limit --name mcp_token_ada --expires never` or `o2b bootstrap --target codex --token`
+- **THEN** the program exits 1 with reason `owner-only`, prints no token, and the tokens are unchanged
+
+#### Scenario: A setup script
+
+- **WHEN** a script of the owner runs `o2b bootstrap --target codex --agent reviewer --token --as-owner` with no terminal
+- **THEN** the host is registered and the token is printed once, as before
+
+#### Scenario: Taking an access away
+
+- **WHEN** an agent's shell with no terminal runs `o2b mcp token revoke --name mcp_token_ada`
+- **THEN** the token is revoked, as before
+
 ### Requirement: A form that writes nothing needs no proof
 
 `--help`, `o2b view accept` without `--apply`, and `--dry-run` of `o2b brain repair undo` and `o2b brain schema apply` SHALL run for every caller, and the hook SHALL let them pass. A command that has no dry run SHALL refuse `--dry-run` and write nothing.

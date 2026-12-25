@@ -26,7 +26,7 @@ import "../../core/maintenance/board-dream-work.ts";
 import { openTopics } from "../../core/topics/index.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
-import { OWNER_CALL_HELP } from "../helpers.ts";
+import { OWNER_CALL_HELP } from "../../core/store/constants.ts";
 import { sortedReplacer } from "../sorted-replacer.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";

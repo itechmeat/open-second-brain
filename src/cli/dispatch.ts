@@ -1643,7 +1643,7 @@ async function runMcpServer(
         process.stderr.write(
           "o2b mcp: mcp_tokens_required is on, but no agent token is minted for this server yet; " +
             "credential-less requests are not refused until one exists " +
-            "(mint one with `o2b mcp token mint --agent <name>`)\n",
+            "(the owner mints one with `o2b mcp token mint --agent <name> --as-owner`)\n",
         );
       }
       const handle = await http.startHttp(

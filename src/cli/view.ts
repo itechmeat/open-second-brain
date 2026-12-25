@@ -41,7 +41,8 @@ import {
 } from "../core/store/store-paths.ts";
 import type { RequestResult, ViewPassReport } from "../core/view/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { OWNER_CALL_HELP, sortedReplacer } from "./helpers.ts";
+import { OWNER_CALL_HELP } from "../core/store/constants.ts";
+import { sortedReplacer } from "./helpers.ts";
 
 const USAGE = [
   "usage: o2b view writer [--here [--force]] [--config <file>] [--json]",

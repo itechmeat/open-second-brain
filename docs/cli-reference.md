@@ -91,8 +91,8 @@ o2b help --json               Print the command/flag manifest as JSON
 o2b completions --shell zsh   Print completions for bash|zsh|fish|elvish|nushell|powershell
 o2b uninstall                 Print uninstall plan; --apply-local cleans config; --remove-cli removes the CLI entries (those of the launcher first, then the launcher folder once no entry of the bin folder leads to it); --target <name> --apply also removes the instruction block this tool recorded for that host (only a lock-recorded pair is removed, an absent pair is a named skip, and the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json is cleared either way)
 o2b update                    Update Open Second Brain across all detected runtimes, then run the store migration when one is pending (see "The automatic store migration"), keep the launcher's pointer and entries when the code runs from a plugin cache (one `cli links:` line, `cli_links` under --json; this runs first, so the watch unit started next runs through the pointer it moved), keep the pulse watch unit (an existing unit is rewritten, restarted or removed only once its own file shows that it serves this update's store and, when it runs, that its main process is this store's service; otherwise it is left as it is with one `pulse watch service:` line, `pulse_watch_unit` under --json with the action `other-store`, `store-unknown` or `left`), and restart the unit of an older pulse watch service only when the unit is this product's, active, and runs the process this store's watch state names, and that state names an older version or none (it says `restarted` only once the new service names this version, else that the restart did not take, with the command to run; a newer service, a detached one, an inactive unit or a unit of another process is left as it is with the command the owner can run; one `pulse watch service:` line, `pulse_watch_restart` under --json), and on Linux and macOS narrow a machine config that grants group or other users any access to its owner's read and write bits (never wider, never created; a symbolic link, a missing file, a dry run and Windows are `skipped`; one `machine config permissions:` line, `machine_config_permissions` under --json, never the exit code); --target <name> / --dry-run / --force / --json / --skip-store-migration
-o2b bootstrap                 One-command harness provisioning for --target <name> (codex, grok, opencode run the adapter's idempotent apply; generic prints the payload plus manual steps; claude-code and zcode are plugin verify-only). --token mints mcp_token_<target> and prints the material exactly once - never on argv, never in a harness config; a second identical run is a byte-identical no-op; --rotate re-mints under the same name (effective on the next request, no restart); --check verifies drift; receipt at <vault>/.open-second-brain/bootstrap.lock.json, in the device-local state instead once the machine is store-only
-o2b mcp token                 Per-agent MCP token management over the vault's hash-at-rest store: mint (derives mcp_token_<agent> unless --name; a placeholder agent name, one the identity layer treats as absent, is refused with exit 2), limit, rotate, revoke, list; mint and rotate print the material exactly once with a shown-once notice, list shows metadata only and flags a live token minted under a placeholder agent name. mint and limit take --access read|write and --expires <N>d|<N>h|<ISO instant with zone>|never; a limit is refused while mcp_tokens_required is off, and --access write --expires never takes every limit away
+o2b bootstrap                 One-command harness provisioning for --target <name> (codex, grok, opencode run the adapter's idempotent apply; generic prints the payload plus manual steps; claude-code and zcode are plugin verify-only). --token mints mcp_token_<target> and prints the material exactly once - never on argv, never in a harness config; a second identical run is a byte-identical no-op; --rotate re-mints under the same name (effective on the next request, no restart); with either of the two it is the owner's command; --check verifies drift; receipt at <vault>/.open-second-brain/bootstrap.lock.json, in the device-local state instead once the machine is store-only
+o2b mcp token                 Per-agent MCP token management over the vault's hash-at-rest store: mint (derives mcp_token_<agent> unless --name; a placeholder agent name, one the identity layer treats as absent, is refused with exit 2), limit, rotate, revoke, list; mint and rotate print the material exactly once with a shown-once notice, list shows metadata only and flags a live token minted under a placeholder agent name. mint and limit take --access read|write and --expires <N>d|<N>h|<ISO instant with zone>|never; a limit is refused while mcp_tokens_required is off, and --access write --expires never takes every limit away. mint, limit and rotate are the owner's commands
 o2b mcp http                  The HTTP MCP server as a background service of the user (systemd user manager on Linux, launchd on macOS; elsewhere exit 2 with the foreground command): start [--host] [--port, default 7858] [--vault] [--config] [--repo] [--scope] [--writer-only] [--tool-profile] [--allow-tool] [--disable-tool] [--max-tools] (waits until it listens, prints pid and address; a second start exits 1), stop (drains, exit 1 when none ran), restart (the installed command with the same arguments), status [--json] (pid, address, running and installed version, restart needed, how the last one ended), logs [--lines <n>] [--follow]; takes no --api-key, and never starts by itself
 o2b mcp shared                The shared MCP process behind OPEN_SECOND_BRAIN_SHARED_SERVER=on (off by default): serve --socket <path> [--watch held|auto|off] (started by the stdio forwarder, one per user, code root, version and config; `o2b brain pulse watch` starts it held), status [--json] (pid, version, held, stand-in, handed over, watch module, connections and their carriers), drain (finish in-flight calls, exit), handover (stop accepting, serve the open sessions to the end, exit); it exits by itself after mcp_shared_idle_exit_s (default 600) with no connection unless held
 ```
@@ -788,7 +788,7 @@ vault and exits 1 inside `o2b brain`.
 ### The owner's commands
 
 Some commands record the owner's own authority, which wins over an agent's
-and which no agent may write:
+and which no agent may write, or give someone access to the brain:
 
 - `o2b brain pulse` with `answer`, `done`, `withdraw`, `reopen`,
   `checkpoint`, `rename`, `name`, `order`, `adopt` or `move`,
@@ -809,7 +809,11 @@ and which no agent may write:
 - `o2b brain standing-rules set` and `clear`,
 - `o2b dream queue approve` and `reject`,
 - `o2b brain schema apply` with `--adopt-unattested`,
-- `o2b brain bank-import` with `--trusted-restore`.
+- `o2b brain bank-import` with `--trusted-restore`,
+- `o2b mcp token mint`, `limit` and `rotate`, and `o2b bootstrap` with
+  `--token` or `--rotate`: each prints a token or changes what one may do.
+  `o2b mcp token revoke` and `list`, `o2b mcp http`, `o2b uninstall` and
+  every other call of `o2b bootstrap` give nobody a token and stay open.
 
 A form that writes nothing asks for nothing: `--help`, `o2b view accept`
 without `--apply`, `o2b brain repair undo --dry-run` and `o2b brain schema
@@ -844,7 +848,8 @@ Each runs only when something shows that the owner makes the call:
 
 Any other call exits 1 with `owner-only` and writes nothing; under
 `--json` the answer is `{ "ok": false, "status": "refused", "reason":
-"owner-only", "message" }`. An agent that meets it writes the board with
+"owner-only", "message" }`, or, of `mcp token` and `bootstrap`, the text of
+the refusal in the `stderr` of their usual envelope. An agent that meets it writes the board with
 `brain_pulse`, classifies with `brain_rules`, or gives the owner the
 command to type. `--as-owner` is known to these commands alone; every
 other one refuses it as an unknown flag. A child session

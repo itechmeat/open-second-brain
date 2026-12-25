@@ -180,7 +180,7 @@ const ownerCommands = (): string =>
   }).join(", ");
 
 const shellWriteReason = (): string =>
-  `These commands record the owner's own authority: ${ownerCommands()}. An agent writes the ` +
+  `These commands act with the owner's own authority: ${ownerCommands()}. An agent writes the ` +
   "board with brain_pulse, classifies rules with brain_rules, and gives the owner any other " +
   "of them to type.";
 

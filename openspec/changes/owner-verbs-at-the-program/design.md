@@ -61,6 +61,10 @@ It is a statement, not a secret. An agent can write it, and that is then a false
 | `dream queue approve`, `dream queue reject` | |
 | `brain schema apply` | only with `--adopt-unattested`; any other apply an agent makes with `schema_apply_mutations` as well |
 | `brain bank-import` | only with `--trusted-restore`; any other import an agent makes as well |
+| `mcp token mint`, `mcp token limit`, `mcp token rotate` | |
+| `bootstrap` | only with `--token` or `--rotate`; any other call prints no token |
+| `brain pulse` with `answer`, `done`, `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order`, `adopt`, `move` | |
+| `brain settings set`, `brain settings unset` | a name of `OPERATOR_ONLY_SETTINGS` or of the `integrity` block, with or without `brain.`, trimmed |
 
 `OPERATOR_ONLY_SETTINGS` is the one list of the settings that hold a safety or privacy boundary. `brain_settings` refuses an agent's write of them, and the mark on the store's own settings is taken from the list. It stands beside the table because the router and the hook load that file already. `OWNER_SETTINGS`, the four of which the fold ignores an agent's record too, is part of it; what the fold does with the others does not change.
 
@@ -74,9 +78,9 @@ The router asks after its help arms and before it loads the handler. Every way i
 
 **How a later change adds an entry.** One object in `OWNER_VERBS`, and nothing else in code:
 
-- `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "rotate"]]` is the commands that change who may use the network server.
+- `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "limit", "rotate"]]` is the commands that change who may use the network server.
 - `flagsBeforeLast`: set when the command takes flags in front of its last word, as `brain rules --json classify` does.
-- `onlyWith`: the flag with which alone the command is the owner's, as `brain schema apply` is with `--adopt-unattested`. `brain bank-import` is written the same way with `--trusted-restore`.
+- `onlyWith`: the flag with which alone the command is the owner's, as `brain schema apply` is with `--adopt-unattested`. `brain bank-import` is written the same way with `--trusted-restore`. A command with two such flags has two entries, as `bootstrap` has.
 - `operand`: a test for the first operand of the command, when neither the words nor one flag decide. Flags and their values are passed over. The word goes into the list of operands of the contract test, which fails without it.
 - `writesWith`, `dryRun`: the forms that write nothing, as above.
 - `agent`: what an agent does instead, when a tool does the same with an agent's authority. Without it the refusal says to give the owner the command to type.
@@ -85,7 +89,13 @@ A flag of the command that takes no value goes into `OWNER_VERB_SWITCHES`, one l
 
 The check, the hook, the commands its reason lists, the statement and the contract tests then hold for it. What an agent does instead is a fixed sentence in the hook's reason (`shellWriteReason`), written by hand. The help of the command must say how the owner runs it, with the shared text `OWNER_CALL_HELP`, and the refusal names that help: the contract test asks for both. The table of spellings of the hook's tests must name the command, or a test says so. A command that agents or a setup without a terminal run today breaks by its entry, so a change that adds one says who runs it now.
 
-**What belongs in the table.** A command that records the owner's authority, or that widens who may read or write the brain. `mcp token mint` and `rotate` do the second: each can give its caller an access. `mcp token revoke`, and starting, stopping or removing a server, give nobody an access and stay out. An entry for the tokens is complete only with the other command that mints and rotates them, `bootstrap` with `--token` or `--rotate`. Neither is added here.
+**What belongs in the table.** A command that records the owner's authority, or that widens who may read or write the brain. `mcp token mint`, `limit` and `rotate` do the second, and so does `bootstrap` with `--token` or `--rotate`: two of them print a token, and `limit` can lift what holds one. Who runs them now: the owner by hand, and a setup script, which adds `--as-owner` once.
+
+Out of the table by the same rule:
+
+- `mcp token revoke` and `bootstrap --remove` take an access away, and `mcp token list` shows no token.
+- `mcp http start`, `stop` and `restart`. A server on another address than loopback starts only when a key or a token exists, and the background one takes no key. On loopback without required tokens it serves every program of the machine, those of other accounts too, exactly as `o2b mcp --transport http` does, which any host starts. To hold one of the two would hold neither.
+- `uninstall --apply-local` stops what runs and removes the machine's configuration. It gives nobody an access and records nothing.
 
 ### D4. Scratch brains
 
@@ -118,7 +128,7 @@ A command past the work bound is still refused.
 
 One refusal for both, on standard error, or as JSON with `status`, `reason` and `message`:
 
-> o2b brain pulse done records the owner's own authority, and nothing shows that the owner makes this call: it runs at no terminal, or in a shell an agent's program opened. Nothing was written. An agent does not run this command: it writes the board with brain_pulse, or gives the owner the command to type. If this is the owner's own script or terminal, o2b brain pulse --help says how the owner runs it there.
+> o2b brain pulse done acts with the owner's own authority, and nothing shows that the owner makes this call: it runs at no terminal, or in a shell an agent's program opened. Nothing was written. An agent does not run this command: it writes the board with brain_pulse, or gives the owner the command to type. If this is the owner's own script or terminal, o2b brain pulse --help says how the owner runs it there.
 
 A child session reads another one, with the reason `child-session`: it never records the owner's authority, and puts the question into its report.
 
@@ -130,7 +140,7 @@ The refusal does not name the flag. An agent reads it at the moment it wants the
 
 ### D7. Nothing slower
 
-The table goes into a file that the router and the hook load today. The check goes into `src/cli/helpers.ts`, which the router loads already, together with every module the check asks. It does not go into `src/cli/argparse.ts`, which the light arms of the entry load without the router. No command and no hook gains a file, with one exception by intent: `o2b view --help` prints the help of the command, where it printed a link, and loads 240 files for it (9 before), about 80 ms where it took 14. The terminal is asked with `isatty`, which opens no stream. The matcher of the hook loses its costliest part.
+The table goes into a file that the router and the hook load today. The check goes into `src/cli/helpers.ts`, which the router loads already, together with every module the check asks. It does not go into `src/cli/argparse.ts`, which the light arms of the entry load without the router. No command and no hook gains a file, with one exception by intent: `o2b view --help` prints the help of the command, where it printed a link, and loads 240 files for it (9 before), about 80 ms where it took 14. `o2b bootstrap --help` adds how the owner runs the command to its link and loads one file more, the one that holds the table. The terminal is asked with `isatty`, which opens no stream. The matcher of the hook loses its costliest part.
 
 ## Routes, before and after
 

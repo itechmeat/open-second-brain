@@ -18,7 +18,7 @@ The hook SHALL let a command pass whose words of a verb are computed by the shel
 
 ### Requirement: A pre-tool hook denies an agent's shell run of the verb's writes
 
-On a host whose pre-tool hook sees a shell call, the hook SHALL deny, for every agent, the main thread included, a shell command any segment of which runs one of the owner's verbs (`owner-verbs`), `o2b brain pulse answer`, `done`, `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order`, `adopt` and `move` among them, by the grammar of design D12 (segments, stripped prefixes, the command word, wrappers to a depth of three), with a reason naming `brain_pulse`. Only words written out SHALL count, except the program in front of them. It SHALL also deny a shell command whose text names a write route of the pulse page.
+On a host whose pre-tool hook sees a shell call, the hook SHALL deny, for every agent, the main thread included, a shell command any segment of which runs one of the owner's verbs (`owner-verbs`), those of `o2b brain pulse` among them, by the grammar of design D12, with a reason naming `brain_pulse`. Only words written out SHALL count, except the program in front of them. It SHALL also deny a shell command whose text names a write route of the pulse page.
 
 #### Scenario: A post to the page
 - **WHEN** the hook receives a `Bash` call without `agent_id` whose command is `cd repo && curl -X POST http://127.0.0.1:7857/seen -d '{}'`

@@ -1119,7 +1119,9 @@ Since 1.79.0 the HTTP transport also answers per-agent credentials. `o2b mcp
 token mint` (or `o2b bootstrap --token`) mints a named token per agent into
 the vault's hash-at-rest store (`.open-second-brain/secrets/mcp-tokens.json`;
 only a sha-256 hash and a non-secret prefix are stored, the material is shown
-exactly once). The mint refuses a placeholder agent name - one the identity
+exactly once). Both, and `limit` and `rotate`, are
+[the owner's commands](cli-reference.md#the-owners-commands): outside your own
+terminal, in a setup script for example, add `--as-owner`. The mint refuses a placeholder agent name - one the identity
 layer treats as absent, a harness's own name among them - with exit 2, the
 refusal `o2b bootstrap --token` gives. A token minted under such a name before
 the refusal existed keeps authenticating: `o2b mcp token list` flags it and
@@ -1238,7 +1240,8 @@ already open. A call that already runs is not cut off.
 is no boundary for a stdio server, for the shared process or for the shared
 key: whoever starts those already acts as the user of this machine. Nor does
 it bind a program with a shell of this user, an agent on this machine
-included: such a program can run `o2b mcp token` itself.
+included. `o2b mcp token` refuses to give an agent's call a token or to lift
+a limit, but that holds a mistake, not a program that means to pass as you.
 
 **Older releases.** While any token of the file has a limit, or had one and
 was revoked, the file is written in a new version of its format. A release

@@ -21,7 +21,7 @@ import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.
 import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
 import { OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
-import { OWNER_CALL_HELP } from "../helpers.ts";
+import { OWNER_CALL_HELP } from "../../core/store/constants.ts";
 import {
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,

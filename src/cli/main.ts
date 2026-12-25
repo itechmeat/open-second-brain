@@ -142,6 +142,10 @@ export async function main(argv: ReadonlyArray<string>): Promise<number> {
           "symlinks created by 'o2b install-cli'.\n",
       );
     }
+    if (command === "bootstrap") {
+      const { OWNER_CALL_HELP } = await import("../core/store/constants.ts");
+      process.stdout.write(`Of --token and --rotate:\n${OWNER_CALL_HELP}`);
+    }
     return 0;
   }
 
