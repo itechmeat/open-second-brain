@@ -80,8 +80,24 @@ test("a marker that moved since it was found is left, and so is the one in its p
   const [marker] = discoverMarkers(text);
   const moved = `@o2b feedback positive topic=new principle=q\n${text}`;
   const path = writeTmp("note.md", moved);
-  await rewriteMarkers(path, [{ marker: marker!, signalId: "sig-x" }]);
+  const applied = await rewriteMarkers(path, [{ marker: marker!, signalId: "sig-x" }]);
+  expect(applied.size).toBe(0);
   expect(readFileSync(path, "utf8")).toBe(moved);
+});
+
+test("a block whose lines changed since it was found is left, whatever its fence says", async () => {
+  const block = (topic: string): string =>
+    `\`\`\`o2b\nkind: feedback\nsignal: positive\ntopic: ${topic}\nprinciple: p\n\`\`\`\n`;
+  const [marker] = discoverMarkers(block("old"));
+  const op = { marker: marker!, signalId: "sig-x" };
+  const path = writeTmp("note.md", block("new"));
+  expect((await rewriteMarkers(path, [op])).size).toBe(0);
+  expect(readFileSync(path, "utf8")).toBe(block("new"));
+
+  // Other line ends are no other text.
+  writeFileSync(path, block("old").replaceAll("\n", "\r\n"));
+  expect([...(await rewriteMarkers(path, [op]))]).toEqual([op]);
+  expect(readFileSync(path, "utf8")).toContain("[[sig-x]]");
 });
 
 describe("rewriteMarkers (block form)", () => {
