@@ -238,11 +238,13 @@ Two gaps remain, and each has a step that closes it:
 Host registrations written by `o2b install` carry the flags from the start.
 One of an earlier release, written for Grok Build or by an install from
 the npm registry, gets them with `o2b update`, and `o2b doctor` names it
-until then (`host_registrations`). A file the user changed by hand is kept;
-while its commands lack the flags, `o2b doctor` counts it as a fault and
-names the `--force` command that writes it again. Grok Build or Codex that
-was registered for another brain since, one with a record of its own, stays
-with that brain: `o2b update` names it and the `o2b install` command that
+until then (`host_registrations`). For every host our entries are told from
+an edit by their content and not by the time of the file, and a switch the
+host keeps in an entry stays. An entry the user changed by hand is kept;
+while its commands lack the flags, or while it names a program that is gone,
+`o2b doctor` counts it as a fault and names the `--force` command that writes
+it again. A host that was registered for another brain since, one with a
+record of its own, stays with that brain: `o2b update` names it and the `o2b install` command that
 updates it there, and so does `o2b doctor` while its commands lack the flags.
 
 On Linux and macOS, Bun 1.2.19 to 1.4.2 prints one line on standard error

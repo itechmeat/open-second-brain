@@ -18,7 +18,7 @@ Read in the source before this design:
 
 Goals: an update brings every entry of ours up to date and no other; a setup that says "connected" has connected; the ways a host can lose our instructions and skills are named with a way out; an update on macOS leaves the service running or says that it does not.
 
-Non-goals: no second command for repair, no repair at the start of a session, no entry for a host that has none. An address in a host's file is not opened: no adapter writes one, and the check says that it was not checked. No check of sign-in documents, the product has none. No skill list of a host other than Claude Code: none documents a way to ask. `CLAUDE.md` files are the user's text and are not repaired. The record of a host whose entries were deleted stays until `o2b uninstall --target`.
+Non-goals: no second command for repair, no repair at the start of a session, no entry for a host that has none. An address in a host's file is not opened: no adapter writes one, and the check says that it was not checked. No check of sign-in documents, the product has none. No skill list of a host other than Claude Code: we know no verified way to ask one. `CLAUDE.md` files are the user's text and are not repaired. The record of a host whose entries were deleted stays until `o2b uninstall --target`.
 
 ## Decisions
 

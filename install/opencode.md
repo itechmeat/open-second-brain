@@ -91,10 +91,10 @@ fresh install never reports drift against itself.
 - **One-time drift on a shape change.** When an `mcp.servers` object
   appears in a config the adapter previously owned at the top level
   (typically the host writing its own object during an upgrade), the
-  first `o2b install --check --target opencode` reports drift once, and
-  the first re-apply is refused through the hand-edited-file guard.
-  **Fix:** `o2b install --target opencode --apply --force --yes` (or
-  `o2b update --force`). That re-apply registers the servers at the
+  first `o2b install --check --target opencode` reports drift once.
+  **Fix:** `o2b install --target opencode --apply --yes` (or
+  `o2b update`); `--force` is needed only for entries you changed by
+  hand. That re-apply registers the servers at the
   native path and cleans the shadowed legacy copies of its own two keys
   from the top-level block; user keys are never touched.
 
