@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  declaresServer,
   serializeMcpServerTable,
   upsertMcpServers,
   removeMcpServers,
@@ -110,6 +111,35 @@ describe("removeMcpServers", () => {
     expect(removed).toContain("[[marketplace.sources]]");
     expect(hasMcpServers(removed, ENTRIES)).toBe(false);
   });
+
+  test.each([
+    ['"""', "a text"],
+    ["'''", "a literal text"],
+  ])(
+    "a table named inside %s is %s of the user and stays, and so does the switch in it",
+    (quote) => {
+      const users = [
+        `instructions = ${quote}`,
+        "Ask before each search:",
+        "[mcp_servers.open-second-brain]",
+        "enabled = false",
+        "# not a comment",
+        "[mcp_servers.open-second-brain.tools.brain_search]",
+        'approval_mode = "prompt"',
+        quote,
+        "[cli]",
+        'greeting = "\\"\\"\\" is no quote of a text"',
+        "",
+      ].join("\n");
+      const names = Object.keys(ENTRIES);
+      expect(removeMcpServers(users, names)).toBe(users);
+      expect(declaresServer(users, names[0]!)).toBe(false);
+      const withOurs = upsertMcpServers(users, ENTRIES);
+      expect(withOurs).toContain(users.trimEnd());
+      expect(hasMcpServers(withOurs, ENTRIES)).toBe(true);
+      expect(removeMcpServers(withOurs, names).trimEnd()).toBe(users.trimEnd());
+    },
+  );
 });
 
 describe("hasMcpServers (drift check)", () => {

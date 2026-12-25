@@ -88,6 +88,33 @@ export function serializeMcpServerTable(name: string, entry: GrokMcpEntry): stri
   return lines.join("\n") + "\n";
 }
 
+/**
+ * Every string and comment of a text: the strings over several lines first,
+ * for their quotes begin like an empty one.
+ */
+const STRING_OR_COMMENT_RE =
+  /"""(?:[^"\\]|\\[\s\S]|"(?!""))*"""|'''(?:[^']|'(?!''))*'''|"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|#[^\n]*/g;
+
+/** A line, and whether it begins inside a string, where nothing in it is a header, a key or a comment. */
+interface TomlLine {
+  readonly line: string;
+  readonly inString: boolean;
+}
+
+function linesOf(toml: string): ReadonlyArray<TomlLine> {
+  const inside = new Set<number>();
+  let at = 0;
+  let last = 0;
+  for (const { 0: found, index } of toml.matchAll(STRING_OR_COMMENT_RE)) {
+    const breaks = found.split("\n").length - 1;
+    if (breaks === 0) continue;
+    at += toml.slice(last, index).split("\n").length - 1;
+    last = index;
+    for (let next = 1; next <= breaks; next += 1) inside.add(at + next);
+  }
+  return toml.split("\n").map((line, i) => ({ line, inString: inside.has(i) }));
+}
+
 /** A line of a comment, or an empty one. */
 const COMMENT_RE = /^\s*(?:#.*)?$/;
 
@@ -118,7 +145,11 @@ function ownedLines(toml: string, names: ReadonlyArray<string>): ReadonlyArray<O
     const empty = comments.every((line) => line.trim() === "");
     give(comments, empty ? ownerOf(table) : "rest");
   };
-  for (const line of toml.split("\n")) {
+  for (const { line, inString } of linesOf(toml)) {
+    if (inString) {
+      give([line], ownerOf(table));
+      continue;
+    }
     if (COMMENT_RE.test(line.trimEnd())) {
       comments.push(line);
       continue;
@@ -156,8 +187,8 @@ const textOf = (lines: ReadonlyArray<OwnedLine>): string =>
 
 /** Whether the text has the table of the server itself; one in a comment is none. */
 export function declaresServer(toml: string, name: string): boolean {
-  return toml.split("\n").some((line) => {
-    const table = serverTable(line);
+  return linesOf(toml).some(({ line, inString }) => {
+    const table = inString ? undefined : serverTable(line);
     return table?.name === name && table.part === "";
   });
 }
@@ -206,10 +237,9 @@ export function withHostLines(next: string, before: string, names: ReadonlyArray
       of === "host" && !own.some((there) => there.name === name && there.part === part),
   );
   if (lost.length === 0) return next;
-  const text = next
-    .split("\n")
-    .flatMap((line) => {
-      const table = serverTable(line);
+  const text = linesOf(next)
+    .flatMap(({ line, inString }) => {
+      const table = inString ? undefined : serverTable(line);
       const keys = lost.filter(({ name, part }) => part === "" && name === table?.name);
       return table?.part === "" ? [line, ...keys.map((key) => key.line)] : [line];
     })
