@@ -516,8 +516,10 @@ async function captureEvent(
     normalized.agentId !== undefined
       ? delegatedAgentName(opts.agent, normalized.agentId)
       : opts.agent;
-  const captureOpts: CaptureSessionLifecycleOptions = {
+  const closed = (): boolean => event?.closed() === true;
+  const captureOpts: SignalCaptureOptions = {
     ...opts,
+    stopped: closed,
     agent: capturingAgent,
     ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
   };
@@ -641,7 +643,7 @@ async function captureEvent(
     // Fact extraction runs strictly AFTER the boundary: only captured,
     // unsuppressed user text reaches the pattern table.
     const facts = extractFacts(promptText);
-    if (facts.length > 0) {
+    if (facts.length > 0 && !closed()) {
       const routed = routeExtractedFacts(
         vault,
         {
@@ -661,6 +663,7 @@ async function captureEvent(
           ...(opts.dryRun ? { dryRun: true } : {}),
           ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
           ...(event === undefined ? {} : { onLogRefused: event.tell }),
+          stopped: closed,
         },
         opts.configPath,
       );
@@ -696,7 +699,8 @@ async function captureEvent(
     normalized.event === "SessionEnd" &&
     normalized.sessionId !== undefined &&
     !opts.dryRun &&
-    event?.resumed !== true
+    event?.resumed !== true &&
+    !closed()
   ) {
     try {
       const searchConfig = resolveSearchConfig({
@@ -743,6 +747,7 @@ async function captureEvent(
       try {
         const turns = await readTranscriptTurns(normalized.transcriptPath);
         for (const turn of turns) {
+          if (closed()) break;
           if (turn.role !== "user" || turn.text === undefined) continue;
           if (boundary.suppressMessage(turn.text)) {
             counters.suppressed_messages++;
@@ -771,6 +776,7 @@ async function captureEvent(
               env: opts.env,
               ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
               ...(event === undefined ? {} : { onLogRefused: event.tell }),
+              stopped: closed,
             },
             opts.configPath,
           );
@@ -797,6 +803,7 @@ async function captureEvent(
     normalized.transcriptPath !== undefined &&
     mayWrite &&
     !opts.dryRun &&
+    !closed() &&
     resolveSessionHandoff()
   ) {
     try {
@@ -1176,7 +1183,7 @@ function captureMarkers(
   vault: string,
   payload: NormalizedPayload,
   text: string,
-  opts: CaptureSessionLifecycleOptions,
+  opts: SignalCaptureOptions,
   now: Date,
   dedup: DedupSource,
   counters: MutableCounters,
@@ -1209,7 +1216,7 @@ function captureMarkers(
 async function captureToolFeedback(
   vault: string,
   payload: NormalizedPayload,
-  opts: CaptureSessionLifecycleOptions,
+  opts: SignalCaptureOptions,
   now: Date,
   dedup: DedupSource,
   counters: MutableCounters,
@@ -1239,6 +1246,9 @@ async function captureToolFeedback(
   });
 }
 
+/** What the signals of one event are captured with; `stopped` ends their writes ({@link EventCapture.closed}). */
+type SignalCaptureOptions = CaptureSessionLifecycleOptions & { readonly stopped: () => boolean };
+
 /** The event's shared dedup index, built on first call (see `ensureDedup`). */
 type DedupSource = () => Map<string, DedupIndexEntry>;
 
@@ -1266,7 +1276,7 @@ interface MutableCounters {
 function emitSignal(
   vault: string,
   payload: NormalizedPayload,
-  opts: CaptureSessionLifecycleOptions,
+  opts: SignalCaptureOptions,
   now: Date,
   dedup: DedupSource,
   counters: MutableCounters,
@@ -1283,7 +1293,7 @@ function emitSignal(
     counters.signals_deduped++;
     return;
   }
-  if (opts.dryRun) return;
+  if (opts.dryRun || opts.stopped()) return;
   const sessionRef = sessionReference(payload);
   let result: ReturnType<typeof writeSignal>;
   try {

@@ -9,7 +9,11 @@ import { dirname, join } from "node:path";
 import * as fc from "fast-check";
 
 import * as log from "../../../src/core/brain/log.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { WRITE_APPROVAL_ENABLED_ENV_KEY } from "../../../src/core/paths/index.ts";
+import { clockFilePath } from "../../../src/core/store/clock-store.ts";
+import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import type { StoreEnv } from "../store/fixtures/store-env.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import {
@@ -340,4 +344,67 @@ test("a damaged line in the log holds no event back", async () => {
     recorded: "event",
   });
   expect(await capture(e, START, { eventId: "b", now: at(1) })).toMatchObject({ refused: false });
+});
+
+describe("a store whose lock another process holds", () => {
+  const LOCK_WAIT = "OPEN_SECOND_BRAIN_LOCK_WAIT_MS";
+  const PROMPT_OF_MANY = {
+    ...PROMPT,
+    prompt: [
+      '@o2b feedback positive topic=tabs principle="Use tabs"',
+      '@o2b feedback positive topic=spaces principle="Use no spaces"',
+      "see https://example.com/a and https://example.com/b",
+    ].join("\n"),
+  };
+  const facts = ["fact-url https://example.com/a active", "fact-url https://example.com/b active"];
+
+  test.each([
+    ["a prompt", () => PROMPT_OF_MANY, ["spaces Use no spaces active", "tabs Use tabs active"]],
+    ["a prompt without a marker", () => ({ ...PROMPT, prompt: facts.join(" ") }), []],
+    [
+      "an interrupted end",
+      (e: StoreEnv) => ({
+        ...END,
+        interrupted: true,
+        transcript_path: transcript(e, "s", ["see https://example.com/a", "https://example.com/b"]),
+      }),
+      [],
+    ],
+  ])("%s waits for it once, and is stored whole at the next attempt", async (_, payload, more) => {
+    const e = (env = MACHINES.store());
+    const wait = process.env[LOCK_WAIT];
+    undo.push(() => {
+      if (wait === undefined) delete process.env[LOCK_WAIT];
+      else process.env[LOCK_WAIT] = wait;
+    });
+    process.env[LOCK_WAIT] = "50";
+    const device = readDeviceId() ?? "";
+    const store = openStore({ root: e.storeRoot, device });
+    const target = clockFilePath(store.deviceStateDir, device);
+    mkdirSync(dirname(target), { recursive: true });
+    const release = acquireDirLock(target, {
+      staleMs: STORE_LOCK_STALE_MS,
+      budgetMs: 0,
+      label: "store lock",
+      remedy: "-",
+    });
+    let held = true;
+    const free = (): void => {
+      if (held) release();
+      held = false;
+    };
+    undo.push(free);
+    const refusals: unknown[] = [];
+    const options = {
+      eventId: "e1",
+      now: at(0),
+      onWriteRefused: (error: unknown) => refusals.push(error),
+    };
+    const event = payload(e);
+    expect(await capture(e, event, options)).toMatchObject({ refused: true, line: "none" });
+    expect(refusals).toHaveLength(1);
+    free();
+    expect(await capture(e, event, options)).toMatchObject({ refused: false, line: "written" });
+    expect(signals(e)).toEqual([...facts, ...more]);
+  });
 });

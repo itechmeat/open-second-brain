@@ -38,6 +38,12 @@ export interface EventCapture {
   tell(error: unknown): boolean;
   /** Whether a part was refused, so that no lifecycle line may be written. */
   held(): boolean;
+  /**
+   * Whether a part was refused for a cause that passes. The event is
+   * captured again as a whole, so no further part is begun: each would wait
+   * for the same lock.
+   */
+  closed(): boolean;
   /** The lifecycle line stands. */
   lineWritten(): void;
   /**
@@ -109,6 +115,7 @@ export async function captureNamedEvent<Result extends { readonly event: string 
     },
     tell,
     held: () => refused || lasting !== undefined,
+    closed: () => refused,
     lineWritten: () => {
       line = "written";
     },

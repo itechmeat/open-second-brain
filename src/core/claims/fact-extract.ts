@@ -336,6 +336,8 @@ export interface RouteFactsInput {
    * line and nobody else is told.
    */
   readonly onLogRefused?: (error: unknown) => void;
+  /** Asked before each fact: `true` leaves it and the rest to a later call of the caller. */
+  readonly stopped?: () => boolean;
   /**
    * Link-derived entity ids the CALLER resolved from this capture's
    * source page, in the page's first-occurrence (body) order
@@ -653,6 +655,7 @@ export function routeExtractedFacts(
   const targetDir = writeApprovalEnabled ? brainDirsForWrite(vault).pending : undefined;
 
   for (const fact of input.facts) {
+    if (input.stopped?.() === true) break;
     const hash = factDedupHash(fact);
     // Chain order: dedup -> durability -> staging -> write. A deduped item
     // never reaches the durability gate.
