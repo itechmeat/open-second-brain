@@ -78,6 +78,21 @@ describe("a stored payload", () => {
     expect(out.private).toBe(true);
   });
 
+  test("a cookie glued to curl's flag marks the row private as one beside the flag does", () => {
+    const region = fakeCredential("<private>", VALUE_CORE, "</private>");
+    for (const [cookie, isPrivate] of [
+      [`sid=${region}`, true],
+      [`sid=${VALUE_CORE}`, false],
+    ] as const) {
+      expect(safeContinuityPayload({ argv: ["curl", `-b${cookie}`, "-v"] })).toEqual({
+        payload: { argv: ["curl", REDACTION_PLACEHOLDER, "-v"] },
+        private: isPrivate,
+        redacted: true,
+      });
+      expect(safeContinuityPayload({ argv: ["curl", "-b", cookie] }).private).toBe(isPrivate);
+    }
+  });
+
   test("a flag about a credential, a working directory and a map by page keep their values", () => {
     const payload = {
       has_password: false,

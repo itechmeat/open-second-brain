@@ -110,9 +110,9 @@ export function safeContinuityPayload(
     let valueTaken = false;
     return Object.freeze(
       gluedCookiesHidden(items).map((item, index) => {
-        if (item !== items[index]) sawRedaction = true;
         valueTaken = itemHoldsCredential(items, index, valueTaken);
-        if (valueTaken || isSecret(item)) return hidden(item);
+        const glued = item !== items[index];
+        if (glued || valueTaken || isSecret(item)) return hidden(items[index]);
         const named = pairDeclaresCredential(item) || (cookieEntries && isCookieEntry(item));
         return named ? sanitizeRecord(item as Record<string, unknown>, true) : sanitizeValue(item);
       }),
