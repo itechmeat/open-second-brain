@@ -888,3 +888,60 @@ export function chunkMarkdown(
     warnings: Object.freeze(warnings),
   });
 }
+
+/** One closed HTML comment: half-open offsets into the text, both marks included. */
+export interface HtmlComment {
+  readonly start: number;
+  readonly end: number;
+  /** 1-based line of the opening mark. */
+  readonly line: number;
+}
+
+/**
+ * Every closed HTML comment of `text` outside code fences, in order. The
+ * fences are those of the chunker, and a mark inside one neither opens nor
+ * closes a comment, so a comment may hold a whole fence. A comment that is
+ * never closed is none: nothing after a stray opening mark is taken for a
+ * comment by mistake.
+ */
+export function findHtmlComments(text: string): ReadonlyArray<HtmlComment> {
+  const comments: HtmlComment[] = [];
+  if (!text.includes("<!--")) return Object.freeze(comments);
+
+  const lineStarts = [0];
+  for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) lineStarts.push(i + 1);
+  const { remaining } = extractFrontmatter(splitLines(text));
+  const fences: Array<{ readonly start: number; readonly end: number }> = [];
+  for (let i = 0; i < remaining.length; i++) {
+    if (!FENCE_RE.test(remaining[i]!.text)) continue;
+    const { end } = readCodeBlock(remaining, i);
+    fences.push({
+      start: lineStarts[remaining[i]!.num - 1]!,
+      end: lineStarts[remaining[end]!.num] ?? text.length,
+    });
+    i = end;
+  }
+
+  // Marks are looked up from left to right only, so one position in each
+  // list is enough.
+  let fence = 0;
+  let line = 0;
+  const findMark = (mark: string, from: number): number => {
+    let at = text.indexOf(mark, from);
+    while (at !== -1) {
+      while (fence < fences.length && fences[fence]!.end <= at) fence++;
+      if (fence >= fences.length || at < fences[fence]!.start) return at;
+      at = text.indexOf(mark, fences[fence]!.end);
+    }
+    return -1;
+  };
+  for (let start = findMark("<!--", 0); start !== -1;) {
+    // `<!-->` and `<!--->` are closed as well: their marks share hyphens.
+    const close = findMark("-->", start + 2);
+    if (close === -1) break;
+    while (line + 1 < lineStarts.length && lineStarts[line + 1]! <= start) line++;
+    comments.push(Object.freeze({ start, end: close + 3, line: line + 1 }));
+    start = findMark("<!--", close + 3);
+  }
+  return Object.freeze(comments);
+}
