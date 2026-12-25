@@ -523,8 +523,7 @@ async function takeLook(run: ObservedRun, record: WorkRecord): Promise<TakenLook
     if (record.place !== null) dropWorkRecord(storeId, record.session);
     return null;
   }
-  const before =
-    record.place === null && !read.complete ? { ...record.turns, read: null } : record.turns;
+  const before = read.complete ? record.turns : { ...record.turns, read: null };
   const { state, work } = readTurns(before, read.turns, {
     since: record.since,
     quotable: (turn) => wordsOf(shown, turn) !== null,

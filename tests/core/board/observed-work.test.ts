@@ -80,6 +80,20 @@ describe("observed work becomes a card", () => {
     ]);
   });
 
+  test("behind an entry longer than one look the evidence names no place among the turns", async () => {
+    const at = setup();
+    at.session.ask("read the whole log");
+    await at.session.event("prompt");
+    at.session.line("user", "x".repeat(8 * 1024 * 1024));
+    await at.session.event("turn-over");
+    await worked(at);
+    const answer = await at.session.event("turn-over");
+    expect(answer.failed).toEqual([]);
+    expect(only().evidence.map((e) => e.entry)).toMatchObject([
+      { quote: "fix the port in the settings", turn: null },
+    ]);
+  });
+
   test("a question, a failed edit, an edit without an answer and one outside git: no card", async () => {
     const at = setup();
     const file = { file_path: at.repository.path("a.ts") };

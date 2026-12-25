@@ -134,9 +134,11 @@ describe("reading on", () => {
     let { place } = look(path, null);
     appendFileSync(path, said("long", LOOK_BYTES + 10) + said("two"));
     const first = look(path, place);
-    expect([first.said, first.whole]).toEqual([[], false]);
+    expect([first.said, first.whole, first.complete]).toEqual([[], false, false]);
     place = first.place;
-    expect(look(path, place).said.map((l) => l.text)).toEqual(["two"]);
+    const second = look(path, place);
+    expect(second.said.map((l) => l.text)).toEqual(["two"]);
+    expect(second.complete).toBe(true);
     expect(claude.readTurnAt!(path, one.length)).toBeNull();
   });
 

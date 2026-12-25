@@ -236,7 +236,7 @@ export function readLinesOn(path: string, place: TranscriptPlace | null): LinesR
       state: "read",
       lines,
       place: { offset, seal: sealOf(fd, offset) },
-      complete: place !== null || from === 0,
+      complete: passed === start && (place !== null || from === 0),
       whole: offset === size,
     };
   });
