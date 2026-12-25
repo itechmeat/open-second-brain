@@ -30,7 +30,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
@@ -630,6 +630,61 @@ describe("a rename beside another writer", () => {
     },
     CLI_SPAWN_BUDGET_MS,
   );
+
+  test.each(["the repeat of a move", "the cleanup of a failed move"])(
+    "%s and a move of another process between its two names leave the note",
+    async (step) => {
+      note("Projects/Old.md", "body\n");
+      const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));
+      const repeats = step === "the repeat of a move";
+      if (repeats) fs.linkSync(from!, to!);
+      const lifecycle = join(import.meta.dir, "../../../../src/core/brain/notes/lifecycle.ts");
+      // The other process drops the name this one is about to rely on.
+      const [there, here] = repeats ? [to, from] : [from, to];
+      const script =
+        `import { relocateFileBytes } from ${JSON.stringify(lifecycle)};\n` +
+        `try { relocateFileBytes(${JSON.stringify(there)}, ${JSON.stringify(here)}, "note", true); } ` +
+        `catch (err) { process.stdout.write(String(err)); }\n`;
+      const file = join(vault, "..", `${basename(vault)}-other.ts`);
+      writeFileSync(file, script);
+      const unlink = fs.unlinkSync;
+      const dropped = repeats ? from : to;
+      let other: string | undefined;
+      const spy = spyOn(fs, "unlinkSync").mockImplementation((path) => {
+        if (!repeats && path === from) {
+          throw Object.assign(new Error("EACCES: unlink"), { code: "EACCES" });
+        }
+        if (path === dropped && other === undefined) {
+          const child = Bun.spawnSync([process.execPath, file], {
+            env: { ...process.env, OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "50" },
+          });
+          expect(child.stderr.toString()).toBe("");
+          other = child.stdout.toString();
+        }
+        unlink(path);
+      });
+      try {
+        await rename().catch(() => {});
+      } finally {
+        spy.mockRestore();
+        rmSync(file, { force: true });
+      }
+      expect(other).toContain("another writer on this machine holds it");
+      const left = [from!, to!].filter((path) => existsSync(path));
+      expect(left.map((path) => fs.readFileSync(path, "utf8"))).toEqual(["body\n"]);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+
+  test("a linking note that is gone before its rewrite is no failure", async () => {
+    note("Projects/Old.md", "body\n");
+    note("Projects/Ref.md", "see [[Projects/Old]]\n");
+    const ref = join(vault, "Projects/Ref.md");
+    const result = await withStepBeforeLock(ref, () => rmSync(ref), rename);
+    expect(result.applied).toBe(true);
+    expect(result.references.rewriteFailures).toEqual([]);
+    expect(existsSync(ref)).toBe(false);
+  });
 
   test("text that reached a linking note after it was read stays", async () => {
     note("Projects/Old.md", "body\n");

@@ -197,7 +197,7 @@ import {
 } from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
-import { refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
+import { noteLockTarget, refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import {
   NOTE_TARGET_POLICY_MEMBERS,
@@ -837,7 +837,8 @@ function relocateBytes(
  * the source between the new name and the drop of the old one would go
  * with the old one. `onCreated` runs once the name `toAbs` is made: a
  * failure without it made nothing there, and a file of that name is
- * another writer's.
+ * another writer's. With both names there already, both are held: a move the
+ * other way drops the other one.
  */
 export function relocateFileBytes(
   fromAbs: string,
@@ -846,10 +847,23 @@ export function relocateFileBytes(
   sameEntry: boolean,
   onCreated?: () => void,
 ): void {
-  withNoteLock(fromAbs, () => {
+  const move = (): void => {
     mkdirSync(dirname(toAbs), { recursive: true });
     moveName(fromAbs, toAbs, label, sameEntry, onCreated);
-  });
+  };
+  if (sameEntry) withBothNames(fromAbs, toAbs, move);
+  else withNoteLock(fromAbs, move);
+}
+
+/**
+ * Run `fn`, which drops one of two names of a note because the other one
+ * stands, while no other writer can drop that one. Every caller takes the
+ * two locks in one order, so two moves of opposite direction do not wait
+ * for each other.
+ */
+function withBothNames<T>(a: string, b: string, fn: () => T): T {
+  const [first, second] = noteLockTarget(a) <= noteLockTarget(b) ? [a, b] : [b, a];
+  return withNoteLock(first, () => withNoteLock(second, fn));
 }
 
 /**
@@ -957,13 +971,15 @@ function entryOf(path: string): string | null {
 export function takeBackName(fromAbs: string, toAbs: string, toRel: string): string {
   try {
     if (lstatSync(toAbs, { throwIfNoEntry: false }) === undefined) return "";
-    if (!existsSync(fromAbs)) return `; the destination name ${toRel} holds the moved bytes`;
-    const dropped = withNoteLock(toAbs, () => {
-      if (!holdsNothingOfItsOwn(toAbs, fromAbs)) return false;
+    return withBothNames(fromAbs, toAbs, () => {
+      // Asked under both locks: a repeat of the move may have dropped the old name.
+      if (!existsSync(fromAbs)) return `; the destination name ${toRel} holds the moved bytes`;
+      if (!holdsNothingOfItsOwn(toAbs, fromAbs)) {
+        return `; ${toRel} was changed meanwhile, so it stays as well`;
+      }
       unlinkSync(toAbs);
-      return true;
+      return "";
     });
-    return dropped ? "" : `; ${toRel} was changed meanwhile, so it stays as well`;
   } catch (cleanup) {
     return (
       `; the destination name ${toRel} was written before the fault and ` +

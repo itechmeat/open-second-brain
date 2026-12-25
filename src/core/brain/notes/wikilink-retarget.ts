@@ -558,6 +558,10 @@ export function retargetWikilinks(
       });
       if (wrote) rewritten.push(file.rel);
     } catch (err) {
+      // Gone since the walk read it: it links to nothing any more.
+      if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT" && !existsSync(file.abs)) {
+        continue;
+      }
       failed.push({ path: file.rel, reason: err instanceof Error ? err.message : String(err) });
     }
   }
