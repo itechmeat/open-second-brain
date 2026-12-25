@@ -86,6 +86,11 @@ The outbox SHALL lie in the state folder of this device, readable only by its ow
 - **WHEN** the settings of the store cannot be read while an event waits
 - **THEN** the event stays in the outbox and is captured once they can be read
 
+#### Scenario: A store that is damaged
+
+- **WHEN** an event waits on a machine without a vault, and the identity of its store cannot be read
+- **THEN** the event is not dropped as on a machine without a store, and is set aside with the reason after three attempts
+
 #### Scenario: One vault out of reach
 
 - **WHEN** the oldest event belongs to a store that cannot be written and a newer one to a store that can
@@ -95,7 +100,7 @@ The outbox SHALL lie in the state folder of this device, readable only by its ow
 
 - **WHEN** a session ran in a folder linked to a vault, and the folder is removed before its events are captured
 - **THEN** they are stored in that vault under the project of the folder, and the work lines of the session end
-- **AND** when that vault is gone as well, they are set aside with that reason and stored nowhere else
+- **AND** when that vault is gone as well, they are set aside with that reason and stored nowhere else, except on a machine whose brain is the store, which captures them there
 
 #### Scenario: Signals that wait for approval
 

@@ -32,8 +32,9 @@ import { defaultConfigPath } from "../src/core/config.ts";
  *   - FAIL-OPEN: it prints nothing (a session end carries no context) and
  *     never blocks the end. No store, or a machine not on it: nothing. Any
  *     other failure is one line in the device-local hook audit (the
- *     vault's hook audit when no store can be inspected), and for the
- *     worker an exit code as well (`lib/session-end-part.ts`).
+ *     vault's hook audit when no store can be inspected, none when no
+ *     vault is known either), and for the worker an exit code as well
+ *     (`lib/session-end-part.ts`).
  */
 
 import { sessionStamp } from "../src/core/text/index.ts";

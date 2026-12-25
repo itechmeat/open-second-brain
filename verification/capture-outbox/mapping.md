@@ -55,8 +55,8 @@ After every step the replay compares:
 
 5. What `inspectCaptureOutbox` lists: how many events wait, how many are parked, and
    the waiting ends, each by the short name of its session (`captureSessionKey`). A
-   waiting start behind an end takes that end off the list, because the session runs
-   again. A parked start does not.
+   start behind an end, waiting or parked, takes that end off the list, because the
+   session runs again.
 
 The variables `crashes`, `refusals`, `found`, `seconds`, `omitted`, `endedRunning`,
 `idx` and `act` are the model's own. An attempt number and the flags `at`, `awaited`

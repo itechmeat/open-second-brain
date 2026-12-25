@@ -46,10 +46,13 @@ Specification, requirement "A repeated capture stores nothing twice".
 
 Specification, requirement "A broken event does not hold up the others".
 
-> An event that cannot be read, or whose capture failed or crashed three times, SHALL be set aside with a note that names the kind of error and the time and holds nothing of the event's text. A refused write SHALL not count as a failure of the event.
+> An event that cannot be read, or whose capture failed or crashed three times, SHALL be set aside with a note that names the kind of error and the time and holds nothing of the event's text. A write refused for a temporary cause SHALL not count as a failure of the event; a lasting refusal SHALL.
 
 > **WHEN** the store refuses writes during ten hook runs
 > **THEN** every event still waits, and none was set aside
+
+`refusalParksNothing` is about the refusals for a temporary cause. A lasting one is an
+attempt that failed.
 
 ## S4. The parts of a session end
 
@@ -98,6 +101,7 @@ Design, decision 2.7.
 
 Declarations only: `CaptureEntry` with `id`, `at`, `payload` and `transcriptBytes`;
 `writeCaptureEntry`, `drainCaptureOutbox` and `captureClaimedEntry` with
-`CaptureSteps` (`capture`, `endParts`), `CaptureOutcome` (`done`, `refused`),
-`CaptureContext` (`othersAt`, `resumed`) and `CAPTURE_MAX_ATTEMPTS`;
+`CaptureSteps` (`capture`, `endParts`), `CaptureOutcome` (`done`, `refused`,
+`unfinished`), `CaptureContext` (`othersAt`, `resumed`, `relaunched`) and
+`CAPTURE_MAX_ATTEMPTS`;
 `findLifecycleLine` with `byEventId`, `endedWithin` and `resumedAfter`.

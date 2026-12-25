@@ -181,7 +181,8 @@ not cover:
    so the capture of two events in a row is covered only where the first of them is the
    history behind an initial state, as in `ended`, `aside`, `echoed`, `behindParked` and
    `behindLost`;
-2. three refused attempts, except from `worn`: from `refused` they take nine steps;
+2. three refused attempts of an end whose line stands, each refused at its end parts:
+   from `refused` they take nine steps;
 3. the whole way of the next worker behind a child that has outlived its own worker and
    captured to its end.
 
@@ -249,5 +250,6 @@ Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts` pins.
 The twenty-five checks of `checks.json` ran one after the other in 848 seconds on a
 development machine of 16 cores at a load of about 9. The longest were `noEventLost`
 with 252 seconds, `endPartsRun` with 174 and `refusalParksNothing` with 122. About 9 seconds of each check are the start of the checker. The sum stays within the
-900 seconds rule 13 allows a leg of 30 minutes. The time on the run of the pull request
-is not measured yet.
+900 seconds rule 13 allows a leg of 30 minutes. The times of the
+checks and of the trace rederivation (`traces.ts --check`) are measured on the run of
+the pull request, and a leg that takes too long there is split.
