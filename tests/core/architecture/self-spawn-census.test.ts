@@ -47,6 +47,7 @@ const SITES: Readonly<Record<string, string>> = Object.freeze({
     "the automatic store migration worker, the self-heal upgrade and the self-heal reindex",
   "hooks/session-capture.ts":
     "the deferred session capture worker and the anticipatory refresh worker (`--anticipate`)",
+  "hooks/view-render.ts": "the hourly view pass of a session start (`--pass`)",
 });
 
 /**

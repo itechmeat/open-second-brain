@@ -13,9 +13,14 @@
 export interface ProjectHistoryRepositoryGroup extends Pick<
   typeof import("./git/reader.ts"),
   | "GIT_PROBE_TIMEOUT_MS"
+  | "checkoutStateOf"
   | "derivedStoreGitState"
+  | "holdsCommit"
+  | "readCheckoutState"
   | "readGitRepositoryLayout"
   | "readGitWorkspaceIdentity"
+  | "readLocalBranches"
+  | "readNewestCommitSubjects"
 > {}
 
 /** The history group: the ingest of commits and tags, their records and the decisions they state. */
@@ -50,6 +55,12 @@ export interface ProjectHistoryCodegraphGroup
     >,
     Pick<typeof import("./partner/codegraph-report.ts"), "buildCodegraphReport"> {}
 
+/** The resume group: what a session start says of a project, from what its caller read. */
+export interface ProjectHistoryResumeGroup
+  extends
+    Pick<typeof import("./resume/block.ts"), "resumeBlock">,
+    Pick<typeof import("./resume/records.ts"), "digestRecord" | "handoffRecord"> {}
+
 /** The groups of the handle by name. */
 export interface ProjectHistoryGroups {
   readonly repository: ProjectHistoryRepositoryGroup;
@@ -57,6 +68,7 @@ export interface ProjectHistoryGroups {
   readonly architecture: ProjectHistoryArchitectureGroup;
   readonly noteHistory: ProjectHistoryNoteHistoryGroup;
   readonly codegraph: ProjectHistoryCodegraphGroup;
+  readonly resume: ProjectHistoryResumeGroup;
 }
 
 /** The name of a group of the handle. */
@@ -78,6 +90,7 @@ export interface ProjectHistoryHandle {
   architecture(): Promise<ProjectHistoryArchitectureGroup>;
   noteHistory(): Promise<ProjectHistoryNoteHistoryGroup>;
   codegraph(): Promise<ProjectHistoryCodegraphGroup>;
+  resume(): Promise<ProjectHistoryResumeGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends ProjectHistoryGroupName>(
     ...names: ReadonlyArray<K>
@@ -91,9 +104,14 @@ export function openProjectHistory(): ProjectHistoryHandle {
       const reader = await import("./git/reader.ts");
       return {
         GIT_PROBE_TIMEOUT_MS: reader.GIT_PROBE_TIMEOUT_MS,
+        checkoutStateOf: reader.checkoutStateOf,
         derivedStoreGitState: reader.derivedStoreGitState,
+        holdsCommit: reader.holdsCommit,
+        readCheckoutState: reader.readCheckoutState,
         readGitRepositoryLayout: reader.readGitRepositoryLayout,
         readGitWorkspaceIdentity: reader.readGitWorkspaceIdentity,
+        readLocalBranches: reader.readLocalBranches,
+        readNewestCommitSubjects: reader.readNewestCommitSubjects,
       };
     },
     async history(): Promise<ProjectHistoryHistoryGroup> {
@@ -140,6 +158,17 @@ export function openProjectHistory(): ProjectHistoryHandle {
         GRAPH_HEALTH_CODES: health.GRAPH_HEALTH_CODES,
         summarizeGraphHealth: health.summarizeGraphHealth,
         buildCodegraphReport: report.buildCodegraphReport,
+      };
+    },
+    async resume(): Promise<ProjectHistoryResumeGroup> {
+      const [block, records] = await Promise.all([
+        import("./resume/block.ts"),
+        import("./resume/records.ts"),
+      ]);
+      return {
+        resumeBlock: block.resumeBlock,
+        digestRecord: records.digestRecord,
+        handoffRecord: records.handoffRecord,
       };
     },
     async groups<K extends ProjectHistoryGroupName>(

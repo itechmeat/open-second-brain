@@ -14,9 +14,9 @@
  *    `stat` and its dream summary is unchanged.
  *  - **Cheap off the writer.** The pass reads the writer records first and
  *    stops there on any other machine (`render.ts`).
- *  - **Throttled from hooks.** The session-start trigger runs at most once
- *    an hour per device; the stamp is written before the pass, so a pass
- *    that dies does not retry at every session start.
+ *  - **At most hourly from a session start.** The hook asks `start-pass.ts`
+ *    for the hour's pass and runs it in a process of its own; the pass
+ *    itself does not ask again.
  *  - **Bounded.** A trigger may pass a time budget; the pass stops between
  *    pages once it runs out, and the rest wait for the next pass.
  *  - **Fail open.** Every failure of the pass is returned as
@@ -27,16 +27,11 @@
  *    not a render failure.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { withConfigFile } from "../paths/index.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
-import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS } from "./constants.ts";
-import { VIEW_STATE_DIR } from "../paths/index.ts";
 import type { BoardPageStep } from "../pulse/index.ts";
 import {
   isMissingOperation,
@@ -57,8 +52,14 @@ interface AutoViewPassOptions extends ViewAutoPorts {
   /** Stop between pages once this many milliseconds have passed. */
   readonly budgetMs?: number;
   /**
-   * Called once the store is known to be in use here and the pass is not
-   * throttled, before anything is read: a dream pass opens its `view`
+   * End a read of the store, and the pass with it, once this many
+   * milliseconds have passed. A pass that has a ceiling passes it here: its
+   * timer cannot fire while the store is read.
+   */
+  readonly ceilingMs?: number;
+  /**
+   * Called once the store is known to be in use here, before anything is
+   * read: a dream pass opens its `view`
    * progress stage there.
    */
   readonly onStart?: () => void;
@@ -76,34 +77,7 @@ export type AutoViewOptions = AutoViewPassOptions &
     | { readonly trigger: "dream" | "worker"; readonly boardPage: BoardPageStep | null }
   );
 
-export type AutoViewResult =
-  | ViewPassReport
-  | { readonly status: "throttled" }
-  | { readonly status: "error"; readonly error: string };
-
-function autoPassPath(store: StoreHandle): string {
-  return join(store.deviceStateDir, VIEW_STATE_DIR, VIEW_AUTO_PASS_FILE);
-}
-
-/** Whether the hourly hook pass ran recently; records this one when not. */
-function throttled(store: StoreHandle, nowMs: number): boolean {
-  const path = autoPassPath(store);
-  try {
-    const last = (JSON.parse(readFileSync(path, "utf8")) as { at?: unknown }).at;
-    if (
-      typeof last === "number" &&
-      nowMs - last >= 0 &&
-      nowMs - last < VIEW_AUTO_PASS_INTERVAL_MS
-    ) {
-      return true;
-    }
-  } catch {
-    // never ran, or unreadable: run now
-  }
-  mkdirSync(join(store.deviceStateDir, VIEW_STATE_DIR), { recursive: true });
-  writeFileSync(path, `${JSON.stringify({ at: nowMs })}\n`);
-  return false;
-}
+export type AutoViewResult = ViewPassReport | { readonly status: "error"; readonly error: string };
 
 /** The opened store, or `null` when this machine does not use one. */
 function storeInUse(host: ViewPassHost, configPath: string | undefined): StoreHandle | null {
@@ -156,9 +130,6 @@ function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
     );
     const store = storeInUse(host, options.configPath);
     if (store === null) return null;
-    if (options.trigger === "session-start" && throttled(store, now())) {
-      return { status: "throttled" };
-    }
     // The budget runs from the start of the pass, the transition import
     // below included: the whole pass is synchronous, so nothing else can
     // stop it inside the hook's ceiling. Measured on the pass's own clock.
@@ -183,6 +154,7 @@ function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
     steps.collectGarbage();
     const target = host.viewTarget(store.root, options.configPath, vault);
     const budget = options.budgetMs;
+    const ceiling = options.ceilingMs;
     const report = runViewPass(store, {
       target: target?.dir ?? null,
       ...(target !== null ? { targetOrigin: target.origin } : {}),
@@ -197,6 +169,7 @@ function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
       ...(budget !== undefined
         ? { shouldStop: () => now() - started > budget, deadlineMs: started + budget }
         : {}),
+      ...(ceiling !== undefined ? { readUntilMs: started + ceiling } : {}),
     });
     // The board's page, while it exists, at the end of a dream pass or a
     // migration worker's pass, inside what is left of the budget, failing
@@ -254,8 +227,6 @@ export function describeAutoView(result: AutoViewResult): string {
       return "this machine just took the view writer role; it renders from its next pass";
     case "no-target":
       return "no view folder is configured";
-    case "throttled":
-      return "the view was rendered less than an hour ago";
   }
 }
 

@@ -1,7 +1,8 @@
 /**
- * The `view-render` SessionStart hook: on the view writer it renders the
- * human view, prints nothing and exits 0; a failure is one line in the
- * device-local hook audit, and the hook still exits 0.
+ * The render pass the `view-render` SessionStart hook starts (`--pass`): on
+ * the view writer it renders the human view, prints nothing and exits 0; a
+ * failure is one line in the device-local hook audit, and it still exits
+ * 0. How the hook starts it stands in `view-render-worker.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -12,8 +13,6 @@ import { fileURLToPath } from "node:url";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { deviceStateDirFor } from "../../src/core/store/store-paths.ts";
-import { VIEW_AUTO_PASS_FILE } from "../../src/core/view/constants.ts";
-import { VIEW_STATE_DIR } from "../../src/core/paths/index.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
 import { claimViewWriter } from "../helpers/view-writer.ts";
 import { homeEnv } from "../helpers/platform.ts";
@@ -46,8 +45,8 @@ function env(view: string): Record<string, string> {
   };
 }
 
-async function runHook(view: string): Promise<{ stdout: string; exit: number }> {
-  const proc = Bun.spawn(["bun", "run", join(HOOKS_DIR, "view-render.ts")], {
+async function runPass(view: string): Promise<{ stdout: string; exit: number }> {
+  const proc = Bun.spawn(["bun", "run", join(HOOKS_DIR, "view-render.ts"), "--pass"], {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
@@ -59,7 +58,7 @@ async function runHook(view: string): Promise<{ stdout: string; exit: number }> 
   return { stdout, exit: await proc.exited };
 }
 
-describe("view-render hook", () => {
+describe("the pass of the view-render hook", () => {
   test("renders on the writer, prints nothing, and audits a failure while still exiting 0", async () => {
     const root = join(parent, "store");
     const { storeId } = initStore({ root });
@@ -84,14 +83,12 @@ describe("view-render hook", () => {
     ).toBe("waiting-for-claim");
 
     const view = join(parent, "view");
-    const ok = await runHook(view);
+    const ok = await runPass(view);
     expect(ok).toEqual({ stdout: "", exit: 0 });
     expect(existsSync(join(view, "about-me.md"))).toBe(true);
 
-    // A view folder inside the store fails; the hook says nothing and audits it.
-    // Clear the auto-pass throttle stamp so the second run is not throttled.
-    rmSync(join(store.deviceStateDir, VIEW_STATE_DIR, VIEW_AUTO_PASS_FILE));
-    const bad = await runHook(join(root, "shared", "view"));
+    // A view folder inside the store fails; the pass says nothing and audits it.
+    const bad = await runPass(join(root, "shared", "view"));
     expect(bad).toEqual({ stdout: "", exit: 0 });
     const auditDir = join(deviceStateDirFor(storeId, dirs), "hook-audit");
     const lines = readdirSync(auditDir).flatMap((f) =>

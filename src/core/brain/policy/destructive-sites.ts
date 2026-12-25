@@ -351,6 +351,17 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "destroying anything.",
     },
 
+    "src/core/brain/notes/pending/settlement.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "the interests of the agents whose staged writes wait for review, in this device's state " +
+        "folder and never in a vault: a rename claims one for a report and gives a claim back " +
+        "whose holder is gone, and the removal follows the written report, or 90 days without a " +
+        "verdict. The staged entry and the row of its verdict stay where they are; a lost " +
+        "interest costs one report.",
+    },
+
     "src/core/delivery/anticipatory-queue.ts": {
       calls: ["renameSync", "unlinkSync"],
       recovery: UNARCHIVED_BRAIN,

@@ -40,8 +40,16 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync 
 import { basename, dirname, join } from "node:path";
 
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../fs-atomic.ts";
+import { BRAIN_ROOT_REL } from "../../../fs/index.ts";
 import { ensureInsideVault } from "../../../path-safety.ts";
-import { parseFrontmatter, readPageToReplace, writeFrontmatterAtomic } from "../../../vault.ts";
+import {
+  brainPathsIn,
+  linkTargetsIn,
+  parseFrontmatter,
+  readPageToReplace,
+  vaultPagesNamedIn,
+  writeFrontmatterAtomic,
+} from "../../../vault.ts";
 import type { FrontmatterMap } from "../../../text/index.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
@@ -74,12 +82,18 @@ import {
   removeLanePage,
   writeLaneText,
 } from "../../../store/lane-pages.ts";
-import { lanePagesInStore } from "../../../store/lane-entry-store.ts";
 import {
   assertStagedTargetsAtReach as stagedTargetsAtReach,
   type StagedEntryReads,
 } from "./staged-reach.ts";
 import { signalRawShape } from "../../../store/dual-write-records.ts";
+import {
+  isPrivateEntry,
+  laneTextLandsPrivate,
+  lanePagesInStore,
+} from "../../../store/lane-entry-store.ts";
+import { PRIVATE_REGION_PLACEHOLDER } from "../../../redactor.ts";
+import type { SettledWrite, StagedWritePort } from "./settlement.ts";
 import { spellingsOf } from "../../../short-name.ts";
 
 export { PENDING_STAGE_CONFLICT_CODE, PendingStageConflictError } from "../../../paths/index.ts";
@@ -315,12 +329,16 @@ export interface StageForReviewResult {
  * by the lane's deterministic pending id. A target already held by an
  * open entry refuses with {@link PendingStageConflictError} - the queue
  * never silently replaces one proposal with another.
+ *
+ * `onStaged` hears of the staged write, for a caller whose owner wants the
+ * agent told what became of it (`settlement.ts`).
  */
 export function stageForReview(
   vault: string,
   lane: ReviewLane,
   publishTarget: string,
   render: () => string,
+  onStaged?: StagedWritePort,
 ): StageForReviewResult {
   if (lane === REVIEW_LANE.signals) {
     throw new PendingTargetPathError(
@@ -338,7 +356,8 @@ export function stageForReview(
     lane === REVIEW_LANE.notes
       ? encodePendingTargetPath(stripMarkdownSuffix(publishTarget))
       : basename(publishTarget).replace(/\.md$/i, "");
-  const date = new Date().toISOString().slice(0, "YYYY-MM-DD".length);
+  const at = new Date();
+  const date = at.toISOString().slice(0, "YYYY-MM-DD".length);
   const prefix = lane === REVIEW_LANE.notes ? "note-" : "ing-";
   const pendingId = `${prefix}${date}-${suffix}`;
   if (!PENDING_LANE_ID_RE.test(pendingId)) {
@@ -375,8 +394,46 @@ export function stageForReview(
   }
   // A staged note or ingest page is a pending-lane page: a store record
   // on a store-only machine (task 2.10 WP6).
-  writeLaneText(vault, stagedPath, render());
+  const text = render();
+  writeLaneText(vault, stagedPath, text);
+  onStaged?.({
+    lane,
+    id: pendingId,
+    target: publishTarget,
+    private: laneTextLandsPrivate(vault, stagedPath, text),
+    at,
+  });
   return { pendingId, path: stagedPath };
+}
+
+/**
+ * Whether what became of a settled entry must be told without its path and
+ * reason: the page it was published as, or the retired copy of a rejected
+ * one, is private by now or not there to tell, or the reason or the page at
+ * its path names something private.
+ */
+export function settledEntryIsPrivate(vault: string, write: SettledWrite): boolean {
+  const { id, target, rejected, reason } = write;
+  if (!PENDING_LANE_ID_RE.test(id)) return true;
+  const at = rejected ? join(brainDirs(vault).retired, `${id}.md`) : join(vault, target);
+  const path = ensureInsideVault(at, vault);
+  if (!lanePageExists(vault, path)) return true;
+  const links = linkTargetsIn(reason);
+  const isPageThere = (page: string): boolean => lanePageExists(vault, join(vault, page));
+  // One with a blank may be the rest of a sentence.
+  const isPage = (page: string): boolean => !/\s/.test(page) || isPageThere(page);
+  // The reason is judged as it is told: without its private regions.
+  const [{ retired_reason: _, ...fields }, body] = parseLanePage(vault, path);
+  const told = {
+    target,
+    reason: reason.replaceAll(PRIVATE_REGION_PLACEHOLDER, ""),
+    // The judge knows a path only as a text of its own, and no link in code
+    // or by the folder of a lane.
+    paths: [...brainPathsIn(reason).filter(isPage), ...vaultPagesNamedIn(vault, reason)],
+    links: links.map((target) => `[[${target}]]`),
+    linked: links.map((target) => `${BRAIN_ROOT_REL}/${target}.md`).filter(isPageThere),
+  };
+  return isPrivateEntry(vault, { ...fields, told }, body);
 }
 
 /**
@@ -751,6 +808,7 @@ function recordResolutionRow(
     verdict,
     source: REVIEW_DOOR_SOURCE,
     reason,
+    correlation_id: id,
   });
   if (!appended.logged) {
     writeNotesWarning(

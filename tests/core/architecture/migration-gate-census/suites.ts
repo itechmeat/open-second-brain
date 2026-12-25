@@ -372,7 +372,7 @@ async function runHook(
     // bare test timeout; the hook's exit decides, not its pipes
     // (`spawnWithLimit`).
     const { stderr, returncode: code } = await spawnWithLimit(
-      [process.execPath, "run", join(HOOKS_DIR, `${hook}.ts`)],
+      [process.execPath, "run", join(HOOKS_DIR, `${hook}.ts`), ...(WORK_ARGS[hook] ?? [])],
       {
         env: { ...process.env, ...run.env } as Record<string, string>,
         // The hook's cwd outside the run's folder: a SessionStart hook leaves a
@@ -390,6 +390,9 @@ async function runHook(
     return result;
   });
 }
+
+/** The hooks that leave their work to a process of the same script: the work is what the gate is asked about. */
+const WORK_ARGS: Readonly<Record<string, ReadonlyArray<string>>> = { "view-render": ["--pass"] };
 
 const HOOKS_DIR = join(import.meta.dir, "..", "..", "..", "..", "hooks");
 

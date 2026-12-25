@@ -11,6 +11,7 @@
 
 import { join, relative, resolve } from "node:path";
 
+import type { CheckoutState } from "../audit/lineage/git-identity.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { stripPrivateAndSignIn, stripSignInSecretsIn } from "../redactor.ts";
 import { formatFrontmatter } from "../vault.ts";
@@ -39,6 +40,21 @@ export interface WriteHandoffNoteInput extends HandoffNoteOptions {
    * (continuity-hygiene-freshness suite).
    */
   readonly sourcePaths?: ReadonlyArray<string>;
+  /** The project key of the session's folder. */
+  readonly project?: string;
+  /**
+   * The state of the checkout the session ended in, stored as flat
+   * `workspace_*` fields; `null` when its folder attests none. Absent for a
+   * note that is derived again: the page keeps the project and the state it
+   * was written with.
+   */
+  readonly workspace?: CheckoutState | null;
+  /**
+   * Whether `project` and `workspace` are of the folder the caller stands in,
+   * because nothing names the session's: they fill a page that holds neither
+   * and replace nothing.
+   */
+  readonly placeAssumed?: boolean;
   /**
    * Exact page path to (over)write instead of the default
    * `Brain/handoffs/<date>-<scope>.md` - the targeted-recompile
@@ -52,6 +68,26 @@ export interface HandoffNoteResult {
   readonly path: string;
   readonly scope: string;
   readonly content: string;
+}
+
+/** The frontmatter fields of {@link WriteHandoffNoteInput.workspace}. */
+const WORKSPACE_FIELDS = {
+  repository: "workspace_repository",
+  branch: "workspace_branch",
+  commit: "workspace_commit",
+  device: "workspace_device",
+} as const satisfies Record<keyof CheckoutState, string>;
+
+/** Where the session ran, as its page holds it. */
+const PLACE_FIELDS: ReadonlyArray<string> = ["project", ...Object.values(WORKSPACE_FIELDS)];
+
+function workspaceFields(state: CheckoutState): Record<string, string> {
+  return Object.fromEntries(
+    (Object.keys(WORKSPACE_FIELDS) as (keyof CheckoutState)[]).flatMap((key) => {
+      const value = state[key];
+      return value === undefined ? [] : [[WORKSPACE_FIELDS[key], value]];
+    }),
+  );
 }
 
 const MAX_LINES_PER_SECTION = 5;
@@ -169,6 +205,8 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
   const dir = join(vault, "Brain", "handoffs");
   const path = input.targetPath ?? join(dir, `${isoDate(now)}-${scope}.md`);
   const body = buildHandoffNote(input.turns, input);
+  const held = input.placeAssumed === true ? withHeldFields(vault, path, {}) : {};
+  const { project, workspace } = PLACE_FIELDS.some((field) => field in held) ? {} : input;
   // The frontmatter is a MAP handed to the shared emitter, not a string
   // assembled here. The hand-rolled version quoted the caller-supplied
   // scalars with `JSON.stringify` to stop a YAML-significant character
@@ -184,13 +222,21 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
     agent: input.agent,
     created_at: isoSecond(now),
     turns: input.turns.length,
+    ...(project !== undefined ? { project } : {}),
+    ...(workspace ? workspaceFields(workspace) : {}),
     ...(changedPrivatePage(vault, input.turns) ? { visibility: REMOTE_DENY_VISIBILITY_TOKEN } : {}),
     ...(input.sourcePaths !== undefined && input.sourcePaths.length > 0
       ? computeSourceStamp(vault, input.sourcePaths)
       : {}),
   };
-  // The stamp is written only when source paths were given.
-  const metadata = withHeldFields(vault, path, rendered, ["source_paths", "source_hashes"]);
+  // The stamp is written only when source paths were given. A write that
+  // asked for the checkout replaces what the page held of it whole, with
+  // nothing where the folder is no repository.
+  const metadata = withHeldFields(vault, path, rendered, [
+    "source_paths",
+    "source_hashes",
+    ...(workspace !== undefined ? PLACE_FIELDS : []),
+  ]);
   // `overwrite` because both callers re-derive in place: the SessionEnd
   // hook rewrites the day's note and the targeted-recompile executor
   // refreshes an existing one by path. The atomic writer creates the

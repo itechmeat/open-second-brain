@@ -26,6 +26,7 @@ export type {
   NotesRetargetGroup,
   NotesScaffoldGroup,
   NotesSessionGroup,
+  NotesSettlementGroup,
   NotesWalkGroup,
   NotesWritebackContractGroup,
 } from "./open.ts";
@@ -58,6 +59,12 @@ export type {
   WikilinkRetargetPolicy,
 } from "./note-walk.ts";
 export type { PendingViewGuard } from "./pending/pending-lanes.ts";
+export type {
+  SettledRow,
+  SettledWrite,
+  StagedWrite,
+  StagedWritePort,
+} from "./pending/settlement.ts";
 export type { LogRecord, LogSnapshot, UnreadableLogDay } from "./record-reads.ts";
 export type { NoteRevertEntry, NoteRevertSelector } from "./revert.ts";
 export type { ScaffoldStubInput, ScaffoldStubResult } from "./scaffold-stub.ts";

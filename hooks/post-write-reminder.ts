@@ -96,6 +96,12 @@ async function main(): Promise<void> {
   const toolName = payload.tool_name;
   if (typeof toolName !== "string" || !isArtifactToolName(toolName)) return;
 
+  // The variable is looked at first, so an ordinary run loads nothing for it.
+  if (process.env["OPEN_SECOND_BRAIN_PROMPT_MEMORY"] !== undefined) {
+    const { promptMemoryDeferred } = await import("../src/core/config.ts");
+    if (promptMemoryDeferred()) return;
+  }
+
   // Skip on failed edits: the spec is "after a file-mutating tool
   // SUCCEEDS, remind about logging". Claude Code's `tool_response`
   // carries `is_error: true` on a failed Write/Edit; Codex's

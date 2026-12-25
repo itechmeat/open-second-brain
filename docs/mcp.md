@@ -2083,6 +2083,12 @@ brain_brief with view=digest." This is how a host without a session start
 hook learns of it; hosts with a session start hook also show the digest
 once at session start.
 
+With `OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` in the environment of the
+connection the answer to `initialize` has no `instructions` at all, and
+nothing it would have announced counts as shown. `tools/list` is the same.
+The hooks read the same variable
+([how it works](how-it-works.md)).
+
 ## Skill surface (since v0.37.0)
 
 `list_skills` returns the agent skills shipped in the plugin's
@@ -4289,7 +4295,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
 - Since v1.40.0 `brain_session_summary` accepts an optional
   `project_scope`, normalized by the same slug rule as the session axis.
   A digest written without one keeps its existing dedupe key byte for
-  byte, so deduplication of pre-existing digests is unaffected.
+  byte. At local reach a `write` that names none takes the project of the
+  folder the server was started in, as a checkpoint does, and that project
+  is part of its dedupe key: the same content stored earlier without a
+  project is then a digest of its own.
 - Since v1.40.0 `brain_analytics` accepts `view: dedup`, folding the new
   `ingest_dedup` continuity records into a trend. The counts are exact-hash
   drops only; the semantic layers nominate candidates and never drop, so

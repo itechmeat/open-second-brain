@@ -529,6 +529,7 @@ async function toolBrainScaffoldStub(
       ...(ifExists !== undefined ? { ifExists: ifExists as CreateNoteIfExists } : {}),
       ...(apply !== undefined ? { apply } : {}),
       configPath: ctx.configPath ?? defaultConfigPath(),
+      ...(await (await import("../rule-claims-operations.ts")).stagedWriteInterest(ctx)),
     });
     return {
       action,

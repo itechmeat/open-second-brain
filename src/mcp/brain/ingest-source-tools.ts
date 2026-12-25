@@ -289,6 +289,7 @@ export async function toolBrainIngestSource(
           // The review disposition answers for the credential-minted
           // subject, never for the caller-named agent.
           ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
+          ...(await (await import("../rule-claims-operations.ts")).stagedWriteInterest(ctx)),
           ...(planId !== undefined ? { planId } : {}),
           ...(preExtract ? { preExtract: true } : {}),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

@@ -97,7 +97,12 @@ host-qualified identity: it keeps the host segment of your configured
 `agent_name` of `claude-vps-agent` registers as `codex-vps-agent`. That
 makes Codex's Brain writes distinguishable per runtime, and in a shared
 multi-device vault also per device - the same derivation the `grok` and
-`opencode` adapters apply.
+`opencode` adapters apply. With `write_approval.report_settled` on, the
+session-start hook looks for what became of Codex's staged writes under
+that name, so servers registered by hand need the same one. A write the
+`o2b` command stages lies under your configured `agent_name`, also when
+Codex runs the command: a start of Claude Code reports it, and one of
+Codex only when that name is already Codex's own (`codex-<host>-agent`).
 
 ## ChatGPT desktop
 
@@ -264,6 +269,11 @@ once. Set it per session, in the environment both sides see. Use a value
 nobody can guess, such as a UUID: the stamp is an unsalted hash of the
 value and is synced with the record, so a short or predictable value can
 be recovered from it.
+
+A process that must get no memory text in its prompts is started with
+`OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred`. Name that variable in the same
+`env_vars` list: without it the hooks are silent and the instructions of
+the servers still arrive.
 
 ## Machine-enforce write protection (optional)
 

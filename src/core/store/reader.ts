@@ -90,7 +90,17 @@ export interface ReadShardOptions {
   readonly until?: number;
   /** The state folders the quarantine and the clock floor lie in (default: this process's). */
   readonly dirs?: StateDirs | undefined;
+  readonly passOver?: PassOver;
 }
+
+/**
+ * The clock of a line the caller would drop unseen, or `null` to have the
+ * line parsed. Asked by {@link scanShard} for the lines of a verified
+ * prefix alone; the clock it answers raises the receive floor as if the
+ * record had been read (the engine's `PassOverLine` says which lines may
+ * be answered for).
+ */
+export type PassOver = (text: string, shardDevice: string | null) => string | null;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -146,21 +156,19 @@ function fileOptions(options: ReadShardOptions): ShardFileOptions {
 }
 
 /**
- * `onRecord` behind the receive rule: the newest stamp read so far raises
- * the floor of the store the partition belongs to before the record is
- * handed on, so a write the caller makes for it (or after a throw) orders
- * after it. Without a partition there is no store to raise.
+ * The receive rule of one scan, called with the stamp of each record
+ * before the record is handed on: the newest stamp read so far raises the
+ * floor of the store the partition belongs to, so a write the caller makes
+ * for the record (or after a throw) orders after it. Without a partition
+ * there is no store to raise.
  */
-function receiving(
-  { partitionRoot, dirs }: ReadShardOptions,
-  onRecord: (record: ReadRecord) => void,
-): (record: ReadRecord) => void {
-  if (partitionRoot === undefined) return onRecord;
+function receiver({ partitionRoot, dirs }: ReadShardOptions): (hlc: string) => void {
+  if (partitionRoot === undefined) return () => {};
   const root = dirname(nativeStorePath(partitionRoot));
   let store: ReturnType<typeof legacyFloorStore> = null;
   let newest: Hlc | null = null;
-  return (record) => {
-    const clock = parseHlc(record.record.hlc);
+  return (hlc) => {
+    const clock = parseHlc(hlc);
     const newer = clock !== null && (newest === null || compareHlc(clock, newest) > 0);
     if (newer) {
       newest = clock;
@@ -172,7 +180,6 @@ function receiving(
       store = legacyFloorStore(root, dirs);
       if (store !== null) noteEngineFloor(legacyStoreResources(), store, newest);
     } else if (newer && store !== null) noteEngineFloor(legacyStoreResources(), store, clock);
-    onRecord(record);
   };
 }
 
@@ -230,7 +237,28 @@ export function scanShard(
   options: ReadShardOptions,
   onRecord: (record: ReadRecord) => void,
 ): ShardScan {
-  return scanShardFile(nativeStorePath(path), fileOptions(options), receiving(options, onRecord));
+  const receive = receiver(options);
+  const { passOver } = options;
+  return scanShardFile(
+    nativeStorePath(path),
+    {
+      ...fileOptions(options),
+      ...(passOver !== undefined
+        ? {
+            passOver: (text, shardDevice) => {
+              const hlc = passOver(text, shardDevice);
+              if (hlc === null) return false;
+              receive(hlc);
+              return true;
+            },
+          }
+        : {}),
+    },
+    (record) => {
+      receive(record.record.hlc);
+      onRecord(record);
+    },
+  );
 }
 
 /**

@@ -22,6 +22,7 @@ import {
   resolveAgentName,
   resolveMcpRouteMetricsEnabled,
   machinePlace,
+  promptMemoryDeferred,
 } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import {
@@ -792,10 +793,25 @@ export class MCPServer {
     // product here. Its note names device and agent names, so it is shown
     // at local reach only. A token that may only read starts no pass and
     // gets the sentence that says what it may do instead.
-    const note =
-      requestIdentity?.readOnly === true
-        ? (await import("./token-access.ts")).readTokenNote(TOOL_ERROR_CODE.tokenReadOnly)
-        : await this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
+    // With the prompt memory deferred the check still runs, and its note is
+    // not taken, so an ordinary session shows it.
+    const deferred = promptMemoryDeferred();
+    const readOnly = requestIdentity?.readOnly === true;
+    const dayNote = readOnly
+      ? null
+      : await this.checkDreamDay(!deferred && this.reach === TRANSPORT_REACH.local, false);
+    const answer = {
+      protocolVersion: negotiated,
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false, subscribe: false },
+      },
+      serverInfo: { name: this.serverName, version: SERVER_VERSION },
+    };
+    if (deferred) return answer;
+    const note = readOnly
+      ? (await import("./token-access.ts")).readTokenNote(TOOL_ERROR_CODE.tokenReadOnly)
+      : dayNote;
     const { boardStoreSource } = await openMaintenance().boardStore();
     const instructions = buildInstructions({
       agent: identity,
@@ -812,12 +828,7 @@ export class MCPServer {
       reach: this.reach,
     });
     return {
-      protocolVersion: negotiated,
-      capabilities: {
-        tools: { listChanged: false },
-        resources: { listChanged: false, subscribe: false },
-      },
-      serverInfo: { name: this.serverName, version: SERVER_VERSION },
+      ...answer,
       instructions: note === null ? instructions : `${instructions}\n\n${note}`,
     };
   }

@@ -36,7 +36,7 @@
  * brief and the transitions down with it.
  */
 
-import { originFields, type RecordOrigin } from "../../brain/record-origin.ts";
+import { eventOriginFields, type RecordOrigin } from "../../brain/record-origin.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -973,7 +973,7 @@ export function resolveOpenDecision(
             title: record.title,
             choice,
             agent: actor,
-            ...originFields(input.origin),
+            ...eventOriginFields(input.origin),
           },
         },
         { failOpen: true },

@@ -50,6 +50,14 @@
               "VAULT_AGENT_NAME": "grok-dev-agent"
             },
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "<BUN> run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null --preload=<REPO>/src/cli/deps-bootstrap.ts <REPO>/hooks/session-resume.ts",
+            "env": {
+              "VAULT_AGENT_NAME": "grok-dev-agent"
+            },
+            "timeout": 10
           }
         ]
       }

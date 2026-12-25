@@ -580,7 +580,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterMigrate: {
       shards: "<id>",
-      shardDigest: "6ac04a393aca24872f4bcd6b90f2de344877b7269cd7d03be4867111ce8bd340",
+      shardDigest: "436c4fac0412f69a0290e125ae392df2b10a2fe139583228244798d017b4e567",
       treeDigest: "3ca36fa5f06a71b1691460733d920e00b9e2b38aabfe3606839d27ffb497198e",
     },
     transitionReport: {
@@ -594,7 +594,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterTransition: {
       shards: "<id>",
-      shardDigest: "a3176c3899a2d81f1919ae404cd1e659f409f95a1205d1969c70a3efb30c2b4e",
+      shardDigest: "a5223466a67630a9d40497fda9753b7d8ed5c2581cf9ed8976035fee9eff6d47",
       treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
     },
     rollbackReport: {
@@ -604,7 +604,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRollback: {
       shards: "<id>",
-      shardDigest: "a3176c3899a2d81f1919ae404cd1e659f409f95a1205d1969c70a3efb30c2b4e",
+      shardDigest: "a5223466a67630a9d40497fda9753b7d8ed5c2581cf9ed8976035fee9eff6d47",
       treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
     },
     removalReport: {
@@ -626,7 +626,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRemoval: {
       shards: "<id>",
-      shardDigest: "2ed3da6f21d7441fdb18ac48ade5423669078060fef6015ad3d5e0811789525a",
+      shardDigest: "0f37617f50417aab0a1dcccac00425e76e08a4e24bc2a0ac806293a9f2dba564",
       treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     },
   },
@@ -728,7 +728,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterMigrate: {
       shards: "<id>",
-      shardDigest: "32d5d8d6ecfdc68488ae0fa18fab2124feda41e384c5640973e96a8e04f43ef6",
+      shardDigest: "03077d4de530aa41fef84a74132219de87fc727bfc53326f65342879e1ef90e4",
       treeDigest: "3ca36fa5f06a71b1691460733d920e00b9e2b38aabfe3606839d27ffb497198e",
     },
     transitionReport: {
@@ -742,7 +742,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterTransition: {
       shards: "<id>",
-      shardDigest: "23056ed9746718fcbac9b9e668a1c5a125537da6714b2795c639b44c8a8691ac",
+      shardDigest: "33beaebf0053f9b4d867781d3bfb826a3566fcfd3c57135020ba34048ba7bf85",
       treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
     },
     rollbackReport: {
@@ -752,7 +752,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRollback: {
       shards: "<id>",
-      shardDigest: "23056ed9746718fcbac9b9e668a1c5a125537da6714b2795c639b44c8a8691ac",
+      shardDigest: "33beaebf0053f9b4d867781d3bfb826a3566fcfd3c57135020ba34048ba7bf85",
       treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
     },
     removalReport: {
@@ -774,7 +774,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRemoval: {
       shards: "<id>",
-      shardDigest: "c669ab032a94fe8b2ca54e969d596bc98de5995b234d489a2c561ca6b3274917",
+      shardDigest: "b1d8ee0debcc62f5d58ac715efb93587fee7be99481614cace6f162443fd0ef3",
       treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     },
   },
@@ -876,7 +876,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterMigrate: {
       shards: "<id>",
-      shardDigest: "d63b5c41f397ac547cb9fefd3fdd8c8bd12ec2ed7f5097102acc40ed60b7f57c",
+      shardDigest: "efdb3f8c81abf923cd795b5f1360c79ddad8ff36a6ba799fc1a195f502c93a92",
       treeDigest: "3ca36fa5f06a71b1691460733d920e00b9e2b38aabfe3606839d27ffb497198e",
     },
     transitionReport: {
@@ -890,7 +890,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterTransition: {
       shards: "<id>",
-      shardDigest: "b2b1a801bed280155e68fb8b43f399fef47bd9814790a6fec05321cb89a4a328",
+      shardDigest: "7bb385137f31426a7444da1a44cc00c4714fe0f0a80d4775684d69230d06149f",
       treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
     },
     rollbackReport: {
@@ -900,7 +900,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRollback: {
       shards: "<id>",
-      shardDigest: "b2b1a801bed280155e68fb8b43f399fef47bd9814790a6fec05321cb89a4a328",
+      shardDigest: "7bb385137f31426a7444da1a44cc00c4714fe0f0a80d4775684d69230d06149f",
       treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
     },
     removalReport: {
@@ -922,7 +922,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRemoval: {
       shards: "<id>",
-      shardDigest: "5ec9db684007dca83de900b6cd4b40d87c265555371f7e657fd3c938794663d5",
+      shardDigest: "2dc4e8212d3dcfb4a20180650742161f8e24c478bdfa9918f2ebb2edebf38622",
       treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     },
   },
@@ -1024,7 +1024,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterMigrate: {
       shards: "<id>",
-      shardDigest: "af3249446af34a6ac272900ee64a0d9337090cb6d890cb276dcb74039aa54efc",
+      shardDigest: "b8aa91b4ce542c68cf6c6f5f61e855f04b2b3c70bca77833a9b7fd2fd17f5d57",
       treeDigest: "3ca36fa5f06a71b1691460733d920e00b9e2b38aabfe3606839d27ffb497198e",
     },
     transitionReport: {
@@ -1038,7 +1038,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterTransition: {
       shards: "<id>",
-      shardDigest: "e5cc1ac4a3fe828d67bd32436de9237c5e91fde1dcef0e502d165ca095ccacee",
+      shardDigest: "afa6ca4d4c938d545dc8fa7c2e6f9fa778f298ac1d614231afc90701335f0e6f",
       treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
     },
     rollbackReport: {
@@ -1048,7 +1048,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRollback: {
       shards: "<id>",
-      shardDigest: "e5cc1ac4a3fe828d67bd32436de9237c5e91fde1dcef0e502d165ca095ccacee",
+      shardDigest: "afa6ca4d4c938d545dc8fa7c2e6f9fa778f298ac1d614231afc90701335f0e6f",
       treeDigest: "b758aace3a7b2ef9acbc51f43edb03a16cbd660c1ed4aac25a4d035b877ec2e9",
     },
     removalReport: {
@@ -1070,7 +1070,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRemoval: {
       shards: "<id>",
-      shardDigest: "ed440f392700fe3e7679b04e42cca5aa133fbe7f2cd70d5e6e9332167bdb5e53",
+      shardDigest: "6179e9c17a304c1d266e89d700c3ada1c4ca6b21c189019c66dbdd2153efa426",
       treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     },
   },
@@ -1470,7 +1470,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterDryRun: {
       shards: "<id>",
-      shardDigest: "f9e5e69f8c17dad466891785c5575adae1764f288a00b0a7c6ea350d53b384d7",
+      shardDigest: "dd5bee515030ba70dc8d66f030d81d3bc3933cefe8ea53ca0c8727f0ba923921",
       treeDigest: "1b8c74d4e1f92eb66459e8845ec9e44198346d9d0b6a2eae5a323e4eb62397f0",
     },
     migrateReport: {
@@ -1554,7 +1554,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterMigrate: {
       shards: "<id>",
-      shardDigest: "4c8f1b4d8a9dfe192fe5733b75ba9ae2087a0335cfd708653ad2f99c2495322b",
+      shardDigest: "911f248f8dbf612920548c9d73278e35a32cc0f9c626c4749432d0e658aa854d",
       treeDigest: "fc3c685ac484954f6e71a5960db60fa456812d33a69aac7cf789cb5897120667",
     },
     transitionReport: {
@@ -1568,7 +1568,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterTransition: {
       shards: "<id>",
-      shardDigest: "63c39a72a206a9315f63a9baf08dfe1e1a74b5094de95cfbbcd0576de45e9505",
+      shardDigest: "a5cebdcaf1fe0f048497b3bbff03ca07447c69fac8d74018e60bd8121a708354",
       treeDigest: "30132d97fe132993df4389e73f54ade02ad5006ca5c9bfaf7fa7fbfc00f9d020",
     },
     rollbackReport: {
@@ -1594,7 +1594,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRollback: {
       shards: "<id>",
-      shardDigest: "0b50695222988a2b241d74a38c54864bc71412030cf88534f6f3ecd185c14f4b",
+      shardDigest: "881381b87cc8bdd4ce9ea170bcef67de1fe75aa327471bf48d5024ebb75f5b8d",
       treeDigest: "1c6123eecc504e76eda0750e99adfd4d0bacb5386d8cf55fc5c7c955acb82408",
     },
     reMigrateReport: {
@@ -1680,7 +1680,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterReMigrate: {
       shards: "<id>",
-      shardDigest: "38149d2c652604529378c1aae7bbddbd01d210230543201fa86c65eefa0dca69",
+      shardDigest: "5cf93fcca698ec4c93a589c812ab390ba592eb06594cd00cf41240f8f36a38d3",
       treeDigest: "6e21558cee081ae020d19c6109fe4801c62a62e70fbd7fd3eea950997a52dcb3",
     },
     removalReport: {
@@ -1728,7 +1728,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
     },
     afterRemoval: {
       shards: "<id>",
-      shardDigest: "22e4a660d467c334b56c56a2b18785970fce0c1439d29b52a4da12003a7daf8e",
+      shardDigest: "99929854acfa6734190b1d44d97a5b504ea2d918240f394f7a49e8a026955209",
       treeDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     },
   },

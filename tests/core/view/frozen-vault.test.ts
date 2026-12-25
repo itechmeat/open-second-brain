@@ -27,7 +27,7 @@ import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
-import { seedPreference } from "./fixtures/seed.ts";
+import { seedPreference, seedSetting } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
@@ -56,7 +56,10 @@ interface Bed {
   readonly view: string;
   readonly page: string;
   readonly seedLater: () => void;
-  readonly pass: (hooks?: ViewPassOptions["hooks"]) => ViewPassReport;
+  readonly pass: (
+    hooks?: ViewPassOptions["hooks"],
+    more?: Partial<ViewPassOptions>,
+  ) => ViewPassReport;
   /** Every record of the store the owner's edit of a page could have made. */
   readonly humanRecords: () => number;
 }
@@ -72,9 +75,10 @@ function bed(keepsPages: boolean, inVault: boolean): Bed {
   const store = () => openStore({ root: e.storeRoot, device: "dev-a" });
   seedPreference(store(), SEEDED, "pref-a", { principle: "Rule A.", status: "confirmed" });
   claimViewWriter(store(), { agent: "t" });
-  const pass = (hooks?: ViewPassOptions["hooks"]) =>
+  const pass = (hooks?: ViewPassOptions["hooks"], more: Partial<ViewPassOptions> = {}) =>
     runViewPass(store(), {
       ...(hooks !== undefined ? { hooks } : {}),
+      ...more,
       pulse: VIEW_PULSE,
       board: VIEW_BOARD,
       rules: VIEW_RULES,
@@ -166,6 +170,30 @@ describe("a frozen vault", () => {
       expect(readFileSync(b.page, "utf8")).toContain("- Rule B.");
     },
   );
+});
+
+test("a pass on a frozen vault whose time ends on a board file still fails with the refusal", async () => {
+  const b = bed(false, false);
+  const store = openStore({ root: b.env.storeRoot, device: "dev-a" });
+  seedSetting(store, SEEDED + 9, "board.vault_board", "on");
+  b.pass();
+  const board = join(b.view, "board.md");
+  editPage(b);
+  writeFileSync(board, `${readFileSync(board, "utf8")}\nmy own line\n`);
+  await freeze(b.env);
+  let late = 0;
+  const pass = () =>
+    b.pass(undefined, {
+      now: () => Date.now() + late,
+      readUntilMs: Date.now() + 60_000,
+      // Asked first between two pages, when the store has been read.
+      shouldStop: () => {
+        late = 120_000;
+        return false;
+      },
+    });
+  expect(pass).toThrow(/frozen/);
+  expect(late).toBeGreaterThan(0);
 });
 
 test("a frozen vault the pass was given by its configuration takes no edit under another brain's environment", async () => {
