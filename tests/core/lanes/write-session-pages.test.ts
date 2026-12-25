@@ -401,15 +401,11 @@ describe("a page of a write session on a store machine", () => {
       "visibility:\n    # ours\n    - team\n    - private",
     ],
     [
-      "a comment over a deeper field",
-      "visibility: # ours\n  a: b",
-      "visibility: private\n  # ours\n  a: b",
-    ],
-    [
       "the field twice",
       "visibility: team\nvisibility:\n  # ours\n  - ops",
       "visibility: team\nvisibility:\n  # ours\n  - ops\n  - private",
     ],
+    ["a comment over a deeper field", "visibility: # ours\n  a: b", null],
     ["a list with a map of words", "visibility:\n  - a: b\n    c: d\n  - team", null],
     ["a list with a comment after an item", "visibility:\n  - team # ours", null],
     ["block text", "visibility: |\n  team", null],

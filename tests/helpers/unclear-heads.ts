@@ -11,6 +11,13 @@ export const UNCLEAR_HEADS: ReadonlyArray<readonly [string, string]> = [
   ["a list that never closes", "---\nvisibility: [private\n---\nunclearmark\n"],
   ["a nested value", "---\nvisibility:\n  level: private\n---\nunclearmark\n"],
   ["a comment after the value", "---\nvisibility: private # for now\n---\nunclearmark\n"],
+  ["a list under a comment", "---\nvisibility: # for now\n  - private\n---\nunclearmark\n"],
+  ["a word under a comment", "---\nvisibility: # for now\n  private\n---\nunclearmark\n"],
+  ["a marker with a list under a comment", "---\naccess: # us\n- secret\n---\nunclearmark\n"],
+  [
+    "a second head with a list under a comment",
+    "---\ntitle: T\n---\n---\nvisibility: # us\n- private\n---\nunclearmark\n",
+  ],
   ["the key twice", "---\nvisibility: private\nvisibility: team\n---\nunclearmark\n"],
   ["two words in one value", "---\nvisibility: private, team\n---\nunclearmark\n"],
   ["a quote that never closes", '---\nvisibility: "private\n---\nunclearmark\n'],
@@ -51,6 +58,8 @@ export const PLAIN_HEADS: ReadonlyArray<readonly [string, string]> = [
   ["nothing said of it", "---\ntitle: Plain\ntags: [a, b]\n---\nplainmark\n"],
   ["other words, alone and in a list", "---\nvisibility: [team, 'agent:one']\n---\nplainmark\n"],
   ["no value", "---\nvisibility:\ntitle: Plain\n---\nplainmark\n"],
+  ["a comment and no value", "---\nvisibility: # later\ntitle: Plain\n---\nplainmark\n"],
+  ["other words under a comment", "---\nvisibility: # us\n  - team\n---\nplainmark\n"],
   ["a marker that is a sentence", "---\nsensitivity: not confidential\n---\nplainmark\n"],
   ["the word in the text", "---\ntitle: Plain\n---\nvisibility: private\nplainmark\n"],
   [
