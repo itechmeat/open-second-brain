@@ -88,9 +88,12 @@ function namesOf(words: ReadonlyArray<string>): string {
   return words.map((word) => word.replaceAll("_", "[-_]?")).join("|");
 }
 
-/** The redactor's credential words where they end a longer word (`authtoken=`), with their value. */
-function gluedAssignment(names: string): RegExp {
-  return new RegExp(`((?:${names})\\s*[=:]\\s*)(?:"[^"]*"|'[^']*'|[^\\s]+)`, "gi");
+/**
+ * The redactor's credential words where they end a longer word
+ * (`authtoken=`), with their value, which ends at `end` at the latest.
+ */
+function gluedAssignment(names: string, end: string): RegExp {
+  return new RegExp(`((?:${names})\\s*[=:]\\s*)(?:"[^"]*"|'[^']*'|[^\\s${end}]+)`, "gi");
 }
 
 /**
@@ -119,10 +122,12 @@ export async function redactSecrets(text: string): Promise<string> {
   // The word at a value's mark is hidden last: it may be a label itself, and
   // the redactor has to read the value behind it first.
   const value = absentMark(text);
+  // Behind a quoted value, whose place in the line is known, stays the rest.
+  const end = absentMark(text + value);
   const marked = text.replace(
     unreadValue(names, LABEL_SUFFIX),
     (_match: string, label: string, quoted: string | undefined) =>
-      `${label}${quoted === undefined ? value : REDACTION_PLACEHOLDER}`,
+      quoted === undefined ? `${label}${value}` : `${label}${REDACTION_PLACEHOLDER}${end}`,
   );
   const flag = absentMark(marked);
   return redactRawOutput(marked.replace(FLAG_BEFORE_FLAG_RE, flag), {
@@ -136,7 +141,8 @@ export async function redactSecrets(text: string): Promise<string> {
       REDACTION_PLACEHOLDER,
     )
     .replaceAll(value, "")
-    .replace(gluedAssignment(names), `$1${REDACTION_PLACEHOLDER}`);
+    .replace(gluedAssignment(names, end), `$1${REDACTION_PLACEHOLDER}`)
+    .replaceAll(end, "");
 }
 
 export async function withJsonFallback(

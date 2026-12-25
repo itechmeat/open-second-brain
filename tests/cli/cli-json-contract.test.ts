@@ -152,6 +152,15 @@ describe("inherited CLI --json contract", () => {
     const plain =
       "wrote notes/garden-plan-2026-08-16-long-name.md 3f2b8c9d-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
     expect(await redactSecrets(plain)).toBe(plain);
+    for (const [open, rest] of [
+      ["authtoken=", ";user=ann"],
+      ["{ authToken: ", ", user: ann }"],
+      ["token:\n", ", user: ann"],
+    ]) {
+      expect(await redactSecrets(`${open}"${secret}"${rest}`)).toBe(
+        `${open}${REDACTION_PLACEHOLDER}${rest}`,
+      );
+    }
     const flags = "flags: --token --rotate --password --check -v";
     expect(await redactSecrets(flags)).toBe(flags);
     // A word behind one dash is a value that starts with it, not a flag.
