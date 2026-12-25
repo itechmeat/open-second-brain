@@ -21,6 +21,8 @@ import {
 import { brainChanges } from "../../../src/core/search/brain-store/changes.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import {
+  ingestRecord,
+  removeRecord,
   rewriteRecordText,
   storeRecordPath,
   type RecordPlace,
@@ -601,6 +603,74 @@ describe("replaced texts an index still holds", () => {
     await readByEarlierRelease(config, [rule({ status: "retired" })]);
     expect(await hits(config, "newword")).toBe(2);
     expect(await hits(config, "sandword")).toBe(1);
+  });
+
+  test("leaves again when it was written whole after the index said it was left out", async () => {
+    const first = rule({ principle: "oldword", scope: "sandword" });
+    rule({ principle: "newword" });
+    const config = fx.config();
+    await reindexVault(config);
+    expect(await hits(config, "oldword")).toBe(0);
+    await holdWhole(config, [first], (index) => {
+      expect(index.getState(STORE_LEFT_OUT_KEY)).toContain(first.id);
+      index.deleteState(STORE_FOLD_SETTLED_KEY);
+    });
+    expect(await hits(config, "oldword")).toBe(0);
+    expect(await hits(config, "sandword")).toBe(1);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "is left out of the records a rebuild did not reach for a file it could not read",
+    async () => {
+      rule({ principle: "oldword", scope: "sandword" });
+      rule({ principle: "newword" });
+      // A later month is read first, so the rebuild stops before the rule.
+      const later = remoteRecord("Another device's decision", Date.UTC(2099, 0, 1));
+      const shard = shardPath(fx.root, "shared", { stream: "events" }, REMOTE_DEVICE, "2099-01");
+      fs.mkdirSync(dirname(shard), { recursive: true });
+      fs.writeFileSync(shard, line(later));
+      fs.chmodSync(shard, 0o000);
+      const config = fx.config();
+      try {
+        await reindexVault(config);
+      } finally {
+        fs.chmodSync(shard, 0o644);
+      }
+      expect(await hits(config, "sandword")).toBe(1);
+      expect(await hits(config, "newword")).toBe(1);
+      expect(await hits(config, "oldword")).toBe(0);
+    },
+  );
+
+  test("take no place in the index when the body arrives after the version that replaced it", async () => {
+    const record = page("tern", `says oldword ${"sand ".repeat(5000)}`);
+    const config = fx.config();
+    await reindexVault(config);
+    const index = await Store.open(config, { mode: "write" });
+    const documents = (): number =>
+      index.rawQuery<{ n: number }>("SELECT count(*) AS n FROM documents")[0]!.n;
+    try {
+      const [row] = index.rawQuery<{ shard: string; documentId: number }>(
+        "SELECT shard, document_id AS documentId FROM records",
+      );
+      const place = { key: row!.shard, partition: "shared", stream: "events", ledger: null };
+      const ingest = (pending: boolean, replaced: Parameters<typeof ingestRecord>[5]) =>
+        ingestRecord(index, config, record, place as RecordPlace, pending, replaced);
+      removeRecord(index, {
+        id: record.id,
+        partition: "shared",
+        documentId: row!.documentId,
+        bodyPending: false,
+      });
+      const without = { ...record, body: { $blob: record.sum } };
+      // Its fields were read a moment ago, and its body is gone since.
+      ingestRecord(index, config, without, place as RecordPlace, true, new Set(["fields.title"]));
+      expect(documents()).toBe(1);
+      expect(ingest(false, null)).toBe("refreshed");
+      expect(documents()).toBe(0);
+    } finally {
+      await index.close();
+    }
   });
 
   test("a change of a rule's status keeps the chunk of its words", async () => {

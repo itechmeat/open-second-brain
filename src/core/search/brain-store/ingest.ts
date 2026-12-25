@@ -24,6 +24,7 @@ import {
   deleteRecordRow,
   getRecord,
   holdsStoreRows,
+  recordTextHash,
   storeRecordDocumentPaths,
   upsertRecord,
   type RecordRow,
@@ -68,19 +69,34 @@ export type RecordPlace = Pick<ShardStat, "key" | "partition" | "stream" | "ledg
  */
 export type IngestOutcome = "added" | "refreshed" | "unchanged" | "refused";
 
+/** What the text of a record leaves out, and the hash of the text that does. */
+export interface LeftOut {
+  readonly hash: string;
+  readonly fields: ReadonlySet<string>;
+}
+
 /** The body fields the index left out of each record's text (`STORE_LEFT_OUT_KEY`). */
-export function leftOutFields(index: Store): Map<string, ReadonlySet<string>> {
+export function leftOutFields(index: Store): Map<string, LeftOut> {
   const stored = JSON.parse(index.getState(STORE_LEFT_OUT_KEY) ?? "{}") as Record<string, string[]>;
-  return new Map(Object.entries(stored).map(([id, fields]) => [id, new Set(fields)]));
+  return new Map(
+    Object.entries(stored).map(([id, [hash, ...fields]]) => [
+      id,
+      { hash: hash ?? "", fields: new Set(fields) },
+    ]),
+  );
+}
+
+/** What is said of the text of `id` just written without `fields`. */
+export function leftOutNow(index: Store, id: string, fields: ReadonlySet<string>): LeftOut {
+  return { hash: recordTextHash(index.brainRecordsConnection(), id) ?? "", fields };
 }
 
 /** Record what the texts of the index leave out, in the transaction that writes them. */
-export function writeLeftOut(
-  index: Store,
-  leftOut: ReadonlyMap<string, ReadonlySet<string>>,
-): void {
+export function writeLeftOut(index: Store, leftOut: ReadonlyMap<string, LeftOut>): void {
   const text = JSON.stringify(
-    Object.fromEntries([...leftOut].map(([id, fields]) => [id, [...fields].toSorted()])),
+    Object.fromEntries(
+      [...leftOut].map(([id, { hash, fields }]) => [id, [hash, ...[...fields].toSorted()]]),
+    ),
   );
   if (index.getState(STORE_LEFT_OUT_KEY) !== text) index.setState(STORE_LEFT_OUT_KEY, text);
 }
@@ -109,7 +125,8 @@ function indexText(
   pending: boolean,
   leftOut: ReadonlySet<string> | undefined,
 ): number {
-  const record = leftOut === undefined ? whole : withoutReplaced(whole, leftOut);
+  // A body that has not arrived has no fields to leave out.
+  const record = leftOut === undefined || pending ? whole : withoutReplaced(whole, leftOut);
   const { title, content } = renderRecordText(record, shard.stream, pending);
   const docId = store.upsertDocument({
     path: storeRecordPath(shard.partition, record.id),
@@ -208,6 +225,10 @@ export function ingestRecord(
     searchable && replaced !== null
       ? indexText(store, config, record, shard, pending, replaced)
       : null;
+  // The placeholder of a body that was awaited until now.
+  if (docId === null && existing !== null && existing.documentId !== null) {
+    removeRecordText(store, existing);
+  }
   upsertRecord(db, row, docId);
   return existing === null ? "added" : "refreshed";
 }

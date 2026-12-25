@@ -89,6 +89,7 @@ function history(seed: number): StoreRecord[] {
       }
     }
   }
+  const creates = out.filter((r) => r.kind === "topic-create");
   const base = out.length;
   while (out.length < base + 40) {
     const n = out.length;
@@ -125,6 +126,19 @@ function history(seed: number): StoreRecord[] {
       },
       () => add(topic, "undo", { authority, record: pick(rng, out.slice(base - 2)).id }),
       () => add(topic, "undo", { authority, record: pick(rng, out.slice(base - 2)).id }),
+      () => {
+        if (rng() < 0.3) {
+          add(topic, "undo", { authority: "human", record: pick(rng, creates).id });
+        }
+      },
+      // A field the kind does not say of a topic, in a record the topics take.
+      () =>
+        add(topic, "topic-rename", {
+          authority: "human",
+          description: `descriptionx${seed}x${n}x`,
+          goal: rng() < 0.5 ? null : `goalx${seed}x${n}x`,
+        }),
+      () => add(topic, "topic-goal", { authority, goal: null, title: `titlex${seed}x${n}x` }),
       () => {
         const [bad, body] = pick(rng, MALFORMED)(`itemx${seed}x${n}x`, pick(rng, ITEMS));
         add(topic, bad, { authority: "human", ...body });
@@ -189,6 +203,8 @@ describe("the topic texts the index holds", () => {
     const items = topics.flatMap((t) => t.items);
     expect(folds.some((f) => f.voided.size > 1)).toBe(true);
     expect(topics.some((t) => t.mergedInto !== null)).toBe(true);
+    // The creation of a topic with three of them, undone.
+    expect(folds.some((f) => f.topics.size < 3)).toBe(true);
     expect(topics.some((t) => t.goalProposals.length > 0)).toBe(true);
     expect(items.some((i) => i.done?.evidence != null)).toBe(true);
     expect(items.some((i) => i.resolved?.answer != null)).toBe(true);

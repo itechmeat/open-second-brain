@@ -46,6 +46,7 @@ import type { StoreRecord } from "../../store-engine/index.ts";
 import { LATEST_SCHEMA_VERSION, readSchemaVersion } from "../schema.ts";
 import { Store } from "../store.ts";
 import {
+  awaitBody,
   deleteWatermark,
   hasBrainRecordTables,
   pendingRecords,
@@ -82,7 +83,9 @@ import {
 import {
   completePendingRecord,
   ingestRecord,
+  type LeftOut,
   leftOutFields,
+  leftOutNow,
   removeRecord,
   removeRecordText,
   rewriteRecordText,
@@ -317,6 +320,8 @@ interface SyncTotals {
   readonly skip?: ReadonlySet<string>;
   /** What a rebuild leaves out of the texts it writes from the start ({@link ingestStoreInto}). */
   readonly replaced?: ReadonlyMap<string, ReplacedFields>;
+  /** What the texts this pass wrote leave out. */
+  readonly leftOut: Map<string, LeftOut>;
 }
 
 /**
@@ -365,19 +370,17 @@ function readOneShard(
           return;
         }
         batch.tick();
-        const outcome = ingestRecord(
-          index,
-          config,
-          r.record,
-          shard,
-          r.bodyState === "pending",
-          totals.replaced?.get(r.record.id),
-        );
+        const pending = r.bodyState === "pending";
+        const replaced = totals.replaced?.get(r.record.id);
+        const outcome = ingestRecord(index, config, r.record, shard, pending, replaced);
         // A copy refused for sitting in the other partition does not hold
         // the record: it must not keep an orphaned row alive.
         if (outcome === "refused") return;
         seen.add(r.record.id);
         orphans.delete(r.record.id);
+        if (outcome !== "unchanged" && !pending && replaced instanceof Set) {
+          totals.leftOut.set(r.record.id, leftOutNow(index, r.record.id, replaced));
+        }
         if (outcome === "added") totals.added++;
         if (r.record.device !== device) {
           const hlc = parseHlc(r.record.hlc);
@@ -539,6 +542,8 @@ interface PlacedRecord {
   readonly id: string;
   readonly shard: ShardStat;
   readonly offset: number;
+  /** Its checksum, the name of its body's blob. */
+  readonly sum: string;
   /** Its body is a blob that has not arrived: the folds set it aside. */
   readonly pending: boolean;
 }
@@ -595,7 +600,7 @@ function forgottenInShards(store: IndexedStore, shards: ReadonlyArray<ShardStat>
   const slim: PartitionedRecord[] = [];
   const records: PlacedRecord[] = [];
   const spilledBlobs: Array<{ key: string; pending: boolean }> = [];
-  const gaps = new Set<string>();
+  const gaps = new Set(irregularStreams(store));
   const failed: ShardStat[] = [];
   for (const shard of shards) {
     if (!isFoldShard(shard)) continue;
@@ -608,7 +613,7 @@ function forgottenInShards(store: IndexedStore, shards: ReadonlyArray<ShardStat>
         if (shard.stream !== "topics" || pending || isTakenTopicRecord(r.record)) {
           slim.push({ record: slimForFold(r.record), partition: shard.partition });
         }
-        records.push({ id: r.record.id, shard, offset: r.offset, pending });
+        records.push({ id: r.record.id, shard, offset: r.offset, sum: r.record.sum, pending });
         if (r.bodyState !== "inline") {
           spilledBlobs.push({ key: `${partitionRoot}\0${r.record.sum}`, pending });
         }
@@ -710,7 +715,7 @@ interface FoldOutcome {
   readonly removed: number;
   readonly added: number;
   readonly retold: number;
-  /** Blob paths of the records revived with their body still pending. */
+  /** Blob paths of the records whose body is awaited since: revived without it, or gone again. */
   readonly pendingBlobs: ReadonlyArray<string>;
 }
 
@@ -767,9 +772,15 @@ function settleTexts(
   const leftOut = leftOutFields(index);
   for (const id of leftOut.keys())
     if ((rows.get(id)?.documentId ?? null) === null) leftOut.delete(id);
+  const pendingBlobs: string[] = [];
+  // A body that is gone again: the fold was made without it, so its arrival owes the next one.
+  const awaitAgain = (id: string, partitionRoot: string, sum: string): void => {
+    awaitBody(index.brainRecordsConnection(), id);
+    pendingBlobs.push(blobPath(partitionRoot, sum));
+  };
   const wanted = new Map<ShardStat, Reread>();
   const met = new Set<string>();
-  for (const { id, shard, offset, pending } of read.records) {
+  for (const { id, shard, offset, sum, pending } of read.records) {
     if (read.gaps.has(shard.stream) || read.hidden.has(id) || met.has(id)) continue;
     const row = rows.get(id);
     if (row === undefined ? !revive : row.partition !== shard.partition) continue;
@@ -777,7 +788,11 @@ function settleTexts(
     const replaced = read.replaced.get(id);
     if (row !== undefined) {
       // A body that has not been indexed yet is settled by the pass that does.
-      if (row.bodyPending || pending) continue;
+      if (row.bodyPending) continue;
+      if (pending) {
+        awaitAgain(id, partitionDir(store.root, shard.partition), sum);
+        continue;
+      }
       if (replaced === null) {
         if (row.documentId === null) continue;
         removeRecordText(index, row);
@@ -785,7 +800,9 @@ function settleTexts(
         retold++;
         continue;
       }
-      if (row.documentId !== null && sameFields(leftOut.get(id), replaced)) continue;
+      if (row.documentId !== null && saysAsMuch(row.contentHash, leftOut.get(id), replaced)) {
+        continue;
+      }
     }
     const reread = wanted.get(shard) ?? { from: offset, records: new Map() };
     reread.from = Math.min(reread.from, offset);
@@ -793,7 +810,6 @@ function settleTexts(
     reread.records.set(id, replaced ?? undefined);
     wanted.set(shard, reread);
   }
-  const pendingBlobs: string[] = [];
   for (const [shard, { from, records }] of wanted) {
     const partitionRoot = partitionDir(store.root, shard.partition);
     scanShard(shard.path, { offset: from, partitionRoot }, (r) => {
@@ -804,7 +820,10 @@ function settleTexts(
       const fields = records.get(id);
       records.delete(id);
       if (rows.has(id)) {
-        if (pending) return;
+        if (pending) {
+          awaitAgain(id, partitionRoot, r.record.sum);
+          return;
+        }
         rewriteRecordText(index, config, r.record, shard, fields);
         retold++;
       } else {
@@ -820,7 +839,7 @@ function settleTexts(
         if (pending) pendingBlobs.push(blobPath(partitionRoot, r.record.sum));
       }
       if (fields === undefined || pending) leftOut.delete(id);
-      else leftOut.set(id, fields);
+      else leftOut.set(id, leftOutNow(index, id, fields));
     });
   }
   writeLeftOut(index, leftOut);
@@ -831,11 +850,21 @@ function settleTexts(
   return { complete, removed, added, retold, pendingBlobs };
 }
 
-function sameFields(
-  a: ReadonlySet<string> | undefined,
-  b: ReadonlySet<string> | undefined,
+/**
+ * Whether an indexed text with the hash `contentHash` leaves out exactly the
+ * fields `replaced`, as `said` tells of it (`STORE_LEFT_OUT_KEY`).
+ */
+function saysAsMuch(
+  contentHash: string | null,
+  said: LeftOut | undefined,
+  replaced: ReadonlySet<string> | undefined,
 ): boolean {
-  return a?.size === b?.size && [...(a ?? [])].every((field) => b!.has(field));
+  if (said === undefined) return replaced === undefined;
+  return (
+    said.hash === contentHash &&
+    said.fields.size === replaced?.size &&
+    [...said.fields].every((field) => replaced.has(field))
+  );
 }
 
 /**
@@ -852,7 +881,7 @@ function sameFields(
  *  1. which partitions this machine holds, and the shard quarantine
  *     ledger (a quarantined line reads differently);
  *  2. the set of shard names of the streams the folds read, regular or not (a name that is no
- *     regular file is a gap, added to what the cache answers);
+ *     regular file is a gap: a tombstone, mark or approval may sit in it);
  *  3. each listed shard's identity, size and mtime (its bytes, a corrupt
  *     line among them);
  *  4. whether each listed shard can be opened (one that cannot is a gap
@@ -861,7 +890,7 @@ function sameFields(
  *     of a spilled record is read from it, and one that appears or goes
  *     changes what the folds see.
  *
- * Inputs 2 and 5 are checked on every hit; inputs 1, 3 and 4 form the stamp.
+ * Input 5 is checked on every hit; the others form the stamp.
  * A read is cached only when the blob stamps taken right after it still
  * describe what it read (every pending blob still absent, every arrived
  * one still present), so a blob that moved during the read never vouches
@@ -881,11 +910,12 @@ const visibilityCache = new Map<
   }
 >();
 
-/** Inputs 1, 3 and 4 of the cold read ({@link visibilityCache}), as one stamp. */
+/** Inputs 1 to 4 of the cold read ({@link visibilityCache}), as one stamp. */
 function visibilityInputs(store: IndexedStore, listed: ReadonlyArray<ShardStat>): string {
   return [
     store.partitions.join(","),
     `quarantine=${quarantineStamp(store.root)}`,
+    `irregular=${[...irregularStreams(store)].join(",")}`,
     ...listed
       .filter(isFoldShard)
       .map((s) => `${s.key}:${s.identity}:${s.size}:${s.mtimeMs}:${canOpen(s.path)}`)
@@ -945,12 +975,7 @@ function readFolds(store: IndexedStore, listed: ReadonlyArray<ShardStat>): Forge
  */
 export function storeRecordVisibility(store: IndexedStore): StoreVisibility | null {
   try {
-    // Input 2: a shard-named entry that is no regular file is in no
-    // listing of the scanner, and a tombstone, mark or approval may sit
-    // in it: a gap of its stream, whether the read is cached or not.
-    const irregular = irregularStreams(store);
-    const read = readFolds(store, new ShardScanner(store).scan());
-    return irregular.size === 0 ? read : { ...read, gaps: new Set([...read.gaps, ...irregular]) };
+    return readFolds(store, new ShardScanner(store).scan());
   } catch {
     visibilityCache.delete(store.root);
     return null;
@@ -1020,6 +1045,7 @@ function syncShardsInPass(
     completed: 0,
     remoteHlc: null,
     pendingBlobs: new Map(),
+    leftOut: new Map(),
     ...(onShard !== undefined ? { progress: onShard } : {}),
     ...(preScan !== undefined ? { skip: preScan.hidden, replaced: preScan.replaced } : {}),
   };
@@ -1057,6 +1083,9 @@ function syncShardsInPass(
     // decides again. Owed before the watermarks move, so a pass that stops
     // in between leaves it to the next one.
     if (owedBefore || totals.foldRead + settled.removed > 0) oweFold(index);
+    if (totals.leftOut.size > 0) {
+      writeLeftOut(index, new Map([...leftOutFields(index), ...totals.leftOut]));
+    }
     // Watermarks move only once the orphans are settled: a pass that
     // stops before that reads the same shards again next time, and a
     // shard whose orphans could not be settled keeps its old watermark
@@ -1091,7 +1120,7 @@ function syncShardsInPass(
       totals.removed += outcome.removed;
       totals.added += outcome.added;
       totals.retold += outcome.retold;
-      // A record this fold brought back with its body still pending is
+      // A record this fold brought back, or met, with its body pending is
       // watched like every other pending body, so its blob's arrival
       // triggers the next pass (the loop above ran before it existed).
       // Watched as not looked at (`null`), never with a stat taken now: a
@@ -1146,12 +1175,13 @@ export function ingestStoreInto(
   // A pre-scan with a gap skips what it could read, and the fold is owed:
   // the index the build makes carries that debt until a complete read.
   if (!foldComplete(preScan)) oweFold(index);
-  // Said before the texts are written: only of records the index does not
-  // hold yet, which this build indexes without those fields.
+  // Said before the texts are written, without a hash: a build that is
+  // stopped leaves the text of such a record open, and the next fold writes
+  // it anew. Only of records the index does not hold yet.
   const rows = recordTextRows(index.brainRecordsConnection(), FOLD_STREAMS);
   const leftOut = leftOutFields(index);
   for (const [id, fields] of preScan.replaced) {
-    if (fields !== null && !rows.has(id)) leftOut.set(id, fields);
+    if (fields !== null && !rows.has(id)) leftOut.set(id, { hash: "", fields });
   }
   writeLeftOut(index, leftOut);
   // The shards finished before the current one, and the current one.

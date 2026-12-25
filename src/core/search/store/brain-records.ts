@@ -239,15 +239,26 @@ export function recordIdsOfShard(db: Database, shard: string): string[] {
 /** What the settling of versions asks of a row (`brain-store/catch-up.ts`). */
 export type RecordTextRow = Pick<StoredRecord, "id" | "partition" | "documentId" | "bodyPending">;
 
+/** A row with the hash of the text it is indexed with; null when it has none. */
+export interface HashedTextRow extends RecordTextRow {
+  readonly contentHash: string | null;
+}
+
 /** The rows of `streams`, by record id. */
 export function recordTextRows(
   db: Database,
   streams: ReadonlyArray<string>,
-): Map<string, RecordTextRow> {
+): Map<string, HashedTextRow> {
   const rows = db
-    .query<Pick<RecordSqlRow, "id" | "partition" | "document_id" | "body_pending">, [string]>(
-      `SELECT id, partition, document_id, body_pending FROM ${RECORDS_TABLE} ` +
-        "WHERE stream IN (SELECT value FROM json_each(?))",
+    .query<
+      Pick<RecordSqlRow, "id" | "partition" | "document_id" | "body_pending"> & {
+        content_hash: string | null;
+      },
+      [string]
+    >(
+      "SELECT r.id, r.partition, r.document_id, r.body_pending, d.content_hash " +
+        `FROM ${RECORDS_TABLE} r LEFT JOIN documents d ON d.id = r.document_id ` +
+        "WHERE r.stream IN (SELECT value FROM json_each(?))",
     )
     .all(JSON.stringify(streams));
   return new Map(
@@ -258,9 +269,27 @@ export function recordTextRows(
         partition: r.partition,
         documentId: r.document_id,
         bodyPending: r.body_pending === 1,
+        contentHash: r.content_hash,
       },
     ]),
   );
+}
+
+/** The hash of the text record `id` is indexed with; null when it has none. */
+export function recordTextHash(db: Database, id: string): string | null {
+  return (
+    db
+      .query<{ content_hash: string }, [string]>(
+        `SELECT d.content_hash FROM ${RECORDS_TABLE} r JOIN documents d ON d.id = r.document_id ` +
+          "WHERE r.id = ?",
+      )
+      .get(id)?.content_hash ?? null
+  );
+}
+
+/** Await the body of record `id` again: its blob is gone since it was indexed. */
+export function awaitBody(db: Database, id: string): void {
+  db.query(`UPDATE ${RECORDS_TABLE} SET body_pending = 1 WHERE id = ?`).run(id);
 }
 
 /** Delete a record row, keeping its sequence as the floor the next sequence starts above. */

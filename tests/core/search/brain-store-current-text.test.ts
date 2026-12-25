@@ -5,7 +5,7 @@
  * out are found neither by a live index nor after a rebuild. The versions
  * themselves stay in the store and in the index's record list.
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   appendFileSync,
   chmodSync,
@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { openSearch, type ResolvedSearchConfig } from "../../../src/core/search/index.ts";
 import type { StorePartition } from "../../../src/core/store-engine/index.ts";
-import { shardPath } from "../../../src/core/store/store-paths.ts";
+import { blobPath, shardPath } from "../../../src/core/store/store-paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { pick, seededRandom, shuffled } from "../store/fixtures/fold-records.ts";
@@ -39,6 +39,7 @@ import {
   randomWrite,
   storeWriter,
   T0,
+  TOPIC,
   wordOf,
   wordsIn,
   wordsOf,
@@ -151,6 +152,66 @@ const REWRITES: ReadonlyArray<readonly [string, ReadonlyArray<Write>, ReadonlyAr
   ],
 ];
 
+const YEAR_PAGE = "decisions/2026.md";
+const TOPIC_LINE = `t:${TOPIC}:heading`;
+const line = (page: string, key: string, said: string | null, authority = "human"): Write => ({
+  kind: "view-correction",
+  body: { authority, page, key, ...(said === null ? { hidden: true } : { text: said }) },
+});
+const added = (text: string): Write => ({
+  kind: "view-addition",
+  body: { authority: "human", page: "decisions.md", after: null, text },
+});
+
+/** Lines of the human view, each history with the words its pages show. */
+const VIEW_LINES: ReadonlyArray<
+  readonly [string, ReadonlyArray<Write | ((earlier: string) => Write)>, ReadonlyArray<string>]
+> = [
+  [
+    "a decision reworded again on its year page",
+    [line("decisions.md", "k", "word1x"), line(YEAR_PAGE, "k", "word2x")],
+    ["word2x"],
+  ],
+  [
+    "a decision whose year page was reworded first",
+    [line(YEAR_PAGE, "k", "word1x"), line("decisions.md", "k", "word2x")],
+    ["word1x"],
+  ],
+  [
+    "a decision deleted on its year page",
+    [line("decisions.md", "k", "word1x"), line(YEAR_PAGE, "k", null)],
+    [],
+  ],
+  [
+    "the same key on two pages of other kinds",
+    [line("about-me.md", "k", "word1x"), line("lanes.md", "k", "word2x")],
+    ["word1x", "word2x"],
+  ],
+  [
+    "a line of a topic whose page has a new path",
+    [
+      line("topics/2026-11-02-terns/topic.md", TOPIC_LINE, "word1x"),
+      line("topics/terns.md", TOPIC_LINE, "word2x"),
+    ],
+    ["word2x"],
+  ],
+  [
+    "an added line that was reworded",
+    [added("word1x"), (id) => line("decisions.md", `add:${id}`, "word2x")],
+    ["word2x"],
+  ],
+  [
+    "an added line reworded with a weaker authority",
+    [added("word1x"), (id) => line("decisions.md", `add:${id}`, "word2x", "agent")],
+    ["word2x"],
+  ],
+  [
+    "an added line that was deleted",
+    [added("word1x"), (id) => line("decisions.md", `add:${id}`, null)],
+    [],
+  ],
+];
+
 describe("the text a later version replaced", () => {
   test.each(REWRITES)(
     "%s: found by its new words only, live and after a rebuild",
@@ -168,6 +229,15 @@ describe("the text a later version replaced", () => {
       expect(await hits(config, "newword")).toBe(1);
     },
   );
+
+  test.each(VIEW_LINES)("%s: the index holds the words the pages show", async (...row) => {
+    const [, history, shown] = row;
+    let earlier = "";
+    for (const w of history) earlier = write(typeof w === "function" ? w(earlier) : w).id;
+    const config = fx.config();
+    await reindexVault(config);
+    expect(wordsIn([...(await indexedTexts(config)).values()])).toEqual([...shown]);
+  });
 
   test("of a page made private is found by nobody, its new text on this machine only", async () => {
     write(page("says oldword"));
@@ -296,6 +366,62 @@ describe("the text a later version replaced", () => {
       expect([await hits(config, "goalword"), await hits(config, "lastword")]).toEqual([0, 1]);
     },
   );
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "of a topic is found when the undo that brought it back cannot be read",
+    async () => {
+      write(topic("topic-create", { title: "gulltopic", scope: "personal" }));
+      const later = write(topic("topic-rename", { title: "ternstopic" }));
+      write(topic("undo", { record: later.id }), REMOTE_DEVICE);
+      const config = fx.config();
+      await reindexVault(config);
+      chmodSync(shardOf("topics", REMOTE_DEVICE), 0o000);
+      try {
+        expect([await hits(config, "gulltopic"), await hits(config, "ternstopic")]).toEqual([1, 0]);
+      } finally {
+        chmodSync(shardOf("topics", REMOTE_DEVICE), 0o644);
+      }
+    },
+  );
+
+  test("of a topic does not come back while its file is replaced by a folder", async () => {
+    write(topic("topic-create", { title: "gulltopic", scope: "personal" }));
+    write(topic("topic-rename", { title: "ternstopic" }), REMOTE_DEVICE);
+    const config = fx.config();
+    await reindexVault(config);
+    const shard = shardOf("topics", REMOTE_DEVICE);
+    const bytes = readFileSync(shard);
+    rmSync(shard);
+    mkdirSync(shard);
+    expect(await hits(config, "gulltopic")).toBe(0);
+    // The debt stays, and no later search opens the index for writing over it.
+    const open = spyOn(Store, "open");
+    try {
+      expect(await hits(config, "gulltopic")).toBe(0);
+      expect(open.mock.calls.filter(([, opts]) => opts?.mode === "write")).toEqual([]);
+    } finally {
+      open.mockRestore();
+    }
+    rmSync(shard, { recursive: true });
+    writeFileSync(shard, bytes);
+    expect([await hits(config, "gulltopic"), await hits(config, "ternstopic")]).toEqual([0, 1]);
+  });
+
+  test("of a rule leaves again once the long text that replaced it is back", async () => {
+    write(rule({ principle: "oldword", scope: "keepword" }));
+    const later = write(rule({ principle: `newword ${"sand ".repeat(5000)}` }));
+    const config = fx.config();
+    await reindexVault(config);
+    const blob = blobPath(join(fx.root, "shared"), later.sum);
+    const bytes = readFileSync(blob);
+    rmSync(blob);
+    write(pin("craneword"));
+    // As every reader shows it while the later text is away.
+    expect([await hits(config, "oldword"), await hits(config, "newword")]).toEqual([1, 0]);
+    writeFileSync(blob, bytes);
+    expect([await hits(config, "oldword"), await hits(config, "newword")]).toEqual([0, 1]);
+    expect(await hits(config, "keepword")).toBe(1);
+  });
 
   /** A valid text, and a later record of the same thing that its readers reject. */
   const REJECTED: ReadonlyArray<readonly [string, Write, Write]> = [

@@ -100,8 +100,10 @@ export function storeRecordJudge(index: Store): (path: string) => boolean {
     if (!isFoldInput(stream, kind)) return true;
     const v = visible();
     if (v === null || (stream === "events" && v.gaps.has(stream))) return false;
-    if (v.hidden.has(id) || v.replaced.get(id) === null) return false;
-    return v.known.has(id) || v.gaps.has(stream);
+    if (v.hidden.has(id)) return false;
+    // The missing file may hold an undo: what the others replaced is not certain.
+    if (v.gaps.has(stream)) return true;
+    return v.known.has(id) && v.replaced.get(id) !== null;
   };
 }
 

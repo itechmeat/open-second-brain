@@ -54,7 +54,12 @@
  * them, and in the `records` table, where the change probe counts them.
  */
 
-import { isTombstoned, normalizeChainLink } from "../../paths/index.ts";
+import {
+  isTombstoned,
+  normalizeChainLink,
+  VIEW_DECISIONS_DIR,
+  VIEW_DECISIONS_PAGE,
+} from "../../paths/index.ts";
 import {
   DERIVED_FIELDS,
   PINNED_CLEAR_KIND,
@@ -97,17 +102,27 @@ const FOLD_KINDS: ReadonlySet<string> = new Set([
 /**
  * The correction and addition of a line of the human view, and the topic
  * kinds that carry text or decide which text holds. Named here, not
- * imported: both modules lie above this one, and
+ * imported: both modules lie above this one.
  * `tests/core/search/brain-store-replaced-topics.test.ts` holds the reading
- * below to their folds.
+ * of the topics below to their fold, and
+ * `tests/core/search/brain-store-current-text.test.ts` that of the view
+ * lines to the words its pages show.
  */
 const VIEW_CORRECTION_KIND = "view-correction";
 const VIEW_ADDITION_KIND = "view-addition";
 /** The key a view page gives a line the user added: this and the addition's record id. */
 const ADDITION_KEY_PREFIX = "add:";
+/** The key of a line of a topic page starts with this and the topic's id. */
+const TOPIC_KEY_PREFIX = "t:";
 const TOPIC_CREATE = "topic-create";
 const TOPIC_RENAME = "topic-rename";
 const TOPIC_GOAL = "topic-goal";
+/** The fields each kind says of its topic; another one in the record says nothing. */
+const TOPIC_HEADS: ReadonlyMap<string, ReadonlyArray<string>> = new Map([
+  [TOPIC_CREATE, ["title", "description", "goal"]],
+  [TOPIC_RENAME, ["title", "description"]],
+  [TOPIC_GOAL, ["goal"]],
+]);
 const TOPIC_ITEMS: ReadonlySet<string> = new Set([
   "decision",
   "open-question",
@@ -377,7 +392,7 @@ export type ReplacedFields = ReadonlySet<string> | null;
 class VersionedText {
   readonly #registers = new RegisterSet<string>();
   readonly #proposals = new Set<string>();
-  readonly #partOf = new Map<string, string>();
+  readonly #while = new Map<string, () => boolean>();
   readonly #said = new Map<string, Set<string>>();
   readonly #gone = new Map<string, Set<string> | null>();
 
@@ -411,17 +426,25 @@ class VersionedText {
     this.#proposals.add(key);
   }
 
-  /** What `key` holds is shown only while the register `whole` holds a value. */
-  partOf(key: string, whole: string): void {
-    this.#partOf.set(key, whole);
+  /** What `key` holds is shown only while `shown` says so, asked once every record is read. */
+  showWhile(key: string, shown: () => boolean): void {
+    this.#while.set(key, shown);
+  }
+
+  /** Whether `key` holds a value that is shown. */
+  holds(key: string): boolean {
+    return this.#registers.get(key)?.removed === false && this.#isShown(key);
+  }
+
+  #isShown(key: string): boolean {
+    return this.#while.get(key)?.() ?? true;
   }
 
   result(): ReadonlyMap<string, ReplacedFields> {
     for (const key of this.#registers.keys()) {
       const { winner, history } = this.#registers.get(key)!;
       const at = this.#proposals.has(key) ? history.indexOf(winner) : history.length;
-      const whole = this.#partOf.get(key);
-      const shown = whole === undefined || this.#registers.get(whole)?.removed === false;
+      const shown = this.#isShown(key);
       for (const [i, offer] of history.entries()) {
         if (offer.value === TOMBSTONE) continue;
         this.say(offer.record, offer.value, shown && (offer === winner || i > at));
@@ -459,8 +482,11 @@ export interface PartitionedRecord {
  *    `private` as soon as it holds a record there, else `shared`;
  *  - a topic: its title, description and goal, the text of each item, a
  *    milestone's evidence and a question's answer while the item is there,
- *    with undone records read as never written. A goal kept as a proposal is shown, so it holds;
- *  - a line of the human view the user reworded, added or deleted.
+ *    with undone records read as never written. A goal kept as a proposal is shown, so it holds.
+ *    A topic whose creation was undone shows nothing;
+ *  - a line of the human view the user reworded, added or deleted. A line of
+ *    the decisions moves to its year page under its key, and what is said
+ *    there goes before what was said on the decisions page.
  *
  * Records of a kind no fold replaces (a log event, evidence, a move of a
  * signal) are history and stay whole. So is a record its readers reject as
@@ -556,18 +582,31 @@ function pinnedReplaced(
 }
 
 function viewLinesReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText): void {
+  const corrected = new Set<string>();
+  const onYearPage = new Set<string>();
   for (const r of records) {
+    if (recordAuthority(r) === null) continue;
     if (r.kind === VIEW_ADDITION_KIND) {
       if (typeof r.body["text"] === "string") {
-        text.offer(`view\u0000${ADDITION_KEY_PREFIX}${r.id}`, r, "text");
+        const line = `added\u0000${r.id}`;
+        text.offer(line, r, "text");
+        text.showWhile(line, () => !corrected.has(`${ADDITION_KEY_PREFIX}${r.id}`));
       }
     } else if (r.kind === VIEW_CORRECTION_KIND) {
       const { page, key, hidden } = r.body;
       if (typeof page !== "string" || typeof key !== "string") continue;
       if (hidden !== true && typeof r.body["text"] !== "string") continue;
-      // An added line keeps its key when its page moves; any other key is the page's own.
-      const line = key.startsWith(ADDITION_KEY_PREFIX) ? key : `${page}\u0000${key}`;
-      text.offer(`view\u0000${line}`, r, hidden === true ? null : "text");
+      // An added line and a line of a topic keep their key when the page moves;
+      // any other key is the page's own.
+      const moves = key.startsWith(ADDITION_KEY_PREFIX) || key.startsWith(TOPIC_KEY_PREFIX);
+      const line = `view\u0000${moves ? key : `${page}\u0000${key}`}`;
+      text.offer(line, r, hidden === true ? null : "text");
+      if (moves) {
+        corrected.add(key);
+        continue;
+      }
+      if (page.startsWith(`${VIEW_DECISIONS_DIR}/`)) onYearPage.add(key);
+      else if (page === VIEW_DECISIONS_PAGE) text.showWhile(line, () => !onYearPage.has(key));
     }
   }
 }
@@ -700,6 +739,16 @@ function topicsReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText
     if (itemKind.has(own(topic, item))) return own(topic, item);
     return (keysOfItem.get(item) ?? []).find((k) => owner.get(k)?.value === topic) ?? null;
   };
+  // A topic is there while one of its creations stands. One of which no
+  // creation has arrived is left as it is: only an undo takes it away.
+  const created = new Map<string, boolean>();
+  for (const r of topical) {
+    if (r.kind === TOPIC_CREATE) {
+      created.set(r.topic!, created.get(r.topic!) === true || !undone.has(r.id));
+    }
+  }
+  const isThere = (topic: string | undefined): boolean =>
+    topic === undefined || created.get(topic) !== false;
   for (const r of topical) {
     const topic = r.topic!;
     const authority = recordAuthority(r)!;
@@ -707,12 +756,18 @@ function topicsReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText
       if (r.kind !== TOPIC_UNDO) text.drop(r);
       continue;
     }
-    if (r.kind === TOPIC_CREATE || r.kind === TOPIC_RENAME || r.kind === TOPIC_GOAL) {
-      for (const field of ["title", "description", "goal"]) {
+    const heads = TOPIC_HEADS.get(r.kind);
+    if (heads !== undefined) {
+      for (const field of TOPIC_HEADS.get(TOPIC_CREATE)!) {
         const value = r.body[field];
         if (value !== null && typeof value !== "string") continue;
+        if (!heads.includes(field)) {
+          if (value !== null) text.say(r, field, false);
+          continue;
+        }
         const key = `${field}\u0000${topic}`;
         text.offer(key, r, value === null ? null : field);
+        text.showWhile(key, () => isThere(topic));
         if (field === "goal") text.keepProposals(key);
       }
     } else if (TOPIC_ITEMS.has(r.kind)) {
@@ -726,6 +781,7 @@ function topicsReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText
         owner.offer(key, { record: r, authority, value: topic });
       } else if (itemKind.get(key) !== r.kind) continue;
       text.offer(`item\u0000${key}`, r, removed ? null : "text");
+      text.showWhile(`item\u0000${key}`, () => isThere(owner.get(key)?.value ?? undefined));
     } else if (r.kind === TOPIC_DONE || r.kind === TOPIC_RESOLVED) {
       const [names, says] =
         r.kind === TOPIC_DONE ? ["milestone", "evidence"] : ["question", "answer"];
@@ -738,7 +794,7 @@ function topicsReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedText
       const whole = itemKey(topic, item) ?? own(topic, item);
       const key = `${r.kind}\u0000${whole}`;
       text.offer(key, r, said ? says! : null);
-      text.partOf(key, `item\u0000${whole}`);
+      text.showWhile(key, () => text.holds(`item\u0000${whole}`));
     } else if (r.kind === TOPIC_SPLIT && typeof r.body["into"] === "string") {
       for (const item of Array.isArray(r.body["items"]) ? r.body["items"] : []) {
         const key = itemKey(topic, String(item));

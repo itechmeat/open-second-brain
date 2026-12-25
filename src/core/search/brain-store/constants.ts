@@ -73,8 +73,10 @@ export const STORE_FOLD_CLEANUP_KEY = "store_fold_cleanup_owed";
 /**
  * `index_state` key of the body fields the index left out of a record's
  * text because a later version replaced them (`forgotten.ts`,
- * `replacedText`): JSON, record id to field paths. A record it does not
- * name holds its whole text.
+ * `replacedText`): JSON, record id to the hash of the text written so and
+ * the field paths. A record it does not name holds its whole text, and of
+ * one whose text has another hash by now nothing is known: a process that
+ * leaves nothing out, or a pass that stopped, wrote it since.
  */
 export const STORE_LEFT_OUT_KEY = "store_left_out_fields";
 
