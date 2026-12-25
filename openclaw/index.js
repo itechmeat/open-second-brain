@@ -14599,10 +14599,14 @@ function insideWithheldSkill(vaultDir, throughLinks = true, markOf = skillFolder
     }
     return found;
   };
+  const realPlace = (folder) => {
+    const found = realPath(folder);
+    if (found !== null || dirname28(folder) === folder)
+      return found ?? folder;
+    return join37(realPlace(dirname28(folder)), basename16(folder));
+  };
   const reallyWithheld = (file) => {
-    const folder = realPath(dirname28(file));
-    if (folder === null)
-      return false;
+    const folder = realPlace(dirname28(file));
     const named = join37(folder, basename16(file));
     const target = unlessAbsent(() => lstatSync14(named))?.isSymbolicLink() ? realPathOf2(named) : named;
     if (target === null || target === file)
@@ -16686,7 +16690,7 @@ function memoryRelOf(entities, id) {
     return null;
   const signal = entities.signals.get(id);
   if (signal !== undefined)
-    return signalPageRel(id, signal.state);
+    return signalRecordRel(id, signal.state, signal.record.body["path"]);
   const retiredAsked = id.startsWith(RETIRED_PREFIX);
   const slug = retiredAsked ? id.slice(RETIRED_PREFIX.length) : id.startsWith(PREFERENCE_PREFIX) ? id.slice(PREFERENCE_PREFIX.length) : null;
   if (slug === null)
