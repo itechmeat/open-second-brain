@@ -77,7 +77,7 @@ const VARIABLES_FILE_KEY = "envFile";
  * a list of paths, or behind an equals sign.
  */
 const PLACEHOLDER_RE =
-  /\$\{[^}]*\}|\{(?:env|file):[^}]*\}|(?:^|[\\/=:;])\$[A-Za-z_]\w*(?=$|[\\/:;])/;
+  /\$\{[^}]*\}|\{(?:file|env):[^}]*\}|(?:^|[\\/=:;])\$[A-Za-z_]\w*(?=$|[\\/:;])/;
 
 type Fields = Readonly<Record<string, unknown>>;
 
