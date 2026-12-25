@@ -88,7 +88,7 @@ import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
 import { CliError, parseFlags, readRoutedConfigFrom } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
-import { callerCwd } from "../core/runtime/connection-context.ts";
+import { callerCwd, startedForCheck } from "../core/runtime/connection-context.ts";
 import {
   assertDestinationOutsideView,
   NoVaultConfiguredError,
@@ -1604,11 +1604,15 @@ async function runMcpServer(
     // answer to the first `tools/list`, a 10 s timer, or - added back for
     // a client that reaches neither - the server's normal end of input
     // (below), where the verb also waits for the hand-off to complete.
+    //
+    // A server started only to see whether it answers leaves the vault as
+    // it is: none of the three starts anything.
+    const onlyAnswers = startedForCheck();
     let vaultRefreshStarted = false;
     let vaultRefresh: Promise<void> = Promise.resolve();
     let vaultRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     const startVaultRefresh = (): void => {
-      if (scope !== "full" || vault === null) return;
+      if (scope !== "full" || vault === null || onlyAnswers) return;
       if (vaultRefreshStarted) return;
       vaultRefreshStarted = true;
       clearTimeout(vaultRefreshTimer);

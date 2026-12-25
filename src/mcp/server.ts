@@ -105,7 +105,7 @@ import {
 } from "./tool-contract.ts";
 import type { RequestIdentity } from "../core/serving/index.ts";
 import { runAsReader, withConfigFile } from "../core/paths/index.ts";
-import { noVaultRoot } from "../core/runtime/index.ts";
+import { noVaultRoot, startedForCheck } from "../core/runtime/index.ts";
 import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
 import { applyPreviewBudget } from "./preview-budget.ts";
@@ -271,6 +271,8 @@ export class MCPServer {
    * day record it left (`null`: none yet).
    */
   private dayChecked: { readonly day: string; readonly stamp: number | null } | null = null;
+  /** Started only to see whether it answers: no housekeeping, no day check, no look at the brain. */
+  private readonly onlyAnswers: boolean = startedForCheck();
   /** The `initialize` being answered: a request that came after it is answered after it. */
   private initializing: Promise<unknown> | null = null;
 
@@ -316,7 +318,9 @@ export class MCPServer {
     // Best-effort housekeeping: clear prior processes' stale artifacts.
     // Never fatal - a missing/unwritable vault just yields zero pruned.
     try {
-      withConfigFile(this.configPath, () => this.artifactStore.prune(ARTIFACT_TTL_MS));
+      if (!this.onlyAnswers) {
+        withConfigFile(this.configPath, () => this.artifactStore.prune(ARTIFACT_TTL_MS));
+      }
     } catch {
       // ignore
     }
@@ -764,7 +768,16 @@ export class MCPServer {
       this.staleGuard.noteClient((clientInfo as Record<string, unknown>)["name"]);
     }
     const clientVersion = params["protocolVersion"];
-    const negotiated = typeof clientVersion === "string" ? clientVersion : PROTOCOL_VERSION;
+    const answer = {
+      protocolVersion: typeof clientVersion === "string" ? clientVersion : PROTOCOL_VERSION,
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false, subscribe: false },
+      },
+      serverInfo: { name: this.serverName, version: SERVER_VERSION },
+    };
+    // Nobody reads the instructions of a check, and they are read out of the brain.
+    if (this.onlyAnswers) return answer;
     // The handshake is the third site that read the config before any
     // handler could run, and the one that mattered most: a client whose
     // `initialize` fails never issues a `tools/call` at all, so a refusal
@@ -800,14 +813,6 @@ export class MCPServer {
     const dayNote = readOnly
       ? null
       : await this.checkDreamDay(!deferred && this.reach === TRANSPORT_REACH.local, false);
-    const answer = {
-      protocolVersion: negotiated,
-      capabilities: {
-        tools: { listChanged: false },
-        resources: { listChanged: false, subscribe: false },
-      },
-      serverInfo: { name: this.serverName, version: SERVER_VERSION },
-    };
     if (deferred) return answer;
     const note = readOnly
       ? (await import("./token-access.ts")).readTokenNote(TOOL_ERROR_CODE.tokenReadOnly)

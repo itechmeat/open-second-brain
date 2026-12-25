@@ -130,11 +130,16 @@ export function treeKillInvocation(
   return null;
 }
 
-function endTree(
+/**
+ * End the program `pid` with everything it started: on POSIX its process
+ * group, which it must lead, gets `signal`; on Windows its tree is ended,
+ * which is found only while the program itself still runs.
+ */
+export function endTree(
   pid: number,
   signal: NodeJS.Signals,
-  platform: NodeJS.Platform,
-  spawnSync: typeof nodeSpawnSync,
+  platform: NodeJS.Platform = process.platform,
+  spawnSync: typeof nodeSpawnSync = nodeSpawnSync,
 ): void {
   const invocation = treeKillInvocation(pid, platform);
   if (invocation !== null) {

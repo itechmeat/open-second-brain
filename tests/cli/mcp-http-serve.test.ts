@@ -26,6 +26,7 @@ import { cmdMcpHttp, type McpHttpHost } from "../../src/cli/mcp-http.ts";
 import type { NetworkServerRecord } from "../../src/core/serving/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CONNECTION_CHECK_ENV, CONNECTION_CHECK_ON } from "../../src/core/runtime/index.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
@@ -312,7 +313,7 @@ describe.skipIf(IS_WINDOWS)("the launcher the service runs", () => {
 
 describe.skipIf(IS_WINDOWS)("the launcher with the shared switch on", () => {
   /** What the launcher's forwarding step does with `words`, on a stand-in forwarder. */
-  function launched(...words: string[]): string {
+  function launched(words: ReadonlyArray<string>, env: Record<string, string> = {}): string {
     const root = temp("o2b-forward-root-");
     for (const platform of ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"]) {
       const dir = join(root, "native/forward/bin", platform);
@@ -330,17 +331,22 @@ describe.skipIf(IS_WINDOWS)("the launcher with the shared switch on", () => {
         root,
         ...words,
       ],
-      { env: { PATH: process.env["PATH"] ?? "", OPEN_SECOND_BRAIN_SHARED_SERVER: "on" } },
+      { env: { PATH: process.env["PATH"] ?? "", OPEN_SECOND_BRAIN_SHARED_SERVER: "on", ...env } },
     );
     return run.stdout.toString().trim();
   }
 
   test("the background server's verbs and the server itself stay out of the forwarder", () => {
     // The stand-in is reached at all: a stdio server is forwarded.
-    expect(launched("mcp")).toBe("forwarded");
+    expect(launched(["mcp"])).toBe("forwarded");
     for (const verb of ["start", "stop", "restart", "status", "logs", "serve"]) {
-      expect([verb, launched("mcp", "http", verb)]).toEqual([verb, "own process"]);
+      expect([verb, launched(["mcp", "http", verb])]).toEqual([verb, "own process"]);
     }
+  });
+
+  test("a server started for a check of the connection starts and joins no shared process", () => {
+    expect(launched(["mcp"], { [CONNECTION_CHECK_ENV]: "0" })).toBe("forwarded");
+    expect(launched(["mcp"], { [CONNECTION_CHECK_ENV]: CONNECTION_CHECK_ON })).toBe("own process");
   });
 });
 
