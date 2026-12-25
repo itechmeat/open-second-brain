@@ -10,7 +10,7 @@ import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
  * runs every test with the un-sharded legacy device id.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -34,6 +34,10 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+
+// A write may take its whole budget below, and a test still ends after it.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 let env: StoreEnv | undefined;
 
@@ -47,7 +51,7 @@ afterEach(() => {
  * runs out on a slow machine, and a skipped write is right there. That budget
  * is held by `tests/core/board/session-paths.test.ts` under a clock of its own.
  */
-const UNHURRIED_BUDGET_MS = 60_000;
+const UNHURRIED_BUDGET_MS = CLI_SPAWN_BUDGET_MS / 2;
 
 /** `run` with the budget of the path write widened, so that the machine's speed decides nothing. */
 async function unhurried(run: () => Promise<void>): Promise<void> {

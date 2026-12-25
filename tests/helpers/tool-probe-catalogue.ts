@@ -328,9 +328,11 @@ export const REASONS_REACHING_OWNER_CONTENT: ReadonlySet<string> = new Set([REAS
 // its records carry no `owner:`, and every group is in `shared`.
 // 114 -> 115, the rule subjects (change about-me): brain_rules, one
 // ownerless recipe - a subject names a rule and whom it is about.
-export const PROBE_ENTRY_COUNT = 115;
-export const PROBE_RECIPE_COUNT = 258;
-export const PROBE_TWO_SIDED_COUNT = 32;
+// 115 -> 116, the links of a note: brain_note_links, one recipe that reaches
+// the other owner's page as a row.
+export const PROBE_ENTRY_COUNT = 116;
+export const PROBE_RECIPE_COUNT = 259;
+export const PROBE_TWO_SIDED_COUNT = 33;
 
 /**
  * `brain_trigger` read arguments, with the queue populated first.
@@ -978,6 +980,7 @@ export const NON_CONTENT: ReadonlyArray<ProbeEntry> = [
     ],
   },
   { name: "brain_moc_audit", calls: one({ id: HUB_ID }, REASON.ownerFiltered) },
+  { name: "brain_note_links", calls: one({ path: SHARED_ID }, REASON.ownerFiltered) },
   { name: "brain_note", calls: one({ text: "probe note" }, REASON.writerEcho) },
   {
     name: "brain_note_lifecycle",

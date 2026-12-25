@@ -10,4 +10,5 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
   { tool: "brain_bridges", from: KNOWLEDGE_TOOLS, position: 43, replaces: false, brain: true },
   { tool: "brain_clusters", from: KNOWLEDGE_TOOLS, position: 44, replaces: true, brain: true },
   { tool: "brain_moc_audit", from: KNOWLEDGE_TOOLS, position: 45, brain: true },
+  { tool: "brain_note_links", from: KNOWLEDGE_TOOLS, position: 130 },
 ];

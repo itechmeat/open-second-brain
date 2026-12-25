@@ -84,7 +84,8 @@ export const PULSE_GUARDS_TEXT =
  * The change text is written for the ear (change pulse-spoken-text): the
  * owner's phone reads it aloud, a raise's is the gist of the item, and
  * the refusal names what else it may not hold, by category.
- * It ends at or before character 4096 in the always-loaded writer scope.
+ * It ends at or before character 4096 in the always-loaded writer scope of a
+ * vault without a purpose; a purpose moves its last sentences past it.
  */
 export const PULSE_TAIL_TEXT =
   "When the board needs a change that is the owner's alone (ending a notice, moving an item to " +

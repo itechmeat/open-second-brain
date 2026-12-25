@@ -87,6 +87,10 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["HubSelectionPort"],
   },
   "./moc-audit.ts": { values: ["MocAuditError", "auditMoc"], types: [] },
+  "./note-links.ts": {
+    values: ["NOTE_CHAIN_MAX_HOPS", "openNoteGraph"],
+    types: ["LinkedNote", "NoteGraphJudges", "NoteGraphStore"],
+  },
   "./orphan-repair.ts": {
     values: ["ORPHAN_REPAIR_CONFIRM_PHRASE", "OrphanRepairConfirmationError", "runOrphanRepair"],
     types: ["OrphanRepairPolicy", "OrphanRepairReport"],
@@ -125,8 +129,8 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "src/core/text/index.ts": ["WIKI_LINK_FORMATS", "isWikiLinkFormat"],
 };
 
-const MEMBER_COUNT = 48;
-const TYPE_COUNT = 15;
+const MEMBER_COUNT = 50;
+const TYPE_COUNT = 18;
 /** Names only this module and its tests take from a module file. */
 const PRIVATE_NAMES = ["buildAliasIndex", "signalFoldGap"] as const;
 /** The compiler codes of an import of a name a module does not export. */
@@ -194,6 +198,7 @@ const HANDLER_FILES = [
   "src/core/upkeep/stale-dependency.ts",
   "src/mcp/brain/analytics-tools.ts",
   "src/mcp/brain/knowledge-lane-tools.ts",
+  "src/mcp/brain/note-links-tool.ts",
   "src/mcp/brain/query-agent-tools.ts",
   "src/mcp/brain/query-unlinked-tools.ts",
   "src/mcp/resources-backlink-readers.ts",

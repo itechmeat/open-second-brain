@@ -49,7 +49,10 @@ function write(f: Fixture, rel: string, text: string): void {
   writeFileSync(join(f.vault, rel), text);
 }
 
-async function fixture(withPrivate: boolean): Promise<Fixture> {
+async function fixture(
+  withPrivate: boolean,
+  more: Readonly<Record<string, string>> = {},
+): Promise<Fixture> {
   const base = mkdtempSync(join(tmpdir(), "o2b-scaffold-reach-"));
   bases.push(base);
   const f = buildReachLogFixture(base, false);
@@ -61,6 +64,7 @@ async function fixture(withPrivate: boolean): Promise<Fixture> {
       `---\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n---\n\n# Withheld\n\nSee [[Shared Ghost]] and [[Nightingale Plan]].\n`,
     );
   }
+  for (const [rel, text] of Object.entries(more)) write(f, rel, text);
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = f.configPath;
   await indexVault(
     resolveSearchConfig({
@@ -126,6 +130,18 @@ describe("brain_scaffold_stub answers at the caller's reach", () => {
     expect(withheld).toBe(await answer(await fixture(false), args));
     expect(withheld).toContain("Shared Ghost");
     expect(withheld).not.toContain("Nightingale");
+  });
+
+  test("remote reach: a target in a private region is not listed because another word of the front matter holds it", async () => {
+    const f = await fixture(false, {
+      "Notes/mixed.md":
+        "---\ntitle: Wrens at dawn\nrelated: Open Ghost\n---\n\n<private>[[Wren]]</private> [[Open Ghost]]\n",
+    });
+    const args = { action: "list" };
+    const remote = await answer(f, args);
+    expect(remote).toContain("Open Ghost");
+    expect(remote).not.toContain("Wren");
+    expect(await answer(f, args, TRANSPORT_REACH.local)).toContain("Wren");
   });
 
   test("remote reach: a target resolving to the withheld note does not name its path", async () => {

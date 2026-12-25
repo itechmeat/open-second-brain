@@ -520,7 +520,7 @@ unchanged.
 
 ## Tool Highlights
 
-The full server currently advertises 130 tools; the 18 deprecated predecessor
+The full server currently advertises 131 tools; the 18 deprecated predecessor
 names were removed in 1.0.0 and now answer a precise INVALID_PARAMS tombstone
 (see "Consolidated views and deprecated aliases" below). The table highlights
 the operator-facing core,
@@ -597,6 +597,7 @@ flags for a narrower per-process full server.
 | `brain_session_checkpoint`  | Save a whole session in one idempotent call keyed by `session_id`: its taste `signals`, a `request` / `decisions` / `learnings` / `next_steps` summary, optional `source_turn_ids` and `host`, and an optional `diary` note. A retry with the same content returns `deduped: true` and writes nothing, and one with different content is refused as `payload_mismatch`. An item that needs review comes back in `partial` with `status: "mixed"`, never dropped; a mixed checkpoint does not record the session key, so a corrected retry writes only what is still missing. At local reach its `next_steps` also become To do cards of this machine's board, reported in a `board` field that never changes the status, the key or the summary: `{ "skipped": "local-only" }` below local reach, `{ "skipped": "needs-private" }` without the private partition, `{ "skipped": "capture-off" }` while capture is off, and `{ "skipped": "already-recorded" }` on a retry answered early. | `session_id` |
 | `brain_idea_lineage`        | Read-only provenance tracer: reconstruct how a derived artifact was reached as an observation -> synthesis -> conclusion graph. A `ctn_` id walks the sourceRefs graph; a `pref-`/`ret-` id adapts belief-evolution. Cycle-guarded, depth-bounded; unknown id errors. | `id`                                           |
 | `brain_note_history`        | Decompose a note's git history into recallable episodic phases split on a deterministic commit-time gap (default 72h, language-agnostic). Each phase carries subjects/dates/authors. Missing repo → `available: false`; no commits → zero phases. Read-only. | `path`                                         |
+| `brain_note_links`          | Read-only: the notes linked to a note, or with `to` the shortest chain of links between two notes. Without `to` one row for each linked note, sorted by path, with its `directions` seen from the note asked for (`outgoing`, `incoming` or both), and the `total` of all; `limit` cuts the rows (default 50, at most 200) and not the total. With `to` the answer is `connected`, `hops` and `chain`, where every note but the first has the directions of its link to the note before; a link is followed either way, at most 6 steps, and of several shortest chains the one whose paths come first is given. A note is named by its path, with or without `.md`, or by its file name when only one note has it; a path comes first, so `Plan` means `Plan.md` at the root of the vault also when `a/Plan.md` is there. The links are the ones the search index resolves, so a note written after the last index run is not there yet; a link with a heading (`[[Note#Heading]]`), one with only the file name and `.md` of a note in a folder (`[[Note.md]]`) and a Markdown link relative to its page are not among them. What the caller may not read is not there: it is in no row, total or chain, takes no name from another note, and is refused in the words for an unknown note; below local reach that holds for a link or an alias inside a `<private>` region too, and for a link the page no longer has. | `path` |
 | `schema_inspect`            | Read-only schema inspection for any view: `view: graph \| lint \| stats \| orphans \| explain_type \| active_pack \| packs`.                   | `view` (`token` for `explain_type`)            |
 | `schema_apply_mutations`    | Apply audited, locked schema mutations to the active schema pack: `Brain/_brain.yaml` before the machine is switched to the brain store, the shared `brain.schema.*` settings records after (audited to the store, nothing under `Brain/`). `dry_run: true` previews instead: the pack that would result plus its leaf-level `diff`, no config write, no audit record. The preview runs the same pack validator the apply runs, so a batch that validator rejects raises identically in both. It does NOT cover the two checks that exist only because the apply writes: the vault-identity write guard, and the atomic writer's re-parse of the rendered YAML. A batch that renders to unparseable YAML therefore previews clean and fails on apply. | `mutations` (`dry_run` to preview)             |
 | `brain_watchdog`            | Probe Brain config, required dirs, and search-index health; optionally apply safe directory remediation.                                       | —                                              |
@@ -3574,7 +3575,8 @@ ordered by what an agent must not miss:
    ask rule), `=o2b4 ?` and a bare token, a token that names several items,
    the change text every change carries and what it may not hold, and the
    owner's language on a write. It ends at or before character 4096 in
-   the always-loaded writer scope and follows the task board paragraph in
+   the always-loaded writer scope of a vault without a purpose, at 4239 at
+   most in one with a purpose, and follows the task board paragraph in
    the full and the catalog scope, where the tool repeats each of its
    rules in its own answers and descriptions.
 
@@ -3589,6 +3591,43 @@ sentences the board tool repeats in its answers, and what follows it.
 Both bounds hold for an agent name of up to 64 characters, and
 `tests/mcp/pulse-instruction-offsets.test.ts` pins them with the named
 list of guarding sentences.
+
+**The purpose of the vault.** A `purpose:` in the front matter of the
+vault's instruction file (`VAULT.md`, or the file that
+`link_graph.vault_instruction_file` names) stands in the instructions of
+every scope, so an agent with several vaults reads what each is for before
+its first call:
+
+```markdown
+---
+purpose: Trips, their costs and what to do better next time
+---
+```
+
+The handshake then holds the paragraph `Vault purpose, in the owner's
+words: "Trips, their costs and what to do better next time"`. The field is
+one line of text: a list and a block of several lines (`>` or `|`) are no
+purpose. White space is joined, control characters and characters that are
+not seen go, a double quotation mark becomes a single one, and
+the text is cut at a word after at most 110 characters. It is a quotation
+from a file, not a rule. The file is read at every handshake; without a
+purpose, and when the file cannot be read, the instructions are the ones of
+a vault without the file; `brain_context` tells a local caller why it could
+not be read. A server that defers its instructions sends no purpose. Below local
+reach a file the caller may not read gives none, a private region is not
+shown, and a path of the host is shown as in the answers of the tools; a
+purpose that holds such a path and characters that are not seen is not sent.
+With `expose_host_paths` paths stay as written.
+
+The paragraph stands right after the guards of the pulse rule, so a host that
+cuts at 2048 characters does not show it. Where `brain_pulse` is withheld it
+keeps its place without those paragraphs before it, and such a host shows it.
+Every guarding sentence still ends at or before character 4096 with a purpose
+of full length. Two things move for that. In the catalog
+scope the heading and the paragraph on substitute workflows stand behind the
+task board. In the writer scope a cut at 4096 can take the last sentences of
+the tail, on the spoken text and `owner_language`, which the schema of
+`brain_pulse` holds as well.
 
 **The shell bridge.** `o2b tool-call brain_pulse` calls the tool with the
 shell's working folder as the caller's folder and the session that

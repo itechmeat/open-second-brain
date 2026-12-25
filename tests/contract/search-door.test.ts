@@ -223,6 +223,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["storedVectorSimilarities"],
     types: ["StoredVectorSimilarity", "StoredVectorStatus"],
   },
+  "./open-links.ts": { values: ["openNamesOf"], types: [] },
   "./pack-stamp.ts": {
     values: ["PACK_STAMP_READ_MEMBERS", "buildPackStamp", "packStampTokens"],
     types: ["PackStampReads"],
@@ -497,7 +498,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const MEMBER_COUNT = 237;
+const MEMBER_COUNT = 238;
 const TYPE_COUNT = 89;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */
