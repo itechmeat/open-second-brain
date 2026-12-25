@@ -669,8 +669,11 @@ describe("the skill folder of Pi", () => {
     expect(readdirSync(dirname(SKILL()))).toEqual(["brain-memory"]);
   });
 
-  test("is named where it is when it cannot be put back, beside what failed first", () => {
-    put(join(SKILL(), "SKILL.md"), "mine\n");
+  test.each([
+    ["a folder", "SKILL.md"],
+    ["a file", ""],
+  ])("%s is named where it is when it cannot be put back, beside what failed first", (_n, part) => {
+    put(join(SKILL(), part), "mine\n");
     const real = { ...fs };
     const refuse = () => {
       real.writeFileSync(SKILL(), "of another program");
@@ -686,8 +689,9 @@ describe("the skill folder of Pi", () => {
       mock.module("node:fs", () => real);
     }
     expect(failed.message).toContain("EPERM: operation not permitted, symlink");
-    expect(failed.copies!.map((copy) => read(join(copy, "SKILL.md")))).toEqual(["mine\n"]);
+    expect(failed.copies!.map((copy) => read(join(copy, part)))).toEqual(["mine\n"]);
     expect(failed.message).toContain(failed.copies![0]!);
+    expect(read(SKILL())).toBe("of another program");
   });
 
   test("stays when no link can be made in its place", () => {

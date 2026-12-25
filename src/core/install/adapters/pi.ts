@@ -115,16 +115,24 @@ function ensureParent(target: string): void {
   if (!existsSync(parent)) mkdirSync(parent, { recursive: true });
 }
 
-/** Undo the move of what stood at `target` after `failed`, which stays the error either way. */
+/**
+ * Undo the move of what stood at `target` after `failed`, which stays the
+ * error either way. What another program put there meanwhile is not replaced.
+ */
 function putBack(aside: string, target: string, failed: Error): void {
-  try {
-    renameWithRetry(aside, target);
-  } catch {
-    const message = `${failed.message}; what stood at ${target} is kept at ${aside}`;
-    const error = new InstallError(message, TARGET, "other", undefined, [aside]);
-    error.cause = failed;
-    throw error;
-  }
+  const moved = (): boolean => {
+    try {
+      renameWithRetry(aside, target);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (lstatOrNull(target) === null && moved()) return;
+  const message = `${failed.message}; what stood at ${target} is kept at ${aside}`;
+  const error = new InstallError(message, TARGET, "other", undefined, [aside]);
+  error.cause = failed;
+  throw error;
 }
 
 export const piAdapter: InstallAdapter = {
