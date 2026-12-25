@@ -430,8 +430,8 @@ function reservedEntitiesSuffix(ids: ReadonlyArray<string>): string {
 
 /**
  * The rule by which a long query is embedded by a part of it, as a key
- * segment. Raise the number with every change of that rule, so no answer
- * computed under an older one is served.
+ * segment. Raise the number with every change of a released rule, so no
+ * answer computed under an older one is served.
  */
 const QUERY_FOCUS_KEY = "qf:1";
 

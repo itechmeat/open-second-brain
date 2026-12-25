@@ -248,6 +248,19 @@ describe("a refresh", () => {
     expect(await indexed()).toContain("Projects/deep/five.md");
   });
 
+  // macOS and Windows hold one of the two names only.
+  test.skipIf(process.platform !== "linux")(
+    "ends for a link whose name is that of its folder in the other Unicode form",
+    async () => {
+      writeMd(vault, `${"\u00e9t\u00e9".normalize("NFD")}/note.md`, "# Lantern\n");
+      await indexVault(config);
+      writeSymlink(vault, "\u00e9t\u00e9", join(vault, "\u00e9t\u00e9".normalize("NFD")));
+      deny("Projects");
+      await indexVault(config);
+      expect(await indexed()).toContain("\u00e9t\u00e9/note.md");
+    },
+  );
+
   test("a note that cannot be read is kept and named once", async () => {
     deny("Notes/six.md");
     const stats = await indexVault(config, { force: true });

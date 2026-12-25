@@ -678,6 +678,7 @@ class UnreadPaths {
    */
   above(relPath: string): string | null {
     let path = relPath;
+    let left = Infinity;
     for (;;) {
       const own = nearestAbove(this.paths, path);
       if (own !== null) return own;
@@ -686,6 +687,10 @@ class UnreadPaths {
       const link = nearestAbove(this.#links, path);
       if (link === null) return null;
       const below = path.slice(link.length + 1);
+      // Two names that differ only in their Unicode form are one path here,
+      // so a link can lead to itself.
+      if (below.length >= left) return null;
+      left = below.length;
       const walkedAs = this.#links.get(link)!;
       path = walkedAs === "" ? below : `${walkedAs}/${below}`;
     }
