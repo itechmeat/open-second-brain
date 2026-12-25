@@ -95,7 +95,7 @@
       "units": ["core/egress"],
       "groups": ["core/brain/dedup-hash.ts", "core/redactor.ts"],
       "hypothesis": false,
-      "allow": ["core/paths"]
+      "allow": ["core/integrity", "core/paths", "core/text"]
     },
     {
       "name": "core/store-engine",
