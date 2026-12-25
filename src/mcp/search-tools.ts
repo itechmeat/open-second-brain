@@ -965,8 +965,11 @@ async function toolBrainSearch(
   const includeSuperseded = coerceBoolOptional(args, "include_superseded") ?? false;
   const since = coerceStringOptional(args, "since", 64);
   const until = coerceStringOptional(args, "until", 64);
-  const recordAccess = coerceBoolOptional(args, "record_access") ?? true;
-  const telemetry = coerceBoolOptional(args, "telemetry") ?? false;
+  // A token that may only read leaves no trace of its search: neither the
+  // use of a result nor telemetry, whatever the call asks for.
+  const readOnly = ctx.requestIdentity?.readOnly === true;
+  const recordAccess = (coerceBoolOptional(args, "record_access") ?? true) && !readOnly;
+  const telemetry = (coerceBoolOptional(args, "telemetry") ?? false) && !readOnly;
   const telemetrySessionId = coerceStringOptional(args, "session_id", 512);
   const telemetryTurnId = coerceStringOptional(args, "turn_id", 512);
   // One envelope for both emit sites below: the correlation fields are
@@ -1433,11 +1436,17 @@ async function toolBrainRecallGate(
   const retrieve = measured !== undefined ? graded.admit : decision.retrieve;
   const gradedFields = measured !== undefined ? { key: graded.key, tier: graded.tier } : {};
   const answerableVerdict = answerable?.kind === "annotated" ? answerable.verdict : undefined;
+  // The one opt-in of every record below. A token that may only read
+  // leaves none, whatever the setting says.
+  const recordsGate =
+    ctx.requestIdentity?.readOnly === true
+      ? undefined
+      : resolveRecallGateTelemetry(ctx.configPath ?? undefined);
   // Gate telemetry (t_65036e02): default off. Routed through the lazy
   // emit kernel (t_5d7aa7c5) - the payload thunk never runs with the
   // config off, and a broken continuity store never breaks the gate's
   // pure-diagnostic contract (fail-open).
-  emitGatedTelemetry(resolveRecallGateTelemetry(ctx.configPath ?? undefined), () =>
+  emitGatedTelemetry(recordsGate, () =>
     emitGateTelemetry(ctx.vault, {
       host: telemetryHost,
       prompt,
@@ -1476,7 +1485,7 @@ async function toolBrainRecallGate(
   // is written: `brain_context_pack` writes the same records under the
   // same key (see `brain/pack-tools.ts`), so one config decision governs
   // the whole feature rather than one per surface.
-  emitGatedTelemetry(resolveRecallGateTelemetry(ctx.configPath ?? undefined), () =>
+  emitGatedTelemetry(recordsGate, () =>
     recordRecallAdequacyDemand(ctx.vault, { query: prompt, verdict }),
   );
   // Typed negative recall (silence-is-not-an-answer, U2). The adequacy
@@ -1486,7 +1495,7 @@ async function toolBrainRecallGate(
   // same fail-open kernel as everything else this handler writes.
   const negative = verdict.resultCount === 0 ? await assessNegativeRecall(ctx) : null;
   if (negative !== null) {
-    emitGatedTelemetry(resolveRecallGateTelemetry(ctx.configPath ?? undefined), () =>
+    emitGatedTelemetry(recordsGate, () =>
       emitNegativeRecallTelemetry(ctx.vault, {
         prompt,
         verdict: negative,

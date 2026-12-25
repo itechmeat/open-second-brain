@@ -220,13 +220,13 @@ describe("only the owner ends a notice", () => {
         "the pulse page. Correct a wrong notice with edit. To replace it, raise or edit its " +
         "successor with replaces. When the owner replied to it by its token, " +
         "record the owner's words with an answer change naming the item's id, then close it. " +
-        `An answer is recorded only with the owner's own words. Owner command: o2b brain pulse done ${token}`,
+        `An answer is recorded only with the owner's own words. Owner command: o2b brain pulse done ${token} --as-owner`,
     );
-    expect(refusal.owner_command).toBe(`o2b brain pulse done ${token}`);
+    expect(refusal.owner_command).toBe(`o2b brain pulse done ${token} --as-owner`);
     expect(refusal.message).toContain("pulse page");
     expect(refusal.message).toContain("edit");
     expect(refusal.message).toContain(CLOSE_TAIL);
-    expect(refusal.message.endsWith(`o2b brain pulse done ${token}`)).toBe(true);
+    expect(refusal.message.endsWith(`o2b brain pulse done ${token} --as-owner`)).toBe(true);
     expect(count()).toBe(before);
     expect(item(token).state).toBe("open");
   });
@@ -356,12 +356,12 @@ describe("no agent withdraws a notice", () => {
       action: "withdraw",
       reason: "owner-ends-notice",
       field: null,
-      owner_command: `o2b brain pulse done ${token}`,
+      owner_command: `o2b brain pulse done ${token} --as-owner`,
       message:
         `item ${token} is a notice, and no agent withdraws a notice: the owner marks it seen on ` +
         "the pulse page. Correct a wrong notice with edit, so the correction stays visible until " +
         "the owner has read it. To replace it, raise or edit its successor with replaces. " +
-        `Owner command: o2b brain pulse done ${token}`,
+        `Owner command: o2b brain pulse done ${token} --as-owner`,
     });
     expect(count()).toBe(before);
     expect(item(token).state).toBe("open");

@@ -117,7 +117,7 @@ async function cmdStatus(argv: ReadonlyArray<string>): Promise<number> {
     parsed = parse([...argv], JSON_FLAG);
   } catch (err) {
     if (!(err instanceof CliError)) throw err;
-    return usageError(`pulse watch status: ${err.message}; see \`o2b brain help pulse\``);
+    return usageError(`pulse watch status: ${err.message}; see \`o2b brain pulse --help\``);
   }
   if (parsed.positional.length > 0) return usageError(WATCH_USAGE);
   const configPath = defaultConfigPath();

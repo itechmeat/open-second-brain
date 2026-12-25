@@ -7,11 +7,11 @@
  * variables. The adapter translates and projects only: the model's inputs
  * (caller, vault, argument vector, raw kind, token kind, clock) come from the
  * step, the vector of an invocation is the one the code handed the host
- * operation, and every other field is read from the code, except three token
+ * operation, and every other field is read from the code, except the token
  * fields the adapter derives from its own record: the current generation from
  * the minted material whose prefix the code stores, the previous generation as
- * the one before it, and the grace deadline from the model clock of the
- * rotation. A previous material older than one rotation is never presented.
+ * the one before it, the grace deadline from the model clock of the
+ * rotation, and the end of the token from its stored instant. A previous material older than one rotation is never presented.
  */
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,7 +20,13 @@ import { join } from "node:path";
 import { ROTATION_GRACE_MS } from "../../../src/core/brain/secrets/index.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import type { Json } from "../rule-lifecycle/trace-tool.ts";
-import { rawKindOf, type ScheduledStep } from "./schedules.ts";
+import {
+  claimedAccessOf,
+  NO_END,
+  rawKindOf,
+  wantedAccessOf,
+  type ScheduledStep,
+} from "./schedules.ts";
 
 export const PASSPHRASE = fakeCredential("custody-pass", "-phrase-", "11");
 export const VALUES: Readonly<Record<string, string>> = {
@@ -47,7 +53,9 @@ export interface VaultFacts {
     readonly status: string;
     readonly prefix: string;
     readonly rotated: boolean;
-    readonly rotatedAt: string | null;
+    /** The stored limit members as the file holds them, `null` when absent. */
+    readonly access: string | null;
+    readonly expiresAt: string | null;
   } | null;
 }
 
@@ -82,6 +90,11 @@ export interface Obs {
   tokenPrev: number;
   tokenHasPrev: boolean;
   tokenDeadline: number;
+  tokenAccess: string;
+  tokenEnd: number;
+  wantedAccess: string;
+  claimedAccess: string;
+  acted: boolean;
   at: number;
 }
 
@@ -108,6 +121,11 @@ const EMPTY_OBS: Obs = {
   tokenPrev: 0,
   tokenHasPrev: false,
   tokenDeadline: NO_DEADLINE,
+  tokenAccess: "write",
+  tokenEnd: NO_END,
+  wantedAccess: "read",
+  claimedAccess: "read",
+  acted: false,
   at: 0,
 };
 
@@ -284,6 +302,8 @@ export class ConformanceSession {
   private readonly obs: Obs[] = [];
   private readonly requestKeys: string[] = [];
   private readonly allow: string;
+  /** The code time of the model's clock 0; the session starts at clock -1, which is now. */
+  private readonly epochMs = Math.floor(Date.now() / 1000) * 1000 + ROTATION_GRACE_MS;
   private clock = -1;
   private closed = false;
 
@@ -416,16 +436,21 @@ export class ConformanceSession {
       prev: hasPrev ? current - 1 : 0,
       hasPrev,
       deadline: hasPrev ? this.rotationClock[vault]! + 1 : NO_DEADLINE,
+      // The stored text as it is, so a value the model does not know stays
+      // one; an absent member is the model's token without that limit.
+      access: token.access ?? "write",
+      end: token.expiresAt === null ? NO_END : this.clockOf(token.expiresAt),
     };
   }
 
-  /** The code time standing for the model's clock: whole grace windows from the rotation. */
-  private nowMsFor(vault: string): number {
-    const token = this.facts[vault]!.token;
-    if (token?.rotatedAt === null || token?.rotatedAt === undefined) return Date.now();
-    return (
-      Date.parse(token.rotatedAt) + (this.clock - this.rotationClock[vault]!) * ROTATION_GRACE_MS
-    );
+  /** The code time standing for the model's clock `at`: one grace window for each unit. */
+  private codeTime(at: number): number {
+    return this.epochMs + at * ROTATION_GRACE_MS;
+  }
+
+  /** The model's clock of a stored instant; no number when the text names none. */
+  private clockOf(instant: string): number {
+    return (Date.parse(instant) - this.epochMs) / ROTATION_GRACE_MS;
   }
 
   /** The stored vector the model names `echo`: the one allowlist pattern this session stores. */
@@ -455,7 +480,11 @@ export class ConformanceSession {
         await this.run(who, { cmd: "lock", vault });
         return;
       case "rotate": {
-        const message = await this.run(who, { cmd: "rotate", vault });
+        const message = await this.run(who, {
+          cmd: "rotate",
+          vault,
+          nowMs: this.codeTime(this.clock),
+        });
         this.materials[vault]!.push(String(message["material"]));
         this.rotationClock[vault] = this.clock;
         return;
@@ -463,11 +492,27 @@ export class ConformanceSession {
       case "revoke":
         await this.run(who, { cmd: "revoke", vault });
         return;
+      case "limit":
+        await this.run(who, {
+          cmd: "limit",
+          vault,
+          access: step.key,
+          expiresAt: step.n === NO_END ? null : new Date(this.codeTime(step.n)).toISOString(),
+        });
+        return;
+      // Not an action of the model: a stored value nobody defined, which the
+      // generated properties put where `limit` would put one of its own.
+      case "editAccess":
+        await this.run(who, { cmd: "edit", vault, member: "access", value: step.key });
+        return;
+      case "editEnd":
+        await this.run(who, { cmd: "edit", vault, member: "expires_at", value: step.key });
+        return;
       case "requestInvoke":
         await this.invoke(who, vault, step.key, rawKindOf(step.n));
         return;
       case "requestAuth":
-        await this.authorize(who, vault, step.key);
+        await this.authorize(who, vault, step.key, step.n);
         return;
       case "advance":
         this.clock += 1;
@@ -527,7 +572,7 @@ export class ConformanceSession {
     });
   }
 
-  private async authorize(who: string, vault: string, kind: string): Promise<void> {
+  private async authorize(who: string, vault: string, kind: string, n: number): Promise<void> {
     await this.run(who, { cmd: "observe" });
     const token = this.tokenFacts(vault);
     const materials = this.materials[vault]!;
@@ -541,16 +586,21 @@ export class ConformanceSession {
       cmd: "auth",
       vault,
       presented,
-      nowMs: this.nowMsFor(vault),
+      nowMs: this.codeTime(this.clock),
     });
     this.requestKeys.push(kind);
+    // Both answers are the door's: a grant lets a request read, and the grant
+    // itself says whether it may write. The door takes no claim, so what the
+    // request claims is recorded and reaches no decision.
+    const grant = message["grant"] as { readonly mayWrite: boolean } | null;
+    const wanted = wantedAccessOf(n);
     this.obs.push({
       ...EMPTY_OBS,
       id: this.obs.length,
       op: "auth",
       caller: who,
       vault,
-      authorized: message["grant"] !== null,
+      authorized: grant !== null,
       tokenKind: kind,
       tokenGen: kind === "current" ? token.current : token.prev,
       tokenStatus: token.status,
@@ -558,6 +608,11 @@ export class ConformanceSession {
       tokenPrev: token.prev,
       tokenHasPrev: token.hasPrev,
       tokenDeadline: token.deadline,
+      tokenAccess: token.access,
+      tokenEnd: token.end,
+      wantedAccess: wanted,
+      claimedAccess: claimedAccessOf(n),
+      acted: grant !== null && (wanted === "read" || grant.mayWrite),
       at: this.clock,
     });
   }
@@ -590,6 +645,8 @@ export class ConformanceSession {
       tokenPrev: per((v) => this.tokenFacts(v).prev),
       hasPrev: per((v) => this.tokenFacts(v).hasPrev),
       prevDeadline: per((v) => this.tokenFacts(v).deadline),
+      tokenAccess: per((v) => this.tokenFacts(v).access),
+      tokenEnd: per((v) => this.tokenFacts(v).end),
       observations: this.obs.map((o) => ({ ...o })) as unknown as Json,
       seq: this.obs.length,
     };

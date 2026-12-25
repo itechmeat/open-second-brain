@@ -18,6 +18,7 @@
  */
 
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
+import { OWNER_STATEMENT_FLAG } from "../store/constants.ts";
 import { readJsonObject, repairsPath } from "../store/device-state-files.ts";
 import { toldOnce, writeJsonObject } from "./local-state.ts";
 import type { OlderDevice } from "./requirements.ts";
@@ -77,7 +78,8 @@ function sessionLines(deviceStateDir: string): Array<{ key: string; message: str
       message:
         `Content repairs of release ${summary.version} changed what the owner's pages show (${counts}); ` +
         "nothing was deleted. Raise one pulse notice for the owner, in the language you speak with them, with these " +
-        "counts, the detail (o2b brain repair status) and the undo (o2b brain repair undo --rule <rule>).",
+        "counts, the detail (o2b brain repair status) and the undo, a command only the owner types " +
+        `(o2b brain repair undo --rule <rule> ${OWNER_STATEMENT_FLAG}).`,
     });
   }
   for (const d of summary.older) {

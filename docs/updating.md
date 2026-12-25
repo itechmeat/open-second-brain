@@ -6,6 +6,12 @@ git marketplace snapshot). **An update must never break an existing install or
 the agent.** This document is the contract that guarantees it, for both
 operators and any agent that edits the plugin.
 
+Some commands named here are the owner's alone, `o2b brain repair undo` and
+`withdraw`, `o2b brain rules classify` and `o2b brain settings set` of
+`repairs.off` or `migration.silent_device_days` among them. They run at your terminal as they stand. In a
+script, or behind the shell prefix of an agent's session, add `--as-owner`
+([the owner's commands](cli-reference.md#the-owners-commands)).
+
 ## The shared MCP process across an update
 
 With `OPEN_SECOND_BRAIN_SHARED_SERVER=on` (off by default; `docs/mcp.md`
@@ -158,8 +164,8 @@ day, which had passed. A rule recorded again after that could not be read
 3. `--trusted-restore` takes the status, the pin and the words of the
    bundle, and brings back a retired or rejected rule. It counts as your
    own decision, so an agent hands the command to you instead of running
-   it, and the hook that guards your other commands refuses it in an
-   agent's shell. In your own terminal it runs as before.
+   it, and the command refuses in an agent's shell. In your own terminal it
+   runs as before; elsewhere, a script of yours included, add `--as-owner`.
    Before, a brain on the store reported such a rule as restored and kept
    the words, the pin or the rejection you had recorded. Whose rule it is
    does not change: a rule an agent recorded stays an agent's rule.
@@ -176,7 +182,8 @@ day, which had passed. A rule recorded again after that could not be read
 **Fix** for confirmed rules lost this way: update every machine of the
 store first, since an older release still retires them. Then, with the
 bundle or another one from before the loss, run `o2b brain bank-import
-<file> --trusted-restore`. It brings a rule back whether it is on trial
+<file> --trusted-restore`, with `--as-owner` outside your own terminal.
+It brings a rule back whether it is on trial
 again or retired already. Read before you run it:
 
 - The bundle also brings back every rule it holds that was rejected or
@@ -228,7 +235,7 @@ writing machine. The finding ends once both run this release
 and their older digests age out (seven days). Quit and start every host
 process so its sessions write the new way.
 
-Four more actions, with the detail under "After the update" in the entry
+Five more actions, with the detail under "After the update" in the entry
 of this release in [`CHANGELOG.md`](../CHANGELOG.md):
 
 1. Restart a shared MCP server and the pulse watch service too, unless
@@ -241,6 +248,9 @@ of this release in [`CHANGELOG.md`](../CHANGELOG.md):
 4. Adjust scripts that read the exit codes of the `state`, `topic`,
    `payload gc`, `bank-import` and freeze commands, or the answer of
    `brain_pulse`.
+5. Add `--as-owner` to your own scripts and timers that run one of
+   [the owner's commands](cli-reference.md#the-owners-commands). Without a
+   terminal such a command now exits 1 with `owner-only`.
 
 ## Upgrading to 2.6.4
 
@@ -376,11 +386,11 @@ on a page an earlier version rendered is not read in: it is kept for
 `o2b view recover`, and the page is rendered fresh. Recover such an edit
 and make it again on the new page.
 
-**How to undo.** `o2b brain repair undo --rule <id>` (or `--run <id>`
+**How to undo.** `o2b brain repair undo --rule <id> --as-owner` (or `--run <id>`
 from `o2b brain repair status`) takes back what a store rule wrote. The
 file `obsolete-local-files` moved has no record to undo: copy it back from
 `repairs/attic/<date>/` within fourteen days if you need it. To stop the
-repairs: `o2b brain settings set repairs.off all` on every machine of the
+repairs: `o2b brain settings set repairs.off all --as-owner` on every machine of the
 store, `O2B_REPAIRS_OFF=all` in one environment.
 
 **What needs you.**
@@ -795,7 +805,8 @@ optionally configure a decision model for the closed questions. Until
 then, doctor reports `dream-agent-unset`, `dream-questions-waiting` or
 `dream-queue-no-executor`, and `o2b dream queue` shows what waits and why.
 Model-written text is applied by the next pass by default; set
-`dream.apply_drafts` to `review` to approve it first. See
+`dream.apply_drafts` to `review` to approve it first, with `--as-owner`
+outside your own terminal. See
 [dream.md](dream.md).
 
 ### 5. Dream starts by itself
@@ -1659,7 +1670,8 @@ used to serve the full tool surface. **Fix:** correct the profile name.
 default: each row lands `unconfirmed`, unpinned, at low confidence, on a
 fresh trial window dated from the restore, including a row the bundle
 already marked unconfirmed, and the run names every row it reset. **Fix:**
-for a backup you vouch for, pass `--trusted-restore`. (Releases after 2.6.4
+for a backup you vouch for, pass `--trusted-restore`, with `--as-owner`
+outside your own terminal. (Releases after 2.6.4
 leave a rule this brain holds as confirmed, in quarantine or pinned, and a
 rule you retired, as they are; see "Upgrading from 2.6.4".)
 
@@ -2071,7 +2083,7 @@ next session start asks the agent to raise it, in the language it speaks
 with you; without an agent session there is no notice). Nothing asks you a
 question.
 
-To undo: `o2b brain repair undo --run <id>` or `--rule <id>` (with
+To undo: `o2b brain repair undo --run <id> --as-owner` or `--rule <id>` (with
 `--target <target>` for one target; `--dry-run` first names them). What
 those repairs wrote no longer counts, and the rule leaves those targets
 alone from then on. Anything you changed by hand after the repair stays.
@@ -2079,11 +2091,11 @@ A file a rule moved aside has no record to undo: it waits in
 `repairs/attic/<date>/` of the device's state folder for fourteen days,
 and you copy it back by hand.
 
-To stop: `o2b brain settings set repairs.off all` (or the ids of rules,
+To stop: `o2b brain settings set repairs.off all --as-owner` (or the ids of rules,
 separated by commas) stops them on every machine of the store;
 `O2B_REPAIRS_OFF=all` stops them in one environment. `repairs.off` is
 yours: an agent's record of it counts for nothing, `brain_settings`
-refuses it to an agent, and the write gate denies it to an agent's shell.
+refuses it to an agent, and the command refuses a call that is not yours.
 An undo of a run also takes back the same repair another machine made of
 the same target before the two synced.
 
@@ -2101,8 +2113,8 @@ The rules a requirement is held to:
 
 - Only a release writes one (its repair worker, product authority), and
   only you withdraw one: `o2b brain repair withdraw <rule>` ends it on
-  every machine, and no release publishes it again. The write gate denies
-  that command to an agent's shell; no agent tool writes the record.
+  every machine, and no release publishes it again. The command refuses a
+  call that is not yours; no agent tool writes the record.
 - A requirement that no release could have written (another authority or
   writer, a version that does not parse, a minimum version above the
   release that wrote it, a name that is not a record kind) is ignored and

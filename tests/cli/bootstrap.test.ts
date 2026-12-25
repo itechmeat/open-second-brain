@@ -249,6 +249,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
     ).toEqual({
       agent: CODEX_AGENT,
       name: "mcp_token_codex",
+      mayWrite: true,
     });
   }, 20000);
 
@@ -527,6 +528,7 @@ describe("o2b bootstrap --target generic (print-and-paste)", () => {
     ).toEqual({
       agent: "generic",
       name: "mcp_token_generic",
+      mayWrite: true,
     });
     // Print-and-paste wrote no harness config anywhere.
     expect(existsSync(codexConfigPath())).toBe(false);
@@ -813,6 +815,7 @@ describe("o2b bootstrap when the adapter apply fails after a mint (opencode)", (
     ).toEqual({
       agent: OPENCODE_AGENT,
       name: "mcp_token_opencode",
+      mayWrite: true,
     });
 
     // The named retry path finishes the job: a plain re-run (no --token,
@@ -860,6 +863,7 @@ describe("o2b bootstrap when the payload build refuses after a mint (generic)", 
       ).toEqual({
         agent: OPENCODE_AGENT,
         name: "mcp_token_generic",
+        mayWrite: true,
       });
     } finally {
       failPayloadBuild = false;

@@ -32,7 +32,7 @@ import {
   resolveAppendShardId,
   type LedgerShardGrammar,
 } from "../brain/ledger-shards.ts";
-import { shardedFileName } from "../paths/index.ts";
+import { readerRequestRuns, shardedFileName } from "../paths/index.ts";
 import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
@@ -136,7 +136,8 @@ const METRIC_APPEND_LOCK_WAIT_MS = 1_000;
 
 /**
  * Append one run-level metric record to the surface's JSONL file.
- * Creates `Brain/metrics/` on first write.
+ * Creates `Brain/metrics/` on first write. The work of a request that may
+ * only read leaves no record.
  */
 export function appendMetric(vault: string | null, input: AppendMetricInput): void {
   assertSurface(input.surface);
@@ -145,6 +146,7 @@ export function appendMetric(vault: string | null, input: AppendMetricInput): vo
       `invalid run_at '${input.runAt}': expected ISO-8601 UTC (YYYY-MM-DDTHH:MM:SSZ)`,
     );
   }
+  if (readerRequestRuns()) return;
   const record: MetricRecord = {
     schema: METRICS_SCHEMA_VERSION,
     surface: input.surface,

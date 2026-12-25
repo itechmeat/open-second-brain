@@ -43,6 +43,7 @@ import {
   type SyncCopyReport,
 } from "../../../core/store-migration/index.ts";
 import { BRAIN_ROOT_REL } from "../../../core/fs/index.ts";
+import { OWNER_STATEMENT_FLAG } from "../../../core/store/constants.ts";
 import { openRules } from "../../../core/rules/index.ts";
 import { openTopics } from "../../../core/topics/index.ts";
 import { openView } from "../../../core/view/index.ts";
@@ -307,7 +308,7 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
     lines.push(
       `${PERMISSIONS_DOCUMENT_REL} of this vault holds deny rules the stored permissions document ` +
         "does not; the stored document stays and the vault is not bound. Reconcile them " +
-        "(o2b brain permissions show, o2b brain settings set permissions.document) and run " +
+        `(o2b brain permissions show, o2b brain settings set permissions.document <yaml> ${OWNER_STATEMENT_FLAG}) and run ` +
         "the command again",
     );
   }

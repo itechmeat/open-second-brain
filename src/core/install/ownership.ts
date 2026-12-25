@@ -285,6 +285,23 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     sources: ["src/core/pages/pulse/watch-unit.ts", "src/cli/install/pulse-watch-unit.ts"],
   },
   {
+    id: "network_server_files",
+    label: "network server's record, service definition and log",
+    location: WINDOWS
+      ? "none on Windows: `o2b mcp http` runs on Linux and macOS"
+      : "${XDG_STATE_HOME:-~/.local/state}/open-second-brain/mcp-http/ (server.json, start.json; on macOS also " +
+        "the service definition and server.log)",
+    carries_memory: false,
+    created_by: "`o2b mcp http start`",
+    removed_by: "`o2b mcp http stop` (all but the log), `o2b uninstall --apply-local` (all of it)",
+    note:
+      "What the server started in the background says about itself: process, version, address, and " +
+      "the arguments, folder, location variables, access rules, drain deadline and PATH it was " +
+      "started with. No key, token or " +
+      "passphrase, and no vault text. On Linux its log is in the user journal instead.",
+    sources: ["src/core/serving/network-server.ts", "src/cli/mcp-http.ts"],
+  },
+  {
     id: "codex_instruction_fence",
     label: "managed instruction fence in Codex's config",
     location: "~/.codex/config.toml",
@@ -584,6 +601,12 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
     "it names the home folder and the temp roots only to compare a repository's folder with " +
       "them, so a dotfiles home or a scratch folder names no project; it reads a repository's " +
       "git config to learn its remote and writes nothing, inside the vault or outside it",
+  ],
+  [
+    "src/cli/helpers.ts",
+    "it names the home folder and the temp roots only to compare the brain's own places with " +
+      "them, so a command of the owner runs without ceremony on a scratch brain alone; it reads " +
+      "the configuration and creates, changes and removes nothing outside the vault",
   ],
   [
     "src/mcp/brain/owner-quote.ts",
@@ -910,6 +933,11 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
  * claim about a census.
  */
 export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new Map([
+  [
+    "src/core/serving/network-server.ts",
+    "the folder is `mcp-http` below `stateRootDir(dirs)` of core/paths/platform-dirs.ts (swept through " +
+      "core/runtime/platform-dirs.ts); this module builds no root of its own",
+  ],
   [
     "src/cli/launcher.ts",
     "the launcher folder is `launcherDir(dirs)` of src/core/install/launcher-layout.ts and the bin folder is " +

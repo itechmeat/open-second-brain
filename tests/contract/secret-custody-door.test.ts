@@ -96,13 +96,17 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "McpTokenPlaceholderAgentError",
       "McpTokenStoreError",
       "ROTATION_GRACE_MS",
+      "hasLimitedAgentTokenAt",
+      "limitAgentToken",
+      "narrowerTokenLimits",
+      "tokenMapVersion",
     ],
     types: [],
   },
   "./context.ts": { values: [], types: ["OwnerProtection", "SecretContext", "SecretInvocation"] },
 };
 
-const VALUE_COUNT = 48;
+const VALUE_COUNT = 52;
 const TYPE_COUNT = 3;
 
 /** Names the door keeps private: the raw store read, the exec resolver, a reference name nobody moved for. */

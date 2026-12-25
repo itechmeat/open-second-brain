@@ -132,6 +132,7 @@ const BUN_SPAWN_SITES: Readonly<Record<string, number>> = {
   "src/core/maintenance/o2b-command.ts": 2,
   "src/core/project-history/partner/codegraph.ts": 2,
   "src/core/runtime/secret-invocation.ts": 1,
+  "src/core/serving/shared-socket.ts": 1,
 };
 
 /**

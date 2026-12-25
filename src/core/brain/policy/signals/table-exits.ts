@@ -82,6 +82,14 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     autoRepairable: false,
   },
   {
+    // A rotation replaces the material and keeps the end, so new material of
+    // an ended token opens nothing until the owner sets another end.
+    code: "mcp-token-ended",
+    issueClass: "rotated agent token has ended",
+    nextCommand: "o2b mcp token limit --name <name> --expires <value> --as-owner",
+    autoRepairable: false,
+  },
+  {
     code: "entity-label-malformed",
     issueClass: "entity label fails the quality gate",
     nextCommand: "o2b brain entity prune",

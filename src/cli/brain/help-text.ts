@@ -20,6 +20,8 @@ import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
 import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
+import { OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
+import { OWNER_CALL_HELP } from "../../core/store/constants.ts";
 import {
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
@@ -312,10 +314,11 @@ export const VERB_HELP: Record<string, string> = {
     "Whom the confirmed rules are about. unclassified lists the rules no subject classifies\n" +
     "yet; classify sets the subject of up to 100 rules as the owner (human authority, which\n" +
     "wins over an agent's and is never checked). Nothing is deleted or retired. An agent\n" +
-    "classifies with the brain_rules tool; the pulse gate denies classify to an agent. check\n" +
+    "classifies with the brain_rules tool; classify is refused to an agent. check\n" +
     "holds back from About me the person rules an agent classified that name a project the\n" +
     "store knows or hold machine text, and counts a strike against that agent (the nightly\n" +
-    "pass runs it too).\n",
+    "pass runs it too). Of classify:\n" +
+    OWNER_CALL_HELP,
   repair:
     "usage: o2b brain repair status [--json]\n" +
     "       o2b brain repair run [--dry-run] [--rule <id>] [--json]\n" +
@@ -325,11 +328,12 @@ export const VERB_HELP: Record<string, string> = {
     "what correct content is. A session start runs them by itself in a detached worker. status\n" +
     "lists the rules, the kill switch and the last runs; run runs them now, and --dry-run\n" +
     "writes nothing and names every target a run would change; undo is the owner's: what the\n" +
-    "named repairs wrote no longer counts and their targets are exempt from then on (the pulse\n" +
-    "gate denies it to an agent). withdraw is the owner's too: it ends the store requirement of\n" +
+    "named repairs wrote no longer counts and their targets are exempt from then on (it is\n" +
+    "refused to an agent). withdraw is the owner's too: it ends the store requirement of\n" +
     "a rule (a newer release's reservation of record kinds), and the release never publishes\n" +
     "it again; status lists the requirements. A repair never deletes. Off: repairs.off or\n" +
-    "O2B_REPAIRS_OFF.\n",
+    "O2B_REPAIRS_OFF. Of undo and withdraw:\n" +
+    OWNER_CALL_HELP,
   dream:
     "usage: o2b brain dream [run] [--dry-run] | stage | validate <run-id> | apply <run-id> |\n" +
     "  retriage <run-id> | discard <run-id> | list  [--now <ISO-8601>] [--agent <name>]\n" +
@@ -600,7 +604,8 @@ export const VERB_HELP: Record<string, string> = {
     "show prints them as stored, set replaces them with the text of --file or stdin byte for byte, clear removes them.\n" +
     "On a machine switched to the brain store the rules live in the store, and the vault may have no Brain/ folder:\n" +
     "this verb is how to change them there. Elsewhere it writes Brain/standing-rules.md or the scoped file.\n" +
-    "No agent tool writes the standing rules.\n",
+    "No agent tool writes the standing rules. Of set and clear:\n" +
+    OWNER_CALL_HELP,
   rollback:
     "usage: o2b brain rollback <run_id> [--vault <path>] [--yes]\n" +
     "                          [--force-rollback] [--json]\n" +
@@ -900,7 +905,9 @@ export const VERB_HELP: Record<string, string> = {
     "report names the pack's integrity: ok, modified, or unverified with the reason.\n" +
     "apply --adopt-unattested (store-only machines, the operator only; alone or with\n" +
     "--mutation): adopt the records deciding the pack that no audited apply wrote.\n" +
-    "sync is not implemented and refuses; it never reported real work.\n",
+    "sync is not implemented and refuses; it never reported real work.\n" +
+    "Of apply with --adopt-unattested:\n" +
+    OWNER_CALL_HELP,
   "session-hook":
     "usage: o2b brain session-hook [--vault <path>] [--agent <name>] [--dry-run] [--json]\n" +
     "Read one runtime hook JSON payload from stdin, capture inline @o2b markers / brain_feedback tool calls,\n" +
@@ -931,15 +938,16 @@ export const VERB_HELP: Record<string, string> = {
     "it is listed as kept, with other words as failed. A rule you retired\n" +
     "or that was tombstoned stays so and is listed as failed.\n" +
     "--trusted-restore takes the status, pin and words of the bundle, as your\n" +
-    "own decision, for a backup you vouch for; an agent hands this command\n" +
-    "to the owner. A field that stays although the bundle gives no value for\n" +
-    "it is named. A rule you forgot in a brain on the store stays forgotten\n" +
-    "and is listed as failed.\n" +
+    "own decision, for a backup you vouch for. A field that stays although\n" +
+    "the bundle gives no value for it is named. A rule you forgot in a brain\n" +
+    "on the store stays forgotten and is listed as failed.\n" +
     "Let the sync finish first: an import does not know of a decision this\n" +
     "machine has not received.\n" +
     "Exits 1 when a carried preference failed; a kept one does not count.\n" +
     "Page contracts and the sources dashboard are reported as\n" +
-    "carried-not-restored; an unsupported bundle schema fails loudly.\n",
+    "carried-not-restored; an unsupported bundle schema fails loudly.\n" +
+    "Of an import with --trusted-restore:\n" +
+    OWNER_CALL_HELP,
   "okf-export":
     "usage: o2b brain okf-export --out <dir> [--vault <path>] [--force]\n" +
     "Write a portable Open Knowledge Format bundle: concepts/, queries/,\n" +
@@ -1002,7 +1010,11 @@ export const VERB_HELP: Record<string, string> = {
     "A setting of one machine (snapshots, storage, embeddings, decision-model endpoints)\n" +
     "is refused with the machine-config key to set instead. Once this machine is\n" +
     "switched to the brain store a change is a shared settings record with human\n" +
-    "authority, which an agent cannot override; before that it edits the settings file.\n",
+    "authority, which an agent cannot override; before that it edits the settings file.\n" +
+    "Some settings are the owner's alone, each a safety or privacy boundary:\n" +
+    `${[...OPERATOR_ONLY_SETTINGS].map((name) => `  ${name}\n`).join("")}` +
+    "Of set and unset of these:\n" +
+    OWNER_CALL_HELP,
   "migrate-store":
     "usage: o2b brain migrate-store [--wait <seconds>] [--vault <path>] [--json]\n" +
     "       o2b brain migrate-store --dry-run [--vault <path>] [--json]\n" +
@@ -1361,6 +1373,8 @@ export const VERB_HELP: Record<string, string> = {
     "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move|trigger|watch|open] [args]\n" +
     "The pulse board: what the agents of every project report to the owner and need from the owner.\n" +
     "Every write here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
+    "Of every subcommand but list, show, trigger, watch and open:\n" +
+    OWNER_CALL_HELP +
     "Open notices hold one current item per subject, newest change first; an agent replaces older open notices with replaces on raise or edit.\n" +
     "Not the attention-flow recipes over open loops: that is o2b brain attention-flows.\n" +
     "A token is a project's letters and a number (o2b4; q3 outside projects), a number of an\n" +
