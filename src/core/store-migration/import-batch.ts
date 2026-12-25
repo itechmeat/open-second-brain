@@ -40,6 +40,7 @@ import {
   RETIRE_ONLY_FIELDS,
   STATE_ONLY_FIELD,
 } from "../store/fold-preferences.ts";
+import { ulidTime } from "../store/ulid.ts";
 import { gcHintTick } from "../store/gc-hint.ts";
 import { scanShard } from "../store/reader.ts";
 import { listShards } from "../store/shard-list.ts";
@@ -366,6 +367,7 @@ function placingOf(held: Held, where: WrittenWhere, fileMs: number): Placing {
   const { records } = prepareRecords(held.records.filter((record) => !keptAsEarlier(record)));
   const offered = records.map((record) => ({ record, says: proposed(record) }));
   const names = new Set([WHOLE, ...offered.flatMap(({ says }) => [...(says?.keys() ?? [])])]);
+  const now = Date.now();
   const registers = new RegisterSet<string>();
   for (const { record, says } of offered) {
     const authority = recordAuthority(record);
@@ -382,11 +384,11 @@ function placingOf(held: Held, where: WrittenWhere, fileMs: number): Placing {
     const { winner, history } = registers.get(name)!;
     if (winner.value === TOMBSTONE) {
       if (migratedMark(winner.record) !== null || where.besideFiles(winner.record)) return false;
-      return winner.authority === "human" || writtenMs(winner.record) > fileMs;
+      return winner.authority === "human" || writtenMs(winner, history, now) > fileMs;
     }
-    const { record, value } = broughtBy(winner, history);
-    if (value === EXISTS || migratedMark(record) !== null) return false;
-    return !fromFiles || writtenMs(record) >= fileMs;
+    const brought = broughtBy(winner, history);
+    if (brought.value === EXISTS || migratedMark(brought.record) !== null) return false;
+    return !fromFiles || writtenMs(brought, history, now) >= fileMs;
   };
   const standing = registers.keys().filter(stands);
   const below = standing.some((name) => !WORDLESS_FIELDS.has(name));
@@ -409,8 +411,27 @@ function placingOf(held: Held, where: WrittenWhere, fileMs: number): Placing {
   };
 }
 
-function writtenMs(record: StoreRecord): number {
-  return parseHlc(record.hlc)?.physical ?? 0;
+/**
+ * When the machine that wrote `record` wrote it, by its own clock. A record
+ * of a machine whose store holds later ones takes their time and one more
+ * step; its id keeps the time of the machine (`FORMAT.md`, `id`).
+ */
+function ownMs({ hlc, id }: StoreRecord): number {
+  return Math.min(parseHlc(hlc)?.physical ?? 0, ulidTime(id));
+}
+
+/**
+ * When `entry` was written, which is never before what it replaced: the clock
+ * of its machine may be behind. Times after `now` prove nothing.
+ */
+function writtenMs(
+  { record }: RegisterEntry<string>,
+  history: ReadonlyArray<RegisterEntry<string>>,
+  now: number,
+): number {
+  const at = history.findIndex((entry) => entry.record === record);
+  const before = history.slice(0, Math.max(at, 0)).map((entry) => ownMs(entry.record));
+  return Math.max(ownMs(record), ...before.filter((ms) => ms <= now));
 }
 
 /** The entry that brought the value of `winner`: later ones only repeat it. */

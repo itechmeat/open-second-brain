@@ -16,6 +16,16 @@ An import or a migration SHALL NOT let a file replace a page, a rule or the pinn
 - **WHEN** the store took the page from its file before, and the file was edited after the page was rewritten in the store
 - **THEN** the page has the text of the file
 
+#### Scenario: A machine beside one whose clock is ahead
+
+- **WHEN** a record of a machine whose clock is hours ahead has arrived, a page from a file is then rewritten here, and its file is edited an hour later
+- **THEN** the page has the text of the file
+
+#### Scenario: A machine whose clock is behind
+
+- **WHEN** a machine whose clock is a day behind rewrites a page, and a file older than the text it replaced is imported
+- **THEN** the page keeps the text of the store
+
 #### Scenario: A second old file
 
 - **WHEN** a file was kept as an earlier version of a page that was born in the store, and another file at its path is imported
@@ -96,3 +106,8 @@ The text of such a file SHALL be in the store once, as an earlier version, and t
 
 - **WHEN** an import is stopped after it took such a file in, and is run again
 - **THEN** the result of the second run names the file
+
+#### Scenario: An import that ran by itself
+
+- **WHEN** an import or the migration of a machine that ran by itself took such a file in
+- **THEN** doctor names the file and the command that lists them all, until a run a person started has named it once

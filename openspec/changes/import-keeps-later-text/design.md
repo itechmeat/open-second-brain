@@ -16,6 +16,8 @@ A record has the time it was written, a file its modification time.
 - A removal by a person stands. A removal by an agent stands unless the file was written after it.
 - After a rollback the files hold what the store held, so from there on the times decide again between two texts. A removal is not affected by a rollback: the removed page was in no file it wrote.
 
+The time of a record is the one of the machine that wrote it. Its clock stamp can be later: a record is stamped after every record its machine holds, and one machine with a wrong clock lifts the stamps of all others by up to 24 hours. A later edit of the file would then lose. The id of a record carries a time too, and every release writes there the time of the stamp and none reads it, so it now carries the machine's own time where the stamp is ahead of it. No field is new, earlier releases read the same record, and the smaller of the two times is the right one in the records of both. A machine whose clock is behind would by the same rule write too early: its text still counts as later than what it replaced, so an old file does not win over it.
+
 A text counts from the record that brought it. A later record that repeats it says nothing new. A file that was itself kept as an earlier version is not where the page comes from, so it changes nothing for the next file.
 
 A removal that a machine recorded beside its files does not count: there the files say what exists. That has to be certain. A machine knows its own switch. Of another machine the record of its switch may still be on its way, so only a switch recorded after the removal proves that it worked beside its files then. In every other case the removal stands: a page that stays removed is still in its file and in the store, and a page that comes back undoes what a person did.
@@ -48,13 +50,15 @@ Where the store holds the page as private, or held it so until it was removed fo
 
 A page created where an agent's removal left a file is written into that file and waits for the import, which compares the time of the file with that of the removal. The removal may come from a machine whose clock is ahead, so the file gets a time after the removal when it would lie before it. The difference is two seconds, the coarsest step in which a file system keeps a time.
 
-## Decision 8. The names after a stop
+## Decision 8. Who is told the names
 
-The names are written down on this machine before the records of their batch. An import that goes on after a stop reports the files of both parts, and the list ends with the run.
+The names are written down on this machine before the records of their batch. An import that goes on after a stop reports the files of both parts.
+
+Nobody reads the result of an import or a migration that ran by itself. So the list ends only with a run a person started, which names the files once: `o2b brain migrate-store`, or a rollback, whose report names the folder it copies them to. Until then doctor names them, as advice with that command, and the files that wait for a text of the store. A reader below local reach is told neither the files nor their number. The start of a session says nothing new.
 
 ## Known limits
 
-- The time of a record comes from the clock of its machine and the time of a file from another. Where the clocks differ, two changes that lie closer together than the difference can be taken in the wrong order.
+- The time of a record comes from the clock of its machine and the time of a file from another. Where the clocks differ, two changes that lie closer together than the difference can be taken in the wrong order. A page that a machine with a clock ahead wrote or removed itself stands over every file edited before the time that clock showed. The reach is 24 hours at most for the machines beside it, because no machine follows a stamp further ahead; the report names each such file. A record an earlier release wrote has the lifted time in its id.
 - An item is imported once. Saving a file again with the content that was kept as an earlier version changes nothing; the text has to be written into the page. The report says so.
 - A machine that imports a file before the later text of another machine has arrived cannot know of it, and the file then stands.
 - A text written in the moment between the look at the store and the write of the batch is not seen.

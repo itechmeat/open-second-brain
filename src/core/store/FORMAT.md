@@ -101,7 +101,7 @@ Every record has this shape:
 Fields:
 
 - `v`: format version of the record, an integer. This document describes version 1.
-- `id`: the record id, a ULID (26 Crockford base32 characters, uppercase). Unique across all machines without coordination.
+- `id`: the record id, a ULID (26 Crockford base32 characters, uppercase). Unique across all machines without coordination. Its time part is the physical part of `hlc` or, when the clock of the store stood ahead of the writing machine's own (see the clock rules), the time of that machine: the smaller of the two. A reader that compares a record with the modification time of a file takes this time. It orders no records.
 - `hlc`: the record's hybrid logical clock stamp, `<physical_ms>.<counter>`: milliseconds since the Unix epoch, a dot, and a counter. Both parts are non-negative integers without leading zeros.
 - `device`: the id of the device that wrote the record. It matches the device segment of the shard path.
 - `agent`: the identity of the agent that wrote the record: a non-empty, single-line string of at most 200 characters.

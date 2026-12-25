@@ -2477,7 +2477,9 @@ imported once.
 
 Two things cannot be told. The times come from the clocks of two machines, so
 changes that lie closer together than the clocks differ can be taken in the
-wrong order. And a page that was written in the store keeps its text also when
+wrong order: a page written on a machine whose clock is hours ahead stands over
+a file you edited in those hours. The other machines are not affected by that
+clock. And a page that was written in the store keeps its text also when
 you edited a file at its path later on a machine that still works from files:
 some sync tools give a file the time of its arrival, so its time does not
 prove an edit. The report names that file too.

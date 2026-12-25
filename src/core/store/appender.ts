@@ -219,7 +219,8 @@ export function openLegacyEngineHandle(args: {
     awaitProcessLock: (target) => waitForRelocation(dirname(target)),
     processId: process.pid,
     ...storeWriteAdmission(),
-    nextRecordId: (physicalMs) => newUlid(physicalMs),
+    // The machine's own time, where the clock of the store stands ahead of it.
+    nextRecordId: (physicalMs) => newUlid(Math.min(physicalMs, entry.now())),
     onShardAppended: () => entry.afterShard?.(),
   };
   return openStoreEngine(context);
