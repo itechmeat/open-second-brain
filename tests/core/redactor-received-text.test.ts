@@ -105,6 +105,21 @@ describe("a private region keeps its tags and its place", () => {
     );
   });
 
+  test("a value that ends with its region or block does not go on in the next region", () => {
+    for (const tag of ["private", "bash-stdout"]) {
+      const text = `<${tag}>password: ${SECRET}</${tag}> <private>keep this</private> use tabs`;
+      expect(hideCredentials(text)).toBe(
+        `<${tag}>password: "${HIDDEN}"</${tag}> <private>keep this</private> use tabs`,
+      );
+    }
+  });
+
+  test("the time does not grow with the square of a run of white space", () => {
+    const from = performance.now();
+    hideCredentials(`use${" ".repeat(200_000)}tabs`);
+    expect(performance.now() - from).toBeLessThan(2000);
+  });
+
   test("the second half of a cut value is hidden in any script", () => {
     expect(hideCredentials("password=caf<private>\u00e9\u00e8</private>")).toBe(
       `password=${HIDDEN}<private>${HIDDEN}</private>`,

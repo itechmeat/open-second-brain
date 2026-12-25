@@ -4025,10 +4025,12 @@ function readBehind(before: string, received: string): string {
   return still ? open : received;
 }
 
-const withoutEndSpace = (received: string, hidden: string): [string, string] => [
-  received.replace(/[^\S\r\n]+$/, ""),
-  hidden.replace(/[^\S\r\n]+$/, ""),
-];
+/** `text` without the white space behind its last visible character or line break. */
+function trimLineEnd(text: string): string {
+  const core = text.trimEnd();
+  const tail = text.slice(core.length);
+  return core + tail.slice(0, Math.max(tail.lastIndexOf("\n"), tail.lastIndexOf("\r")) + 1);
+}
 
 function hideOnce(text: string): string {
   const coded = stripSignInSecrets(text);
@@ -4051,9 +4053,11 @@ function hideOnce(text: string): string {
     const isSameLine = !/[\r\n]/.test(received);
     goesOn &&= isSameLine;
     if (received.trim() !== "" || !isSameLine) {
-      inLine = endsInHiddenLine(...withoutEndSpace(received, hidden));
+      inLine = endsInHiddenLine(trimLineEnd(received), trimLineEnd(hidden));
     }
     if (received.trim() !== "") [before, hiddenBefore] = [readBehind(before, received), hidden];
+    // White space alone ends a value cut in two; a label or an open quote reads on over it.
+    else if (received !== "") hiddenBefore = "";
     out += hidden;
   };
   for (const tag of coded.matchAll(PARTING_TAG_RE)) {
@@ -4063,8 +4067,11 @@ function hideOnce(text: string): string {
     // A label in a host block has no value in the person's text, nor the other way round.
     if (!/^<\/?private$/i.test(tag[1]!)) {
       before = hiddenBefore = "";
-      goesOn = false;
-    } else if (inLine && !tag[1]!.startsWith("</")) goesOn = true;
+      inLine = goesOn = false;
+    } else if (tag[1]!.startsWith("</")) {
+      // A value that began in the region ends with it.
+      inLine &&= goesOn;
+    } else if (inLine) goesOn = true;
   }
   part(coded.length);
   return out;
