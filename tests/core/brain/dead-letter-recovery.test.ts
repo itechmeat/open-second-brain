@@ -760,6 +760,14 @@ describe("the recovery classifier", () => {
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.pending);
+    // Also when the missing item itself waits there: it is staged, not on disk as a signal.
+    const own = classifyDeadLetter(
+      vault,
+      v2Letter([item()], [`items[0]:${item().topic}`]),
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
+    expect(own.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.pending);
     expect(c.command).toBe(`o2b brain pending apply ${staged.written[0]?.id}`);
     expect(c.reason).toContain("write-approval queue");
   });

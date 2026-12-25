@@ -57,6 +57,11 @@ export interface DedupIndexOptions {
    * must measure the disk rather than a record of it (the import census).
    */
   readonly fresh?: boolean;
+  /**
+   * Count the signals that wait for approval as well (default). `false` for
+   * a caller that asks what the approved signals hold.
+   */
+  readonly staged?: boolean;
 }
 
 export interface LoadDedupIndexOptions extends DedupIndexOptions {

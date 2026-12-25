@@ -11,7 +11,7 @@
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -172,6 +172,24 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
       defaultConfigPath(),
     );
     expect(b.sessionDecision("anything")).toBe("capture");
+    expect(b.closed).toBe(false);
+  });
+
+  test("says that it is closed while the settings cannot be read, and only then", () => {
+    const build = () =>
+      buildCaptureBoundary(
+        vault,
+        { policy: testRulePolicy, localConfigPath: configPath, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      );
+    // An excluded session is the person's choice, not a boundary that is closed.
+    appendBrainConfig(["sessions:", "  ignore_patterns:", '    - "cron-*"'].join("\n"));
+    const open = build();
+    expect([open.sessionDecision("cron-x"), open.closed]).toEqual(["ignore", false]);
+    rmSync(brainConfigPath(vault));
+    mkdirSync(brainConfigPath(vault));
+    const shut = build();
+    expect([shut.sessionDecision("anything"), shut.closed]).toEqual(["ignore", true]);
   });
 });
 

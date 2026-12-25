@@ -18,6 +18,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
@@ -286,5 +287,61 @@ describe("the walk honours a deadline", () => {
     manySignals(50);
     const safeguard = createSafeguard({ operation: "hook", timeoutMs: 60_000 });
     expect(buildDedupIndex(vault, { safeguard }).size).toBe(50);
+  });
+});
+
+describe("signals that wait for approval", () => {
+  const pendingDir = () => join(vault, "Brain", "pending");
+  const stage = (id: string, hash: string): string => {
+    mkdirSync(pendingDir(), { recursive: true });
+    const path = join(pendingDir(), `${id}.md`);
+    writeFileSync(path, signalText(id, hash));
+    const past = Date.now() / 1000 - HOUR_S;
+    utimesSync(path, past, past);
+    utimesSync(pendingDir(), past, past);
+    return path;
+  };
+
+  test("count, behind a signal that is no longer waiting, and only when they are asked for", async () => {
+    const taken = put("archived", "sig-2026-05-01-taken", "both");
+    settle();
+    stage("sig-2026-05-01-again", "both");
+    const waiting = stage("sig-2026-05-02-waits", "waits");
+    for (const index of [buildDedupIndex(vault), await loadDedupIndex(vault), uncached()]) {
+      expect(plain(index)).toEqual([
+        ["both", "sig-2026-05-01-taken", taken],
+        ["waits", "sig-2026-05-02-waits", waiting],
+      ]);
+    }
+    const onDisk = buildDedupIndex(vault, { staged: false });
+    expect(plain(onDisk)).toEqual([["both", "sig-2026-05-01-taken", taken]]);
+    // A walk that left them out keeps what the cache knows of them.
+    expect(buildDedupIndex(vault).has("waits")).toBe(true);
+  });
+
+  test("a rejected or approved signal leaves the index with its page", () => {
+    settle();
+    const waiting = stage("sig-2026-05-02-waits", "waits");
+    expect(buildDedupIndex(vault).has("waits")).toBe(true);
+    rmSync(waiting);
+    expect(buildDedupIndex(vault).has("waits")).toBe(false);
+  });
+
+  test("the cache keeps the layout that a version without them reads", () => {
+    put("", "sig-2026-05-01-a", "ha");
+    settle();
+    stage("sig-2026-05-02-waits", "waits");
+    buildDedupIndex(vault);
+    const file = dedupIndexCachePath(vault)!;
+    const cache = JSON.parse(readFileSync(file, "utf8")) as {
+      version: number;
+      dirs: Record<string, unknown>;
+    };
+    expect(cache.version).toBe(1);
+    expect(Object.keys(cache.dirs)).toContain(pendingDir());
+    // What that version writes back holds the three folders it knows.
+    delete cache.dirs[pendingDir()];
+    writeFileSync(file, JSON.stringify(cache));
+    expect([...buildDedupIndex(vault).keys()]).toEqual(["ha", "waits"]);
   });
 });

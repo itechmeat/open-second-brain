@@ -2,7 +2,7 @@
  * Machine-local cache of the signal dedup index (issue #195).
  *
  * `buildDedupIndex` reads the frontmatter of every `sig-*.md` in
- * `inbox/`, `inbox/processed/` and `inbox/archived/`. On a slow mount (WSL's
+ * `inbox/`, `inbox/processed/`, `inbox/archived/` and `pending/`. On a slow mount (WSL's
  * 9p view of a Windows drive) that is roughly 4 ms per file, and the set only
  * grows. This module persists what the walk learned so the next walk reads
  * only what changed.
@@ -22,7 +22,7 @@
  *      size and mtime match the cached ones; any other file is re-read. A
  *      replaced file carries a different mtime (a sync tool stamps the
  *      remote side's), so it is re-read. The lookup is by file name across
- *      all three directories, so a signal the dream pass moved into the
+ *      all these directories, so a signal the dream pass moved into the
  *      archive (a rename keeps size and mtime) is not re-read either.
  *
  * "Quiet" is git's racy-clean rule: a directory or file whose mtime is within
@@ -70,10 +70,15 @@ import { brainDirs } from "../brain/paths.ts";
 import {
   BRAIN_ARCHIVED_SIGNALS_REL,
   BRAIN_INBOX_REL,
+  BRAIN_PENDING_REL,
   BRAIN_PROCESSED_REL,
 } from "../brain/path-constants.ts";
 
-/** Bumped whenever the file layout below changes; other versions are ignored. */
+/**
+ * Bumped whenever the file layout below changes; other versions are ignored.
+ * One more directory is no change of it: a version that does not index that
+ * directory reads the others and drops it on its next write.
+ */
 const CACHE_VERSION = 1;
 
 const CACHE_DIR_ENV = "OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR";
@@ -172,8 +177,8 @@ const DEFAULT_CONCURRENCY = 32;
 
 /**
  * Read-side complement of computeDedupHash. Walks `Brain/inbox/`,
- * `Brain/inbox/processed/` and `Brain/inbox/archived/`, and maps every
- * `sig-*.md`'s `dedup_hash` to its `{id, path}` (first seen wins, directories
+ * `Brain/inbox/processed/`, `Brain/inbox/archived/` and `Brain/pending/`,
+ * and maps every `sig-*.md`'s `dedup_hash` to its `{id, path}` (first seen wins, directories
  * in that order, files in sorted name order within a directory - a fixed
  * order, so two files sharing a hash resolve to the same winner on every
  * machine rather than to whichever one `readdir` happened to list first).
@@ -183,6 +188,9 @@ const DEFAULT_CONCURRENCY = 32;
  * to stay in the inbox for ever, and so in this index. Leaving them out would
  * let a re-imported old session re-create an archived signal as a fresh
  * inbox signal, which could then count toward a candidate it never earned.
+ *
+ * So are the signals that wait for approval, last: an event captured twice
+ * would otherwise put the same signal before the person twice.
  *
  * Shared by every capture path (inline scan, session import, session
  * lifecycle, fact extraction, the import census), so they cross-deduplicate.
@@ -253,11 +261,18 @@ const INDEXED_FOLDER_RELS: ReadonlyArray<string> = Object.freeze([
   BRAIN_INBOX_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_ARCHIVED_SIGNALS_REL,
+  BRAIN_PENDING_REL,
 ]);
+
+function indexedFolders(opts: DedupIndexOptions): ReadonlyArray<string> {
+  return opts.staged === false
+    ? INDEXED_FOLDER_RELS.filter((rel) => rel !== BRAIN_PENDING_REL)
+    : INDEXED_FOLDER_RELS;
+}
 
 /**
  * The index of a switched vault (design D14), which may have no `Brain/`
- * folder at all: the store's signals in the three indexed folders (where
+ * folder at all: the store's signals in the indexed folders (where
  * their pages would be), first holder winning in the same order as the
  * walk (folder order, then page name). Read from the signal fold, which
  * is one streamed read of the store's `events` stream per process; no
@@ -267,7 +282,7 @@ function storeDedupIndex(vault: string, opts: DedupIndexOptions): Map<string, De
   const { safeguard } = opts;
   safeguard?.checkpoint();
   const byFolder = new Map<string, Array<{ path: string; entry: DedupIndexEntry; hash: string }>>(
-    INDEXED_FOLDER_RELS.map((rel) => [rel, []]),
+    indexedFolders(opts).map((rel) => [rel, []]),
   );
   const signals = readSignals(
     { vault },
@@ -318,12 +333,15 @@ interface WalkDir {
 interface WalkPlan {
   readonly dirs: WalkDir[];
   readonly toStat: WalkFile[];
+  /** What the cache held of the folders this walk leaves out. */
+  readonly left: Readonly<Record<string, CachedDirEntry>>;
   toParse(): WalkFile[];
 }
 
 function planWalk(vault: string, opts: DedupIndexOptions): WalkPlan {
   const { safeguard } = opts;
-  const bd = brainDirs(vault);
+  const { pending, inbox, processed, archived } = brainDirs(vault);
+  const withStaged = opts.staged !== false;
   const cache = opts.fresh === true ? null : readDedupIndexCache(vault);
   const byName = new Map<string, CachedFileEntry>();
   if (cache !== null) {
@@ -333,7 +351,7 @@ function planWalk(vault: string, opts: DedupIndexOptions): WalkPlan {
   }
   const dirs: WalkDir[] = [];
   const toStat: WalkFile[] = [];
-  for (const dir of [bd.inbox, bd.processed, bd.archived]) {
+  for (const dir of [inbox, processed, archived, ...(withStaged ? [pending] : [])]) {
     safeguard?.checkpoint();
     if (!existsSync(dir)) continue;
     let names: string[];
@@ -363,9 +381,11 @@ function planWalk(vault: string, opts: DedupIndexOptions): WalkPlan {
     }
     dirs.push({ dir, files, mtimeMs, namesDigest: digest, fast });
   }
+  const unread = withStaged ? undefined : cache?.dirs[pending];
   return {
     dirs,
     toStat,
+    left: unread === undefined ? {} : { [pending]: unread },
     toParse: () =>
       toStat.filter((f) => {
         if (f.statFailed === true || f.size === undefined) return true;
@@ -407,7 +427,7 @@ function parseOne(file: WalkFile, read: () => string, onError: DedupIndexOptions
 
 function finishWalk(vault: string, plan: WalkPlan, started: number): Map<string, DedupIndexEntry> {
   const out = new Map<string, DedupIndexEntry>();
-  const nextDirs: Record<string, CachedDirEntry> = {};
+  const nextDirs: Record<string, CachedDirEntry> = { ...plan.left };
   const racyFloor = started - RACY_WINDOW_MS_VALUE;
   let changed = false;
   for (const d of plan.dirs) {

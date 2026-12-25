@@ -296,6 +296,12 @@ function itemDedupHash(item: ExtractedSignalItem): string {
 }
 
 /**
+ * Delivered means approved: a staged signal is told by the category
+ * `pending`, which names the queue to review.
+ */
+const ON_DISK = Object.freeze({ staged: false });
+
+/**
  * The inbox topics a payload-less (schema-1) letter can be re-measured
  * against, with how many of the session's OWN signal pages carry each:
  * the pages the dedup index walks whose `session_ref` names this
@@ -492,7 +498,7 @@ export function classifyDeadLetter(
   // the letter's subject - its missing items - exists on disk, which is
   // true even if the session has since been ignored or forgotten.
   const payload = recoverablePayload(record);
-  const dedup = buildDedupIndex(vault);
+  const dedup = buildDedupIndex(vault, ON_DISK);
   const resolvedMissing =
     payload !== null ? resolveMissingItems(record.missing, payload.items) : null;
   if (payload !== null && resolvedMissing !== null && resolvedMissing.unresolved !== null) {
@@ -703,7 +709,7 @@ export function planRecovery(
       DEAD_LETTER_RECOVERY_CATEGORY.recover,
     );
   }
-  const dedup = buildDedupIndex(vault);
+  const dedup = buildDedupIndex(vault, ON_DISK);
   const denylist =
     opts.durabilityDenylist ?? opts.policy.resolveDurabilityDenylist(opts.platformDirsEnv);
   const staged =
@@ -818,7 +824,7 @@ export function applyRecovery(
   // nothing: the classifier has already refused any letter whose missing
   // keys do not resolve, and the shared refusal keeps that true on this
   // path too.
-  const dedup = buildDedupIndex(vault);
+  const dedup = buildDedupIndex(vault, ON_DISK);
   const replay = replayItems(dedup, record, resolvedMissingItemsOrThrow(record, payload.items));
   return opts.policy.commitExtractedSignals(
     vault,
