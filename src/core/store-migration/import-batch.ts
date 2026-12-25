@@ -33,7 +33,13 @@ import { canonicalJson } from "../integrity/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import { addFrontmatterValue, FrontmatterEditError } from "../vault.ts";
 import { appendRecords, type AppendInput } from "../store/appender.ts";
-import { recordAuthority, RegisterSet, TOMBSTONE, type RegisterEntry } from "../store/fold.ts";
+import {
+  authorityRank,
+  recordAuthority,
+  RegisterSet,
+  TOMBSTONE,
+  type RegisterEntry,
+} from "../store/fold.ts";
 import {
   LANE_ENTRY_KIND,
   LANE_ENTRY_REMOVE_KIND,
@@ -41,9 +47,12 @@ import {
   migratedMark,
 } from "../store/lane-records.ts";
 import {
+  foldPlace,
+  inFoldOrder,
+  isStateOnlyRecord,
   PREFERENCE_STATE_FIELDS,
+  preferenceRecordAuthority,
   RETIRE_ONLY_FIELDS,
-  STATE_ONLY_FIELD,
 } from "../store/fold-preferences.ts";
 import { ulidTime } from "../store/ulid.ts";
 import { rawToKeep } from "../store/lane-raw.ts";
@@ -55,7 +64,6 @@ import { listShards } from "../store/shard-list.ts";
 import { stateDirsOf } from "../store/store-paths.ts";
 import {
   AUTHORITY_FIELD,
-  parseHlc,
   partitionDir,
   PartitionUnavailableError,
   prepareRecords,
@@ -168,6 +176,7 @@ const WORDLESS_FIELDS: ReadonlySet<string> = new Set<string>([
 const PAGE = "page";
 const RULE = "rule";
 const PINNED = "pinned";
+const SUBJECTS = [PAGE, RULE, PINNED] as const;
 
 /** What a record of `kind` says the text of; null for a record that says none. */
 function subjectOf(kind: string): string | null {
@@ -210,17 +219,15 @@ const WHOLE = "";
 const EXISTS = "exists";
 
 /** What a record proposes, by field of a rule or whole; null for a removal, which takes it all away. */
-function proposed({
-  kind,
-  body,
-}: Pick<StoreRecord, "kind" | "body">): ReadonlyMap<string, string> | null {
+function proposed(record: Pick<StoreRecord, "kind" | "body">): ReadonlyMap<string, string> | null {
+  const { kind, body } = record;
   switch (kind) {
     case LANE_ENTRY_KIND:
       return new Map([[WHOLE, canonicalJson({ fields: body["fields"], text: body["text"] })]]);
     case PINNED_SET_KIND:
       return new Map([[WHOLE, canonicalJson(body["content"] ?? null)]]);
     case PREFERENCE_SET_KIND: {
-      const stateOnly = body[STATE_ONLY_FIELD] === true;
+      const stateOnly = isStateOnlyRecord(record);
       const fields = Object.entries((body["fields"] ?? {}) as Record<string, unknown>);
       return new Map([
         ...(stateOnly ? [] : [[WHOLE, EXISTS] as const]),
@@ -274,6 +281,8 @@ const ARRIVING_MS = 60 * 60 * 1000;
  * them. The store holds a later text of an item when what stands there was
  * not imported and
  *
+ *  - is a text of a page or the pinned context of a stronger authority, which
+ *    the file would lose against whenever it was written;
  *  - is a text, and the store alone holds this page (it was never taken from
  *    a file), or the text is not older than the file;
  *  - is a removal by a person, or one by an agent after the file was
@@ -345,6 +354,7 @@ class StoreTexts {
       const said = item.records.filter(({ kind, body }) => textKey(kind, body) === subject.key);
       return placingOf(records, where, {
         writtenMs: this.ctx.writtenAt(item.key),
+        authority: recordAuthority(said[0]!),
         saysPrivate: said.some(({ body }) => saysPrivate(body)),
         says: new Map(said.flatMap((record) => [...(proposed(record) ?? [])])),
       });
@@ -385,16 +395,31 @@ class StoreTexts {
     const { store } = this.ctx;
     for (const partition of store.partitions) {
       const partitionRoot = partitionDir(store.root, partition);
-      for (const shard of eventShards(partitionRoot)) {
-        const { path } = shard;
+      let shards: ReturnType<typeof listShards>;
+      try {
+        shards = listShards(partitionRoot, { stream: "events" });
+      } catch {
+        this.pendAll();
+        continue;
+      }
+      for (const shard of shards) {
         try {
           this.readShard(partition, partitionRoot, shard);
         } catch {
-          // The caller's own read of the store names a shard that cannot be read.
-          this.read.delete(path);
+          this.read.delete(shard.path);
+          this.pendAll();
         }
       }
     }
+  }
+
+  /**
+   * Nothing is known of what a part of the store holds, so every item it may
+   * be about waits. The caller's own read of the store names a shard that
+   * cannot be read.
+   */
+  private pendAll(): void {
+    for (const of of SUBJECTS) this.pending.add(of);
   }
 
   private readShard(
@@ -431,9 +456,7 @@ class StoreTexts {
     // even what it is of. One that stays cut off is damage, and holds nothing up.
     // The modification time can be the one the other machine gave the shard.
     const arrives = device !== this.ctx.store.device && scan.pendingTailBytes > 0;
-    if (arrives && Date.now() - Number(ctimeMs) < ARRIVING_MS) {
-      for (const of of [PAGE, RULE, PINNED]) this.pending.add(of);
-    }
+    if (arrives && Date.now() - Number(ctimeMs) < ARRIVING_MS) this.pendAll();
   }
 
   private held(wanted: ReadonlySet<string>): Map<string, Held> {
@@ -452,19 +475,12 @@ class StoreTexts {
   }
 }
 
-/** The shards pages, rules and the pinned context are written to; none where the folder cannot be listed. */
-function eventShards(partitionRoot: string): ReturnType<typeof listShards> {
-  try {
-    return listShards(partitionRoot, { stream: "events" });
-  } catch {
-    return [];
-  }
-}
-
 /** What an item to import says, beside its records. */
 interface Offered {
   /** When its file was written. */
   readonly writtenMs: number;
+  /** Whose text it is by its own marks. */
+  readonly authority: Authority | null;
   /** Its own marks make it private. */
   readonly saysPrivate: boolean;
   /** By field of a rule, or whole. */
@@ -500,7 +516,7 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const fileMs = item.writtenMs;
   // The first one is no earlier version of anything: the store held nothing of
   // the page when it came in beside a missing text.
-  const { records } = prepareRecords(held.records);
+  const records = inFoldOrder(prepareRecords(held.records).records);
   const offered = records
     .filter((record, i) => i === 0 || !keptAsEarlier(record))
     .map((record) => ({ record, says: proposed(record) }));
@@ -508,7 +524,7 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const now = Date.now();
   const registers = new RegisterSet<string>();
   for (const { record, says } of offered) {
-    const authority = recordAuthority(record);
+    const authority = preferenceRecordAuthority(record);
     if (authority === null) continue;
     for (const name of says?.keys() ?? names) {
       registers.offer(name, { record, authority, value: says?.get(name) ?? TOMBSTONE });
@@ -517,6 +533,8 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const fromFiles = offered.some(
     ({ record, says }) => says?.has(WHOLE) === true && !where.storeAlone(record),
   );
+  const outranks = ({ authority }: RegisterEntry<string>): boolean =>
+    item.authority !== null && authorityRank(authority) > authorityRank(item.authority);
   /** Whether what the store holds under `name` stands above the file. */
   const stands = (name: string): boolean => {
     const { winner, history } = registers.get(name)!;
@@ -524,6 +542,7 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
       if (migratedMark(winner.record) !== null || where.besideFiles(winner.record)) return false;
       return winner.authority === "human" || writtenMs(winner, history, now) > fileMs;
     }
+    if (name === WHOLE && winner.value !== EXISTS && outranks(winner)) return true;
     const brought = broughtBy(winner, history);
     if (brought.value === EXISTS || migratedMark(brought.record) !== null) return false;
     return !fromFiles || writtenMs(brought, history, now) >= fileMs;
@@ -531,6 +550,17 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const standing = registers.keys().filter(stands);
   const below = standing.some((name) => !WORDLESS_FIELDS.has(name));
   const state = standing.some((name) => STATE_FIELDS.has(name));
+  // Words of a rule the file has otherwise than a stronger authority wrote them.
+  const outranked = [...item.says].some(([name, value]) => {
+    const winner = registers.get(name)?.winner;
+    return (
+      winner !== undefined &&
+      !WORDLESS_FIELDS.has(name) &&
+      !FORM_FIELDS.has(name) &&
+      winner.value !== value &&
+      outranks(winner)
+    );
+  });
   // Where the page is, or, of a removed one that stays so, where it was.
   const whole = registers.get(WHOLE);
   const page =
@@ -550,7 +580,7 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
     ...(!below && standing.length > 0
       ? { without: new Set([...standing, ...(state ? STATE_FIELDS : [])]) }
       : {}),
-    ...((below || state) && !saysTheSame(item.says, registers) ? { older: true } : {}),
+    ...((below || state || outranked) && !saysTheSame(item.says, registers) ? { older: true } : {}),
     ...(inPrivate ? { inPrivate: true } : {}),
     ...(below &&
     item.saysPrivate &&
@@ -564,10 +594,11 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
 /**
  * When the machine that wrote `record` wrote it, by its own clock. A record
  * of a machine whose store holds later ones takes their time and one more
- * step; its id keeps the time of the machine (`FORMAT.md`, `id`).
+ * step; its id keeps the time of the machine (`FORMAT.md`, `id`). A copy of
+ * the state of a rule counts from the record it copies.
  */
-function ownMs({ hlc, id }: StoreRecord): number {
-  return Math.min(parseHlc(hlc)?.physical ?? 0, ulidTime(id));
+function ownMs(record: StoreRecord): number {
+  return Math.min(foldPlace(record).hlc.physical, ulidTime(record.id));
 }
 
 /**

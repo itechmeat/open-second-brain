@@ -16,6 +16,7 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../../../src/core/store/caller-reach.ts";
 import {
   PREFERENCE_REMOVE_KIND,
+  PREFERENCE_SET_KIND,
   STORE_DUAL_WRITE_ENV,
 } from "../../../../src/core/store/constants.ts";
 import { foldPreferences } from "../../../../src/core/store/fold-preferences.ts";
@@ -181,6 +182,34 @@ const ruleRemoved =
       kind: PREFERENCE_REMOVE_KIND,
       agent: "tester",
       body: { authority, preference: "pref-terns" },
+    });
+/** The state of the rule as a repair copied it from a record in `private`, written now. */
+const ruleStateCopied =
+  (status: string): Step =>
+  (m) =>
+    void appendRecord(m.store(), {
+      partition: "shared",
+      stream: "events",
+      kind: PREFERENCE_SET_KIND,
+      agent: "tester",
+      body: {
+        authority: "product",
+        preference: "pref-terns",
+        fields: { status },
+        moved: { authority: "agent", agent: "tester", at: `${Date.now()}.0`, device: "dev-b" },
+        repair: { rule: "rule-states-follow-rules", version: "1", run: "run", key: "pref-terns" },
+      },
+    });
+/** What a person says of the rule, in a record of its own. */
+const ruleSetByPerson =
+  (fields: Record<string, unknown>): Step =>
+  (m) =>
+    void appendRecord(m.store(), {
+      partition: "shared",
+      stream: "events",
+      kind: PREFERENCE_SET_KIND,
+      agent: "tester",
+      body: { authority: "human", preference: "pref-terns", fields },
     });
 /** The words and the state of the rule. */
 export const rule = (m: Machine): string | null => {
@@ -449,6 +478,7 @@ export const PAGES: ReadonlyArray<Row> = [
     // The text of a person stands over one that does not say a person wrote it, whichever is later.
     history: one(fromFile(), person(stores(STORE)), left(FILE, AFTER)),
     stands: STORE,
+    says: OLDER,
   },
 
   // The file is deleted, renamed or put back.
@@ -624,6 +654,13 @@ export const PAGES: ReadonlyArray<Row> = [
       stands: [FILE, HIDDEN],
       why: "the text is that of a page born in the store, the mark of the file is kept",
     },
+  },
+  {
+    name: "rewritten in the store by a person, then made private in the file without a mark of one",
+    history: one(fromFile(), person(stores(STORE)), left(FILE, AFTER, PRIVATE)),
+    see: pageAndRemote,
+    stands: [STORE, HIDDEN],
+    says: OLDER,
   },
   {
     name: "from a file that was made private before the text of the store",
@@ -1031,6 +1068,12 @@ export const RULES: ReadonlyArray<Row> = [
     before: { stands: `${FILE}, confirmed` },
   },
   {
+    name: "rewritten in the store by a person, then edited in the file without a mark",
+    history: one(ruleFromFile(), ruleSetByPerson({ principle: STORE }), ruleLeft(FILE, AFTER)),
+    stands: `${STORE}, confirmed`,
+    says: OLDER_RULE,
+  },
+  {
     name: "retired in the store, with an old copy",
     history: one(
       ruleFromFile(),
@@ -1056,6 +1099,17 @@ export const RULES: ReadonlyArray<Row> = [
   {
     name: "retired in the store by a person, with other words in a later file",
     history: one(ruleFromFile(), person(ruleGets({ _status: "retired" })), ruleLeft(FILE, AFTER)),
+    stands: `${FILE}, confirmed`,
+  },
+  {
+    name: "retired by a record in a part of the store that is not here, its state copied, with an old file",
+    history: one(ruleFromFile(), ruleStateCopied("retired"), ruleLeft(FILE, BEFORE)),
+    stands: `${FILE}, retired`,
+    says: OLDER_RULE,
+  },
+  {
+    name: "retired by a record in a part of the store that is not here, its state copied, with a later file",
+    history: one(ruleFromFile(), ruleStateCopied("retired"), ruleLeft(FILE, AFTER)),
     stands: `${FILE}, confirmed`,
   },
   {
