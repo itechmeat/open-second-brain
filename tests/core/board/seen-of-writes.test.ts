@@ -57,6 +57,9 @@ test("each write of a hand names what the generated histories say it does", () =
   compare();
   ok(vault, { action: "undo", id });
   compare(true);
+  // The undo of that undo names the lifecycle, as the undo of any undo does.
+  ok(vault, { action: "undo", id });
+  compare();
   expect([...kinds].toSorted()).toEqual([
     "board-undo",
     "card-ack",

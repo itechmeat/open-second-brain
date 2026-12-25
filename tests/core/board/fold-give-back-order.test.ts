@@ -171,7 +171,7 @@ describe("the rule for observed work, over generated histories", () => {
       at(0, "card-create", createBody(FOREIGN)),
     ];
     const cardOf = new Map<string, string>();
-    /** The edits and their undos, which name no lifecycle. */
+    /** The edits: an undo of one names no lifecycle, an undo of that undo does. */
     const edits = new Set<string>();
     const heads = new Map([
       [OWN, [records[0]!.id]],
@@ -193,7 +193,7 @@ describe("the rule for observed work, over generated histories", () => {
       const seen = known[Math.max(0, known.length - 1 - step.behind)]!;
       const ofEdit = step.ask === "undo" && edits.has(undone!.id);
       const record = asked(index + 1, step.card, ask, [seen], step.by, ofEdit);
-      if (ofEdit || ask.kind === "card-edit") edits.add(record.id);
+      if (ask.kind === "card-edit") edits.add(record.id);
       records.push(record);
       cardOf.set(record.id, step.card);
       if (MOVES.has(ask.kind) || (ask.kind === "board-undo" && !ofEdit)) known.push(record.id);
@@ -458,13 +458,6 @@ describe("the rule for observed work, over generated histories", () => {
     fc.record({ by: fc.constant("rule" as const), ask: fc.constantFrom(...RULE_ASKS) }),
   );
 
-  /** Whether the record `id` is an edit, or the undo of one. */
-  const editsAt = (records: ReadonlyArray<StoreRecord>, id: string): boolean => {
-    const { kind, body } = records.find((record) => record.id === id)!;
-    const ofUndo = kind === "board-undo" && editsAt(records, String(body["target"]));
-    return kind === "card-edit" || ofUndo;
-  };
-
   /** What a fold shows, without its times and with its history in the order of the ids. */
   const shown = (f: BoardFold): unknown =>
     JSON.parse(
@@ -550,7 +543,9 @@ describe("the rule for observed work, over generated histories", () => {
                     }
                   : step.ask;
               const heads = headsOf(applied);
-              const ofEdit = step.ask === "undo" && editsAt(records, target!);
+              const ofEdit =
+                step.ask === "undo" &&
+                records.some((r) => r.id === target && r.kind === "card-edit");
               records.push({
                 ...asked(70 + index, OWN, next, heads, step.by, ofEdit),
                 id: laterIds[index]!,
