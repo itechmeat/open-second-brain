@@ -1,0 +1,11 @@
+--- a/src/core/delivery/anticipatory-queue.ts
++++ b/src/core/delivery/anticipatory-queue.ts
+@@ -646,7 +646,7 @@
+     run.closedPlaces.add(place);
+     run.held.add(slot.key);
+     run.count.refused += 1;
+-    renameSync(path, join(run.dir, nameAt(slot.key, before)));
++    renameSync(path, join(run.dir, nameAt(slot.key, before + 1)));
+   } else if (before + 1 >= CAPTURE_MAX_ATTEMPTS) {
+     parkEntry(run, slot, errorClass(outcome.failure));
+   } else {

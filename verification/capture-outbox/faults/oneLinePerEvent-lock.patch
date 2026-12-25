@@ -1,0 +1,29 @@
+--- a/src/core/delivery/anticipatory-queue.ts
++++ b/src/core/delivery/anticipatory-queue.ts
+@@ -586,7 +586,7 @@
+ function claimEntry(run: Run, listed: Slot): Claim | null {
+   const release = run.busySessions.has(listed.session)
+     ? null
+-    : lockSession(run.tools, run.dir, listed.session);
++    : lockSession(run.tools, run.dir, listed.key);
+   if (release === null) {
+     // The later entries of the session wait too, so its order holds.
+     run.busySessions.add(listed.session);
+@@ -712,7 +712,7 @@
+     } catch (failure) {
+       outcome = { failure };
+     }
+-    if (apart !== null) release = lockSession(run.tools, run.dir, slot.session);
++    if (apart !== null) release = lockSession(run.tools, run.dir, slot.key);
+     if (release === null) run.busySessions.add(slot.session);
+     // A child that did not answer and still holds the lock still captures.
+     // One that answered is through with the entry, whoever has the lock now.
+@@ -857,7 +857,7 @@
+     throw new Error("not the name of a claimed event");
+   }
+   const tools = await loadTools();
+-  const release = lockSession(tools, dir, slot.session);
++  const release = lockSession(tools, dir, slot.key);
+   if (release === null) return "gone";
+   try {
+     const read = readSlot(tools, join(dir, slot.name));
