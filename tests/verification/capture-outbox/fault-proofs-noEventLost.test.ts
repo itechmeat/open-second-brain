@@ -22,7 +22,8 @@ describe("the seeded capture outbox faults for noEventLost", () => {
     test(
       `${name} reports its wrong result`,
       async () => {
-        const { ok, wrongResult } = await proveFault("noEventLost", patchOf(name));
+        const { ok, message, wrongResult } = await proveFault("noEventLost", patchOf(name));
+        expect(message ?? "").toContain(WRONG_RESULTS.noEventLost);
         expect([ok, wrongResult]).toEqual([false, WRONG_RESULTS.noEventLost]);
       },
       2 * FAULT_CHILD_TIMEOUT_MS,

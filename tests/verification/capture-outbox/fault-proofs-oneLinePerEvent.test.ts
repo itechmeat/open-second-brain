@@ -22,7 +22,8 @@ describe("the seeded capture outbox faults for oneLinePerEvent", () => {
     test(
       `${name} reports its wrong result`,
       async () => {
-        const { ok, wrongResult } = await proveFault("oneLinePerEvent", patchOf(name));
+        const { ok, message, wrongResult } = await proveFault("oneLinePerEvent", patchOf(name));
+        expect(message ?? "").toContain(WRONG_RESULTS.oneLinePerEvent);
         expect([ok, wrongResult]).toEqual([false, WRONG_RESULTS.oneLinePerEvent]);
       },
       2 * FAULT_CHILD_TIMEOUT_MS,

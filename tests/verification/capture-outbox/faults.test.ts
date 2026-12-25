@@ -28,6 +28,10 @@ describe("the capture outbox fault patches", () => {
     expect(readdirSync(FAULTS_DIR).toSorted()).toEqual(
       names.map((name) => `${name}.patch`).toSorted(),
     );
+    const proofs = readdirSync(import.meta.dir).filter((file) => file.startsWith("fault-proofs-"));
+    expect(proofs.toSorted()).toEqual(
+      INVARIANTS.map((invariant) => `fault-proofs-${invariant}.test.ts`).toSorted(),
+    );
     for (const name of names) {
       const files = parseUnifiedDiff(patchOf(name)).map((file) => file.path);
       expect(files).toHaveLength(1);

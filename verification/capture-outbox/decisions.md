@@ -163,42 +163,31 @@ guard reads them.
 ## Bounds
 
 The table is held to `checks.json` by a test. Every row has the four events, one
-worker with one child, three attempts and the nine initial states.
+worker with one child, three attempts and the nine initial states, and one bound.
 
 | Id                  | maxSteps | The longest control or witness                                                 |
 | ------------------- | -------- | ------------------------------------------------------------------------------ |
-| noEventLost         | 6        | `sizeControl`: the whole capture of the end behind a lost start                |
+| noEventLost         | 8        | `sizeControl`: the whole capture of the end behind a lost start                |
 | oneLinePerEvent     | 8        | `eventLockControl`: the second firing is written and captured beside the child |
-| refusalParksNothing | 6        | `neverRefusedToTheLimit`: a store that closes and two refused attempts         |
-| endPartsRun         | 6        | `neverEndLeftAfterCrash`: a crash and a whole attempt behind the line          |
+| refusalParksNothing | 8        | `neverRefusedToTheLimit`: the last refused attempts, from `worn`               |
+| endPartsRun         | 8        | `neverEndLeftAfterCrash`: a crash and a whole attempt behind the line          |
 | runningSessionKept  | 8        | `resumeControl`: a second firing is written and captured behind a parked start |
 
-The first version of the model had six initial states and the bounds 8 and 9. Its checks
-took 1161 seconds, beyond the budget of rule 13. The three states `behindParked`,
-`behindLost` and `worn` were added, so that six steps reach every control and every
-witness. A control or a witness is found at its own depth whatever the bound is; only
-the check of the invariant itself grows with it. So `oneLinePerEvent` and
-`runningSessionKept`, which are cheap, keep their bound of 8. `noEventLost` and
-`endPartsRun` went from 8 to 6 and `refusalParksNothing` from 9 to 6. This lowers the
-bound of an invariant, which rule 7 of the verification rules calls a weakening. Every
-control and every witness of the first version is still there and still reached. What
-the checks of these three no longer cover:
+The states `behindParked`, `behindLost` and `worn` let six steps reach what else takes
+nine, so every control and every witness lies well inside the bound. What the checks do
+not cover:
 
-1. a history of seven or more steps from each initial state. A whole capture takes six,
+1. a history of nine or more steps from each initial state. A whole capture takes six,
    so the capture of two events in a row is covered only where the first of them is the
    history behind an initial state, as in `ended`, `aside`, `echoed`, `behindParked` and
    `behindLost`;
-2. an event that fails three attempts and is parked, except from `orphaned` and `worn`:
-   from `fresh` that takes eight steps;
-3. three refused attempts, except from `refused` and `worn`;
-4. what the next worker does behind a child that has outlived its own worker and
-   captured to its end, beyond its claim.
+2. three refused attempts, except from `worn`: from `refused` they take nine steps;
+3. the whole way of the next worker behind a child that has outlived its own worker and
+   captured to its end.
 
-Three things look beyond these bounds:
+Three things look beyond the bound:
 
-1. once, this model with its nine initial states was checked at the bounds of the first
-   version. No invariant broke. `refusalParksNothing` at 9 steps took 312 seconds,
-   `noEventLost` at 8 took 249 and `endPartsRun` at 8 took 150;
+1. `refusalParksNothing` was checked once at nine steps, in 312 seconds. It did not break;
 2. a random simulation of 200,000 runs of 25 steps found no violation of the five
    invariants. It is a search, not a proof;
 3. the generated properties below run longer histories on the code.
@@ -257,8 +246,8 @@ unpatched copy passes every property and replays every kept trace.
 ## Versions and time
 
 Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts` pins.
-The twenty-five checks of `checks.json` ran one after the other in 366 seconds on a
-development machine of 16 cores at a load between 5 and 14. The longest were
-`oneLinePerEvent` with 42 seconds, `noEventLost` with 38 and `refusalParksNothing` with 30. About 9 seconds of each check are the start of the checker. The sum stays within the
+The twenty-five checks of `checks.json` ran one after the other in 848 seconds on a
+development machine of 16 cores at a load of about 9. The longest were `noEventLost`
+with 252 seconds, `endPartsRun` with 174 and `refusalParksNothing` with 122. About 9 seconds of each check are the start of the checker. The sum stays within the
 900 seconds rule 13 allows a leg of 30 minutes. The time on the run of the pull request
 is not measured yet.

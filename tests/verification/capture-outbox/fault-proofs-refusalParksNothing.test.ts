@@ -22,7 +22,8 @@ describe("the seeded capture outbox faults for refusalParksNothing", () => {
     test(
       `${name} reports its wrong result`,
       async () => {
-        const { ok, wrongResult } = await proveFault("refusalParksNothing", patchOf(name));
+        const { ok, message, wrongResult } = await proveFault("refusalParksNothing", patchOf(name));
+        expect(message ?? "").toContain(WRONG_RESULTS.refusalParksNothing);
         expect([ok, wrongResult]).toEqual([false, WRONG_RESULTS.refusalParksNothing]);
       },
       2 * FAULT_CHILD_TIMEOUT_MS,

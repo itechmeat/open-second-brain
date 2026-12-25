@@ -119,12 +119,10 @@ two files, two workers and four cards.
 | Id              | maxSteps | The control                                                                       |
 | --------------- | -------- | --------------------------------------------------------------------------------- |
 | oneOpenCard     | 8        | `noIdentityControl`: a request, an edit and two whole looks                       |
-| doneIsCommitted | 7        | `firstCommitControl`: two files, one of them committed, the end and one look      |
+| doneIsCommitted | 8        | `firstCommitControl`: two files, one of them committed, the end and one look      |
 | handsOff        | 8        | `anyHandControl`: a card in To do, a move by hand back to Doing and one more look |
 
-`doneIsCommitted` has seven steps because at eight its check took 300 seconds, too near
-the limit of 360 that the runner gives one check. Both its controls break and its
-witness is reached within seven. Beyond the bound, a random simulation of 1,500,000 runs of 16 steps found no
+Every control breaks and every witness is reached within the bound. Beyond it, a random simulation of 1,500,000 runs of 16 steps found no
 violation of the three invariants. It is a search, not a proof.
 
 ## Properties
@@ -152,7 +150,7 @@ A run of 480 histories per template, twenty times as many, found no violation ei
 
 Quint 0.35.0 with Apalache 0.62.4, pinned in `package.json` and in
 `scripts/verification/runner.ts`. The ten
-checks of `checks.json` ran one after the other in 255 seconds on a development machine
-of 16 cores at a load of about 10. The longest were `doneIsCommitted` with 42 seconds
-and `oneOpenCard` with 39. Rule 13 allows a leg of 30 minutes 900 seconds. The time on
+checks of `checks.json` ran one after the other in 403 seconds on a development machine
+of 16 cores at a load of about 9. The longest were `doneIsCommitted` with 196 seconds
+and `oneOpenCard` with 40. Rule 13 allows a leg of 30 minutes 900 seconds. The time on
 the run of the pull request is not measured yet.

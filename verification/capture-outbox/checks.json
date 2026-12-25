@@ -6,7 +6,7 @@
       "file": "model.qnt",
       "main": "model",
       "name": "noEventLost",
-      "maxSteps": 6
+      "maxSteps": 8
     },
     {
       "id": "noEventLost-control-removal",
@@ -14,7 +14,7 @@
       "file": "controls.qnt",
       "main": "removalControl",
       "name": "noEventLost",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "noEventLost"
     },
     {
@@ -23,7 +23,7 @@
       "file": "controls.qnt",
       "main": "refusedFactControl",
       "name": "noEventLost",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "noEventLost"
     },
     {
@@ -32,7 +32,7 @@
       "file": "controls.qnt",
       "main": "parkedStartControl",
       "name": "noEventLost",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "noEventLost"
     },
     {
@@ -41,7 +41,7 @@
       "file": "controls.qnt",
       "main": "sizeControl",
       "name": "noEventLost",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "noEventLost"
     },
     {
@@ -50,7 +50,7 @@
       "file": "model.qnt",
       "main": "model",
       "name": "neverLeftAfterRefusal",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "noEventLost"
     },
     {
@@ -130,7 +130,7 @@
       "file": "model.qnt",
       "main": "model",
       "name": "refusalParksNothing",
-      "maxSteps": 6
+      "maxSteps": 8
     },
     {
       "id": "refusalParksNothing-control-refusal",
@@ -138,7 +138,7 @@
       "file": "controls.qnt",
       "main": "refusalControl",
       "name": "refusalParksNothing",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "refusalParksNothing"
     },
     {
@@ -147,7 +147,7 @@
       "file": "model.qnt",
       "main": "model",
       "name": "neverRefusedToTheLimit",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "refusalParksNothing"
     },
     {
@@ -156,7 +156,7 @@
       "file": "model.qnt",
       "main": "model",
       "name": "endPartsRun",
-      "maxSteps": 6
+      "maxSteps": 8
     },
     {
       "id": "endPartsRun-control-found-line",
@@ -164,7 +164,7 @@
       "file": "controls.qnt",
       "main": "foundLineControl",
       "name": "endPartsRun",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "endPartsRun"
     },
     {
@@ -173,7 +173,7 @@
       "file": "controls.qnt",
       "main": "laterFiringControl",
       "name": "endPartsRun",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "endPartsRun"
     },
     {
@@ -182,7 +182,7 @@
       "file": "model.qnt",
       "main": "model",
       "name": "neverEndLeftAfterCrash",
-      "maxSteps": 6,
+      "maxSteps": 8,
       "guards": "endPartsRun"
     },
     {
