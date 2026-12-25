@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { isAbsolute, join, resolve, sep } from "node:path";
 
 import type { FrontmatterValue } from "../text/index.ts";
-import { matchFrontmatterBlock, parseFrontmatter } from "../vault.ts";
+import { matchFrontmatterBlock, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { firstLine } from "./descriptor.ts";
 import { defaultSkillsDir } from "./skills-dir.ts";
 
@@ -139,8 +139,7 @@ function flattenTriggers(raw: FrontmatterValue): string {
  * The parser yields strings and lists of strings only, so `True` and a
  * number arrive as text. It keeps one line per field: of a block scalar
  * only the sign (`>`, `|-`) is left, which retires the skill but is no
- * reason to show. It also keeps a trailing `# comment`, which is no part of
- * the value.
+ * reason to show.
  */
 function readDeprecated(raw: FrontmatterValue): true | string | undefined {
   const parts = Array.isArray(raw) ? raw : [String(raw)];
@@ -148,23 +147,40 @@ function readDeprecated(raw: FrontmatterValue): true | string | undefined {
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .join(", ");
-  const word = reason.replace(/(?:^|\s+)#.*$/, "");
-  if (/^(?:false|null|~)?$/i.test(word)) return undefined;
-  if (/^(?:true|[>|][-+\d]*)$/i.test(word)) return true;
+  if (/^(?:false|null|~)?$/i.test(reason)) return undefined;
+  if (/^(?:true|[>|][-+\d]*)$/i.test(reason)) return true;
   return reason;
 }
 
-/**
- * A `deprecated` whose text starts on the next line. The parser drops that
- * line, so the field looks empty; the skill is retired, with no reason to
- * show.
- */
-const WRAPPED_DEPRECATED_RE =
-  /^deprecated:[ \t]*(?:#.*)?\r?\n(?:[ \t]*(?:#.*)?\r?\n)*[ \t]+[^\s#-]/m;
+const DEPRECATED_KEY = "deprecated:";
 
-function hasWrappedDeprecated(skillFile: string): boolean {
-  const block = matchFrontmatterBlock(readFileSync(skillFile, "utf8").replace(/^\uFEFF/, ""));
-  return block !== null && WRAPPED_DEPRECATED_RE.test(block.block);
+/** A one-line value without the comment behind it. Quotes and a list keep a `#`. */
+function withoutComment(value: string): string {
+  return value
+    .trim()
+    .replace(/^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[[^\]]*\]|.*?)(?:(?:^|[ \t]+)#.*)?$/, "$1");
+}
+
+/**
+ * The `deprecated` value of a skill whose front matter holds one. The parser
+ * keeps a comment in the value and drops a text that starts on the next
+ * line, so both are settled here before it reads the field.
+ */
+function deprecatedValue(skillFile: string): FrontmatterValue {
+  const text = readFileSync(skillFile, "utf8").replace(/^\uFEFF/, "");
+  const lines = (matchFrontmatterBlock(text)?.block ?? "").split(/\r?\n/);
+  const at = lines.findLastIndex((line) => line.startsWith(DEPRECATED_KEY));
+  if (at !== -1) {
+    let value = withoutComment(lines[at]!.slice(DEPRECATED_KEY.length));
+    if (value === "") {
+      const below = lines.slice(at + 1).filter((line) => !/^\s*(?:#.*)?$/.test(line));
+      const end = below.findIndex((line) => !/^[ \t]/.test(line));
+      const wrapped = below.slice(0, end === -1 ? below.length : end).map((line) => line.trim());
+      if (!/^-(?:\s|$)/.test(wrapped[0] ?? "")) value = withoutComment(wrapped.join(" "));
+    }
+    lines[at] = `${DEPRECATED_KEY} ${value}`;
+  }
+  return parseFrontmatterText(`---\n${lines.join("\n")}\n---\n`)[0]["deprecated"] ?? "";
 }
 
 function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
@@ -176,11 +192,8 @@ function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
   const metaDescription = typeof meta["description"] === "string" ? meta["description"].trim() : "";
   const rawTriggers = meta["triggers"];
   const triggers = rawTriggers !== undefined ? flattenTriggers(rawTriggers) : "";
-  const rawDeprecated = meta["deprecated"];
   const deprecated =
-    rawDeprecated === undefined
-      ? undefined
-      : (readDeprecated(rawDeprecated) ?? (hasWrappedDeprecated(skillFile) || undefined));
+    meta["deprecated"] === undefined ? undefined : readDeprecated(deprecatedValue(skillFile));
   return Object.freeze({
     name: metaName.length > 0 ? metaName : dir,
     description: metaDescription.length > 0 ? metaDescription : firstBodyLine(body),

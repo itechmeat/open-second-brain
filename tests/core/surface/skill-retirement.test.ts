@@ -170,6 +170,11 @@ describe("the mark", () => {
     "deprecated: false # still in use",
     "deprecated: null # not yet",
     "deprecated: # not yet",
+    'deprecated: "false" # still in use',
+    'deprecated: "" # not yet',
+    "deprecated: [] # not yet",
+    "deprecated:\n  false",
+    "deprecated: # not yet\n  null",
     "deprecated:\n# not yet\nlicense: MIT",
   ])("%s does not retire: the entry carries no field and the skill is offered", (mark) => {
     writeOld(mark);
@@ -193,7 +198,13 @@ describe("the mark", () => {
     ['deprecated: "Use \\"release-publish\\": it tags"', 'Use "release-publish": it tags'],
     ["deprecated: 'Remplacé par release-publish'", "Remplacé par release-publish"],
     ["deprecated: 2", "2"],
-    ["deprecated: see issue #12", "see issue #12"],
+    ["deprecated: see issue#12 # and the notes", "see issue#12"],
+    ['deprecated: "#12 replaced it"', "#12 replaced it"],
+    ['deprecated: ["#12", use release-publish] # both', "#12, use release-publish"],
+    ["deprecated: # why\n  - too slow\n  - use release-publish", "too slow, use release-publish"],
+    ["deprecated:\n  Use release-publish,\n  it also tags", "Use release-publish, it also tags"],
+    ["deprecated: # why\n\n  Use release-publish\nlicense: MIT", "Use release-publish"],
+    ["deprecated:\r\n  Use release-publish\r", "Use release-publish"],
     ["deprecated: 2026-12-25", "2026-12-25"],
     ["deprecated: true since the new one tags", "true since the new one tags"],
     ["deprecated: [too slow, use release-publish]", "too slow, use release-publish"],
@@ -204,14 +215,12 @@ describe("the mark", () => {
 
   // The front matter reader takes one line per field, so the text of a block
   // scalar is gone and only its sign is left: retired, with no reason to show.
-  test.each([
-    "deprecated: >\n  Use release-publish",
-    "deprecated: |-\n  Use release-publish",
-    "deprecated:\n  Use release-publish",
-    "deprecated: # since the new one tags\n\n  Use release-publish\n  instead",
-  ])("%s retires without a reason", (mark) => {
-    expect(markOf(mark)).toBe(true);
-  });
+  test.each(["deprecated: >\n  Use release-publish", "deprecated: |-\n  Use release-publish"])(
+    "%s retires without a reason",
+    (mark) => {
+      expect(markOf(mark)).toBe(true);
+    },
+  );
 
   test("an empty mark is not read from the body", () => {
     writeOld("deprecated:");
