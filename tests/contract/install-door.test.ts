@@ -113,6 +113,9 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     "./adapters/recorded.ts": ["registerRecordedAdapters"],
     "./update.ts": ["driftedRegistrations", "runUpdate"],
   },
+  commandProbe: {
+    "./command-probe.ts": ["COMMAND_PROBE_VERDICT", "probeCommandResolvability"],
+  },
   brain: {
     "./init.ts": ["bootstrapBrain"],
   },
@@ -131,6 +134,15 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
   },
   readiness: {
     "./doctor-readiness.ts": ["READINESS_STATUS", "runReadinessProbes"],
+  },
+  connection: {
+    "./connection-check.ts": [
+      "CONNECTION_STATUS",
+      "CONNECTION_TIMEOUT_MS",
+      "checkConnections",
+      "connectionDeadline",
+    ],
+    "./wire-probe.ts": ["probeWire"],
   },
   resolverParity: {
     "./doctor-hermes-parity.ts": ["checkHermesResolverParity"],
@@ -155,7 +167,9 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "InstallAiderGroup",
     "InstallBoardHostGroup",
     "InstallBrainGroup",
+    "InstallCommandProbeGroup",
     "InstallConfigTemplateGroup",
+    "InstallConnectionGroup",
     "InstallEnvironmentGroup",
     "InstallFrictionGroup",
     "InstallGroupName",
@@ -175,6 +189,7 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "InstallVersionsGroup",
   ],
   "./adapters/aider-wrapper.ts": ["AiderSpawnResult"],
+  "./connection-check.ts": ["ConnectionResult", "ExpectedTools"],
   "./doctor-readiness.ts": ["ReadinessReport", "ReadinessStatus"],
   "./doctor-selftest.ts": ["SelftestReport"],
   "./friction.ts": ["FrictionDiff", "FrictionInput", "FrictionMatrix"],
@@ -198,6 +213,7 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "VerifyResult",
   ],
   "./update.ts": ["UpdateResult", "UpdateTargetResult"],
+  "./wire-probe.ts": ["WireOutcome"],
 };
 
 /** The command dispatcher, which reaches install through the door alone. */
@@ -284,6 +300,18 @@ describe("the door of core/install", () => {
       "src/mcp/server.ts",
       "src/mcp/tools.ts",
     ]);
+  });
+
+  test("the check of a connection loads on demand alone", () => {
+    const measured = measureTree(REPO);
+    if ("errors" in measured) throw new Error(measured.errors.join("\n"));
+    const holders = [...measured.measurement.loads]
+      .filter(([, load]) => [...load.files].includes(`${UNIT}/wire-probe.ts`))
+      .map(([point]) => point);
+    // Neither the server, a hook nor a command is among them: a command
+    // reaches the check through a group of the door, and the readiness report
+    // loads it once a host is recorded.
+    expect(sorted(holders)).toEqual([`${UNIT}/connection-check.ts`, `${UNIT}/wire-probe.ts`]);
   });
 
   test("each group method imports exactly its files, literally, and the opener nothing else", () => {

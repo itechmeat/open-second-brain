@@ -22,7 +22,10 @@ type Names = Readonly<Record<string, ReadonlyArray<string>>>;
 
 const VALUES: Names = {
   "./connection-context.ts": [
+    "CONNECTION_CHECK_ENV",
+    "CONNECTION_CHECK_ON",
     "SHARED_SESSION_ONLY_ENV",
+    "startedForCheck",
     "callerCwd",
     "callerEnv",
     "callerSpawnCwd",

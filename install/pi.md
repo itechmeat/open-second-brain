@@ -65,4 +65,6 @@ deleted.
   knob until the adapter picks up the new path automatically.
 - An existing non-symlink directory at the target path is refused
   without `--force`. This guards a user-authored folder under
-  `~/.pi/skills/brain-memory/`.
+  `~/.pi/skills/brain-memory/`. With `--force` that folder moves to
+  `~/.pi/brain-memory.bak.<milliseconds>`, outside `skills/`, where Pi
+  would still load it, and the command names the new place.

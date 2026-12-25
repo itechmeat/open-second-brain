@@ -12,6 +12,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
 import { homeEnv, IS_WINDOWS } from "./platform.ts";
+import { pathWithoutClaude } from "./without-claude.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const CLI = join(ROOT, "src", "cli", "main.ts");
@@ -58,7 +59,7 @@ function traceSpawn(
       env: {
         ...windowsHome(env),
         ...env,
-        PATH: process.env["PATH"] ?? "",
+        PATH: pathWithoutClaude(),
         TMPDIR: tmpdir(),
         O2B_TRACE_OUT: trace,
         O2B_TRACE_NOW: now,

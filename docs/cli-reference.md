@@ -17,7 +17,7 @@ o2b status                    Show config / vault status, and a `store_root:` li
 o2b init                      Bootstrap the vault profile (idempotent)
 o2b init --interactive        Guided first-time setup wizard
 o2b onboarding                The guided first-run checklist: vault config, the Brain scaffold, the first index, the agent identity, an optional embedding key, a first feedback signal, importing existing sessions and a health check, each marked done or open with the command that does it, then the runtime notices. With no vault it walks the store instead and names the vault as an optional step. Reads state only. --vault, --config
-o2b setup --target <host>     Configure the brain, connect an agent host and verify; --vault <path> or --no-vault, --agent-name, --timezone, --apply, --yes, --config, --json
+o2b setup --target <host>     Configure the brain, connect an agent host and verify it by starting the registered servers (see "The check of a connection"); --vault <path> or --no-vault, --agent-name, --timezone, --apply, --yes, --config, --json
 o2b install                   Runtime installer: bare form detects, --target <name> plans, --target <name> --apply writes (consent-gated), --check verifies (see "Exit codes" below); --friction reports what each host costs instead of acting on one; --apply for a target whose host reads an agent-instruction file also writes the Open Second Brain write-gate managed block into that file at the vault root under the same consent verdict (codex, opencode and aider read AGENTS.md; gemini-cli reads GEMINI.md, name-implied only; copilot-cli, grok, kiro, pi and generic install no instruction step and the plan says so), preserving every byte outside the block, refusing a hand-edited block with exit 4 unless --force, and recording the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json
 o2b install-cli               Put o2b, o2b-hook, o2b-mcp and vault-log on PATH (~/.local/bin on Linux and macOS, %USERPROFILE%\.local\bin as .cmd launchers on Windows). From a Claude Code plugin cache the entries lead to a launcher that follows one pointer; from a checkout or a registry package they link to that install's scripts (see "The launcher of a plugin-cache install"). --bindir <dir>
 o2b aider wrap [--session-id ID] [--aider-bin PATH] [--chat-history PATH] [-- <aider args...>]
@@ -90,7 +90,7 @@ o2b version                   Print the installed Open Second Brain version; --v
 o2b help --json               Print the command/flag manifest as JSON
 o2b completions --shell zsh   Print completions for bash|zsh|fish|elvish|nushell|powershell
 o2b uninstall                 Print uninstall plan; --apply-local cleans config; --remove-cli removes the CLI entries (those of the launcher first, then the launcher folder once no entry of the bin folder leads to it); --target <name> --apply also removes the instruction block this tool recorded for that host (only a lock-recorded pair is removed, an absent pair is a named skip, and the ownership entry at <vault>/.open-second-brain/instruction-block.lock.json is cleared either way)
-o2b update                    Update Open Second Brain across all detected runtimes, then run the store migration when one is pending (see "The automatic store migration"), keep the launcher's pointer and entries when the code runs from a plugin cache (one `cli links:` line, `cli_links` under --json; this runs first, so the watch unit started next runs through the pointer it moved), keep the pulse watch unit (an existing unit is rewritten, restarted or removed only once its own file shows that it serves this update's store and, when it runs, that its main process is this store's service; otherwise it is left as it is with one `pulse watch service:` line, `pulse_watch_unit` under --json with the action `other-store`, `store-unknown` or `left`), and restart the unit of an older pulse watch service only when the unit is this product's, active, and runs the process this store's watch state names, and that state names an older version or none (it says `restarted` only once the new service names this version, else that the restart did not take, with the command to run; a newer service, a detached one, an inactive unit or a unit of another process is left as it is with the command the owner can run; one `pulse watch service:` line, `pulse_watch_restart` under --json), and on Linux and macOS narrow a machine config that grants group or other users any access to its owner's read and write bits (never wider, never created; a symbolic link, a missing file, a dry run and Windows are `skipped`; one `machine config permissions:` line, `machine_config_permissions` under --json, never the exit code); --target <name> / --dry-run / --force / --json / --skip-store-migration
+o2b update                    Update Open Second Brain across all detected runtimes: the entries of a host that an earlier version wrote are written again, also when the host saved settings of its own since; what you changed by hand is kept (exit 4, `--force` writes it again), a host that holds no entry of ours gets none, and the file of the host as it was stays beside it as `<file>.bak.<milliseconds>`, named in the output and in `copies` under --json (Copilot CLI registers through its own command line and does not say in which file: no copy there). Then run the store migration when one is pending (see "The automatic store migration"), keep the launcher's pointer and entries when the code runs from a plugin cache (one `cli links:` line, `cli_links` under --json; this runs first, so the watch unit started next runs through the pointer it moved), keep the pulse watch unit (an existing unit is rewritten, restarted or removed only once its own file shows that it serves this update's store and, when it runs, that its main process is this store's service; otherwise it is left as it is with one `pulse watch service:` line, `pulse_watch_unit` under --json with the action `other-store`, `store-unknown` or `left`), and restart the unit of an older pulse watch service only when the unit is this product's, active, and runs the process this store's watch state names, and that state names an older version or none (it says `restarted` only once the new service names this version, else that the restart did not take, with the command to run; on macOS it waits up to 30 s until launchd has let go of the old service and tries to load the new one up to five times; when a service that ran before the update does not run after it, on Linux or macOS, the update exits 1 unless 4 or 3 applies, and names the command that starts it, `pulse_watch_lost` under --json, `null` otherwise; a newer service, a detached one, an inactive unit or a unit of another process is left as it is with the command the owner can run; one `pulse watch service:` line, `pulse_watch_restart` under --json), and on Linux and macOS narrow a machine config that grants group or other users any access to its owner's read and write bits (never wider, never created; a file its owner cannot read is narrowed too, also when the update then stops because it cannot read the config; a file of another user and a file system that keeps the old mode are an `error`; a symbolic link, a missing file and Windows are `skipped`, and so is a dry run, which says what a real run would do; one `machine config permissions:` line, `machine_config_permissions` under --json, never the exit code); --target <name> / --dry-run / --force / --json / --skip-store-migration
 o2b bootstrap                 One-command harness provisioning for --target <name> (codex, grok, opencode run the adapter's idempotent apply; generic prints the payload plus manual steps; claude-code and zcode are plugin verify-only). --token mints mcp_token_<target> and prints the material exactly once - never on argv, never in a harness config; a second identical run is a byte-identical no-op; --rotate re-mints under the same name (effective on the next request, no restart); with either of the two it is the owner's command; --check verifies drift; receipt at <vault>/.open-second-brain/bootstrap.lock.json, in the device-local state instead once the machine is store-only
 o2b mcp token                 Per-agent MCP token management over the vault's hash-at-rest store: mint (derives mcp_token_<agent> unless --name; a placeholder agent name, one the identity layer treats as absent, is refused with exit 2), limit, rotate, revoke, list; mint and rotate print the material exactly once with a shown-once notice, list shows metadata only and flags a live token minted under a placeholder agent name. mint and limit take --access read|write and --expires <N>d|<N>h|<ISO instant with zone>|never; a limit is refused while mcp_tokens_required is off, and --access write --expires never takes every limit away. mint, limit and rotate are the owner's commands
 o2b mcp http                  The HTTP MCP server as a background service of the user (systemd user manager on Linux, launchd on macOS; elsewhere exit 2 with the foreground command): start [--host] [--port, default 7858] [--vault] [--config] [--repo] [--scope] [--writer-only] [--tool-profile] [--allow-tool] [--disable-tool] [--max-tools] (waits until it listens, prints pid and address; a second start exits 1), stop (drains, exit 1 when none ran), restart (the installed command with the same arguments), status [--json] (pid, address, running and installed version, restart needed, how the last one ended), logs [--lines <n>] [--follow]; takes no --api-key, and never starts by itself
@@ -133,7 +133,7 @@ table:
 | `2`  | Usage error: unknown `--target`, a bad `--format` value, or a vault that is not configured                                                                                                                        |
 | `3`  | `--check` found drift in at least one target                                                                                                                                                                      |
 | `4`  | `--apply` hit a managed block or a registration changed by hand; re-run with `--force` to overwrite it                                                                                                            |
-| `5`  | `--check` found a runtime it proved unreachable (since v1.46.0)                                                                                                                                                   |
+| `5`  | `--check` found a runtime it proved unreachable (since v1.46.0), or a registered server that does not answer or lacks a tool                                                                                      |
 | `6`  | `--apply` refused for want of consent in a non-interactive run (`--json`, CI, no TTY), or the prompt of an interactive run was answered no; nothing was written, and the headless refusal names `--yes` on stderr |
 
 Code `5` is a behaviour change, and a breaking one for any script that
@@ -178,6 +178,45 @@ adapter verifies off disk, so it can report `ok`, `drift`, or
 differs between the two install modes - see "Host probes and what a verify
 proves" below.
 
+### The check of a connection
+
+`o2b setup`, `o2b install --check` and `o2b doctor --readiness` start each
+server of Open Second Brain that the file of a host names, with the arguments
+and the environment that stand there, ask it for its tools and end it. The
+file is the one the host itself reads, whatever path the install record holds.
+Each connection gets one of these outcomes:
+
+| Outcome       | When                                                                                                                             | `setup` | `--check` | `doctor --readiness` |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- | -------------------- |
+| `passed`      | It lists every tool this version serves for the same arguments and settings                                                      | `0`     | `0`       | `0`                  |
+| `failed`            | A tool is missing (up to ten are named), or the program or its folder is absent, it ends early or answers with something that is not the protocol | `5`     | `5`       | `1`                  |
+| `failed`, no answer | It started and did not answer in time                                                                                            | `5`     | `5`       | `6`                  |
+| `failed`, not found | The entry names a program without a path, and your search path has none of that name; the host may have another search path                       | `5`     | `5`       | `6`                  |
+| `not checked`       | It could not be tried, or the result would say nothing (below)                                                                                    | -       | -         | -                    |
+
+`--check --json` lists the outcomes under `connections`. `setup --json` has
+them in `steps` and in `verification`, each named `connection <entry>`, or
+`connection` alone where the outcome is that of the host and of no entry; in
+`verification` a passed one reads `ok`.
+
+`not checked` always names the reason and never changes the exit code. It
+stands for an address, an entry that is switched off or cannot be read, a host
+that keeps its servers elsewhere, and an entry the host completes before it
+starts it: one with a placeholder such as `${env:NAME}`, or with an `envFile`
+where the host has that key. A command that is not ours is started too, but
+the tools it should list are then only a guess: when one is missing it is
+named, and the result is `not checked`. Where nothing of a host could be
+tried, `setup` asks a server inside its own process instead and exits `1` when
+that fails; a run that already ends with another code, such as `7` for a host
+whose last step is yours, keeps it and names the failed check in its report.
+
+A tool that a chosen tool profile withholds is not missing. A server that is
+started only for this check does no upkeep of the brain; one of an earlier
+version does what it does for its host. The check uses the search path of your
+shell, starts the server in the `cwd` of the entry where the host has that key
+and else in your home folder, and does not try a shared server behind the
+command, which `o2b mcp shared status` reports.
+
 ### `o2b doctor` exit codes
 
 | Code | Meaning                                                                                       |
@@ -196,6 +235,33 @@ probe now reports `unknown` with the elapsed budget as its reason, and an
 unmeasured surface is not folded into the `0` that would claim it was
 checked either. A proved failure outranks an unmeasured probe, so `1`
 never hides behind `6`.
+
+### What keeps AGENTS.md from Claude Code
+
+Claude Code reads `AGENTS.md` from version 2.1.277, and by default only
+where no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` stands in the
+working folder or above it. While `AGENTS.md` of the vault carries the block of
+Open Second Brain, `o2b doctor --readiness` therefore names:
+
+- each such file in the vault, with the line that imports `AGENTS.md` into it;
+- each such file above the vault, where Claude Code is present, with the
+  setting "Project instructions" that makes it read both;
+- that setting when it keeps `AGENTS.md` out, and the built-in plugin that
+  reads it when it is switched off;
+- a Claude Code below 2.1.277, when only `AGENTS.md` carries the block.
+
+A file that carries the block, or imports one that does, clears the finding.
+`~/.claude/CLAUDE.md` does not count. A symbolic link is not followed and is
+reported as unknown, with the note that the file tools of Claude Code refuse
+to write through it. A file that `claudeMdExcludes` covers is named without
+changing the result. Managed settings and the `--settings` file of one session
+are not read. No text of a file is printed.
+
+The probe `host_skills` asks `claude plugin list --json` in the vault and
+names each skill of Open Second Brain that Claude Code does not offer, because
+the plugin is disabled or its copy lacks the skill. Installations of other
+projects do not count. The other hosts are listed as unknown, without changing
+the result.
 
 The `--json` shape gains `readiness_summary` (`probes`, `failed`,
 `unknown`) beside the existing `readiness` array whenever `--readiness` is
@@ -1172,7 +1238,10 @@ state file names, while its process start identity confirms it: asked to
 end, killed after ten seconds, and when it still runs, or when the process
 the file names may be the service but its start identity cannot be
 confirmed (it gets no signal and must be stopped by hand), the machine-local
-config folder is kept and the command exits 1. With the store not opening,
+config folder is kept and the command exits 1. On macOS the file of the
+agent and that folder are kept, with exit 1, while launchd does not confirm
+that the agent is gone, and the line names the command to run first. With
+the store not opening,
 it says that a service of that store stops by itself within ten minutes.
 `o2b uninstall --target <t>` leaves the service and the unit, which are
 machine-wide, and says so. A machine whose user service manager does
@@ -1600,7 +1669,7 @@ lock's own budget like any lock changing hands.
 ### Trusted recall and memory write surface (since v1.35.0)
 
 ```text
-o2b doctor                    gains --readiness: nine functional probes (model-inference key resolvable, embedding provider loadable with model and dims, the recorded provider-consent decision named beside the provider environment variables still present (skipped when none is recorded, unknown when the record cannot be read), runtime-adapter construction, installed runtimes verified off disk through each adapter's own verify; since v1.64.0 every registered client command still resolvable - a proved-absent absolute path fails naming the client and `o2b install <target> --apply`, a relative path is unresolved because the client resolves it from its own working directory, an unresolvable bare name is unknown because the host spawns with its own PATH - and the workspace agent-instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) carrying the marker write-back contract block, conforming / missing-block / malformed-block / missing-clauses / absent / symlink / unreadable; a file without the block is graded skipped because the block is not installed, while a malformed or incomplete block fails; placement shadowing fails too: a host whose preferred instruction file carries no managed block while another candidate file carries the block (the host-to-file precedence table lives in `brain/writeback-contract.ts`: claude-code reads `CLAUDE.md`; codex, opencode and aider read `AGENTS.md`; gemini-cli reads `GEMINI.md`) is one fail finding naming the host, the file the host reads, the file carrying the contract and the same read-only recovery clause, so a workspace whose every per-file row is clean can still fail on where the contract was installed, and the fail census counts findings, not files; symlinked candidates keep their refused unknown treatment, and a workspace with no instruction file at all stays skipped because nothing installed is not a contract violation; and the optional decision-model config checked without sending anything - skipped when the feature is off, keyless or opted out, failing only an enabled config with an invalid value; since v1.95.0 the `client_versions` probe asks each detected agent client its version through its own version argv under the per-probe timeout, one row per target (`pass` with the raw first stdout line, `unknown` naming why - a thrown runner, a non-zero exit, a timeout, empty stdout - or `skipped` when the target has no version argv or no manifest entry), and an all-unknown probe keeps doctor at exit 6, never 1, because a version it cannot read proves nothing broken) with per-check timeouts and outcomes pass, fail with a reason, skipped-not-configured, or unknown-could-not-measure; a failure and an unmeasured probe exit with different non-zero codes (see "`o2b doctor` exit codes" below); without the flag output stays byte-identical
+o2b doctor                    gains --readiness: functional probes (model-inference key resolvable, embedding provider loadable with model and dims, the recorded provider-consent decision named beside the provider environment variables still present (skipped when none is recorded, unknown when the record cannot be read), runtime-adapter construction, installed runtimes verified off disk through each adapter's own verify; since v1.64.0 every registered client command still resolvable - a proved-absent absolute path fails naming the client and the command that writes its entry again (`o2b update --target <target> --force`, or the `o2b install` command of a host that works with another brain, of `generic`, and of every host when the brain that is checked is not the configured one; an entry whose missing path holds a part the host fills in is unknown and gets no command), a relative path is unresolved because the client resolves it from its own working directory, an unresolvable bare name is unknown because the host spawns with its own PATH - and the workspace agent-instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) carrying the marker write-back contract block, conforming / missing-block / malformed-block / missing-clauses / absent / symlink / unreadable; a file without the block is graded skipped because the block is not installed, while a malformed or incomplete block fails; placement shadowing fails too: a host whose preferred instruction file carries no managed block while another candidate file carries the block (codex, opencode and aider read `AGENTS.md`; gemini-cli reads `GEMINI.md`; Claude Code has the rules of "What keeps AGENTS.md from Claude Code" below) is one fail finding naming the host, the file the host reads, the file carrying the contract and the same read-only recovery clause, so a workspace whose every per-file row is clean can still fail on where the contract was installed, and the fail census counts findings, not files; symlinked candidates keep their refused unknown treatment, and a workspace with no instruction file at all stays skipped because nothing installed is not a contract violation; and the optional decision-model config checked without sending anything - skipped when the feature is off, keyless or opted out, failing only an enabled config with an invalid value; since v1.95.0 the `client_versions` probe asks each detected agent client its version through its own version argv under the per-probe timeout, one row per target (`pass` with the raw first stdout line, `unknown` naming why - a thrown runner, a non-zero exit, a timeout, empty stdout - or `skipped` when the target has no version argv or no manifest entry), and an all-unknown probe keeps doctor at exit 6, never 1, because a version it cannot read proves nothing broken) with per-check timeouts and outcomes pass, fail with a reason, skipped-not-configured, or unknown-could-not-measure; a failure and an unmeasured probe exit with different non-zero codes (see "`o2b doctor` exit codes" below); without the flag output stays byte-identical
 o2b brain morning-brief       renders recalled items as one chronological Recent activity timeline with a per-item structural type marker and a relative age label; the underlying JSON data arrays are unchanged
 ```
 

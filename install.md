@@ -82,7 +82,7 @@ Setup exit codes:
 | `2` | Invalid usage or a missing choice |
 | `3` | Verification found drift |
 | `4` | A user-edited managed block needs attention |
-| `5` | The host could not be reached |
+| `5` | The host could not be reached, or a registered server does not answer or lacks a tool |
 | `6` | Consent was refused |
 | `7` | A host step remains for you: installing a host plugin, or merging the printed configuration |
 
@@ -156,7 +156,8 @@ o2b dream status
 
 `o2b install --check` verifies each connected host (managed block or MCP
 registration): exit `0` when every target is ok or not installed, `3` on
-drift, `5` when a target is configured but proved unreachable. It needs a
+drift, `5` when a target is configured but proved unreachable, or when a
+registered server does not answer or lacks a tool. It needs a
 vault: on a `--no-vault` machine it exits `2` before it checks a host, so
 check the host in its own MCP listing instead.
 `o2b doctor` covers the machine, the store and the vault; on a `--no-vault`

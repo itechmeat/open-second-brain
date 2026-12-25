@@ -43,6 +43,8 @@ export type { HarnessId } from "./harness.ts";
 export {
   INSTALL_TARGET_ID,
   INSTALL_TARGET_IDS,
+  O2B_KEY_FULL,
+  O2B_KEY_WRITER,
   PLUGIN_HOST_ID,
   PLUGIN_HOST_IDS,
   SETUP_HOST_ID,
@@ -599,7 +601,14 @@ export {
 export {
   AGENT_INSTRUCTION_FILES,
   CANONICAL_WRITEBACK_BLOCK_BODY,
+  CLAUDE_CODE_AGENTS_MIN_VERSION,
+  CLAUDE_CODE_IMPORT_MAX_HOPS,
+  CLAUDE_CODE_INSTRUCTION_FILES,
+  CLAUDE_CODE_INSTRUCTION_PLUGINS,
+  CLAUDE_CODE_MEMORY_FILES,
+  CLAUDE_CODE_MEMORY_MAX_BYTES,
   HOST_INSTRUCTION_PRECEDENCE,
+  claudeCodeImportPaths,
   extractManagedBlock,
   findBlockMarkers,
   hasManagedBlock,
@@ -608,6 +617,8 @@ export {
 } from "./host-memory-facts.ts";
 export type {
   BlockOpts,
+  ClaudeCodeImportBase,
+  ClaudeCodeInstructionFiles,
   HostInstructionName,
   LineMatches,
   ResolvedOpts,

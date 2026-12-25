@@ -1,7 +1,8 @@
 /**
- * The registrations four released versions wrote for Grok Build, byte for
- * byte (`tests/fixtures/install/released`, only the folder names are
- * replaced). These versions kept no hash of what they wrote, so an update
+ * The registrations released versions wrote: those of four for Grok Build,
+ * byte for byte (`tests/fixtures/install/released`, only the folder names
+ * are replaced), and the forms of an entry in the JSON file of a host. These
+ * versions kept no hash of what they wrote, so an update
  * tells their text from an edit by its content: what the host wrote to the
  * same file later changes nothing, and what the user changed stays.
  */
@@ -354,11 +355,11 @@ describe("a hooks file of 2.6.4 whose time says nothing", () => {
 
 test("a kept registration of a host with a JSON file is named too, when its command lacks the flags", () => {
   const file = join(home, ".cursor", "mcp.json");
-  // A half registration, which an update completes.
+  // A half registration, which a forced update completes.
   put(file, '{ "mcpServers": { "open-second-brain": {} } }', INSTALLED);
   const root = join(home, "package");
   const registry = env({ origin: { kind: "registry", root, version: "2.6.4" } });
-  expect(update("cursor", { env: registry }).status).toBe("applied");
+  expect(update("cursor", { env: registry, force: true }).status).toBe("applied");
   const flagged = read(file);
   const servers = JSON.parse(flagged) as { mcpServers: Record<string, { args: string[] }> };
   for (const server of Object.values(servers.mcpServers)) {
@@ -371,4 +372,83 @@ test("a kept registration of a host with a JSON file is named too, when its comm
   // With the flags in place an edit is no fault.
   put(file, flagged.replaceAll('"mcp"', '"mcp", "--read-only"'), new Date(NOW.getTime() + HOUR));
   expect(drifted(registry)).toMatchObject([{ byHand: true, unprotected: false }]);
+});
+
+describe("an entry in the JSON file of a host", () => {
+  const PACKAGE = "/opt/node_modules/open-second-brain/bin/o2b.js";
+  interface Form {
+    readonly version: string;
+    /** The command in front of `mcp`. */
+    readonly start: ReadonlyArray<string>;
+    /** What the version added to the arguments and to the variables. */
+    readonly flags?: ReadonlyArray<string>;
+    readonly added?: Readonly<Record<string, string>>;
+  }
+  const FORMS: ReadonlyArray<Form> = [
+    { version: "1.4.0", start: ["o2b"] },
+    {
+      version: "1.98.0",
+      start: ["o2b"],
+      flags: ["--tool-profile", "catalog", "--host-target", "cursor"],
+    },
+    {
+      version: "1.98.0 on Windows",
+      start: ["cmd", "/d", "/c", "o2b"],
+      added: { NoDefaultCurrentDirectoryInExePath: "1" },
+    },
+    {
+      version: "2.6.4 from the registry",
+      start: ["/opt/bun/bin/bun", "run", PACKAGE],
+      flags: ["--host-target", "cursor"],
+      added: { OPEN_SECOND_BRAIN_CONFIG: "/home/u/config.yaml" },
+    },
+    {
+      version: "2.6.4 from the registry on Windows",
+      start: ["C:\\bun\\bun.exe", "run", "C:\\npm\\open-second-brain\\bin\\o2b.js"],
+    },
+  ];
+  const KEYS = ["open-second-brain", "open-second-brain-writer"];
+
+  /** The two command lines and the variables of such a version. */
+  const lines = ({ start, flags = [], added }: Form) => ({
+    commands: [[], ["--writer-only"]].map((writer) => [
+      ...start,
+      "mcp",
+      ...writer,
+      "--vault",
+      vault,
+      ...flags,
+    ]),
+    variables: { VAULT_AGENT_NAME: "former", ...added },
+  });
+
+  test.each(FORMS)("$version: Cursor's is written again, whenever its file was saved", (form) => {
+    const file = join(home, ".cursor", "mcp.json");
+    const { commands, variables } = lines(form);
+    const entries = commands.map(([command, ...args]) => ({ command, args, env: variables }));
+    const mcpServers = Object.fromEntries(KEYS.map((key, at) => [key, entries[at]]));
+    put(file, JSON.stringify({ theme: "dark", mcpServers }), NOW);
+    record("cursor", { config_path: file });
+    expect(drifted()).toMatchObject([{ byHand: false }]);
+    expect(update("cursor").status).toBe("applied");
+    expect(read(file)).not.toContain("former");
+    expect(drifted()).toEqual([]);
+  });
+
+  test.each(FORMS)("$version: OpenCode's is written again, in its own form", (form) => {
+    const file = join(home, ".config", "opencode", "opencode.json");
+    const { commands, variables } = lines(form);
+    const entries = commands.map((command) => ({
+      type: "local",
+      command,
+      environment: variables,
+      enabled: true,
+    }));
+    const mcp = Object.fromEntries(KEYS.map((key, at) => [key, entries[at]]));
+    put(file, JSON.stringify({ theme: "dark", mcp }), NOW);
+    record("opencode", { config_path: file });
+    expect(update("opencode").status).toBe("applied");
+    expect(read(file)).not.toContain("former");
+    expect(drifted()).toEqual([]);
+  });
 });

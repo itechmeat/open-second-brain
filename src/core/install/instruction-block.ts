@@ -67,7 +67,7 @@ import {
   writeRulesBlock,
 } from "./rules-block.ts";
 import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "../paths/index.ts";
-import type { InstallEnv } from "./types.ts";
+import { namingCopies, type InstallEnv } from "./types.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
 // ----- Target mapping -------------------------------------------------------
@@ -349,11 +349,13 @@ export function applyInstructionBlock(
       // records a real post-write stamp instead of leaving the fresh
       // write unrecorded.
     }
-    recordInstructionBlock(env.vault, name, {
-      block_id: RULES_BLOCK_ID.usage,
-      begin_marker: RULES_BLOCK_MARKERS.usage.begin,
-      applied_at: new Date(landed).toISOString(),
-    });
+    namingCopies(name, copiesOf(result.backupPath), () =>
+      recordInstructionBlock(env.vault, name, {
+        block_id: RULES_BLOCK_ID.usage,
+        begin_marker: RULES_BLOCK_MARKERS.usage.begin,
+        applied_at: new Date(landed).toISOString(),
+      }),
+    );
   }
   return {
     backupPath: result.backupPath,
@@ -372,6 +374,8 @@ export interface InstructionBlockUninstallOptions {
 export interface InstructionBlockUninstallResult {
   /** True when the file's bytes changed: the pair existed and is gone. */
   readonly removed: boolean;
+  /** The copy of the file as it was before; null when nothing was rewritten. */
+  readonly backupPath: string | null;
 }
 
 /**
@@ -392,8 +396,15 @@ export function uninstallInstructionBlock(
   const path = join(env.vault, name);
   if (!opts.dryRun) assertVaultIdentityForWrite(env.vault);
   const result = removeRulesBlock(path, RULES_BLOCK_ID.usage, opts);
-  if (!opts.dryRun) clearInstructionBlock(env.vault, name);
-  return { removed: result.removed };
+  if (!opts.dryRun) {
+    namingCopies(name, copiesOf(result.backupPath), () => clearInstructionBlock(env.vault, name));
+  }
+  return result;
+}
+
+/** The copy of the instruction file, for the error of the step after its write. */
+function copiesOf(backupPath: string | null): ReadonlyArray<string> {
+  return backupPath === null ? [] : [backupPath];
 }
 
 // ----- Ownership lock -------------------------------------------------------

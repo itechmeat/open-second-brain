@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -106,6 +106,94 @@ describe("generic adapter", () => {
     // stdout should remain empty when file path provided
     expect(stdoutBuf.join("").length).toBe(0);
   });
+
+  test("the other servers of a file named with --out stay, and its bytes are kept beside it", () => {
+    const outPath = join(home, "servers.json");
+    const before = '{ "mcpServers": { "team": { "command": "x" } }, "theme": "dark" }\n';
+    writeFileSync(outPath, before);
+    const write = () =>
+      genericAdapter.apply(genericAdapter.plan(payload, env), payload, env, applyOpts({ outPath }));
+    const { copies } = write();
+    const { mcpServers, theme } = JSON.parse(readFileSync(outPath, "utf8"));
+    expect([Object.keys(mcpServers), mcpServers.team, theme]).toEqual([
+      ["team", "open-second-brain", "open-second-brain-writer"],
+      { command: "x" },
+      "dark",
+    ]);
+    expect(copies!.map((copy) => readFileSync(copy, "utf8"))).toEqual([before]);
+    expect(write().copies).toBeUndefined();
+  });
+
+  test("a YAML file is written over while it holds our servers alone", () => {
+    const outPath = join(home, "servers.yaml");
+    const write = (vaultPath: string, over: { dryRun?: boolean; force?: boolean } = {}) => {
+      const next = buildPayload({ vault: vaultPath, agent_name: "a", timezone: "UTC" });
+      const opts = applyOpts({ outPath, format: "yaml", ...over });
+      return genericAdapter.apply(genericAdapter.plan(next, env), next, env, opts);
+    };
+    write("/home/u/former");
+    write("/home/u/vault");
+    const ours = readFileSync(outPath, "utf8");
+    expect(ours).not.toContain("former");
+    const theirs = `${ours}  team:\n    command: x\n`;
+    writeFileSync(outPath, theirs);
+    for (const dryRun of [true, false]) {
+      expect(() => write("/home/u/vault", { dryRun })).toThrow(outPath);
+    }
+    expect(readFileSync(outPath, "utf8")).toBe(theirs);
+    const { copies } = write("/home/u/vault", { force: true });
+    expect(readFileSync(outPath, "utf8")).toBe(ours);
+    expect(copies!.map((copy) => readFileSync(copy, "utf8"))).toEqual([theirs]);
+  });
+
+  test.each([true, false])(
+    "a folder named with --out is refused by name (dry run: %p)",
+    (dryRun) => {
+      const run = () =>
+        genericAdapter.apply(
+          genericAdapter.plan(payload, env),
+          payload,
+          env,
+          applyOpts({ outPath: home, dryRun }),
+        );
+      expect(run).toThrow(`${home} is a folder`);
+    },
+  );
+
+  const EDITS = [
+    ["json", (text: string) => text.replace('"command":', '"disabled": true,\n      "command":')],
+    ["json", (text: string) => text.replace(/"command": "[^"]*"/, '"command": "/mine"')],
+    ["json", (text: string) => text.replaceAll("Europe/Paris", "Asia/Tokyo")],
+    ["yaml", (text: string) => text.replaceAll("Europe/Paris", "Asia/Tokyo")],
+    ["yaml", (text: string) => text.replace("    command:", "    disabled: true\n    command:")],
+    ["yaml", (text: string) => text.replace(/ command: .*/, " command: /mine")],
+    ["yaml", (text: string) => text.replace("    args:", "    # ask Ann\n    args:")],
+  ] as const;
+  test.each(EDITS)(
+    "%s: an entry of ours the user changed stays until --force: %p",
+    (format, edit) => {
+      const outPath = join(home, "servers");
+      const write = (timezone: string, over: { dryRun?: boolean; force?: boolean } = {}) => {
+        const next = buildPayload({ vault: "/home/u/vault", agent_name: "a", timezone });
+        const opts = applyOpts({ outPath, format, ...over });
+        return genericAdapter.apply(genericAdapter.plan(next, env), next, env, opts);
+      };
+      write("UTC");
+      // What an earlier run wrote is no edit.
+      write("Europe/Paris");
+      const ours = readFileSync(outPath, "utf8");
+      const edited = edit(ours);
+      expect(edited).not.toBe(ours);
+      writeFileSync(outPath, edited);
+      for (const dryRun of [true, false]) {
+        expect(() => write("Europe/Paris", { dryRun })).toThrow(outPath);
+      }
+      expect(readFileSync(outPath, "utf8")).toBe(edited);
+      const { copies } = write("Europe/Paris", { force: true });
+      expect(readFileSync(outPath, "utf8")).toBe(ours);
+      expect(copies!.map((copy) => readFileSync(copy, "utf8"))).toEqual([edited]);
+    },
+  );
 
   test("apply with --out - writes to stdout", () => {
     const plan = genericAdapter.plan(payload, env);

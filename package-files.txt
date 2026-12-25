@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9838985 bytes
-# Maximum unpacked size: 33881732 bytes
+# Maximum packed size: 9916885 bytes
+# Maximum unpacked size: 34138598 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1237,6 +1237,7 @@ src/core/install/adapters/pi.ts
 src/core/install/adapters/recorded.ts
 src/core/install/board-host.ts
 src/core/install/command-probe.ts
+src/core/install/connection-check.ts
 src/core/install/doctor-hermes-parity.ts
 src/core/install/doctor-readiness.ts
 src/core/install/doctor-selftest.ts
@@ -1271,12 +1272,15 @@ src/core/install/payload-host.ts
 src/core/install/payload.ts
 src/core/install/pretool-host-backup.ts
 src/core/install/pretool-orient.ts
+src/core/install/registered-entries.ts
 src/core/install/registry.ts
 src/core/install/rules-block.ts
 src/core/install/session-paths.ts
 src/core/install/settings.ts
+src/core/install/skill-visibility.ts
 src/core/install/types.ts
 src/core/install/update.ts
+src/core/install/wire-probe.ts
 src/core/integrity/content-hash.ts
 src/core/integrity/degradation.ts
 src/core/integrity/digest.ts

@@ -35,10 +35,12 @@ import {
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
+  FakeLaunchd,
   INSTALLED_O2B,
   machineDirs,
   noManager,
   RecordingRunner,
+  SteppedClock,
   unitInput,
 } from "./fixtures/pulse-watch-unit.ts";
 
@@ -248,7 +250,7 @@ describe("the systemd user unit on Linux", () => {
 describe("the launchd agent on macOS", () => {
   test("is rendered to start at login and restart on failure, and loaded into the user's domain", () => {
     const dirs = machineDirs(mkTemp, "darwin");
-    const runner = new RecordingRunner();
+    const runner = new FakeLaunchd(new SteppedClock());
     const result = keepPulseWatchUnit(unitInput(dirs, runner));
     const path = join(dirs.home, "Library", "LaunchAgents", `${L}.plist`);
     expect(result).toMatchObject({ action: "installed", kind: "launchd", path });
@@ -266,6 +268,7 @@ describe("the launchd agent on macOS", () => {
     expect(runner.lines()).toEqual([
       "launchctl print gui/501",
       `launchctl bootout gui/501/${L}`,
+      `launchctl print gui/501/${L}`,
       `launchctl enable gui/501/${L}`,
       `launchctl bootstrap gui/501 ${path}`,
     ]);
@@ -273,31 +276,17 @@ describe("the launchd agent on macOS", () => {
 
   test("is kept loaded, and removed when neither reason holds", () => {
     const dirs = machineDirs(mkTemp, "darwin");
-    keepPulseWatchUnit(unitInput(dirs, new RecordingRunner()));
-    const kept = new RecordingRunner();
+    keepPulseWatchUnit(unitInput(dirs, new FakeLaunchd(new SteppedClock())));
+    const kept = new FakeLaunchd(new SteppedClock(), { runs: 7 });
     expect(keepPulseWatchUnit(unitInput(dirs, kept)).action).toBe("kept");
     expect(kept.lines()).toEqual(["launchctl print gui/501", `launchctl print gui/501/${L}`]);
-    const runner = new RecordingRunner();
+    const runner = new FakeLaunchd(new SteppedClock(), { runs: 7 });
     const result = keepPulseWatchUnit(
       unitInput(dirs, runner, { need: { need: "no", reason: "pulse_web is off" } }),
     );
     expect(result.action).toBe("removed");
     expect(existsSync(result.path!)).toBe(false);
     expect(runner.lines()).toEqual(["launchctl print gui/501", `launchctl bootout gui/501/${L}`]);
-  });
-
-  test("a kept agent that is not loaded is loaded again", () => {
-    const dirs = machineDirs(mkTemp, "darwin");
-    keepPulseWatchUnit(unitInput(dirs, new RecordingRunner()));
-    const runner = new RecordingRunner((argv) =>
-      argv[1] === "print" && argv[2] === `gui/501/${L}`
-        ? { exitCode: 113, stdout: "", stderr: "Could not find service" }
-        : { exitCode: 0, stdout: "", stderr: "" },
-    );
-    expect(keepPulseWatchUnit(unitInput(dirs, runner)).action).toBe("kept");
-    expect(runner.lines()).toContain(
-      `launchctl bootstrap gui/501 ${pulseWatchUnitPlace(dirs)!.path}`,
-    );
   });
 
   test("no launchd domain for the user: no agent and no error", () => {

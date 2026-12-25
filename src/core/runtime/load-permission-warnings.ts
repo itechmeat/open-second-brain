@@ -23,9 +23,9 @@ export const loadMarkdownNeutralizeMode = (): Promise<
   Pick<typeof import("./markdown-neutralize-mode.ts"), "resolveMarkdownNeutralizeModeForProcess">
 > => import("./markdown-neutralize-mode.ts");
 
-/** The start of the agents' programs. */
+/** The start of the agents' programs, and the end of one with all it started. */
 export const loadAgentPrograms = (): Promise<
-  Pick<typeof import("./run-program.ts"), "AGENT_PROGRAMS">
+  Pick<typeof import("./run-program.ts"), "AGENT_PROGRAMS" | "endTree" | "programInvocation">
 > => import("./run-program.ts");
 
 /** The runner of the custom tasks of a dream lane. */

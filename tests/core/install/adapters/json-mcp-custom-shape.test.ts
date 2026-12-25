@@ -22,7 +22,6 @@ import {
   launcherCommand,
 } from "../../../../src/core/install/payload.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
-import { deepJsonEquals } from "../../../../src/core/install/payload-host.ts";
 import type { InstallEnv, McpServerEntry } from "../../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
@@ -61,7 +60,6 @@ const adapter = createJsonMcpAdapter({
   topLevelKey: "mcp",
   resolveConfigPath: (env: InstallEnv) => join(env.home, ".customrt", "config.json"),
   serializeEntry: customShape,
-  entryEquals: (current, expected) => deepJsonEquals(current, customShape(expected)),
 });
 
 function env() {

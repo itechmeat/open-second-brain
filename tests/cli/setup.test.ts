@@ -14,10 +14,12 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join, relative, resolve } from "node:path";
 import { parseSimpleYaml } from "../../src/core/config.ts";
 import { cursorAdapter } from "../../src/core/install/adapters/cursor.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { captureStdout, cmdSetup } from "../../src/cli/setup.ts";
 import { cmdInit, runMcpProbe } from "../../src/cli/dispatch.ts";
 import { main } from "../../src/cli/main.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -56,6 +58,7 @@ beforeEach(() => {
     OPEN_SECOND_BRAIN_CONFIG: configPath,
     OPEN_SECOND_BRAIN_STORE_ROOT: join(root, "store"),
     TMPDIR: join(root, "tmp"),
+    PATH: pathWithLauncher(),
   };
   baseline = snapshot(root);
 });
@@ -82,20 +85,22 @@ async function runSetup(
 }
 
 /** Runs setup in this process with the sandbox's variables, restored after the test. */
-async function runSetupInProcess(args: string[]): Promise<number> {
+async function runSetupInProcess(
+  args: string[],
+  probe: typeof runMcpProbe = runMcpProbe,
+): Promise<{ value: number; output: string }> {
   for (const [key, value] of Object.entries(sandboxEnv)) {
     if (!(key in savedEnv)) savedEnv[key] = process.env[key];
     process.env[key] = value;
   }
-  return (
-    await captureStdout(() =>
-      cmdSetup([...args, "--config", configPath], {
-        cmdInit: (argv) => cmdInit(argv, (cmd) => main(cmd)),
-        runMcpProbe,
-        runMain: (cmd) => main(cmd),
-      }),
-    )
-  ).value;
+  return captureStdout(() =>
+    cmdSetup([...args, "--config", configPath], {
+      cmdInit: (argv) => cmdInit(argv, (cmd) => main(cmd)),
+      runMcpProbe: probe,
+      expectedTools: async () => [],
+      runMain: (cmd) => main(cmd),
+    }),
+  );
 }
 
 function snapshot(path: string): string[] {
@@ -385,7 +390,10 @@ describe("o2b setup", () => {
         plan: cursorAdapter.plan,
         apply: cursorAdapter.apply,
         verify: cursorAdapter.verify,
+        entriesFile: cursorAdapter.entriesFile,
       };
+      // No server is started: the file the check would read is not there.
+      cursorAdapter.entriesFile = () => join(home, "no-file.json");
       let calls = 0;
       cursorAdapter.plan = (payload, env) =>
         original.plan.call(cursorAdapter, payload, { ...env, home });
@@ -397,7 +405,7 @@ describe("o2b setup", () => {
         return { ...actual, status: calls === 1 ? "not-installed" : "mcp-unreachable" };
       };
       try {
-        const code = await runSetupInProcess([
+        const { value: code } = await runSetupInProcess([
           "--target",
           "cursor",
           "--no-vault",
@@ -413,6 +421,40 @@ describe("o2b setup", () => {
         expect(existsSync(join(home, ".cursor", "mcp.json"))).toBe(true);
       } finally {
         Object.assign(cursorAdapter, original);
+      }
+    },
+  );
+
+  testWithSelftest(
+    SELFTEST_AVAILABLE
+      ? "a host whose connection cannot be tried is set up only when the server answers here"
+      : "NOT RUN: setup of a host without entries requires sqlite-vec self-test",
+    async () => {
+      const { defaultRegistry } = await openInstall().adapters();
+      const piAdapter = defaultRegistry.get("pi")!;
+      const verify = piAdapter.verify;
+      // Nothing of the host is read or written: its home would be the developer's.
+      piAdapter.verify = () => ({ target: "pi", status: "ok", details: [], fix_hint: null });
+      const choices = ["--no-vault", "--agent-name", "Setup Test", "--timezone", "UTC"];
+      const args = ["--target", "pi", ...choices, "--apply", "--yes", "--json"];
+      try {
+        const asked: string[] = [];
+        for (const code of [1, 0]) {
+          const { value, output } = await runSetupInProcess(args, async ({ hostTarget }) => {
+            asked.push(hostTarget ?? "");
+            return code;
+          });
+          expect(value).toBe(code);
+          expect(JSON.parse(output).verification).toMatchObject([
+            { name: "pi", status: "ok" },
+            { name: "connection", status: "not checked" },
+            { name: "MCP probe", status: code === 0 ? "ok" : "failed" },
+            ...(code === 1 ? [{ name: "store self-test", status: "ok" }] : []),
+          ]);
+        }
+        expect(asked).toEqual(["pi", "pi"]);
+      } finally {
+        piAdapter.verify = verify;
       }
     },
   );
