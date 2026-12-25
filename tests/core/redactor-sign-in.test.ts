@@ -6,7 +6,11 @@ import { expect, test } from "bun:test";
 import * as fc from "fast-check";
 
 import {
+  PRIVATE_REGION_PLACEHOLDER,
   REDACTION_PLACEHOLDER,
+  redactRawOutput,
+  stripPrivateAfterCodes,
+  stripPrivateAndSignIn,
   stripSignInSecrets,
   stripSignInSecretsIn,
 } from "../../src/core/redactor.ts";
@@ -185,6 +189,71 @@ test("a code on the line after a long login link is hidden in one pass", () => {
   }
 });
 
+test("a code whose words stand in a private region is hidden past a login link of any length", async () => {
+  await fc.assert(
+    fc.property(
+      fc.integer({ min: 1, max: 400 }),
+      fc.constantFrom("", ", or", "|"),
+      code.filter((value) => !value.includes(" ")),
+      (length, after, value) => {
+        const link = `https://x.example/login?token=${fakeCredential("a1B2c3D4", "e5F6g7H8", "k".repeat(length))}`;
+        const text = `Hi ${link}\n<private>Your verification code</private> ${link}${after}\n${value}\n`;
+        // The links are for the caller; nothing else changes.
+        expect(stripPrivateAfterCodes(text)).toBe(
+          `Hi ${link}\n${PRIVATE_REGION_PLACEHOLDER} ${link}${after}\n${REDACTION_PLACEHOLDER}\n`,
+        );
+        const out = stripPrivateAndSignIn(text);
+        expect(out).not.toContain(value);
+        expect(out).not.toContain("k".repeat(length + 1));
+        expect(stripPrivateAndSignIn(out)).toBe(out);
+      },
+    ),
+    { numRuns: REDACTION_RUNS },
+  );
+});
+
+test("a cell is read with the private region it held, the text around it stays", () => {
+  const words = "<private>Your verification code</private>";
+  const cells = (visible: string) =>
+    [...visible.matchAll(/[^,]+/g)].map(({ index, 0: cell }) => ({
+      start: index,
+      end: index + cell.length,
+    }));
+  const kept = PRIVATE_REGION_PLACEHOLDER;
+  for (const [text, expected] of [
+    [`${words}\n482913,b`, `${kept}\n${REDACTION_PLACEHOLDER},b`],
+    [
+      `<private>x</private>,a,${words}\n482913,${words}\n731946,482913`,
+      `${kept},a,${kept}\n${REDACTION_PLACEHOLDER},${kept}\n${REDACTION_PLACEHOLDER},482913`,
+    ],
+    // One region over several cells, and one that never closes.
+    [`a<private>b,verification code</private>\n482913,c`, `a${kept}\n${REDACTION_PLACEHOLDER},c`],
+    [`${words}\n482913,<private>b,c`, `${kept}\n${REDACTION_PLACEHOLDER},${kept}`],
+    // The words of another cell are no part of this one.
+    [`${words},x\n482913,b`, `${kept},x\n482913,b`],
+  ]) {
+    expect(stripPrivateAfterCodes(text!, cells)).toBe(expected!);
+  }
+  expect(stripPrivateAfterCodes(`${words}\n482913,b`)).toBe(`${kept}\n482913,b`);
+});
+
+test("a login link that is percent-encoded takes nothing of the text around it", () => {
+  const value = fakeCredential("a1B2c3D4", "e5F6g7H8");
+  const link = encodeURIComponent(`https://x.example/login?token=${value}`);
+  const sentence = `https://social.example/intent?text=Join+us+at+${link}+and+bring+the+garden+plan%2C+a+friend+and+some+tea&via=ann`;
+  expect(stripSignInSecrets(sentence)).toBe(sentence);
+  // The fields of a compact object are judged one by one, the link is no end of any.
+  const fields = JSON.stringify({ token: "abc", url: link, note: "the garden plan" });
+  expect(stripSignInSecrets(fields)).toBe(fields);
+  expect(JSON.parse(redactRawOutput(stripSignInSecrets(fields)))).toEqual({
+    token: REDACTION_PLACEHOLDER,
+    url: link,
+    note: "the garden plan",
+  });
+  const labelled = `{"next":"/","link":"https://go.example/r?token=x1&u=${link}"}`;
+  expect(redactRawOutput(stripSignInSecrets(labelled))).not.toContain(value);
+});
+
 test("a code in brackets behind the phrase is no short name of it", () => {
   for (const words of ["verification code (482913) 555555", "verification code (A1B2C3)"]) {
     expect(stripSignInSecrets(words)).not.toMatch(/482913|A1B2C3/u);
@@ -284,4 +353,23 @@ test("every string of a tree is read, and a tree without any code is the same ob
   });
   const plain = { a: ["invoice 482913"], b: null };
   expect(stripSignInSecretsIn(plain)).toBe(plain);
+  const mixed = { plain, list: [plain, "Your code is 482913"] };
+  expect(stripSignInSecretsIn(mixed).plain).toBe(plain);
+  expect(stripSignInSecretsIn({ twice: [plain, plain] })).toEqual({ twice: [plain, plain] });
+  const named = JSON.parse('{"__proto__":"Your code is 482913"}');
+  expect(Object.entries(stripSignInSecretsIn(named))).toEqual([
+    ["__proto__", stripSignInSecrets("Your code is 482913")],
+  ]);
+});
+
+test("a tree of any depth is read, and one that holds itself is refused", () => {
+  const depth = 200_000;
+  let tree: unknown = "Your code is 482913";
+  for (let level = 0; level < depth; level++) tree = level % 2 === 0 ? [tree] : { a: tree };
+  let at = stripSignInSecretsIn(tree);
+  for (let level = 0; level < depth; level++) at = Object.values(at as object)[0];
+  expect(at).toBe(stripSignInSecrets("Your code is 482913"));
+  const loop: Record<string, unknown> = {};
+  loop["self"] = [loop];
+  expect(() => stripSignInSecretsIn(loop)).toThrow(TypeError);
 });

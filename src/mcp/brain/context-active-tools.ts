@@ -57,8 +57,9 @@ import {
   openRulePolicy,
 } from "../tool-contract.ts";
 import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
+import type { ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { deliveryView } from "./reach-events.ts";
+import { deliveryView, rulesShown } from "./reach-events.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import {
@@ -195,10 +196,9 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // is the always-loaded path, so the full `maintenance_debt` derivation
   // on `computeBrainStatus` never runs here.
   const reach = contextReach(ctx);
-  const maintenanceOverdue = computeMaintenanceOverdueFlag(
-    vault,
-    reach === TRANSPORT_REACH.local ? {} : { refs: reachView(vault, reach) },
-  );
+  const atReach: { readonly refs?: ArtifactRefView } =
+    reach === TRANSPORT_REACH.local ? {} : { refs: reachView(vault, reach) };
+  const maintenanceOverdue = computeMaintenanceOverdueFlag(vault, atReach);
 
   // The operator's standing rules, resolved before anything else this
   // surface assembles - INCLUDING the no-Brain return below. `brain_context`
@@ -296,6 +296,8 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
       policy,
       ...(readable !== undefined ? { readable } : {}),
       restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
+      ...atReach,
+      ...(atReach.refs === undefined ? {} : await rulesShown(false, atReach.refs, vault)),
       ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),
     };
     if (readOnly) {

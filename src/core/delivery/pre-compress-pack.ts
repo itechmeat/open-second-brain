@@ -23,6 +23,7 @@ import {
   readerNarrowsActive,
   renderActiveForReader,
 } from "../rules/active.ts";
+import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import type { ActiveReaderOptions } from "../rules/index.ts";
 import { BRAIN_PREFERENCES_REL } from "../brain/path-constants.ts";
 import { brainActivePath, brainDirs } from "../brain/paths.ts";
@@ -33,7 +34,7 @@ import {
   loadIntegrityConfigSafe,
 } from "../brain/policy/config-exports.ts";
 import { collectPreferences, resolveOwnerScopeDelivery } from "../rules/preferences-collect.ts";
-import type { OwnerScopeDelivery } from "../rules/index.ts";
+import type { OwnerScopeDelivery, RuleShown } from "../rules/index.ts";
 import { applyCharBudget, type CharBudgetDegradationMode } from "../audit/receipts/char-budget.ts";
 import { emitContextReceipt, type ContextReceiptOptions } from "../audit/context-receipts.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
@@ -114,6 +115,10 @@ export interface PreCompressOptions {
    * {@link ActiveReaderOptions.restricted}).
    */
   readonly restricted?: boolean;
+  /** The reader's view of the log, for the counts of the head. */
+  readonly refs?: ArtifactRefView;
+  /** Gives a rule the figures this reader may see: they order the walk and stand in the head. */
+  readonly ruleShown?: RuleShown;
 }
 
 interface ConfirmedPref {
@@ -127,6 +132,7 @@ function collectConfirmed(
   vault: string,
   ownerScope: OwnerScopeDelivery,
   readable: ((rel: string) => boolean) | undefined,
+  ruleShown: RuleShown | undefined,
 ): ConfirmedPref[] {
   const dir = brainDirs(vault).preferences;
   const out: ConfirmedPref[] = [];
@@ -139,7 +145,7 @@ function collectConfirmed(
     out.push({
       id: pref.id,
       principle: pref.principle,
-      confidence: pref.confidence_value ?? Number.NEGATIVE_INFINITY,
+      confidence: (ruleShown?.(pref) ?? pref).confidence_value ?? Number.NEGATIVE_INFINITY,
       createdAt: pref.created_at,
     });
   }
@@ -205,13 +211,15 @@ function deliveredHead(text: string): ActiveHead {
 function readActiveHead(
   vault: string,
   enforcedScope: string | null,
-  opts: Pick<PreCompressOptions, "readable" | "restricted">,
+  opts: Pick<PreCompressOptions, "readable" | "refs" | "restricted" | "ruleShown">,
   configPath: string,
 ): ActiveHead {
   const reader: ActiveReaderOptions = {
     ...(enforcedScope !== null ? { agentScope: enforcedScope } : {}),
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.restricted === true ? { restricted: true } : {}),
+    ...(opts.refs !== undefined ? { refs: opts.refs } : {}),
+    ...(opts.ruleShown !== undefined ? { ruleShown: opts.ruleShown } : {}),
     policy: { loadBrainConfig, loadGuardrailsConfigSafe, loadIntegrityConfigSafe },
   };
   // `Brain/active.md` on an unswitched machine; on a store-only one the
@@ -271,11 +279,13 @@ export function buildPreCompressPack(
   const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope, configPath, {
     loadIntegrityConfigSafe,
   });
-  const ranked = collectConfirmed(vault, ownerScope, opts.readable).toSorted((a, b) => {
-    if (b.confidence !== a.confidence) return b.confidence - a.confidence;
-    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-  });
+  const ranked = collectConfirmed(vault, ownerScope, opts.readable, opts.ruleShown).toSorted(
+    (a, b) => {
+      if (b.confidence !== a.confidence) return b.confidence - a.confidence;
+      if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    },
+  );
   const top = ranked.slice(0, Math.max(0, opts.topK));
 
   const activeHead = readActiveHead(vault, ownerScope.enforcedScope, opts, configPath);

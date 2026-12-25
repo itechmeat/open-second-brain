@@ -178,5 +178,5 @@ function pageIsPrivate(
   } catch {
     return true;
   }
-  return !existsSync(abs) || isPrivatePageFile(abs);
+  return !existsSync(abs) || isPrivatePageFile(abs, vault);
 }

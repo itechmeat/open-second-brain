@@ -60,7 +60,10 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["compiledDigestPath", "digestCacheRoot", "digestsRenderedOnDemand"],
     types: [],
   },
-  "./confidence.ts": { values: ["BAND_RANK", "computeConfidence", "rebandConfidence"], types: [] },
+  "./confidence.ts": {
+    values: ["BAND_RANK", "computeConfidence", "evidenceShown", "rebandConfidence"],
+    types: ["EvidenceFigures", "EvidenceRow", "RuleShown"],
+  },
   "./dead-letter.ts": {
     values: [
       "DeadLetterError",
@@ -591,6 +594,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesHandle",
   "RulesCaptureGroup",
   "RulesChecksGroup",
+  "RulesEvidenceFiguresGroup",
   "RulesDigestsGroup",
   "RulesEvidenceGroup",
   "RulesExpiryGroup",
@@ -650,6 +654,7 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./expiration.ts": ["filterExpired", "isExpired"],
   },
   documentDeny: { "./write-disposition.ts": ["refuseDocumentDeny"] },
+  evidenceFigures: { "./confidence.ts": ["evidenceShown"] },
   editHistory: { "./lifecycle/edit-history.ts": ["readEditHistory", "renderEditHistory"] },
   pinnedRead: { "./preference.ts": ["parsePinned"] },
   preferenceText: { "./preference-body.ts": ["preferencePageBody", "withPreferenceProse"] },
@@ -866,7 +871,7 @@ function innerRuleImports(
 }
 
 /** The members of the first twenty groups, each in exactly one of them. */
-const MEMBER_COUNT = 284;
+const MEMBER_COUNT = 285;
 
 describe("the door of core/rules", () => {
   test("the inventory holds the measured members", () => {

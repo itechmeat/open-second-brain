@@ -116,6 +116,7 @@ export function renderDigest(
     opts.storePagesIn,
     configPath,
     opts.policy,
+    opts.ruleShown,
   );
   // A digest rendered for a reader below local reach (a `readable`
   // filter) names a failed scan without its raised message, which can

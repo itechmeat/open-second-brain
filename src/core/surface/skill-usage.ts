@@ -102,12 +102,19 @@ function readSkillInvocations(vault: string): SkillInvocation[] {
 /**
  * Derive per-skill invocation counts from `skill_invoked` continuity records.
  * Ranked by count descending, then skill name ascending for stable output.
+ * `nameOf` gives the name an invocation is counted under, null for one that is
+ * left out; without it each counts under the name it was recorded with.
  */
-export function deriveSkillUsage(vault: string, opts: { nowMs?: number } = {}): SkillUsage[] {
+export function deriveSkillUsage(
+  vault: string,
+  opts: { nowMs?: number; nameOf?: (recorded: string) => string | null } = {},
+): SkillUsage[] {
   const bySkill = new Map<string, MutableUsage>();
 
   for (const invocation of readSkillInvocations(vault)) {
-    const entry = bySkill.get(invocation.skill) ?? {
+    const name = opts.nameOf === undefined ? invocation.skill : opts.nameOf(invocation.skill);
+    if (name === null) continue;
+    const entry = bySkill.get(name) ?? {
       count: 0,
       attributed: 0,
       firstAtMs: null,
@@ -120,7 +127,7 @@ export function deriveSkillUsage(vault: string, opts: { nowMs?: number } = {}): 
       entry.firstAtMs = entry.firstAtMs === null ? dated : Math.min(entry.firstAtMs, dated);
       entry.lastAtMs = entry.lastAtMs === null ? dated : Math.max(entry.lastAtMs, dated);
     }
-    bySkill.set(invocation.skill, entry);
+    bySkill.set(name, entry);
   }
 
   const nowMs = opts.nowMs ?? Date.now();
@@ -306,6 +313,22 @@ function joinUsageRows(
     else group.push(row);
   }
   return joined;
+}
+
+/**
+ * The one of `names` that a recorded name joins, by the join rule above, or
+ * null. One that joins one of `others` by its whole or a longer name is not
+ * theirs.
+ */
+export function usedSkillAmong(
+  names: ReadonlySet<string>,
+  others: ReadonlySet<string>,
+): (recorded: string) => string | null {
+  const known = new Set([...names, ...others]);
+  return (recorded) => {
+    const skill = known.has(recorded) ? recorded : suffixKnownName(recorded, known);
+    return skill !== null && names.has(skill) ? skill : null;
+  };
 }
 
 /** Longest suffix of `key` after a colon that is a known name, or null. */

@@ -2735,7 +2735,7 @@ function isInBrainLane(relPath, lanes) {
     return laneTail.every((segment, i) => foldSegment(segment) === foldSegment(tail[i]));
   });
 }
-var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", INSTALL_MANIFEST_FILE = "install.lock.json", INSTALL_MANIFEST_REL, SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_PROFILE_FILE = "profile.md", BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_GENERATED_LISTS_REL, BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
+var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, SWITCHED_SKILLS_DIR = "skills", BRAIN_SKILLS_REL, SKILL_FILE_NAME = "SKILL.md", BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", INSTALL_MANIFEST_FILE = "install.lock.json", INSTALL_MANIFEST_REL, SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_PROFILE_FILE = "profile.md", BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_GENERATED_LISTS_REL, BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
 var init_path_constants = __esm(() => {
   init_fs();
   init_fs();
@@ -2758,6 +2758,7 @@ var init_path_constants = __esm(() => {
   BRAIN_THESES_REL = posix5.join(BRAIN_ROOT_REL, "theses");
   BRAIN_DECISIONS_REL = posix5.join(BRAIN_ROOT_REL, "decisions");
   BRAIN_TRUTH_REL = posix5.join(BRAIN_ROOT_REL, "truth");
+  BRAIN_SKILLS_REL = posix5.join(BRAIN_ROOT_REL, "skills");
   BRAIN_GAP_TASKS_REL = posix5.join(BRAIN_ROOT_REL, "gap-tasks");
   BRAIN_TENSIONS_REL = posix5.join(BRAIN_ROOT_REL, "tensions");
   BRAIN_LOG_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_LOG_DIR);
@@ -6251,7 +6252,8 @@ function absentMark(text) {
   throw new Error("the text holds every private-use character: no mark is left for the redactor");
 }
 function redactShareLinks(text) {
-  return text.replace(SHARE_LINK_RE, (_match, address) => `${address}${PLACEHOLDER}`);
+  const hide = (_match, address) => `${address}${PLACEHOLDER}`;
+  return text.replace(SHARE_LINK_LAST_RE, hide).replace(SHARE_LINK_FIRST_RE, hide);
 }
 function isOpaque(value) {
   if (!OPAQUE_VALUE_RE.test(value))
@@ -6570,7 +6572,29 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, COLOUR_CODE = "(?:(?:\\u001b|\\^\\[|\\\\(?:x1b|u001b|u\\{1b\\}|0?33|e))\\[|\\u009b)[0-9;:]*[A-Za-z]", BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, BASE64_RUN_END_RE, BASE64_RUN_START_RE, COOKIE_HEAD_VALUE_RE, COOKIE_IN_RUN_RE, COOKIE_BEFORE_RUN = 16, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME, HIDDEN_NAME_RE, PRIVATE_COOKIE_NAME_RE, PLAIN_NAMES, PRIVATE_NAMES_TOO, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_PART_RE, COOKIE_NAME_REACH = 64, COOKIE_HOLDER_WORDS, COOKIE_FLAG_WORDS, COOKIE_WORD = "cookie", COOKIE_JAR = "jar", COOKIE_OPAQUE_VALUE_RE, GLUED_HEADER_FLAG_RE, COOKIE_ATTRIBUTE, COOKIE_ATTRIBUTE_VALUE_RE, cookieLayoutRe = (pair) => new RegExp("(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?(?:" + "[*_`]{0,3}[ \\t]{0,8}(?:[:=][ \\t]{0,8}[*_`]{1,3}|(\\|))[ \\t]{0,16}[*_`]{0,3}|" + "[*_`]{1,3}[ \\t]{0,8}[:=][ \\t]{0,16}[*_`]{0,3}|" + "([*_`]{0,3}[ \\t]{0,8}:?[*_`]{0,3}[ \\t]{0,8}(?:[|>][+-]?\\d?)?[ \\t]{0,8}\\r?\\n[ \\t>]{0,64}))" + `(?!${COOKIE_ATTRIBUTE}|${PLACEHOLDER_PATTERN}(?![A-Za-z0-9_-]))(?=${pair})`, "gi"), COOKIE_LAYOUT_RE, PRIVATE_COOKIE_LAYOUT_RE, COOKIE_LINE_LEAD_RE, COOKIE_CELL_LEAD_RE, CELL_END_RE, COOKIE_NEXT_LINE_RE, HIDDEN_COOKIE_LINE_RE, COOKIE_NAME_RE, COOKIE_NAME_MAX_CHARS = 128, COLOUR_CODE_RE, COLOUR_CODES_RE, MARK_RANGES, LINK_SLASH = "(?:\\\\?/|%2F)", LINK_PART = "[A-Za-z0-9_*%=+.~-]{4,256}", LINK_QUERY, LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]", SHARE_LINKS, LINK_PART_HIDDEN, LINK_SIGN, SHARE_LINK_RE, CODE_DECOR = "(?:<[^<>\\r\\n]{0,200}>|[\"'*_`(\\[]){0,8}", COUNTED_WORDS, SIGN_IN_CODE, LONG_CODE_AHEAD = "(?=[A-Z0-9-]{6}|\\d{3,4} \\d{3})", PHRASE_GAP = "(?:[ -]|[ \\t]?\\r?\\n[ \\t>]{0,8})", ORDINARY_CODE_KINDS, SIGN_IN_PHRASE, PROGRAM_WORDS = "(?:base|block|coverage|editor|length|limit|lines?|owners?|path|quality|review|sample|size|style)", NAMED_PHRASE, PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[](?:\\d?[A-Za-z]{2,12}|[A-Za-z]{4}\\d|[A-Za-z]{6,11}\\d{1,3})[)\\]])?", PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?", SIGN_IN_PURPOSE = "(?:complete[ \\t]{1,4}(?:your[ \\t]{1,4})?)?(?:sign[- ]?in|log[- ]?in|verify|authenticate|confirm)", SIGN_IN_CODE_RES, LOGIN_SEGMENTS, LOGIN_CODE_FIELD = "code", LOGIN_FIELDS, REPOSITORY_SEGMENTS, OPAQUE_VALUE_RE, OPAQUE_PIECE_MIN = 12, MIXED_PLACE_RE, MIXED_PLACES_MIN = 4, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE, CURL_PROGRAM_RE, COOKIE_LIST_NAME_RE, LISTED_COOKIE_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, COLOUR_CODE = "(?:(?:\\u001b|\\^\\[|\\\\(?:x1b|u001b|u\\{1b\\}|0?33|e))\\[|\\u009b)[0-9;:]*[A-Za-z]", BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, BASE64_RUN_END_RE, BASE64_RUN_START_RE, COOKIE_HEAD_VALUE_RE, COOKIE_IN_RUN_RE, COOKIE_BEFORE_RUN = 16, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME, HIDDEN_NAME_RE, PRIVATE_COOKIE_NAME_RE, PLAIN_NAMES, PRIVATE_NAMES_TOO, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_PART_RE, COOKIE_NAME_REACH = 64, COOKIE_HOLDER_WORDS, COOKIE_FLAG_WORDS, COOKIE_WORD = "cookie", COOKIE_JAR = "jar", COOKIE_OPAQUE_VALUE_RE, GLUED_HEADER_FLAG_RE, COOKIE_ATTRIBUTE, COOKIE_ATTRIBUTE_VALUE_RE, cookieLayoutRe = (pair) => new RegExp("(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?(?:" + "[*_`]{0,3}[ \\t]{0,8}(?:[:=][ \\t]{0,8}[*_`]{1,3}|(\\|))[ \\t]{0,16}[*_`]{0,3}|" + "[*_`]{1,3}[ \\t]{0,8}[:=][ \\t]{0,16}[*_`]{0,3}|" + "([*_`]{0,3}[ \\t]{0,8}:?[*_`]{0,3}[ \\t]{0,8}(?:[|>][+-]?\\d?)?[ \\t]{0,8}\\r?\\n[ \\t>]{0,64}))" + `(?!${COOKIE_ATTRIBUTE}|${PLACEHOLDER_PATTERN}(?![A-Za-z0-9_-]))(?=${pair})`, "gi"), COOKIE_LAYOUT_RE, PRIVATE_COOKIE_LAYOUT_RE, COOKIE_LINE_LEAD_RE, COOKIE_CELL_LEAD_RE, CELL_END_RE, COOKIE_NEXT_LINE_RE, HIDDEN_COOKIE_LINE_RE, COOKIE_NAME_RE, COOKIE_NAME_MAX_CHARS = 128, COLOUR_CODE_RE, COLOUR_CODES_RE, MARK_RANGES, LINK_SLASH = "(?:\\\\?/|%2F)", LINK_PART_CHARS = "[A-Za-z0-9_*%=+.~-]", LINK_PART, LINK_QUERY_REST = `[^\\s#"'<>]{0,512}`, LAST_SIGN, FIRST_SIGN, LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]", shareLinks = ({
+  query,
+  lazy
+}) => [
+  [`share\\.1password\\.(?:com|eu|ca)${LINK_SLASH}s${query}`, ""],
+  [`send\\.bitwarden\\.com${query}`, `${LINK_SLASH}?${LINK_PART}${LINK_SLASH}${LINK_PART}`],
+  [
+    `vault\\.(?:bitwarden\\.(?:com|eu)|bitwarden-gov\\.com)${query}`,
+    `${LINK_SLASH}send${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}`
+  ],
+  [
+    `pass\\.proton\\.(?:me${LINK_SLASH}(?:s|secure-link)${LINK_SLASH}${LINK_PART}${lazy}|` + `(?:me${LINK_SLASH}(?:secure-|(?:s|secure-link)%))?${PLACEHOLDER_PATTERN}${LINK_PART_CHARS}{0,256}${lazy})${query}`,
+    ""
+  ],
+  [
+    `(?:keepersecurity\\.(?:com|eu|com\\.au|ca|jp)|govcloud\\.keepersecurity\\.us)` + `${LINK_SLASH}vault${LINK_SLASH}share${query}`,
+    ""
+  ],
+  [
+    `(?:share\\.)?yopass\\.se${query}`,
+    `${LINK_SLASH}(?:[sf]${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}|r${LINK_SLASH}${LINK_PART})`
+  ]
+], LINK_PART_HIDDEN, LINK_SIGN, shareLinkRegExp = (reach) => new RegExp(`(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${shareLinks(reach).map(([address, fragment]) => `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`).join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`, "gi"), SHARE_LINK_LAST_RE, SHARE_LINK_FIRST_RE, CODE_DECOR = "(?:<[^<>\\r\\n]{0,200}>|[\"'*_`(\\[]){0,8}", COUNTED_WORDS, SIGN_IN_CODE, LONG_CODE_AHEAD = "(?=[A-Z0-9-]{6}|\\d{3,4} \\d{3})", PHRASE_GAP = "(?:[ -]|[ \\t]?\\r?\\n[ \\t>]{0,8})", ORDINARY_CODE_KINDS, SIGN_IN_PHRASE, PROGRAM_WORDS = "(?:base|block|coverage|editor|length|limit|lines?|owners?|path|quality|review|sample|size|style)", NAMED_PHRASE, PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[](?:\\d?[A-Za-z]{2,12}|[A-Za-z]{4}\\d|[A-Za-z]{6,11}\\d{1,3})[)\\]])?", PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?", SIGN_IN_PURPOSE = "(?:complete[ \\t]{1,4}(?:your[ \\t]{1,4})?)?(?:sign[- ]?in|log[- ]?in|verify|authenticate|confirm)", SIGN_IN_CODE_RES, LOGIN_SEGMENTS, LOGIN_CODE_FIELD = "code", LOGIN_FIELDS, REPOSITORY_SEGMENTS, OPAQUE_VALUE_RE, OPAQUE_PIECE_MIN = 12, MIXED_PLACE_RE, MIXED_PLACES_MIN = 4, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE, CURL_PROGRAM_RE, COOKIE_LIST_NAME_RE, LISTED_COOKIE_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -6768,30 +6792,16 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
     [983040, 1048573],
     [1048576, 1114109]
   ];
-  LINK_QUERY = `${LINK_SLASH}?(?:\\?[^\\s#"'<>]{0,512})?`;
-  SHARE_LINKS = [
-    [`share\\.1password\\.(?:com|eu|ca)${LINK_SLASH}s${LINK_QUERY}`, ""],
-    [`send\\.bitwarden\\.com${LINK_QUERY}`, `${LINK_SLASH}?${LINK_PART}${LINK_SLASH}${LINK_PART}`],
-    [
-      `vault\\.(?:bitwarden\\.(?:com|eu)|bitwarden-gov\\.com)${LINK_QUERY}`,
-      `${LINK_SLASH}send${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}`
-    ],
-    [
-      `pass\\.proton\\.(?:me${LINK_SLASH}(?:s|secure-link)${LINK_SLASH}${LINK_PART}|${PLACEHOLDER_PATTERN}[A-Za-z0-9_-]{0,256})${LINK_QUERY}`,
-      ""
-    ],
-    [
-      `(?:keepersecurity\\.(?:com|eu|com\\.au|ca|jp)|govcloud\\.keepersecurity\\.us)` + `${LINK_SLASH}vault${LINK_SLASH}share${LINK_QUERY}`,
-      ""
-    ],
-    [
-      `(?:share\\.)?yopass\\.se${LINK_QUERY}`,
-      `${LINK_SLASH}(?:[sf]${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}|r${LINK_SLASH}${LINK_PART})`
-    ]
-  ];
+  LINK_PART = `${LINK_PART_CHARS}{4,256}`;
+  LAST_SIGN = { query: `${LINK_SLASH}?(?:\\?${LINK_QUERY_REST})?`, lazy: "" };
+  FIRST_SIGN = {
+    query: `${LINK_SLASH}?(?:(?:\\?|%3F|%(?=${PLACEHOLDER_PATTERN}))${LINK_QUERY_REST}?)??`,
+    lazy: "?"
+  };
   LINK_PART_HIDDEN = `(?:(?!#)${LINK_REST_CHARS}){0,256}?${PLACEHOLDER_PATTERN}`;
   LINK_SIGN = `(?:#|%23|%(?=${PLACEHOLDER_PATTERN}))`;
-  SHARE_LINK_RE = new RegExp(`(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${SHARE_LINKS.map(([address, fragment]) => `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`).join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`, "gi");
+  SHARE_LINK_LAST_RE = shareLinkRegExp(LAST_SIGN);
+  SHARE_LINK_FIRST_RE = shareLinkRegExp(FIRST_SIGN);
   COUNTED_WORDS = "(?:lines?|loc|bits?|bytes?|[kmg]b|chars?|characters?|words?|tokens?|files?|tests?|items?|rows?|times?|" + "errors?|warnings?|users?|commits?|functions?|ms|s|secs?|seconds?|mins?|minutes?|hours?|days?|px|percent)";
   SIGN_IN_CODE = `(?:[A-Z]-)?(?:\\d{3,4}[ -]\\d{3,4}|\\d{6,8}|\\d{4,5}(?!\\d|[ \\t]{0,4}%|[ \\t]{1,4}${COUNTED_WORDS}\\b)|` + "[A-Z0-9]{4}-[A-Z0-9]{4}|(?=[A-Z0-9]{0,9}\\d)(?=[A-Z0-9]{0,9}[A-Z])[A-Z0-9]{6,10})(?![A-Za-z0-9]|[-.]\\d)";
   ORDINARY_CODE_KINDS = "(?:discount|promo|promotion|promotional|coupon|voucher|gift|referral|invite|invitation|order|booking|tracking|error|exit|" + "status|country|area|postal|zip|product|project|source|qr|bar)";
@@ -14415,10 +14425,12 @@ var init_fs_utils = () => {};
 // src/core/vault.ts
 import {
   existsSync as existsSync9,
+  lstatSync as lstatSync14,
   mkdirSync as mkdirSync18,
   readFileSync as readFileSync24,
   readdirSync as readdirSync6,
   realpathSync as realpathSync8,
+  statSync as statSync23,
   writeFileSync as writeFileSync5
 } from "node:fs";
 import { basename as basename16, dirname as dirname28, isAbsolute as isAbsolute12, join as join37, posix as posix11, relative as relative13, resolve as resolve24 } from "node:path";
@@ -14549,6 +14561,89 @@ function quotesReadable(vault, meta, readable, declaring, exists) {
     return notes.length > 0 && notes.every(readable);
   });
 }
+function skillFolderMark(folder) {
+  return pageMark(join37(folder, SKILL_FILE_NAME));
+}
+function pageMark(file) {
+  let text;
+  try {
+    if (statSync23(file, { throwIfNoEntry: false }) === undefined)
+      return null;
+    text = readFileSync24(file, "utf8");
+  } catch (error) {
+    const { code } = error;
+    return code === "ENOENT" || code === "ENOTDIR" ? null : "withheld";
+  }
+  const tokens = remoteDenyVisibilityTokens(parseFrontmatterText(text)[0]);
+  return isRemotelyReadable(tokens, TRANSPORT_REACH.remote) ? "open" : "withheld";
+}
+function insideWithheldSkill(vaultDir, throughLinks = true) {
+  const root = resolve24(vaultDir);
+  const asked = new Map;
+  const withheld = (folder, top) => {
+    if (folder === top || dirname28(folder) === folder)
+      return false;
+    let answer = asked.get(folder);
+    if (answer === undefined) {
+      answer = withheld(dirname28(folder), top) || skillFolderMark(folder) === "withheld";
+      asked.set(folder, answer);
+    }
+    return answer;
+  };
+  const real = new Map;
+  const realPath = (path) => {
+    let found = real.get(path);
+    if (found === undefined) {
+      found = realPathOf2(path);
+      real.set(path, found);
+    }
+    return found;
+  };
+  const reallyWithheld = (file) => {
+    const folder = realPath(dirname28(file));
+    if (folder === null)
+      return false;
+    const named = join37(folder, basename16(file));
+    const target = unlessAbsent(() => lstatSync14(named))?.isSymbolicLink() ? realPathOf2(named) : named;
+    if (target === null || target === file)
+      return false;
+    const top = realPath(root);
+    return top !== null && withheld(dirname28(target), top);
+  };
+  return (path) => {
+    const file = resolve24(path);
+    if (withheld(dirname28(file), root))
+      return true;
+    try {
+      return throughLinks && reallyWithheld(file);
+    } catch {
+      return true;
+    }
+  };
+}
+function realPathOf2(path) {
+  return unlessAbsent(() => realpathSync8.native(path));
+}
+function unlessAbsent(look) {
+  try {
+    return look();
+  } catch (error) {
+    const { code } = error;
+    if (code === "ENOENT" || code === "ENOTDIR")
+      return null;
+    throw error;
+  }
+}
+function rewrittenSkillOpen(vaultDir, meta, alsoIn = () => []) {
+  const name = meta[REWRITES_SKILL_KEY];
+  if (meta["kind"] !== "brain-skill-proposal" || name === undefined)
+    return true;
+  if (typeof name !== "string" || !/^[^./\\][^/\\]*$/u.test(name))
+    return false;
+  const own = [BRAIN_SKILLS_REL, SWITCHED_SKILLS_DIR].map((rel) => join37(vaultDir ?? "", rel));
+  const marks = [...vaultDir === null ? [] : own, ...alsoIn()].map((root) => skillFolderMark(join37(root, name)));
+  return marks.includes("open") && !marks.includes("withheld");
+}
 function declaredNoteIds(notes) {
   const byId = new Map;
   for (const { rel, meta } of notes) {
@@ -14571,7 +14666,8 @@ function listVaultPages(vaultDir, opts) {
     sink: opts.notices,
     site: opts.site ?? LIST_VAULT_PAGES_SITE
   });
-  const readable = walked.filter((w) => isRemotelyReadable(w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata), opts.reach));
+  const inWithheldSkill = insideWithheldSkill(vaultDir, false);
+  const readable = walked.filter((w) => isRemotelyReadable(w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata), opts.reach) && (opts.reach === TRANSPORT_REACH.local || !inWithheldSkill(w.page.path) && rewrittenSkillOpen(vaultDir, w.page.metadata)));
   const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).filter((w) => opts.reach === TRANSPORT_REACH.local || !isGeneratedListRel(vaultRelative(w.page.path, vaultDir))).map((w) => w.page);
   pages.sort((a, b) => COLLATOR.compare(a.title.toLowerCase(), b.title.toLowerCase()));
   return pages;
@@ -14793,7 +14889,7 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, PLEDGE_KEYS, RESTATING_KINDS, LIST_VAULT_NOTE_PATHS_SITE = "vault.listVaultNotePaths", DOUBLE_QUOTED_ESCAPES;
+var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, PLEDGE_KEYS, RESTATING_KINDS, REWRITES_SKILL_KEY = "rewrites_skill", LIST_VAULT_NOTE_PATHS_SITE = "vault.listVaultNotePaths", DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
   init_fs();
   init_wikilink();
@@ -14862,14 +14958,17 @@ import { readFileSync as readFileSync25 } from "node:fs";
 function isPrivateFrontmatter(frontmatter) {
   return remoteDenyVisibilityTokens(frontmatter).includes(REMOTE_DENY_VISIBILITY_TOKEN);
 }
-function isPrivatePageFile(path) {
+function isPrivatePageFile(path, vault) {
   let text;
   try {
     text = readFileSync25(path, "utf8");
   } catch {
     return true;
   }
-  return isPrivateFrontmatter(parseFrontmatterText(text)[0]);
+  return isPrivateFrontmatter(parseFrontmatterText(text)[0]) || isInPrivateSkill(path, vault);
+}
+function isInPrivateSkill(path, vault) {
+  return vault !== null && insideWithheldSkill(vault)(path);
 }
 var init_private_page = __esm(() => {
   init_paths();
@@ -15261,7 +15360,7 @@ var init_viewed_read = __esm(() => {
 
 // src/core/store/shard-quarantine.ts
 import { createHash as createHash11 } from "node:crypto";
-import { closeSync as closeSync17, readFileSync as readFileSync26, readSync as readSync10, statSync as statSync23 } from "node:fs";
+import { closeSync as closeSync17, readFileSync as readFileSync26, readSync as readSync10, statSync as statSync24 } from "node:fs";
 import { join as join38, resolve as resolve25 } from "node:path";
 function ledgerPath2(root, dirs) {
   const key = createHash11("sha256").update(resolve25(root)).digest("hex").slice(0, 32);
@@ -15269,7 +15368,7 @@ function ledgerPath2(root, dirs) {
 }
 function stampOf3(path) {
   const observedAtMs = Date.now();
-  const stat = statSync23(path, { bigint: true, throwIfNoEntry: false });
+  const stat = statSync24(path, { bigint: true, throwIfNoEntry: false });
   return stat === undefined ? "absent" : stampKey(stat, observedAtMs);
 }
 function quarantineStamp(root, dirs) {
@@ -15295,7 +15394,7 @@ var init_shard_quarantine = __esm(() => {
 });
 
 // src/core/store/read/store-entities.ts
-import { lstatSync as lstatSync14, statSync as statSync24 } from "node:fs";
+import { lstatSync as lstatSync15, statSync as statSync25 } from "node:fs";
 function sharedCountersOf(history, privateIds) {
   const out = Object.fromEntries(PREFERENCE_COUNTER_FIELDS.map((name) => [name, 0]));
   for (const record of history) {
@@ -15351,7 +15450,7 @@ function fingerprintOf(store) {
 `);
 }
 function shardFileStamp(path) {
-  const s = statSync24(path, { bigint: true });
+  const s = statSync25(path, { bigint: true });
   const id = identityOfStats(s);
   const identity = id === null ? "no-identity" : `${id.dev}:${id.ino}`;
   return `${identity}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
@@ -15777,7 +15876,7 @@ var REPAIRS_DIR = "repairs", REQUIREMENTS_FILE = "requirements.json";
 var init_device_state_files = () => {};
 
 // src/core/store/requirement-gate.ts
-import { statSync as statSync25 } from "node:fs";
+import { statSync as statSync26 } from "node:fs";
 function readKeptRequirements(deviceStateDir) {
   const raw = readJsonObject(repairsPath(deviceStateDir, REQUIREMENTS_FILE));
   const list = raw?.["requirements"];
@@ -15821,7 +15920,7 @@ function assertKindsAllowed(deviceStateDir, inputs) {
   const path = repairsPath(deviceStateDir, REQUIREMENTS_FILE);
   let stamp;
   try {
-    const st = statSync25(path);
+    const st = statSync26(path);
     stamp = `${st.size}:${st.mtimeMs}`;
   } catch {
     return;
@@ -15877,7 +15976,7 @@ var init_requirement_gate = __esm(() => {
 });
 
 // src/core/store/process-lock.ts
-import { readFileSync as readFileSync28, statSync as statSync26, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
+import { readFileSync as readFileSync28, statSync as statSync27, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
 function parseHolder(text) {
   try {
     const v = JSON.parse(text);
@@ -15897,7 +15996,7 @@ function readHolder(path) {
   let text;
   let mtimeMs;
   try {
-    mtimeMs = statSync26(path).mtimeMs;
+    mtimeMs = statSync27(path).mtimeMs;
     text = readFileSync28(path, "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
@@ -16282,7 +16381,7 @@ var init_protection_store = __esm(() => {
 
 // src/core/store/lane-fold-cache.ts
 import { createHash as createHash12 } from "node:crypto";
-import { statSync as statSync27 } from "node:fs";
+import { statSync as statSync28 } from "node:fs";
 function laneFoldIncomplete(fold) {
   return fold.unreadable.length > 0 || fold.pendingBlobs.some((blob) => blob.startsWith("private/"));
 }
@@ -16300,7 +16399,7 @@ function laneFingerprintOf(store, partitions) {
     for (const shard of listShards2(partitionDir(store.root, partition), { stream: "events" })) {
       let stamp = "missing";
       try {
-        const stat = statSync27(shard.path);
+        const stat = statSync28(shard.path);
         stamp = `${stat.size}:${stat.mtimeMs}`;
       } catch {}
       parts.push(`${partition}/${shard.rel}=${stamp}`);
@@ -16586,8 +16685,8 @@ var init_memory_ids = __esm(() => {
 });
 
 // src/core/brain/artifact-ref-resolve.ts
-import { isAbsolute as isAbsolute13, join as join41 } from "node:path";
-import { existsSync as existsSync10, statSync as statSync28 } from "node:fs";
+import { isAbsolute as isAbsolute13, join as join41, posix as posix14 } from "node:path";
+import { existsSync as existsSync10, readdirSync as readdirSync7, readFileSync as readFileSync29, statSync as statSync29 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
     return false;
@@ -16768,12 +16867,13 @@ function artifactPath(vault, id, scope, laneMatch) {
       return rel;
   }
   const memoryDirs = fromStore ? [] : [dirs.preferences, dirs.retired, dirs.inbox, dirs.processed, dirs.archived, dirs.pending];
-  for (const dir of [
+  const folders = [
     ...memoryDirs,
     join41(vault, BRAIN_SOURCES_REL),
     dirs.entities,
     join41(vault, BRAIN_DECISIONS_REL)
-  ]) {
+  ];
+  for (const dir of scope.mayHold?.(folders, id) === false ? [] : folders) {
     const abs = join41(dir, `${id}${MARKDOWN_EXT}`);
     if (existsSync10(abs))
       return vaultRelative(abs, vault);
@@ -16784,6 +16884,8 @@ function artifactPath(vault, id, scope, laneMatch) {
   return lanes === null ? null : laneIdPath(lanes, id);
 }
 function pageCandidate(vault, bare, scope) {
+  if (!bare.startsWith(BRAIN_PREFIX) && scope.mayLead?.(bare) === false)
+    return null;
   if (isVaultFile(vault, bare))
     return bare;
   if (bare.startsWith(`${BRAIN_ROOT_REL}/`) && scope.lanes()?.holds(bare) === true)
@@ -16799,7 +16901,7 @@ function isVaultFile(vault, rel) {
   if (!pathIsInside(join41(vault, rel), vault))
     return false;
   try {
-    return statSync28(join41(vault, rel)).isFile();
+    return statSync29(join41(vault, rel)).isFile();
   } catch {
     return false;
   }
@@ -16817,15 +16919,17 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
     return pageCandidate(vault, bare, scope);
   return artifactPath(vault, bare, scope, laneMatch);
 }
-var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md";
+var NO_LANE_REF, UNKNOWN_LANE_REF, LANE_FOLDER_MAX = 64, referenceFolds = null, ID_EXTENSIONS, LANE_RANK, idIndexes, matches, MATCH_MEMO_MAX = 4096, BRAIN_PREFIX, MARKDOWN_EXT = ".md", MEMORY_FOLDERS, NONE;
 var init_artifact_ref_resolve = __esm(() => {
   init_path_safety();
+  init_text();
   init_lane_fold_cache();
   init_lane_paths();
   init_lane_records();
   init_memory_ids();
   init_store_only();
   init_fs();
+  init_vault();
   init_path_constants();
   init_paths2();
   init_wikilink();
@@ -16836,6 +16940,15 @@ var init_artifact_ref_resolve = __esm(() => {
   idIndexes = new WeakMap;
   matches = new WeakMap;
   BRAIN_PREFIX = `${BRAIN_ROOT_REL}/`;
+  MEMORY_FOLDERS = Object.freeze([
+    BRAIN_PREFERENCES_REL,
+    BRAIN_RETIRED_REL,
+    BRAIN_INBOX_REL,
+    BRAIN_PROCESSED_REL,
+    BRAIN_ARCHIVED_SIGNALS_REL,
+    BRAIN_PENDING_REL
+  ]);
+  NONE = Object.freeze([]);
 });
 
 // src/core/store/private-region.ts
@@ -16879,7 +16992,7 @@ var init_private_region = __esm(() => {
 });
 
 // src/core/store/reference-privacy.ts
-import { existsSync as existsSync11, statSync as statSync29 } from "node:fs";
+import { existsSync as existsSync11, statSync as statSync30 } from "node:fs";
 import { resolve as resolve26 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
@@ -16899,7 +17012,7 @@ function preferenceIdIsPrivate(vault, id, fromStore, scope, configPath) {
   } catch {
     return true;
   }
-  return paths.length === 0 || paths.some((p) => isPrivatePageFile(p));
+  return paths.length === 0 || paths.some((p) => isPrivatePageFile(p, vault));
 }
 function preferenceIdOfPath(ref) {
   const trimmed = ref.trim();
@@ -17002,13 +17115,13 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
     const rel = resolveArtifactRef(vault, ref, refScope);
     if (rel === null || !existsSync11(resolve26(vault, rel))) {
       const named = notes === undefined ? [] : linkedNotes(notes, ref);
-      if (named.some((path) => isPrivatePageFile(resolve26(vault, path))))
+      if (named.some((path) => isPrivatePageFile(resolve26(vault, path), vault)))
         return true;
     }
     if (rel === null)
       continue;
     const abs = resolve26(vault, rel);
-    if (!pathIsInside(abs, vault) || existsSync11(abs) && isPrivatePageFile(abs))
+    if (!pathIsInside(abs, vault) || existsSync11(abs) && isPrivatePageFile(abs, vault))
       return true;
   }
   return false;
@@ -17037,17 +17150,17 @@ import {
   copyFileSync as copyFileSync2,
   existsSync as existsSync12,
   mkdirSync as mkdirSync19,
-  readdirSync as readdirSync7,
-  readFileSync as readFileSync29,
+  readdirSync as readdirSync8,
+  readFileSync as readFileSync30,
   realpathSync as realpathSync9,
   renameSync as renameSync3,
-  statSync as statSync30
+  statSync as statSync31
 } from "node:fs";
 import { basename as basename18, dirname as dirname30, join as join42, resolve as resolve27 } from "node:path";
 function vaultBindingPath(dirs = processDirsEnv()) {
   return join42(storesStateDir(dirs), VAULT_BINDING_FILE);
 }
-function realPathOf2(vault) {
+function realPathOf3(vault) {
   try {
     return realpathSync9(vault);
   } catch {
@@ -17055,9 +17168,9 @@ function realPathOf2(vault) {
   }
 }
 function identityOf(vault) {
-  const path = realPathOf2(vault);
+  const path = realPathOf3(vault);
   try {
-    const stat = statSync30(path, { bigint: true });
+    const stat = statSync31(path, { bigint: true });
     if (stat.ino === 0n)
       return { path, dev: null, ino: null };
     return { path, dev: stat.dev.toString(), ino: stat.ino.toString() };
@@ -17086,7 +17199,7 @@ function readBindingEntries(path) {
     if (attempt > 0)
       sleepSync(READ_RETRY_MS2);
     try {
-      text = readFileSync29(path, "utf8");
+      text = readFileSync30(path, "utf8");
     } catch (err) {
       if (err.code === "ENOENT")
         return [];
@@ -17108,7 +17221,7 @@ function readBindingEntries(path) {
 function sameStore(binding, root, storeId) {
   if (storeId !== null)
     return binding.store_id === storeId;
-  return samePath2(realPathOf2(binding.root), realPathOf2(root));
+  return samePath2(realPathOf3(binding.root), realPathOf3(root));
 }
 function storeIdAt(root, dirs) {
   try {
@@ -17223,7 +17336,7 @@ var init_operation_scope = __esm(() => {
 });
 
 // src/core/store/dual-write.ts
-import { readFileSync as readFileSync30, realpathSync as realpathSync10 } from "node:fs";
+import { readFileSync as readFileSync31, realpathSync as realpathSync10 } from "node:fs";
 function isSameStore(handle, identity) {
   if (handle.storeId !== identity.storeId)
     return false;
@@ -17244,7 +17357,7 @@ function isDualWriteEnabled(configPath) {
 }
 function readDualWriteStatus(path = dualWriteStatusPath()) {
   try {
-    const parsed = JSON.parse(readFileSync30(path, "utf8"));
+    const parsed = JSON.parse(readFileSync31(path, "utf8"));
     return {
       failures: typeof parsed.failures === "number" ? parsed.failures : 0,
       skipped_no_device: typeof parsed.skipped_no_device === "number" ? parsed.skipped_no_device : 0,
@@ -17479,7 +17592,7 @@ var init_dual_write = __esm(() => {
 });
 
 // src/core/store/store-identity.ts
-import { mkdirSync as mkdirSync20, readFileSync as readFileSync31 } from "node:fs";
+import { mkdirSync as mkdirSync20, readFileSync as readFileSync32 } from "node:fs";
 import { dirname as dirname31, join as join43 } from "node:path";
 function storeIdentityPath(dirs = processDirsEnv()) {
   return join43(storesStateDir(dirs), STORE_IDENTITY_FILE2);
@@ -17493,7 +17606,7 @@ function isBinding2(value) {
 function readBindingsStrict(path) {
   let text;
   try {
-    text = readFileSync31(path, "utf8");
+    text = readFileSync32(path, "utf8");
   } catch (err) {
     return err.code === "ENOENT" ? [] : null;
   }
@@ -17583,7 +17696,7 @@ var init_store_identity = __esm(() => {
 });
 
 // src/core/store/store-write.ts
-import { mkdirSync as mkdirSync21, readFileSync as readFileSync32 } from "node:fs";
+import { mkdirSync as mkdirSync21, readFileSync as readFileSync33 } from "node:fs";
 import { dirname as dirname32, join as join44 } from "node:path";
 function tellable(reason, detail) {
   const hidden = reason === "store-error" && PRIVATE_PATH_RE.test(detail) && privateWithheld();
@@ -17672,7 +17785,7 @@ function storeWriteStatusPath(dirs = processDirsEnv()) {
 }
 function readStoreWriteStatus(path = storeWriteStatusPath()) {
   try {
-    const parsed = JSON.parse(readFileSync32(path, "utf8"));
+    const parsed = JSON.parse(readFileSync33(path, "utf8"));
     return {
       failures: typeof parsed.failures === "number" ? parsed.failures : 0,
       last_reason: typeof parsed.last_reason === "string" && Object.hasOwn(REMEDIES, parsed.last_reason) ? parsed.last_reason : null,
@@ -18149,7 +18262,7 @@ import {
   closeSync as closeSync19,
   fsyncSync as fsyncSync8,
   openSync as openSync15,
-  readFileSync as readFileSync33,
+  readFileSync as readFileSync34,
   unlinkSync as unlinkSync12,
   writeSync as writeSync8
 } from "node:fs";
@@ -18233,7 +18346,7 @@ function hasEnvelopeShape(parsed) {
 function isEnvelopeFile(keyPath) {
   let bytes;
   try {
-    bytes = readFileSync33(keyPath);
+    bytes = readFileSync34(keyPath);
   } catch {
     return false;
   }
@@ -18249,7 +18362,7 @@ function isEnvelopeBytes(bytes) {
 function readEnvelope(keyPath) {
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync33(keyPath, "utf8"));
+    parsed = JSON.parse(readFileSync34(keyPath, "utf8"));
   } catch (err) {
     throw new SecretEnvelopeError(ENVELOPE_REFUSAL_CODES.malformed, keyPath, `not parseable as an envelope: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -18445,7 +18558,7 @@ import {
   existsSync as existsSync13,
   mkdirSync as mkdirSync23,
   openSync as openSync16,
-  readFileSync as readFileSync34,
+  readFileSync as readFileSync35,
   writeFileSync as writeFileSync7,
   writeSync as writeSync9
 } from "node:fs";
@@ -18479,7 +18592,7 @@ function loadOrCreateKey(keyPath, protectToOwner) {
       }
     }
     ensureSyncExclusionMarker(keyDir, protectToOwner);
-    const key = readFileSync34(keyPath);
+    const key = readFileSync35(keyPath);
     if (isEnvelopeBytes(key))
       return heldKeyOrRefusal(keyPath);
     if (key.length !== KEY_BYTES) {
@@ -18580,10 +18693,10 @@ __export(exports_store, {
 import {
   chmodSync as chmodSync6,
   existsSync as existsSync14,
-  readdirSync as readdirSync8,
-  readFileSync as readFileSync35,
+  readdirSync as readdirSync9,
+  readFileSync as readFileSync36,
   renameSync as renameSync4,
-  statSync as statSync31,
+  statSync as statSync32,
   writeFileSync as writeFileSync8
 } from "node:fs";
 import { randomBytes as randomBytes9 } from "node:crypto";
@@ -18597,7 +18710,7 @@ function secretsDir(vault, protectToOwner) {
 function adoptVaultSecrets(legacy, dir, protectToOwner) {
   if (legacy === dir || existsSync14(dir) || !existsSync14(legacy))
     return;
-  const names = readdirSync8(legacy).filter((name) => statSync31(join47(legacy, name)).isFile());
+  const names = readdirSync9(legacy).filter((name) => statSync32(join47(legacy, name)).isFile());
   if (names.length === 0)
     return;
   const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
@@ -18848,14 +18961,14 @@ function readStore(vault, protectToOwner) {
   protectToOwner(path, "file");
   if (process.platform !== "win32") {
     try {
-      if ((statSync31(path).mode & 511) !== 384)
+      if ((statSync32(path).mode & 511) !== 384)
         chmodSync6(path, 384);
     } catch (err) {
       protectToOwner.warn(`warning: could not re-apply owner-only mode to the secrets store: ` + `${path}: ${err instanceof Error ? err.message : String(err)}
 `);
     }
   }
-  const parsed = JSON.parse(readFileSync35(path, "utf8"));
+  const parsed = JSON.parse(readFileSync36(path, "utf8"));
   if (parsed === null || typeof parsed !== "object" || parsed.version !== SECRETS_SCHEMA_VERSION) {
     throw new Error(`secrets store is corrupt or from a newer version: ${path}`);
   }
@@ -19226,7 +19339,7 @@ function probeVaultDirectory(vault) {
 init_connection_context();
 
 // src/core/install/launcher-check.ts
-import { lstatSync as lstatSync18, readFileSync as readFileSync37 } from "node:fs";
+import { lstatSync as lstatSync19, readFileSync as readFileSync38 } from "node:fs";
 import { join as join52 } from "node:path";
 
 // src/core/install/installed-version.ts
@@ -19234,7 +19347,7 @@ import {
   closeSync as closeSync21,
   constants as constants8,
   fstatSync as fstatSync14,
-  lstatSync as lstatSync15,
+  lstatSync as lstatSync16,
   opendirSync,
   openSync as openSync17,
   readSync as readSync11,
@@ -19243,7 +19356,7 @@ import {
 import { basename as basename20, dirname as dirname37, isAbsolute as isAbsolute14, join as join49, relative as relative15, resolve as resolve31 } from "node:path";
 
 // src/core/install/origin.ts
-import { readFileSync as readFileSync36, realpathSync as realpathSync11 } from "node:fs";
+import { readFileSync as readFileSync37, realpathSync as realpathSync11 } from "node:fs";
 import { dirname as dirname36, join as join48, resolve as resolve30 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
@@ -19270,7 +19383,7 @@ function packageRootFrom(start) {
   let current = resolve30(start);
   while (true) {
     try {
-      const manifest = JSON.parse(readFileSync36(join48(current, "package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync37(join48(current, "package.json"), "utf8"));
       if (manifest.name === "open-second-brain")
         return realpathSync11(current);
     } catch {}
@@ -19282,7 +19395,7 @@ function packageRootFrom(start) {
 }
 function installOrigin() {
   const root = packageRootFrom(dirname36(fileURLToPath2(import.meta.url)));
-  const manifest = JSON.parse(readFileSync36(join48(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync37(join48(root, "package.json"), "utf8"));
   if (typeof manifest.version !== "string")
     throw new Error("Open Second Brain package version is missing");
   return { kind: classifyOrigin(root), root, version: manifest.version };
@@ -19321,14 +19434,14 @@ function recordReasonText(reason, path) {
 function versionFolderReasonText(reason, path) {
   return `${path} ${FOLDER_TEXTS[reason]}`;
 }
-var posix14 = process.platform !== "win32";
+var posix15 = process.platform !== "win32";
 function processUid() {
-  if (!posix14)
+  if (!posix15)
     return null;
   return typeof process.geteuid === "function" ? process.geteuid() : null;
 }
 function processGid() {
-  if (!posix14)
+  if (!posix15)
     return null;
   return typeof process.getegid === "function" ? process.getegid() : null;
 }
@@ -19366,7 +19479,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     const opened = fstatSync14(fd);
     if (!opened.isFile())
       return null;
-    if (posix14 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
+    if (posix15 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
       return null;
     if (opened.size > maxBytes)
       return null;
@@ -19389,7 +19502,7 @@ function trustedManifestVersion(real, identity) {
   const path = join49(real, "package.json");
   let seen;
   try {
-    seen = lstatSync15(path);
+    seen = lstatSync16(path);
   } catch {
     return { reason: "manifest" };
   }
@@ -19397,7 +19510,7 @@ function trustedManifestVersion(real, identity) {
     return { reason: "manifest-link" };
   if (!seen.isFile())
     return { reason: "manifest" };
-  if (posix14 && !ownedByUser(seen, identity))
+  if (posix15 && !ownedByUser(seen, identity))
     return { reason: "owner" };
   const text = readSeenFile(path, seen, MANIFEST_MAX_BYTES);
   const version = text === null ? null : manifestVersionOf(text);
@@ -19412,9 +19525,9 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
     return { reason: "link" };
   if (parseVersion(basename20(real)) === null)
     return { reason: "not-a-version" };
-  if (posix14) {
+  if (posix15) {
     try {
-      if (!ownedByUser(lstatSync15(real), identity))
+      if (!ownedByUser(lstatSync16(real), identity))
         return { reason: "owner" };
     } catch {
       return { reason: "missing" };
@@ -19478,7 +19591,7 @@ function unusableRecord(location, layout, reason) {
   };
 }
 function absoluteProjectPath(path) {
-  return posix14 ? isAbsolute14(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
+  return posix15 ? isAbsolute14(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
 }
 function entryScope(value) {
   return value === "user" || value === "project" || value === "local" ? value : null;
@@ -19492,7 +19605,7 @@ function readInstallRecord(root, options) {
   const { recordPath, pluginFolder } = location;
   let stat;
   try {
-    stat = lstatSync15(recordPath);
+    stat = lstatSync16(recordPath);
   } catch (error) {
     return unusableRecord(location, "plugin-cache", error.code === "ENOENT" ? "missing" : "unreadable");
   }
@@ -19500,7 +19613,7 @@ function readInstallRecord(root, options) {
     return unusableRecord(location, "plugin-cache", "link");
   if (!stat.isFile())
     return unusableRecord(location, "plugin-cache", "not-a-file");
-  if (posix14) {
+  if (posix15) {
     if (!ownedByUser(stat, identity))
       return unusableRecord(location, "plugin-cache", "owner");
     if ((stat.mode & 2) !== 0)
@@ -19596,7 +19709,7 @@ init_paths();
 // src/core/install/launcher-layout.ts
 init_paths();
 init_fs();
-import { existsSync as existsSync16, lstatSync as lstatSync16, realpathSync as realpathSync13 } from "node:fs";
+import { existsSync as existsSync16, lstatSync as lstatSync17, realpathSync as realpathSync13 } from "node:fs";
 import { join as join50, relative as relative16, resolve as resolve32 } from "node:path";
 var CLI_NAMES = ["o2b", "o2b-hook", "o2b-mcp", "vault-log"];
 var LATER_CLI_NAMES = new Set(["o2b-mcp"]);
@@ -19794,7 +19907,7 @@ function readPointer(dir, platform) {
   const file = join50(dir, POINTER_NAME);
   let seen;
   try {
-    seen = lstatSync16(file);
+    seen = lstatSync17(file);
   } catch {
     return null;
   }
@@ -19810,7 +19923,7 @@ function pointerWorks(root, platform) {
 // src/core/install/launcher-entry-state.ts
 init_fs();
 init_paths();
-import { existsSync as existsSync17, lstatSync as lstatSync17, readlinkSync as readlinkSync6, realpathSync as realpathSync14 } from "node:fs";
+import { existsSync as existsSync17, lstatSync as lstatSync18, readlinkSync as readlinkSync6, realpathSync as realpathSync14 } from "node:fs";
 import { dirname as dirname38, join as join51, resolve as resolve33, sep as sep12 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
@@ -19839,7 +19952,7 @@ var FILE = { kind: "file", target: null, o2b: false, dangling: false };
 function posixEntryState(link, name, launcherDir) {
   let raw;
   try {
-    if (!lstatSync17(link).isSymbolicLink())
+    if (!lstatSync18(link).isSymbolicLink())
       return FILE;
     raw = readlinkSync6(link);
   } catch (error) {
@@ -19916,14 +20029,14 @@ function versionOf(folder) {
 }
 function statOf(path) {
   try {
-    return lstatSync18(path);
+    return lstatSync19(path);
   } catch {
     return null;
   }
 }
 function textOf(path) {
   try {
-    return readFileSync37(path, "utf8");
+    return readFileSync38(path, "utf8");
   } catch {
     return null;
   }
@@ -20024,12 +20137,12 @@ import {
   chmodSync as chmodSync7,
   existsSync as existsSync19,
   fchmodSync as fchmodSync2,
-  lstatSync as lstatSync19,
+  lstatSync as lstatSync20,
   mkdirSync as mkdirSync25,
   openSync as openSync18,
-  readFileSync as readFileSync38,
+  readFileSync as readFileSync39,
   rmSync as rmSync2,
-  statSync as statSync32,
+  statSync as statSync33,
   writeSync as writeSync10,
   closeSync as closeSync22
 } from "node:fs";
@@ -20038,7 +20151,7 @@ import { dirname as dirname40, join as join54 } from "node:path";
 // src/core/project-history/partner/codegraph.ts
 init_config();
 init_fs_utils();
-import { existsSync as existsSync18, readdirSync as readdirSync9, realpathSync as realpathSync15 } from "node:fs";
+import { existsSync as existsSync18, readdirSync as readdirSync10, realpathSync as realpathSync15 } from "node:fs";
 import { dirname as dirname39, join as join53, resolve as resolve34 } from "node:path";
 
 // src/core/project-history/project-manifests.ts
@@ -20174,7 +20287,7 @@ function findCodeProjects(opts) {
   if (isDir(vaultParent)) {
     let entries = [];
     try {
-      entries = readdirSync9(vaultParent);
+      entries = readdirSync10(vaultParent);
     } catch {
       entries = [];
     }
@@ -20481,7 +20594,7 @@ function checkConfigPermissions(config) {
     };
   }
   try {
-    const stat = statSync32(config, { throwIfNoEntry: false });
+    const stat = statSync33(config, { throwIfNoEntry: false });
     if (stat === undefined) {
       return {
         name: "config_permissions",
@@ -20497,7 +20610,7 @@ function checkConfigPermissions(config) {
       };
     }
     if ((stat.mode & 63) !== 0) {
-      const updateRepairs = lstatSync19(config).isFile();
+      const updateRepairs = lstatSync20(config).isFile();
       return {
         name: "config_permissions",
         ok: false,
@@ -20543,7 +20656,7 @@ function loadJsonManifest(path, name) {
   }
   let data;
   try {
-    data = JSON.parse(readFileSync38(path, "utf8"));
+    data = JSON.parse(readFileSync39(path, "utf8"));
   } catch (exc) {
     return {
       result: {
@@ -20669,7 +20782,7 @@ function checkHermesManifest(path) {
   }
   let text;
   try {
-    text = readFileSync38(path, "utf8");
+    text = readFileSync39(path, "utf8");
   } catch (exc) {
     return {
       name: "hermes_manifest",
@@ -20816,7 +20929,7 @@ function doctor(opts) {
 }
 
 // src/openclaw/identity-reminder.ts
-import { readFileSync as readFileSync39 } from "node:fs";
+import { readFileSync as readFileSync40 } from "node:fs";
 import { dirname as dirname41, resolve as resolve35 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var COMMON_TEMPLATE = "identity-reminder.txt";
@@ -20843,7 +20956,7 @@ function loadReminderTemplate() {
   if (commonTemplateCache !== undefined)
     return commonTemplateCache;
   try {
-    commonTemplateCache = readFileSync39(TEMPLATE_PATH, "utf8").trimEnd();
+    commonTemplateCache = readFileSync40(TEMPLATE_PATH, "utf8").trimEnd();
     return commonTemplateCache;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -20860,7 +20973,7 @@ function tryReadTargetTemplate(target) {
     return cached;
   let body;
   try {
-    body = readFileSync39(PER_TARGET_PATHS[target], "utf8").trimEnd();
+    body = readFileSync40(PER_TARGET_PATHS[target], "utf8").trimEnd();
   } catch (err) {
     if (err.code !== "ENOENT")
       throw err;

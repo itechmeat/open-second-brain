@@ -21,6 +21,8 @@ import {
   BRAIN_APPLY_RESULT,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
+  OUTCOME_REGRESSION_MIN_FAILURES,
+  OUTCOME_REGRESSION_PENALTY,
 } from "../brain/types.ts";
 
 export interface RefreshUpdate {
@@ -80,15 +82,6 @@ export interface RefreshUpdate {
  * during refresh so the digest can render a `## Confidence drops`
  * section without re-deriving transitions from the log.
  */
-/**
- * Outcome regression (t_d478df53): minimum applied-with-failure events
- * before a preference is flagged, and the multiplicative confidence
- * penalty a flagged preference receives. The penalty is part of the
- * deterministic confidence derivation, so reruns stay no-ops.
- */
-export const OUTCOME_REGRESSION_MIN_FAILURES = 2;
-export const OUTCOME_REGRESSION_PENALTY = 0.8;
-
 export interface DreamOutcomeRegression {
   readonly id: string;
   readonly principle: string;

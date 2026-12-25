@@ -58,6 +58,7 @@ import {
   EXCLUDED_DIRS,
   extractWikilinks,
   formatFrontmatter,
+  insideWithheldSkill,
   parseFrontmatterText,
 } from "../../vault.ts";
 import type { FrontmatterMap, FrontmatterValue } from "../../text/index.ts";
@@ -454,6 +455,7 @@ export function collectOkfPages(
 ): ReadonlyArray<OkfPage> {
   const seenBundlePaths = new Set<string>();
   const out: OkfPage[] = [];
+  const ofPrivateSkill = insideWithheldSkill(vault);
 
   const consider = (abs: string, forceClass?: OkfPageClass): void => {
     let raw: string;
@@ -465,7 +467,7 @@ export function collectOkfPages(
     const viewPage = isViewPageText(raw);
     if (viewPage && onViewPage === undefined) return;
     const [parsed, body] = parseFrontmatterText(raw);
-    const meta = privateStamped(vault, abs, parsed);
+    const meta = privateStamped(vault, abs, parsed, ofPrivateSkill);
     const kind = stringField(meta, "kind") ?? DEFAULT_KIND;
     const cls = forceClass ?? classifyKind(kind);
     const path = vaultRel(vault, abs);
@@ -518,13 +520,21 @@ export function collectOkfPages(
  * would otherwise land in another vault as an ordinary shared page. So does
  * a page whose own mark cannot be read ({@link visibilityIsUnclear}): the
  * export writes the fields it could read, so the copy would hold no mark at
- * all. The token is added to the tokens the page already declares, never in
- * place of them.
+ * all; and a file of a private skill, whose copy stands beside no skill. The
+ * token is added to the tokens the page already declares, never in place of
+ * them.
  */
-function privateStamped(vault: string, abs: string, meta: FrontmatterMap): FrontmatterMap {
-  if (!laneEntryInPrivate(vault, abs) && !visibilityIsUnclear(meta)) return meta;
+function privateStamped(
+  vault: string,
+  abs: string,
+  meta: FrontmatterMap,
+  ofPrivateSkill: (file: string) => boolean,
+): FrontmatterMap {
   const tokens = pageVisibility(meta);
   if (tokens.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return meta;
+  if (!laneEntryInPrivate(vault, abs) && !visibilityIsUnclear(meta) && !ofPrivateSkill(abs)) {
+    return meta;
+  }
   return { ...meta, visibility: [...tokens, REMOTE_DENY_VISIBILITY_TOKEN] };
 }
 

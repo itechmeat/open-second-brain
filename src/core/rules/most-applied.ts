@@ -8,7 +8,8 @@
  */
 
 import { logDayReader } from "../audit/log-days.ts";
-import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
+import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
+import { logEntriesAtReach, withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
 import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import {
@@ -42,6 +43,8 @@ export interface ComputeMostAppliedOptions {
    * they did not exist. Default false (local callers and the CLI).
    */
   readonly withholdsPrivate?: boolean;
+  /** The reader's view: a use beside a page it hides is not counted. */
+  readonly refs?: ArtifactRefView;
 }
 
 /**
@@ -104,7 +107,8 @@ export function computeMostApplied(
       );
       continue;
     }
-    for (const e of withoutPrivateEntries(parsed.entries, opts.withholdsPrivate === true)) {
+    const shown = withoutPrivateEntries(parsed.entries, opts.withholdsPrivate === true);
+    for (const e of opts.refs === undefined ? shown : logEntriesAtReach(opts.refs, shown)) {
       if (e.eventType !== BRAIN_LOG_EVENT_KIND.applyEvidence) continue;
       if (e.body["result"] !== BRAIN_APPLY_RESULT.applied) continue;
       const eventMs = Date.parse(e.timestamp);

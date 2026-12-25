@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { parseFrontmatterText } from "../vault.ts";
+import { insideWithheldSkill, parseFrontmatterText } from "../vault.ts";
 
 /**
  * Whether a page's frontmatter reserves it as private, by the same rule
@@ -30,14 +30,34 @@ export function isPrivateFrontmatter(frontmatter: Readonly<Record<string, unknow
  * {@link isPrivateFrontmatter} for a page on disk. Every brain writer that
  * decides a record's partition from a file goes through here, so one rule
  * decides privacy everywhere. A file that exists but cannot be read counts as
- * private, the partition that leaks nothing.
+ * private, the partition that leaks nothing. So does a file of a private skill
+ * of the vault, which carries no mark of its own (`insideWithheldSkill`); with
+ * no `vault` there is no such file.
  */
-export function isPrivatePageFile(path: string): boolean {
+export function isPrivatePageFile(path: string, vault: string | null): boolean {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
   } catch {
     return true;
   }
-  return isPrivateFrontmatter(parseFrontmatterText(text)[0]);
+  return isPrivateFrontmatter(parseFrontmatterText(text)[0]) || isInPrivateSkill(path, vault);
+}
+
+/** Whether the file at `path` is one of a private skill of `vault`. */
+function isInPrivateSkill(path: string, vault: string | null): boolean {
+  return vault !== null && insideWithheldSkill(vault)(path);
+}
+
+/**
+ * The visibility that what is written from the page at `path` inherits: `own`,
+ * the page's tokens, and `private` for a file of a private skill.
+ */
+export function inheritedVisibility(
+  path: string,
+  vault: string,
+  own: ReadonlyArray<string>,
+): ReadonlyArray<string> {
+  if (own.includes(REMOTE_DENY_VISIBILITY_TOKEN) || !isInPrivateSkill(path, vault)) return own;
+  return [...own, REMOTE_DENY_VISIBILITY_TOKEN];
 }

@@ -336,7 +336,7 @@ function evidencePrivacy(
     target: () =>
       preferencesStoreOnly(vault)
         ? (storePreferenceEntry(prepared.target.id.slice("pref-".length))?.private ?? true)
-        : isPrivatePageFile(prepared.prefFilePath),
+        : isPrivatePageFile(prepared.prefFilePath, vault),
     content: [logEventPrivacyContent(prepared.body), callerInput(input, EVIDENCE_INPUT_OPAQUE)],
     inherit: [inherit],
   });

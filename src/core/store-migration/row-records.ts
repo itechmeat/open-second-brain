@@ -238,7 +238,7 @@ function signalId(page: Extract<LegacyItem, { shape: "page" }>): string {
 export const signalPage: RecordFromItem = (vault, item) => {
   const page = pageOf(item);
   const isPrivate = operationPrivacy(vault, {
-    target: () => isPrivatePageFile(page.path),
+    target: () => isPrivatePageFile(page.path, vault),
     content: [callerInput(page.frontmatter, SIGNAL_OPAQUE_FIELDS), { value: page.body }],
   });
   const staged = vaultRelDir(vault, page.path) === BRAIN_PENDING_REL;
@@ -303,7 +303,8 @@ export const preferencePage: RecordFromItem = (vault, item, { withPreferencePros
   );
   const fields = preferenceFields(frontmatter);
   const isPrivate =
-    isPrivatePageFile(page.path) || rowNamesPrivatePage(vault, fields, PREFERENCE_OPAQUE_FIELDS);
+    isPrivatePageFile(page.path, vault) ||
+    rowNamesPrivatePage(vault, fields, PREFERENCE_OPAQUE_FIELDS);
   const id = preferenceId(page);
   if (!pageRecordsHumanDecision(frontmatter)) {
     return preferenceSetRecord({

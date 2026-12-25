@@ -48,6 +48,7 @@ import {
   resolveChainTip,
 } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
+import { posix } from "node:path";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import type { BrainPreference, BrainRetired, BrainSignal } from "../brain/types.ts";
@@ -112,6 +113,17 @@ export interface QueryByPreferenceResult {
    * unconfirmed entries).
    */
   readonly evidence: ReadonlyArray<BrainLogEntry>;
+  /**
+   * The vault-relative page the rule was read from: the one its text is
+   * prepared for, whatever id the page declares.
+   */
+  readonly readFrom: string;
+}
+
+/** A signal with the vault-relative page it was read from. */
+export interface QueriedSignal {
+  readonly signal: BrainSignal;
+  readonly readFrom: string;
 }
 
 export interface QueryByTopicResult {
@@ -141,6 +153,8 @@ export interface QueryByTopicResult {
    * payload field resolves to the same id.
    */
   readonly all_log_events: ReadonlyArray<BrainLogEntry>;
+  /** The vault-relative page each signal and the rule was read from. */
+  readonly readFrom: ReadonlyMap<BrainSignal | BrainPreference | BrainRetired, string>;
 }
 
 /**
@@ -182,7 +196,7 @@ export interface QueryByTopicOptions {
 }
 
 /** One id of {@link queryByIds}: what it names, or why nothing is answered for it. */
-export type MemoryById = QueryByPreferenceResult | BrainSignal | "unparseable" | null;
+export type MemoryById = QueryByPreferenceResult | QueriedSignal | "unparseable" | null;
 
 /** The folders a signal lives in, in the order they are read. */
 const SIGNAL_FOLDERS: ReadonlyArray<MemoryFolder> = Object.freeze([
@@ -205,7 +219,9 @@ const SIGNAL_FOLDERS: ReadonlyArray<MemoryFolder> = Object.freeze([
  *   - Any other prefix raises {@link BrainNotFoundError} immediately.
  *
  * A page `view` hides is not found, before it is read. It is judged by its
- * path: an id that ends like a file name can resolve to another page.
+ * path: an id that ends like a file name can resolve to another page. A page
+ * that holds the id of a rule with a page of its own is not found either: it
+ * would be answered with the evidence of that rule.
  */
 export function queryByPreference(
   vault: string,
@@ -215,8 +231,9 @@ export function queryByPreference(
 ): QueryByPreferenceResult {
   requirePolicyOperations(records, RECORD_READ_MEMBERS, "queryByPreference");
   const parseRule = ruleNamed(records, vault, pref_id.trim(), view);
-  if (parseRule === null) throw new BrainNotFoundError(pref_id);
-  return withEvidence(parseRule(), readAllLogEntries(vault));
+  const rule = parseRule === null ? null : parseRule();
+  if (rule === null) throw new BrainNotFoundError(pref_id);
+  return withEvidence(rule, readAllLogEntries(vault));
 }
 
 /**
@@ -240,13 +257,13 @@ export function queryByIds(
     if (id.startsWith("sig-")) return signalNamed(records, vault, id, view);
     const parseRule = ruleNamed(records, vault, id, view);
     if (parseRule === null) return null;
-    let rule: BrainPreference | BrainRetired;
+    let rule: ReadRule | null;
     try {
       rule = parseRule();
     } catch {
       return "unparseable";
     }
-    return withEvidence(rule, (log ??= readAllLogEntries(vault)));
+    return rule === null ? null : withEvidence(rule, (log ??= readAllLogEntries(vault)));
   });
   return Object.freeze(memories);
 }
@@ -270,6 +287,7 @@ export function queryByRuleTopic(
       signals: Object.freeze([]),
       preference: null,
       all_log_events: Object.freeze([]),
+      readFrom: new Map(),
     });
   }
 
@@ -283,7 +301,13 @@ export function queryByRuleTopic(
   // `inbox/` and `readdirSync` with `withFileTypes` lets us pick file
   // vs directory entries deterministically.
   const reach = reachView(vault, resolvedTransportReach(options.transportReach));
-  for (const folder of SIGNAL_FOLDERS) collectSignals(records, vault, folder, want, reach, signals);
+  const pageOf = new Map<BrainSignal, string>();
+  for (const folder of SIGNAL_FOLDERS) {
+    for (const read of collectSignals(records, vault, folder, want, reach)) {
+      signals.push(read.signal);
+      pageOf.set(read.signal, read.readFrom);
+    }
+  }
   signals.sort((a, b) => a.created_at.localeCompare(b.created_at));
   // Expiration filter (C5): drop signals past their expiration_date
   // unless the caller opts into showExpired. The files stay on disk —
@@ -295,24 +319,31 @@ export function queryByRuleTopic(
   // neither is folded into the other; a candidate survives the walk only
   // when both keep it.
   const view = everyArtifactRefView(ownerScopeView(vault, options.ownerScope ?? null), reach);
-  let preference: BrainPreference | BrainRetired | null = null;
-  preference = findPreferenceForTopic(records, vault, "preferences", want, "preference", view);
-  if (!preference) {
-    preference = findPreferenceForTopic(records, vault, "retired", want, "retired", view);
-  }
   // Expiration filter (C5): an active preference past its expiration_date
-  // is dropped from the default result (surfaced only under showExpired).
-  // A retired preference carries no live expiration and is never filtered
-  // here — it is already out of the loop.
-  if (
-    !showExpired &&
-    preference !== null &&
-    preference.kind === "brain-preference" &&
-    preference.expiration_date !== undefined &&
-    records.isExpired(preference.expiration_date, now)
-  ) {
-    preference = null;
-  }
+  // is passed over (surfaced only under showExpired), so one that sorts first
+  // does not stand for a live rule of its topic. A topic whose active rules
+  // have all lapsed has no current rule: a retired one does not take their
+  // place. A retired preference carries no live expiration and is never
+  // filtered here, it is already out of the loop.
+  let lapsed = false;
+  const isLive = (rule: BrainPreference | BrainRetired): boolean => {
+    const live =
+      showExpired ||
+      rule.kind !== "brain-preference" ||
+      rule.expiration_date === undefined ||
+      !records.isExpired(rule.expiration_date, now);
+    lapsed ||= !live;
+    return live;
+  };
+  const find = (folder: "preferences" | "retired"): ReadRule | null =>
+    findPreferenceForTopic(records, vault, folder, want, view, isLive);
+  const active = find("preferences");
+  const current = active ?? (lapsed ? null : find("retired"));
+  const preference = current?.rule ?? null;
+  const readFrom = new Map<BrainSignal | BrainPreference | BrainRetired, string>(
+    signals.map((signal) => [signal, pageOf.get(signal)!]),
+  );
+  if (current !== null) readFrom.set(current.rule, current.readFrom);
 
   // All log events whose `preference` payload resolves to the topic's
   // pref id (both `pref-` and `ret-` forms, since the slug stem is
@@ -335,6 +366,7 @@ export function queryByRuleTopic(
     signals: Object.freeze(signals),
     preference,
     all_log_events,
+    readFrom,
   });
 }
 
@@ -364,31 +396,80 @@ export function queryByLogSince(vault: string, since: Date): ReadonlyArray<Brain
  */
 const SLUG_RE = /^[A-Za-z0-9._-]+$/;
 
+/** A rule with the vault-relative page it was read from. */
+interface ReadRule {
+  readonly rule: BrainPreference | BrainRetired;
+  readonly readFrom: string;
+}
+
 /**
  * The parse of the active or retired rule `id` names, which throws on a
- * damaged page, or `null` when the id names none that `view` shows.
+ * damaged page and gives `null` for one that holds the id of another rule, or
+ * `null` when the id names none that `view` shows.
  */
 function ruleNamed(
   records: RecordReads,
   vault: string,
   id: string,
   view: ArtifactRefView,
-): (() => BrainPreference | BrainRetired) | null {
+): (() => ReadRule | null) | null {
   const active = id.startsWith("pref-");
   if (!active && !id.startsWith("ret-")) return null;
   const slug = id.slice(id.indexOf("-") + 1);
   if (!SLUG_RE.test(slug)) return null;
-  const page = active ? records.memoryPageNamed(vault, "preferences", `${id}.md`) : null;
-  if (page !== null) {
-    return view.visible(vaultRelative(page.path, vault))
-      ? () => records.parsePreferenceMeta(page.read()[0], page.path)
-      : null;
-  }
+  const named = active ? records.memoryPageNamed(vault, "preferences", `${id}.md`) : null;
   // Also the fallback for an active id: the retired rule with the same slug.
-  const retired = records.memoryPageNamed(vault, "retired", `ret-${slug}.md`);
-  return retired !== null && view.visible(vaultRelative(retired.path, vault))
-    ? () => records.parseRetiredMeta(retired.read()[0], retired.path)
-    : null;
+  const page = named ?? records.memoryPageNamed(vault, "retired", `ret-${slug}.md`);
+  if (page === null) return null;
+  const readFrom = vaultRelative(page.path, vault);
+  if (!view.visible(readFrom)) return null;
+  return () => {
+    const [meta] = page.read();
+    const rule =
+      named === null
+        ? records.parseRetiredMeta(meta, page.path)
+        : records.parsePreferenceMeta(meta, page.path);
+    const isOwn = posix.basename(readFrom, ".md") === rule.id;
+    return isOwn || pageNamed(records, vault, rule.id) === null ? { rule, readFrom } : null;
+  };
+}
+
+/** The first page named `id`, in the order its folders are read, or `null`. */
+function pageNamed(
+  records: RecordReads,
+  vault: string,
+  id: string,
+): ReturnType<RecordReads["memoryPageNamed"]> {
+  if (!SLUG_RE.test(id)) return null;
+  const folders: ReadonlyArray<MemoryFolder> = id.startsWith("sig-")
+    ? SIGNAL_FOLDERS
+    : [id.startsWith("ret-") ? "retired" : "preferences"];
+  for (const folder of folders) {
+    const page = records.memoryPageNamed(vault, folder, `${id}.md`);
+    if (page !== null) return page;
+  }
+  return null;
+}
+
+/**
+ * Does `view` show the memory read from `path`, which declares the id `id`?
+ * The one judge of a page a topic was read from. Its answer gives both names,
+ * so both are asked: the page that was read, and the first one named by the
+ * id, which is another when a later folder holds a copy or when a page
+ * declares the id of another. An id no page has withholds nothing.
+ */
+function pageShown(
+  records: RecordReads,
+  vault: string,
+  view: ArtifactRefView,
+  path: string,
+  id: string,
+): boolean {
+  if (view.filtersNothing) return true;
+  const named = pageNamed(records, vault, id);
+  return [path, ...(named === null ? [] : [named.path])].every((each) =>
+    view.visible(vaultRelative(each, vault)),
+  );
 }
 
 /**
@@ -402,22 +483,19 @@ function signalNamed(
   vault: string,
   id: string,
   view: ArtifactRefView,
-): BrainSignal | "unparseable" | null {
-  if (!SLUG_RE.test(id)) return null;
-  for (const folder of SIGNAL_FOLDERS) {
-    const page = records.memoryPageNamed(vault, folder, `${id}.md`);
-    if (page === null) continue;
-    if (!view.visible(vaultRelative(page.path, vault))) return null;
-    try {
-      const [meta, body] = page.read();
-      if (isTombstoned(meta)) return null;
-      const signal = records.parseSignalPage(meta, body, page.path);
-      return signal.id === id ? signal : null;
-    } catch {
-      return "unparseable";
-    }
+): QueriedSignal | "unparseable" | null {
+  const page = pageNamed(records, vault, id);
+  if (page === null) return null;
+  const readFrom = vaultRelative(page.path, vault);
+  if (!view.visible(readFrom)) return null;
+  try {
+    const [meta, body] = page.read();
+    if (isTombstoned(meta)) return null;
+    const signal = records.parseSignalPage(meta, body, page.path);
+    return signal.id === id ? { signal, readFrom } : null;
+  } catch {
+    return "unparseable";
   }
-  return null;
 }
 
 /**
@@ -426,7 +504,7 @@ function signalNamed(
  * after retirement.
  */
 function withEvidence(
-  preference: BrainPreference | BrainRetired,
+  { rule: preference, readFrom }: ReadRule,
   log: ReadonlyArray<BrainLogEntry>,
 ): QueryByPreferenceResult {
   const slug = preference.id.slice(preference.id.indexOf("-") + 1);
@@ -438,7 +516,7 @@ function withEvidence(
         matchPreferencePayload(e.body["preference"], matchIds),
     )
     .toSorted(byTimestampAsc);
-  return Object.freeze({ preference, evidence: Object.freeze(evidence) });
+  return Object.freeze({ preference, evidence: Object.freeze(evidence), readFrom });
 }
 
 /**
@@ -465,8 +543,8 @@ function collectSignals(
   folder: MemoryFolder,
   topic: string,
   reach: ArtifactRefView,
-  out: BrainSignal[],
-): void {
+): QueriedSignal[] {
+  const out: QueriedSignal[] = [];
   for (const entry of records.memoryFolderPages(vault, folder, { regularFilesOnly: true })) {
     if (!entry.name.startsWith("sig-") || !entry.name.endsWith(".md")) {
       continue;
@@ -490,10 +568,11 @@ function collectSignals(
       // Brain sweep - see src/core/vault.ts.
       continue;
     }
-    // Judged by its page: its id names the first folder that holds one, and
-    // an open copy there would speak for a private one here.
-    if (sig.topic === topic && reach.visible(vaultRelative(path, vault))) out.push(sig);
+    if (sig.topic === topic && pageShown(records, vault, reach, path, sig.id)) {
+      out.push({ signal: sig, readFrom: vaultRelative(path, vault) });
+    }
   }
+  return out;
 }
 
 /**
@@ -509,12 +588,12 @@ function collectSignals(
 function findPreferenceForTopic(
   records: RecordReads,
   vault: string,
-  folder: MemoryFolder,
+  folder: "preferences" | "retired",
   topic: string,
-  kind: "preference" | "retired",
   view: ArtifactRefView,
-): BrainPreference | BrainRetired | null {
-  const prefix = kind === "preference" ? "pref-" : "ret-";
+  isLive: (rule: BrainPreference | BrainRetired) => boolean,
+): ReadRule | null {
+  const prefix = folder === "preferences" ? "pref-" : "ret-";
   // Sort by filename so the "first match" is deterministic across runs
   // and filesystems. `readdirSync` order is platform-dependent (it is
   // explicitly unspecified by POSIX and by Node) — without an explicit
@@ -538,14 +617,16 @@ function findPreferenceForTopic(
     if (isTombstoned(meta)) continue;
     try {
       const parsed =
-        kind === "preference"
+        folder === "preferences"
           ? records.parsePreferenceMeta(meta, path)
           : records.parseRetiredMeta(meta, path);
       // Skipped, not returned-then-dropped: see `ownerScope` on
       // {@link QueryByTopicOptions}.
-      // Its page and the page its id names: an open page may declare the id
-      // of a private one.
-      if (parsed.topic === topic && view.row(vaultRelative(path, vault), parsed.id)) {
+      if (
+        parsed.topic === topic &&
+        pageShown(records, vault, view, path, parsed.id) &&
+        isLive(parsed)
+      ) {
         // Serve-with-correction coupling (truth-correctable-time-aware,
         // contract item 3): a record whose frontmatter declares a
         // successor but which survived the tombstone filter - the
@@ -563,7 +644,7 @@ function findPreferenceForTopic(
           );
           if (verdict.action === "drop") continue;
         }
-        return parsed;
+        return { rule: parsed, readFrom: vaultRelative(path, vault) };
       }
     } catch {
       // Unit F, deliberately NOT converted - same reasoning as

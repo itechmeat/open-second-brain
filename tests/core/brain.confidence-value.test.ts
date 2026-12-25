@@ -10,6 +10,9 @@ import { describe, expect, test } from "bun:test";
 import {
   computeConfidence,
   type ConfidenceComputeResult,
+  type EvidenceFigures,
+  type EvidenceRow,
+  evidenceShown,
 } from "../../src/core/rules/confidence.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../../src/core/brain/policy/config-exports.ts";
 
@@ -104,5 +107,64 @@ describe("computeConfidence — numeric value", () => {
       expect(r.value).toBeGreaterThanOrEqual(0);
       expect(r.value).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe("evidenceShown", () => {
+  const use = (day: string, result: string, shown = true, outcome?: string): EvidenceRow => ({
+    timestamp: `2026-05-${day}T00:00:00Z`,
+    result,
+    outcome,
+    shown,
+  });
+  /** What a pass at `now` states about `rows`. */
+  const stated = (rows: ReadonlyArray<EvidenceRow>, now = NOW): EvidenceFigures => {
+    const count = (result: string): number => rows.filter((row) => row.result === result).length;
+    const [applied, violated] = [count("applied"), count("violated")];
+    const last = rows.at(-1)?.timestamp ?? null;
+    const { value, band } = computeConfidence(applied, violated, last, cfg, now);
+    return {
+      applied_count: applied,
+      violated_count: violated,
+      last_evidence_at: last,
+      confidence: band,
+      confidence_value: Math.round(value * 10_000) / 10_000,
+    };
+  };
+
+  test("nothing withheld leaves the stored figures as they are", () => {
+    const rows = [use("01", "applied"), use("02", "violated")];
+    const stored = stated(rows);
+    expect(evidenceShown(stored, rows, cfg, false)).toBe(stored);
+  });
+
+  test("the figures are those of a pass that never saw the withheld uses", () => {
+    const open = [use("01", "applied"), use("03", "applied"), use("05", "violated")];
+    const withheld = [use("02", "applied", false), use("10", "applied", false)];
+    const rows = [...open, ...withheld].toSorted((a, b) => a.timestamp.localeCompare(b.timestamp));
+    const { confidence_value: value, ...rest } = evidenceShown(stated(rows), rows, cfg, false);
+    const { confidence_value: expected, ...figures } = stated(open);
+    expect(rest).toEqual(figures);
+    expect(value).toBeCloseTo(expected!, 3);
+  });
+
+  test("a rule whose uses are all withheld was never used", () => {
+    const rows = [use("01", "applied", false), use("02", "applied", false)];
+    expect(evidenceShown(stated(rows), rows, cfg, false)).toEqual({
+      applied_count: 0,
+      violated_count: 0,
+      last_evidence_at: null,
+      confidence: "low",
+      confidence_value: null,
+    });
+  });
+
+  test("a withheld use after the last pass is taken off live counts alone", () => {
+    const counted = [use("01", "applied"), use("02", "applied")];
+    const rows = [...counted, use("12", "applied", false)];
+    const stored = stated(counted);
+    expect(evidenceShown(stored, rows, cfg, false)).toBe(stored);
+    const live = { ...stored, applied_count: 3 };
+    expect(evidenceShown(live, rows, cfg, true)).toEqual(stored);
   });
 });

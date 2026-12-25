@@ -91,6 +91,7 @@ import {
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { readLaneBase } from "../store/lane-standing.ts";
+import { inheritedVisibility } from "../store/private-page.ts";
 import { assertCreateMatchAtReach } from "../store/lane-reach-guard.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 
@@ -315,7 +316,8 @@ export function intakePledges(
   // (`confidentiality: secret`) reserves the derived pledge pages too -
   // their evidence fields quote the source, so the quotes inherit the
   // reservation.
-  const visibility = strictestVisibilityOf([remoteDenyVisibilityTokens(sourceMeta)]);
+  const declared = remoteDenyVisibilityTokens(sourceMeta);
+  const visibility = strictestVisibilityOf([inheritedVisibility(sourceAbs, vault, declared)]);
 
   const prepared: PreparedIntakeItem[] = [];
   const storedIdentityIndex = pledgeIdentityIndex(vault, opts.readable);

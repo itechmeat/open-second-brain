@@ -196,7 +196,7 @@ function replacesPrivateAspect(vault: string, slug: string): boolean {
   }
   const page = exactStatePath(vault, slug);
   if (!existsSync(page)) return false;
-  if (isPrivatePageFile(page)) return true;
+  if (isPrivatePageFile(page, vault)) return true;
   try {
     const current = readExactState(vault, slug);
     return rowNamesPrivatePage(vault, { aspect: slug, value: current?.value ?? "" });

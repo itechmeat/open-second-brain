@@ -15,6 +15,7 @@ import { diffAgentSources, type AgentSourceDiffMode } from "../../core/audit/age
 import {
   AGENT_SOURCE_CONTRIBUTION_KINDS,
   isAgentSourceContributionKind,
+  type AgentSourceContribution,
   type AgentSourceContributionKind,
 } from "../../core/audit/agent-source/types.ts";
 import { MCPError } from "../protocol.ts";
@@ -23,13 +24,12 @@ import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceStrList, coerceInt } from "../coerce.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/answers/offset-cursor.ts";
-import { deliveryView, recordReadable, requestRefView } from "./reach-events.ts";
+import { recordDelivery, recordReadable, requestRefView } from "./reach-events.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { pageKeepAtContextReach } from "./reach-readable.ts";
 import { cursorOffsetArg } from "./pagination.ts";
-import { shapeContribution } from "./query-serialize.ts";
+import { recordParsers, shapeContribution } from "./query-serialize.ts";
 import { preferenceOwner } from "../../core/paths/index.ts";
 
 export async function toolBrainAgentDiff(
@@ -70,20 +70,34 @@ export async function toolBrainAgentDiff(
   // topic map, shared/unique topics) are computed over the whole matched
   // set, so they do not move between pages: the limit bounds the
   // returned contributions and the paging, never the comparison.
+  // Delivery shaping (delivery-trust, lane A): the same rule the twin
+  // query tool applies, through the request's one binding.
+  const { vault } = ctx;
+  const view = reachView(vault, contextReach(ctx));
+  const delivery = await recordDelivery(ctx, view, vault);
+  const shape = (c: AgentSourceContribution) => shapeContribution(delivery, c);
+  const log = readAllLogEntries(vault);
   const result = diffAgentSources(
-    ctx.vault,
+    vault,
     {
-      readAllLogEntries,
+      readAllLogEntries: () => log,
       memoryFolderPages: rules.memoryFolderPages,
-      parseSignalPage: rules.parseSignalPage,
-      parsePreferenceMeta: rules.parsePreferenceMeta,
-      parseRetiredMeta: rules.parseRetiredMeta,
+      ...recordParsers(
+        delivery,
+        {
+          parseSignalPage: rules.parseSignalPage,
+          parsePreferenceMeta: rules.parsePreferenceMeta,
+          parseRetiredMeta: rules.parseRetiredMeta,
+        },
+        () => log,
+      ),
       preferenceOwner,
     },
     {
       ...(mode !== null ? { mode } : {}),
       ...(ownerScope !== null ? { ownerScope } : {}),
-      view: reachView(ctx.vault, contextReach(ctx)),
+      view,
+      ...(delivery.records === null ? {} : { asShown: shape }),
       agents: coerceStrList(args, "agents"),
       ...(topic !== null ? { topic } : {}),
       ...(query !== null ? { query } : {}),
@@ -92,9 +106,6 @@ export async function toolBrainAgentDiff(
     },
   );
   const page = pageSlice(result.contributions, offset, limit);
-  // Delivery shaping (delivery-trust, lane A): the same rule the twin
-  // query tool applies, through the request's one binding.
-  const delivery = deliveryView(ctx);
   return {
     mode: result.mode,
     diff_mode: result.diff_mode,
@@ -106,7 +117,7 @@ export async function toolBrainAgentDiff(
     topic_map: result.topic_map,
     total_matched: result.total_matched,
     returned: page.items.length,
-    contributions: page.items.map((c) => shapeContribution(delivery, ctx.vault, c)),
+    contributions: page.items.map(shape),
     summary: result.summary,
     next_cursor: page.next_cursor,
   };
@@ -164,6 +175,7 @@ export async function toolBrainBacklinks(
     .openLinkGraph()
     .backlinks();
   const { storePagesIn } = await (await import("../../core/rules/index.ts")).openRules().pages();
+  const view = reachView(ctx.vault, contextReach(ctx));
   const index = buildBacklinkIndex(
     ctx.vault,
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY)
@@ -171,6 +183,7 @@ export async function toolBrainBacklinks(
     {
       policy: { storePagesIn },
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      refs: view,
     },
   );
   // The same reasoning one rule over: a ref names the artifact that WROTE
@@ -183,8 +196,7 @@ export async function toolBrainBacklinks(
   // The target is asked under every spelling its record answers to, so a
   // retired record (on disk only as `ret-x`) asked for as `pref-x` is the
   // reserved page it is, not an absent one whose log backlinks are listed.
-  const view = reachView(ctx.vault, contextReach(ctx));
-  const refs = view.row(...recordRefs(target))
+  const refs = recordReadable(view, target)
     ? (index.get(target) ?? []).filter((r) => view.visible(r.source))
     : [];
   const unparsed = index.unparsed

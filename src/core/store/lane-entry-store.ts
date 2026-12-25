@@ -596,10 +596,10 @@ export function fileTakenIn(vault: string, path: string): boolean {
 }
 
 /**
- * Whether a caller below local reach may not be told of the file at `path`,
- * of which the store may hold nothing: it is marked private, or cannot be
+ * Whether a caller below local reach may not be told of the file at `path` of
+ * `vault`, of which the store may hold nothing: it is private, or cannot be
  * read. The store holds no record the reach guard of a lane write could judge.
  */
-export function leftFileWithheld(path: string): boolean {
-  return privateWithheld() && isPrivatePageFile(path);
+export function leftFileWithheld(vault: string, path: string): boolean {
+  return privateWithheld() && isPrivatePageFile(path, vault);
 }

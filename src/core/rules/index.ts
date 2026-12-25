@@ -17,6 +17,7 @@ export type {
   RulesDiagnosticWorkGroup,
   RulesCaptureGroup,
   RulesChecksGroup,
+  RulesEvidenceFiguresGroup,
   RulesDigestsGroup,
   RulesEvidenceGroup,
   RulesExpiryGroup,
@@ -54,6 +55,7 @@ export type {
 export type { AppendApplyEvidenceInput, AppendApplyEvidenceOptions } from "./apply-evidence.ts";
 export type { CaptureBoundary, SessionCaptureDecision } from "./capture-boundary.ts";
 export type { RuleCallerPort, RuleClaimsPort } from "./claims-port.ts";
+export type { EvidenceFigures, EvidenceRow, RuleShown } from "./confidence.ts";
 export type { DeadLetterPayload, DeadLetterRecord } from "./dead-letter.ts";
 export type { EvidenceDay } from "./evidence-read.ts";
 export type { CollectEvidenceOptions, CollectedEvidence } from "./evidence.ts";

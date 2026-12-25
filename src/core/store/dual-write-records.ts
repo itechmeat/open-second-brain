@@ -68,7 +68,7 @@ function textOf(value: unknown): string | null {
 export function isPrivatePreference(vault: string | null, slug: string): boolean {
   if (vault === null || judgesFromStore(vault)) return storePreferenceIdIsPrivate(`pref-${slug}`);
   for (const path of [preferencePath(vault, slug), retiredPath(vault, slug)]) {
-    if (existsSync(path) && isPrivatePageFile(path)) return true;
+    if (existsSync(path) && isPrivatePageFile(path, vault)) return true;
   }
   return false;
 }

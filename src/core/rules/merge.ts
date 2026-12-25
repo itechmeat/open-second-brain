@@ -260,7 +260,7 @@ export function mergePreferences(
   // The page of an open keep takes over no signal that is private: its link
   // names it. The retired drop still lists them all. Once switched no page is
   // written, and the records of the merge go where their references belong.
-  const keepOpen = !storeOnly && !isPrivatePageFile(keepPath);
+  const keepOpen = !storeOnly && !isPrivatePageFile(keepPath, vault);
   const merged_evidenced_by = mergeEvidencedBy(
     keep.evidenced_by,
     keepOpen
@@ -449,7 +449,7 @@ export function mergePreferences(
         private: () =>
           (storeOnly
             ? (storePreferenceEntry(keepSlug)?.private ?? true)
-            : isPrivatePageFile(keepPath)) || isPrivatePreference(vault, dropSlug),
+            : isPrivatePageFile(keepPath, vault)) || isPrivatePreference(vault, dropSlug),
       },
       { now },
     );

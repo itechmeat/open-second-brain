@@ -13,7 +13,8 @@ import { gatedOwnerScopeView } from "../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
 import { reachView } from "../core/sources/reach-view.ts";
 import { resolvedTransportReach, type TransportReach } from "../core/paths/index.ts";
-import { deliveryView } from "./brain/reach-events.ts";
+import { deliveryView, type RecordDelivery, recordDelivery } from "./brain/reach-events.ts";
+import type { ServerContext } from "./tool-contract.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
@@ -139,13 +140,27 @@ export function deliveryFor(
   ctx: ResourceContext,
   view: RequestView,
 ): ReturnType<typeof deliveryView> {
-  return deliveryView({
+  return deliveryView(readerContext(ctx, view));
+}
+
+/** The same binding for a read that serves the fields of a rule or a signal. */
+export function recordDeliveryFor(
+  ctx: ResourceContext,
+  view: RequestView,
+): Promise<RecordDelivery> {
+  return recordDelivery(readerContext(ctx, view), view.refs, ctx.vault);
+}
+
+/** A resource read as the request the delivery bindings of the tools take. */
+function readerContext(ctx: ResourceContext, view: RequestView): ServerContext {
+  return {
     vault: ctx.vault,
     configPath: null,
     repoRoot: null,
     reach: view.reach,
     protectToOwner: restrictToOwner,
-  });
+    ...(ctx.agentName === undefined ? {} : { agentName: ctx.agentName }),
+  };
 }
 
 // ----- URI parsing ---------------------------------------------------------

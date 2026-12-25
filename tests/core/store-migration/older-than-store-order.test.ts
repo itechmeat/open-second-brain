@@ -741,7 +741,7 @@ describe("a file beside a private page of the store", () => {
       rollback(a.vault);
       const restored = join(a.vault, PAGE);
       expect(readFileSync(restored, "utf8")).toContain(STORE);
-      expect(isPrivatePageFile(restored)).toBe(true);
+      expect(isPrivatePageFile(restored, a.vault)).toBe(true);
     },
   );
 

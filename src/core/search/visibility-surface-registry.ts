@@ -187,7 +187,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "because a topic resolves to exactly one preference and filtering afterwards would report a " +
       "topic as having no rule whenever a reserved one sorted first; the signals, the log events " +
       "and the preference-mode lookup are filtered through reachView, and a reserved preference " +
-      "answers with the message an absent one produces, a reserved id with the row of an absent one. Delivery shaping (delivery-trust, lane " +
+      "answers with the message an absent one produces, a reserved id with the row of an absent one. " +
+      "What an open record says of a withheld page (its references, the links in its texts, the uses in " +
+      "its counts) is judged by the record delivery of the request (mcp/brain/record-at-reach.ts). Delivery shaping (delivery-trust, lane " +
       "A): the preference and topic payload bodies are fenced at remote reach through the " +
       "shared delivery binding (one reach resolution and one frontmatter cache per request), " +
       "byte-identical at local reach; the log-entry serializers are the stated boundary and " +
@@ -571,7 +573,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "A): note-write contribution bodies (and the principle their data block echoes) are " +
       "fenced at remote reach through the shared delivery binding, byte-identical at local " +
       "reach; log rows are the stated boundary and stay untouched. " +
-      "Residual: a reserved record whose id equals a public one shares its answers.",
+      "The references, topic and figures of an open record are judged as it is read " +
+      "(recordParsers in mcp/brain/query-serialize.ts), so the roster and the text filter see " +
+      "only what the caller is shown.",
   },
   {
     surface: "brain_writes",
@@ -606,8 +610,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "naming a page the caller may not read at its reach is dropped before any count or topic " +
       "map is built; ownership is gated by the GATED server identity. Delivery shaping " +
       "(delivery-trust, lane A): contribution bodies are fenced at remote reach through the " +
-      "same shared delivery binding, byte-identical at local reach. " +
-      "The residual of brain_agent_query holds here too.",
+      "same shared delivery binding, byte-identical at local reach. Its records are judged as " +
+      "those of brain_agent_query are.",
   },
   {
     surface: "brain_anticipatory_context",

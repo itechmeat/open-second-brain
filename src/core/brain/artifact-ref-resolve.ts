@@ -8,14 +8,15 @@
  * layer can resolve references the same way: the brain store's partition
  * rule for log events (`store/reference-privacy.ts`) is reached from the
  * log appender, and the view module imports a search type the log must
- * not depend on. This module imports nothing above `brain/paths.ts`.
+ * not depend on. This module imports nothing above `brain/paths.ts` and the
+ * frontmatter parser (`vault.ts`).
  */
 
-import { isAbsolute, join } from "node:path";
-import { existsSync, statSync } from "node:fs";
+import { isAbsolute, join, posix } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 
 import { pathIsInside, posixRel, vaultRelative } from "../path-safety.ts";
-import type { FrontmatterMap } from "../text/index.ts";
+import { type FrontmatterMap, topicKey } from "../text/index.ts";
 import {
   laneFoldIncomplete,
   type LaneFolded,
@@ -27,9 +28,24 @@ import { memoryEntities, memoryFromStore, memoryRelOf } from "../store/read/memo
 import type { StoreEntities } from "../store/read/store-entities.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
-import { BRAIN_DECISIONS_REL, BRAIN_SOURCES_REL } from "./path-constants.ts";
+import { matchFrontmatterBlock, parseFrontmatterText, vaultNoteNames } from "../vault.ts";
+import {
+  BRAIN_ARCHIVED_SIGNALS_REL,
+  BRAIN_DECISIONS_REL,
+  BRAIN_INBOX_REL,
+  BRAIN_PENDING_REL,
+  BRAIN_PREFERENCES_REL,
+  BRAIN_PROCESSED_REL,
+  BRAIN_RETIRED_REL,
+  BRAIN_SOURCES_REL,
+} from "./path-constants.ts";
 import { type BrainDirs, brainDirs } from "./paths.ts";
-import { ANCHORED_WIKILINK_RE, stripWikilinkDecoration } from "./wikilink.ts";
+import {
+  ANCHORED_WIKILINK_RE,
+  PREF_ID_PREFIX,
+  RETIRED_ID_PREFIX,
+  stripWikilinkDecoration,
+} from "./wikilink.ts";
 
 /**
  * What resolving a bare id needs to know about the vault: whether its
@@ -55,6 +71,13 @@ export interface ArtifactRefScope {
    * {@link laneRefMatch} answers `unknown` for a lane-shaped reference.
    */
   readonly lanesUnknown: () => boolean;
+  /**
+   * Whether one of `folders` may hold a page `<id>.md`, from one listing of
+   * them ({@link listedOnce}). Absent, the disk is asked for each id.
+   */
+  readonly mayHold?: (folders: ReadonlyArray<string>, id: string) => boolean;
+  /** Whether the vault may hold the first folder of `path`, from the same listing. */
+  readonly mayLead?: (path: string) => boolean;
 }
 
 /**
@@ -468,6 +491,53 @@ export function artifactRefScope(
   };
 }
 
+/**
+ * `scope` with the vault and the folders of the id pages listed once, for a
+ * reader that judges the texts of a whole log: most of them are sentences that
+ * name no page, and asking the disk for each in every folder costs more than
+ * reading the log. A page made after the listing is found by the id of a record
+ * alone, so a writer that refers to the pages it makes keeps the scope as it is.
+ */
+export function listedOnce(vault: string, scope: ArtifactRefScope): ArtifactRefScope {
+  let pages: ReadonlySet<string> | null | undefined;
+  let top: ReadonlySet<string> | null | undefined;
+  return {
+    ...scope,
+    mayHold: (folders, id) => {
+      // A record made after the listing is asked for by its id.
+      if (/^(?:pref|ret|sig|decision)-/u.test(id)) return true;
+      if (pages === undefined) pages = namesIn(folders);
+      return mayBeOneOf(pages, `${id}${MARKDOWN_EXT}`);
+    },
+    mayLead: (path) => {
+      if (top === undefined) top = namesIn([vault]);
+      // The path the disk would be asked for: `drafts/../notes/a` is in `notes`.
+      const [first = "", ...rest] = posix.normalize(path).split("/");
+      return first === "" || rest.length === 0 || mayBeOneOf(top, first);
+    },
+  };
+}
+
+/** The spelling two names share when some file system takes them for one. */
+const sameName = (name: string): string => name.normalize("NFC").toLowerCase().toUpperCase();
+
+/** Whether `name` can be one of the listed `names`; Windows drops a last dot or space and has short names. */
+const mayBeOneOf = (names: ReadonlySet<string> | null, name: string): boolean =>
+  names === null || /~|[. ]$/u.test(name) || names.has(sameName(name));
+
+/** The names in `folders`, or `null` when one that is there cannot be listed. */
+function namesIn(folders: ReadonlyArray<string>): ReadonlySet<string> | null {
+  const names = new Set<string>();
+  for (const folder of folders) {
+    try {
+      for (const name of readdirSync(folder)) names.add(sameName(name));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") return null;
+    }
+  }
+  return names;
+}
+
 /** The `.md` extension every Brain artifact id resolves through. */
 const MARKDOWN_EXT = ".md";
 
@@ -550,12 +620,13 @@ function artifactPath(
   const memoryDirs = fromStore
     ? []
     : [dirs.preferences, dirs.retired, dirs.inbox, dirs.processed, dirs.archived, dirs.pending];
-  for (const dir of [
+  const folders = [
     ...memoryDirs,
     join(vault, BRAIN_SOURCES_REL),
     dirs.entities,
     join(vault, BRAIN_DECISIONS_REL),
-  ]) {
+  ];
+  for (const dir of scope.mayHold?.(folders, id) === false ? [] : folders) {
     const abs = join(dir, `${id}${MARKDOWN_EXT}`);
     // The visibility predicate speaks vault-relative POSIX paths - the
     // form a path-shaped reference already carries. Handing it the native
@@ -587,6 +658,8 @@ function artifactPath(
  * traversal-shaped reference never reaches the filesystem outside it.
  */
 function pageCandidate(vault: string, bare: string, scope: ArtifactRefScope): string | null {
+  // A sentence with a path in it leads nowhere either.
+  if (!bare.startsWith(BRAIN_PREFIX) && scope.mayLead?.(bare) === false) return null;
   if (isVaultFile(vault, bare)) return bare;
   // A store-held lane entry is no file: the path as written names it when
   // the store holds one there (a `.json` session file, for one), before
@@ -678,4 +751,253 @@ export function resolveArtifactRef(
   if (bare.endsWith(MARKDOWN_EXT)) return bare;
   if (bare.includes("/")) return pageCandidate(vault, bare, scope);
   return artifactPath(vault, bare, scope, laneMatch);
+}
+
+// ----- What else a text calls a page by ---------------------------------------
+//
+// Beside the path and the file name a reference resolves to: the id a memory
+// page declares while its file has another name, the topic it is about, and
+// the name or the alias of a note. The log rule (`log-events-at-reach.ts`)
+// asks for the pages here and asks its view about each one found: this gives
+// paths and no verdict.
+//
+// Everything is worked out on first use and kept for the life of the view:
+// the folders are listed for the first id, and the heads of the memory pages
+// are read for the first id no file has, or the first topic. One request reads
+// each head once however long its log is.
+
+/** The head of one memory page. */
+export interface MemoryPageHead {
+  /** Vault-relative path, `/`-separated. */
+  readonly rel: string;
+  readonly meta: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * One page of a rule. A slug can be used again after its rule was retired, so
+ * a rule has a page for each retirement (`ret-<slug>`, `ret-<slug>-2`, ...)
+ * and the live one, and `pref-<slug>` was the id of each of them in its time.
+ */
+export interface RuleLife {
+  /** The name of the page. */
+  readonly name: string;
+  /** When the rule was made, in ms; `null` when the page does not say. */
+  readonly began: number | null;
+  /** When it was retired; `Infinity` for the live one, `null` when the page does not say. */
+  readonly ended: number | null;
+}
+
+/** The pages a name stands for, by their vault-relative paths. */
+export interface NamedPages {
+  /** Whether a memory page has the name `id`. */
+  readonly hasPage: (id: string) => boolean;
+  /** The memory pages that declare `id` as their own. */
+  readonly declaring: (id: string) => ReadonlyArray<string>;
+  /** The memory pages about `topic`, whatever its spelling. */
+  readonly onTopic: (topic: string) => ReadonlyArray<string>;
+  /** The pages the rule `slug` has had, one after another ({@link RuleLife}). */
+  readonly lives: (slug: string) => ReadonlyArray<RuleLife>;
+  /** The notes called `name`. */
+  readonly notes: (name: string) => ReadonlyArray<string>;
+  /** Whether a file, a memory record or a lane entry is at `path`, vault-relative or absolute. */
+  readonly hasPath: (path: string) => boolean;
+}
+
+/** Where the names come from: the page files, or the records of the store. */
+export interface NamedPagesSource {
+  /** The names of the memory pages, without `.md`. */
+  readonly names: () => ReadonlySet<string>;
+  readonly heads: () => ReadonlyArray<MemoryPageHead>;
+  /** The root the lane entries are read under. */
+  readonly root: string;
+  /** Whether that root is a vault with notes and files in it. */
+  readonly hasNotes: boolean;
+}
+
+const PAGE_EXT = ".md";
+
+/** The folders of the memory pages. */
+const MEMORY_FOLDERS: ReadonlyArray<string> = Object.freeze([
+  BRAIN_PREFERENCES_REL,
+  BRAIN_RETIRED_REL,
+  BRAIN_INBOX_REL,
+  BRAIN_PROCESSED_REL,
+  BRAIN_ARCHIVED_SIGNALS_REL,
+  BRAIN_PENDING_REL,
+]);
+
+/** The page of a second or later retirement (`collisionCandidateName`), its number cut off. */
+const LATER_RETIREMENT_RE = /^ret-(.+)-(?:[2-9]|[1-9]\d+)$/u;
+
+const nameOf = (rel: string): string => posix.basename(rel, PAGE_EXT);
+
+const textOf = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+/** `make` called once, when its value is first asked for. */
+function once<T>(make: () => T): () => T {
+  let held: { readonly value: T } | undefined;
+  return () => (held ??= { value: make() }).value;
+}
+
+function gather(into: Map<string, string[]>, key: string, rel: string): void {
+  if (key === "") return;
+  const held = into.get(key);
+  if (held === undefined) into.set(key, [rel]);
+  else held.push(rel);
+}
+
+const NONE: ReadonlyArray<string> = Object.freeze([]);
+
+/** The {@link NamedPages} of one source. */
+export function namedPagesOf({ names, heads, root, hasNotes }: NamedPagesSource): NamedPages {
+  const named = once(names);
+  const byId = once(() => {
+    const out = new Map<string, string[]>();
+    for (const { rel, meta } of heads()) gather(out, textOf(meta["id"]), rel);
+    return out;
+  });
+  const byTopic = once(() => {
+    const out = new Map<string, string[]>();
+    for (const { rel, meta } of heads()) {
+      const topic = textOf(meta["topic"]);
+      if (topic !== "") gather(out, topicKey(topic), rel);
+    }
+    return out;
+  });
+  const byName = once(() => new Map(heads().map(({ rel, meta }) => [nameOf(rel), meta] as const)));
+  const noteNames = once(() => (hasNotes ? vaultNoteNames(root) : null));
+  const aliasesOf = (name: string): ReadonlyArray<unknown> => {
+    const aliases = byName().get(name)?.["aliases"];
+    return Array.isArray(aliases) ? aliases : [];
+  };
+  const laterNames = once(() => {
+    const out = new Map<string, string[]>();
+    for (const name of named()) {
+      const base = LATER_RETIREMENT_RE.exec(name)?.[1];
+      if (base !== undefined) gather(out, base, name);
+    }
+    return out;
+  });
+  /** The retired pages of `slug`. `ret-tea-2` is one of `tea` or of `tea-2`: its aliases say. */
+  const retiredNames = (slug: string): string[] => {
+    const id = `${PREF_ID_PREFIX}${slug}`;
+    const first = `${RETIRED_ID_PREFIX}${slug}`;
+    const base = LATER_RETIREMENT_RE.exec(first)?.[1];
+    // The first page may be older than the alias.
+    const isOwn = (): boolean =>
+      base === undefined ||
+      aliasesOf(first).includes(id) ||
+      !aliasesOf(first).includes(`${PREF_ID_PREFIX}${base}`);
+    const later = (laterNames().get(slug) ?? []).filter((name) => aliasesOf(name).includes(id));
+    return named().has(first) && isOwn() ? [first, ...later] : later;
+  };
+  const momentOf = (name: string, field: string): number | null => {
+    const at = Date.parse(textOf(byName().get(name)?.[field]));
+    return Number.isNaN(at) ? null : at;
+  };
+  const lives = new Map<string, ReadonlyArray<RuleLife>>();
+  return Object.freeze({
+    hasPage: (id: string) => named().has(id),
+    declaring: (id: string) => byId().get(id) ?? NONE,
+    onTopic: (topic: string) => {
+      const key = topicKey(topic);
+      return key === "" ? NONE : (byTopic().get(key) ?? NONE);
+    },
+    lives: (slug: string) => {
+      let held = lives.get(slug);
+      if (held === undefined) {
+        const live = `${PREF_ID_PREFIX}${slug}`;
+        held = [...retiredNames(slug), ...(named().has(live) ? [live] : [])].map((name) => ({
+          name,
+          // Both are read from the head, and only when a moment is asked for.
+          get began() {
+            return momentOf(name, "created_at");
+          },
+          get ended() {
+            return name === live ? Infinity : momentOf(name, "retired_at");
+          },
+        }));
+        lives.set(slug, held);
+      }
+      return held;
+    },
+    notes: (name: string) => noteNames()?.named(name) ?? NONE,
+    hasPath: (path: string) => {
+      const rel = isAbsolute(path) ? vaultRelative(path, root) : posixRel(path);
+      return (
+        (hasNotes && isFileIn(root, rel)) ||
+        (MEMORY_FOLDERS.includes(posix.dirname(rel)) && named().has(nameOf(rel))) ||
+        storeLaneEntryAt(root, rel) !== null
+      );
+    },
+  });
+}
+
+function isFileIn(vault: string, rel: string): boolean {
+  const path = join(vault, rel);
+  if (!pathIsInside(path, vault)) return false;
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The {@link NamedPages} of a vault whose references resolve through `scope`:
+ * the page files, or the records of the store on a machine that keeps its
+ * memory there.
+ */
+export function vaultNamedPages(vault: string, scope: ArtifactRefScope): NamedPages {
+  const files = once(() => MEMORY_FOLDERS.flatMap((folder) => pageFiles(vault, folder)));
+  const records = once(() => storeHeads(scope));
+  return namedPagesOf({
+    root: vault,
+    hasNotes: true,
+    names: () =>
+      new Set((scope.fromStore() ? records().map(({ rel }) => rel) : files()).map(nameOf)),
+    heads: once(() =>
+      scope.fromStore()
+        ? records()
+        : files().map((rel) => ({ rel, meta: fileHead(join(vault, ...rel.split("/"))) })),
+    ),
+  });
+}
+
+/** The page files of one folder, by their vault-relative paths; none when it cannot be listed. */
+function pageFiles(vault: string, folder: string): string[] {
+  try {
+    return readdirSync(join(vault, ...folder.split("/")))
+      .filter((name) => name.endsWith(PAGE_EXT))
+      .map((name) => posix.join(folder, name));
+  } catch {
+    return [];
+  }
+}
+
+/** The head of a page file; one that cannot be read declares nothing. */
+function fileHead(path: string): FrontmatterMap {
+  try {
+    const text = readFileSync(path, "utf8");
+    const length = matchFrontmatterBlock(text)?.length ?? 0;
+    return length === 0 ? {} : parseFrontmatterText(text.slice(0, length))[0];
+  } catch {
+    return {};
+  }
+}
+
+/** The heads the memory records of the store stand for. */
+function storeHeads(scope: ArtifactRefScope): MemoryPageHead[] {
+  const entities = scope.entities();
+  if (entities === null) return [];
+  const heads: MemoryPageHead[] = [];
+  for (const [id, { state }] of entities.preferences) {
+    const rel = memoryRelOf(entities, id) ?? memoryRelOf(entities, id.replace(/^pref-/u, "ret-"));
+    if (rel !== null) heads.push({ rel, meta: { ...state.fields, id: nameOf(rel) } });
+  }
+  for (const [id, { frontmatter }] of entities.signals) {
+    const rel = memoryRelOf(entities, id);
+    if (rel !== null) heads.push({ rel, meta: { ...frontmatter, id } });
+  }
+  return heads;
 }

@@ -48,7 +48,7 @@ export const laneEntryItem: RecordFromItem = (vault, item) => {
   // operator wrote it, not under an invented empty `---` block.
   const raw = rawToKeep(entry.path, entry.raw, entry.fields, entry.text);
   const isPrivate =
-    (isPage ? isPrivatePageFile(entry.path) : isPrivateFrontmatter(entry.fields)) ||
+    (isPage ? isPrivatePageFile(entry.path, vault) : isPrivateFrontmatter(entry.fields)) ||
     rowNamesPrivatePage(vault, lanePrivacyRow(entry.fields, entry.text, raw), ENTRY_OPAQUE_FIELDS);
   const authority =
     entry.lane === STANDING_RULE_LANE || pageRecordsHumanDecision(entry.fields)

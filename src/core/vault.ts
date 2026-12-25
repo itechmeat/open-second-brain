@@ -49,10 +49,12 @@
 import { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "./fs/index.ts";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
@@ -73,7 +75,12 @@ import {
 } from "./integrity/index.ts";
 import { pathIsInside, vaultRelative } from "./path-safety.ts";
 import { TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
-import { isGeneratedListRel } from "./brain/path-constants.ts";
+import {
+  BRAIN_SKILLS_REL,
+  isGeneratedListRel,
+  SKILL_FILE_NAME,
+  SWITCHED_SKILLS_DIR,
+} from "./brain/path-constants.ts";
 import {
   judgedFrontmatter,
   pageVisibility,
@@ -1578,6 +1585,132 @@ export function quotesReadable(
   });
 }
 
+/** What a page says of itself to a reader on another machine. */
+export type PageMark = "open" | "withheld";
+
+/** {@link pageMark} of the skill in `folder`; `null` when it holds no `SKILL.md`. */
+export function skillFolderMark(folder: string): PageMark | null {
+  return pageMark(join(folder, SKILL_FILE_NAME));
+}
+
+/**
+ * Whether the page at the absolute path `file` is open to a reader on another
+ * machine by its own head; `null` when no file is there. One that is there and
+ * cannot be read is withheld.
+ */
+export function pageMark(file: string): PageMark | null {
+  let text: string;
+  try {
+    // Most folders asked about hold none, and a failed read costs more.
+    if (statSync(file, { throwIfNoEntry: false }) === undefined) return null;
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    return code === "ENOENT" || code === "ENOTDIR" ? null : "withheld";
+  }
+  const tokens = remoteDenyVisibilityTokens(parseFrontmatterText(text)[0]);
+  return isRemotelyReadable(tokens, TRANSPORT_REACH.remote) ? "open" : "withheld";
+}
+
+/**
+ * Whether the file at an absolute path lies in a skill that is withheld from a
+ * reader on another machine, at any depth and in any folder: the files beside a
+ * `SKILL.md` carry no mark of their own. The root of the vault is no skill. The
+ * folders of the path as given are asked, and those of the place it really is,
+ * so a link to such a file is judged as the file; a caller that knows its paths
+ * hold no link passes `throughLinks` false. Each folder is asked once for the
+ * life of the returned function.
+ */
+export function insideWithheldSkill(
+  vaultDir: string,
+  throughLinks = true,
+): (file: string) => boolean {
+  const root = resolve(vaultDir);
+  const asked = new Map<string, boolean>();
+  const withheld = (folder: string, top: string): boolean => {
+    if (folder === top || dirname(folder) === folder) return false;
+    let answer = asked.get(folder);
+    if (answer === undefined) {
+      answer = withheld(dirname(folder), top) || skillFolderMark(folder) === "withheld";
+      asked.set(folder, answer);
+    }
+    return answer;
+  };
+  const real = new Map<string, string | null>();
+  const realPath = (path: string): string | null => {
+    let found = real.get(path);
+    if (found === undefined) {
+      found = realPathOf(path);
+      real.set(path, found);
+    }
+    return found;
+  };
+  const reallyWithheld = (file: string): boolean => {
+    const folder = realPath(dirname(file));
+    // A place that is not there holds nothing to tell.
+    if (folder === null) return false;
+    const named = join(folder, basename(file));
+    const target = unlessAbsent(() => lstatSync(named))?.isSymbolicLink()
+      ? realPathOf(named)
+      : named;
+    // Where the path holds no link, its folders have been asked already.
+    if (target === null || target === file) return false;
+    const top = realPath(root);
+    return top !== null && withheld(dirname(target), top);
+  };
+  return (path) => {
+    const file = resolve(path);
+    if (withheld(dirname(file), root)) return true;
+    try {
+      return throughLinks && reallyWithheld(file);
+    } catch {
+      // It cannot be told where the file is.
+      return true;
+    }
+  };
+}
+
+/** The place `path` leads to; `null` when nothing is there. */
+function realPathOf(path: string): string | null {
+  return unlessAbsent(() => realpathSync.native(path));
+}
+
+/** What `look` finds; `null` when nothing is at the place, a file on the way to it included. */
+function unlessAbsent<T>(look: () => T): T | null {
+  try {
+    return look();
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT" || code === "ENOTDIR") return null;
+    throw error;
+  }
+}
+
+/** The key by which a staged rewrite names the skill whose text it replaces. */
+export const REWRITES_SKILL_KEY = "rewrites_skill";
+
+/**
+ * May a reader on another machine see a page with this frontmatter, for the
+ * skill it rewrites? A staged rewrite repeats that skill, so it is shown only
+ * beside an open one: not when the skill is withheld, and not when it is gone
+ * and can no longer say. Any other page rewrites none. `alsoIn` are folders of
+ * skills beside those of the vault.
+ */
+export function rewrittenSkillOpen(
+  vaultDir: string | null,
+  meta: FrontmatterMap,
+  alsoIn: () => ReadonlyArray<string> = () => [],
+): boolean {
+  const name = meta[REWRITES_SKILL_KEY];
+  if (meta["kind"] !== "brain-skill-proposal" || name === undefined) return true;
+  if (typeof name !== "string" || !/^[^./\\][^/\\]*$/u.test(name)) return false;
+  const own = [BRAIN_SKILLS_REL, SWITCHED_SKILLS_DIR].map((rel) => join(vaultDir ?? "", rel));
+  const marks = [...(vaultDir === null ? [] : own), ...alsoIn()].map((root) =>
+    skillFolderMark(join(root, name)),
+  );
+  return marks.includes("open") && !marks.includes("withheld");
+}
+
 /** Notes by the `id:` they declare. */
 export function declaredNoteIds(
   notes: Iterable<{ readonly rel: string; readonly meta: FrontmatterMap }>,
@@ -1631,7 +1764,9 @@ export function declaredNoteIds(
  * A page is dropped with any note it quotes or restates
  * ({@link quotesReadable}), over the same walk. Below local reach a page that
  * lists the notes of the vault ({@link isGeneratedListRel}) is dropped too: its
- * frontmatter alone may name a private one.
+ * frontmatter alone may name a private one. So is a file of a skill that is
+ * withheld ({@link insideWithheldSkill}) and a rewrite of one
+ * ({@link rewrittenSkillOpen}).
  */
 export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): VaultPage[] {
   const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
@@ -1642,11 +1777,16 @@ export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): V
     sink: opts.notices,
     site: opts.site ?? LIST_VAULT_PAGES_SITE,
   });
-  const readable = walked.filter((w) =>
-    isRemotelyReadable(
-      w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata),
-      opts.reach,
-    ),
+  // The walk follows no link.
+  const inWithheldSkill = insideWithheldSkill(vaultDir, false);
+  const readable = walked.filter(
+    (w) =>
+      isRemotelyReadable(
+        w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata),
+        opts.reach,
+      ) &&
+      (opts.reach === TRANSPORT_REACH.local ||
+        (!inWithheldSkill(w.page.path) && rewrittenSkillOpen(vaultDir, w.page.metadata))),
   );
   const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach)
     .filter(

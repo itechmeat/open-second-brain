@@ -19,7 +19,11 @@ import {
   REMOTE_DENY_VISIBILITY_TOKEN,
   remoteDenyVisibilityTokens,
 } from "../../../core/paths/index.ts";
-import { parseFrontmatter, parseFrontmatterText } from "../../../core/vault.ts";
+import {
+  insideWithheldSkill,
+  parseFrontmatter,
+  parseFrontmatterText,
+} from "../../../core/vault.ts";
 import { refusedByBusyLock, withNoteLock } from "../../../core/store/local-lock.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { fail, ok, okJson } from "../../output.ts";
@@ -106,11 +110,12 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     // again for a note that changed, whose links are judged anew.
     const absByPage = new Map(files.map((f) => [pageOf(f.relPath), f.absPath]));
     const privateByPage = new Map<string, boolean>();
+    let ofPrivateSkill = insideWithheldSkill(vault);
     const isPrivate = (page: string): boolean => {
       let judged = privateByPage.get(page);
       if (judged === undefined) {
-        const [meta] = parseFrontmatter(absByPage.get(page)!);
-        judged = marksPrivate(meta);
+        const file = absByPage.get(page)!;
+        judged = marksPrivate(parseFrontmatter(file)[0]) || ofPrivateSkill(file);
         privateByPage.set(page, judged);
       }
       return judged;
@@ -138,7 +143,10 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
           text,
           mode,
           knownIndex,
-          (resolved) => !isPrivate(resolved) || marksPrivate(parseFrontmatterText(text)[0]),
+          (resolved) =>
+            !isPrivate(resolved) ||
+            marksPrivate(parseFrontmatterText(text)[0]) ||
+            ofPrivateSkill(file.absPath),
         );
       let result = normalized(before);
       if (result.changed === 0 && result.ambiguous.length === 0) continue;
@@ -164,6 +172,7 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
             const held = readFileSync(abs, "utf8");
             if (held !== before) {
               privateByPage.clear();
+              ofPrivateSkill = insideWithheldSkill(vault);
               result = normalized(held);
               if (result.changed === 0) return;
             }

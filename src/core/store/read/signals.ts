@@ -142,7 +142,7 @@ function legacyIn(vault: string, rel: string, state: SignalLifecycle): SignalEnt
       state,
       frontmatter: { ...frontmatter },
       raw: rawOf(body),
-      private: isPrivatePageFile(path),
+      private: isPrivatePageFile(path, vault),
     });
   }
   return out;

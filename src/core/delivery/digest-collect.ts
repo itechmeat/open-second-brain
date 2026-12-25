@@ -70,6 +70,7 @@ export function collectDigestData(
   storePagesIn: import("../rules/index.ts").RulesPagesGroup["storePagesIn"],
   configPath: string,
   policy: import("./digest-types.ts").RenderDigestOptions["policy"],
+  ruleShown?: import("./digest-types.ts").RenderDigestOptions["ruleShown"],
 ): DigestData {
   requirePolicyOperations(
     policy,
@@ -95,7 +96,11 @@ export function collectDigestData(
 
   // 1. Iterate preferences/ for unconfirmed (created_at in window) and
   //    confirmed (confirmed_at in window).
-  const preferences = readAllPreferences(vault, agentScope, refs, configPath, settings);
+  const stored = readAllPreferences(vault, agentScope, refs, configPath, settings);
+  const preferences =
+    ruleShown === undefined
+      ? stored
+      : stored.map(({ pref, path }) => ({ pref: ruleShown(pref), path }));
   const new_unconfirmed: DigestJsonNewUnconfirmed[] = [];
   const confirmed: DigestJsonConfirmed[] = [];
 
@@ -182,6 +187,7 @@ export function collectDigestData(
   const backlinkIndex = policy.buildBacklinkIndex(vault, undefined, {
     policy: { storePagesIn },
     withholdsPrivate: refs.withholdsPrivate === true,
+    refs,
   });
   const inbound = (id: string): number => visibleBacklinkCount(backlinkIndex, id, refs);
   const top_referenced = pickTopReferenced(inbound, preferences);
@@ -240,6 +246,7 @@ export function collectDigestData(
     windowDays: mostAppliedWindowDays,
     limit: mostAppliedLimit,
     withholdsPrivate: refs.withholdsPrivate === true,
+    refs,
   }).map((e) => ({
     id: e.preference.id,
     principle: e.preference.principle,

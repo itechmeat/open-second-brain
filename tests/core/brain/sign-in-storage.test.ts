@@ -155,6 +155,27 @@ describe("received text is stored without sign-in secrets", () => {
     expectStoredClean();
   });
 
+  test("a turn whose tool input nests deeper than the call stack does not stop an import", async () => {
+    const depth = 50_000;
+    const input = `${'{"a":['.repeat(depth)}"Your sign-in code is ${CODE}"${"]}".repeat(depth)}`;
+    const path = transcript([MESSAGE, "Last turn about the garden plan."]);
+    const [head, first, last] = readFileSync(path, "utf8").trimEnd().split("\n");
+    const nested =
+      `{"parentUuid":null,"sessionId":"sign-in-session","type":"assistant","uuid":"turn-deep",` +
+      `"timestamp":"2026-08-16T10:00:00.500Z","message":{"role":"assistant","content":[` +
+      `{"type":"text","text":"Working."},{"type":"tool_use","id":"t1","name":"Read","input":${input}}]}}`;
+    writeFileSync(path, `${[head, first, nested, last].join("\n")}\n`);
+    const result = await importSession(vault, path, {
+      ...host(),
+      now: NOW,
+      recall: true,
+      recallSessionId: "sign-in-session",
+    });
+    expect(result.turns_scanned).toBe(3);
+    expect(result.recall_turns_imported).toBe(3);
+    expectStoredClean();
+  });
+
   test("a login link is mined as no mention and counted as refused", async () => {
     const result = await importSession(vault, transcript([MESSAGE]), {
       ...host(),

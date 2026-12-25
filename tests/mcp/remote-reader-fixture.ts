@@ -6,8 +6,8 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import type { TransportReach } from "../../src/core/paths/index.ts";
@@ -90,6 +90,10 @@ const SHARED_TITLE = "Shared Widget Rule";
 const lanePage = (name: string): string =>
   `---\nschema_type: undeclared-type\n---\n\n# ${name}\n\n[[pref-shared]] ${SHARED_TITLE} ${WORDS}\n`;
 
+/** A skill of the brain: what it says of itself stands in its body, so a region there would show. */
+const skillPage = (name: string): string =>
+  `---\nname: ${name}\ntriggers: ${WORDS}\n---\n\n# ${name}\n\n${WORDS} of ${name}\n`;
+
 const retiredPage = (name: string): string =>
   [
     "---",
@@ -170,11 +174,15 @@ export function markdownFiles(dir: string): string[] {
   });
 }
 
-/** Put the mark of `kind` on every page whose file name carries it. */
+/**
+ * Put the mark of `kind` on every page whose path carries it. A file beside a
+ * `SKILL.md` is left as its author would: the skill alone says that it is private.
+ */
 function markPages(vault: string, kind: MarkKind): void {
   const line = kind === "unclear" ? UNCLEAR_HEAD : RESERVED_HEAD;
   for (const abs of markdownFiles(vault)) {
     if (!abs.slice(vault.length).includes(MARKS[kind])) continue;
+    if (basename(abs) !== "SKILL.md" && existsSync(join(dirname(abs), "SKILL.md"))) continue;
     const text = readFileSync(abs, "utf8");
     if (text.includes(line)) continue;
     const body = text.startsWith("---\n") ? text.slice("---\n".length) : `---\n${text}`;
@@ -235,6 +243,7 @@ export async function seedRemoteReaderVault(
     "recall_gate_telemetry",
     "token_impact_enabled",
     "generation_reports_enabled",
+    "skill_auto_attach",
   ];
   atomicWriteFileSync(
     configPath,
@@ -293,6 +302,10 @@ export async function seedRemoteReaderVault(
       writeFileSync(join(vault, "Brain", "retired", `ret-${retired}.md`), retiredPage(retired));
     }
     await seedLanes(local, name);
+    const skill = join(vault, "Brain", "skills", name);
+    mkdirSync(skill, { recursive: true });
+    writeFileSync(join(skill, "SKILL.md"), skillPage(name));
+    if (name !== REGION_PAGE) writeFileSync(join(skill, "guide.md"), `# Guide\n\n${WORDS}\n`);
   }
   await local("brain_procedural_memory", { operation: "reconcile" });
   commitAll(vault);

@@ -65,7 +65,13 @@ import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { pledgesReadable } from "./pledge-tools.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
-import { eventsAtReach, logEntriesFor, requestRefView } from "./reach-events.ts";
+import {
+  eventsAtReach,
+  logEntriesFor,
+  recordReadable,
+  requestRefView,
+  rulesShown,
+} from "./reach-events.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { coerceAgentScope, coerceIsoDate, coerceFormat } from "../coerce.ts";
 import {
@@ -253,6 +259,7 @@ export async function toolBrainDigest(
   const { digestTopicReview } = await import("../rule-claims-operations.ts");
   const topicReview = await digestTopicReview();
   const boardStore = await boardStoreSource(ctx.configPath ?? undefined);
+  const figures = await rulesShown(!restricted, requestRefView(ctx), ctx.vault);
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(
       ctx.vault,
@@ -267,6 +274,7 @@ export async function toolBrainDigest(
         ...(agentScope !== undefined ? { agentScope } : {}),
         ...(readable !== undefined ? { readable } : {}),
         ...(restricted ? { withholdsPrivate: true } : {}),
+        ...figures,
         ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
         boardStore,
       },
@@ -676,7 +684,7 @@ export async function toolBrainOperatorSummary(
           // actions ask over the same collector output.
           visibleRef: view.visible,
           keepVerification: (entry: VerificationDeltaEntry) =>
-            view.row(...recordRefs(entry.id), entry.path),
+            recordReadable(view, entry.id) && view.visible(entry.path),
         }),
   });
   return {

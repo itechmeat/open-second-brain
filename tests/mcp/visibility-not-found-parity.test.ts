@@ -204,7 +204,7 @@ describe("templated o2b:// resources", () => {
     expect(remote).not.toContain(`principle for ${MARKER}-r`);
   });
 
-  test("o2b://preference judges the page it returns, not the one its id resolves to", async () => {
+  test("o2b://preference answers no page by the id of another", async () => {
     const { preferences } = brainDirs(vault);
     const page = readFileSync(join(preferences, `pref-${MARKER}-r.md`), "utf8");
     // An open page declares the id of a private one, and that id ends like a
@@ -219,11 +219,12 @@ describe("templated o2b:// resources", () => {
         .replaceAll(MARKER, "open")
         .replaceAll(REMOTE_DENY_VISIBILITY_TOKEN, "public"),
     );
-    const local = await read("o2b://preference/pref-door", TRANSPORT_REACH.local);
-    expect(local).toContain(`principle for ${MARKER}-r`);
-    const remote = await read("o2b://preference/pref-door", TRANSPORT_REACH.remote);
-    expect(remote).toStartWith("threw:");
-    expect(remote).not.toContain(MARKER);
+    for (const reach of [TRANSPORT_REACH.local, TRANSPORT_REACH.remote]) {
+      const door = await read("o2b://preference/pref-door", reach);
+      const absent = await read("o2b://preference/pref-never-existed", reach);
+      expect(door).toStartWith("threw:");
+      expect(door.replace("pref-door", "ID")).toBe(absent.replace("pref-never-existed", "ID"));
+    }
   });
 
   test("a withheld preference is reported byte for byte as an absent one", async () => {

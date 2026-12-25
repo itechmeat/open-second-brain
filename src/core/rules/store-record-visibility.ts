@@ -26,7 +26,12 @@ import { type StoreMemoryPage, storeRecordPages } from "./memory-pages.ts";
 import { join } from "node:path";
 import { laneEntryInPrivate, lanePagesInStore } from "../store/lane-entry-store.ts";
 import { laneVaultRoot, readLanePage } from "../store/lane-pages.ts";
-import { artifactRefScope, laneRefMatch, storeLaneEntryAt } from "../brain/artifact-ref-resolve.ts";
+import {
+  artifactRefScope,
+  laneRefMatch,
+  namedPagesOf,
+  storeLaneEntryAt,
+} from "../brain/artifact-ref-resolve.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import {
@@ -124,9 +129,11 @@ export function storeRecordRefView(
     byId: Map<string, StoreMemoryPage>;
     bySlug: Map<string, StoreMemoryPage>;
   } | null = null;
+  let listed: ReturnType<typeof storeRecordPages> | null = null;
+  const allPages = () => (listed ??= storeRecordPages(null, { signalStates: "all" }));
   const lookup = (spelled: string): StoreMemoryPage | undefined => {
     if (pages === null) {
-      const all = storeRecordPages(null, { signalStates: "all" });
+      const all = allPages();
       pages = {
         byRel: new Map(all.map((page) => [page.rel, page] as const)),
         byId: new Map(all.map((page) => [page.id, page] as const)),
@@ -194,6 +201,12 @@ export function storeRecordRefView(
     row: (...refs: ReadonlyArray<ArtifactRef>) => refs.every(visible),
     keep: <T>(rows: ReadonlyArray<T>, refsOf: (r: T) => ReadonlyArray<ArtifactRef>) =>
       rows.filter((r) => refsOf(r).every(visible)),
+    pages: namedPagesOf({
+      root: laneVaultRoot(null),
+      hasNotes: false,
+      names: () => new Set(allPages().map((page) => page.id)),
+      heads: allPages,
+    }),
   });
 }
 

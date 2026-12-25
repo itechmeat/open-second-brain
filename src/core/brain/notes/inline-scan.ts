@@ -61,7 +61,7 @@ import { emitIngestDedupReport, type IngestDedupSourceCount } from "../../audit/
 import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
 import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { discoverMarkersDetailed, isFeedbackMarker, type ParsedMarker } from "./inline.ts";
-import { parseFrontmatterText } from "../../vault.ts";
+import { insideWithheldSkill, parseFrontmatterText } from "../../vault.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
 import {
   FACT_MARKER_POLICY_MEMBERS,
@@ -195,11 +195,17 @@ async function unconfirmedWindowDays(vault: string, configPath: string): Promise
 /**
  * The visibility of what a marker in a note with this text says: the note's own,
  * and `private` for a marker that touches a private region or stands in a note
- * whose visibility cannot be told. What the scan writes inherits it.
+ * whose visibility cannot be told or in a file of a private skill. What the
+ * scan writes inherits it.
  */
-function markerVisibility(content: string): (marker: ParsedMarker) => ReadonlyArray<string> {
+function markerVisibility(
+  content: string,
+  ofPrivateSkill: boolean,
+): (marker: ParsedMarker) => ReadonlyArray<string> {
   const reserved = [REMOTE_DENY_VISIBILITY_TOKEN];
-  const own = remoteDenyVisibilityTokens(parseFrontmatterText(content)[0]);
+  const own = ofPrivateSkill
+    ? reserved
+    : remoteDenyVisibilityTokens(parseFrontmatterText(content)[0]);
   return (marker) => (marker.inPrivateRegion === true ? reserved : own);
 }
 
@@ -226,6 +232,7 @@ export async function scanInline(
   /** Per-file exact-hash drop counts, persisted once at the end of the run. */
   const dedupBySource: IngestDedupSourceCount[] = [];
 
+  const inPrivateSkill = insideWithheldSkill(vault);
   let scanned = 0;
   let found = 0;
   let created = 0;
@@ -331,7 +338,7 @@ export async function scanInline(
     }
     const vaultRelSource = relative(vault, filePath).split(sep).join("/");
 
-    const visibilityAt = markerVisibility(content);
+    const visibilityAt = markerVisibility(content, inPrivateSkill(filePath));
     const rewriteOps: RewriteOp[] = [];
 
     // Feedback markers become inbox signals. Loop markers are live-derived

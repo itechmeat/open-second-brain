@@ -113,6 +113,7 @@ function countOf(value: unknown): number {
 }
 
 function legacyEntry(
+  vault: string,
   path: string,
   slug: string,
   retired: boolean,
@@ -131,7 +132,7 @@ function legacyEntry(
     id: `${PREFERENCE_PREFIX}${slug}`,
     slug,
     retired,
-    private: isPrivatePageFile(path),
+    private: isPrivatePageFile(path, vault),
     fields,
     counters,
   };
@@ -154,7 +155,13 @@ function legacyEntries(
     return [];
   }
   return names.map((name) =>
-    legacyEntry(join(dir, name), name.slice(prefix.length, -PAGE_EXT.length), retired, pageProse),
+    legacyEntry(
+      vault,
+      join(dir, name),
+      name.slice(prefix.length, -PAGE_EXT.length),
+      retired,
+      pageProse,
+    ),
   );
 }
 

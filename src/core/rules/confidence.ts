@@ -6,7 +6,15 @@
  * they live apart from the orchestration that consumes them.
  */
 
-import { BRAIN_CONFIDENCE, type BrainConfidence, type BrainConfig } from "../brain/types.ts";
+import {
+  BRAIN_APPLY_RESULT,
+  BRAIN_CONFIDENCE,
+  type BrainConfidence,
+  type BrainConfig,
+  type BrainPreference,
+  OUTCOME_REGRESSION_MIN_FAILURES,
+  OUTCOME_REGRESSION_PENALTY,
+} from "../brain/types.ts";
 
 /**
  * Confidence computation. Returns both the numeric value and the
@@ -88,4 +96,108 @@ export function rebandConfidence(value: number, cfg: BrainConfig): ConfidenceCom
     band = BRAIN_CONFIDENCE.low;
   }
   return Object.freeze({ value, band });
+}
+
+/** What a rule's record states about its evidence. */
+export interface EvidenceFigures {
+  readonly applied_count: number;
+  readonly violated_count: number;
+  readonly last_evidence_at: string | null;
+  readonly confidence: BrainConfidence;
+  readonly confidence_value: number | null;
+}
+
+/** The rule as its reader may see it: its figures without the uses withheld from that reader. */
+export type RuleShown = (rule: BrainPreference) => BrainPreference;
+
+/** One logged use of a rule, and whether the reader may see it. */
+export interface EvidenceRow {
+  readonly timestamp: string;
+  readonly result: unknown;
+  readonly outcome: unknown;
+  readonly shown: boolean;
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+
+const timeOf = ({ timestamp }: EvidenceRow): number => Date.parse(timestamp);
+
+/** The counts of applied and violated uses. */
+interface Uses {
+  readonly applied: number;
+  readonly violated: number;
+}
+
+/** `uses` without those of `rows`. */
+function without({ applied, violated }: Uses, rows: ReadonlyArray<EvidenceRow>): Uses {
+  const of = (result: string): number => rows.filter((row) => row.result === result).length;
+  return {
+    applied: Math.max(0, applied - of(BRAIN_APPLY_RESULT.applied)),
+    violated: Math.max(0, violated - of(BRAIN_APPLY_RESULT.violated)),
+  };
+}
+
+/** The factor the outcomes of `rows` put on the confidence (`dream-refresh.ts`). */
+function outcomeFactor(rows: ReadonlyArray<EvidenceRow>): number {
+  const applied = rows.filter((row) => row.result === BRAIN_APPLY_RESULT.applied);
+  const failures = applied.filter((row) => row.outcome === "failure").length;
+  const successes = applied.filter((row) => row.outcome === "success").length;
+  return failures >= OUTCOME_REGRESSION_MIN_FAILURES && failures > successes
+    ? OUTCOME_REGRESSION_PENALTY
+    : 1;
+}
+
+/**
+ * The figures of a rule as if the uses the reader may not see had never been
+ * logged. A record counts the uses up to its last one, so a later use is in no
+ * figure yet; with `liveCounts` (the brain store) the two counts are of every
+ * use. What is not among `rows` stays counted. The confidence is worked out
+ * anew for the moment the stored one was, which its own value tells.
+ */
+export function evidenceShown(
+  stored: EvidenceFigures,
+  rows: ReadonlyArray<EvidenceRow>,
+  cfg: BrainConfig,
+  liveCounts: boolean,
+): EvidenceFigures {
+  const lastMs = stored.last_evidence_at === null ? -Infinity : Date.parse(stored.last_evidence_at);
+  const judged = rows.filter((row) => timeOf(row) <= lastMs);
+  const isHidden = (row: EvidenceRow): boolean => !row.shown;
+  const uncounted = (liveCounts ? rows : judged).filter(isHidden);
+  if (uncounted.length === 0) return stored;
+  const uses: Uses = { applied: stored.applied_count, violated: stored.violated_count };
+  const left = without(uses, uncounted);
+  const counts = { applied_count: left.applied, violated_count: left.violated };
+  if (!judged.some(isHidden)) return { ...stored, ...counts };
+
+  const shown = judged.filter((row) => row.shown);
+  // The last use may be one of a rule merged into this one, which is not among `rows`.
+  const last = judged.some((row) => timeOf(row) === lastMs)
+    ? (shown.toSorted((a, b) => timeOf(a) - timeOf(b)).at(-1)?.timestamp ?? null)
+    : stored.last_evidence_at;
+  if (stored.confidence_value === null) return { ...stored, ...counts, last_evidence_at: last };
+  // A rule nobody used has no value yet.
+  if (last === null) {
+    const { band } = rebandConfidence(0, cfg);
+    return { ...counts, last_evidence_at: null, confidence: band, confidence_value: null };
+  }
+
+  // The uses the stored confidence was worked out from, and those left of them.
+  const then = liveCounts
+    ? without(
+        uses,
+        rows.filter((row) => timeOf(row) > lastMs),
+      )
+    : uses;
+  const readable = without(then, judged.filter(isHidden));
+  const valueAt = ({ applied, violated }: Uses, lastAt: string | null, nowMs: number): number =>
+    computeConfidence(applied, violated, lastAt, cfg, new Date(nowMs)).value;
+  const fresh = valueAt(then, stored.last_evidence_at, lastMs) * outcomeFactor(judged);
+  const share = fresh === 0 ? 0 : Math.min(1, stored.confidence_value / fresh);
+  const passMs = lastMs + (1 - share) * cfg.retire.stale_evidence_days * DAY_MS;
+  const { value, band } = rebandConfidence(
+    Math.round(valueAt(readable, last, passMs) * outcomeFactor(shown) * 10_000) / 10_000,
+    cfg,
+  );
+  return { ...counts, last_evidence_at: last, confidence: band, confidence_value: value };
 }

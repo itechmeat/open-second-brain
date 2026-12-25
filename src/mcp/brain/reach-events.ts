@@ -17,7 +17,7 @@ import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { memoryFromStore, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 
 import { readerRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { logEntryAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { logEntryAtReach, recordRefs, recordShown } from "../../core/brain/log-events-at-reach.ts";
 import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
 import { posixRel } from "../../core/path-safety.ts";
 import {
@@ -39,7 +39,9 @@ import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
+import type { RuleShown } from "../../core/rules/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
+import type { RecordAtReach } from "./record-at-reach.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import {
   readableAtContextReach,
@@ -78,11 +80,14 @@ export function sourceRefShown(ctx: ServerContext): SourceShown {
   );
 }
 
-/** The links of the texts a bundle puts together for this caller. See {@link shownLinks}. */
-export function sourceLinksShown(ctx: ServerContext): ShownLinks {
-  return shownLinks(
-    recordedSources(ctx.vault, readableAtContextReach(ctx), requestRefView(ctx), sourceReach(ctx)),
-  );
+/**
+ * The links of the texts a bundle puts together for this caller, whose pages
+ * are read from `vault`. See {@link shownLinks}.
+ */
+export function sourceLinksShown(ctx: ServerContext, vault: string = ctx.vault): ShownLinks {
+  const reach = sourceReach(ctx);
+  const refs = readerRefView(vault, readableAtContextReachOrUndefined(ctx), reach.belowLocal);
+  return shownLinks(recordedSources(vault, readableAtContextReach(ctx), refs, reach));
 }
 
 /**
@@ -161,6 +166,49 @@ export function deliveryView(
       }).text;
     },
   };
+}
+
+/**
+ * How the records of one request are served: their texts through the delivery
+ * binding and, below local reach, their fields through {@link RecordAtReach}.
+ */
+export interface RecordDelivery {
+  readonly shape: ReturnType<typeof deliveryView>["shape"];
+  /** `null` at local reach, where a record is served as it is stored. */
+  readonly records: RecordAtReach | null;
+}
+
+/**
+ * The {@link RecordDelivery} of one request whose log rows `refs` judges.
+ * `vault` is the root the records are read from, `served` the vault the
+ * request serves, `null` with none.
+ */
+export async function recordDelivery(
+  ctx: ServerContext,
+  refs: ArtifactRefView,
+  vault: string,
+  served: string | null = vault,
+): Promise<RecordDelivery> {
+  const { reach, shape } = deliveryView(ctx);
+  if (reach === TRANSPORT_REACH.local) return { shape, records: null };
+  const { recordAtReach } = await import("./record-at-reach.ts");
+  const links = sourceLinksShown(ctx, vault);
+  return { shape, records: await recordAtReach(links, refs, vault, served) };
+}
+
+/**
+ * What gives the rules of a digest the figures a reader below local reach may
+ * see. At local reach there is nothing to give and the digest shows the stored
+ * ones.
+ */
+export async function rulesShown(
+  local: boolean,
+  refs: ArtifactRefView,
+  vault: string | null,
+): Promise<{ readonly ruleShown?: RuleShown }> {
+  if (local) return {};
+  const { rulesAtReach } = await import("./record-at-reach.ts");
+  return { ruleShown: await rulesAtReach(refs, vault) };
 }
 
 /**
@@ -259,9 +307,9 @@ export function eventsAtReach(
 }
 
 /**
- * May this caller read the record `id` names, under every spelling it
- * answers to? A record refused here is answered as an absent one.
+ * May this caller read the record `id` names, judged by the page that
+ * answers to it? A record refused here is answered as an absent one.
  */
 export function recordReadable(refs: ArtifactRefView, id: string): boolean {
-  return refs.row(...recordRefs(id));
+  return recordShown(refs, id);
 }
