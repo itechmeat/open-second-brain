@@ -13,6 +13,11 @@
  * holds the private partition, and never as a store record. The step is
  * fail-soft: a store that cannot be opened (a lost partition) or a file
  * that cannot be written costs the capture nothing.
+ *
+ * An event with an id (`eventId`) is one the outbox keeps until it is
+ * stored: a refused write of any part is then told in the result, no
+ * lifecycle line is written after it, and the event is captured again
+ * (`./lifecycle/capture-event.ts`).
  */
 
 import { stripSignInSecrets, stripSignInSecretsIn } from "../redactor.ts";
@@ -24,10 +29,10 @@ import { basename, isAbsolute, join } from "node:path";
 
 import { delegatedAgentName } from "../paths/index.ts";
 import { boardHeld, boardStillHeld, configuredBoardStore } from "../board/read.ts";
-import { recordSessionTranscriptPath } from "../board/session-paths.ts";
+import { readSessionPaths, recordSessionTranscriptPath } from "../board/session-paths.ts";
 import { boardStoreLook } from "../maintenance/board-store.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
-import { appendLogEvent } from "./log.ts";
+import { appendLogEvent, isEntryLogged } from "./log.ts";
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "./audit-dirs.ts";
 import { brainDirsForWrite } from "./paths.ts";
 import { buildCaptureBoundary } from "../rules/capture-boundary.ts";
@@ -36,6 +41,7 @@ import { extractFacts, routeExtractedFacts } from "../claims/fact-extract.ts";
 import { emitIngestDedupReport } from "../audit/dedup-telemetry.ts";
 import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
 import { buildDedupIndex, loadDedupIndex } from "../audit/dedup-index-cache.ts";
+import type { EventCapture } from "./lifecycle/capture-event.ts";
 import type { Safeguard } from "./policy/index.ts";
 import type { NotesMarkersGroup } from "./notes/index.ts";
 import { FACT_ROUTE_HOST, writeSignal } from "../rules/signal.ts";
@@ -81,6 +87,7 @@ import {
   REMOTE_DENY_VISIBILITY_TOKEN,
   withConfigFile,
   beginsWithDreamSessionLine,
+  BrainSettingsUnreadableError,
   insideDreamSession,
 } from "../paths/index.ts";
 
@@ -147,6 +154,27 @@ export interface CaptureSessionLifecycleOptions {
    * refused marker write throws out of the capture as before.
    */
   readonly onWriteRefused?: (error: unknown) => void;
+  /**
+   * The id of the event in the outbox, which captures it again until it is
+   * stored (`./lifecycle/capture-event.ts`). With it the lifecycle line
+   * carries the id, an event that is recorded already is not recorded
+   * twice, every part tells a refused write, and the result says `refused`,
+   * `line` and `resumed`. Absent, for a caller that captures an event once,
+   * nothing of that happens and the options below but `suppressed` mean
+   * nothing.
+   */
+  readonly eventId?: string;
+  /** For an end: a later event of the session waits that is no end. */
+  readonly resumed?: boolean;
+  /** For an end: the size of the transcript when it fired, when it had one. */
+  readonly transcriptBytes?: number;
+  /** For an end: the times (ms) of the session's waiting events that are no end. */
+  readonly othersAt?: ReadonlyArray<number>;
+  /**
+   * What the boundary said of the message when it was received. The text of
+   * an entry may be shorter than the message, so it is not judged again.
+   */
+  readonly suppressed?: boolean;
 }
 
 export interface CaptureSessionLifecycleResult {
@@ -202,6 +230,23 @@ export interface CaptureSessionLifecycleResult {
    * the pre-lineage result shape stays byte-identical.
    */
   readonly lineage?: SessionLineage;
+  /**
+   * Only for an event with an id: at least one part was refused for a cause
+   * that passes, so the event is to be captured again. The line is then
+   * missing, unless the transcript path was the part refused: it is kept
+   * after the line.
+   */
+  readonly refused?: boolean;
+  /** Only for an event with an id: whether this capture wrote its lifecycle line. */
+  readonly line?: "written" | "none";
+  /**
+   * Why nothing was written of an event with an id: its own line stands
+   * (`event`), or it is the second firing of an end that is recorded
+   * (`end`).
+   */
+  readonly recorded?: "event" | "end";
+  /** Only for an event with an id: the session runs again after this event. */
+  readonly resumed?: boolean;
 }
 
 interface NormalizedPayload {
@@ -338,13 +383,51 @@ export async function captureSessionLifecycleEvent(
   requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "captureSessionLifecycleEvent");
   requireDeviceIdReader(opts.readDeviceId, "captureSessionLifecycleEvent");
   // Every step, also after an await, follows the given configuration.
-  return await withConfigFile(opts.configPath, () => captureEvent(vault, payload, opts));
+  return await withConfigFile(opts.configPath, async () => {
+    const { eventId } = opts;
+    if (eventId === undefined || opts.dryRun === true) return captureEvent(vault, payload, opts);
+    const now = opts.now ?? new Date();
+    const normalized = normalizePayload(payload);
+    const options = { ...opts, eventId, now };
+    const { captureNamedEvent } = await import("./lifecycle/capture-event.ts");
+    return await captureNamedEvent({
+      vault,
+      sessionId: normalized.sessionId,
+      now,
+      options,
+      nothing: nothingCaptured(normalized, "capture"),
+      capture: (event) => captureEvent(vault, payload, options, event),
+      recordPath: (event) => {
+        recordTranscriptPath(vault, normalized, now, opts.configPath, event);
+      },
+    });
+  });
+}
+
+/** The result of an event of which nothing was written. */
+function nothingCaptured(
+  normalized: NormalizedPayload,
+  decision: SessionCaptureDecision,
+): CaptureSessionLifecycleResult {
+  return {
+    event: normalized.event,
+    ...(normalized.sessionId ? { session_id: normalized.sessionId } : {}),
+    signals_created: 0,
+    signals_deduped: 0,
+    tool_replays: 0,
+    malformed: normalized.malformed,
+    boundary_decision: decision,
+    suppressed_messages: 0,
+    facts_extracted: 0,
+    facts_deduped: 0,
+  };
 }
 
 async function captureEvent(
   vault: string,
   payload: unknown,
   opts: CaptureSessionLifecycleOptions,
+  event?: EventCapture,
 ): Promise<CaptureSessionLifecycleResult> {
   const {
     PACK_STAMP_READ_MEMBERS,
@@ -386,10 +469,11 @@ async function captureEvent(
   // one to report.
   const refused = { writes: 0 };
   const onRefused =
-    opts.onWriteRefused === undefined
+    opts.onWriteRefused === undefined && event === undefined
       ? undefined
       : (err: unknown): void => {
           refused.writes++;
+          event?.tell(err);
           try {
             opts.onWriteRefused?.(err);
           } catch {
@@ -418,24 +502,18 @@ async function captureEvent(
     beginsWithDreamSessionLine(normalized.promptText) ||
     (await isDreamSessionTranscript(normalized.transcriptPath))
   ) {
-    return {
-      event: normalized.event,
-      ...(normalized.sessionId ? { session_id: normalized.sessionId } : {}),
-      signals_created: 0,
-      signals_deduped: 0,
-      tool_replays: 0,
-      malformed: normalized.malformed,
-      boundary_decision: "ignore",
-      suppressed_messages: 0,
-      facts_extracted: 0,
-      facts_deduped: 0,
-    };
+    return nothingCaptured(normalized, "ignore");
   }
   const boundary = buildCaptureBoundary(
     vault,
     { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
     opts.configPath,
   );
+  // Not the person's exclusion: the event waits until the settings can be read.
+  if (event !== undefined && boundary.closed) {
+    event.tell(new BrainSettingsUnreadableError(boundary.warnings.join("; "), null));
+    return nothingCaptured(normalized, "ignore");
+  }
   const decision = boundary.sessionDecision(normalized.sessionId, normalized.transcriptPath);
   const mayWrite = decision === "capture";
   if ((mayWrite || opts.dryRun === true) && lifecycleEventNeedsDedup(payload, opts.policy)) {
@@ -561,7 +639,9 @@ async function captureEvent(
   const chainLineage = lineage !== undefined && lineage.source !== "flat" ? lineage : undefined;
 
   let promptText = normalized.promptText;
-  if (mayWrite && promptText !== undefined && boundary.suppressMessage(promptText)) {
+  const suppressed =
+    opts.suppressed ?? (promptText !== undefined && boundary.suppressMessage(promptText));
+  if (mayWrite && suppressed) {
     counters.suppressed_messages++;
     promptText = undefined;
   }
@@ -593,6 +673,7 @@ async function captureEvent(
           env: opts.env,
           ...(opts.dryRun ? { dryRun: true } : {}),
           ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
+          ...(event === undefined ? {} : { onLogRefused: event.tell }),
         },
         opts.configPath,
       );
@@ -621,9 +702,15 @@ async function captureEvent(
   // Deliberately NOT gated on the capture boundary (unlike the handoff
   // below): removing the session's own steering state is cleanup, not
   // memory capture, so it applies even for stateless sessions.
-  // Fail-soft - focus cleanup can never block lifecycle capture.
+  // Fail-soft - focus cleanup can never block lifecycle capture. A session
+  // that was resumed keeps it until its next end.
   let focusCleared = false;
-  if (normalized.event === "SessionEnd" && normalized.sessionId !== undefined && !opts.dryRun) {
+  if (
+    normalized.event === "SessionEnd" &&
+    normalized.sessionId !== undefined &&
+    !opts.dryRun &&
+    event?.resumed !== true
+  ) {
     try {
       const searchConfig = resolveSearchConfig({
         configPath: opts.configPath,
@@ -640,7 +727,8 @@ async function captureEvent(
       }
     } catch (e) {
       if (e instanceof MissingOperationError) throw e;
-      // ignore - lifecycle capture must survive a broken search config
+      // Lifecycle capture must survive a broken search config.
+      event?.tell(e);
     }
   }
 
@@ -694,6 +782,7 @@ async function captureEvent(
               configPath: opts.configPath,
               env: opts.env,
               ...(onRefused === undefined ? {} : { onWriteRefused: onRefused }),
+              ...(event === undefined ? {} : { onLogRefused: event.tell }),
             },
             opts.configPath,
           );
@@ -701,9 +790,10 @@ async function captureEvent(
           counters.facts_deduped += routed.deduped;
         }
         transcriptConsumed = turns.length > 0;
-      } catch {
+      } catch (e) {
         // A malformed/unreadable transcript is surfaced honestly (false),
         // never raised into the host.
+        event?.tell(e);
         transcriptConsumed = false;
       }
     }
@@ -731,10 +821,16 @@ async function captureEvent(
         }),
       });
       handoffPath = written?.path;
-    } catch {
-      // ignore - a malformed transcript never blocks lifecycle capture
+    } catch (e) {
+      // A malformed transcript never blocks lifecycle capture.
+      event?.tell(e);
     }
   }
+
+  // The line below says that all of the event is stored, and the rows beside
+  // it only explain: after a refusal none is written, and the repeat of the
+  // event writes them once.
+  if (event?.held() === true) return nothingCaptured(normalized, decision);
 
   // Anticipatory context cache (continuity-hygiene-freshness,
   // t_4cee9df5): piggyback on events that already fire - no daemon, no
@@ -753,6 +849,8 @@ async function captureEvent(
         sessionId: normalized.sessionId,
         ...(promptText !== undefined ? { signalText: promptText } : {}),
         now,
+        // The time of an event that waited is in the past for the cache.
+        ...(event === undefined ? {} : { queued: true as const }),
       };
       if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
         await refreshAnticipatoryCache(
@@ -775,7 +873,8 @@ async function captureEvent(
 
   let logPath: string | undefined;
   if (mayWrite && !opts.dryRun) {
-    logPath = appendLifecycleLog(vault, normalized, capturingAgent, now, counters, opts.env);
+    logPath = appendLifecycleLog(vault, normalized, capturingAgent, now, counters, opts, event);
+    if (event?.held() === true) return nothingCaptured(normalized, decision);
     // Dedup observability (Unit F): persist the exact-hash drop counts
     // this event produced, keyed by the session being re-ingested.
     // Signals and facts are one count - both are items this event tried
@@ -839,41 +938,10 @@ async function captureEvent(
     { failOpen: true },
   );
 
-  // The transcript path the hook was handed (change session-log-profiles,
-  // design D5): kept per session in the device-local index of the
-  // configured store's board, so a log no declared root covers is still
-  // found by the dream. Written after the session's lifecycle record above,
-  // which the dream asks for before it offers an entry (review round 2,
-  // finding 11). A cache the hooks learn again, and fail-soft: a store that
-  // cannot be opened, a lock that is busy, a board lost in between or a
-  // write past its one deadline costs the capture nothing.
-  if (
-    mayWrite &&
-    !opts.dryRun &&
-    normalized.sessionId !== undefined &&
-    normalized.transcriptPath !== undefined &&
-    isAbsolute(normalized.transcriptPath)
-  ) {
-    try {
-      const store = configuredBoardStore(boardStoreLook(opts.configPath));
-      if (store !== null && boardHeld(store)) {
-        // Under the index's lock the board is asked again before the
-        // rename, from the disk (the handle above names the partitions it
-        // was made with, and a leave or a loss may have run since); the
-        // lock's wait, its holder record and the publication share one
-        // short deadline, past which the write is skipped: a hook never
-        // waits for it (review round 1, finding 3; round 2, finding 15).
-        recordSessionTranscriptPath(
-          { storeId: store.storeId, storeRoot: store.root, vault, view: VIEW_TARGET_HOST },
-          normalized.sessionId,
-          normalized.transcriptPath,
-          now,
-          { held: () => boardStillHeld(store) },
-        );
-      }
-    } catch {
-      // Never a capture blocker: the index is a cache.
-    }
+  // After the session's lifecycle record above, which the dream asks for
+  // before it offers an entry (review round 2, finding 11).
+  if (mayWrite && !opts.dryRun) {
+    recordTranscriptPath(vault, normalized, now, opts.configPath, event);
   }
 
   return {
@@ -897,6 +965,52 @@ async function captureEvent(
     ...(handoffPath !== undefined ? { handoff_path: handoffPath } : {}),
     ...(chainLineage !== undefined ? { lineage: chainLineage } : {}),
   };
+}
+
+/**
+ * Keep the transcript path the hook was handed (change session-log-profiles,
+ * design D5): per session, in the device-local index of the configured
+ * store's board, so a log no declared root covers is still found by the
+ * dream. A cache the hooks learn again, and fail-soft: a store that cannot be
+ * opened, a lock that is busy, a board lost in between or a write past its
+ * one deadline costs the capture nothing; an event with an id is captured
+ * again for it.
+ */
+function recordTranscriptPath(
+  vault: string,
+  { sessionId, transcriptPath }: NormalizedPayload,
+  now: Date,
+  configPath: string,
+  event: EventCapture | undefined,
+): void {
+  if (sessionId === undefined || transcriptPath === undefined || !isAbsolute(transcriptPath)) {
+    return;
+  }
+  try {
+    const store = configuredBoardStore(boardStoreLook(configPath));
+    if (store === null || !boardHeld(store)) return;
+    const home = { storeId: store.storeId, storeRoot: store.root, vault, view: VIEW_TARGET_HOST };
+    // Under the index's lock the board is asked again before the rename,
+    // from the disk (the handle above names the partitions it was made
+    // with, and a leave or a loss may have run since); the lock's wait, its
+    // holder record and the publication share one short deadline, past which
+    // the write is skipped: a hook never waits for it (review round 1,
+    // finding 3; round 2, finding 15).
+    const record = (): boolean =>
+      recordSessionTranscriptPath(home, sessionId, transcriptPath, now, {
+        held: () => boardStillHeld(store),
+      });
+    if (event === undefined) {
+      record();
+    } else {
+      const stands = (): boolean =>
+        readSessionPaths(home).sessions[sessionId]?.path === transcriptPath;
+      event.keepPath(home, record, stands);
+    }
+  } catch (err) {
+    // Never a capture blocker: the index is a cache.
+    event?.tell(err);
+  }
 }
 
 /**
@@ -1219,33 +1333,45 @@ function appendLifecycleLog(
   agent: string,
   now: Date,
   counters: MutableCounters,
-  env: CaptureSessionLifecycleOptions["env"],
-): string {
-  return appendLogEvent(
-    vault,
-    {
-      timestamp: isoSecond(now),
-      eventType: BRAIN_LOG_EVENT_KIND.sessionLifecycle,
-      body: {
-        agent,
-        event: payload.event,
-        ...(payload.sessionId ? { session_id: payload.sessionId } : {}),
-        // Where the launcher names the session, its notes carry that stamp
-        // and not one of the host's id: the event carries it as well.
-        ...eventOriginFields(writerOrigin({ env })),
-        signals_created: String(counters.signals_created),
-        signals_deduped: String(counters.signals_deduped),
-        tool_replays: String(counters.tool_replays),
-        malformed: String(counters.malformed),
-        suppressed_messages: String(counters.suppressed_messages),
-        facts_extracted: String(counters.facts_extracted),
-        facts_deduped: String(counters.facts_deduped),
-      },
-      // A hook path: a store-only failure is counted device-locally and the
-      // capture goes on (design D14 item 1).
+  { env, eventId, transcriptBytes }: CaptureSessionLifecycleOptions,
+  event: EventCapture | undefined,
+): string | undefined {
+  const entry = {
+    timestamp: isoSecond(now),
+    eventType: BRAIN_LOG_EVENT_KIND.sessionLifecycle,
+    body: {
+      agent,
+      event: payload.event,
+      ...(payload.sessionId ? { session_id: payload.sessionId } : {}),
+      ...(event !== undefined && eventId !== undefined ? { event_id: eventId } : {}),
+      ...(event !== undefined && payload.event === "SessionEnd" && transcriptBytes !== undefined
+        ? { transcript_bytes: String(transcriptBytes) }
+        : {}),
+      // Where the launcher names the session, its notes carry that stamp
+      // and not one of the host's id: the event carries it as well.
+      ...eventOriginFields(writerOrigin({ env })),
+      signals_created: String(counters.signals_created),
+      signals_deduped: String(counters.signals_deduped),
+      tool_replays: String(counters.tool_replays),
+      malformed: String(counters.malformed),
+      suppressed_messages: String(counters.suppressed_messages),
+      facts_extracted: String(counters.facts_extracted),
+      facts_deduped: String(counters.facts_deduped),
     },
-    { failOpen: true },
-  ).logPath;
+  };
+  // A hook path: a store-only failure is counted device-locally and the
+  // capture goes on (design D14 item 1).
+  if (event === undefined) return appendLogEvent(vault, entry, { failOpen: true }).logPath;
+  try {
+    const { logPath } = appendLogEvent(vault, entry);
+    event.lineWritten();
+    return logPath;
+  } catch (err) {
+    // The entry stands and only its day page lacks it: the line is written.
+    if (isEntryLogged(err)) event.lineWritten();
+    else if (!event.tell(err)) throw err;
+    return undefined;
+  }
 }
 
 /** Stand-in session identity when the host payload carries none. */

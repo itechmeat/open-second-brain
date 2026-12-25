@@ -14,17 +14,31 @@
  * goes both ways. A doubled line is preferred to a lost end: whatever is
  * unclear makes two.
  *
- * A shard that cannot be read answers nothing: the capture that follows
- * then writes into the same place, and is refused there by name.
+ * A log that cannot be read (busy, unreachable, not permitted) gives no
+ * answer but its error: the line may stand there, and the place may take a
+ * second one a moment later. Damaged lines are passed over, since no repeat
+ * would read them.
  */
+
+import { closeSync, readSync, statSync } from "node:fs";
 
 import { BRAIN_LOG_EVENT_KIND, isoDate } from "../../paths/index.ts";
 import { LOG_EVENT_KIND } from "../../store/constants.ts";
 import { readSource, type ReadContext } from "../../store/read/read-context.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
-import { parseHlc, STORE_PARTITIONS, type StorePartition } from "../../store-engine/index.ts";
+import { openRegularFileForRead } from "../../store/safe-fs.ts";
+import { listShards } from "../../store/shard-list.ts";
+import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
+import {
+  NoStoreError,
+  parseHlc,
+  partitionDir,
+  STORE_PARTITIONS,
+  type StorePartition,
+} from "../../store-engine/index.ts";
 import { scanLinesFromEnd } from "../log-append-io.ts";
 import { listLogShardFiles } from "../log-jsonl.ts";
+import { brainDirs } from "../paths.ts";
 
 /** How far apart two firings of one end may be. */
 export const REPEATED_END_MS = 10 * 60_000;
@@ -39,6 +53,8 @@ export const LIFECYCLE_TRANSCRIPT_BYTES_FIELD = "transcript_bytes";
 export const SESSION_END_EVENT = "SessionEnd";
 
 const SECOND_MS = 1000;
+
+const LOG = Object.freeze({ stream: "log" as const });
 
 /** Bytes read from the end of a shard at first; a read that falls short takes four times as much. */
 const FIRST_TAIL_BYTES = 256 * 1024;
@@ -88,20 +104,15 @@ interface LifecycleLine {
   readonly transcriptBytes: number | undefined;
 }
 
-const NOTHING_FOUND: LifecycleLineFound = Object.freeze({
-  byEventId: false,
-  endedWithin: false,
-  resumedAfter: false,
-});
-
-/** Look for the lifecycle line of an event in the log of `place`. */
+/** Look for the lifecycle line of an event in the log of `place`; throws when it cannot be read. */
 export function findLifecycleLine(
   place: ReadContext,
   query: LifecycleLineQuery,
 ): LifecycleLineFound {
   const source = readSource(place);
   if (source.kind === "legacy") return answerOf(vaultLines(source.vault, query), query);
-  if (source.store === null) return NOTHING_FOUND;
+  if (source.store === null)
+    throw new NoStoreError(resolveConfiguredStoreRoot(place.configPath).root);
   // A clock that was set back after the event writes lines that look older.
   const since = Math.min(query.at.getTime(), Date.now()) - REPEATED_END_MS;
   const { root, partitions } = source.store;
@@ -177,22 +188,18 @@ function storeLines(
   const firstMonth = new Date(since).toISOString().slice(0, "YYYY-MM".length);
   for (let tailBytes = FIRST_TAIL_BYTES; ; tailBytes *= TAIL_GROWTH) {
     const lines: LifecycleLine[] = [];
-    const read = readStreamRecords(
-      root,
-      partition,
-      { stream: "log" },
-      {
-        tailBytes,
-        month: (month) => month >= firstMonth,
-        keep: ({ kind, hlc, body }) => {
-          if (kind !== LOG_EVENT_KIND) return false;
-          const order = parseHlc(hlc)?.physical ?? 0;
-          const line = lineOf(body["timestamp"], body["event_type"], body["body"], order, query);
-          if (line !== null) lines.push(line);
-          return false;
-        },
+    const read = readStreamRecords(root, partition, LOG, {
+      tailBytes,
+      month: (month) => month >= firstMonth,
+      keep: ({ kind, hlc, body }) => {
+        if (kind !== LOG_EVENT_KIND) return false;
+        const order = parseHlc(hlc)?.physical ?? 0;
+        const line = lineOf(body["timestamp"], body["event_type"], body["body"], order, query);
+        if (line !== null) lines.push(line);
+        return false;
       },
-    );
+    });
+    requireReadable(partitionDir(root, partition), read.unreadable);
     const short = (read.cut ?? []).some(({ begins }) => {
       const first = begins === null ? null : parseHlc(begins);
       return first === null || first.physical >= since;
@@ -201,10 +208,30 @@ function storeLines(
   }
 }
 
+/**
+ * Throw why the log shards a read left out, or read in part, cannot be
+ * opened. One that opens is damaged, and what could be read of it stands.
+ */
+function requireReadable(partitionRoot: string, unreadable: ReadonlyArray<string>): void {
+  if (unreadable.length === 0) return;
+  const named = new Set(unreadable);
+  for (const shard of listShards(partitionRoot, LOG)) {
+    if (!named.has(shard.rel)) continue;
+    const fd = openRegularFileForRead(shard.path, partitionRoot);
+    if (fd === null) continue;
+    try {
+      readSync(fd, Buffer.alloc(1), 0, 1, 0);
+    } finally {
+      closeSync(fd);
+    }
+  }
+}
+
 /** The lines of the vault's day files that can hold the event, its neighbours or a resume. */
 function vaultLines(vault: string, query: LifecycleLineQuery): LifecycleLine[] {
   const firstDay = isoDate(new Date(query.at.getTime() - REPEATED_END_MS));
   const lines: LifecycleLine[] = [];
+  requireListable(brainDirs(vault).log);
   for (const shard of listLogShardFiles(vault)) {
     if (shard.ext !== "jsonl" || shard.date < firstDay) continue;
     let order = 0;
@@ -216,6 +243,15 @@ function vaultLines(vault: string, query: LifecycleLineQuery): LifecycleLine[] {
     });
   }
   return lines;
+}
+
+/** A folder that is not there holds no line; any other failure of the look at it is thrown. */
+function requireListable(dir: string): void {
+  try {
+    statSync(dir);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
 }
 
 function vaultLine(text: string, order: number, query: LifecycleLineQuery): LifecycleLine | null {

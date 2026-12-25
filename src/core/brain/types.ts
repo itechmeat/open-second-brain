@@ -1036,6 +1036,10 @@ export interface BrainSessionLifecycleLogEvent extends BrainLogEventBase {
   readonly tool_replays: string;
   readonly malformed: string;
   readonly session_id?: string;
+  /** The id of an event that waited in the outbox; its repeat looks for it. */
+  readonly event_id?: string;
+  /** The size of the transcript at a session's end, as the outbox noted it. */
+  readonly transcript_bytes?: string;
 }
 
 /** Discriminated union of every concrete log event type. */

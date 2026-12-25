@@ -1,0 +1,160 @@
+/**
+ * The capture of an event that is kept until it is stored: the outbox names
+ * it (`eventId`), repeats it after a refusal or a crash, and removes it only
+ * once the capture says so. Around the one capture of
+ * `../session-lifecycle.ts` this module adds what a repeat needs:
+ *
+ *   - before anything is written the log is asked for the event
+ *     (`./lifecycle-line.ts`): one whose line stands, and the second firing
+ *     of a recorded end, write nothing again but the transcript path;
+ *   - every part tells its failed write here ({@link EventCapture.tell}).
+ *     After a refusal that passes, or one that stays, no lifecycle line is
+ *     written, since the line says that all of the event is stored.
+ *
+ * Loaded only for such an event: a caller that names none loads nothing more.
+ */
+
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+
+import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../store/local-lock.ts";
+import {
+  sessionPathsFolderRefused,
+  sessionPathsLockTarget,
+  type SessionPathsHome,
+} from "../../store/session-paths-clear.ts";
+import { isLastingRefusal, isTemporaryRefusal } from "../../store/write-refusal.ts";
+import type {
+  CaptureSessionLifecycleOptions,
+  CaptureSessionLifecycleResult,
+} from "../session-lifecycle.ts";
+import { findLifecycleLine, SESSION_END_EVENT } from "./lifecycle-line.ts";
+
+/** What one capture of a named event learns on its way. */
+export interface EventCapture {
+  /** The session runs again: its focus belongs to its next end. */
+  readonly resumed: boolean;
+  /**
+   * Take the error of a failed write. `true` when the place refused it; a
+   * write refused for what it holds, or a failed read, is `false` and
+   * changes nothing.
+   */
+  tell(error: unknown): boolean;
+  /** Whether a part was refused, so that no lifecycle line may be written. */
+  held(): boolean;
+  /** The lifecycle line stands. */
+  lineWritten(): void;
+  /**
+   * Keep the transcript path with `record`, which answers `false` both for
+   * a path that stood already (`stands`) and for a write that failed.
+   */
+  keepPath(home: SessionPathsHome, record: () => boolean, stands: () => boolean): void;
+}
+
+/** What the wrapped capture gives this module. */
+export interface EventCaptureParts {
+  readonly vault: string;
+  readonly sessionId: string | undefined;
+  readonly now: Date;
+  readonly options: CaptureSessionLifecycleOptions & { readonly eventId: string };
+  /** The result of an event of which nothing was captured. */
+  readonly nothing: CaptureSessionLifecycleResult;
+  readonly capture: (event: EventCapture) => Promise<CaptureSessionLifecycleResult>;
+  /** The last part of the capture, which a repeat makes up for. */
+  readonly recordPath: (event: EventCapture) => void;
+}
+
+/**
+ * Capture an event the outbox named. Throws what the capture throws, and a
+ * refusal that will not pass, so that the outbox counts the attempt; a
+ * refusal that passes is said in the result.
+ */
+export async function captureNamedEvent(
+  parts: EventCaptureParts,
+): Promise<CaptureSessionLifecycleResult> {
+  const { vault, options, nothing } = parts;
+  let refused = false;
+  let lasting: unknown;
+  let line: "written" | "none" = "none";
+  let resumed = options.resumed === true;
+
+  const tell = (error: unknown): boolean => {
+    if (isTemporaryRefusal(error)) {
+      refused = true;
+      return true;
+    }
+    if (!isLastingRefusal(error)) return false;
+    lasting ??= error;
+    return true;
+  };
+  const event: EventCapture = {
+    get resumed() {
+      return resumed;
+    },
+    tell,
+    held: () => refused || lasting !== undefined,
+    lineWritten: () => {
+      line = "written";
+    },
+    keepPath: (home, record, stands) => {
+      if (record() || stands()) return;
+      const cause = pathRefusal(home);
+      if (cause !== null) tell(cause);
+      else record();
+    },
+  };
+
+  let result: CaptureSessionLifecycleResult = nothing;
+  let recorded: "event" | "end" | undefined;
+  try {
+    const found = findLifecycleLine(
+      { vault, configPath: options.configPath },
+      {
+        eventId: options.eventId,
+        sessionId: parts.sessionId,
+        at: parts.now,
+        transcriptBytes: options.transcriptBytes,
+        othersAt: options.othersAt,
+      },
+    );
+    resumed ||= found.resumedAfter;
+    if (found.byEventId) recorded = "event";
+    else if (found.endedWithin && nothing.event === SESSION_END_EVENT) recorded = "end";
+    if (recorded === undefined) result = await parts.capture(event);
+    else parts.recordPath(event);
+  } catch (error) {
+    // A step that cannot go on over a refusal: the settings, a folder it reads.
+    if (!isTemporaryRefusal(error)) throw error;
+    refused = true;
+  }
+  if (!refused && lasting !== undefined) throw lasting;
+  return {
+    ...result,
+    refused,
+    line,
+    resumed,
+    ...(recorded === undefined ? {} : { recorded }),
+  };
+}
+
+/**
+ * Why the index of transcript paths took no entry, as far as its folder and
+ * its lock tell: `null` when both are free, or when the index is not kept in
+ * that place at all.
+ */
+function pathRefusal(home: SessionPathsHome): unknown {
+  if (sessionPathsFolderRefused(home, true)) return null;
+  const target = sessionPathsLockTarget(home.storeId);
+  try {
+    mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+    acquireDirLock(target, {
+      staleMs: STORE_LOCK_STALE_MS,
+      budgetMs: 0,
+      label: "transcript path index lock",
+      remedy: "the event is captured again",
+    })();
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
