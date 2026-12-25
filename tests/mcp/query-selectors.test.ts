@@ -180,6 +180,9 @@ beforeAll(() => {
     now: new Date("2026-05-20T00:00:00Z"),
     retired_by: "[[Brain/log/2026-05-20]]",
   });
+  // The first page of its topic belongs to another owner, the second to nobody.
+  pref("shared-a", { topic: "shared", owner: "grace" });
+  pref("shared-b", { topic: "shared" });
   sig("one", "01");
   const processed = sig("processed", "02");
   writeFileSync(join(dirs.processed, `${SIG_PROCESSED}.md`), readFileSync(processed));
@@ -190,6 +193,7 @@ beforeAll(() => {
   writeFileSync(sig("damaged", "06"), "no front matter\n");
   sig("lonely", "07", { topic: "reserved" });
   for (const [index, slug] of [TOPIC, "reserved", "former", TOPIC].entries()) applied(slug, index);
+  applied("owned", 1);
 });
 
 const query = findTool(buildToolTable("full"), "brain_query");
@@ -393,6 +397,7 @@ describe("the narrowest selector that finds something", () => {
       { topic: TOPIC, at: "last week" },
       { ids: "pref-lattice" },
       { topic: 7 },
+      { topic: TOPIC, show_expired: "yes" },
     ]) {
       expect(typeof (await outcome(LOCAL, { preference: PREF, ...wrong }))).toBe("string");
     }
@@ -413,6 +418,25 @@ describe("the narrowest selector that finds something", () => {
     });
   });
 
+  test("a topic whose rule belongs to another owner is passed over as an unknown one", async () => {
+    const scoped = { reach: TRANSPORT_REACH.local, scope: SCOPE };
+    const foreign = await ask(scoped, { topic: "owned", since: SINCE });
+    const unknown = await ask(scoped, { topic: "never-written", since: SINCE });
+    expect(foreign["mode"]).toBe("since");
+    expect(foreign).toEqual(unknown);
+    expect(await ask(scoped, { topic: "owned" })).toEqual({
+      ...(await ask(scoped, { topic: "never-written" })),
+      topic: "owned",
+    });
+    expect((await ask(LOCAL, { topic: "owned" }))["preference"]).toMatchObject({ id: PREF_OWNED });
+  });
+
+  test("a rule of another owner does not hide the readable one of its topic", async () => {
+    const scoped = { reach: TRANSPORT_REACH.local, scope: SCOPE };
+    const { preference } = await ask(scoped, { topic: "shared" });
+    expect(preference).toMatchObject({ id: "pref-shared-b" });
+  });
+
   test("a call with one selector and the others empty answers without a receipt", async () => {
     const empty = { preference: "", ids: [], topic: null };
     expect(await ask(LOCAL, { ...empty, since: SINCE })).toEqual(
@@ -426,6 +450,10 @@ describe("the narrowest selector that finds something", () => {
       const listed = await telemetry.handler(contextOf(LOCAL), { operation: "list" });
       return (listed as Answer)["records"] as Answer[];
     };
+    expect(await rows()).toEqual([]);
+    // A value of the wrong form is refused before a selector is read, so no row says one was.
+    const malformed = { preference: PREF, topic: TOPIC, show_expired: "yes", telemetry: true };
+    expect(await outcome(LOCAL, malformed)).toMatch(/show_expired/);
     expect(await rows()).toEqual([]);
     await ask(LOCAL, { ids: [PREF, SIG, SIG_ABSENT], topic: TOPIC, telemetry: true });
     const written = await rows();

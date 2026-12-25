@@ -160,6 +160,10 @@ async function toolBrainQuery(
 
   assertExpiryArgScope(args, topic !== null);
   const asOf = coerceAsOf(args, topic !== null);
+  // Expiration opt-in (C5): default drops memories past their
+  // expiration_date; show_expired re-includes them for audit, and
+  // `at` moves the clock that filter compares against.
+  const showExpired = coerceBoolOptional(args, "show_expired");
 
   // Recall telemetry (t_405b8053): per-call opt-in mirroring
   // brain_search. The payload carries the query KIND only - never the
@@ -296,13 +300,12 @@ async function toolBrainQuery(
   };
 
   const readTopic = async (slug: string): Promise<QueryOutcome> => {
-    // Expiration opt-in (C5): default drops memories past their
-    // expiration_date; show_expired re-includes them for audit, and
-    // `at` moves the clock that filter compares against.
-    const showExpired = coerceBoolOptional(args, "show_expired") ?? false;
     const { recordReadOperations } = await import("../rule-claims-operations.ts");
     const res = queryByRuleTopic(vault, slug, await recordReadOperations(), {
-      showExpired,
+      showExpired: showExpired ?? false,
+      // The rule is selected under the owner scope, so a foreign one is
+      // absent: it neither hides a readable rule nor brings its log rows.
+      ownerScope,
       transportReach: contextReach(ctx),
       ...(asOf !== null ? { now: asOf } : {}),
     });
@@ -385,7 +388,7 @@ async function toolBrainQuery(
     // What steers a topic alone goes unused with it, and is named with it.
     const topicArguments = [
       ...(asOf !== null ? ["at"] : []),
-      ...(coerceBoolOptional(args, "show_expired") !== undefined ? ["show_expired"] : []),
+      ...(showExpired !== undefined ? ["show_expired"] : []),
     ];
     return {
       ...outcome.answer,
