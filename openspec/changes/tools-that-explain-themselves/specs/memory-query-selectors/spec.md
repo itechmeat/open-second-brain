@@ -53,6 +53,11 @@ When a call of `brain_query` holds more than one of `preference`, `ids`, `topic`
 - **WHEN** the preference exists and the caller may not read it
 - **THEN** the answer is the same as for an unknown one
 
+#### Scenario: The page of the preference is damaged
+
+- **WHEN** a call holds a preference whose page does not parse and a known topic
+- **THEN** it fails with the error of the read of that preference alone, because the record is there
+
 #### Scenario: One selector
 
 - **WHEN** a call holds one selector, the others absent or empty

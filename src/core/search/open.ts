@@ -196,6 +196,7 @@ export interface SearchRenderGroup
 export interface SearchRecordsGroup extends Pick<
   typeof import("./query.ts"),
   | "BrainNotFoundError"
+  | "queryByIds"
   | "queryByLogSince"
   | "queryByPreference"
   | "queryByRuleTopic"
@@ -856,6 +857,7 @@ export function openSearch(): SearchHandle {
       return {
         BrainNotFoundError: query.BrainNotFoundError,
         queryByLogSince: query.queryByLogSince,
+        queryByIds: query.queryByIds,
         queryByPreference: query.queryByPreference,
         queryByRuleTopic: query.queryByRuleTopic,
         readAllLogEntries: query.readAllLogEntries,

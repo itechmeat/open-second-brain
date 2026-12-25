@@ -51,7 +51,7 @@ It promises what the schema declares. A tool that demands more in one of its for
 ### D4. The narrowest selector
 
 1. One function in `src/mcp/coerce.ts` takes the selectors in their documented order, each with a way to try it, and returns the applied one, its answer and the ignored ones. The order of `brain_query` is `preference`, `ids`, `topic`, `since`.
-2. A preference finds something when its single read would answer, `ids` when one row is found, `topic` when it has a signal, a rule or a log event for the caller, `since` when an event is left for the caller.
+2. A preference finds something when its single read would answer, and a damaged page of it ends the call with the error of that read, because the record is there; `ids` when one row is found, `topic` when it has a signal, a rule or a log event for the caller, `since` when an event is left for the caller.
 3. With more than one selector the answer holds `selector: {applied, ignored: [{name, reason}]}`, with `lower_precedence` for those after the applied one and `not_found` for those passed over. A selector the caller may not read is `not_found`, so the receipt tells nothing about hidden records. With one selector the answer is byte-identical to today's.
 4. When nothing finds anything, the first one sent answers as if it stood alone: a preference with its refusal, the others with their empty answer and the receipt.
 5. `at` and `show_expired` belong to `topic`. Beside a sent `topic` that is not applied the entry of `topic` names them, `{name: "topic", reason, arguments: ["at", "show_expired"]}`; without `topic` they are refused as today. A caller that fills every argument fills these too, and the receipt keeps the omission visible.

@@ -183,12 +183,12 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "queryByPreference / queryByRuleTopic (core/search/query.ts) return Brain records by id, so this " +
+      "queryByPreference / queryByIds / queryByRuleTopic (core/search/query.ts) return Brain records by id, so this " +
       "is root C over reference-shaped rows. The topic mode carries the reach into the SELECTION, " +
       "because a topic resolves to exactly one preference and filtering afterwards would report a " +
       "topic as having no rule whenever a reserved one sorted first; the signals, the log events " +
       "and the preference-mode lookup are filtered through reachView, and a reserved preference " +
-      "answers with the message an absent one produces. Delivery shaping (delivery-trust, lane " +
+      "answers with the message an absent one produces, a reserved id with the row of an absent one. Delivery shaping (delivery-trust, lane " +
       "A): the preference and topic payload bodies are fenced at remote reach through the " +
       "shared delivery binding (one reach resolution and one frontmatter cache per request), " +
       "byte-identical at local reach; the log-entry serializers are the stated boundary and " +

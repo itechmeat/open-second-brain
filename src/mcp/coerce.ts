@@ -36,6 +36,53 @@ export function coerceStrList(args: Record<string, unknown>, key: string): strin
   return [...value] as string[];
 }
 
+/** One way a call names what it asks for, and how to read it. */
+export interface Selector<T extends { readonly found: boolean }> {
+  readonly name: string;
+  readonly read: () => T | Promise<T>;
+}
+
+/** Why a sent selector was not applied. */
+export interface IgnoredSelector {
+  readonly name: string;
+  readonly reason: "lower_precedence" | "not_found";
+}
+
+/**
+ * The one selector of a call that is applied: the first of `selectors`, in
+ * their documented order, whose read finds something. When none does it is
+ * the first one, with its own empty outcome or refusal. No selector after
+ * the applied one is read. The rest are named with the reason, for a
+ * receipt beside the answer.
+ */
+export async function pickSelector<T extends { readonly found: boolean }>(
+  selectors: readonly [Selector<T>, ...Selector<T>[]],
+): Promise<{
+  readonly applied: string;
+  readonly outcome: T;
+  readonly ignored: ReadonlyArray<IgnoredSelector>;
+}> {
+  const outcomes: T[] = [];
+  for (const { read } of selectors) {
+    // Narrowest first, so a wider read is never paid for in vain.
+    // oxlint-disable-next-line no-await-in-loop
+    const outcome = await read();
+    outcomes.push(outcome);
+    if (outcome.found) break;
+  }
+  const last = outcomes.length - 1;
+  const at = outcomes[last]!.found ? last : 0;
+  return {
+    applied: selectors[at]!.name,
+    outcome: outcomes[at]!,
+    ignored: selectors.flatMap(({ name }, index) =>
+      index === at
+        ? []
+        : [{ name, reason: index > last ? "lower_precedence" : "not_found" } as const],
+    ),
+  };
+}
+
 export function coerceInt(
   args: Record<string, unknown>,
   key: string,

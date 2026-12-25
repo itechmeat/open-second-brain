@@ -101,6 +101,7 @@ const CALLS: Readonly<Record<string, (seeded: Seeded) => Args>> = {
   brain_note_history: () => ({ path: "notes/lattice.md" }),
   brain_pre_compress_pack: () => ({ top_k: 5 }),
   "brain_query preference": () => ({ preference: `pref-${RULE}` }),
+  "brain_query ids": () => ({ ids: [`pref-${RULE}`, "sig-2026-12-01-absent"] }),
   "brain_query topic": () => ({ topic: RULE }),
   "brain_query since": () => ({ since: "2026-12-01T00:00:00Z" }),
   brain_recall_gate: () => ({ prompt: "Which lattice widgets are left?" }),
