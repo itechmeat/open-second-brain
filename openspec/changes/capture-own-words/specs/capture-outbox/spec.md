@@ -153,7 +153,7 @@ A host SHALL start one hook of Open Second Brain at a session end. The capture, 
 
 #### Scenario: A session resumed while its end is captured
 
-- **WHEN** the start that resumes a session reaches the outbox after the line of its end is written and before its pulse lines end
+- **WHEN** the start that resumes a session reaches the outbox after the line of its end is written and before the part that ends its pulse lines begins
 - **THEN** the pulse lines of the running session stay
 
 #### Scenario: Two firings wait and nothing else

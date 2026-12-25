@@ -73,14 +73,16 @@ The same requirement.
 > **WHEN** the end of a session is captured after the log already holds the start that resumed it
 > **THEN** the pulse lines and the focus of the running session stay
 
-> **WHEN** the start that resumes a session reaches the outbox after the line of its end is written and before its pulse lines end
+> **WHEN** the start that resumes a session reaches the outbox after the line of its end is written and before the part that ends its pulse lines begins
 > **THEN** the pulse lines of the running session stay
 
 ## S6. The steps of a worker
 
 Design, decision 2.4.
 
-> Take the lock of the entry's session, named by the hash of the session in the file name, and rename the entry to the next attempt. The process that captures holds this lock: when a worker is stopped while its child still captures, the next worker leaves every entry of that session alone.
+> Take the lock of the entry's session, named by the hash of the session in the file name. ...
+
+> Rename the entry to the next attempt. The process that captures holds the lock of the session: when a worker is stopped while its child still captures, the next worker leaves every entry of that session alone.
 
 > At every attempt, in the process that captures and under the lock, look for the entry's `id` in the lifecycle log
 
