@@ -3397,7 +3397,7 @@ const REPOSITORY_SEGMENTS: ReadonlySet<string> = new Set([
   "static",
   "tree",
 ]);
-const OPAQUE_VALUE_RE = /^(?!0x)[A-Za-z0-9._~%=:+-]{16,}$/;
+const OPAQUE_VALUE_RE = /^[A-Za-z0-9._~%=:+-]{16,}$/;
 const OPAQUE_PIECE_MIN = 12;
 /** Places inside one piece where small and capital letters and digits meet, as random text has them. */
 const MIXED_PLACE_RE = /(?<=[a-z])[A-Z]|(?<=[A-Za-z])\d|(?<=\d)[A-Za-z]/g;
@@ -3417,6 +3417,11 @@ function isOpaque(value: string): boolean {
     .some(
       (piece) => piece.length >= OPAQUE_PIECE_MIN && /[A-Za-z]/u.test(piece) && /\d/u.test(piece),
     );
+}
+
+/** Whether a part of a link is random: a hexadecimal number there is a public address or a digest. */
+function isOpaqueInLink(part: string): boolean {
+  return !part.startsWith("0x") && isOpaque(part);
 }
 
 /** A segment or field name of a link in one spelling: `resetPassword`, `reset_password`, `reset-password`. */
@@ -3454,11 +3459,13 @@ function textAfterSignIn(rest: string): string | null {
       const value = part.slice(eq + 1);
       const opaque =
         !(eq !== -1 && ORDINARY_LINK_FIELD_RE.test(name)) &&
-        isOpaque(value.replace(ENCODED_CHARACTER_RE, "---"));
+        isOpaqueInLink(value.replace(ENCODED_CHARACTER_RE, "---"));
       const field = eq !== -1 && LOGIN_FIELDS.has(name);
       if (opaque || (field && holdsLoginValue(name, value))) {
         const tail = rest.slice(start + word.length);
-        return LINK_TAIL_RE.test(tail) && !tail.split(LINK_MARK_RE).some(isOpaque) ? tail : "";
+        return LINK_TAIL_RE.test(tail) && !tail.split(LINK_MARK_RE).some(isOpaqueInLink)
+          ? tail
+          : "";
       }
       if (field && mark !== -1 && holdsLoginValue(name, plain.slice(eq + 1))) return "";
     }
