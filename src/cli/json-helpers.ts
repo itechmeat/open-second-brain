@@ -122,12 +122,15 @@ export async function redactSecrets(text: string): Promise<string> {
   // The word at a value's mark is hidden last: it may be a label itself, and
   // the redactor has to read the value behind it first.
   const value = absentMark(text);
-  // Behind a quoted value, whose place in the line is known, stays the rest.
+  // A separator behind a quoted value ends it, and the rest of the line stays.
   const end = absentMark(text + value);
   const marked = text.replace(
     unreadValue(names, LABEL_SUFFIX),
-    (_match: string, label: string, quoted: string | undefined) =>
-      quoted === undefined ? `${label}${value}` : `${label}${REDACTION_PLACEHOLDER}${end}`,
+    (match: string, label: string, quoted: string | undefined, at: number) => {
+      if (quoted === undefined) return `${label}${value}`;
+      const ended = /[,;:)}\]]/u.test(text.charAt(at + match.length));
+      return `${label}${REDACTION_PLACEHOLDER}${ended ? end : ""}`;
+    },
   );
   const flag = absentMark(marked);
   return redactRawOutput(marked.replace(FLAG_BEFORE_FLAG_RE, flag), {

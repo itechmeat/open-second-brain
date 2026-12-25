@@ -145,6 +145,9 @@ describe("inherited CLI --json contract", () => {
       `token:\n"secret_key": "${secret}"`,
       `token:\n"secret_access_key": "${secret}"`,
       `sk-mytoken=${secret}`,
+      `authtoken="abc\\"${secret}"`,
+      `authtoken='abc''${secret}'`,
+      `authtoken="abc"${secret}`,
       `--token mypassword: ${secret}`,
     ]) {
       expect(await redactSecrets(line)).not.toContain(secret);
