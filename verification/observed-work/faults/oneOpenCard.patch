@@ -1,6 +1,6 @@
 --- a/src/core/board/observed-work.ts
 +++ b/src/core/board/observed-work.ts
-@@ -594,7 +594,6 @@
+@@ -723,7 +723,6 @@
          debtor: "user",
          ...(project === null ? {} : { project: project.key, project_via: project.via }),
          rule: RULE_OBSERVED,

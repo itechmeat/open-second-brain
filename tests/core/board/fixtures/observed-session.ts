@@ -226,10 +226,11 @@ export function observedContext(
     homeDir: process.env["HOME"] ?? "",
     source: OWN_STORE,
     boardHost: BOARD_HOST,
+    settings: { vault: "vault", config: "config" },
     host: {
       readTranscript: (path, place) => claude.readOn!(path, place),
       readTurnAt: (path, offset) => claude.readTurnAt!(path, offset),
-      shownLines: (turn) => shownLines(turn, () => false),
+      shownLines: () => (turn) => shownLines(turn, () => false),
       hideSecrets: shownText,
       git: REAL_GIT,
     },

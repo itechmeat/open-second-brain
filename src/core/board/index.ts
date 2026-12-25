@@ -87,7 +87,9 @@ export type {
   ObservedFailure,
   ObservedGit,
   ObservedHost,
+  ShownLines,
 } from "./observed-work.ts";
+export type { ObservedSettings } from "./observed-record.ts";
 export type { SessionTurnsRead } from "./provenance.ts";
 export type { BoardStoreChoice, BoardStoreSource } from "./read.ts";
 export type { TextItem } from "./render-text.ts";

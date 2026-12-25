@@ -5,7 +5,7 @@
  * rule itself is held by `tests/core/board/observed-work.test.ts`.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { cards, privateBoard } from "../core/board/fixtures/capture.ts";
@@ -209,6 +209,25 @@ describe("no card", () => {
     expect(deviceRecords(on.at)).toHaveLength(1);
   });
 
+  test("a request whose words the settings of its own session exclude, looked at under other settings", async () => {
+    for (const excluded of [true, false]) {
+      const on = setup();
+      const config = join(on.at.parent, "other-config.yaml");
+      const line = excluded ? 'sessions_ignore_message_patterns: "the port"\n' : "";
+      writeFileSync(config, readFileSync(on.at.configPath, "utf8") + line);
+      const own = { env: { OPEN_SECOND_BRAIN_CONFIG: config } };
+      // oxlint-disable-next-line no-await-in-loop -- one machine after the other
+      await fire(on, "UserPromptSubmit", { prompt: REQUEST }, own);
+      on.session.ask(REQUEST);
+      on.session.edit(on.repository);
+      lookedLongAgo(on.at);
+      const other = new Session(on.at, on.clock, "s-2", on.repository.top);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await fire({ ...on, session: other }, "UserPromptSubmit", { prompt: "what is this" });
+      expect([excluded, board()]).toEqual([excluded, excluded ? [] : [[REQUEST, "doing"]]]);
+    }
+  });
+
   test("with board.capture off", async () => {
     const on = setup();
     await setBoardCapture(on.at, "off");
@@ -249,6 +268,14 @@ test("a failed look is one audit line with codes alone, and the event is capture
   expect(lines[0]).not.toContain(REQUEST);
   expect(lines[0]).not.toContain(on.repository.top);
 });
+
+/** Let the time between two looks at the one record of the machine be over. */
+function lookedLongAgo(at: CaptureMachine): void {
+  const state = join(at.parent, "state");
+  const [name] = new Bun.Glob("**/observed-work/*.json").scanSync({ cwd: state });
+  const path = join(state, name!);
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), looked: 0 }));
+}
 
 function auditLines(state: string): string[] {
   const names = new Bun.Glob("**/hook-audit/**/*.jsonl").scanSync({ cwd: state });

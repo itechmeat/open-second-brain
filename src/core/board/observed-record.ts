@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteText } from "../fs-atomic.ts";
+import { atomicWriteText, removeTreeSync } from "../fs-atomic.ts";
 import type { TranscriptPlace } from "../paths/index.ts";
 import type { CommitSpan, RequestPlace, TurnsState } from "./observed-turns.ts";
 import { narrowToOwner, workRecordsDir } from "./scan-ledger.ts";
@@ -41,8 +41,15 @@ export interface WorkPiece {
   readonly at: number;
   readonly last: number;
   readonly request: RequestPlace;
+  /** Where the first work lies. */
   readonly checkout: ObservedCheckout;
-  /** The changed files relative to the checkout, in the form of git. */
+  /** The folder of the first changed file below the top of the checkout, empty for the top and for a commit alone. */
+  readonly folder: string;
+  /** The tops of the other working trees of the same repository in which files were changed. */
+  readonly trees: ReadonlyArray<string>;
+  /** Files of another repository were changed: this record holds none of them. */
+  readonly elsewhere: boolean;
+  /** The changed files relative to the top of their working tree, in the form of git. */
   readonly paths: ReadonlyArray<string>;
   /** More files were changed than a record names. */
   readonly more: boolean;
@@ -55,12 +62,20 @@ export interface WorkPiece {
   readonly closed: boolean;
 }
 
+/** The settings a session was captured under: they say which of its messages may be read. */
+export interface ObservedSettings {
+  readonly vault: string;
+  readonly config: string;
+}
+
 export interface WorkRecord {
   readonly version: typeof RECORD_VERSION;
   readonly session: string;
   readonly transcript: string;
-  /** The folder the session works in. */
+  readonly settings: ObservedSettings;
+  /** The folder the session works in, and the one it worked in before, when it changed. */
   readonly cwd: string;
+  readonly left: string | null;
   /** Requests typed before this time belong to no observed work. */
   readonly since: number;
   readonly place: TranscriptPlace | null;
@@ -71,7 +86,7 @@ export interface WorkRecord {
   readonly piece: WorkPiece | null;
   /** When the last look began. */
   readonly looked: number;
-  /** Counts events and looks: a look that finds another number at its end keeps nothing. */
+  /** Counts events, looks and moved cards: a look that finds another number at its end keeps nothing. */
   readonly step: number;
   /** The session had ended when its transcript was last read to the end: only an event of it brings more. */
   readonly idle: boolean;
@@ -84,20 +99,15 @@ export function workRecordPath(storeId: string, session: string): string {
   return join(workRecordsDir(storeId), `${name}${RECORD_EXTENSION}`);
 }
 
-/** A new record of `session`, first seen at `at`. */
+/** A new record of a session whose requests count from `since` on. */
 export function newWorkRecord(
-  session: string,
-  transcript: string,
-  cwd: string,
-  since: number,
+  seen: Pick<WorkRecord, "session" | "transcript" | "settings" | "cwd" | "since">,
   turns: TurnsState,
 ): WorkRecord {
   return {
     version: RECORD_VERSION,
-    session,
-    transcript,
-    cwd,
-    since,
+    ...seen,
+    left: null,
     place: null,
     turns,
     over: 0,
@@ -106,14 +116,20 @@ export function newWorkRecord(
     looked: 0,
     step: 0,
     idle: false,
-    changed: since,
+    changed: seen.since,
   };
 }
+
+const isObject = (value: unknown): boolean => typeof value === "object" && value !== null;
 
 function parsed(path: string): WorkRecord | null {
   try {
     const value = JSON.parse(readFileSync(path, "utf8")) as Partial<WorkRecord> | null;
-    return value?.version === RECORD_VERSION && typeof value.session === "string"
+    return value?.version === RECORD_VERSION &&
+      typeof value.session === "string" &&
+      isObject(value.settings) &&
+      isObject(value.turns) &&
+      (value.piece === null || isObject(value.piece))
       ? (value as WorkRecord)
       : null;
   } catch {
@@ -163,8 +179,8 @@ export function beginLook(storeId: string, session: string, now: number): WorkRe
 
 /**
  * Keep what the look `next` came from read. `false` when the host reported an
- * event of the session or another worker began a look meanwhile, or the record
- * went: the next look reads the same lines.
+ * event of the session, another worker began a look or moved the card
+ * meanwhile, or the record went: the next look reads the same lines.
  */
 export function keepLook(storeId: string, next: WorkRecord): boolean {
   if (readWorkRecord(storeId, next.session)?.step !== next.step) return false;
@@ -182,8 +198,17 @@ export function keepPiece(
 ): void {
   const standing = readWorkRecord(storeId, session);
   if (standing?.piece?.key !== key) return;
-  const piece = { ...standing.piece, ...change };
-  writeWorkRecord(storeId, { ...standing, piece, ...(at === undefined ? {} : { changed: at }) });
+  writeWorkRecord(storeId, {
+    ...standing,
+    piece: { ...standing.piece, ...change },
+    step: standing.step + 1,
+    ...(at === undefined ? {} : { changed: at }),
+  });
+}
+
+/** Remove every record of this device. */
+export function dropWorkRecords(storeId: string): void {
+  removeTreeSync(workRecordsDir(storeId));
 }
 
 /** Remove the record of `session`; one that is not there is removed already. */

@@ -12,6 +12,7 @@ import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { openBoard, type ObservedGit } from "../../../src/core/board/index.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { ok } from "./fixtures/actions.ts";
 import { capture, captured, cards, privateBoard } from "./fixtures/capture.ts";
@@ -531,6 +532,298 @@ describe("a card another hand moved is left alone", () => {
   });
 });
 
+/** What the notes of the only card say. */
+const said = (): string =>
+  only()
+    .notes.map((note) => note.remainder)
+    .join("; ");
+
+describe("work in more than one checkout", () => {
+  test("a changed file of a second repository: never Done, and To do with a note at the end", async () => {
+    const at = setup();
+    const server = new Repository(at.e, at.clock, "server");
+    await worked(at, "rename the field in the client and the server");
+    at.session.edit(server);
+    at.session.commit(at.repository, "rename the field");
+    await at.session.event("turn-over");
+    expect(only().column).toBe("doing");
+    await at.session.event("end");
+    expect([only().column, said()]).toEqual([
+      "todo",
+      "the session ended and work in another repository was not checked",
+    ]);
+    at.repository.write("a.ts", "one more");
+    at.repository.commit("one more", ["a.ts"]);
+    at.clock.tick(HOUR);
+    await otherEvent(at.e, at.clock);
+    expect(only().column).toBe("todo");
+  });
+
+  test("a later request that works in a second repository alone is not lost: the open card stays open", async () => {
+    const at = setup();
+    const server = new Repository(at.e, at.clock, "server");
+    await worked(at, "fix the port in the client");
+    await at.session.event("turn-over");
+    at.session.ask("now add a timeout to the server");
+    at.session.edit(server);
+    at.repository.commit("fix: the port", ["a.ts"]);
+    await at.session.event("end");
+    expect([board(), said()]).toEqual([
+      [["fix the port in the client", "todo"]],
+      "the session ended and work in another repository was not checked",
+    ]);
+  });
+
+  test("a file in no repository changes nothing about the card", async () => {
+    const at = setup();
+    await worked(at);
+    at.session.call("Write", { file_path: join(at.e.parent, "notes", "plan.md") });
+    at.session.commit(at.repository, "fix: the port");
+    await at.session.event("turn-over");
+    expect(only().column).toBe("done");
+  });
+
+  test("a repository inside the checkout is another one", async () => {
+    const at = setup();
+    const nested = new Repository({ parent: at.repository.top }, at.clock, "nested");
+    await worked(at);
+    at.session.edit(nested);
+    at.session.commit(at.repository, "fix: the port");
+    await at.session.event("end");
+    expect([only().column, said()]).toEqual([
+      "todo",
+      "the session ended and work in another repository was not checked",
+    ]);
+  });
+
+  test("a linked tree of the same repository is asked too, beside the checkout and inside it", async () => {
+    for (const name of ["linked", "project/.trees/linked"]) {
+      const at = setup();
+      await worked(at);
+      at.session.commit(at.repository, "the first half");
+      at.repository.git(["worktree", "add", "-q", "-b", "side", join(at.e.parent, name)]);
+      const linked = new Repository(at.e, at.clock, name, false);
+      at.session.edit(linked, "b.ts");
+      // oxlint-disable-next-line no-await-in-loop -- one store after the other
+      await at.session.event("turn-over");
+      expect([name, only().column]).toEqual([name, "doing"]);
+      at.session.commit(linked, "the second half", ["b.ts"]);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await at.session.event("turn-over");
+      expect([name, only().column]).toEqual([name, "done"]);
+      at.e.cleanup();
+    }
+  });
+
+  test("git is asked for a checkout once in a run, whatever number of files a turn changed", async () => {
+    const at = setup();
+    at.session.ask("rename it in every file");
+    for (let n = 0; n < 5; n++) {
+      at.session.call("Write", { file_path: join(at.e.parent, `plain${n}`, "a.md") });
+      at.session.edit(at.repository, `d${n}/a.ts`);
+    }
+    const asked: string[] = [];
+    const { host } = observedContext(at.clock);
+    const readWorkCheckout: ObservedGit["readWorkCheckout"] = (dir, limit) => {
+      asked.push(dir);
+      return REAL_GIT.readWorkCheckout(dir, limit);
+    };
+    await at.session.event("turn-over", {
+      host: { ...host, git: { ...REAL_GIT, readWorkCheckout } },
+    });
+    expect([only().column, asked.length]).toEqual(["doing", 1]);
+  });
+
+  test("a session that went on in another folder: a commit alone is found there and where it was before", async () => {
+    for (const inNew of [true, false]) {
+      const at = setup();
+      const server = new Repository(at.e, at.clock, "server");
+      at.session.ask("save what is there");
+      // oxlint-disable-next-line no-await-in-loop -- one store after the other
+      await at.session.event("prompt");
+      const where = inNew ? server : at.repository;
+      where.write("a.ts", "by hand");
+      at.session.commit(where, "saved");
+      at.session.cwd = server.top;
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await at.session.event("turn-over");
+      expect([inNew, board()]).toEqual([inNew, [["save what is there", "done"]]]);
+      at.e.cleanup();
+    }
+  });
+
+  test("a commit was not read yet when the whole repository is gone: To do at the end", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    at.session.ask("save it now");
+    at.session.commit(at.repository, "fix: the port");
+    rmSync(at.repository.top, { recursive: true, force: true, maxRetries: 5 });
+    const answer = await at.session.event("end");
+    expect([answer.failed, only().column]).toEqual([[], "todo"]);
+    expect(said()).toContain("its working folder is gone");
+  });
+});
+
+test("the project of a card is that of the folder of the first changed file, else of the top", async () => {
+  for (const [removed, project] of [
+    [false, "shop"],
+    [true, "project"],
+  ] as const) {
+    const at = setup();
+    at.repository.write("packages/shop/port.ts", "old");
+    const shop = at.repository.path("packages/shop");
+    linkProject(shop, at.e.vault);
+    at.session.ask("fix the port of the shop");
+    at.session.edit(at.repository, "packages/shop/port.ts");
+    if (removed) rmSync(shop, { recursive: true });
+    // oxlint-disable-next-line no-await-in-loop -- one store after the other
+    await at.session.event("turn-over");
+    expect([removed, only().project]).toEqual([removed, project]);
+    at.e.cleanup();
+  }
+});
+
+test("a card with an open child is not closed; it is once the child is", async () => {
+  const at = setup();
+  await worked(at);
+  await at.session.event("turn-over");
+  const parent = only().identity;
+  const request = "write the page about the port";
+  capture(at.e.vault, [captured("request", request)]);
+  const child = cards()[1];
+  ok(at.e.vault, { action: "edit", id: child!.identity, parent });
+  expect(cards()[0]!.openChildren).toEqual([child!.id]);
+  at.repository.commit("fix: the port", ["a.ts"]);
+  expect((await at.session.event("turn-over")).failed).toEqual([]);
+  expect(cards()[0]!.column).toBe("doing");
+  expect((await at.session.event("end")).failed).toEqual([]);
+  expect([cards()[0]!.column, cards()[0]!.notes.map((note) => note.remainder)]).toEqual([
+    "todo",
+    ["the session ended and a child card is open"],
+  ]);
+  ok(at.e.vault, { action: "close", id: child!.identity, reason: "done" });
+  at.clock.tick(HOUR);
+  await otherEvent(at.e, at.clock);
+  expect(cards()[0]!.column).toBe("done");
+});
+
+describe("a record that was not changed for seven days", () => {
+  test("a session resumed then, with a turn longer than a minute, gets its card", async () => {
+    const at = setup();
+    at.session.ask("what does it do here");
+    await at.session.event("end");
+    at.clock.tick(8 * DAY);
+    await worked(at);
+    at.clock.tick(HOUR);
+    await at.session.event("turn-over");
+    expect(board()).toEqual([["fix the port in the settings", "doing"]]);
+  });
+
+  test("a session killed in its turn gets one last look: To do, or Done with the commit made since", async () => {
+    for (const committed of [false, true]) {
+      const at = setup();
+      // oxlint-disable-next-line no-await-in-loop -- one store after the other
+      await worked(at);
+      if (committed) at.repository.commit("fix: the port", ["a.ts"]);
+      at.clock.tick(8 * DAY);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await otherEvent(at.e, at.clock);
+      expect([committed, only().column]).toEqual([committed, committed ? "done" : "todo"]);
+      at.clock.tick(8 * DAY);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await otherEvent(at.e, at.clock);
+      expect([committed, deviceRecords(at.e)]).toEqual([committed, []]);
+      at.e.cleanup();
+    }
+  });
+
+  test("git that never answers leaves no card in Doing: the last look takes it to To do", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    const { host } = observedContext(at.clock);
+    const silent = (): never => {
+      throw new Error("no answer");
+    };
+    const git = { readWorkCheckout: silent, commitsSince: silent, uncommittedPaths: silent };
+    at.session.edit(at.repository, "b.ts");
+    at.clock.tick(DAY);
+    const early = await otherEvent(at.e, at.clock, { host: { ...host, git } });
+    expect([early.failed.length, only().column]).toEqual([1, "doing"]);
+    at.clock.tick(8 * DAY);
+    await otherEvent(at.e, at.clock, { host: { ...host, git } });
+    expect([only().column, said()]).toEqual([
+      "todo",
+      "the session ended and git gave no answer about its work",
+    ]);
+  });
+
+  test("a last look that fails is tried again, and after seven days more the record goes", async () => {
+    const at = setup();
+    await worked(at);
+    const { host } = observedContext(at.clock);
+    const broken = { ...host, readTranscript: () => Promise.reject(new Error("no reading")) };
+    for (const [days, left] of [
+      [8, 1],
+      [2, 1],
+      [6, 0],
+    ] as const) {
+      at.clock.tick(days * DAY);
+      // oxlint-disable-next-line no-await-in-loop -- one run after the other
+      await otherEvent(at.e, at.clock, { host: broken });
+      expect([days, deviceRecords(at.e).length]).toEqual([days, left]);
+    }
+  });
+});
+
+test.skipIf(IS_WINDOWS)(
+  "a record that cannot be removed or is damaged holds no other back",
+  async () => {
+    const at = setup();
+    await at.session.event("prompt");
+    const state = join(at.e.parent, "state");
+    const file = join(
+      state,
+      readdirSync(state, { recursive: true, encoding: "utf8" }).find((name) =>
+        /observed-work\/.+\.json$/.test(name),
+      )!,
+    );
+    const record = JSON.parse(deviceRecords(at.e)[0]!) as Record<string, unknown>;
+    writeFileSync(
+      join(dirname(file), "0.json"),
+      JSON.stringify({ ...record, idle: true, piece: undefined }),
+    );
+    const other = new Session(at.e, at.clock, "s-2", at.repository.top);
+    other.ask("fix the port in the settings");
+    other.edit(at.repository);
+    const answer = await other.event("turn-over");
+    expect([answer.failed, board()]).toEqual([[], [["fix the port in the settings", "doing"]]]);
+  },
+);
+
+test("the messages of a session are judged by the settings it was captured under", async () => {
+  const at = setup();
+  const { host } = observedContext(at.clock);
+  const asked: string[] = [];
+  const judging = {
+    ...host,
+    shownLines: async ({ vault }: { readonly vault: string }) => {
+      asked.push(vault);
+      const shown = await host.shownLines({ vault, config: "" });
+      return vault === "strict" ? () => [] : shown;
+    },
+  };
+  const under = (vault: string) => ({ host: judging, settings: { vault, config: vault } });
+  at.session.ask("fix the port in the settings");
+  await at.session.event("prompt", under("strict"));
+  at.session.edit(at.repository);
+  at.clock.tick(HOUR);
+  const other = new Session(at.e, at.clock, "s-2", at.repository.top);
+  await other.event("prompt", under("open"));
+  expect([board(), new Set(asked)]).toEqual([[], new Set(["open", "strict"])]);
+});
+
 describe("two workers, one of them judged dead while it runs", () => {
   type Host = ReturnType<typeof observedContext>["host"];
   /** A host that has read `what` and gives the answer when the test lets it go. */
@@ -591,6 +884,29 @@ describe("two workers, one of them judged dead while it runs", () => {
     at.clock.tick(60_000);
     await otherEvent(at.e, at.clock);
     expect(cards().map((c) => c.closeReason)).toEqual(["cancelled", "done"]);
+  });
+
+  test("the late one does not forget that the card was parked: a question alone does not take it back", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    // One worker stands behind the read of git at the end of the session.
+    const parking = held(at.clock, "commits");
+    const parks = at.session.event("end", { host: parking.host });
+    await parking.asked;
+    // Another one begins its look, and the first parks the card meanwhile.
+    at.clock.tick(60_000);
+    const reading = held(at.clock, "transcript");
+    const late = otherEvent(at.e, at.clock, { host: reading.host });
+    await reading.asked;
+    parking.letGo();
+    await parks;
+    expect(only().column).toBe("todo");
+    reading.letGo();
+    await late;
+    at.session.ask("what does it do here");
+    await at.session.event("turn-over");
+    expect(only().column).toBe("todo");
   });
 
   test("an end reported while a look runs is kept, also when its own worker is stopped", async () => {
@@ -687,15 +1003,14 @@ describe("one budget for what git is asked", () => {
 
   test("each read gets what those before it left; used up, nothing moves, and the next run begins with the others", async () => {
     const at = setup();
-    const sessions = ["m-1", "m-2", "m-3"].map((id) => {
-      const session = new Session(at.e, at.clock, id, at.repository.top);
+    // A repository for each: what git said of one is not asked again in a run.
+    for (const id of ["m-1", "m-2", "m-3"]) {
+      const repository = new Repository(at.e, at.clock, id);
+      const session = new Session(at.e, at.clock, id, repository.top);
       session.ask(`the task of ${id}`);
-      return session;
-    });
-    for (const [n, session] of sessions.entries()) {
       // oxlint-disable-next-line no-await-in-loop -- one session after the other
       await session.event("prompt");
-      session.edit(at.repository, `m-${n}.ts`);
+      session.edit(repository);
     }
     at.clock.tick(HOUR);
     const { host } = observedContext(at.clock);
@@ -744,6 +1059,20 @@ describe("observed work stays on the device", () => {
     at.session.edit(at.repository);
     await at.session.event("turn-over");
     expect(board()).toEqual([["fix the port again", "doing"]]);
+  });
+
+  test("what is asked while board.capture is off is not observed later either", async () => {
+    const at = setup();
+    await worked(at);
+    await setBoardCapture(at.e, "off");
+    at.session.ask("a thing nobody is to see");
+    await at.session.event("prompt");
+    expect(deviceRecords(at.e)).toEqual([]);
+    at.session.edit(at.repository, "b.ts");
+    at.clock.tick(HOUR);
+    await setBoardCapture(at.e, "on");
+    await at.session.event("turn-over");
+    expect(board()).toEqual([]);
   });
 
   test.skipIf(IS_WINDOWS)("a record is 0600 in a 0700 folder (POSIX only)", async () => {
@@ -809,11 +1138,12 @@ describe("observed work stays on the device", () => {
     await worked(at);
     await at.session.event("turn-over");
     const { captureHealth } = await openBoard().health();
+    const madeAt = new Date(only().createdMs);
     const health = captureHealth(at.e.vault, {
       source: OWN_STORE,
       reach: TRANSPORT_REACH.local,
-      now: new Date(),
+      now: madeAt,
     });
-    expect(health.lastCapture).toBe(new Date().toISOString().slice(0, 10));
+    expect(health.lastCapture).toBe(madeAt.toISOString().slice(0, 10));
   });
 });

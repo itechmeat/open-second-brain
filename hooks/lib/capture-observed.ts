@@ -12,7 +12,12 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
-import type { ObservedContext, ObservedEvent } from "../../src/core/board/index.ts";
+import type {
+  ObservedContext,
+  ObservedEvent,
+  ObservedSettings,
+  ShownLines,
+} from "../../src/core/board/index.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { defaultConfigPath, resolveAgentName } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
@@ -29,6 +34,11 @@ function mayShowRequests(
   if (!existsSync(transcript)) return true;
   const adapter = detectAdapterFromHead(readSessionDetectHead(transcript));
   return adapter === null || adapter.readOn !== undefined;
+}
+
+/** The settings of a session cannot be read, so nobody can say which of its messages may be. */
+class SettingsUnreadableError extends Error {
+  override readonly name = "SettingsUnreadableError";
 }
 
 /** What the worker can spare for a look. */
@@ -68,36 +78,51 @@ async function observe(
     .openProjectHistory()
     .repository();
   const { buildCaptureBoundary } = await rules.openRules().groups("capture");
-  const policy = openPolicy({ vault: target.vault, configPath });
-  try {
-    const boundary = buildCaptureBoundary(
-      target.vault,
-      { platformDirsEnv: processDirsEnv(), policy: await policy.rulePolicy() },
-      configPath,
-    );
-    const context: ObservedContext = {
-      ...limits,
-      agent: resolveAgentName(),
-      now: new Date(),
-      homeDir: homedir(),
-      source: await boardStoreSource(configPath),
-      boardHost: BOARD_HOST,
-      host: {
-        readTranscript: readOn,
-        readTurnAt,
-        shownLines: (turn) =>
-          sessions.shownLines(turn, (text) => boundary.closed || boundary.suppressMessage(text)),
-        hideSecrets: sessions.shownText,
-        git: { readWorkCheckout, commitsSince, uncommittedPaths },
+  /** One answer for each vault and configuration: the sessions of a device share few. */
+  const shown = new Map<string, Promise<ShownLines>>();
+  const shownUnder = async ({ vault, config }: ObservedSettings): Promise<ShownLines> => {
+    const policy = openPolicy({ vault, configPath: config });
+    try {
+      const boundary = buildCaptureBoundary(
+        vault,
+        {
+          platformDirsEnv: processDirsEnv(),
+          policy: await policy.rulePolicy(),
+          localConfigPath: config,
+        },
+        config,
+      );
+      if (boundary.closed) throw new SettingsUnreadableError();
+      return (turn) => sessions.shownLines(turn, (text) => boundary.suppressMessage(text));
+    } finally {
+      policy.close();
+    }
+  };
+  const context: ObservedContext = {
+    ...limits,
+    agent: resolveAgentName(),
+    now: new Date(),
+    homeDir: homedir(),
+    source: await boardStoreSource(configPath),
+    boardHost: BOARD_HOST,
+    settings: { vault: target.vault, config: configPath },
+    host: {
+      readTranscript: readOn,
+      readTurnAt,
+      shownLines: (settings) => {
+        const key = JSON.stringify([settings.vault, settings.config]);
+        const known = shown.get(key) ?? shownUnder(settings);
+        shown.set(key, known);
+        return known;
       },
-    };
-    const { failed } = await observeWork(
-      target.hasVault ? target.vault : null,
-      mayShowRequests(event.transcript, sessions) ? event : null,
-      context,
-    );
-    return failed.map(({ reason }) => reason);
-  } finally {
-    policy.close();
-  }
+      hideSecrets: sessions.shownText,
+      git: { readWorkCheckout, commitsSince, uncommittedPaths },
+    },
+  };
+  const { failed } = await observeWork(
+    target.hasVault ? target.vault : null,
+    mayShowRequests(event.transcript, sessions) ? event : null,
+    context,
+  );
+  return failed.map(({ reason }) => reason);
 }

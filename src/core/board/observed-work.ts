@@ -62,6 +62,7 @@ import { resolveBoardProject } from "./project-resolver.ts";
 import {
   beginLook,
   dropWorkRecord,
+  dropWorkRecords,
   keepLook,
   keepPiece,
   newWorkRecord,
@@ -69,6 +70,7 @@ import {
   readWorkRecords,
   writeWorkRecord,
   type ObservedCheckout,
+  type ObservedSettings,
   type WorkPiece,
   type WorkRecord,
 } from "./observed-record.ts";
@@ -93,8 +95,13 @@ export const OBSERVED_LOOKS_MAX = 16;
 export const OBSERVED_LOOK_EVERY_MS = 60_000;
 /** A transcript that was still for this long belongs to a session that ended. */
 export const OBSERVED_SILENT_MS = 12 * 60 * 60_000;
-/** A record is kept for this long after its last change. */
+/**
+ * A record is kept for this long after its last change. One whose work is
+ * still open then gets a last look, and as long again when that look failed.
+ */
 export const OBSERVED_KEEP_MS = 7 * DAY_MS;
+/** The most working trees of a repository a piece of work names beside its own. */
+const OTHER_TREES_MAX = 8;
 /** The most time git may take in one run, all of its reads together. */
 export const OBSERVED_GIT_BUDGET_MS = 30_000;
 /** With less left no read is started: git needs longer to begin. */
@@ -147,10 +154,15 @@ class GitBudgetSpentError extends Error {
   override readonly name = "GitBudgetSpentError";
 }
 
-/** The reads of git of one run, which share one budget: each gets what those before it left. */
+/**
+ * The reads of git of one run, which share one budget: each gets what those
+ * before it left. The checkout of a folder is asked once.
+ */
 class BudgetedGit {
   #left: number;
+  #unanswered: unknown = null;
   readonly #git: ObservedGit;
+  readonly #checkouts = new Map<string, ObservedCheckout | null>();
   constructor(git: ObservedGit, budgetMs: number) {
     this.#git = git;
     this.#left = budgetMs;
@@ -158,17 +170,28 @@ class BudgetedGit {
   get spent(): boolean {
     return this.#left < GIT_LEAST_MS;
   }
+  /** Whether `error` says that git was asked and gave no answer. */
+  leftUnanswered(error: unknown): boolean {
+    return error === this.#unanswered;
+  }
   async #ask<T>(read: (limit: ObservedGitLimit) => Awaitable<T>): Promise<T> {
     if (this.spent) throw new GitBudgetSpentError();
     const began = performance.now();
     try {
       return await read({ timeoutMs: Math.floor(this.#left) });
+    } catch (error) {
+      this.#unanswered = error;
+      throw error;
     } finally {
       this.#left -= performance.now() - began;
     }
   }
-  checkoutOf(dir: string): Promise<ObservedCheckout | null> {
-    return this.#ask((limit) => this.#git.readWorkCheckout(dir, limit));
+  async checkoutOf(dir: string): Promise<ObservedCheckout | null> {
+    const known = this.#checkouts.get(dir);
+    if (known !== undefined) return known;
+    const found = await this.#ask((limit) => this.#git.readWorkCheckout(dir, limit));
+    this.#checkouts.set(dir, found);
+    return found;
   }
   commitsSince(dir: string, since: number): Promise<ReadonlyArray<ObservedCommit> | null> {
     return this.#ask((limit) => this.#git.commitsSince(dir, since, limit));
@@ -181,6 +204,13 @@ class BudgetedGit {
   }
 }
 
+/**
+ * The lines of a typed turn a card may show, each in the parts its private
+ * regions leave: no host block, no private region, no line that held a
+ * secret, and none at all when the capture boundary leaves the message out.
+ */
+export type ShownLines = (turn: SessionTurn) => ReadonlyArray<ShownLine>;
+
 /** What the caller supplies. */
 export interface ObservedHost {
   /** Read on from `place`, `null` for a transcript read for the first time. */
@@ -188,11 +218,10 @@ export interface ObservedHost {
   /** The turn whose line begins at `offset`, or `null`. */
   readTurnAt(path: string, offset: number): Awaitable<SessionTurn | null>;
   /**
-   * The lines of a typed turn a card may show, each in the parts its private
-   * regions leave: no host block, no private region, no line that held a
-   * secret, and none at all when the capture boundary leaves the message out.
+   * What a card may show of the messages of a session captured under
+   * `settings`. Throws when those cannot be read: nothing is kept then.
    */
-  shownLines(turn: SessionTurn): ReadonlyArray<ShownLine>;
+  shownLines(settings: ObservedSettings): Awaitable<ShownLines>;
   /** `text` of a commit with every secret and every private region hidden. */
   hideSecrets(text: string): string;
   readonly git: ObservedGit;
@@ -219,6 +248,8 @@ export interface ObservedContext {
   readonly source: BoardStoreSource;
   readonly boardHost: BoardHost;
   readonly host: ObservedHost;
+  /** The settings the session of the event was captured under. */
+  readonly settings: ObservedSettings;
   /** What the caller has left for git, when that is less than {@link OBSERVED_GIT_BUDGET_MS}. */
   readonly gitBudgetMs?: number;
 }
@@ -280,8 +311,8 @@ const pathKey = (checkout: ObservedCheckout, path: string): string => {
 };
 
 /** What a card says of the typed `turn`, `null` when no line of it can be quoted. */
-const wordsOf = (host: ObservedHost, turn: SessionTurn): RequestWords | null =>
-  requestWords(host.shownLines(turn), turn.text ?? "");
+const wordsOf = (shown: ShownLines, turn: SessionTurn): RequestWords | null =>
+  requestWords(shown(turn), turn.text ?? "");
 
 /** The retry identity of a card: its session and the turn the work began in. */
 export function observedKey(session: string, turn: string): string {
@@ -319,59 +350,122 @@ function cardOf(local: LocalRead, key: string): BoardCard | null {
 }
 
 /** The work of a turn placed in a checkout. */
-interface PlacedWork {
-  readonly checkout: ObservedCheckout;
-  readonly paths: ReadonlyArray<string>;
-  readonly commits: ReadonlyArray<CommitSpan>;
-}
+type PlacedWork = Pick<
+  WorkPiece,
+  "checkout" | "folder" | "trees" | "elsewhere" | "paths" | "commits"
+>;
 
 const within = (spans: ReadonlyArray<CommitSpan>, commit: ObservedCommit): boolean =>
   spans.some((s) => commit.committerMs >= second(s.from) && commit.committerMs <= s.to);
 
-/** Whether the working tree is still there: files a removed one left behind lie in none. */
-const treeStands = (checkout: ObservedCheckout): boolean =>
-  existsSync(join(checkout.topLevel, ".git"));
+/** Whether the working tree with this top is still there: files a removed one left behind lie in none. */
+const treeStandsAt = (top: string): boolean => existsSync(join(top, ".git"));
+const treeStands = (checkout: ObservedCheckout): boolean => treeStandsAt(checkout.topLevel);
 /** Where its commits are asked: in the repository when the tree is gone. */
 const commitsFolder = (checkout: ObservedCheckout): string =>
   treeStands(checkout) ? checkout.topLevel : checkout.commonDir;
 
+/** The nearest folder from `folder` upwards that git takes for the top of a working tree, `null` for none. */
+function treeTopOf(folder: string): string | null {
+  for (let at = folder; ; at = dirname(at)) {
+    if (existsSync(join(at, ".git"))) return at;
+    if (dirname(at) === at) return null;
+  }
+}
+
+/** Where a changed file lies, seen from the checkout `own`. */
+type FilePlace =
+  | { readonly tree: string | null; readonly path: string }
+  | { readonly elsewhere: true }
+  /** In no repository. */
+  | null;
+
+async function placeFile(
+  git: BudgetedGit,
+  own: ObservedCheckout,
+  file: string,
+): Promise<FilePlace> {
+  const top = treeTopOf(dirname(realPathOf(file)));
+  const inside = gitPathOf(own, file);
+  // A tree of its own can lie inside this one. Files of a removed tree lie in none.
+  if (inside !== null && (top === null || gitPathOf(own, top) === null)) {
+    return { tree: null, path: inside };
+  }
+  const checkout = top === null ? null : await git.checkoutOf(top);
+  if (checkout === null) return null;
+  if (realPathOf(checkout.commonDir) !== realPathOf(own.commonDir)) return { elsewhere: true };
+  const path = gitPathOf(checkout, file);
+  if (path === null) return null;
+  return { tree: checkout.topLevel === own.topLevel ? null : checkout.topLevel, path };
+}
+
+/** The commits the calls of `work` made, in the first of `folders` that has some, with their checkout. */
+async function commitsOf(
+  git: BudgetedGit,
+  work: TurnWork,
+  held: ObservedCheckout | null,
+  folders: ReadonlyArray<string>,
+): Promise<{ readonly at: ObservedCheckout; readonly paths: ReadonlyArray<string> } | null> {
+  if (work.commits.length === 0) return null;
+  for (const folder of held === null ? folders : [held.topLevel]) {
+    // oxlint-disable-next-line no-await-in-loop -- the first folder with a commit decides
+    const at = held ?? (await git.checkoutOf(folder));
+    if (at === null || !existsSync(commitsFolder(at))) continue;
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    const commits = await git.commitsSince(commitsFolder(at), second(work.at));
+    const ran = (commits ?? []).filter((commit) => within(work.commits, commit));
+    if (ran.length > 0) return { at, paths: ran.flatMap((commit) => commit.paths) };
+  }
+  return null;
+}
+
 /**
- * Where the work of a turn lies: the checkout of its first changed file that
- * is in one, or that of the session's folder for work that is a commit only.
- * `null` for no work in git, and for work in another checkout than `held`.
+ * Where the work of a turn lies: in `held`, the checkout of the open piece of
+ * work, else in that of its first changed file that is in one, else in that
+ * of the folder the session is in for work that is a commit only. `null` for
+ * no work in git.
  */
 async function placeWork(
   git: BudgetedGit,
-  cwd: string,
+  record: WorkRecord,
   work: TurnWork,
   held: ObservedCheckout | null,
 ): Promise<PlacedWork | null> {
-  let checkout = held;
-  for (const path of work.paths) {
-    if (checkout !== null) break;
+  const files = work.paths.map((path) => resolve(record.cwd, path));
+  let own = held;
+  for (const file of files) {
+    if (own !== null) break;
+    const top = treeTopOf(dirname(realPathOf(file)));
     // oxlint-disable-next-line no-await-in-loop -- the first file in a checkout decides
-    checkout = await git.checkoutOf(dirname(resolve(cwd, path)));
+    own = top === null ? null : await git.checkoutOf(top);
   }
-  const own = checkout;
-  const paths =
-    own === null
-      ? []
-      : work.paths.map((p) => gitPathOf(own, resolve(cwd, p))).filter((p) => p !== null);
-  if (work.commits.length > 0) {
-    const at = own ?? (await git.checkoutOf(cwd));
-    if (at !== null) {
-      const commits = await git.commitsSince(commitsFolder(at), second(work.at));
-      const ran = (commits ?? []).filter((commit) => within(work.commits, commit));
-      if (ran.length > 0) {
-        return {
-          checkout: at,
-          paths: [...new Set([...paths, ...ran.flatMap((commit) => commit.paths)])],
-          commits: work.commits,
-        };
-      }
+  const paths = new Set<string>();
+  const trees = new Set<string>();
+  let elsewhere = false;
+  for (const file of own === null ? [] : files) {
+    // oxlint-disable-next-line no-await-in-loop -- git is asked once for each tree
+    const place = await placeFile(git, own!, file);
+    if (place === null) continue;
+    if ("elsewhere" in place) {
+      elsewhere = true;
+      continue;
     }
+    paths.add(place.path);
+    if (place.tree !== null) trees.add(place.tree);
   }
-  return own === null || paths.length === 0 ? null : { checkout: own, paths, commits: [] };
+  const [first] = paths;
+  const folders = record.left === null ? [record.cwd] : [record.cwd, record.left];
+  const ran = await commitsOf(git, work, own, folders);
+  const checkout = own ?? ran?.at ?? null;
+  if (checkout === null || (first === undefined && ran === null && !elsewhere)) return null;
+  return {
+    checkout,
+    folder: first?.includes("/") ? dirname(first) : "",
+    trees: [...trees],
+    elsewhere,
+    paths: [...new Set([...paths, ...(ran?.paths ?? [])])],
+    commits: ran === null ? [] : work.commits,
+  };
 }
 
 function joined(piece: WorkPiece, work: TurnWork, placed: PlacedWork): WorkPiece {
@@ -383,9 +477,13 @@ function joined(piece: WorkPiece, work: TurnWork, placed: PlacedWork): WorkPiece
     held.add(key);
     paths.push(path);
   }
+  const trees = [...new Set([...piece.trees, ...placed.trees])];
   return {
     ...piece,
     last: Math.max(piece.last, work.n),
+    trees: trees.slice(0, OTHER_TREES_MAX),
+    // Of a tree the record does not name nothing is asked either.
+    elsewhere: piece.elsewhere || placed.elsewhere || trees.length > OTHER_TREES_MAX,
     paths: paths.slice(0, OBSERVED_PATHS_MAX),
     more: piece.more || paths.length > OBSERVED_PATHS_MAX,
     commits: [...piece.commits, ...placed.commits].slice(-OBSERVED_PATHS_MAX),
@@ -417,6 +515,7 @@ interface ObservedRun {
 async function takeLook(run: ObservedRun, record: WorkRecord): Promise<TakenLook | null | string> {
   const { host, now } = run.context;
   const storeId = run.store.storeId;
+  const shown = await host.shownLines(record.settings);
   const read = await host.readTranscript(record.transcript, record.place);
   if (read.state !== "read") {
     // A host writes the first request after its hooks ran, so a transcript
@@ -428,7 +527,7 @@ async function takeLook(run: ObservedRun, record: WorkRecord): Promise<TakenLook
     record.place === null && !read.complete ? { ...record.turns, read: null } : record.turns;
   const { state, work } = readTurns(before, read.turns, {
     since: record.since,
-    quotable: (turn) => wordsOf(host, turn) !== null,
+    quotable: (turn) => wordsOf(shown, turn) !== null,
   });
   const local = readLocal(run.store, run.context.source.foldTopics);
   if (local.incomplete.length > 0) return REFUSAL_STORE_INCOMPLETE;
@@ -445,7 +544,7 @@ async function takeLook(run: ObservedRun, record: WorkRecord): Promise<TakenLook
       }
     }
     // oxlint-disable-next-line no-await-in-loop -- each turn's work is placed after the one before
-    const placed = await placeWork(run.git, record.cwd, turn, goesOn ? piece!.checkout : null);
+    const placed = await placeWork(run.git, record, turn, goesOn ? piece!.checkout : null);
     if (placed === null) continue;
     if (!goesOn) {
       piece = {
@@ -455,6 +554,9 @@ async function takeLook(run: ObservedRun, record: WorkRecord): Promise<TakenLook
         last: turn.n,
         request: turn.request!,
         checkout: placed.checkout,
+        folder: placed.folder,
+        trees: [],
+        elsewhere: false,
         paths: [],
         more: false,
         commits: [],
@@ -504,13 +606,16 @@ interface Settled {
   readonly failure: string | null;
 }
 
-/** The facts of git that decide the column. */
+/** The facts that decide the column: of git, and whether the card has open children. */
 interface WorkFacts {
   /** The checkout of the work is gone, as a removed worktree is. */
   readonly gone: boolean;
+  /** The subject of the commit that holds the work. */
   readonly evidence: string | null;
   /** How many files of the work have uncommitted changes. */
   readonly open: number;
+  /** Git gave no answer at the last look there is. */
+  readonly unanswered?: true;
 }
 
 async function factsOf(host: ObservedHost, git: BudgetedGit, piece: WorkPiece): Promise<WorkFacts> {
@@ -519,11 +624,15 @@ async function factsOf(host: ObservedHost, git: BudgetedGit, piece: WorkPiece): 
   if (!existsSync(commitsFolder(checkout))) return lost;
   const gone = !treeStands(checkout);
   const commits = await git.commitsSince(commitsFolder(checkout), second(piece.at));
-  // What was not committed went with the tree.
-  const open = gone
-    ? []
-    : await git.uncommitted(checkout.topLevel, piece.more ? null : piece.paths);
-  if (commits === null || open === null) return lost;
+  if (commits === null) return lost;
+  let open = 0;
+  // What was not committed went with a tree that is gone.
+  for (const top of [checkout.topLevel, ...piece.trees].filter(treeStandsAt)) {
+    // oxlint-disable-next-line no-await-in-loop -- one tree after the other, from one budget
+    const files = await git.uncommitted(top, piece.more ? null : piece.paths);
+    if (files === null && top === checkout.topLevel) return lost;
+    open += files?.length ?? 0;
+  }
   const work = new Set(piece.paths.map((path) => pathKey(piece.checkout, path)));
   // The author's date: a rebase of older work brings no commit of this one. A
   // commit the session itself ran counts by its own date, so an amended one does.
@@ -533,20 +642,30 @@ async function factsOf(host: ObservedHost, git: BudgetedGit, piece: WorkPiece): 
     .filter((c) => c.paths.some((path) => work.has(pathKey(piece.checkout, path))))
     .toSorted((a, b) => b.committerMs - a.committerMs)
     .at(0);
-  if (landed === undefined) return { gone, evidence: null, open: open.length };
+  if (landed === undefined) return { gone, evidence: null, open };
   const subject = cutAtWord(
     host.hideSecrets(landed.subject).replace(/\s+/gu, " ").trim(),
     BOARD_LINE_MAX_CHARS,
   );
-  const evidence = subject === "" ? "a commit without a subject" : subject;
-  return { gone, evidence, open: open.length };
+  return { gone, evidence: subject === "" ? "a commit without a subject" : subject, open };
 }
 
-/** The note of a card taken to To do: it counts files and names none. */
-function openNote({ gone, open }: WorkFacts): string {
-  if (gone) return "the session ended and its working folder is gone";
-  if (open === 0) return "the session ended and no commit holds its work";
-  return `the session ended and ${open} changed file${open === 1 ? " is" : "s are"} not committed`;
+const counted = (n: number, one: string, more: string): string => (n === 1 ? one : `${n} ${more}`);
+
+/** The note of a card taken to To do: why it is not done. It counts files and names none. */
+function openNote(facts: WorkFacts, piece: WorkPiece, card: BoardCard): string {
+  const { gone, evidence, open } = facts;
+  const reasons: string[] = [];
+  if (facts.unanswered === true) reasons.push("git gave no answer about its work");
+  else if (open > 0) {
+    reasons.push(`${counted(open, "1 changed file is", "changed files are")} not committed`);
+  } else if (evidence === null) {
+    reasons.push(gone ? "its working folder is gone" : "no commit holds its work");
+  }
+  if (piece.elsewhere) reasons.push("work in another repository was not checked");
+  const children = card.openChildren.length;
+  if (children > 0) reasons.push(counted(children, "a child card is open", "child cards are open"));
+  return `the session ended and ${reasons.join(", and ")}`;
 }
 
 function write(run: ObservedRun, writes: ReadonlyArray<BoardWrite>): string | null {
@@ -568,7 +687,7 @@ async function makeCard(
   if (turn === null || turn.turnId !== piece.request.turn || turn.typed !== true) {
     return { failure: REQUEST_UNREADABLE };
   }
-  const words = wordsOf(context.host, turn);
+  const words = wordsOf(await context.host.shownLines(record.settings), turn);
   if (words === null) return { failure: REQUEST_UNREADABLE };
   const index = piece.request.index ?? 0;
   const checked = checkTurnsQuote(
@@ -582,7 +701,9 @@ async function makeCard(
     "rule",
   );
   if (!("quote" in checked)) return { failure: checked.reason };
-  const project = resolveBoardProject(piece.checkout.topLevel, run.vault, {
+  const folder = join(piece.checkout.topLevel, piece.folder);
+  const from = existsSync(folder) ? folder : piece.checkout.topLevel;
+  const project = resolveBoardProject(from, run.vault, {
     reach: "local",
     homeDir: context.homeDir,
     boardHost: context.boardHost,
@@ -610,7 +731,7 @@ async function makeCard(
 }
 
 /** The second half of a look: the card of the piece exists, and its column follows the work. */
-async function settleLook(run: ObservedRun, look: TakenLook): Promise<Settled> {
+async function settleLook(run: ObservedRun, look: TakenLook, isLast: boolean): Promise<Settled> {
   const { record } = look;
   const { host, now } = run.context;
   const { piece } = record;
@@ -618,11 +739,14 @@ async function settleLook(run: ObservedRun, look: TakenLook): Promise<Settled> {
   if (piece === null) return nothing;
   const storeId = run.store.storeId;
   const board = (): LocalRead => readLocal(run.store, run.context.source.foldTopics);
+  // The board is read again only after something was written or waited for.
+  let local = board();
   let made: string | null = null;
-  if (cardOf(board(), piece.key) === null) {
+  if (cardOf(local, piece.key) === null) {
     const answer = await makeCard(run, record, piece);
     if ("failure" in answer) return { ...nothing, failure: answer.failure };
     made = answer.id;
+    local = board();
   }
   const done = (moved: string | null, failure: string | null): Settled => ({
     made,
@@ -634,17 +758,16 @@ async function settleLook(run: ObservedRun, look: TakenLook): Promise<Settled> {
   const over =
     ended || (look.judged && (holds(record, record.over) || record.turns.typed > piece.last));
   let facts: WorkFacts | null = null;
-  if (over) {
-    const standing = cardOf(board(), piece.key);
-    if (standing !== null && isOpenCard(standing)) {
-      try {
-        facts = await factsOf(host, run.git, piece);
-      } catch (err) {
-        return done(null, nameOf(err));
-      }
+  const standing = cardOf(local, piece.key);
+  if (over && standing !== null && isOpenCard(standing)) {
+    try {
+      facts = await factsOf(host, run.git, piece);
+    } catch (err) {
+      if (!isLast || !run.git.leftUnanswered(err)) return done(null, nameOf(err));
+      facts = { gone: false, evidence: null, open: 0, unanswered: true };
     }
+    local = board();
   }
-  const local = board();
   const card = cardOf(local, piece.key);
   if (card === null) return done(null, REFUSAL_STORE_INCOMPLETE);
   if (!isOpenCard(card)) {
@@ -658,16 +781,17 @@ async function settleLook(run: ObservedRun, look: TakenLook): Promise<Settled> {
   };
   let writes: BoardWrite[] = [];
   let kept: Partial<Pick<WorkPiece, "parked" | "closed">> = {};
-  if (facts !== null && facts.evidence !== null && facts.open === 0) {
+  const committed = facts !== null && facts.evidence !== null && facts.open === 0;
+  if (committed && !piece.elsewhere && card.openChildren.length === 0) {
     writes = [
-      { kind: CARD_CLOSE_KIND, body: { ...base, reason: COLUMN_DONE, evidence: facts.evidence } },
+      { kind: CARD_CLOSE_KIND, body: { ...base, reason: COLUMN_DONE, evidence: facts!.evidence! } },
     ];
     kept = { closed: true };
   } else if (ended && facts !== null) {
     if (card.column === COLUMN_DOING) {
       kept = { parked: piece.worked };
       writes = [
-        { kind: CARD_NOTE_KIND, body: { ...base, remainder: openNote(facts) } },
+        { kind: CARD_NOTE_KIND, body: { ...base, remainder: openNote(facts, piece, card) } },
         { kind: CARD_MOVE_KIND, body: { ...base, to: COLUMN_TODO } },
       ];
     }
@@ -689,25 +813,63 @@ async function settleLook(run: ObservedRun, look: TakenLook): Promise<Settled> {
 const isWatched = (record: WorkRecord): boolean =>
   !record.idle || (record.piece !== null && !record.piece.closed);
 
+/** Whether nothing of the work waits for a look: its session ended, and its card is closed or parked. */
+const isSettled = ({ idle, piece }: WorkRecord): boolean =>
+  idle && (piece === null || piece.closed || piece.parked >= piece.worked);
+
+/** For how long `record` was not changed. */
+const ageOf = (record: WorkRecord, now: number): number =>
+  now - Math.max(record.changed, record.over, record.ended);
+
+/** Whether `record` goes without a look: it expired settled, or its last look failed for long enough. */
+function isGone(record: WorkRecord, now: number): boolean {
+  const age = ageOf(record, now);
+  if (age < OBSERVED_KEEP_MS) return false;
+  const triedLast = ageOf(record, record.looked) >= OBSERVED_KEEP_MS;
+  return isSettled(record) || (triedLast && age >= 2 * OBSERVED_KEEP_MS);
+}
+
 /** The record of the event's session with what the event says, new when the session has none. */
-function withEvent(held: WorkRecord | null, event: ObservedEvent): WorkRecord {
+function withEvent(
+  held: WorkRecord | null,
+  event: ObservedEvent,
+  settings: ObservedSettings,
+): WorkRecord {
+  const { session, transcript, cwd } = event;
   const record =
-    held !== null && held.transcript === event.transcript
+    held !== null && held.transcript === transcript
       ? held
       : newWorkRecord(
-          event.session,
-          event.transcript,
-          event.cwd,
-          event.at - FIRST_SIGHT_SLACK_MS,
+          { session, transcript, settings, cwd, since: event.at - FIRST_SIGHT_SLACK_MS },
           NO_TURNS,
         );
   return {
     ...record,
+    settings,
+    cwd,
+    left: cwd === record.cwd ? record.left : record.cwd,
+    changed: Math.max(record.changed, event.at),
     over: event.turnOver || event.sessionEnded ? Math.max(record.over, event.at) : record.over,
     ended: event.sessionEnded ? Math.max(record.ended, event.at) : record.ended,
     idle: false,
     step: record.step + 1,
   };
+}
+
+/** One look at the record of `session`, both halves; `null` when it had nothing to settle. */
+async function lookAt(run: ObservedRun, session: string, isLast: boolean): Promise<Settled | null> {
+  const record = beginLook(run.store.storeId, session, run.context.now.getTime());
+  if (record === null) return null;
+  let look: TakenLook | null | string;
+  try {
+    look = await takeLook(run, record);
+  } catch (err) {
+    // What was read before is settled all the same when no other look comes.
+    if (!isLast || !run.git.leftUnanswered(err)) throw err;
+    look = { record, judged: true };
+  }
+  if (typeof look === "string") return { made: null, moved: null, failure: look };
+  return look === null ? null : settleLook(run, look, isLast);
 }
 
 /**
@@ -734,8 +896,13 @@ export async function observeWork(
   };
   if (privateWithheld()) return answer;
   const store = configuredBoardStore(context.source);
-  if (store === null || !boardHeld(store) || !boardCaptureOn(store)) return answer;
+  if (store === null || !boardHeld(store)) return answer;
   const storeId = store.storeId;
+  if (!boardCaptureOn(store)) {
+    // What happens meanwhile is not observed later either: each session is seen anew.
+    dropWorkRecords(storeId);
+    return answer;
+  }
   const now = context.now.getTime();
   const git = new BudgetedGit(
     context.host.git,
@@ -744,42 +911,46 @@ export async function observeWork(
   const run: ObservedRun = { vault, store, git, context };
   let own: string | null = null;
   if (event !== null) {
-    const record = withEvent(readWorkRecord(storeId, event.session), event);
+    const record = withEvent(readWorkRecord(storeId, event.session), event, context.settings);
     writeWorkRecord(storeId, record);
     // The end of a turn is looked at at once: no later event may come.
     if (event.turnOver || event.sessionEnded) own = event.session;
   }
   const due: WorkRecord[] = [];
   for (const record of readWorkRecords(storeId)) {
-    if (now - Math.max(record.changed, record.over, record.ended) >= OBSERVED_KEEP_MS) {
-      dropWorkRecord(storeId, record.session);
-    } else if (
-      record.session === own ||
-      (isWatched(record) && now - record.looked >= OBSERVED_LOOK_EVERY_MS)
-    ) {
-      due.push(record);
+    const { session } = record;
+    try {
+      if (isGone(record, now)) dropWorkRecord(storeId, session);
+      else if (
+        session === own ||
+        (isWatched(record) && now - record.looked >= OBSERVED_LOOK_EVERY_MS)
+      ) {
+        due.push(record);
+      }
+    } catch (err) {
+      answer.failed.push({ session, reason: nameOf(err) });
     }
   }
   const order = due.toSorted(
     (a, b) => Number(b.session === own) - Number(a.session === own) || a.looked - b.looked,
   );
-  for (const { session } of order.slice(0, OBSERVED_LOOKS_MAX)) {
+  for (const record of order.slice(0, OBSERVED_LOOKS_MAX)) {
     if (git.spent) break;
+    const { session } = record;
+    const isLast = ageOf(record, now) >= OBSERVED_KEEP_MS;
     answer.looked += 1;
     try {
-      const record = beginLook(storeId, session, now);
       // oxlint-disable-next-line no-await-in-loop -- one session after the other, under one lock
-      const look = record === null ? null : await takeLook(run, record);
-      if (look === null) continue;
-      if (typeof look === "string") {
-        answer.failed.push({ session, reason: look });
-        continue;
+      const settled = await lookAt(run, session, isLast);
+      if (settled !== null) {
+        if (settled.made !== null) answer.made.push(settled.made);
+        if (settled.moved !== null) answer.moved.push(settled.moved);
+        if (settled.failure !== null) answer.failed.push({ session, reason: settled.failure });
       }
-      // oxlint-disable-next-line no-await-in-loop -- as above
-      const settled = await settleLook(run, look);
-      if (settled.made !== null) answer.made.push(settled.made);
-      if (settled.moved !== null) answer.moved.push(settled.moved);
-      if (settled.failure !== null) answer.failed.push({ session, reason: settled.failure });
+      const standing = isLast ? readWorkRecord(storeId, session) : null;
+      if (standing !== null && !settled?.failure && ageOf(standing, now) >= OBSERVED_KEEP_MS) {
+        dropWorkRecord(storeId, session);
+      }
     } catch (err) {
       answer.failed.push({ session, reason: nameOf(err) });
     }
