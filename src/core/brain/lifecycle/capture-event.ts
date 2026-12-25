@@ -24,10 +24,6 @@ import {
   type SessionPathsHome,
 } from "../../store/session-paths-clear.ts";
 import { isLastingRefusal, isTemporaryRefusal } from "../../store/write-refusal.ts";
-import type {
-  CaptureSessionLifecycleOptions,
-  CaptureSessionLifecycleResult,
-} from "../session-lifecycle.ts";
 import { findLifecycleLine, SESSION_END_EVENT } from "./lifecycle-line.ts";
 
 /** What one capture of a named event learns on its way. */
@@ -51,15 +47,32 @@ export interface EventCapture {
   keepPath(home: SessionPathsHome, record: () => boolean, stands: () => boolean): void;
 }
 
-/** What the wrapped capture gives this module. */
-export interface EventCaptureParts {
+/** What the outbox says of the event it named, as far as this module asks. */
+interface NamedEventOptions {
+  readonly configPath: string;
+  readonly eventId: string;
+  readonly resumed?: boolean;
+  readonly transcriptBytes?: number;
+  readonly othersAt?: ReadonlyArray<number>;
+}
+
+/** What this module adds to the result of the wrapped capture. */
+interface NamedEventResult {
+  readonly refused: boolean;
+  readonly line: "written" | "none";
+  readonly resumed: boolean;
+  readonly recorded?: "event" | "end";
+}
+
+/** What the wrapped capture gives this module; `Result` is what it answers. */
+export interface EventCaptureParts<Result extends { readonly event: string }> {
   readonly vault: string;
   readonly sessionId: string | undefined;
   readonly now: Date;
-  readonly options: CaptureSessionLifecycleOptions & { readonly eventId: string };
+  readonly options: NamedEventOptions;
   /** The result of an event of which nothing was captured. */
-  readonly nothing: CaptureSessionLifecycleResult;
-  readonly capture: (event: EventCapture) => Promise<CaptureSessionLifecycleResult>;
+  readonly nothing: Result;
+  readonly capture: (event: EventCapture) => Promise<Result>;
   /** The last part of the capture, which a repeat makes up for. */
   readonly recordPath: (event: EventCapture) => void;
 }
@@ -69,9 +82,9 @@ export interface EventCaptureParts {
  * refusal that will not pass, so that the outbox counts the attempt; a
  * refusal that passes is said in the result.
  */
-export async function captureNamedEvent(
-  parts: EventCaptureParts,
-): Promise<CaptureSessionLifecycleResult> {
+export async function captureNamedEvent<Result extends { readonly event: string }>(
+  parts: EventCaptureParts<Result>,
+): Promise<Result & NamedEventResult> {
   const { vault, options, nothing } = parts;
   let refused = false;
   let lasting: unknown;
@@ -104,7 +117,7 @@ export async function captureNamedEvent(
     },
   };
 
-  let result: CaptureSessionLifecycleResult = nothing;
+  let result = nothing;
   let recorded: "event" | "end" | undefined;
   try {
     const found = findLifecycleLine(
