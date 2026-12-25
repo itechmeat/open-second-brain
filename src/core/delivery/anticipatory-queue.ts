@@ -250,7 +250,7 @@ export function writeCaptureEntry(dir: string, entry: CaptureEntry): CaptureEntr
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (slotsIn(dir).length >= CAPTURE_OUTBOX_MAX_ENTRIES)
       return { written: false, reason: "full" };
-    writeFileSync(tmp, body, { mode: 0o600, flag: "wx" });
+    writeFileSync(tmp, body, { mode: 0o600, flag: "wx", flush: true });
     renameSync(tmp, join(dir, name));
     return { written: true, name };
   } catch (error) {
