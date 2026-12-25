@@ -8,7 +8,14 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { cardSnippet } from "../../../src/core/search/cards.ts";
+import {
+  cardSnippet,
+  hitDates,
+  hitHeadingPath,
+  readStoredNote,
+  sectionOfHit,
+  type HitDatesInput,
+} from "../../../src/core/search/cards.ts";
 
 const CARD_SNIPPET_CHARS = 240;
 const REPLACEMENT_CHAR = "�";
@@ -45,5 +52,190 @@ describe("cardSnippet", () => {
     expect(snippet.endsWith("...")).toBe(false);
     expect([...snippet].length).toBe(CARD_SNIPPET_CHARS);
     expect(snippet).not.toContain(REPLACEMENT_CHAR);
+  });
+});
+
+/** A note as the index holds it: the text of its chunks, cut with an overlap of `overlap` tokens. */
+function stored(chunks: ReadonlyArray<string>, overlap = 0, page?: string | null) {
+  let line = 1;
+  const rows = chunks.map((content) => {
+    const startLine = line;
+    line += content.split("\n").length;
+    return { content, startLine, endLine: line - 1 };
+  });
+  return readStoredNote(rows, overlap, page);
+}
+
+describe("the section of a hit", () => {
+  const install =
+    "### Install\nRun the installer once.\n```sh\n# not a heading\nfetch the package\n```";
+  const guide = [
+    "# Guide\n## Setup",
+    install,
+    "### Usage\nOpen the window.",
+    "## Limits\nNothing.",
+  ];
+
+  test("is the one the first word of the query stands in, not the last of the chunk", () => {
+    const note = stored([guide.join("\n")]);
+    const path = (query: string) => hitHeadingPath(note, 0, query);
+    expect(path("installer")).toBe("Guide > Setup > Install");
+    expect(path("window")).toBe("Guide > Setup > Usage");
+    expect(path("nothing")).toBe("Guide > Limits");
+    // The line in the fence is no part of a path.
+    expect(path("package")).toBe("Guide > Setup > Install");
+    // A word of the heading itself stands in the section it opens.
+    expect(path("usage")).toBe("Guide > Setup > Usage");
+  });
+
+  test("is what all text of the chunk shares when no word of the query is in it", () => {
+    expect(hitHeadingPath(stored([guide.join("\n")]), 0, "elsewhere")).toBe("Guide");
+    const note = stored([guide[0]!, `${guide[1]}\n${guide[2]}`, guide[3]!]);
+    const paths = [0, 1, 2].map((i) => hitHeadingPath(note, i, "elsewhere"));
+    expect(paths).toEqual(["Guide", "Guide > Setup", "Guide > Limits"]);
+    expect(hitHeadingPath(stored(["Before.\n# One\na\n# Two\nb"]), 0, "elsewhere")).toBe("");
+  });
+
+  test("a match in the part a chunk repeats has the section it first stood in", () => {
+    const note = stored(["# One\nfirst\nrepeated words", "repeated words\n# Two\nlast"], 2);
+    expect(hitHeadingPath(note, 1, "repeated")).toBe("One");
+    expect(hitHeadingPath(note, 1, "last")).toBe("Two");
+  });
+
+  test("a path over 240 characters loses its front, and still names its section", () => {
+    const deep = stored([`# ${"a".repeat(150)}\n## ${"b".repeat(100)}\n### Fin 😀\nword`]);
+    const path = hitHeadingPath(deep, 0, "word");
+    expect([...path]).toHaveLength(CARD_SNIPPET_CHARS);
+    expect(path).toStartWith("...a");
+    expect(path).toEndWith(" > Fin 😀");
+    expect(sectionOfHit(deep, 0, path)).toEqual({ from: 2, to: 4 });
+    const atLimit = (letters: number) =>
+      hitHeadingPath(stored([`# ${"a".repeat(letters)}\n## b\nword`]), 0, "word");
+    expect(atLimit(236)).toBe(`${"a".repeat(236)} > b`);
+    expect(atLimit(237)).toBe(`...${"a".repeat(233)} > b`);
+  });
+
+  test("of two sections with one path, the one that touches the chunk is meant", () => {
+    const note = stored(["# Log\n## Notes\nfirst", "first\n# Log\n## Notes\nsecond"], 1);
+    const text = (chunk: number, section = "Log > Notes") => {
+      const span = sectionOfHit(note, chunk, section);
+      return span === null ? null : note.replay.lines.slice(span.from, span.to);
+    };
+    expect(text(0)).toEqual(["## Notes", "first"]);
+    // The first of the two only stands in what the second chunk repeats.
+    expect(text(1)).toEqual(["## Notes", "second"]);
+    expect(text(1, "Notes")).toBeNull();
+    expect(text(1, "")).toBeNull();
+  });
+
+  test("a heading inside a private region is no part of a path and names no section", () => {
+    const text =
+      "# Open\n<private>\n## Hidden plan\nhush\n</private>\n### Below\nword\n" +
+      "## Talk with <private>someone</private>\nmore";
+    const own = stored([text]);
+    const other = stored([text], 0, text);
+    expect(other.hidden.size).toBe(2);
+    expect(other.holdsPrivate).toBe(true);
+    expect(hitHeadingPath(own, 0, "word")).toBe("Open > Hidden plan > Below");
+    expect(hitHeadingPath(other, 0, "word")).toBe("Open > Below");
+    expect(hitHeadingPath(other, 0, "more")).toBe("Open");
+    expect(sectionOfHit(own, 0, "Open > Hidden plan")).not.toBeNull();
+    expect(sectionOfHit(other, 0, "Open > Hidden plan")).toBeNull();
+    expect(sectionOfHit(other, 0, "Open > Below")).not.toBeNull();
+    // The region is open at the end of one chunk, and without its end it runs on.
+    expect(stored(["# A\n<private>\nx", "## B\ny", "## C\nz"], 0, "").hidden.size).toBe(2);
+  });
+
+  test("a region put around a heading since the last run counts, and a page nobody can read hides all", () => {
+    const hidden = (page: string | null) =>
+      [...stored(["# Open\n## Plan\nword\n## Rest\nmore"], 0, page).hidden].map((h) => h.text);
+    expect(hidden("# Open\n\n## Plan\n")).toEqual([]);
+    expect(hidden("# Open\n<private>\n## Plan\r\n\nword\n</private>\n## Rest\n")).toEqual(["Plan"]);
+    expect(hidden("# Open\n\n## <private>Plan</private>\n\nword\n")).toEqual(["Plan"]);
+    expect(hidden(null)).toEqual(["Open", "Plan", "Rest"]);
+  });
+});
+
+describe("the dates of a hit", () => {
+  const MARCH_15 = Date.UTC(2026, 2, 15);
+  const DAY = 24 * 60 * 60 * 1000;
+  const FILE_TIME = Date.UTC(2026, 4, 6, 7, 8, 9) / 1000;
+  const dates = (given: Partial<HitDatesInput>) =>
+    hitDates({
+      path: "notes/a.md",
+      mtime: FILE_TIME,
+      authoredAt: null,
+      anchor: null,
+      frontmatter: {},
+      withoutBodyDate: false,
+      nowMs: Date.UTC(2026, 5, 1),
+      ...given,
+    });
+  const span = (startMs: number | null, endMs: number | null, source: "validity" | "body") =>
+    ({ startMs, endMs, source }) as const;
+  const inText = span(MARCH_15, MARCH_15 + DAY - 1, "body");
+
+  test("a note that states nothing is filed by the time of its file, and has no known author's time", () => {
+    expect(dates({})).toEqual({
+      filed: { date: "2026-05-06T07:08:09Z", source: "file_time" },
+      authored: null,
+    });
+  });
+
+  test("created_at is the filed date and never content, and the date beside it is", () => {
+    const anchor = { startMs: 1, endMs: 1, source: "created_at" } as const;
+    const created_at = "2026-04-02T10:00:00+02:00";
+    expect(dates({ anchor, frontmatter: { created_at, date: "2026-03-15" } })).toEqual({
+      filed: { date: "2026-04-02T08:00:00Z", source: "created_at" },
+      authored: null,
+      content: { date: "2026-03-15", source: "date" },
+    });
+    expect(dates({ anchor, frontmatter: { created_at: "2026-04-02" } })).toEqual({
+      filed: { date: "2026-04-02", source: "created_at" },
+      authored: null,
+    });
+  });
+
+  test("a created_at that cannot be read is no date", () => {
+    expect(dates({ frontmatter: { created_at: "last spring" } }).filed.source).toBe("file_time");
+  });
+
+  test("the declared validity goes before the date, and the date before the text", () => {
+    const frontmatter = { date: "2026-03-20" };
+    const content = (anchor: HitDatesInput["anchor"], rest: Partial<HitDatesInput> = {}) =>
+      dates({ anchor, ...rest }).content;
+    expect(content(span(MARCH_15, null, "validity"), { frontmatter })).toEqual({
+      date: "2026-03-15/..",
+      source: "validity",
+    });
+    expect(content(inText, { frontmatter })).toEqual({ date: "2026-03-20", source: "date" });
+    expect(content(inText)).toEqual({ date: "2026-03-15", source: "body" });
+    // A date only the text states may stand in a private region alone.
+    expect(content(inText, { withoutBodyDate: true })).toBeUndefined();
+    expect(content(inText, { withoutBodyDate: true, frontmatter })?.source).toBe("date");
+  });
+
+  test("an interval keeps its open side and its times", () => {
+    const content = (startMs: number | null, endMs: number | null) =>
+      dates({ anchor: span(startMs, endMs, "validity") }).content?.date;
+    expect(content(null, MARCH_15 + DAY - 1)).toBe("../2026-03-15");
+    expect(content(MARCH_15 + 1000, MARCH_15 + 3 * DAY - 1)).toBe(
+      "2026-03-15T00:00:01Z/2026-03-17",
+    );
+  });
+
+  test("a stored authoring instant is given, one after the reading clock is not", () => {
+    expect(dates({ authoredAt: MARCH_15 / 1000 }).authored).toEqual({
+      date: "2026-03-15T00:00:00Z",
+      source: "authored_at",
+    });
+    expect(dates({ authoredAt: Date.UTC(2999, 0, 1) / 1000 }).authored).toBeNull();
+  });
+
+  test("a store record has no file: it is filed by its own clock", () => {
+    expect(dates({ path: ".brain-store/events/01ABC" }).filed).toEqual({
+      date: "2026-05-06T07:08:09Z",
+      source: "record_time",
+    });
   });
 });

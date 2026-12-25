@@ -647,10 +647,19 @@ function resolveTitle(
   return null;
 }
 
-interface HeadingMark {
+/** A heading with the place of its line: a line number of the note, or a line of a {@link DocumentReplay}. */
+export interface HeadingMark {
   readonly line: number;
   readonly level: number;
   readonly text: string;
+}
+
+/** The mark of a heading line, or `null` for a heading without a text, which opens no section. */
+function headingMark(raw: string, line: number): HeadingMark | null {
+  const hashes = raw.match(/^#{1,6}/);
+  const level = hashes ? hashes[0].length : 1;
+  const text = raw.replace(/^#{1,6}\s+/, "").trim();
+  return text ? { line, level, text } : null;
 }
 
 /** Collect heading marks (line, level, text) in document order. */
@@ -658,29 +667,177 @@ function collectHeadings(blocks: ReadonlyArray<Block>): HeadingMark[] {
   const out: HeadingMark[] = [];
   for (const b of blocks) {
     if (b.kind !== "heading") continue;
-    const raw = b.lines[0]!.text;
-    const hashes = raw.match(/^#{1,6}/);
-    const level = hashes ? hashes[0].length : 1;
-    const text = raw.replace(/^#{1,6}\s+/, "").trim();
-    if (text) out.push({ line: b.lines[0]!.num, level, text });
+    const mark = headingMark(b.lines[0]!.text, b.lines[0]!.num);
+    if (mark !== null) out.push(mark);
   }
   return out;
 }
 
 /**
- * Breadcrumb of headings in effect at `atLine` (the chunk's end line):
- * replay heading marks at or before the line, maintaining a level-stack
- * (a heading pops every entry at its level or deeper). Returns the stack
- * texts joined " > ".
+ * The headings in effect at `atLine`, outermost first: replay heading
+ * marks at or before the line, maintaining a level-stack (a heading pops
+ * every entry at its level or deeper).
  */
-function headingPathAt(headings: ReadonlyArray<HeadingMark>, atLine: number): string {
+export function headingsAt(
+  headings: ReadonlyArray<HeadingMark>,
+  atLine: number,
+): ReadonlyArray<HeadingMark> {
   const stack: HeadingMark[] = [];
   for (const h of headings) {
     if (h.line > atLine) break;
     while (stack.length > 0 && stack[stack.length - 1]!.level >= h.level) stack.pop();
     stack.push(h);
   }
-  return stack.map((h) => h.text).join(" > ");
+  return stack;
+}
+
+/** The breadcrumb of a run of headings: their texts joined " > ". */
+export function headingBreadcrumb(headings: ReadonlyArray<HeadingMark>): string {
+  return headings.map((h) => h.text).join(" > ");
+}
+
+/** One stored chunk of a document, as {@link replayChunks} reads it. */
+export interface StoredChunkText {
+  readonly content: string;
+  readonly startLine: number;
+  readonly endLine: number;
+}
+
+/**
+ * Where one stored chunk stands in a {@link DocumentReplay}: its lines are
+ * `from` up to `to` (exclusive), and those before `bodyFrom` repeat the end
+ * of the chunk before it.
+ */
+export interface ReplayedChunk {
+  readonly from: number;
+  readonly bodyFrom: number;
+  readonly to: number;
+}
+
+/** A document read again from its stored chunks. */
+export interface DocumentReplay {
+  /**
+   * Its lines, each once. The blank lines between two blocks are not
+   * stored, so a place here is no line number of the note.
+   */
+  readonly lines: ReadonlyArray<string>;
+  /** One entry per chunk, in the order given. */
+  readonly chunks: ReadonlyArray<ReplayedChunk>;
+  /** The headings, with places in `lines`. */
+  readonly headings: ReadonlyArray<HeadingMark>;
+}
+
+/**
+ * Read a document again from its stored chunks, given whole and in order,
+ * and find its headings by the rule {@link chunkMarkdown} found them by: no
+ * line of the front matter or of a code fence is one, however the chunks cut
+ * it. A line a chunk repeats as its overlap is the line of its first
+ * occurrence, so it changes no state twice. `overlapTokens` is the overlap
+ * the chunks were cut with.
+ *
+ * One line is read differently: a line `# a | b` right under a table row is
+ * a row to the chunker and a heading here, because the blank line that would
+ * tell the two apart is not stored.
+ */
+export function replayChunks(
+  chunks: ReadonlyArray<StoredChunkText>,
+  overlapTokens: number = DEFAULT_OVERLAP_TOKENS,
+): DocumentReplay {
+  const lines: string[] = [];
+  const places: ReplayedChunk[] = [];
+  const headings: HeadingMark[] = [];
+  // Only a closed front matter starts on line 1: an opening line without its
+  // end is dropped, and any other text before it moves it down.
+  let inFrontmatter =
+    chunks.length > 0 &&
+    chunks[0]!.startLine === 1 &&
+    /^\s*---\s*(?:\n|$)/.test(chunks[0]!.content);
+  let fence: string | null = null;
+  let previousBody: ReadonlyArray<string> = [];
+  let previousEndLine = 0;
+  for (const chunk of chunks) {
+    const content = chunk.content.split("\n");
+    const repeated = repeatedLines(previousBody, content, overlapTokens);
+    const body = content.slice(repeated);
+    const bodyFrom = lines.length;
+    places.push({ from: bodyFrom - repeated, bodyFrom, to: bodyFrom + body.length });
+    // Nothing of the front matter is repeated in the chunk behind it.
+    previousBody = inFrontmatter ? [] : body;
+    for (const [i, text] of body.entries()) {
+      const at = lines.push(text) - 1;
+      // The rest of a line that was cut in two is not the start of a line.
+      if (i === 0 && chunk.startLine === previousEndLine) continue;
+      const trimmed = text.trim();
+      if (inFrontmatter) {
+        if (at > 0 && trimmed === "---") inFrontmatter = false;
+      } else if (fence !== null) {
+        if (trimmed.startsWith(fence)) fence = null;
+      } else if (FENCE_RE.test(text)) {
+        fence = trimmed.startsWith("```") ? "```" : "~~~";
+      } else if (HEADING_RE.test(text)) {
+        const mark = headingMark(text, at);
+        if (mark !== null) headings.push(mark);
+      }
+    }
+    previousEndLine = chunk.endLine;
+  }
+  return { lines, chunks: places, headings };
+}
+
+/**
+ * How many lines at the head of a chunk (`content`) repeat the end of the
+ * chunk before it, of which `previous` are the lines it did not repeat
+ * itself. The overlap is worked out as the packer took it. Where the chunk
+ * does not open with it (it was trimmed to fit, or cut under another
+ * setting), the longest end of `previous` it opens with counts.
+ */
+function repeatedLines(
+  previous: ReadonlyArray<string>,
+  content: ReadonlyArray<string>,
+  overlapTokens: number,
+): number {
+  if (previous.length === 0 || overlapTokens <= 0) return 0;
+  // A chunk always adds a line of its own to what it repeats.
+  const opensWith = (tail: ReadonlyArray<string>): boolean =>
+    tail.length < content.length && tail.every((text, i) => text === content[i]);
+  const taken = tailLines(
+    previous.map((text, num) => ({ num, text })),
+    overlapTokens,
+  ).map((l) => l.text);
+  if (taken.length > 0 && opensWith(taken)) return taken.length;
+  for (let n = Math.min(previous.length, content.length - 1); n > 0; n--) {
+    if (opensWith(previous.slice(-n))) return n;
+  }
+  const cut = content.length > 1 ? content[0]! : "";
+  return cut !== "" && previous[previous.length - 1]!.endsWith(cut) ? 1 : 0;
+}
+
+/**
+ * The headings every line from `from` up to `to` (exclusive) stands under,
+ * outermost first.
+ */
+export function sharedHeadings(
+  headings: ReadonlyArray<HeadingMark>,
+  from: number,
+  to: number,
+): ReadonlyArray<HeadingMark> {
+  let shared = headingsAt(headings, from);
+  for (const h of headings) {
+    if (h.line <= from) continue;
+    if (h.line >= to || shared.length === 0) break;
+    const here = new Set(headingsAt(headings, h.line));
+    shared = shared.filter((s) => here.has(s));
+  }
+  return shared;
+}
+
+/**
+ * The end (exclusive) of the section `heading` opens in `replay`, its
+ * subsections included: the next heading of its level or above.
+ */
+export function sectionEnd(replay: DocumentReplay, heading: HeadingMark): number {
+  const next = replay.headings.find((h) => h.line > heading.line && h.level <= heading.level);
+  return next?.line ?? replay.lines.length;
 }
 
 /**
@@ -718,7 +875,12 @@ export function chunkMarkdown(
   const chunks =
     headings.length === 0
       ? packed
-      : packed.map((c) => Object.freeze({ ...c, headingPath: headingPathAt(headings, c.endLine) }));
+      : packed.map((c) =>
+          Object.freeze({
+            ...c,
+            headingPath: headingBreadcrumb(headingsAt(headings, c.endLine)),
+          }),
+        );
 
   return Object.freeze({
     title,

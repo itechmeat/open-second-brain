@@ -4,16 +4,36 @@
  * into its fuller note (layer 2) and paginated raw chunks (layer 3).
  */
 
+import { usableAuthoredAtSeconds } from "./authored-at.ts";
 import { storeRecordJudge } from "./brain-store/entity-filter.ts";
+import {
+  headingBreadcrumb,
+  headingsAt,
+  replayChunks,
+  sectionEnd,
+  sharedHeadings,
+  type DocumentReplay,
+  type HeadingMark,
+  type StoredChunkText,
+} from "./chunker.ts";
+import { EVENT_ANCHOR_SOURCE, resolveEventAnchor, type EventAnchor } from "./event-anchor.ts";
 import { normalizeAgentScope } from "../paths/index.ts";
 import { formatLinePointer } from "./line-numbering.ts";
 import { admitIndexRefs, resolvePoolFilters } from "./pipeline/pool-filters.ts";
+import { PRIVATE_CLOSE_TAG_RE, PRIVATE_OPEN_TAG_RE, privateRegionSpans } from "../redactor.ts";
 import { isPathOwnerVisible, isPathReadableAtReach } from "../sources/provenance/reach-read.ts";
+import { isStoreRecordPath } from "../sources/provenance/store-record-path.ts";
 import { resolvedTransportReach, type TransportReach } from "../paths/index.ts";
-import { markWindow, matchOffset, toCodePointOffset, windowStartWithin } from "./snippet-window.ts";
+import {
+  markWindow,
+  matchOffset,
+  NO_MATCH_OFFSET,
+  toCodePointOffset,
+  windowStartWithin,
+} from "./snippet-window.ts";
 import { Store } from "./store.ts";
 import { SearchError } from "./search-error.ts";
-import type { BrainSearchResult } from "./search-result.ts";
+import type { BrainSearchResult, HitDate, HitDates } from "./search-result.ts";
 import type { ExpandHitInput, ExpandHitResult, ResolvedSearchConfig, SearchCard } from "./types.ts";
 
 /** Max chars of a layer-1 card snippet — enough to judge a hit, cheap to carry. */
@@ -25,6 +45,14 @@ const CARD_SNIPPET_CHARS = 240;
  * surfaces use the single-character form.
  */
 const CARD_ELLIPSIS = "...";
+/** Longest heading path a hit names, in code points, its continuation marker included. */
+const HEADING_PATH_CHARS = 240;
+/** The source label of a filed date nothing but the file states. */
+const FILE_TIME_SOURCE = "file_time";
+/** The same for a store record, which has no file: the clock it was written with. */
+const RECORD_TIME_SOURCE = "record_time";
+/** The source label of an authoring instant. */
+const AUTHORED_AT_SOURCE = "authored_at";
 /** Default layer-3 raw-chunk page size for `expandHit`. */
 const DEFAULT_EXPAND_RAW_LIMIT = 10;
 
@@ -111,6 +139,195 @@ export function cardSnippet(content: string, query = ""): string {
   );
   const end = start + CARD_SNIPPET_CHARS;
   return markWindow(points.slice(start, end).join(""), start, end < points.length, CARD_ELLIPSIS);
+}
+
+/** A note read again from its stored chunks for one caller. */
+export interface StoredNote {
+  readonly replay: DocumentReplay;
+  /** The headings the caller may not be told of. Empty at local reach. */
+  readonly hidden: ReadonlySet<HeadingMark>;
+  /** Whether the caller has to be kept from a private region of the note. */
+  readonly holdsPrivate: boolean;
+}
+
+/**
+ * Read a note from its stored `chunks`, which were cut with `overlapTokens`.
+ * `page` is left out for a caller at local reach. For any other it is the
+ * note as it is now, or `null` when that cannot be read: a heading that lies,
+ * whole or in part, inside a private region is hidden by the text the index
+ * holds and by the page, so a region put around it since the last run counts,
+ * and without the page every heading is.
+ */
+export function readStoredNote(
+  chunks: ReadonlyArray<StoredChunkText>,
+  overlapTokens: number,
+  page?: string | null,
+): StoredNote {
+  const replay = replayChunks(chunks, overlapTokens);
+  if (page === undefined) return { replay, hidden: new Set(), holdsPrivate: false };
+  if (page === null) return { replay, hidden: new Set(replay.headings), holdsPrivate: true };
+  const text = replay.lines.join("\n");
+  const regions = privateRegionSpans(text);
+  const known = privateLines(text);
+  const now = privateLines(page);
+  const starts: number[] = [];
+  let at = 0;
+  for (const line of replay.lines) {
+    starts.push(at);
+    at += line.length + 1;
+  }
+  const hidden = replay.headings.filter((h) => {
+    const from = starts[h.line]!;
+    const line = replay.lines[h.line]!;
+    return (
+      regions.some((r) => r.start < from + line.length && r.end > from) ||
+      (now.has(line.trim()) && !known.has(line.trim()))
+    );
+  });
+  return { replay, hidden: new Set(hidden), holdsPrivate: known.size > 0 || now.size > 0 };
+}
+
+/**
+ * The heading path a hit names: `headings` without the hidden ones, joined
+ * " > ". A path over {@link HEADING_PATH_CHARS} loses its front, so the
+ * nearest heading stays.
+ */
+function headingPathOf(
+  headings: ReadonlyArray<HeadingMark>,
+  hidden: ReadonlySet<HeadingMark>,
+): string {
+  const path = headingBreadcrumb(headings.filter((h) => !hidden.has(h)));
+  const points = [...path];
+  if (points.length <= HEADING_PATH_CHARS) return path;
+  return CARD_ELLIPSIS + points.slice(CARD_ELLIPSIS.length - HEADING_PATH_CHARS).join("");
+}
+
+/**
+ * The heading path above the place where the excerpt of a hit opens: the
+ * first significant word of `query` in the chunk at `index`, as
+ * {@link cardSnippet} finds it. The stored path of a chunk belongs to its
+ * end, which is another section wherever a chunk holds several. A chunk
+ * without any word of the query (a semantic hit) gives the path all its text
+ * shares. Empty when no heading stands above.
+ */
+export function hitHeadingPath(note: StoredNote, index: number, query: string): string {
+  const { replay, hidden } = note;
+  const { from, to } = replay.chunks[index]!;
+  const lines = replay.lines.slice(from, to);
+  const at = matchOffset(lines.join("\n"), query);
+  if (at === NO_MATCH_OFFSET) {
+    return headingPathOf(sharedHeadings(replay.headings, from, to), hidden);
+  }
+  let line = from;
+  let end = 0;
+  for (const text of lines) {
+    end += text.length + 1;
+    if (at < end) break;
+    line++;
+  }
+  return headingPathOf(headingsAt(replay.headings, line), hidden);
+}
+
+/**
+ * The section a heading path of {@link hitHeadingPath} names, its
+ * subsections included, as lines `from` up to `to` (exclusive) of the
+ * replay; `null` when the note has none. Of several sections with that path
+ * the one that touches the chunk at `index` is meant, first by the text that
+ * chunk adds and then by what it repeats.
+ */
+export function sectionOfHit(
+  note: StoredNote,
+  index: number,
+  section: string,
+): { readonly from: number; readonly to: number } | null {
+  const { replay, hidden } = note;
+  const chunk = replay.chunks[index]!;
+  const named = replay.headings
+    .filter(
+      (h) =>
+        !hidden.has(h) && headingPathOf(headingsAt(replay.headings, h.line), hidden) === section,
+    )
+    .map((h) => ({ from: h.line, to: sectionEnd(replay, h) }));
+  const touching = (from: number) => named.find((s) => s.from < chunk.to && s.to > from);
+  return touching(chunk.bodyFrom) ?? touching(chunk.from) ?? named[0] ?? null;
+}
+
+/** The whole lines a private region of `text` touches, trimmed and without the tags. */
+function privateLines(text: string): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const { start, end } of privateRegionSpans(text)) {
+    const from = text.lastIndexOf("\n", start - 1) + 1;
+    const to = text.indexOf("\n", end - 1);
+    const touched = text.slice(start === 0 ? 0 : from, to < 0 ? text.length : to);
+    const bare = touched.replace(PRIVATE_OPEN_TAG_RE, "").replace(PRIVATE_CLOSE_TAG_RE, "");
+    for (const line of bare.split("\n")) out.add(line.trim());
+  }
+  return out;
+}
+
+/** What {@link hitDates} reads of a document. */
+export interface HitDatesInput {
+  readonly path: string;
+  /** Unix seconds: the time of the file, or the clock of a store record. */
+  readonly mtime: number;
+  /** Unix seconds, as the index holds it. */
+  readonly authoredAt: number | null | undefined;
+  /** The stored content date. */
+  readonly anchor: EventAnchor | null;
+  /** The front matter of the page as it is now; empty for a page without a file. */
+  readonly frontmatter: Readonly<Record<string, unknown>>;
+  /** Keeps back a date that only the text states, which may stand in a private region alone. */
+  readonly withoutBodyDate: boolean;
+  readonly nowMs: number;
+}
+
+/**
+ * When a hit is from: filed, authored, and what date it is about.
+ *
+ * The index stores the first date a note states, so a `created_at` hides a
+ * `date` beside it there. Both are therefore read from the front matter. The
+ * content is the declared validity, else that `date`, else the date in the
+ * text; a `created_at` is never content.
+ */
+export function hitDates(input: HitDatesInput): HitDates {
+  const { anchor, frontmatter } = input;
+  const created = resolveEventAnchor({ created_at: frontmatter["created_at"] }, "");
+  const dated = resolveEventAnchor({ date: frontmatter["date"] }, "");
+  const authored = usableAuthoredAtSeconds(input.authoredAt, input.nowMs);
+  const inText = anchor?.source === EVENT_ANCHOR_SOURCE.body && !input.withoutBodyDate;
+  const content =
+    anchor?.source === EVENT_ANCHOR_SOURCE.validity ? anchor : (dated ?? (inText ? anchor : null));
+  const filedAt = isStoreRecordPath(input.path) ? RECORD_TIME_SOURCE : FILE_TIME_SOURCE;
+  return Object.freeze({
+    filed: created !== null ? hitDate(created) : instantDate(input.mtime, filedAt),
+    authored: authored !== null ? instantDate(authored, AUTHORED_AT_SOURCE) : null,
+    ...(content !== null ? { content: hitDate(content) } : {}),
+  });
+}
+
+function instantDate(seconds: number, source: string): HitDate {
+  return Object.freeze({ date: isoInstant(seconds * 1000), source });
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** An instant in UTC, without a fraction it does not have. */
+function isoInstant(ms: number): string {
+  return new Date(ms).toISOString().replace(".000Z", "Z");
+}
+
+/** One bound of an anchor: a day where it stands on the edge of one, `..` where it is open. */
+function isoBound(ms: number | null, dayEdge: number): string {
+  if (ms === null) return "..";
+  return (ms - dayEdge) % DAY_MS === 0 ? isoInstant(ms).slice(0, 10) : isoInstant(ms);
+}
+
+function hitDate({ startMs, endMs, source }: EventAnchor): HitDate {
+  const date =
+    startMs !== null && startMs === endMs
+      ? isoInstant(startMs)
+      : [...new Set([isoBound(startMs, 0), isoBound(endMs, DAY_MS - 1)])].join("/");
+  return Object.freeze({ date, source });
 }
 
 /**

@@ -118,6 +118,32 @@ export interface DuplicatePassageLocation {
   readonly endLine: number;
 }
 
+/**
+ * One date of a hit and what states it. `date` is a day (`2026-03-15`), an
+ * instant (`2026-04-02T08:30:00Z`), or an interval of either
+ * (`2026-03-01/2026-03-20`) whose open side is `..`; every one is UTC.
+ */
+export interface HitDate {
+  readonly date: string;
+  readonly source: string;
+}
+
+/**
+ * When a hit is from. Each date names its source, and none is worked out
+ * from a file name or from another date.
+ */
+export interface HitDates {
+  /**
+   * The `created_at` of the note, else the time of its file (`file_time`);
+   * for a record of the brain store its own clock (`record_time`).
+   */
+  readonly filed: HitDate;
+  /** The stored authoring instant; `null` when nothing states one. */
+  readonly authored: HitDate | null;
+  /** What date the note is about: `validity`, `date` or `body`. Absent when it states none. */
+  readonly content?: HitDate;
+}
+
 export interface BrainSearchResult {
   readonly documentId: number;
   readonly chunkId: number;
@@ -199,4 +225,11 @@ export interface BrainSearchResult {
    * Never empty when present, and never contains this row's own location.
    */
   readonly duplicates?: ReadonlyArray<DuplicatePassageLocation>;
+  /**
+   * The headings above the place of the match, joined " > ". Present only
+   * when the search asked for `details`, and never empty.
+   */
+  readonly headingPath?: string;
+  /** When the hit is from. Present only when the search asked for `details`. */
+  readonly dates?: HitDates;
 }
