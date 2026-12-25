@@ -76,6 +76,7 @@ import {
 import type { InstructionBlockPlan } from "../../core/install/index.ts";
 import { RULES_BLOCK_ERROR_KIND, RulesBlockError } from "../../core/install/rules-block.ts";
 import {
+  copyLines,
   renderApplyJson,
   type ApplyInstructionBlockOutcome,
   renderApplyResult,
@@ -614,11 +615,14 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   const consent: LaneConsentVerdict = args.yes ? "yes-flag" : "interactive-yes";
 
   let instructionApply: ReturnType<typeof applyInstructionBlock> | null = null;
+  // What a failed run already replaced is named beside its error.
+  let copies: ReadonlyArray<string> | undefined;
   try {
     // Loaded before anything is written: a failed load leaves the machine
     // untouched instead of losing the receipt of a finished install.
     const measureOwnership = await ownershipMeasure(args.config);
     const result = adapter.apply(plan, payload, env, opts);
+    copies = result.copies;
     // t_ba41a78a B3: the instruction write runs after the adapter apply,
     // under the SAME consent verdict - the prompt above covered both
     // writes. A refusal here (hand-edited block, preview drift, symlink)
@@ -686,21 +690,24 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
               ? `instruction block: ${path} now carries the write-gate block\n`
               : `instruction block: ${path} already carries the current write-gate block\n`,
         );
+        const { backupPath } = instructionApply;
+        for (const line of copyLines(backupPath === null ? [] : [backupPath])) {
+          process.stdout.write(`${line}\n`);
+        }
       }
       process.stdout.write(`${describePulseWatchUnit(watchUnit)}\n`);
       process.stdout.write(renderDataOwnership(ownership));
     }
     return INSTALL_EXIT.ok;
   } catch (e) {
-    if (e instanceof InstallError && e.kind === "user-modified-block") {
-      process.stderr.write(`error: ${e.message}\n`);
-      if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);
-      return INSTALL_EXIT.userModifiedBlock;
-    }
+    const replaced = copies ?? (e instanceof InstallError ? e.copies : undefined);
+    for (const line of copyLines(replaced)) process.stderr.write(`${line}\n`);
     if (e instanceof InstallError) {
       process.stderr.write(`error: ${e.message}\n`);
       if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);
-      return INSTALL_EXIT.runtimeError;
+      return e.kind === "user-modified-block"
+        ? INSTALL_EXIT.userModifiedBlock
+        : INSTALL_EXIT.runtimeError;
     }
     // The instruction step's refusals ride the same exit vocabulary: a
     // hand-edited block IS a user-modified-block (exit 4, --force is the

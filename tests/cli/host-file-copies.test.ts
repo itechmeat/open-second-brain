@@ -1,0 +1,126 @@
+/**
+ * The commands that change a file of a host name the copy of it as it was
+ * before, in the text a person reads and in the JSON a program does.
+ */
+import { beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { homeEnv } from "../helpers/platform.ts";
+import { runCli } from "../helpers/run-cli.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+// Every case starts the command line several times.
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 2);
+
+const mkTemp = tempDirs();
+let home = "";
+let vault = "";
+let env: Record<string, string> = {};
+
+/** The settings of this machine; the entries of a host change with the time zone. */
+function configure(timezone: string): void {
+  const facts = { vault, agent_name: "claude-dev-agent", timezone };
+  const lines = Object.entries(facts).map(([key, value]) => `${key}: ${JSON.stringify(value)}\n`);
+  writeFileSync(env["OPEN_SECOND_BRAIN_CONFIG"]!, lines.join(""));
+}
+
+beforeEach(() => {
+  home = mkTemp("o2b-host-copies-");
+  vault = join(home, "mine");
+  mkdirSync(join(vault, "Brain"), { recursive: true });
+  mkdirSync(join(home, "config"));
+  mkdirSync(join(home, ".cursor"));
+  env = {
+    ...homeEnv(home),
+    OPEN_SECOND_BRAIN_CONFIG: join(home, "config", "config.yaml"),
+    XDG_DATA_HOME: join(home, "data"),
+    XDG_CONFIG_HOME: join(home, "xdg"),
+    XDG_STATE_HOME: join(home, "state"),
+    VAULT_DIR: "",
+  };
+  configure("UTC");
+  writeFileSync(cursorFile(), '{ "theme": "dark" }\n');
+  writeFileSync(join(vault, "AGENTS.md"), "# Rules of the user\n");
+});
+
+const cursorFile = () => join(home, ".cursor", "mcp.json");
+const run = (...args: string[]) => runCli(args, { env, cwd: home, subprocess: true });
+const copiesIn = (folder: string) =>
+  readdirSync(folder)
+    .filter((name) => name.includes(".bak."))
+    .map((name) => join(folder, name));
+
+/** The copies a command made, by what stands in the folders before and after it. */
+async function made(command: () => ReturnType<typeof run>) {
+  const all = () => [...copiesIn(join(home, ".cursor")), ...copiesIn(vault)];
+  const before = all();
+  const { stdout, stderr } = await command();
+  const copies = all().filter((path) => !before.includes(path));
+  return { stdout, stderr, copies };
+}
+
+const TARGET = ["--target", "cursor"];
+const INSTALL = ["install", ...TARGET, "--apply", "--yes"];
+const UNINSTALL = ["uninstall", ...TARGET, "--apply"];
+
+test("the text of an install, an update and an uninstall names each copy", async () => {
+  const written = readFileSync(cursorFile(), "utf8");
+  const installed = await made(() => run(...INSTALL));
+  expect(installed.copies).toHaveLength(2);
+  expect(readFileSync(installed.copies[0]!, "utf8")).toBe(written);
+  configure("Europe/Paris");
+  const updated = await made(() => run("update", ...TARGET));
+  expect(updated.copies).toHaveLength(1);
+  const removed = await made(() => run(...UNINSTALL));
+  expect(removed.copies).toHaveLength(2);
+  for (const { stdout, copies } of [installed, updated, removed]) {
+    for (const copy of copies) expect(stdout).toContain(`copy of the file as it was: ${copy}\n`);
+  }
+});
+
+test("the JSON of an install, an update and an uninstall lists each copy", async () => {
+  interface Answer {
+    copies: string[];
+    instruction_block: { backup_path: string };
+    targets: Array<{ copies: string[] }>;
+  }
+  const answer = async (...args: string[]) => {
+    const { stdout, copies } = await made(() => run(...args, "--json"));
+    const said = JSON.parse(stdout) as Answer & { stdout?: string };
+    // The answer of an uninstall is the text of a common envelope.
+    return { said: said.stdout ? (JSON.parse(said.stdout) as Answer) : said, copies };
+  };
+  for (const args of [INSTALL, UNINSTALL]) {
+    const { said, copies } = await answer(...args);
+    expect([...said.copies, said.instruction_block.backup_path]).toEqual(copies);
+    expect(copies).toHaveLength(2);
+  }
+  await run(...INSTALL);
+  configure("Europe/Paris");
+  const { said, copies } = await answer("update", ...TARGET);
+  expect(said.targets[0]!.copies).toEqual(copies);
+  expect(copies).toHaveLength(1);
+});
+
+test("a run that fails after it changed the file of the host names the copy beside its error", async () => {
+  await run(...INSTALL);
+  const rules = join(vault, "AGENTS.md");
+  const broken = `${readFileSync(rules, "utf8")}${readFileSync(rules, "utf8")}`;
+  writeFileSync(rules, broken);
+  const { stderr, copies } = await made(() => run(...UNINSTALL));
+  expect(stderr).toContain("error: ");
+  expect(copies).toHaveLength(1);
+  expect(stderr).toContain(`copy of the file as it was: ${copies[0]}\n`);
+});
+
+test("a setup that connects the host names the copy of its file", async () => {
+  const setup = ["setup", ...TARGET, "--apply", "--yes"];
+  const { stdout, copies } = await made(() => run(...setup, "--json"));
+  expect(copies).toHaveLength(1);
+  expect(JSON.parse(stdout)).toMatchObject({ copies });
+  configure("Europe/Paris");
+  const again = await made(() => run(...setup));
+  expect(again.stdout).toContain(`copy of the file as it was: ${again.copies[0]}\n`);
+});

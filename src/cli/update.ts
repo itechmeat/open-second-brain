@@ -333,6 +333,9 @@ function renderResult(
     if (t.postNotes && t.postNotes.length > 0) {
       for (const note of t.postNotes) process.stdout.write(`\n   → ${note}`);
     }
+    for (const copy of t.copies ?? []) {
+      process.stdout.write(`\n   copy of the file as it was: ${copy}`);
+    }
     process.stdout.write("\n");
   }
 

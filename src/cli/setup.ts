@@ -27,6 +27,7 @@ import type {
 } from "../core/install/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { INSTALL_EXIT } from "./install/install.ts";
+import { copyLines } from "./install/render.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import { processDirsEnv } from "../core/runtime/index.ts";
@@ -61,6 +62,8 @@ interface SetupReport {
   readonly target: string;
   readonly steps: ReadonlyArray<SetupStep>;
   readonly writtenPaths: ReadonlyArray<string>;
+  /** The copies of the files of the host as they were before; absent when none was changed. */
+  readonly copies?: ReadonlyArray<string>;
   readonly registeredCommand: {
     readonly command: string;
     readonly args: ReadonlyArray<string>;
@@ -197,6 +200,7 @@ function textReport(report: SetupReport): string {
     lines.push(`verified ${verification.name}: ${verification.status}`);
   }
   for (const path of report.writtenPaths) lines.push(`wrote: ${path}`);
+  lines.push(...copyLines(report.copies));
   for (const action of report.remainingActions) lines.push(`remaining: ${action}`);
   return lines.join("\n") + "\n";
 }
@@ -394,6 +398,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     : undefined;
   const steps: SetupStep[] = [];
   const writtenPaths: string[] = [];
+  let copies: ReadonlyArray<string> | undefined;
   const verification: Array<{ name: string; status: string; details?: ReadonlyArray<string> }> = [];
   const remainingActions: string[] = [];
   let wrote = false;
@@ -495,6 +500,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
           }),
         );
         writtenPaths.push(...pathsFromApply(applied.value, env));
+        copies = applied.value.copies;
         steps.push({
           name: "host",
           outcome: "connected",
@@ -502,6 +508,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
         });
       } catch (error) {
         if (error instanceof MissingOperationError) throw error;
+        if (error instanceof InstallError) copies = error.copies;
         steps.push({ name: "host", outcome: "failed", output: (error as Error).message });
         exitCode =
           error instanceof InstallError && error.kind === "user-modified-block"
@@ -588,6 +595,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     target,
     steps,
     writtenPaths: [...new Set(writtenPaths)],
+    ...(copies && copies.length > 0 && { copies }),
     registeredCommand,
     verification,
     remainingActions,

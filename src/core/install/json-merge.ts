@@ -17,6 +17,7 @@
  *     an object, throw `JsonMergeError`.
  */
 
+import { readHostFile } from "../fs-atomic.ts";
 import type { WrittenPart } from "./manifest.ts";
 import { ownEntry, plainEntry, sortedJson, type PlainEntry } from "./payload-host.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
@@ -35,6 +36,8 @@ export const O2B_KEY_FULL = "open-second-brain";
 export const O2B_KEY_WRITER = "open-second-brain-writer";
 const OUR_KEYS = [O2B_KEY_FULL, O2B_KEY_WRITER] as const;
 const DEFAULT_TOP_KEY = "mcpServers";
+/** The name the hash of our entries is kept under. */
+export const ENTRIES = "entries";
 
 /** How one host writes an entry, and what it keeps in one itself. */
 export interface EntryForm {
@@ -201,4 +204,30 @@ function detectIndent(text: string): string | null {
     if (m) return m[1]!;
   }
   return null;
+}
+
+/** `run`, whose refusal of the JSON in the file at `path` names that file. */
+export function naming<T>(path: string, run: () => T): T {
+  try {
+    return run();
+  } catch (e) {
+    if (e instanceof JsonMergeError) throw new JsonMergeError(`${path}: ${e.message}`, e);
+    throw e;
+  }
+}
+
+/** The servers in the file of the host, or why it has none that can be read. */
+export function serversOnDisk(
+  spec: MergeOpts,
+  path: string,
+): { readonly servers: Readonly<Record<string, unknown>> } | { readonly problem: string } {
+  try {
+    return { servers: serversIn(readHostFile(path), spec) ?? {} };
+  } catch (e) {
+    if (e instanceof JsonMergeError) {
+      const why = e.cause === undefined ? e.message : "config file is not valid JSON";
+      return { problem: `${path}: ${why}` };
+    }
+    return { problem: `config file cannot be read: ${(e as Error).message}` };
+  }
 }

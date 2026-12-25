@@ -26,7 +26,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -295,6 +303,56 @@ describe("codex adapter — the CLI is present", () => {
     install();
     expect(readFileSync(configPath(), "utf8")).toBe(first);
     expect(host.registered().toSorted()).toEqual([O2B_KEY_FULL, O2B_KEY_WRITER].toSorted());
+  });
+
+  describe("the file it changes", () => {
+    const copies = () =>
+      readdirSync(join(home, ".codex"))
+        .filter((name) => name.startsWith("config.toml.bak."))
+        .map((name) => join(home, ".codex", name));
+    const apply = () => {
+      const p = payload();
+      return codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), applyOpts());
+    };
+
+    test("is kept as it was before the first command, for the install and for the uninstall", () => {
+      mkdirSync(join(home, ".codex"));
+      writeFileSync(configPath(), FOREIGN_TOML);
+      const host = fakeCodex();
+      const before: string[] = [];
+      setCodexRunner({
+        ...host.runner,
+        run: (codexHome, args) => {
+          before.push(readFileSync(copies().at(-1)!, "utf8"));
+          return host.runner.run(codexHome, args);
+        },
+      });
+      const { copies: kept } = apply();
+      expect(kept).toEqual(copies());
+      expect(new Set(before)).toEqual(new Set([FOREIGN_TOML]));
+      const installed = readFileSync(configPath(), "utf8");
+      const removed = codexAdapter.uninstall(env(), applyOpts()).copies!;
+      expect(readFileSync(removed[0]!, "utf8")).toBe(installed);
+    });
+
+    test("has no copy when the commands leave it equal", () => {
+      mkdirSync(join(home, ".codex"));
+      writeFileSync(configPath(), FOREIGN_TOML);
+      const silent = () => ({ exitCode: 0, stdout: "", stderr: "" });
+      setCodexRunner({ available: () => true, run: silent });
+      expect(apply().copies).toBeUndefined();
+      expect(copies()).toEqual([]);
+    });
+
+    test("is not touched by a command while the servers in it are current", () => {
+      install();
+      const host = fakeCodex();
+      setCodexRunner(host.runner);
+      const before = readFileSync(configPath(), "utf8");
+      expect(apply().steps_executed).toBe(0);
+      expect(host.calls).toEqual([]);
+      expect(readFileSync(configPath(), "utf8")).toBe(before);
+    });
   });
 
   test("a dry run registers nothing and records no manifest entry", () => {

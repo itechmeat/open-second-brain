@@ -160,6 +160,11 @@ export function renderPlan(plan: InstallPlan, opts: { readonly consent?: boolean
   return lines.join("\n");
 }
 
+/** One line for each copy of a changed file, for the text of a command. */
+export function copyLines(copies: ReadonlyArray<string> | undefined): ReadonlyArray<string> {
+  return (copies ?? []).map((path) => `copy of the file as it was: ${path}`);
+}
+
 export function renderApplyResult(result: ApplyResult, consent: LaneConsentVerdict): string {
   const m = result.manifest;
   const lines: string[] = [];
@@ -177,6 +182,7 @@ export function renderApplyResult(result: ApplyResult, consent: LaneConsentVerdi
   }
   lines.push(`  applied at:  ${m.applied_at}`);
   lines.push(`  steps:       ${result.steps_executed}`);
+  for (const line of copyLines(result.copies)) lines.push(`  ${line}`);
   lines.push("");
   return lines.join("\n");
 }
@@ -218,7 +224,7 @@ export interface ApplyInstructionBlockOutcome {
   readonly created: boolean;
   /** True when the apply changed the file's bytes (or would, under dry-run). */
   readonly changed: boolean;
-  /** The exclusive-create backup of the prior bytes; null when none was taken. */
+  /** The copy of the file as it was before; null when none was taken. */
   readonly backup_path: string | null;
   /** Why nothing was written, or null when the step ran. */
   readonly skipped_reason: string | null;

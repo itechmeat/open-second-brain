@@ -267,3 +267,19 @@ export class InstallError extends Error {
     this.name = "InstallError";
   }
 }
+
+/** The refusal of an update or an install that names the files it keeps; `copies` are of others it wrote. */
+export function keptByUser(
+  target: InstallTargetId,
+  files: ReadonlyArray<string>,
+  copies?: ReadonlyArray<string>,
+): InstallError {
+  return new InstallError(
+    `${target}: ${files.join(" and ")} appears hand-edited after the last install: our entry ` +
+      "there was changed or removed. Refusing to overwrite.",
+    target,
+    "user-modified-block",
+    `re-run with --force to overwrite, or run \`o2b uninstall --target ${target} --apply\` first`,
+    copies,
+  );
+}

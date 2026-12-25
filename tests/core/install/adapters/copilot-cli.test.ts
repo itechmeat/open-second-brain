@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, rmSync, existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -145,6 +145,47 @@ describe("copilot-cli adapter — happy path via CLI subprocess", () => {
     expect(manifest).toBeDefined();
     expect(manifest!.operation).toBe("subprocess");
     expect(manifest!.fallback_file).toBeNull();
+  });
+});
+
+describe("copilot-cli adapter — the way the servers were registered", () => {
+  const apply = (force = false) => {
+    const p = payload();
+    const opts = { ...applyOpts(), force };
+    return copilotCliAdapter.apply(copilotCliAdapter.plan(p, env()), p, env(), opts);
+  };
+
+  test("through the CLI: every run registers them again, and says that no copy is made", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    for (const _ of [1, 2]) expect(apply()).toMatchObject({ steps_executed: 1 });
+    expect(namesOf(host.calls, "add")).toHaveLength(4);
+    expect(stderrBuf.join("")).toContain("no copy of it was made");
+  });
+
+  test("through the CLI: one of the two taken out stays out until it is forced", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    apply();
+    host.runner.run(["mcp", "remove", O2B_KEY_WRITER], env());
+    expect(() => apply()).toThrow("Refusing to overwrite");
+    expect(host.registered()).toEqual([O2B_KEY_FULL]);
+    apply(true);
+    expect(host.registered().toSorted()).toEqual(BOTH_KEYS);
+  });
+
+  test("in the file: they stay there when the CLI is installed later", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner({ ...host.runner, available: () => false });
+    apply();
+    setCopilotRunner(host.runner);
+    const later = { ...env(), env: { ...env().env, VAULT_TIMEZONE: "Europe/Paris" } };
+    const p = buildPayload({ vault, agent_name: "claude-vps", timezone: "Europe/Paris" });
+    const plan = copilotCliAdapter.plan(p, later);
+    const { copies } = copilotCliAdapter.apply(plan, p, later, applyOpts());
+    expect(host.calls).toEqual([]);
+    expect(readFileSync(fallbackFile(), "utf8")).toContain("Europe/Paris");
+    expect(copies).toHaveLength(1);
   });
 });
 

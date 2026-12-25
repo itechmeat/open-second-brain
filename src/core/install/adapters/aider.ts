@@ -40,6 +40,7 @@ import { hasManagedBlock, extractManagedBlock } from "../../paths/index.ts";
 import {
   assertManifestWritable,
   otherBrain,
+  partEdited,
   recordEntry,
   readManifest,
   removeEntry,
@@ -48,6 +49,7 @@ import {
 } from "../manifest.ts";
 import {
   InstallError,
+  keptByUser,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
@@ -66,7 +68,6 @@ import { defaultRegistry } from "../registry.ts";
 // The sidecar snapshot logic is shared with the live session-bracketing
 // wrapper (E1) so the static and wrapped paths render byte-identical sidecars.
 import { renderAiderSidecar, resolveAiderSidecarPath } from "./aider-wrapper.ts";
-import { keptByUser, partEdited } from "./_json-mcp.ts";
 
 const TARGET = "aider";
 const LABEL = "Aider";

@@ -44,11 +44,14 @@ import {
   probeRefutes,
 } from "../host-probe.ts";
 import {
+  ENTRIES,
   entriesPart,
   mergeMcpServers,
+  naming,
   plainEntries,
   removeMcpServers,
   serversIn,
+  serversOnDisk,
   O2B_KEY_FULL,
   O2B_KEY_WRITER,
   type EntryForm,
@@ -62,15 +65,16 @@ import {
 import {
   assertManifestWritable,
   otherBrain,
+  partEdited,
   recordEntry,
   readManifest,
   removeEntry,
   writtenHash,
 } from "../manifest.ts";
-import { ENTRIES, keptByUser, naming, partEdited, serversOnDisk } from "./_json-mcp.ts";
 import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,
+  keptByUser,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,

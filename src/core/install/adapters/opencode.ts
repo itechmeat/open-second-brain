@@ -48,7 +48,7 @@ import {
   readHostFile,
   replaceHostFile,
 } from "../../fs-atomic.ts";
-import { ENTRIES, createJsonMcpAdapter, keptByUser, naming, partEdited } from "./_json-mcp.ts";
+import { createJsonMcpAdapter } from "./_json-mcp.ts";
 import {
   JsoncEditError,
   hasJsoncSyntax,
@@ -57,11 +57,13 @@ import {
   setJsoncEntry,
 } from "../jsonc.ts";
 import {
+  ENTRIES,
   O2B_KEY_FULL,
   O2B_KEY_WRITER,
   entriesPart,
   entryOver,
   mergeMcpServers,
+  naming,
   parseRoot,
   plainEntries,
   removeMcpServers,
@@ -72,6 +74,7 @@ import {
 import {
   assertManifestWritable,
   otherBrain,
+  partEdited,
   recordEntry,
   readManifest,
   removeEntry,
@@ -89,6 +92,7 @@ import { handshakeNote, probeHost, probeRefutedVerdict, probeRefutes } from "../
 import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,
+  keptByUser,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,

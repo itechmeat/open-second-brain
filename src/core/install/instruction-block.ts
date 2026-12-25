@@ -372,6 +372,8 @@ export interface InstructionBlockUninstallOptions {
 export interface InstructionBlockUninstallResult {
   /** True when the file's bytes changed: the pair existed and is gone. */
   readonly removed: boolean;
+  /** The copy of the file as it was before; null when nothing was rewritten. */
+  readonly backupPath: string | null;
 }
 
 /**
@@ -393,7 +395,7 @@ export function uninstallInstructionBlock(
   if (!opts.dryRun) assertVaultIdentityForWrite(env.vault);
   const result = removeRulesBlock(path, RULES_BLOCK_ID.usage, opts);
   if (!opts.dryRun) clearInstructionBlock(env.vault, name);
-  return { removed: result.removed };
+  return result;
 }
 
 // ----- Ownership lock -------------------------------------------------------

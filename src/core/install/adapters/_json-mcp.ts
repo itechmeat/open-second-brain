@@ -24,11 +24,14 @@ import { redactStructured } from "../../redactor.ts";
 import type { InstallTargetId } from "../../paths/index.ts";
 import { handshakeNote, probeHost, probeRefutedVerdict, probeRefutes } from "../host-probe.ts";
 import {
+  ENTRIES,
   entriesPart,
   mergeMcpServers,
+  naming,
   plainEntries,
   removeMcpServers,
   serversIn,
+  serversOnDisk,
   JsonMergeError,
   O2B_KEY_FULL,
   O2B_KEY_WRITER,
@@ -43,17 +46,16 @@ import {
 } from "../payload-host.ts";
 import {
   assertManifestWritable,
-  editedByHand,
   otherBrain,
+  partEdited,
   recordEntry,
   readManifest,
   removeEntry,
-  writingEntries,
   writtenHash,
-  type WrittenPart,
 } from "../manifest.ts";
 import {
   InstallError,
+  keptByUser,
   type ApplyOpts,
   type ApplyResult,
   type DetectResult,
@@ -126,49 +128,6 @@ function expectedPayloadForSpec(spec: JsonMcpAdapterSpec, env: InstallEnv): McpP
   return identifyPayload(spec, expectedPayloadFromEnv(env, spec.target));
 }
 
-/** The name the hash of our entries is kept under. */
-export const ENTRIES = "entries";
-
-/** `run`, whose refusal of the JSON in the file at `path` names that file. */
-export function naming<T>(path: string, run: () => T): T {
-  try {
-    return run();
-  } catch (e) {
-    if (e instanceof JsonMergeError) throw new JsonMergeError(`${path}: ${e.message}`, e);
-    throw e;
-  }
-}
-
-/** The refusal of an update or an install that names the files it keeps; `copies` are of others it wrote. */
-export function keptByUser(
-  target: InstallTargetId,
-  files: ReadonlyArray<string>,
-  copies?: ReadonlyArray<string>,
-): InstallError {
-  return new InstallError(
-    `${target}: ${files.join(" and ")} appears hand-edited after the last install: our entry ` +
-      "there was changed or removed. Refusing to overwrite.",
-    target,
-    "user-modified-block",
-    `re-run with --force to overwrite, or run \`o2b uninstall --target ${target} --apply\` first`,
-    copies,
-  );
-}
-
-/**
- * Whether our entries, or our block, in the file of a host were changed by
- * hand. None there at all is no edit: an install begins anew, and an update
- * has left the host alone before it asks.
- */
-export function partEdited(
-  vault: string,
-  target: InstallTargetId,
-  named: string | undefined,
-  part: WrittenPart,
-): boolean {
-  return part.present !== "" && editedByHand(part, writingEntries(vault, target, named));
-}
-
 /** The object in the text of a config file, for a preview; null when it is none. */
 function parseJsonObject(raw: string): Record<string, unknown> | null {
   const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
@@ -179,22 +138,6 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
     return parsed as Record<string, unknown>;
   } catch {
     return null;
-  }
-}
-
-/** The servers in the file of the host, or why it has none that can be read. */
-export function serversOnDisk(
-  spec: MergeOpts,
-  path: string,
-): { readonly servers: Readonly<Record<string, unknown>> } | { readonly problem: string } {
-  try {
-    return { servers: serversIn(readHostFile(path), spec) ?? {} };
-  } catch (e) {
-    if (e instanceof JsonMergeError) {
-      const why = e.cause === undefined ? e.message : "config file is not valid JSON";
-      return { problem: `${path}: ${why}` };
-    }
-    return { problem: `config file cannot be read: ${(e as Error).message}` };
   }
 }
 

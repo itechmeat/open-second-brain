@@ -238,6 +238,22 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     sources: ["src/core/install/adapters/", "src/core/install/grok-asset.ts", "src/cli/aider.ts"],
   },
   {
+    id: "host_file_copies",
+    label: "copies of an agent's changed config files",
+    location:
+      "<file>.bak.<milliseconds> beside each config or instruction file, and beside the file a " +
+      "link of that name leads to",
+    carries_memory: false,
+    created_by:
+      "`o2b install --apply`, `o2b setup --apply`, `o2b update` and `o2b uninstall --apply`, " +
+      "each time one of them changes such a file",
+    removed_by: "deleting the copies yourself - nothing in this tool prunes them",
+    note:
+      "The file as it was before the change, with everything in it, a key of another server " +
+      "included, so only its owner can read it (mode 0600). Copying it back undoes the change.",
+    sources: ["src/core/install/adapters/"],
+  },
+  {
     id: "cli_symlinks",
     label: "CLI entries and the launcher",
     location: WINDOWS

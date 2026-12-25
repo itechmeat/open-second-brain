@@ -11,6 +11,7 @@
 import { parseFlags } from "../argparse.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveInstallVault } from "./install.ts";
+import { copyLines } from "./render.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
 import "../../core/install/adapters/aider.ts";
 import "../../core/install/adapters/codex.ts";
@@ -45,12 +46,18 @@ function uninstallInstructionStep(
   env: InstallEnv,
   target: string,
   dryRun: boolean,
-): { file: string | null; removed: boolean; skipped_reason: string | null } {
+): {
+  file: string | null;
+  removed: boolean;
+  backup_path: string | null;
+  skipped_reason: string | null;
+} {
   const mapped = isInstallTargetId(target) ? instructionBlockTargetFor(target) : null;
   if (mapped === null) {
     return {
       file: null,
       removed: false,
+      backup_path: null,
       skipped_reason: instructionStepNoPrecedenceReason(target as InstallTargetId),
     };
   }
@@ -59,17 +66,17 @@ function uninstallInstructionStep(
     return {
       file: mapped,
       removed: false,
+      backup_path: null,
       skipped_reason: `no lock-recorded instruction block in ${mapped}`,
     };
   }
   const result = uninstallInstructionBlock(env, mapped, { dryRun });
-  return result.removed
-    ? { file: mapped, removed: true, skipped_reason: null }
-    : {
-        file: mapped,
-        removed: false,
-        skipped_reason: `${mapped} carries no usage block pair`,
-      };
+  return {
+    file: mapped,
+    removed: result.removed,
+    backup_path: result.backupPath,
+    skipped_reason: result.removed ? null : `${mapped} carries no usage block pair`,
+  };
 }
 
 export async function cmdUninstallTarget(argv: string[]): Promise<number> {
@@ -122,8 +129,11 @@ export async function cmdUninstallTarget(argv: string[]): Promise<number> {
     fromSnippet: Boolean(flags["force-from-snippet"]),
   };
 
+  // What a failed run already replaced is named beside its error.
+  let copies: ReadonlyArray<string> | undefined;
   try {
     const result = adapter.uninstall(env, opts);
+    copies = result.copies;
     const instruction = uninstallInstructionStep(env, target, dryRun);
     if (flags["json"]) {
       process.stdout.write(
@@ -135,6 +145,10 @@ export async function cmdUninstallTarget(argv: string[]): Promise<number> {
     lines.push(`o2b uninstall --target ${target}` + (dryRun ? " (dry-run)" : " --apply"));
     if (instruction.removed) {
       lines.push(`  removed instruction block: ${instruction.file}`);
+      const { backup_path } = instruction;
+      for (const line of copyLines(backup_path === null ? [] : [backup_path])) {
+        lines.push(`  ${line}`);
+      }
     } else if (instruction.skipped_reason !== null) {
       lines.push(`  skipped: instruction block (${instruction.skipped_reason})`);
     }
@@ -146,6 +160,7 @@ export async function cmdUninstallTarget(argv: string[]): Promise<number> {
       lines.push("  removed paths:");
       for (const p of result.removed_paths) lines.push(`    - ${p}`);
     }
+    for (const line of copyLines(result.copies)) lines.push(`  ${line}`);
     if (result.skipped.length > 0) {
       lines.push("  skipped:");
       for (const [what, why] of result.skipped) lines.push(`    - ${what} (${why})`);
@@ -167,6 +182,7 @@ export async function cmdUninstallTarget(argv: string[]): Promise<number> {
     process.stdout.write(lines.join("\n"));
     return 0;
   } catch (e) {
+    for (const line of copyLines(copies)) process.stderr.write(`${line}\n`);
     if (e instanceof InstallError) {
       process.stderr.write(`error: ${e.message}\n`);
       if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);

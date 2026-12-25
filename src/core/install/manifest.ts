@@ -221,3 +221,17 @@ export function editedByHand(part: WrittenPart, entries: ReadonlyArray<ManifestE
   const hashes = entries.flatMap(({ written }) => written?.[part.name] ?? []);
   return hashes.length > 0 ? !hashes.includes(writtenHash(part.present)) : !part.ours();
 }
+
+/**
+ * Whether our entries, or our block, in the file of a host were changed by
+ * hand. None there at all is no edit: an install begins anew, and an update
+ * has left the host alone before it asks.
+ */
+export function partEdited(
+  vault: string,
+  target: string,
+  named: string | undefined,
+  part: WrittenPart,
+): boolean {
+  return part.present !== "" && editedByHand(part, writingEntries(vault, target, named));
+}
