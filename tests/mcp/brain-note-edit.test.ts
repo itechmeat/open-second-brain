@@ -1,0 +1,264 @@
+/**
+ * The `edit` argument of `brain_update_note` and of the update in
+ * `brain_write_batch` at the boundary: what is written, what is refused, and
+ * that a caller on another machine learns nothing of a part it is not shown.
+ */
+
+import { beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
+import { callTool } from "./remote-reader-fixture.ts";
+
+pinHome("o2b-note-edit-");
+const makeTemp = tempDirs();
+const { local, remote } = TRANSPORT_REACH;
+
+const NOTE = "Notes/plan.md";
+const PAGE =
+  "---\ntitle: Plan\n---\n\n# Plan\n\n## Decisions\n\nKeys expire.\n\n## Log\n\nKeys expire.\n";
+/** A line whose value no caller on another machine is shown. */
+const MASKED = ["pass", "word: hunter2hunter2"].join("");
+
+type Args = Record<string, unknown>;
+let at: { vault: string; configPath: string };
+
+beforeEach(() => {
+  const root = makeTemp("o2b-note-edit-");
+  const vault = join(root, "vault");
+  at = { vault, configPath: join(root, "config.yaml") };
+  for (const dir of ["Notes", "Brain"]) mkdirSync(join(vault, dir), { recursive: true });
+  writeFileSync(at.configPath, `vault: ${vault}\nagent_name: claude\n`);
+  writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: 1\n");
+  put(PAGE);
+});
+
+const put = (text: string): void => writeFileSync(join(at.vault, NOTE), text);
+const page = (): string => readFileSync(join(at.vault, NOTE), "utf8");
+
+interface Answer {
+  readonly text: string;
+  readonly refused: boolean;
+  readonly body: Args;
+}
+
+async function call(reach: TransportReach, name: string, args: Args): Promise<Answer> {
+  const text = await callTool(at, reach, name, args);
+  const { result } = JSON.parse(text) as {
+    result?: { isError?: boolean; structuredContent?: Args };
+  };
+  const refused = result === undefined || result.isError === true;
+  return { text, refused, body: result?.structuredContent ?? {} };
+}
+
+const update = (edit: Args, more: Args = {}, reach: TransportReach = local): Promise<Answer> =>
+  call(reach, "brain_update_note", { path: NOTE, edit, ...more });
+const batch = (edit: Args, more: Args = {}, reach: TransportReach = local): Promise<Answer> =>
+  call(reach, "brain_write_batch", {
+    operations: [{ op: "update_note", path: NOTE, edit, ...more }],
+  });
+/** The single tool and the batch. */
+const WAYS = [
+  ["brain_update_note", update],
+  ["brain_write_batch", batch],
+] as const;
+
+describe("an edit of a part", () => {
+  for (const [name, send] of WAYS) {
+    test(`${name}: each mode changes its place and nothing else`, async () => {
+      const section = { mode: "replace_section", section: "Plan/Decisions" };
+      const steps: ReadonlyArray<readonly [Args, string]> = [
+        [{ ...section, text: "## Decisions\n\nNone." }, PAGE.replace("Keys expire.", "None.")],
+        [
+          { mode: "insert_before", section: "Log", text: "New." },
+          PAGE.replace("## Log", "New.\n\n## Log"),
+        ],
+        [{ mode: "insert_after", section: "Log", text: "New." }, `${PAGE}\nNew.\n`],
+        [{ mode: "prepend", text: "New." }, PAGE.replace("# Plan", "New.\n\n# Plan")],
+        [
+          { mode: "replace_text", find: "Keys", expected_count: 2, text: "Tokens" },
+          PAGE.replaceAll("Keys", "Tokens"),
+        ],
+      ];
+      for (const [edit, expected] of steps) {
+        put(PAGE);
+        const { refused, text } = await send(edit);
+        expect(refused, text).toBe(false);
+        expect(page()).toBe(expected);
+      }
+    });
+
+    test(`${name}: the refusals name their reason and leave the page`, async () => {
+      const refusals: ReadonlyArray<readonly [string, Args, Args?]> = [
+        ["section_not_found", { mode: "insert_after", section: "Nowhere", text: "x" }],
+        ["section_heading_missing", { mode: "replace_section", section: "Log", text: "x" }],
+        ["count_mismatch", { mode: "replace_text", find: "Keys", expected_count: 1, text: "x" }],
+        ["blank_overwrite_refused", { mode: "replace_section", section: "Log", text: "" }],
+        ["invalid_operation", { mode: "prepend", text: "```\nopen" }],
+        ["edit", { mode: "prepend", text: "x" }, { content: "whole" }],
+        ["needs a 'mode'", { mode: "append", text: "x" }],
+        ["takes no 'find'", { mode: "prepend", text: "x", find: "y" }],
+        ["needs 'section'", { mode: "insert_after", text: "x" }],
+        ["needs 'expected_count'", { mode: "replace_text", find: "x", text: "y" }],
+        ["must be an object", ["prepend"] as unknown as Args],
+      ];
+      for (const [reason, edit, more] of refusals) {
+        const { refused, text } = await send(edit, more);
+        expect(refused, text).toBe(true);
+        expect(text).toContain(reason);
+        expect(page()).toBe(PAGE);
+      }
+    });
+
+    test(`${name}: an edit takes fields along and says when nothing changed`, async () => {
+      const same = { mode: "replace_section", section: "Log", text: "## Log\n\nKeys expire." };
+      const { text } = await send(same);
+      expect(text).toContain("updated");
+      expect(page()).toBe(PAGE);
+      const sent = await send(same, { frontmatter: { title: null, state: "42" } });
+      expect(sent.refused, sent.text).toBe(false);
+      expect(page()).toBe(PAGE.replace("title: Plan", 'state: "42"'));
+    });
+
+    test(`${name}: the last text goes only with allow_empty`, async () => {
+      put("# Plan\n\nx\n");
+      const everything = {
+        mode: "replace_text",
+        find: "# Plan\n\nx\n",
+        expected_count: 1,
+        text: "",
+      };
+      expect((await send(everything)).text).toContain("blank_overwrite_refused");
+      const section = { mode: "replace_section", section: "Plan", text: "" };
+      expect((await send(section, { allow_empty: true })).refused).toBe(false);
+      expect(page()).toBe("");
+    });
+  }
+
+  test("a byte-identical edit is answered as not updated", async () => {
+    const { body } = await update({
+      mode: "replace_text",
+      find: "Keys",
+      expected_count: 2,
+      text: "Keys",
+    });
+    expect(body["updated"]).toBe(false);
+  });
+
+  test("the lines of a CRLF page and a text sent with plain ends fit together", async () => {
+    put(PAGE.replaceAll("\n", "\r\n"));
+    await update({
+      mode: "replace_text",
+      find: "expire.\n\n## Log",
+      expected_count: 1,
+      text: "a\nb",
+    });
+    expect(page()).toBe(PAGE.replace("expire.\n\n## Log", "a\nb").replaceAll("\n", "\r\n"));
+  });
+
+  test("a byte-order mark and a page without front matter keep every byte in front", async () => {
+    put("\uFEFFFirst.\n\n# A\n");
+    await update({ mode: "insert_after", section: "A", text: "x" });
+    expect(page()).toBe("\uFEFFFirst.\n\n# A\n\nx\n");
+    // Lines are numbered as in the file, fields included.
+    put("---\ntitle: Plan\n---\n\n# A\n# A\n");
+    const { text } = await update({ mode: "insert_after", section: "A", text: "x" });
+    expect(text).toContain("A (line 5), A (line 6)");
+  });
+
+  test("a text is put on top of a page whose body it could turn into fields", async () => {
+    put("Text.\n");
+    const { refused } = await update({ mode: "prepend", text: "---\na: b\n---" });
+    expect(refused).toBe(false);
+    expect(page()).toBe("---\n---\n\n---\na: b\n---\n\nText.\n");
+  });
+
+  test("a placeholder at local reach does not take the place of a private part", async () => {
+    const kept = "# Plan\n\n<private>\nkept words\n</private>\n";
+    put(kept);
+    const { text } = await update({
+      mode: "replace_section",
+      section: "Plan",
+      text: "# Plan\n\n***PRIVATE***\n",
+    });
+    expect(text).toContain("private_parts_held");
+    expect(page()).toBe(kept);
+    // The owner's machine sees the part and may change it.
+    await update({
+      mode: "replace_text",
+      find: "kept words",
+      expected_count: 1,
+      text: "other words",
+    });
+    expect(page()).toBe(kept.replace("kept", "other"));
+  });
+
+  test("a missing page is refused and not made", async () => {
+    for (const reach of [local, remote]) {
+      const { text } = await call(reach, "brain_update_note", {
+        path: "Notes/none.md",
+        edit: { mode: "prepend", text: "x" },
+      });
+      expect(text).toContain("target_missing");
+    }
+    expect(existsSync(join(at.vault, "Notes/none.md"))).toBe(false);
+  });
+});
+
+describe("a caller on another machine", () => {
+  const PRIVATE = `${PAGE}\n<private>\n## Hidden\nzzkept\n</private>\n`;
+  const CREDENTIAL = `${PAGE}\n${MASKED}\n`;
+
+  for (const [name, send] of WAYS) {
+    test(`${name}: edits a page it is shown whole`, async () => {
+      const edit = { mode: "replace_text", find: "Keys", expected_count: 2, text: "Tokens" };
+      const { refused, text } = await send(edit, {}, remote);
+      expect(refused, text).toBe(false);
+      expect(page()).toBe(PAGE.replaceAll("Keys", "Tokens"));
+    });
+
+    test(`${name}: gets one answer for a page with a hidden part, whatever it names`, async () => {
+      const guesses: Args[] = [
+        { mode: "replace_text", find: "zzkept", expected_count: 1, text: "x" },
+        { mode: "replace_text", find: "hunter2", expected_count: 2, text: "x" },
+        { mode: "replace_text", find: "zznowhere", expected_count: 1, text: "x" },
+        { mode: "replace_text", find: "Keys", expected_count: 2, text: "x" },
+        { mode: "replace_section", section: "Hidden", text: "## Hidden\n" },
+        { mode: "insert_after", section: "Nowhere", text: "x" },
+        { mode: "prepend", text: "```\nopen" },
+      ];
+      for (const held of [PRIVATE, CREDENTIAL]) {
+        put(held);
+        const answers = new Set<string>();
+        for (const guess of guesses) answers.add((await send(guess, {}, remote)).text);
+        expect(answers.size).toBe(1);
+        expect([...answers][0]).toContain("private_parts_held");
+        expect(page()).toBe(held);
+      }
+    });
+  }
+
+  test("a whole text with the mark of a hidden credential does not replace the credential", async () => {
+    put(CREDENTIAL);
+    const shown = CREDENTIAL.split("---\n\n")[1]!;
+    const masked = shown.replace(MASKED, `${MASKED.split(" ")[0]} ***REDACTED***`);
+    const { text } = await call(remote, "brain_update_note", { path: NOTE, content: masked });
+    expect(text).toContain("private_parts_held");
+    expect(text).not.toContain("hunter2");
+    expect(page()).toBe(CREDENTIAL);
+    // On a page that holds the mark itself, it is a text like any other.
+    put(`${masked}`);
+    const again = await call(remote, "brain_update_note", { path: NOTE, content: `${masked}\nx` });
+    expect(again.refused, again.text).toBe(false);
+  });
+
+  test("a hidden field of the front matter does not keep the text from being edited", async () => {
+    const fields = `---\ntitle: Plan\n${MASKED}\n---\n\nText.\n`;
+    put(fields);
+    const { refused, text } = await update({ mode: "prepend", text: "Top." }, {}, remote);
+    expect(refused, text).toBe(false);
+    expect(page()).toBe(fields.replace("Text.", "Top.\n\nText."));
+  });
+});

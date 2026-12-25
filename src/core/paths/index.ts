@@ -555,6 +555,8 @@ export {
   PendingStageConflictError,
   PrivatePartsHeldError,
   ReadNoteError,
+  sectionRefusal,
+  NoteEditError,
   ScaffoldStubError,
   WriteBatchError,
 } from "./policy-errors.ts";

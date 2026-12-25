@@ -119,6 +119,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./read-note.ts": { values: ["readNotePart"], types: ["NotePart", "ReadNotePartInput"] },
+  "./section-edit.ts": { values: ["editedText"], types: [] },
   "./record-reads.ts": {
     values: ["collectAllBasenames", "readAllRetiredRecords", "readLogSnapshot"],
     types: ["LogRecord", "LogSnapshot", "UnreadableLogDay"],
@@ -248,7 +249,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 84;
+const MEMBER_COUNT = 85;
 const TYPE_COUNT = 67;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;

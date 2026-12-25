@@ -3909,6 +3909,51 @@ checksum are taken from that text, so its checksum differs from the one a
 caller on this machine gets for the same page. A page it may not read answers
 like a page that is not there.
 
+## Editing a part of a note
+
+`brain_update_note`, and `update_note` in `brain_write_batch`, take `edit` in
+place of `content`. It changes one place of the body and keeps every other
+byte. `text` is the new text, and `mode` says where it goes:
+
+- `replace_section` replaces the section `section` with its subsections.
+  `text` starts with a heading line of the same level, as `brain_read_note`
+  shows it. The blank lines at the end of the section stay. An empty `text`
+  removes the section and needs `allow_empty`.
+- `insert_before` and `insert_after` put `text` before the heading of
+  `section`, or after the end of its last subsection.
+- `prepend` puts `text` below the front matter.
+- `replace_text` replaces the exact text `find` everywhere in the body, when it
+  stands there `expected_count` times. Places are counted from left to right
+  and do not overlap.
+
+An insert adds a blank line above and below its text where none stands. A
+section is named as in a read. An edit that leaves the note as it was writes
+nothing and answers `updated: false`. A missing note is refused and not made.
+
+The codes of a refusal are `section_not_found`, `section_ambiguous`,
+`section_heading_missing`, `count_mismatch` with the `count` found,
+`blank_overwrite_refused`, and `invalid_operation`, among others for a text
+that opens a code block or a comment and does not close it.
+
+A caller on another machine that is not shown the whole body gets
+`private_parts_held` for every `edit` of that note, whatever it names. A whole
+`content` of such a caller is refused as well when it holds the mark of a
+hidden credential more often than the note does. Appending stays possible.
+
+**Fields.** `null` in the `frontmatter` of an update removes that field. The
+fields that say who may read or write the note (`owner`, `visibility`,
+`access`, `confidentiality`, `sensitivity`, `locked`, `content_class` and
+`origin_channel`) are not removed, and no tool sets `locked`. A text keeps
+its type: `42` sent as a string is written as `"42"`, sent as a number as `42`;
+the words `yes`, `no`, `on` and `off` are quoted, a date is not. A field that
+holds nested values, a block text or a comment is not rewritten:
+`target_frontmatter_lossy`.
+
+**Lines.** What a write does not name stays byte for byte. A note whose line
+ends are all CRLF gets the text of the caller with CRLF; one that mixes both
+kinds gets it as sent. A note without front matter gets no empty block, unless
+its text would be read as fields without one.
+
 ## Two writers of one note
 
 Sessions, tools and commands on one machine may write the same note outside

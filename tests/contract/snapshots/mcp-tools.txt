@@ -4633,7 +4633,7 @@
     },
     {
       "name": "brain_update_note",
-      "description": "Update an existing vault note: merge frontmatter keys and/or replace the body, atomically; a missing target is refused. Reuses the create-note safety envelope: traversal, the Brain root, excluded paths, bad write bindings. An applied update claims a detached index refresh.",
+      "description": "Update an existing vault note: merge frontmatter keys and/or change the body, whole (content) or a part of it (edit), atomically; a missing target is refused. Reuses the create-note safety envelope: traversal, the Brain root, excluded paths, bad write bindings. An applied update claims a detached index refresh.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4658,9 +4658,47 @@
             "type": "string",
             "description": "Replacement Markdown body. Omit to keep the existing body."
           },
+          "edit": {
+            "type": "object",
+            "description": "Change a part of the body, in place of content: replace a section (text starts with its heading line), insert before or after one, prepend, or replace an exact text. Every other byte stays.",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "replace_section",
+                  "insert_before",
+                  "insert_after",
+                  "prepend",
+                  "replace_text"
+                ]
+              },
+              "section": {
+                "type": "string",
+                "description": "Heading, or the end of its path (Auth/Decisions), as brain_read_note takes it."
+              },
+              "find": {
+                "type": "string",
+                "description": "replace_text: the exact text to replace, everywhere."
+              },
+              "expected_count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "replace_text: how many times find stands in the body; another number is refused."
+              },
+              "text": {
+                "type": "string",
+                "description": "The new text."
+              }
+            },
+            "required": [
+              "mode",
+              "text"
+            ],
+            "additionalProperties": false
+          },
           "allow_empty": {
             "type": "boolean",
-            "description": "Allow empty or whitespace-only content to clear the note. Default false: a blank body over a note that has text is refused as an accidental clear."
+            "description": "Allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear."
           }
         },
         "required": [
@@ -4745,6 +4783,44 @@
                 "content": {
                   "type": "string",
                   "description": "Note body: create_note/update_note replacement, or append_note appended text."
+                },
+                "edit": {
+                  "type": "object",
+                  "description": "Change a part of the body, in place of content: replace a section (text starts with its heading line), insert before or after one, prepend, or replace an exact text. Every other byte stays.",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "replace_section",
+                        "insert_before",
+                        "insert_after",
+                        "prepend",
+                        "replace_text"
+                      ]
+                    },
+                    "section": {
+                      "type": "string",
+                      "description": "Heading, or the end of its path (Auth/Decisions), as brain_read_note takes it."
+                    },
+                    "find": {
+                      "type": "string",
+                      "description": "replace_text: the exact text to replace, everywhere."
+                    },
+                    "expected_count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "replace_text: how many times find stands in the body; another number is refused."
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "The new text."
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "text"
+                  ],
+                  "additionalProperties": false
                 },
                 "allow_empty": {
                   "type": "boolean",

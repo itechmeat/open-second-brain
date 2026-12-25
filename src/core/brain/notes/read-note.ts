@@ -14,6 +14,7 @@ import {
   matchFrontmatterBlock,
   ReadNoteError,
   requirePolicyOperations,
+  sectionRefusal,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
 import {
@@ -27,9 +28,6 @@ import { locateNote, NOTE_READ_POLICY_MEMBERS, type NoteReadPolicy } from "./cre
 
 /** How many characters of a note one answer holds, unless its first line is longer. */
 export const READ_NOTE_MAX_CHARS = 20_000;
-
-/** How many of several headings of one name a refusal lists. */
-const MAX_HEADINGS_NAMED = 10;
 
 const BYTE_ORDER_MARK = /^\uFEFF/;
 
@@ -79,18 +77,11 @@ function sectionOf(text: string, lines: ReadonlyArray<string>, name: string): He
   const fields = linesOf(bare.slice(0, matchFrontmatterBlock(bare)?.length ?? 0)).length;
   const found = sectionsNamed(noteSections(lines.slice(fields), fields + 1), name);
   if (found.length === 1) return found[0]!;
-  if (found.length === 0) {
-    throw new ReadNoteError("section_not_found", `the note has no section ${JSON.stringify(name)}`);
-  }
-  const headings = found
-    .slice(0, MAX_HEADINGS_NAMED)
-    .map(({ path }) => ({ section: headingBreadcrumb(path), line: path.at(-1)!.line }));
-  throw new ReadNoteError(
-    "section_ambiguous",
-    `${found.length} sections are named ${JSON.stringify(name)}; ask for one by its path: ` +
-      headings.map(({ section, line }) => `${section} (line ${line})`).join(", "),
-    { headings },
+  const { code, message, details } = sectionRefusal(
+    name,
+    found.map(({ path }) => ({ section: headingBreadcrumb(path), line: path.at(-1)!.line })),
   );
+  throw new ReadNoteError(code, message, details);
 }
 
 /** The text of the note at `path`, where it is there and the caller may read it. */

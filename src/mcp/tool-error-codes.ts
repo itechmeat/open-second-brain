@@ -219,6 +219,10 @@ function exhaustiveMembers<Union extends string>() {
 }
 
 const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
+  "section_not_found",
+  "section_ambiguous",
+  "section_heading_missing",
+  "count_mismatch",
   "invalid_operation",
   "invalid_path",
   "excluded",

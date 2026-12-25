@@ -139,6 +139,8 @@ const TYPE_ONLY_MEMBERS = [
   // a page its owner locked
   "PAGE_LOCKED",
   // write batch
+  "section_heading_missing",
+  "count_mismatch",
   "invalid_operation",
   "invalid_path",
   "excluded",

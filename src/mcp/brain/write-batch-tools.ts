@@ -44,11 +44,15 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import {
   loadWriteLint,
   noteWriteResult,
+  partEditorFor,
   parseFrontmatterArg,
+  NOTE_EDIT_SCHEMA,
   parseFrontmatterChangesArg,
+  parseNoteEditArg,
   writeBatchErrorToMcp,
 } from "./notes-tools.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
+import { shownAtReach } from "./reach-events.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import { unknownOperationError } from "../coerce.ts";
@@ -121,10 +125,11 @@ function mapOperation(
       const frontmatter = parseFrontmatterChangesArg(obj["frontmatter"], "brain_write_batch");
       const content = optionalStr(obj, "content");
       const allowEmpty = optionalBool(obj, "allow_empty");
-      if (frontmatter === undefined && content === undefined) {
+      const edit = parseNoteEditArg(obj["edit"], "brain_write_batch");
+      if (frontmatter === undefined && content === undefined && edit === undefined) {
         throw new MCPError(
           INVALID_PARAMS,
-          `brain_write_batch: operations[${index}] update_note requires frontmatter or content`,
+          `brain_write_batch: operations[${index}] update_note requires frontmatter, content or edit`,
         );
       }
       return {
@@ -132,6 +137,7 @@ function mapOperation(
         path: requireStr(obj, "path", "update_note"),
         ...(frontmatter !== undefined ? { frontmatter } : {}),
         ...(content !== undefined ? { body: content } : {}),
+        ...(edit !== undefined ? { edit } : {}),
         ...(allowEmpty !== undefined ? { allowEmpty } : {}),
       };
     }
@@ -284,6 +290,8 @@ async function toolBrainWriteBatch(
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     readable: readableAtContextReach(ctx),
+    ...shownAtReach(ctx),
+    ...(await partEditorFor(operations)),
     origin: contextRecordOrigin(ctx),
     configPath: ctx.configPath ?? defaultConfigPath(),
     ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
@@ -376,6 +384,7 @@ export const WRITE_BATCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
                 description:
                   "Note body: create_note/update_note replacement, or append_note appended text.",
               },
+              edit: NOTE_EDIT_SCHEMA,
               allow_empty: {
                 type: "boolean",
                 description:

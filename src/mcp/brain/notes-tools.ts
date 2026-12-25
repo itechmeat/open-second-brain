@@ -40,7 +40,8 @@ import { policyGroups } from "../rule-claims-operations.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { advisoryFields, rpcCodeFor } from "./notes-shared.ts";
-import { deliveryView, pageFromAfar } from "./reach-events.ts";
+import { NOTE_EDIT_SCHEMA } from "./notes-shared.ts";
+import { deliveryView, shownAtReach } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import {
   toolBrainAppendNote,
@@ -51,10 +52,12 @@ import {
 export {
   advisoryFields,
   parseFrontmatterArg,
+  NOTE_EDIT_SCHEMA,
   parseFrontmatterChangesArg,
+  parseNoteEditArg,
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
-export { loadWriteLint, noteWriteResult } from "./notes-write-tools.ts";
+export { loadWriteLint, noteWriteResult, partEditorFor } from "./notes-write-tools.ts";
 
 const READ_TOOL = "brain_read_note";
 /** The longest heading, or path of headings, a call may name. */
@@ -131,7 +134,7 @@ async function toolBrainReadNote(
       configPath: ctx.configPath ?? defaultConfigPath(),
       readable: readableAtContextReachOrUndefined(ctx),
       stored: (rel) => storedMemoryPageText(cache, ctx.vault, rel),
-      ...(contextReach(ctx) === TRANSPORT_REACH.local ? {} : { shown: pageFromAfar }),
+      ...shownAtReach(ctx),
     });
     const numbered = read.lines.map((line, i) => `[${read.lineStart + i}] ${line}`).join("\n");
     return {
@@ -220,7 +223,7 @@ export const NOTES_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: "brain_update_note",
     kind: "write",
     description:
-      "Update an existing vault note: merge frontmatter keys and/or replace the body, atomically; a missing target is refused. Reuses the create-note safety envelope: traversal, the Brain root, excluded paths, bad write bindings. An applied update claims a detached index refresh.",
+      "Update an existing vault note: merge frontmatter keys and/or change the body, whole (content) or a part of it (edit), atomically; a missing target is refused. Reuses the create-note safety envelope: traversal, the Brain root, excluded paths, bad write bindings. An applied update claims a detached index refresh.",
     inputSchema: {
       type: "object",
       properties: {
@@ -238,10 +241,11 @@ export const NOTES_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           type: "string",
           description: "Replacement Markdown body. Omit to keep the existing body.",
         },
+        edit: NOTE_EDIT_SCHEMA,
         allow_empty: {
           type: "boolean",
           description:
-            "Allow empty or whitespace-only content to clear the note. Default false: a blank body over a note that has text is refused as an accidental clear.",
+            "Allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear.",
         },
       },
       required: ["path"],

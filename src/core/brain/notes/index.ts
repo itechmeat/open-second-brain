@@ -22,6 +22,7 @@ export type {
   NotesPageIdsGroup,
   NotesPendingGroup,
   NotesPromptPrefixGroup,
+  NotesPartEditGroup,
   NotesReadGroup,
   NotesRecordReadsGroup,
   NotesRetargetGroup,

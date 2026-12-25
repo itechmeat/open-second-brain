@@ -22,6 +22,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import type {
   AppendNoteOperation,
+  NotesPartEditGroup,
   UpdateNoteOperation,
   NoteWriteAudit,
   WriteBatchOpResult,
@@ -44,6 +45,7 @@ import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceBoolOptional, coerceStr, coerceStringOptional } from "../coerce.ts";
+import { shownAtReach } from "./reach-events.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import {
   ANY_TEMPLATE_VARIABLE_NAME,
@@ -51,6 +53,7 @@ import {
   advisoryFields,
   parseFrontmatterArg,
   parseFrontmatterChangesArg,
+  parseNoteEditArg,
   rpcCodeFor,
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
@@ -274,10 +277,11 @@ export async function toolBrainUpdateNote(
   const frontmatter = parseFrontmatterChangesArg(args["frontmatter"], "brain_update_note");
   const content = updateBodyArgument(args);
   const allowEmpty = coerceBoolOptional(args, "allow_empty");
-  if (frontmatter === undefined && content === undefined) {
+  const edit = parseNoteEditArg(args["edit"], "brain_update_note");
+  if (frontmatter === undefined && content === undefined && edit === undefined) {
     throw new MCPError(
       INVALID_PARAMS,
-      "brain_update_note: provide 'frontmatter', 'content', or both",
+      "brain_update_note: provide 'frontmatter', and 'content' or 'edit'",
     );
   }
   const op: UpdateNoteOperation = {
@@ -285,6 +289,7 @@ export async function toolBrainUpdateNote(
     path,
     ...(frontmatter !== undefined ? { frontmatter } : {}),
     ...(content !== undefined ? { body: content } : {}),
+    ...(edit !== undefined ? { edit } : {}),
     ...(allowEmpty !== undefined ? { allowEmpty } : {}),
   };
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
@@ -426,6 +431,19 @@ export type NoteOpResult = Extract<WriteBatchOpResult, { readonly path: string }
 /** The single-note operations these two handlers submit. */
 export type SingleNoteOperation = UpdateNoteOperation | AppendNoteOperation;
 
+/** What makes an `edit`; loaded only for a call that holds one. */
+export async function partEditorFor(
+  operations: ReadonlyArray<object>,
+): Promise<Partial<NotesPartEditGroup>> {
+  if (!operations.some((op) => "edit" in op)) return {};
+  const { editedText } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .partEdit();
+  return { editedText };
+}
+
 /**
  * Run a single-operation write batch and unwrap its one result, mapping
  * a typed {@link WriteBatchError} to a structured INVALID_PARAMS.
@@ -444,11 +462,8 @@ export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
   tool: string,
 ): Promise<Extract<NoteOpResult, { readonly kind: K }>> {
   const { permissionWarningSinkFor } = await loadPermissionWarnings();
-  const { applyWriteBatch } = await (
-    await import("../../core/brain/notes/index.ts")
-  )
-    .openNotes()
-    .batch();
+  const notes = (await import("../../core/brain/notes/index.ts")).openNotes();
+  const { applyWriteBatch } = await notes.batch();
   let batch;
   try {
     // A target the caller may not read at its reach is refused exactly
@@ -465,6 +480,8 @@ export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       readable: readableAtContextReach(ctx),
+      ...shownAtReach(ctx),
+      ...(await partEditorFor([op])),
       configPath: ctx.configPath ?? defaultConfigPath(),
       ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
     });

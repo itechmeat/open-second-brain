@@ -449,6 +449,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "readerRequestRuns",
       "runAsReader",
       "runAsRecorder",
+      // Why a request that names a section of a note has none, for a read and an edit.
+      "sectionRefusal",
       "commandForGivenConfig",
       "commandLineConfig",
       "takesConfigFlag",
@@ -697,6 +699,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "NOTE_REVERT_ERROR",
       "NOTE_WRITE_OP",
       "NOTE_WRITE_OPS",
+      "NoteEditError",
       "NoteLifecycleError",
       "NoteRevertError",
       "NoteTemplateError",

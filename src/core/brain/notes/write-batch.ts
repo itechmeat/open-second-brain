@@ -37,8 +37,10 @@ import {
   type NoteWriteOp,
   MAX_BATCH_OPERATIONS,
   WRITE_BATCH_RECEIPT_STATUS,
+  NoteEditError,
   PRIVATE_PARTS_HELD_CODE,
   WriteBatchError,
+  type WriteBatchErrorCode,
   type WriteBatchReceiptStatus,
 } from "../../paths/index.ts";
 import { existsSync, mkdirSync, statSync } from "node:fs";
@@ -56,16 +58,19 @@ import {
   resolveNoteTarget,
 } from "./create-note.ts";
 import { refuseBlankOverwrite } from "./blank-overwrite-guard.ts";
+import type { editedText, NoteEdit } from "./section-edit.ts";
 import { recordNoteWrite, storeBeforeImage } from "./write-record.ts";
 import {
   editNoteBody,
   editNoteText,
   type FrontmatterChanges,
   FrontmatterEditError,
+  parseFrontmatterText,
   parseFrontmatterTextWithNotices,
   readPageForEdit,
   withLineEndsOf,
 } from "../../vault.ts";
+import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../paths/index.ts";
 import { normToken } from "../../paths/index.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
@@ -129,8 +134,9 @@ export interface CreateNoteOperation {
 
 /**
  * Update an EXISTING note: merge `frontmatter` keys into the current
- * frontmatter and/or replace the body with `body`. At least one of the
- * two must be present.
+ * frontmatter and/or change the body, whole with `body` or a part of it
+ * with `edit`. At least one of them must be present, and not both changes
+ * of the body.
  */
 export interface UpdateNoteOperation {
   readonly kind: "update_note";
@@ -138,6 +144,7 @@ export interface UpdateNoteOperation {
   /** Fields to set; `null` removes one. */
   readonly frontmatter?: FrontmatterChanges;
   readonly body?: string;
+  readonly edit?: NoteEdit;
   /**
    * Permit `body` to be blank, clearing the note's contents. Default
    * false: see {@link refuseBlankOverwrite}, which exists because an
@@ -363,6 +370,14 @@ export interface ApplyWriteBatchOptions {
    * note is a target (the CLI, which reads the vault directly).
    */
   readonly readable?: (rel: string) => boolean;
+  /**
+   * What the caller is shown of a page, line by line; absent where it is shown
+   * everything. An edit of a part is refused where the body it is shown is not
+   * the one that is stored, so no answer tells what the difference holds.
+   */
+  readonly shown?: ((page: string) => string) | undefined;
+  /** What makes an `edit`, from the door's `partEdit` group; a batch without one needs none. */
+  readonly editedText?: typeof editedText | undefined;
   /** Hears of each create the review gate staged (`pending/settlement.ts`). */
   readonly onStaged?: StagedWritePort | undefined;
 }
@@ -911,11 +926,13 @@ function projectUpdateNote(
   privacy: OperationPrivacy,
   memo: PolicyReadMemo,
 ): PlannedOperation {
-  if (op.frontmatter === undefined && op.body === undefined) {
+  const bodyChanges = [op.body, op.edit].filter((change) => change !== undefined).length;
+  if (bodyChanges === 2 || (bodyChanges === 0 && op.frontmatter === undefined)) {
     throw new WriteBatchError(
       "invalid_operation",
       index,
-      `operation ${index}: update_note requires 'frontmatter' or 'body'`,
+      `operation ${index}: update_note takes 'frontmatter', and a whole new body or an 'edit' of a ` +
+        "part of it, not both",
     );
   }
   const target = reserveNoteTarget(
@@ -978,7 +995,16 @@ function projectUpdateNote(
     );
   }
   const state = readExistingNote(target.abs, target.relPath, index, opts.readable);
-  const newBody = op.body === undefined ? undefined : withLineEndsOf(state.raw, op.body);
+  const page =
+    op.edit === undefined
+      ? state.raw
+      : partEdited(state.raw, op.edit, op.allowEmpty === true, target.relPath, index, opts);
+  const newBody =
+    op.body !== undefined
+      ? withLineEndsOf(state.raw, op.body)
+      : op.edit !== undefined
+        ? parseFrontmatterText(page)[1]
+        : undefined;
   // The one seam the blank-overwrite guard is wired at - it covers both
   // callers, `brain_update_note` and `brain_write_batch`'s update op,
   // because both project through here.
@@ -1005,7 +1031,9 @@ function projectUpdateNote(
   );
   if (newBody !== undefined) replaced.push([state.body, newBody]);
   for (const [held, next] of replaced) {
-    const lost = privatePartsRefusal(held, next, KEEP_PRIVATE_PART.write);
+    const lost =
+      privatePartsRefusal(held, next, KEEP_PRIVATE_PART.write) ??
+      (opts.shown !== undefined && marksIn(next) > marksIn(held) ? CREDENTIAL_MARK_SENT : null);
     if (lost === null) continue;
     throw new WriteBatchError(
       PRIVATE_PARTS_HELD_CODE,
@@ -1055,7 +1083,7 @@ function projectUpdateNote(
   // correction wins over both (see {@link mutationChannelStamp}).
   const frontmatter = { ...op.frontmatter, ...mutationChannelStamp(state.frontmatter) };
   const contents = editing(target.relPath, index, () =>
-    editNoteText(state.raw, frontmatter, newBody),
+    editNoteText(page, frontmatter, op.edit === undefined ? newBody : undefined),
   );
   return {
     check: unchangedSince(target, index, state.raw, contents),
@@ -1098,14 +1126,14 @@ function projectUpdateNote(
           ...(audit_reason !== undefined ? { audit_reason } : {}),
           // The caller's authored body, not the note's whole content: a
           // path already on disk was not this call's authorship.
-          ...writePathAdvisoryField(op.body, target.relPath),
+          ...writePathAdvisoryField(op.body ?? op.edit?.text, target.relPath),
         };
       }
       return {
         kind: "update_note",
         path: target.relPath,
         updated: false,
-        ...writePathAdvisoryField(op.body, target.relPath),
+        ...writePathAdvisoryField(op.body ?? op.edit?.text, target.relPath),
       };
     },
   };
@@ -1555,6 +1583,61 @@ function textBelow(raw: string, text: string, added: string): string {
   const eol = withLineEndsOf(raw, "\n");
   const ends = text.slice(text.trimEnd().length).split("\n").length - 1;
   return text + eol.repeat(Math.max(0, 2 - ends)) + added + (ends > 0 ? eol : "");
+}
+
+/** How often the mark of a hidden credential stands in `text`. */
+function marksIn(text: string): number {
+  return text.split(REDACTION_PLACEHOLDER).length - 1;
+}
+
+const CREDENTIAL_MARK_SENT =
+  "the new text holds the mark that stands for a credential this caller is not shown, and would " +
+  "replace the credential with it; nothing was written. Leave the mark out, or edit the page on " +
+  "the machine that keeps it";
+
+/** The page `raw` with `edit` made in the text below its front matter. */
+function partEdited(
+  raw: string,
+  edit: NoteEdit,
+  allowEmpty: boolean,
+  relPath: string,
+  index: number,
+  { shown, editedText: make }: ApplyWriteBatchOptions,
+): string {
+  if (make === undefined) throw new TypeError("an edit of a part of a note needs `editedText`");
+  const refused = (
+    code: WriteBatchErrorCode,
+    reason: string,
+    details: Readonly<Record<string, unknown>> = {},
+  ): WriteBatchError =>
+    new WriteBatchError(code, index, `operation ${index}: update_note at ${relPath}: ${reason}`, {
+      path: relPath,
+      ...details,
+    });
+  const change = (text: string): string => {
+    const count = text.split("\n").length;
+    // Asked before a heading is looked up or a place is counted: the answer is
+    // the same whatever the edit names.
+    if (shown !== undefined && shown(raw).split("\n").slice(-count).join("\n") !== text) {
+      throw refused(
+        PRIVATE_PARTS_HELD_CODE,
+        "this caller is not shown the whole text of the page, so no part of it can be edited " +
+          "from here; nothing was written. Text can still be added with brain_append_note",
+      );
+    }
+    const sent = { ...edit, text: withLineEndsOf(raw, edit.text) };
+    return make(
+      text,
+      sent.mode === "replace_text" ? { ...sent, find: withLineEndsOf(raw, sent.find) } : sent,
+      { eol: withLineEndsOf(raw, "\n"), firstLine: raw.split("\n").length - count + 1, allowEmpty },
+    );
+  };
+  try {
+    return editing(relPath, index, () => editNoteBody(raw, change));
+  } catch (err) {
+    if (!(err instanceof NoteEditError)) throw err;
+    throw refused(err.code, err.message, err.details);
+  }
 }
 
 /** Run an edit of the note at `relPath`; one that would lose something is refused by name. */

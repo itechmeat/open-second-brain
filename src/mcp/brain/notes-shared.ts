@@ -19,6 +19,7 @@ import { type FrontmatterChanges, isFrontmatterKey } from "../../core/vault.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { MCPError } from "../protocol.ts";
+import type { UpdateNoteOperation } from "../../core/brain/notes/index.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS, type JsonRpcErrorCode } from "../../core/serving/index.ts";
 
 /**
@@ -163,6 +164,8 @@ export function parseFrontmatterArg(
   return out;
 }
 
+type NoteEdit = NonNullable<UpdateNoteOperation["edit"]>;
+
 /** {@link parseFrontmatterArg} for an update, where `null` removes a field. */
 export function parseFrontmatterChangesArg(
   value: unknown,
@@ -177,6 +180,61 @@ export function parseFrontmatterChangesArg(
     ...parseFrontmatterArg(Object.fromEntries(asked), tool),
     ...Object.fromEntries(removed),
   };
+}
+
+/** What each mode of an edit of a part takes beside `text`. */
+const EDIT_MODES = {
+  replace_section: ["section"],
+  insert_before: ["section"],
+  insert_after: ["section"],
+  prepend: [],
+  replace_text: ["find", "expected_count"],
+} as const satisfies Record<NoteEdit["mode"], ReadonlyArray<string>>;
+
+/** The `edit` argument of an update, for the single tool and the batch. */
+export const NOTE_EDIT_SCHEMA = Object.freeze({
+  type: "object",
+  description:
+    "Change a part of the body, in place of content: replace a section (text starts with its heading line), insert before or after one, prepend, or replace an exact text. Every other byte stays.",
+  properties: {
+    mode: { type: "string", enum: Object.keys(EDIT_MODES) },
+    section: {
+      type: "string",
+      description: "Heading, or the end of its path (Auth/Decisions), as brain_read_note takes it.",
+    },
+    find: { type: "string", description: "replace_text: the exact text to replace, everywhere." },
+    expected_count: {
+      type: "integer",
+      minimum: 1,
+      description:
+        "replace_text: how many times find stands in the body; another number is refused.",
+    },
+    text: { type: "string", description: "The new text." },
+  },
+  required: ["mode", "text"],
+  additionalProperties: false,
+});
+
+/** Read an `edit` argument; what does not belong to its mode is refused by name. */
+export function parseNoteEditArg(value: unknown, tool: string): NoteEdit | undefined {
+  if (value === undefined || value === null) return undefined;
+  const refuse = (reason: string): MCPError =>
+    new MCPError(INVALID_PARAMS, `${tool}: 'edit' ${reason}`);
+  if (typeof value !== "object" || Array.isArray(value)) throw refuse("must be an object");
+  const sent = value as Record<string, unknown>;
+  const mode = sent["mode"];
+  if (typeof mode !== "string" || !Object.hasOwn(EDIT_MODES, mode)) {
+    throw refuse(`needs a 'mode', one of ${Object.keys(EDIT_MODES).join(", ")}`);
+  }
+  const taken: ReadonlyArray<string> = ["text", ...EDIT_MODES[mode as NoteEdit["mode"]]];
+  const other = Object.keys(sent).find((key) => key !== "mode" && !taken.includes(key));
+  if (other !== undefined) throw refuse(`of mode ${mode} takes no '${other}'`);
+  for (const key of taken) {
+    const wanted = key === "expected_count" ? "number" : "string";
+    if (typeof sent[key] !== wanted) throw refuse(`of mode ${mode} needs '${key}', a ${wanted}`);
+  }
+  const { expected_count: expectedCount, ...edit } = sent;
+  return { ...edit, ...(expectedCount !== undefined ? { expectedCount } : {}) } as NoteEdit;
 }
 
 /**

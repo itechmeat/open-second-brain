@@ -36,9 +36,9 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 
 ## 6. Editing a part (line B, after 1 and 5)
 
-- [ ] 6.1 `tests/core/brain/notes/section-edit.test.ts`: every mode, the pairs of the design, the property, the last and an empty section, counts of zero, one and three, overlap.
-- [ ] 6.2 `tests/mcp/brain-update-append-note.test.ts`, `brain-write-batch.test.ts`, `note-write-reach.test.ts`: `edit` with `content`, a missing page, a checksum with an edit, equal answers for a caller on another machine.
-- [ ] 6.3 `src/core/brain/notes/section-edit.ts`, `write-batch.ts`, the tools.
+- [x] 6.1 `tests/core/brain/notes/section-edit.test.ts`: every mode, the pairs of the design, the property, the last and an empty section, counts of zero, one and three, overlap.
+- [ ] 6.2 `tests/mcp/brain-note-edit.test.ts`, `note-write-reach.test.ts`: `edit` with `content`, a missing page, a checksum with an edit, equal answers for a caller on another machine.
+- [x] 6.3 `src/core/brain/notes/section-edit.ts`, `write-batch.ts`, the tools.
 
 ## 7. Locked pages (line C)
 

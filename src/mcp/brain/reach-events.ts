@@ -162,6 +162,11 @@ export function pageFromAfar(page: string): string {
     .join("\n");
 }
 
+/** What an operation on notes is told of the reach of `ctx`: how a page looks from there. */
+export function shownAtReach(ctx: ServerContext): { shown?: (page: string) => string } {
+  return contextReach(ctx) === TRANSPORT_REACH.local ? {} : { shown: pageFromAfar };
+}
+
 /** `text` without the end of one of the `held` fields of `page` that a window begins in. */
 function withoutCutField(text: string, held: ReadonlyArray<string>, page: string): string {
   const whole = flat(page);

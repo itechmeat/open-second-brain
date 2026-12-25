@@ -92,7 +92,8 @@ A page is locked when the front matter block of the stored file holds an uninden
 |---|---|---|---|
 | Headings | `core/text` | its `index.ts` | nothing: an existing file |
 | Reading | `core/brain/notes` | a group of `openNotes()` | `read-note.ts` for the new tool only |
-| Checksum, edits, fields | `core/brain/notes` | the group that holds the batch | `section-edit.ts` for the note write tools only |
+| Checksum, fields | `core/brain/notes` | the group that holds the batch | nothing |
+| Edits | `core/brain/notes` | a group of `openNotes()` | `section-edit.ts`, only for a call that holds an `edit` |
 | Fields | `src/core/vault.ts` | the existing exports | nothing |
 | Mark | `src/core/fs-atomic.ts` | the existing exports | nothing |
 | Tools | `src/mcp/brain` | the registration of the notes module | nothing for the table: the definition stands in `notes-tools.ts` with its call |
