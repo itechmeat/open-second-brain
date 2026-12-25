@@ -10,6 +10,7 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { holdNote } from "../helpers/held-note.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -66,6 +67,33 @@ test("--write applies the full-path rewrite", async () => {
   expect(after).toContain("[[beta]]"); // ambiguous, untouched
 });
 
+test("--write names a note another writer holds, leaves it and exits 1", async () => {
+  const index = join(vault, "Brain", "notes", "index.md");
+  const before = readFileSync(index, "utf8");
+  const release = holdNote(index);
+  try {
+    const args = ["brain", "links", "normalize", "--mode", "full", "--write"];
+    const waits = { ...env(), OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "40" };
+    const r = await runCli([...args, "--json"], { env: waits });
+    expect(r.returncode).toBe(1);
+    const parsed = JSON.parse(r.stdout) as {
+      ok: boolean;
+      total_changed: number;
+      left_as_is: Array<{ path: string; reason: string }>;
+    };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.total_changed).toBe(0);
+    expect(parsed.left_as_is.map((note) => note.path)).toEqual(["Brain/notes/index.md"]);
+    expect(parsed.left_as_is[0]!.reason).toContain("another writer");
+    const text = await runCli(args, { env: waits });
+    expect(text.returncode).toBe(1);
+    expect(text.stdout).toContain("Brain/notes/index.md: left as it is");
+    expect(readFileSync(index, "utf8")).toBe(before);
+  } finally {
+    release();
+  }
+});
+
 test("config key supplies the default mode; unknown --mode fails", async () => {
   writeFileSync(config, `vault: "${vault}"\nwiki_link_format: "short"\n`);
   const r = await runCli(["brain", "links", "normalize", "--write", "--json"], { env: env() });
@@ -105,4 +133,22 @@ test("a frozen vault refuses --write and leaves every note untouched; a dry run 
   expect((JSON.parse(dry.stdout) as { total_changed: number }).total_changed).toBe(1);
 
   expect((await runCli(["brain", "unfreeze"], { env: env() })).returncode).toBe(0);
+});
+
+test("the folder of a private note is written onto a private page only", async () => {
+  mkdirSync(join(vault, "Clinic folder"), { recursive: true });
+  const secret = join(vault, "Clinic folder", "visit.md");
+  const open = join(vault, "Brain", "notes", "index.md");
+  const hidden = join(vault, "Brain", "notes", "diary.md");
+  for (const mark of ["visibility: private", '"visibility": private']) {
+    writeFileSync(secret, `---\n${mark}\n---\n# Visit\n`);
+    writeFileSync(open, "Links: [[alpha]], [[visit]].\n");
+    writeFileSync(hidden, "---\nvisibility: private\n---\n[[visit]]\n");
+    const r = await runCli(["brain", "links", "normalize", "--mode", "full", "--write"], {
+      env: env(),
+    });
+    expect(r.returncode).toBe(0);
+    expect(readFileSync(open, "utf8")).toBe("Links: [[Brain/notes/alpha]], [[visit]].\n");
+    expect(readFileSync(hidden, "utf8")).toContain("[[Clinic folder/visit]]");
+  }
 });

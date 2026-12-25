@@ -39,7 +39,13 @@ import {
   type EntityConflictKind,
 } from "./types.ts";
 import { lanePagesInStore } from "../../store/lane-entry-store.ts";
-import { laneStoreStamp, listLaneTree, parseLanePage } from "../../store/lane-pages.ts";
+import {
+  isPrivateFrontmatter,
+  laneEntryInPrivate,
+  laneStoreStamp,
+  listLaneTree,
+  parseLanePage,
+} from "../../store/lane-pages.ts";
 
 export interface EntityIndex {
   /** Every parseable entity (any status), sorted by id. */
@@ -326,4 +332,20 @@ function indexOver(entities: ReadonlyArray<BrainEntity>): EntityIndex {
     byAlias,
     conflicts: Object.freeze(conflicts),
   });
+}
+
+/**
+ * Whether the product may write the name of entity `named` on a page by its own
+ * choice: not when that entity is private and the page is open. `page` is the
+ * entity whose page it is, or `null` for a page that is open. An edge a person
+ * asks for by name is theirs to write.
+ */
+export function mayNameEntity(
+  vault: string,
+  page: BrainEntity | null,
+  named: BrainEntity,
+): boolean {
+  const isPrivate = ({ path }: BrainEntity): boolean =>
+    laneEntryInPrivate(vault, path) || isPrivateFrontmatter(parseLanePage(vault, path)[0]);
+  return !isPrivate(named) || (page !== null && isPrivate(page));
 }

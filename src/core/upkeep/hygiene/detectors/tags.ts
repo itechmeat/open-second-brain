@@ -46,6 +46,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
+import { textAtReach } from "../../../store/lane-reach-guard.ts";
 import { extractTagValues, stripCode } from "../../../text/index.ts";
 import { hygieneFindingId, walkedPageShown } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
@@ -83,7 +84,7 @@ interface DocumentTags {
 }
 
 function collectDocumentTags(vault: string, path: string): DocumentTags {
-  const content = readFileSync(join(vault, path), "utf8");
+  const content = textAtReach(readFileSync(join(vault, path), "utf8"));
   const [, body] = parseFrontmatterText(content);
   const cleaned = stripCode(body);
   const values = new Set(extractTagValues(cleaned));

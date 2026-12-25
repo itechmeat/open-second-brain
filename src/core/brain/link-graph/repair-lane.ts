@@ -25,6 +25,8 @@
 
 import { existsSync } from "node:fs";
 import { isViewPageFile } from "../../fs-atomic.ts";
+import { isPrivatePageFile } from "../../store/lane-pages.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import {
   MAINTENANCE_LANE_REACH,
   requirePlatformDirsEnv,
@@ -112,6 +114,8 @@ export type RepairAction =
   | "skip-unsafe-path"
   /** The source is a page of the human view, which only the view writer changes. */
   | "skip-view-page"
+  /** The target is private and the source is not: the link would name a private page on an open one. */
+  | "skip-private-target"
   | "skip-null-endpoint-key"
   | "skip-ambiguous"
   /**
@@ -281,7 +285,7 @@ function appendEdge(abs: string, target: string, apply: boolean): boolean {
       ? [body, link]
       : [body, "", REPAIR_SECTION_HEADING, "", link];
     const next = editFrontmatterText(raw, {}, lines.join(eol));
-    if (apply) writeEditedPage(abs, raw, next);
+    if (apply) writeEditedPage(abs, raw, next, withNoteLock);
     return true;
   } catch (err) {
     if (err instanceof FrontmatterEditError) return false;
@@ -327,6 +331,14 @@ export function runRepairLane(
   // a full rerun after apply converges to zero writes.
   const linkedBySource = new Map<string, Set<string>>();
   const viewPageBySource = new Map<string, boolean>();
+  const privateByPath = new Map<string, boolean>();
+  const isPrivatePage = (abs: string): boolean => {
+    const known = privateByPath.get(abs);
+    if (known !== undefined) return known;
+    const judged = isPrivatePageFile(abs);
+    privateByPath.set(abs, judged);
+    return judged;
+  };
   const decisions: RepairDecision[] = [];
   const scaffolded: string[] = [];
   let written = 0;
@@ -414,6 +426,13 @@ export function runRepairLane(
     }
     if (linked.has(targetKey)) {
       decide("skip-existing");
+      continue;
+    }
+
+    // Every candidate meets this check, whatever evidence proposed it. Both
+    // endpoints are files here, so each is judged by its own page.
+    if (isPrivatePage(targetAbs) && !isPrivatePage(sourceAbs)) {
+      decide("skip-private-target");
       continue;
     }
 

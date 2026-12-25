@@ -71,13 +71,14 @@ export function advisoryFields(code: string): Readonly<Record<string, unknown>> 
  * INTERNAL_ERROR that is nonetheless typed and carries its details.
  * Frontmatter the scanner cannot round-trip joins them for the same
  * reason: the note on disk is what needs fixing, not the request. So does a
- * note another program changed meanwhile: the request was right.
+ * note another program changed meanwhile or still holds: the request was right.
  */
 export const OPERATOR_FAULT_CODES: ReadonlySet<string> = new Set([
   "config_invalid",
   "target_unreadable",
   "target_frontmatter_lossy",
   "target_changed",
+  "note_busy",
 ]);
 
 /** JSON-RPC code for a refusal, split on whose fault the refusal is. */

@@ -31,10 +31,10 @@ import {
   embeddingSpendOf,
   estimatePendingEmbeddingSpend,
   indexStatus,
+  planEmbeddingSpend,
   runEmbeddingPhase,
   type EmbeddingPhaseTally,
 } from "../../../src/core/search/indexer.ts";
-import { planEmbeddingSpend } from "../../../src/core/search/embedding-spend.ts";
 import { planVectorBackfill } from "../../../src/core/search/vector-backfill.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
@@ -48,6 +48,7 @@ import {
   estimateTokens,
   LOCAL_EMBEDDING_MODEL,
 } from "../../../src/core/search/embeddings/signature.ts";
+import { sha256Hex } from "../../../src/core/integrity/index.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
@@ -96,16 +97,28 @@ function configWith(embedding: Record<string, string>): ResolvedSearchConfig {
   });
 }
 
+/**
+ * The page the chunks were taken from, and its text: a provider on another
+ * machine gets no text of a page that cannot be read.
+ */
+function writeNote(contents: string[]): string {
+  const text = contents.join("\n");
+  writeFileSync(join(vault, "Brain", "note.md"), text);
+  return text;
+}
+
 /** A store holding one document of `chunks` vectorless chunks; closed on exit. */
 async function storeWithChunks(config: ResolvedSearchConfig, contents: string[]): Promise<void> {
+  const text = writeNote(contents);
   const store = await Store.open(config, { mode: "write" });
   try {
     const docId = store.upsertDocument({
       path: "Brain/note.md",
       title: "note",
-      contentHash: "h1",
+      contentHash: sha256Hex(text),
       mtime: 1_700_000_000,
       size: 10,
+      visibility: [],
     });
     store.replaceChunks(
       docId,
@@ -212,13 +225,15 @@ test("semantic that is not configured cannot spend: null with chunks waiting", a
 
 /** A write-mode store seeded with `contents` vectorless chunks. */
 async function openSeeded(config: ResolvedSearchConfig, contents: string[]): Promise<Store> {
+  const text = writeNote(contents);
   const store = await Store.open(config, { mode: "write" });
   const docId = store.upsertDocument({
     path: "Brain/note.md",
     title: "note",
-    contentHash: "h1",
+    contentHash: sha256Hex(text),
     mtime: 1_700_000_000,
     size: 10,
+    visibility: [],
   });
   store.replaceChunks(
     docId,

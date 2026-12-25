@@ -97,7 +97,11 @@ import { groupLogDays, WHOLE_LOG } from "../../audit/log-days.ts";
 import { readStoreLogEventsReport } from "../../store/read/log-events.ts";
 import { protectionStore } from "../../store/read/protection-store.ts";
 import { renderLogDayHeader, renderLogEntryBlock } from "../log.ts";
-import { pageVisibility, REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
+import {
+  pageVisibility,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  visibilityIsUnclear,
+} from "../../paths/index.ts";
 
 export const OKF_SCHEMA_VERSION = "1";
 export const OKF_PRODUCER = "open-second-brain";
@@ -511,12 +515,14 @@ export function collectOkfPages(
  * A page read from a lane entry of the `private` partition carries the
  * remote-deny token in the bundle (review finding F333). Such an entry can
  * be private by partition alone, with no `visibility:` of its own, and
- * would otherwise land in another vault as an ordinary shared page. The
- * token is added to the tokens the page already declares, never in place
- * of them.
+ * would otherwise land in another vault as an ordinary shared page. So does
+ * a page whose own mark cannot be read ({@link visibilityIsUnclear}): the
+ * export writes the fields it could read, so the copy would hold no mark at
+ * all. The token is added to the tokens the page already declares, never in
+ * place of them.
  */
 function privateStamped(vault: string, abs: string, meta: FrontmatterMap): FrontmatterMap {
-  if (!laneEntryInPrivate(vault, abs)) return meta;
+  if (!laneEntryInPrivate(vault, abs) && !visibilityIsUnclear(meta)) return meta;
   const tokens = pageVisibility(meta);
   if (tokens.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return meta;
   return { ...meta, visibility: [...tokens, REMOTE_DENY_VISIBILITY_TOKEN] };

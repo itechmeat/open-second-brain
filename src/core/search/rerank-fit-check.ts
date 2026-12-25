@@ -33,7 +33,7 @@ import { readQueryDemand } from "./query-demand.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import { resolveOpenAiCompatEndpoint } from "./embeddings/provider-resolve.ts";
 import { pageSendRules, type PageSendRules } from "./pipeline/post-rank.ts";
-import { sendableText } from "./rerank/index.ts";
+import { rerankTextLeavesMachine, sendableText } from "./rerank/index.ts";
 import { makeRerankProvider } from "./rerank/provider.ts";
 import type { RerankProvider } from "./rerank/contract.ts";
 
@@ -330,7 +330,11 @@ export async function rerankFitCheck(
     return inapplicable("no recorded queries to sample; run some searches first");
   }
 
-  const rules = pageSendRules(config.vault, new Map());
+  const rules = pageSendRules(
+    config.vault,
+    new Map(),
+    rerankTextLeavesMachine(config.rerank, config.env),
+  );
   const fetchCandidates =
     deps.fetchCandidates ?? ((query: string) => defaultFetchCandidates(config, query, topK, rules));
 

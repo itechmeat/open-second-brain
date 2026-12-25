@@ -3798,6 +3798,53 @@ file that starts with the generated line is the page, edited or not. With
 the view folder at the vault root, the note tools refuse `pulse.md`
 and its copies as they refuse the other view pages.
 
+## Two writers of one note
+
+Sessions, tools and commands on one machine may write the same note at the
+same time. No other write replaces one that is reported as applied, because
+each writer compares the note with what it read and replaces it under one
+lock of that note. A write that would lose another one is refused instead,
+with nothing of it written:
+
+- `target_changed`: the note changed after the call read it. The call is
+  right to repeat; it then reads the note again.
+- `note_busy`: another writer held the note longer than a write waits for
+  it (five seconds, or `OPEN_SECOND_BRAIN_LOCK_WAIT_MS`). Try again. The
+  lock of a writer that was killed is taken over once it is a minute old.
+  When the clock of the machine was set back meanwhile, the lock is dated
+  in the future, and the note stays refused until the clock has passed that
+  date by a minute.
+
+`brain_note_lifecycle` answers `note_busy` for a held note as well; a folder
+action names the note in `move_failures` and moves the others. The answers
+do not say which process holds the note. A state folder in which no lock can
+be made refuses the write by an error of its own.
+
+A batch looks at every note before its first write, and holds one note at a
+time. A note that changes, turns busy or takes the name of a new one after
+that stops the batch there:
+`operations_written` says how many operations before it are written, and
+`index` which one was refused. Repeat only the operations from `index` on.
+The whole batch sent again, also with the same `request_id`, writes the
+earlier ones a second time.
+
+A note made under a name that was free is never written over another one that
+took the name meanwhile: a graph import names it, a captured idea is added
+to it, and a revert reports the drift. The one exception is a file system
+without hard links (some network, FAT and exFAT volumes): there the writer
+looks once more right before it puts the file in place, and a note made
+between that look and the write is replaced.
+
+What the lock does not cover:
+
+- A delete takes no lock. One that runs at the same moment can take an
+  applied append with it.
+- The lock holds for the processes that share one state folder. The locks
+  lie there, never in the vault, so they do not reach another machine, a
+  session with a state folder of its own, an editor or a process of an older
+  release: such a program can still save over a note at the moment a tool
+  replaces it, or the other way round.
+
 ## Write-time page lint (since v1.46.0)
 
 The four note-write tools - `brain_create_note`, `brain_update_note`,
@@ -4664,7 +4711,9 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `o2b brain orphan-repair`, and an embeddings-health verdict
   (`embeddings-backlog`, `embeddings-census-unrecorded`,
   `embeddings-health-unmeasured`) that is fail-soft: an unrecorded census
-  lands in `uncertain`, never in healthy.
+  lands in `uncertain`, never in healthy. For a caller on this machine,
+  `embedding-text-withheld` counts there the pages whose text is not sent
+  to an embedding provider on another machine; it asks for nothing.
 - Since v1.63.0 `brain_write_batch` accepts an optional string `request_id`
   (at most 256 characters after trimming) that makes a retried batch apply
   once. With it, the result gains `request_id` and `receipt`:
@@ -5206,10 +5255,57 @@ format characters), when it contains NUL, or when it exceeds the cap.
   refuse with the same `no pledge` error an absent slug gets, with the
   archive name left out of a withheld `remove` answer. An intake whose
   `source` names a page the caller cannot read is refused whole, before
-  any write. The family inherits the standing limit `brain_context_pack`
-  already carries: a readable page may name a private page, and no
-  per-page gate rewrites prose - a stored pledge cites bytes its source
-  contained, not a privacy guarantee over every name the source spelled.
+  any write. A stated limit: a readable page may name a private page in
+  its own words, and they are not rewritten - a stored pledge cites bytes
+  its source contained, not a privacy guarantee over every name the source
+  spelled.
+- `brain_context_pack` and `brain_anticipatory_context` leave out, below local reach, what the links
+  on a readable page name when the caller may not read that page: the link
+  and its label give way to `(link withheld)`, for a page that is gone as
+  well, and such a page is no longer listed in `evidence_refs`. A page is
+  found by its path, its name or an alias. A link into the page itself or to
+  a file that is there, a footnote and a link to a page the caller may read
+  stay as written; inside code only a `[[...]]` that names a page the caller
+  may not read gives way.
+  `brain_context_receipts` and the evidence check of
+  `brain_context_pack_outcome` judge a stored receipt when it is read: an
+  item that names such a page is left out, and with it the hash, the
+  length, the budget and the skip count of the whole pack. A name written
+  in another way than by a link stays, and `brain_search` shows the links of a
+  readable page as they are written.
+- `brain_context` answers below local reach without `vault_instruction` when
+  the instruction file is private, when its visibility cannot be told or when
+  it cannot be read; `vault_instruction_error` is not given there for such a
+  file. `lines` counts the text as it is shown.
+- The text of a `<private>...</private>` region of a readable page gives way,
+  below local reach, to `***PRIVATE***` in tool results, resource bodies and
+  refusals. A search row, a card or a chunk that starts or ends inside a region
+  is judged by the page it was cut from, for `global: true` by the page in its
+  own vault; when that page cannot be read, the row has no text. Reports made of
+  links, tags and headings leave out those of a region. Limits: a page is still
+  found by the words of its region; text that was marked, changed or taken out
+  since follows at the next index run; and a line that stands both inside and
+  outside a region can be left out in both places.
+- Below local reach these tools do not replace a text that holds a private
+  region: `brain_update_note` and the update of `brain_write_batch` (the body, and a
+  frontmatter value that holds one), an `overwrite` of `brain_write_session`,
+  a second `brain_intention` `set`, `brain_distill_source`,
+  `brain_research_report` or `brain_ingest_source` for the same page, `write`,
+  `clear` and `replace` of `brain_pinned_context`, and `outcome` and `rate` of
+  `brain_decision` for the field they set. `brain_topic` does not replace a
+  title, a description or a goal of a shared topic whose latest version is
+  private. The refusal is `private_parts_held`, or carries the same sentence
+  where a tool has a code of its own, and does not depend on the text that was
+  sent. Appending stays possible. Not covered: `brain_tension` writes its page
+  anew from its own fields, so text added to that page by hand is dropped; a
+  confirmed delete by `brain_note_lifecycle` removes a note as a whole;
+  `brain_topic` still writes a new version of an item it was shown, also when a
+  later version of that item is private; and a `merge` of topics shows the
+  texts of the topic merged into until it is undone. At local reach the same
+  refusal meets a text that has the placeholder where the page has the region,
+  and a private region given to a tool that does not keep one (`write` of
+  `brain_pinned_context`, `outcome` and `rate` of `brain_decision`); pinned text is
+  then changed with `replace` and `append`, which leave the region in place.
 - Since v1.95.0 `brain_status` carries a `store` group stating what the
   snapshot can honestly measure about the memory store: the search writer
   lock's three-state read (`held` / `free` / `unknown` - a state the

@@ -57,6 +57,7 @@ import { join, posix, relative, sep } from "node:path";
 
 import { listVaultNotePaths } from "../../../vault.ts";
 import { lanePagesInStore, listLaneTree, parseLanePage } from "../../../store/lane-pages.ts";
+import { textAtReach } from "../../../store/lane-reach-guard.ts";
 import type { FrontmatterMap } from "../../../text/index.ts";
 import {
   BRAIN_DISTILLATIONS_REL,
@@ -193,7 +194,8 @@ function inspectPage(
   operations: CaptureScopePort,
   readable: Readable,
 ): HygieneFinding | null {
-  const [meta, body] = parseLanePage(vault, join(vault, page));
+  const [meta, text] = parseLanePage(vault, join(vault, page));
+  const body = textAtReach(text);
   if (!isRetrievableKnowledge(meta, operations)) return null;
 
   const sources = citedSources(meta, body);

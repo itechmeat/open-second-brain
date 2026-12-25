@@ -27,6 +27,14 @@ export interface VaultInstructionEntry {
   readonly lines: number;
 }
 
+/** What a caller on another machine may see of the file. */
+export interface VaultInstructionReach {
+  /** Whether the caller may read the page at this vault-relative path. */
+  readonly readable: (rel: string) => boolean;
+  /** The text without its private regions. */
+  readonly shown: (text: string) => string;
+}
+
 /**
  * Read the vault-root instruction file. Name defaults to the
  * `link_graph.vault_instruction_file` config slot (or `VAULT.md`
@@ -43,11 +51,15 @@ export interface VaultInstructionEntry {
  * The last one used to return `null` as well, which made an unreadable
  * instruction file indistinguishable from a vault that has none: the
  * field vanished from `brain_context` and the operator was told nothing.
+ *
+ * With `reach`, a file the caller may not read answers `null`, one that
+ * cannot be read included: the caller is not told that there is a file.
  */
 export function readVaultInstructionFile(
   vault: string,
   configPath: string,
   name?: string,
+  reach?: VaultInstructionReach,
 ): VaultInstructionEntry | null {
   const resolvedName = resolveName(vault, configPath, name);
   if (isAbsolute(resolvedName)) {
@@ -63,6 +75,7 @@ export function readVaultInstructionFile(
   }
   const full = join(vault, resolvedName);
   if (!existsSync(full)) return null;
+  if (reach !== undefined && !reach.readable(resolvedName.replaceAll("\\", "/"))) return null;
   let content: string;
   try {
     // Resolve the vault root once so the boundary check is
@@ -90,6 +103,7 @@ export function readVaultInstructionFile(
       { cause: err },
     );
   }
+  if (reach !== undefined) content = reach.shown(content);
   const lines = countLines(content);
   return Object.freeze({
     path: resolvedName,

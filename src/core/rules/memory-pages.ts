@@ -55,7 +55,7 @@ import { memoryEntities, memorySource, SIGNAL_FOLDER } from "../store/read/memor
 import type { ReadContext } from "../store/read/read-context.ts";
 import type { StorePreference, StoreSignal } from "../store/read/store-entities.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { formatFrontmatter, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
+import { formatFrontmatter, parseFrontmatterText, readPageToReplace } from "../vault.ts";
 import {
   BRAIN_ARCHIVED_SIGNALS_REL,
   BRAIN_INBOX_REL,
@@ -185,8 +185,17 @@ export function legacyMemoryPage(vault: string, folder: MemoryFolder, name: stri
     rel,
     stored: false,
     private: false,
-    read: () => (read ??= parseFrontmatter(path)),
+    read: () => (read ??= readReserved(path)),
   };
+}
+
+/** The fields and text of a page file. One that cannot be read holds nothing. */
+function readReserved(path: string): readonly [FrontmatterMap, string] {
+  try {
+    return readPageToReplace(path);
+  } catch {
+    return [{}, ""];
+  }
 }
 
 // ----- Rebuilding pages from the folds ---------------------------------------

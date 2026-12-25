@@ -53,6 +53,12 @@ afterEach(() => {
   }
 });
 
+/** The page a receipt below names: one that is gone is withheld from a remote reader. */
+function writeRule(id: string): void {
+  mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
+  writeFileSync(join(vault, "Brain", "preferences", `${id}.md`), `---\nid: ${id}\n---\n`);
+}
+
 async function initialize(server: MCPServer): Promise<void> {
   await server.handleRequest({
     jsonrpc: JSONRPC_VERSION,
@@ -97,6 +103,7 @@ describe("brain_context_receipts tool registration", () => {
 
 describe("brain_context_receipts tool", () => {
   test("lists summaries and shows a full receipt by id", async () => {
+    writeRule("pref-alpha");
     const receipt = emitContextReceipt(vault, {
       options: {
         host: "mcp-test",
@@ -338,6 +345,7 @@ describe("brain_context_receipts tool", () => {
   });
 
   test("summary folds a session and joins the observed-use verdicts", async () => {
+    writeRule("pref-alpha");
     for (const [createdAt, tokens] of [
       ["2026-05-21T14:00:00.000Z", 10],
       ["2026-05-21T14:05:00.000Z", 14],

@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { existsSync } from "node:fs";
 
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
+import { withNoteLock } from "../../../core/store/local-lock.ts";
 import { FrontmatterEditError, editPageFrontmatter } from "../../../core/vault.ts";
 import type { FrontmatterMap } from "../../../core/text/index.ts";
 import { emitNextSteps } from "../../advisory-rail.ts";
@@ -140,7 +141,7 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
         }
         assertVaultIdentityForWrite(vault);
         try {
-          editPageFrontmatter(path, next);
+          editPageFrontmatter(path, next, undefined, withNoteLock);
         } catch (err) {
           if (!(err instanceof FrontmatterEditError)) throw err;
           const message = `tiers restore: ${relPath} was left as it is: ${err.message}`;

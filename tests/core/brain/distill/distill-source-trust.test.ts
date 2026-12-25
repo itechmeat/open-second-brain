@@ -191,6 +191,15 @@ describe("distillSource - absence is a verdict, not a hash", () => {
     expect(readFileSync(join(vault, res.distillationPath), "utf8")).not.toContain("missing");
   });
 
+  test("a page of a Markdown path outside the vault is private, be the file there or not", () => {
+    const present = join(outside, "notes.md");
+    writeFileSync(present, "# Notes\n", "utf8");
+    for (const source of [present, join(outside, "gone.md")]) {
+      expect(pageMeta(distill(source))["visibility"], source).toBe("private");
+    }
+    expect(pageMeta(distill(SOURCE))["visibility"]).toBeUndefined();
+  });
+
   test("the marker the page carries is the one the retrieval gate reads", () => {
     const verdict = classifyRetrievalTrust(pageMeta(distill(SOURCE)));
     expect(verdict.quarantined).toBe(true);

@@ -460,7 +460,11 @@ Only while the feature is active and a use is in `shadow` or `enforce`:
 
 - **Private pages never leave.** A candidate whose page carries the reserved
   `visibility: private` token, or whose visibility cannot be resolved, is not
-  put into the request.
+  put into the request. For a hosted model that includes a page whose
+  visibility cannot be told and a page that repeats a private one, as listed
+  under [Private text and
+  embeddings](cli-reference.md#private-text-and-embeddings). A skill whose
+  own file is marked that way is not offered to a hosted model.
 - **`<private>` regions never leave.** They are stripped from every text. A
   rerank candidate is a search chunk, and a long region can be split across
   chunks, so a chunk may hold private text without either tag. The page's own
@@ -490,7 +494,9 @@ Only while the feature is active and a use is in `shadow` or `enforce`:
   <https://openrouter.ai/docs/guides/privacy/provider-logging>; Vercel AI
   Gateway <https://vercel.com/docs/ai-gateway/security-and-compliance/zdr>;
   OpenCode Zen <https://opencode.ai/legal/privacy-policy>. A self-hosted
-  server on loopback keeps every request on the machine.
+  server on loopback keeps every request on the machine, unless a proxy
+  variable applies to it; it then counts as hosted, for the pages above and
+  for the private records below.
 - **Shadow mode sends data.** A use in `shadow` sends exactly what it would
   send in `enforce`; only the returned result differs.
 - **Non-English vaults.** Hosted decision models are strongest in English,
@@ -506,7 +512,7 @@ The nine topic and agent-context uses carry one guard more than the original
 eight: a private record - one in the `private` partition, a private topic, a
 private head field or a private item - may leave the machine only when the
 provider chain is local end to end (every entry's base URL is a loopback
-URL), or when you opted the use in through `decision_model_private_uses` on
+URL that no proxy variable applies to), or when you opted the use in through `decision_model_private_uses` on
 this machine. A chain that mixes a local and a hosted entry counts as
 hosted: a fallthrough must not carry private text to the hosted entry. A
 withheld record gets no verdict and keeps the deterministic result, and a
@@ -514,7 +520,8 @@ request whose every candidate is withheld is not sent at all. `<private>`
 regions never leave the machine, opt-in or not: they are stripped from every
 text a request carries, the topic titles, descriptions, goals, question and
 milestone texts beside the records included. A loopback provider keeps
-everything on the machine, private records included.
+everything on the machine, private records included, while no proxy variable
+applies to it: name its host in `NO_PROXY` when a proxy is set.
 
 ### Shadow first, then enforce
 

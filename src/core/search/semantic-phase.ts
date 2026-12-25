@@ -20,12 +20,22 @@ import {
   queryEmbedEmptyFitMessage,
   queryEmbedRefusalMessage,
 } from "./embeddings/query-embed.ts";
-import { providerConsentIsDeclined, resolveProviderConsent } from "./provider-consent.ts";
+import {
+  embeddingTextLeavesMachine,
+  providerConsentIsDeclined,
+  resolveProviderConsent,
+} from "./provider-consent.ts";
 import { noteDegradation } from "./retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "./vocabulary.ts";
 import { Store } from "./store.ts";
 import { EMBEDDING_QUOTA_MESSAGE, SearchError } from "./search-error.ts";
-import type { TransportReach } from "../paths/index.ts";
+import {
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  resolvedTransportReach,
+  TRANSPORT_REACH,
+  type TransportReach,
+} from "../paths/index.ts";
+import { STORE_RECORD_PATH_PREFIX } from "../sources/provenance/store-record-path.ts";
 import type { PropertyPushdown } from "./property-pushdown.ts";
 import type { RetrievalDegradationSink } from "./retrieval-trail.ts";
 import type { ResolvedSearchConfig, SearchOptionsBase } from "./types.ts";
@@ -173,7 +183,19 @@ export async function runSemanticPhase(
 
   const counts = store.counts();
   if (counts.embeddings === 0) {
-    warnings.push("no compatible embeddings; run: o2b search index --embeddings");
+    // A vault of private pages alone is complete without a vector: an index
+    // run would send nothing, so none is advised. A caller on another machine
+    // is not told that every page is private.
+    warnings.push(
+      resolvedTransportReach(opts.transportReach) === TRANSPORT_REACH.local &&
+        embeddingTextLeavesMachine(config.semantic) &&
+        !store.hasPageForRemote({
+          token: REMOTE_DENY_VISIBILITY_TOKEN,
+          pathPrefix: STORE_RECORD_PATH_PREFIX,
+        })
+        ? "no embeddings: no indexed page may be sent to the embedding provider; searched by words"
+        : "no compatible embeddings; run: o2b search index --embeddings",
+    );
     noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticEmbeddingsAbsent);
     return { attempted: false, hits: [], warnings, degraded };
   }

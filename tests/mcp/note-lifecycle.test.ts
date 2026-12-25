@@ -35,6 +35,7 @@ import { LIFECYCLE_FILE_TOOLS } from "../../src/mcp/brain/lifecycle-file-tools.t
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { HOLDER_COMMAND, holdNote } from "../helpers/held-note.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 let vault: string;
@@ -95,6 +96,38 @@ describe("brain_note_lifecycle registration", () => {
     expect(tool.description).toContain("folder lifecycle");
     const properties = tool.inputSchema.properties as Record<string, { description?: string }>;
     expect(properties["path"]?.description).toContain("folder");
+  });
+});
+
+describe("a note another writer holds", () => {
+  test("is refused with note_busy, and a folder move names it without its holder", async () => {
+    note("Projects/Old/a.md", "alpha\n");
+    mkdirSync(join(vault, "Archive"), { recursive: true });
+    const letGo = holdNote(join(vault, "Projects/Old/a.md"));
+    const remote = { ...ctx, reach: TRANSPORT_REACH.remote };
+    try {
+      const to = "Projects/Old/b.md";
+      const move = { action: "rename", path: "Projects/Old/a.md", to, apply: true };
+      const refused = (await Promise.resolve(tool.handler(remote, move)).then(
+        () => null,
+        (err: unknown) => err,
+      )) as MCPError;
+      expect(refused).toBeInstanceOf(MCPError);
+      expect(refused.data).toMatchObject({ code: "note_busy" });
+
+      const folder = { action: "move-folder", path: "Projects/Old", to: "Archive", apply: true };
+      const res = (await tool.handler(remote, folder)) as ToolResult;
+      expect(res["moved"]).toEqual([]);
+      const [failure] = res["move_failures"] as Array<{ path: string; reason: string }>;
+      expect(failure!.path).toBe("Projects/Old/a.md");
+      expect(failure!.reason).toContain("another writer on this machine holds it");
+      for (const answer of [refused.message, JSON.stringify(res)]) {
+        expect(answer).not.toContain(HOLDER_COMMAND);
+        expect(answer).not.toContain(`process ${process.pid}`);
+      }
+    } finally {
+      letGo();
+    }
   });
 });
 

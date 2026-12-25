@@ -8,7 +8,7 @@
 import { Database } from "bun:sqlite";
 
 import { SearchError } from "../search-error.ts";
-import { CHUNK_HOLDS_TABLE, chunkFtsOverride } from "../schema.ts";
+import { CHUNK_HOLDS_TABLE, chunkFtsOverride, DOCUMENT_VISIBILITY_COLUMN } from "../schema.ts";
 import { pathPrefixRange } from "./path-prefix.ts";
 import { beginStep } from "./atomic.ts";
 import { nowIso, sqlPlaceholders } from "./sql.ts";
@@ -477,6 +477,81 @@ export function countChunksWithoutEmbeddings(
   return (
     db.query<{ n: number }, (string | number)[]>(`SELECT COUNT(*) AS n ${sql}`).get(...bindings)
       ?.n ?? 0
+  );
+}
+
+/**
+ * Whether any indexed page may be open to a service on another machine, by
+ * what the index recorded of it. A cheap over-approximation, for a sentence:
+ * what is sent is decided from the pages.
+ */
+export function hasPageForRemote(
+  db: Database,
+  withheld: { readonly token: string; readonly pathPrefix: string },
+): boolean {
+  return (
+    db
+      .query(
+        `SELECT 1 FROM documents WHERE ${DOCUMENT_VISIBILITY_COLUMN} IS NOT NULL ` +
+          `AND instr(${DOCUMENT_VISIBILITY_COLUMN}, ?) = 0 ` +
+          "AND substr(path, 1, length(?)) <> ? LIMIT 1",
+      )
+      .get(JSON.stringify(withheld.token), `${withheld.pathPrefix}/`, `${withheld.pathPrefix}/`) !==
+    null
+  );
+}
+
+/** Which of `chunkIds` have no vector in the index. */
+export function chunkIdsWithoutVector(
+  db: Database,
+  chunkIds: ReadonlyArray<number>,
+): ReadonlySet<number> {
+  if (chunkIds.length === 0) return new Set();
+  const rows = db
+    .query<{ id: number }, [string]>(
+      "SELECT j.value AS id FROM json_each(?) j " +
+        "WHERE NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.chunk_id = j.value)",
+    )
+    .all(JSON.stringify(chunkIds));
+  return new Set(rows.map((row) => row.id));
+}
+
+/** One pending chunk with what the index recorded of its page, without its text. */
+export interface PendingChunkPage {
+  readonly chunkId: number;
+  readonly path: string;
+  /** The hash of the page's text as it was indexed. */
+  readonly documentHash: string;
+  /** The raw visibility column; `null` when no run measured the page. */
+  readonly visibility: string | null;
+}
+
+/**
+ * The same pending census as {@link findChunksWithoutEmbeddings}, naming the
+ * page of each chunk instead of its text: what decides which text may leave
+ * the machine is asked before any text is read.
+ */
+export function findPendingChunkPages(
+  db: Database,
+  scope?: PendingVectorScope,
+  hold?: ChunkHoldExclusion,
+): PendingChunkPage[] {
+  const { sql, bindings } = pendingCensusClause(scope, hold);
+  return db
+    .query<PendingChunkPage, (string | number)[]>(
+      "SELECT p.chunk_id AS chunkId, o.path AS path, o.content_hash AS documentHash, " +
+        `o.${DOCUMENT_VISIBILITY_COLUMN} AS visibility ` +
+        `FROM (SELECT c.id AS chunk_id, c.document_id AS document_id ${sql}) p ` +
+        "JOIN documents o ON o.id = p.document_id ORDER BY p.chunk_id",
+    )
+    .all(...bindings);
+}
+
+/** The text of one chunk, or `null` when it is gone. */
+export function chunkContent(db: Database, chunkId: number): string | null {
+  return (
+    db.query<{ content: string }, [number]>("SELECT content FROM chunks WHERE id = ?").get(chunkId)
+      ?.content ?? null
   );
 }
 

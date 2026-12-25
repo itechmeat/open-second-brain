@@ -380,7 +380,7 @@ describe("an extraction refused at a later entity or relation writes no earlier 
     expect(rawRecords(e)).toEqual(before);
   });
 
-  test("a local ingest of the same extraction links the private entity", async () => {
+  test("a local ingest of the same extraction writes both and leaves the private entity unnamed", async () => {
     const e = env("relation-local");
     const held = seedPrivateEntity(e, "people", "Zqledger Beta");
 
@@ -402,7 +402,7 @@ describe("an extraction refused at a later entity or relation writes no earlier 
     }).toEqual({
       error: null,
       created: ["ent-concept-zqledger-alpha", "ent-concept-zqledger-beta"],
-      linked: true,
+      linked: false,
     });
   });
 });

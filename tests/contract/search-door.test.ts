@@ -187,6 +187,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./indexer.ts": {
     values: [
       "embeddingSpendOf",
+      "embeddingTextGate",
       "estimatePendingEmbeddingSpend",
       "indexBehindCount",
       "indexCheck",
@@ -494,7 +495,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const MEMBER_COUNT = 233;
+const MEMBER_COUNT = 234;
 const TYPE_COUNT = 89;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */

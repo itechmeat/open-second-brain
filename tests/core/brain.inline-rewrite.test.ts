@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { rewriteMarkers } from "../../src/core/brain/notes/inline-rewrite.ts";
 import { discoverMarkers } from "../../src/core/brain/notes/inline.ts";
+import { holdNote } from "../helpers/held-note.ts";
 
 let tmp: string;
 
@@ -54,6 +55,24 @@ describe("rewriteMarkers (inline form)", () => {
     const second = discoverMarkers(readFileSync(path, "utf8"));
     expect(second.length).toBe(0);
   });
+});
+
+test("a note another writer holds is not annotated", async () => {
+  const text = "@o2b feedback negative topic=t principle=p\n";
+  const path = writeTmp("note.md", text);
+  const [marker] = discoverMarkers(text);
+  const ops = [{ marker: marker!, signalId: "sig-x" }];
+  const letGo = holdNote(path);
+  try {
+    expect(await rewriteMarkers(path, ops).then(() => "written", String)).toContain(
+      "another writer on this machine holds it",
+    );
+    expect(readFileSync(path, "utf8")).toBe(text);
+  } finally {
+    letGo();
+  }
+  await rewriteMarkers(path, ops);
+  expect(readFileSync(path, "utf8")).toContain("[[sig-x]]");
 });
 
 describe("rewriteMarkers (block form)", () => {

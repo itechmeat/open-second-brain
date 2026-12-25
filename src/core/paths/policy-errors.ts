@@ -200,6 +200,8 @@ export type NoteLifecycleErrorCode =
   | "reference_scan_incomplete"
   /** The destination is already occupied. */
   | "destination_occupied"
+  /** Another writer on this machine held the source longer than a write waits for it. */
+  | "note_busy"
   /** Source and destination are the same path. */
   | "destination_unchanged"
   /** A move whose destination directory sits inside the source subtree. */
@@ -348,6 +350,9 @@ export type WriteBatchErrorCode =
   // The note holds other bytes than when this batch read it. A retry reads
   // it again. `operations_written` says how many operations stand.
   | "target_changed"
+  // Another writer on this machine held the note longer than a write waits
+  // for it. `operations_written` as above.
+  | "note_busy"
   // nothing-writes-silently, unit B. The target was read and the
   // frontmatter scanner reported a line it could not express as a
   // key/value pair or a list item, so that line is absent from the parsed
@@ -361,6 +366,9 @@ export type WriteBatchErrorCode =
   // that carries text with a blank one. See
   // `refuseBlankOverwrite`; `allowEmpty` is the way through.
   | "blank_overwrite_refused"
+  // The new text would replace one that holds a part the owner marked
+  // private and that the caller was shown as a placeholder.
+  | "private_parts_held"
   // The caller's frontmatter names a key the server owns. `visibility`
   // is the read-boundary token field (private-is-not-a-suggestion), and
   // `origin_channel` is the server-derived transport stamp that creation
@@ -466,6 +474,19 @@ export class PendingStageConflictError extends Error {
     this.code = PENDING_STAGE_CONFLICT_CODE;
     this.existingId = existingId;
     this.target = target;
+  }
+}
+
+/** The code of {@link PrivatePartsHeldError}, on the wire and in a batch refusal. */
+export const PRIVATE_PARTS_HELD_CODE = "private_parts_held";
+
+/** A new text refused because the text it replaces holds a part marked private. */
+export class PrivatePartsHeldError extends Error {
+  readonly code = PRIVATE_PARTS_HELD_CODE;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "PrivatePartsHeldError";
   }
 }
 

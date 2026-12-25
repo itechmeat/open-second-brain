@@ -35,9 +35,9 @@ import {
 } from "../paths/index.ts";
 import { createHash } from "node:crypto";
 
-import { sanitiseTextField } from "../redactor.ts";
+import { PRIVATE_REGION_PLACEHOLDER, sanitiseTextField, stripPrivateRegions } from "../redactor.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { HeldPageUnreadableError, keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
+import { HeldPageUnreadableError, keepHeldFieldsInText, readPageToReplace } from "../vault.ts";
 import {
   detectNoteContradictions,
   type DetectNoteContradictionsOptions,
@@ -694,8 +694,9 @@ export interface DetectTensionsInVaultResult extends DetectTensionsResult {
  * Each markdown file under a configured root becomes one
  * {@link NoteForContradiction}: `id` is the frontmatter `id` when present
  * (else the vault-relative path), `subject` is the optional frontmatter
- * `subject` bucket, and `text` is the note body. The Brain machinery root
- * and `vault.ignore_paths` are excluded by the shared note walker.
+ * `subject` bucket, and `text` is the note body without its private regions.
+ * The Brain machinery root and `vault.ignore_paths` are excluded by the shared
+ * note walker.
  */
 export function detectTensionsInVault(
   vault: string,
@@ -728,7 +729,7 @@ export function detectTensionsInVault(
     let meta: FrontmatterMap;
     let body: string;
     try {
-      [meta, body] = parseFrontmatter(file.absPath);
+      [meta, body] = readPageToReplace(file.absPath);
     } catch {
       continue; // unreadable or malformed frontmatter - skip, do not count
     }
@@ -737,7 +738,10 @@ export function detectTensionsInVault(
     const rawSubject = meta["subject"];
     const subject =
       typeof rawSubject === "string" && rawSubject.trim() !== "" ? rawSubject.trim() : undefined;
-    notes.push({ id, ...(subject !== undefined ? { subject } : {}), text: body });
+    // A tension repeats a sentence of the note on a page of its own, so what
+    // stands in a private region is not read at all.
+    const text = stripPrivateRegions(body).replaceAll(PRIVATE_REGION_PLACEHOLDER, " ");
+    notes.push({ id, ...(subject !== undefined ? { subject } : {}), text });
     // Two notes may share a frontmatter id; the id then reads under the
     // stricter of their rules. The fold is the full union, so a note
     // reserving itself under an informal key (`access: private`) reserves

@@ -66,6 +66,7 @@ function embedOne(text: string, dimension: number): number[] {
 
 export class LocalProvider implements EmbeddingProvider {
   readonly name = "local";
+  readonly textStaysOnMachine = true;
   readonly model = LOCAL_EMBEDDING_MODEL;
   readonly dimension: number;
 

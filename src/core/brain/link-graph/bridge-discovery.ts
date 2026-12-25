@@ -24,6 +24,7 @@ import { basename, join, relative, resolve } from "node:path";
 
 import type { LinkGraphStore } from "./graph-store.ts";
 import { assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { toPosix } from "../../path-safety.ts";
 import { isoSecondAt, MAINTENANCE_LANE_REACH, resolveNotePathIn } from "../../paths/index.ts";
@@ -47,6 +48,7 @@ import { OPERATION } from "../policy/index.ts";
 import { progressCounter, withProgress, type ProgressCounter } from "../../answers/progress.ts";
 import {
   assertLaneWrite,
+  isPrivatePageFile,
   readLaneText,
   rewriteLaneText,
   writeLaneText,
@@ -338,6 +340,8 @@ function noteId(relPath: string): string {
 export interface BridgeAcceptPort {
   /** The schema pack whose `related` link constraints the accept honors. */
   readonly pack?: SchemaPack;
+  /** The paths the caller may read; one it may not is answered as missing. Absent, every path. */
+  readonly readable?: (rel: string) => boolean;
   /** Match one vault-relative path against resolved scope rules. */
   readonly matchScope: Awaited<ReturnType<PolicyHandle["scope"]>>["matchScope"];
   /**
@@ -378,7 +382,8 @@ function assertBridgeAcceptPort(port: BridgeAcceptPort): void {
  * Accept one proposal: append `related: "[[target]]"` to the source
  * note's frontmatter. Idempotent (normalised target comparison);
  * validates both endpoints exist inside the vault; honors a schema
- * pack's `related` link constraints when one is supplied. When the
+ * pack's `related` link constraints when one is supplied. Refused when the
+ * target is private and the source is not. When the
  * target's basename is ambiguous across the vault, the wikilink keeps
  * the full vault-relative path so the edge cannot point at the wrong
  * note.
@@ -396,8 +401,12 @@ export function acceptBridge(
   // The note context wants a fully qualified root; a vault named relative
   // to the working directory (`--vault ./notes`) is resolved here, once.
   const notes = { vaultRoot: resolve(vault) };
-  const sourceAbs = resolveNotePathIn(notes, source, { mustExist: true });
-  resolveNotePathIn(notes, target, { mustExist: true });
+  const reached = {
+    mustExist: true,
+    ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
+  };
+  const sourceAbs = resolveNotePathIn(notes, source, reached);
+  const targetAbs = resolveNotePathIn(notes, target, reached);
 
   // The error names no page; the one it is about is the source.
   const ofSource = <T>(run: () => T): T => {
@@ -432,6 +441,13 @@ export function acceptBridge(
     return Object.freeze({ changed: false, related: Object.freeze([...items]) });
   }
 
+  if (isPrivatePageFile(targetAbs) && !isPrivatePageFile(sourceAbs)) {
+    throw new Error(
+      `nothing was linked, because ${target} is private and ${source} is not: ` +
+        `mark ${source} \`visibility: private\` as well, or write the link yourself`,
+    );
+  }
+
   if (opts.pack && Object.keys(opts.pack.link_constraints).length > 0) {
     const sourceType = frontmatterType(meta);
     const targetType = frontmatterType(
@@ -448,7 +464,9 @@ export function acceptBridge(
 
   const next = [...items, link];
   const related = next.length === 1 ? next[0]! : next;
-  ofSource(() => writeEditedPage(sourceAbs, raw, editFrontmatterText(raw, { related })));
+  ofSource(() =>
+    writeEditedPage(sourceAbs, raw, editFrontmatterText(raw, { related }), withNoteLock),
+  );
   return Object.freeze({ changed: true, related: Object.freeze(next) });
 }
 

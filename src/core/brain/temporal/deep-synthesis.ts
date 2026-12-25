@@ -26,6 +26,7 @@ import type {
   WalkScope,
 } from "../../search/index.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
+import { textAtReach } from "../../store/lane-reach-guard.ts";
 import type { TransportReach } from "../../paths/index.ts";
 import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "../wikilink.ts";
@@ -533,7 +534,7 @@ export async function deepSynthesis(
     // than dropping it silently.
     let content: string;
     try {
-      content = readFileSync(join(vault, note.path), "utf8");
+      content = textAtReach(readFileSync(join(vault, note.path), "utf8"));
     } catch {
       continue;
     }
@@ -567,7 +568,7 @@ export async function deepSynthesis(
           continue;
         }
         try {
-          const text = readFileSync(join(vault, rel), "utf8");
+          const text = textAtReach(readFileSync(join(vault, rel), "utf8"));
           citedContentCache.set(rel, text);
           sourceTexts.push(text);
         } catch {

@@ -76,6 +76,7 @@ const PLACEHOLDER = REDACTION_PLACEHOLDER;
 const PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***";
+const PRIVATE_PLACEHOLDER_PATTERN = PRIVATE_REGION_PLACEHOLDER.replace(/\*/g, "\\*");
 
 /**
  * Maximum input size scanned by `redactRawOutput`. Receipts have no
@@ -1838,14 +1839,45 @@ export function privateRegionTexts(text: string): string[] {
   return privateRegionSpans(text).map((span) => text.slice(span.start, span.end));
 }
 
+/** Whole lines taken out of a text: a marker as its parser gives it. */
+export interface TakenLines {
+  /** 1-based line the excerpt starts on. */
+  readonly originLine: number;
+  readonly originText: string;
+  /** A `block` starts at its fence line, which `originText` leaves out. */
+  readonly shape: "inline" | "block";
+}
+
+/**
+ * Whether whole lines taken out of `text` touch one of its private regions, for
+ * a caller that takes them and leaves the tags behind. The regions are found
+ * once, for every excerpt asked about.
+ */
+export function privateLinesOf(text: string): (taken: TakenLines) => boolean {
+  const regions = privateRegionSpans(text);
+  if (regions.length === 0) return () => false;
+  const starts = [0];
+  for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
+  return ({ originLine, originText, shape }) => {
+    const count = originText.split("\n").length + (shape === "block" ? 1 : 0);
+    const from = starts[originLine - 1] ?? 0;
+    const to = starts[originLine - 1 + count] ?? text.length + 1;
+    return regions.some((region) => region.start < to && region.end > from);
+  };
+}
+
 const ORPHAN_PRIVATE_CLOSE_RE = /<\/private\s*>/i;
+const ANY_TAG_RE = /<private\b[^<>]*>?|<\/private\s*>/gi;
+/** The two tags around a whole region. */
+const OUTER_TAGS_RE = /^<private\b[^<>]*>?|<\/private>$/gi;
 
 /**
  * Whether `text` (already stripped of whole regions) still carries a line
  * of one of the page's private regions: the chunk boundary fell inside a
  * region, so a tag is missing and stripping found nothing to remove. Any
  * non-blank line that occurs inside a region counts, which errs towards
- * withholding a public line that repeats private text.
+ * withholding a public line that repeats private text. So does a line around
+ * a region inside the region, which holds the placeholder where that one was.
  */
 export function carriesPrivateText(text: string, regions: ReadonlyArray<string>): boolean {
   // A close tag left after stripping has no matching open tag in this
@@ -1854,12 +1886,79 @@ export function carriesPrivateText(text: string, regions: ReadonlyArray<string>)
   // tail on the same line keeps the line from matching a region.
   if (ORPHAN_PRIVATE_CLOSE_RE.test(text)) return true;
   if (regions.length === 0) return false;
+  let stripped: string[] | undefined;
   for (const raw of text.split("\n")) {
     const line = raw.split(PRIVATE_REGION_PLACEHOLDER).join("").trim();
     if (line === "") continue;
     if (regions.some((region) => region.includes(line))) return true;
+    if (!raw.includes(PRIVATE_REGION_PLACEHOLDER)) continue;
+    stripped ??= regions.map((region) => stripPrivateRegions(region.replace(OUTER_TAGS_RE, "")));
+    if (stripped.some((region) => region.includes(raw.trim()))) return true;
   }
   return false;
+}
+
+/** What a window puts where it cut a text off. */
+const CUT_MARK_RE = /^\s*(?:…|\.{3})|(?:…|\.{3})\s*$/gu;
+/** A slice up to a close tag whose region began before it. */
+const TO_ORPHAN_CLOSE_RE = /^[\s\S]*<\/private\s*>/i;
+
+/**
+ * `text` for a reader who may not see private regions: each gives way to the
+ * placeholder. With `page`, the whole text `text` was cut from, so does the part
+ * of a region a cut left without its tags: by its place in the page where the
+ * slice stands there as it is, else line by line, where a line that also occurs
+ * inside a region goes too.
+ */
+export function withoutPrivateParts(text: string, page = ""): string {
+  const spans = privateRegionSpans(page);
+  const bare = text.replace(CUT_MARK_RE, "");
+  const at = spans.length === 0 || bare === "" ? -1 : page.indexOf(bare);
+  if (at >= 0) {
+    let out = "";
+    let cursor = at;
+    const end = at + bare.length;
+    for (const span of spans) {
+      if (span.end <= at || span.start >= end) continue;
+      out += page.slice(cursor, Math.max(cursor, span.start)) + PRIVATE_REGION_PLACEHOLDER;
+      cursor = Math.min(end, span.end);
+    }
+    return cursor === at ? text : text.replace(bare, () => out + page.slice(cursor, end));
+  }
+  const kept = stripPrivateRegions(text).replace(TO_ORPHAN_CLOSE_RE, PRIVATE_REGION_PLACEHOLDER);
+  // A card is cut from the page with every run of white space made one space.
+  const flat = (part: string): string => part.replace(/\s+/g, " ").trim();
+  const regions = spans.map((span) => flat(page.slice(span.start, span.end)));
+  // A whole line of the page is looked up, so a page of many regions costs its
+  // length once; only a line cut short is searched for in every region.
+  const linesOf = (part: string): Set<string> => new Set(part.split("\n").map(flat));
+  const hidden = linesOf(privateRegionTexts(page).join("\n").replace(ANY_TAG_RE, ""));
+  const shown = spans.length === 0 ? "" : stripPrivateRegions(page);
+  const open = linesOf(shown);
+  let shownFlat: string | undefined;
+  // A secret hidden before this leaves a line that stands nowhere in the page:
+  // what is left around the placeholder is looked up in its place.
+  const aroundSecretIsPrivate = (line: string): boolean => {
+    if (spans.length === 0 || !line.includes(PLACEHOLDER)) return false;
+    const parts = line.split(PLACEHOLDER).map((part) => part.replace(/^["'\s]+|["'\s]+$/g, ""));
+    const kept = parts.filter((part) => part !== "");
+    if (kept.length === 0 || !regions.some((region) => kept.every((part) => region.includes(part))))
+      return false;
+    const around = (shownFlat ??= flat(shown));
+    return !kept.every((part) => around.includes(part));
+  };
+  const isPrivate = (line: string): boolean =>
+    line !== "" &&
+    (hidden.has(line) ||
+      (!open.has(line) && (carriesPrivateText(line, regions) || aroundSecretIsPrivate(line))));
+  const lines = kept
+    .split("\n")
+    .map((line) =>
+      isPrivate(flat(line.replace(CUT_MARK_RE, ""))) ? PRIVATE_REGION_PLACEHOLDER : line,
+    );
+  return lines
+    .filter((line, n) => line !== PRIVATE_REGION_PLACEHOLDER || line !== lines[n - 1])
+    .join("\n");
 }
 
 // ----- Login cookies --------------------------------------------------------
@@ -1886,6 +1985,11 @@ const COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)";
 
 /** A `name=` at the start of a value, or after a `;` in it. */
 const COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
+
+/** The same where the name, or its end, was in a private region: the value stands right behind it. */
+const PRIVATE_COOKIE_NAME_RE = new RegExp(
+  `(?:^|;)\\s{0,64}[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`,
+);
 
 /** The next pair of a cookie, from the `;` before it. */
 const NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
@@ -2029,7 +2133,8 @@ function quoteBefore(text: string, at: number): OpenQuote | null {
 function cookieStartsAt(text: string, at: number, limit: number): boolean {
   const window = text.slice(at, Math.min(limit, at + COOKIE_WINDOW));
   const line = window.search(/[\r\n]/);
-  return COOKIE_PAIR_RE.test(line === -1 ? window : window.slice(0, line));
+  const value = line === -1 ? window : window.slice(0, line);
+  return COOKIE_PAIR_RE.test(value) || PRIVATE_COOKIE_NAME_RE.test(value);
 }
 
 /** The longest object read as the value of a cookie; browsers keep no longer cookie. */
@@ -2332,7 +2437,8 @@ function redactCookieFlags(text: string): string {
           ? bareCookieEnd(text, at, true)
           : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
       const stop = end === -1 ? Math.min(lineEnd(text, at), at + QUOTED_VALUE_MAX) : end;
-      if (!text.slice(at, stop).includes("=")) continue;
+      if (!text.slice(at, stop).includes("=") && !cookieStartsAt(text, open?.start ?? at, stop))
+        continue;
       if (open !== null) at = hideQuoted(text, out, open, open.start);
       else {
         out.hide(at, end, PLACEHOLDER);
@@ -2358,7 +2464,7 @@ function isCookieValue(name: unknown, value: unknown): boolean {
     typeof name === "string" &&
     COOKIE_NAME_RE.test(name) &&
     typeof value === "string" &&
-    cookieStartsAt(value, 0, value.length)
+    cookieStartsAt(stripPrivateRegions(value), 0, value.length + PRIVATE_REGION_PLACEHOLDER.length)
   );
 }
 
@@ -3145,6 +3251,12 @@ export function redactStructured(
       // was hidden now.
       if (value !== PLACEHOLDER) redacted = true;
       return PLACEHOLDER;
+    }
+    if (typeof value === "string" && /<private\b/i.test(value)) {
+      // Before the look for a path: the close tag holds a slash.
+      const bare = stripPrivateRegions(value);
+      redacted = true;
+      return walk(bare, location, false, underIdentifierKey);
     }
     if (typeof value === "string" && (underIdentifierKey || isPathLikeValue(value))) {
       // Checked, never collapsed: see the identifier section above.

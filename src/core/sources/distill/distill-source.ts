@@ -59,7 +59,7 @@
 
 import { relative } from "node:path";
 
-import { retiredPageKeys } from "../../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, retiredPageKeys } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
@@ -122,6 +122,7 @@ import {
   type QuoteCheckReport,
 } from "./quote-verdict.ts";
 import {
+  assertLaneKeepsPrivateParts,
   assertLaneWrite,
   lanePageExists,
   parseLanePage,
@@ -129,6 +130,8 @@ import {
   withHeldFields,
   writeLaneText,
 } from "../../store/lane-pages.ts";
+import { privateWithheld } from "../../store/caller-reach.ts";
+import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
 import { assertCreateMatchAtReach } from "../../store/lane-reach-guard.ts";
 
 /** Frontmatter `kind:` marker of a distillation page (defined in the claim leaf). */
@@ -426,6 +429,10 @@ export function distillSource(
   const target = locate(opts.readable);
   const absPath = distillationPagePath(vault, target.stem);
   const existed = !target.withheld && lanePageExists(vault, absPath);
+  if (existed) {
+    const given = [excerpt ?? "", ...input.claims.map((claim) => claim.text)];
+    assertLaneKeepsPrivateParts(vault, absPath, given.join("\n"));
+  }
   const stamp = isoSecondAt({ nowMs: opts.now.getTime() });
   const createdAt = existed ? readCreatedAt(vault, absPath, stamp) : stamp;
   const priorUpdatedAt = existed ? readUpdatedAt(vault, absPath, stamp) : stamp;
@@ -463,6 +470,12 @@ export function distillSource(
     .filter((section) => section.length > 0)
     .join("\n\n");
 
+  // A source named by a note's title or alias is no path a reader could judge
+  // the page by, so what it means is asked now. A caller below local reach is
+  // not told that such a page is there.
+  const namesPrivate =
+    origin.bytes === undefined && !privateWithheld() && logRefsNamePrivatePage(vault, [sourceLink]);
+
   const buildContents = (updatedAt: string): string => {
     const meta: FrontmatterMap = {
       kind: BRAIN_DISTILLATION_KIND,
@@ -494,6 +507,7 @@ export function distillSource(
       provenance: provenance.level,
       agent: opts.agent,
       claim_count: input.claims.length,
+      ...(namesPrivate ? { visibility: REMOTE_DENY_VISIBILITY_TOKEN } : {}),
       ...quotesFrontmatter(quotes),
       created_at: createdAt,
       updated_at: updatedAt,

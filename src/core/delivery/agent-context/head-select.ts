@@ -52,13 +52,14 @@ function headCandidate(
   cfg: ResolvedDecisionModelConfig,
   use: "head_select",
   topic: TopicState,
+  env: Readonly<Record<string, string | undefined>>,
 ): StateCandidate {
   // A private field of a shared topic stays home unless private records may leave.
-  const head = shareableHeadFields(cfg, use, topic);
+  const head = shareableHeadFields(cfg, use, topic, env);
   const text = [head.title, head.description, head.goal].filter((v) => v !== "").join(" - ");
   return {
     text,
-    visibility: mayShareRecord(cfg, use, topic.private) ? [] : [REMOTE_DENY_VISIBILITY_TOKEN],
+    visibility: mayShareRecord(cfg, use, topic.private, env) ? [] : [REMOTE_DENY_VISIBILITY_TOKEN],
     privateRegions: privateRegionTexts(text),
   };
 }
@@ -73,13 +74,14 @@ function cappedHeads(
   cfg: ResolvedDecisionModelConfig,
   use: "head_select",
   heads: ReadonlyArray<TopicState>,
+  env: Readonly<Record<string, string | undefined>>,
 ): TopicState[] {
   const out: TopicState[] = [];
   let shareable = 0;
   for (const topic of heads) {
     if (shareable >= TOPIC_DECISION_LIMITS.headsPerRequest) break;
     out.push(topic);
-    if (mayShareRecord(cfg, use, topic.private)) shareable += 1;
+    if (mayShareRecord(cfg, use, topic.private, env)) shareable += 1;
   }
   return out;
 }
@@ -113,13 +115,13 @@ export async function runHeadSelect(input: {
   const budgetMs = Math.max(0, Math.min(cfg.hookBudgetMs, input.remainingMs));
   // No request starts with less than the minimum request time left.
   if (budgetMs <= 0 || !mayStartRequest(0, input.remainingMs, cfg.hookBudgetMs)) return fallback;
-  const heads = cappedHeads(cfg, use, input.heads);
+  const heads = cappedHeads(cfg, use, input.heads, input.env);
   const clipChars = input.clipChars ?? TOPIC_DECISION_LIMITS.headFieldClipChars;
   const request = runDecision<{ map: Map<number, TopicState> }>(
     use,
     () => {
       const built = buildCandidateState({
-        candidates: heads.map((topic) => headCandidate(cfg, use, topic)),
+        candidates: heads.map((topic) => headCandidate(cfg, use, topic, input.env)),
         prefix: HEAD_SELECT_QUESTIONS.headPrefix,
         clipChars,
         maxStateTokens: cfg.maxStateTokens,
@@ -158,7 +160,9 @@ export async function runHeadSelect(input: {
       ...(input.provider !== undefined ? { provider: input.provider } : {}),
       recordDetails: (response, context) => {
         const details: Record<string, unknown> = {
-          topic_ids: heads.map((t) => (mayShareRecord(cfg, use, t.private) ? t.id : "(withheld)")),
+          topic_ids: heads.map((t) =>
+            mayShareRecord(cfg, use, t.private, input.env) ? t.id : "(withheld)",
+          ),
         };
         if (response !== null && context !== null) {
           // Aligned with `topic_ids`: null for a head that was not asked.

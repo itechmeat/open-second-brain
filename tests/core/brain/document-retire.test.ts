@@ -46,7 +46,11 @@ import {
   RETIRE_BASENAME_COLLISION_REFUSAL,
   retireDocumentCopies,
 } from "../../../src/core/snapshots/document-retire.ts";
+import { writeLanePage } from "../../../src/core/store/lane-pages.ts";
+import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { makeStoreEnv } from "../store/fixtures/store-env.ts";
+import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";
 
 let vault: string;
 
@@ -648,4 +652,75 @@ describe("retireDocumentCopies", () => {
       rmSync(join(vault, escaped));
     }
   });
+});
+
+describe("a private canonical page", () => {
+  const retire = (path: string, canonical: string) =>
+    retireDocumentCopies(vault, [{ path, canonical }], {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
+  const mark = (rel: string, line = "visibility: private"): void => {
+    const abs = join(vault, rel);
+    writeFileSync(abs, readFileSync(abs, "utf8").replace("---\n", `---\n${line}\n`));
+  };
+
+  test.each(["visibility: private", '"visibility": private'])(
+    "refuses an open copy before a link is rewritten: %s",
+    (line) => {
+      const { canonical, retired, citing } = seedPair();
+      mark(canonical, line);
+      const before = readFileSync(join(vault, citing), "utf8");
+      const result = retire(retired, canonical);
+      expect(result.retired).toEqual([]);
+      expect(result.failed.map((f) => f.path)).toEqual([retired]);
+      expect(result.failed[0]!.message).toContain(
+        `because ${canonical} is private and ${retired} is not: mark ${retired} ` +
+          "`visibility: private` as well, or remove one of the two",
+      );
+      expect(existsSync(join(vault, retired))).toBe(true);
+      expect(readFileSync(join(vault, citing), "utf8")).toBe(before);
+    },
+  );
+
+  test("takes a copy that is private as well", () => {
+    const { canonical, retired } = seedPair();
+    mark(canonical);
+    mark(retired);
+    expect(retire(retired, canonical).failed).toEqual([]);
+    expect(existsSync(join(vault, retired))).toBe(false);
+  });
+});
+
+test("a store-only machine holds no such page: every copy is refused and no link changes", () => {
+  const env = makeStoreEnv("o2b-retire-store-", { dualWrite: false });
+  try {
+    switchDevice(env.storeRoot);
+    const page = (slug: string) => join(env.vault, "Brain", "sources", `${slug}.md`);
+    const meta = { kind: "brain-source", source_path: "imports/a.md" };
+    withOperationPrivacy(true, () => writeLanePage(env.vault, page("src-a"), meta, "A"));
+    writeLanePage(env.vault, page("src-b"), meta, "B");
+    const note = join(env.vault, "note.md");
+    writeFileSync(note, "See [[src-b]].\n", "utf8");
+    const result = retireDocumentCopies(
+      env.vault,
+      [{ path: "Brain/sources/src-b.md", canonical: "Brain/sources/src-a.md" }],
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        agent: "tester",
+        now: NOW,
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(result.retired).toEqual([]);
+    expect(result.failed.map((f) => f.path)).toEqual(["Brain/sources/src-b.md"]);
+    expect(readFileSync(note, "utf8")).toBe("See [[src-b]].\n");
+    expect(JSON.stringify(partitionRecords(env.storeRoot, "shared"))).not.toContain("src-a");
+  } finally {
+    env.cleanup();
+  }
 });

@@ -34,6 +34,7 @@ import {
   readPageForEdit,
   writeEditedPage,
 } from "../../vault.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import { appendLogEvent } from "../../brain/log.ts";
@@ -214,13 +215,17 @@ function writePagePair(onDisk: ReadonlyArray<MemoryPatch>, relPred: string, relS
       }),
     );
     for (const { next, ...page } of edits) {
-      const changed = namingPage(page.rel, () => writeEditedPage(page.abs, page.bytes, next));
+      const changed = namingPage(page.rel, () =>
+        writeEditedPage(page.abs, page.bytes, next, withNoteLock),
+      );
       if (changed) written.push({ ...page, written: next });
     }
   } catch (err) {
     for (const page of written) {
       try {
-        atomicWriteFileSync(page.abs, page.bytes, { expectBefore: page.written });
+        withNoteLock(page.abs, () => {
+          atomicWriteFileSync(page.abs, page.bytes, { expectBefore: page.written });
+        });
       } catch (restoreErr) {
         if (isFileDrift(restoreErr)) {
           throw new TemporalReplaceError(

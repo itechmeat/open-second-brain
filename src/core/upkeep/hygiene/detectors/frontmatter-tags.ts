@@ -33,6 +33,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
+import { textAtReach } from "../../../store/lane-reach-guard.ts";
 import { isObsidianTagValue } from "../../../text/index.ts";
 import { hygieneFindingId, walkedPageShown } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
@@ -55,7 +56,7 @@ function compareStrings(a: string, b: string): number {
 
 /** The field's values for one document, whatever spelling stored them. */
 function frontmatterTagValues(vault: string, path: string): string[] {
-  const content = readFileSync(join(vault, path), "utf8");
+  const content = textAtReach(readFileSync(join(vault, path), "utf8"));
   const [metadata] = parseFrontmatterText(content);
   const field = metadata[TAGS_FIELD];
   if (Array.isArray(field)) return field.filter((v) => v !== "");

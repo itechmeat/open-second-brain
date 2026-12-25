@@ -26,7 +26,8 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 
 import { noteRefreshOperations } from "../../../../src/core/search/post-write-refresh.ts";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -54,7 +55,10 @@ import { FRESHEN_PENDING_FILE } from "../../../../src/core/brain/path-constants.
 import { readFreshenPending, settleFreshenPending } from "../../../../src/core/search/freshen.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
+import { holdNote, withStepBeforeLock } from "../../../helpers/held-note.ts";
+import type { NoteAppendAnswer, NoteAppendTask } from "../../../helpers/note-append-child.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
@@ -481,6 +485,162 @@ describe("rename", () => {
     ]);
     expect(existsSync(join(vault, "Projects/Old.md"))).toBe(true);
     expect(read("Projects/Ref.md")).toContain("[[Projects/Old]]");
+  });
+});
+
+describe("a rename beside another writer", () => {
+  const rename = async (): ReturnType<typeof noteLifecycle> =>
+    await noteLifecycle(
+      vault,
+      {
+        ...renameInput(true),
+        refreshSpawn: async () => {},
+        refresh: noteRefreshOperations(searchOperations),
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
+
+  test("a note another writer holds stays where it is", async () => {
+    note("Projects/Old.md", "body\n");
+    const letGo = holdNote(join(vault, "Projects/Old.md"));
+    try {
+      expect(await rename().then(() => null, String)).toContain(
+        "another writer on this machine holds it",
+      );
+    } finally {
+      letGo();
+    }
+    expect(read("Projects/Old.md")).toBe("body\n");
+    expect(existsSync(join(vault, "Projects/New.md"))).toBe(false);
+  });
+
+  test("a move that stopped with both names is finished by dropping the old one", async () => {
+    note("Projects/Old.md", "body\n");
+    fs.linkSync(join(vault, "Projects/Old.md"), join(vault, "Projects/New.md"));
+    expect((await rename()).applied).toBe(true);
+    expect(fs.readdirSync(join(vault, "Projects"))).toEqual(["New.md"]);
+    expect(read("Projects/New.md")).toBe("body\n");
+  });
+
+  test("text added to the new name before the move is finished stays", async () => {
+    const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));
+    note("Projects/Old.md", "body\n");
+    fs.linkSync(from!, to!);
+    const refused = await withStepBeforeLock(
+      from!,
+      () => atomicWriteFileSync(to!, "body\nadded\n"),
+      () => rename().then(() => null, String),
+    );
+    expect(refused).toContain("destination already exists");
+    expect(read("Projects/New.md")).toBe("body\nadded\n");
+    expect(read("Projects/Old.md")).toBe("body\n");
+    expect(fs.readdirSync(join(vault, "Projects")).toSorted()).toEqual(["New.md", "Old.md"]);
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "a link is not renamed to the note it points to",
+    async () => {
+      note("Projects/New.md", "body\n");
+      fs.symlinkSync("New.md", join(vault, "Projects/Old.md"));
+      expect(await rename().then(() => null, String)).toContain("destination already exists");
+      expect(read("Projects/New.md")).toBe("body\n");
+    },
+  );
+
+  test.each(["once", "with both names there"])(
+    "a move whose old name cannot be dropped leaves no further file, tried %s",
+    async (state) => {
+      note("Projects/Old.md", "body\n");
+      const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));
+      if (state !== "once") fs.linkSync(from!, to!);
+      const before = fs.readdirSync(join(vault, "Projects")).toSorted();
+      const unlink = fs.unlinkSync;
+      const spy = spyOn(fs, "unlinkSync").mockImplementation((path) => {
+        if (path === from) throw Object.assign(new Error("EACCES: unlink"), { code: "EACCES" });
+        unlink(path);
+      });
+      try {
+        for (let tries = 0; tries < 2; tries += 1) {
+          expect(await rename().then(() => null, String)).toContain("EACCES");
+        }
+      } finally {
+        spy.mockRestore();
+      }
+      expect(fs.readdirSync(join(vault, "Projects")).toSorted()).toEqual(before);
+      expect(read("Projects/Old.md")).toBe("body\n");
+    },
+  );
+
+  test("a move to another device copies the bytes and replaces no note made meanwhile", async () => {
+    note("Projects/Old.md", "body\n");
+    const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));
+    const link = fs.linkSync;
+    let made = (): void => note("Projects/New.md", "the other session\n");
+    const spy = spyOn(fs, "linkSync").mockImplementation((source, target) => {
+      if (source === from) throw Object.assign(new Error("cross-device"), { code: "EXDEV" });
+      if (target === to) made();
+      link(source, target);
+    });
+    try {
+      expect(await rename().then(() => null, String)).toContain("destination already exists");
+      expect(read("Projects/New.md")).toBe("the other session\n");
+      expect(read("Projects/Old.md")).toBe("body\n");
+      fs.rmSync(to!);
+      made = () => {};
+      expect((await rename()).applied).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(read("Projects/New.md")).toBe("body\n");
+    expect(existsSync(from!)).toBe(false);
+  });
+
+  test(
+    "an append of another process while the note moves is refused, not dropped",
+    async () => {
+      note("Projects/Old.md", "body\n");
+      const from = join(vault, "Projects/Old.md");
+      const helper = join(import.meta.dir, "../../../helpers/note-append-child.ts");
+      const task = { vault, configPath, path: "Projects/Old.md", who: "other", count: 1, tries: 1 };
+      const unlink = fs.unlinkSync;
+      let between: unknown;
+      const spy = spyOn(fs, "unlinkSync").mockImplementation((path) => {
+        if (path === from && between === undefined) {
+          // The note has both names now, and the old one is about to go.
+          const child = Bun.spawnSync(
+            [process.execPath, helper, JSON.stringify(task satisfies NoteAppendTask)],
+            { env: { ...process.env, OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "50" } },
+          );
+          expect(child.exitCode).toBe(0);
+          between = JSON.parse(child.stdout.toString());
+        }
+        unlink(path);
+      });
+      try {
+        expect((await rename()).applied).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(between).toEqual({ applied: 0, refused: ["note_busy"] } satisfies NoteAppendAnswer);
+      expect(read("Projects/New.md")).toBe("body\n");
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+
+  test("text that reached a linking note after it was read stays", async () => {
+    note("Projects/Old.md", "body\n");
+    note("Projects/Ref.md", "see [[Projects/Old]]\n");
+    const result = await withStepBeforeLock(
+      join(vault, "Projects/Ref.md"),
+      () => note("Projects/Ref.md", "new, see [[Projects/Old]]\n"),
+      rename,
+    );
+    expect(result.applied).toBe(true);
+    expect(read("Projects/Ref.md")).toBe("new, see [[New]]\n");
   });
 });
 

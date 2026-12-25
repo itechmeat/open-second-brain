@@ -51,23 +51,26 @@ import { basename, join } from "node:path";
 
 import {
   EXCLUDED_FILES,
+  FrontmatterEditError,
+  formatFrontmatter,
   matchFrontmatterBlock,
   listVaultPages,
   parseFrontmatterTextWithNotices,
   parseFrontmatterWithNotices,
-  writeFrontmatterAtomic,
+  writeEditedPage,
 } from "../vault.ts";
 import { isViewPageText } from "../fs-atomic.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../paths/index.ts";
-import { hasPrivacyDenyMarker } from "../paths/index.ts";
+import { hasPrivacyDenyMarker, visibilityIsUnclear } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { heldInStore, insideBrain } from "../store/lane-entry-store.ts";
 import { lanePagesInStore, readLaneEntrySnapshot } from "../store/lane-entry-store.ts";
 import { listLaneTree, parseLanePage, withLaneLock, writeLanePage } from "../store/lane-pages.ts";
+import { withNoteLock } from "../store/local-lock.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 
 /** U+FEFF, which may precede a page's opening fence (see vault.ts). */
@@ -117,6 +120,12 @@ export interface PrivacyMarkerRestampOptions {
    * token unioned into `visibility:`. Default false - a pure preview.
    */
   readonly apply?: boolean;
+  /**
+   * Told the vault-relative path of each page the scan met that is closed
+   * because its visibility cannot be read ({@link visibilityIsUnclear}). The
+   * restamp leaves such a page alone: what its owner meant is theirs to say.
+   */
+  readonly onUnclear?: (path: string) => void;
 }
 
 /**
@@ -307,6 +316,7 @@ export function planPrivacyMarkerRestamp(
   let scanned = 0;
 
   for (const page of restampPages(vault)) {
+    if (visibilityIsUnclear(page.metadata)) opts.onUnclear?.(vaultRelative(page.path, vault));
     if (!hasPrivacyDenyMarker(page.metadata)) continue;
     scanned++;
     const declared = declaredTokens(page.metadata);
@@ -358,7 +368,7 @@ export function planPrivacyMarkerRestamp(
       // no-key-removed promise above. The page keeps its informal marker
       // (the read roots still deny it) and stays in the candidate list;
       // the refusal is reported, never silent.
-      const [meta, body, parseNotices] = parseFrontmatterWithNotices(absolute);
+      const [, , parseNotices] = parseFrontmatterWithNotices(absolute);
       if (parseNotices.length > 0) {
         // The reason names the failure the page actually has: a notice
         // whose code is `frontmatter-unreadable` is a READ failure (the
@@ -416,9 +426,23 @@ export function planPrivacyMarkerRestamp(
         );
         continue;
       }
-      const next = stampedFields(meta);
+      // The fields and the text of the bytes the write compares with, not of
+      // the parse above, which read the page a moment earlier.
+      const [held, text, notices] = parseFrontmatterTextWithNotices(raw);
+      if (notices.length > 0) {
+        const reason = droppedLinesReason(notices);
+        skipped.push(Object.freeze({ path: candidate.path, reason }));
+        continue;
+      }
+      const next = stampedFields(held);
       if (next === null) continue;
-      writeFrontmatterAtomic(absolute, next, body, { overwrite: true });
+      try {
+        writeEditedPage(absolute, raw, formatFrontmatter(next, text), withNoteLock);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skipped.push(Object.freeze({ path: candidate.path, reason: err.message }));
+        continue;
+      }
       updated++;
     }
   }

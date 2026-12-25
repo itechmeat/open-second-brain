@@ -26,7 +26,12 @@ import { resolveModelContextWindowEnvTokens } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import type { StampTokens } from "../integrity/index.ts";
 import { pruneAnticipatoryCache } from "./anticipatory-prune.ts";
-import { packContext, type ContextPackItem, type ContextPackSearchReads } from "./context-pack.ts";
+import {
+  packContext,
+  type ContextPackItem,
+  type ContextPackOptions,
+  type ContextPackSearchReads,
+} from "./context-pack.ts";
 import { resolveModelContextWindowTokens } from "../answers/model-window.ts";
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { packStampRefusal, type ContextPackStamp } from "../brain/pack-stamp.ts";
@@ -339,6 +344,8 @@ interface BuildBundleInput {
   readonly now: Date;
   /** Candidate filter handed to the pack (absolute paths); absent keeps every candidate. */
   readonly visible?: (absPath: string) => boolean;
+  /** What the texts of the pack may name to its reader; absent keeps them as they are. */
+  readonly links?: ContextPackOptions["links"];
   /** Leave out the session rows flagged `private`; absent keeps every row. */
   readonly withholdPrivate?: boolean;
   /** The machine config path host or entry code resolved. */
@@ -380,6 +387,7 @@ function buildBundle(
       maxTokens: input.maxTokens,
       ...(input.agentScope !== undefined ? { agentScope: input.agentScope } : {}),
       ...(input.visible !== undefined ? { visible: input.visible } : {}),
+      ...(input.links !== undefined ? { links: input.links } : {}),
       stamp: {
         reads: input.stampReads,
         searchOperations: input.searchOperations,
@@ -831,6 +839,8 @@ export interface BuildReaderAnticipatoryContextInput extends ReadAnticipatoryCon
   readonly signalText?: string;
   /** Candidate filter for one reader (absolute paths). */
   readonly visible: (absPath: string) => boolean;
+  /** What the texts of the pack may name to this reader. */
+  readonly links?: ContextPackOptions["links"];
 }
 
 /**
@@ -913,6 +923,7 @@ export async function buildReaderAnticipatoryContext(
         agentScope: input.agentScope,
         now: input.now,
         visible: input.visible,
+        links: input.links,
         // The session rows follow the rule of the session recall tools.
         withholdPrivate: true,
       },

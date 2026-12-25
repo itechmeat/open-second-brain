@@ -32,6 +32,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { textAtReach } from "../../store/lane-reach-guard.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import { normalizeDerivedKeys } from "../../store/preference-fields.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
@@ -278,6 +279,14 @@ interface SourcePage {
   readonly read: () => readonly [Record<string, unknown>, string];
 }
 
+/** A page with the links the caller may see: those of a private region are not among them. */
+function pageAtReach(
+  meta: Record<string, unknown>,
+  body: string,
+): readonly [Record<string, unknown>, string] {
+  return [meta, textAtReach(body)];
+}
+
 /** The `.md` files of `dir`, as the collectors always listed them. */
 function legacySourcePages(dir: string): ReadonlyArray<SourcePage> {
   if (!existsSync(dir)) return [];
@@ -285,7 +294,7 @@ function legacySourcePages(dir: string): ReadonlyArray<SourcePage> {
     .filter((name) => name.endsWith(".md"))
     .map((name) => {
       const full = join(dir, name);
-      return { name, full, read: () => parseFrontmatter(full) };
+      return { name, full, read: () => pageAtReach(...parseFrontmatter(full)) };
     });
 }
 
@@ -298,7 +307,7 @@ function storeSourcePages(
   return policy.storePagesIn(vault, dir).map((page) => ({
     name: `${page.id}.md`,
     full: page.path,
-    read: () => [page.meta, page.body] as const,
+    read: () => pageAtReach(page.meta, page.body),
   }));
 }
 

@@ -321,9 +321,23 @@ function atomicWriteFileSync(path, contents, opts = {}) {
     if (owner !== undefined && fstatSync(fd).uid === 0)
       tryChown(fd, owner.uid, owner.gid);
   }, (tmpPath) => {
-    if (expected !== undefined)
-      assertExpectedBefore(target, expected);
-    renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
+    const beforeAttempt = () => {
+      opts.beforeRename?.();
+      if (expected !== undefined)
+        assertExpectedBefore(target, expected);
+    };
+    if (expected === null) {
+      beforeAttempt();
+      try {
+        if (linkedInto(tmpPath, target))
+          return;
+      } catch (err) {
+        if (!isFileDrift(err))
+          throw err;
+        assertExpectedBefore(target, expected);
+      }
+    }
+    renameWithRetry(tmpPath, target, opts.retry, beforeAttempt);
   }, opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 420, undefined, opts.exactMode);
   return true;
 }
@@ -406,6 +420,17 @@ function assertExpectedBefore(target, expected) {
   if (!fileMatchesExpected(target, expected))
     throw new FileDriftError(target);
 }
+function isFileDrift(err) {
+  let current = err;
+  for (let depth = 0;depth < CAUSE_WALK_LIMIT; depth += 1) {
+    if (typeof current !== "object" || current === null)
+      return false;
+    if (current.code === FILE_DRIFT_CODE)
+      return true;
+    current = current.cause;
+  }
+  return false;
+}
 function atomicWriteText(path, candidate, opts = {}) {
   opts.validate?.(candidate);
   const targetPath = opts.followLink === true ? linkedFile(path) : path;
@@ -476,7 +501,7 @@ function withTempFile(target, contents, commit, access, flushDir, exactMode = fa
     throw err;
   }
 }
-var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, REMOVE_TREE_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", NAME_MAX_BYTES = 255;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, REMOVE_TREE_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", CAUSE_WALK_LIMIT = 8, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   HOST_FILE_WRITE = Object.freeze({
     followLink: true,
@@ -779,7 +804,7 @@ import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 function readerRequestRuns() {
   return readerRequest.getStore() === true;
 }
-var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, readerRequest;
+var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, readerRequest, PROXY_VARIABLES, NO_PROXY_VARIABLES;
 var init_transport_reach = __esm(() => {
   TRANSPORT_REACH = Object.freeze({
     local: "local",
@@ -791,6 +816,12 @@ var init_transport_reach = __esm(() => {
   ]);
   MAINTENANCE_LANE_REACH = TRANSPORT_REACH.local;
   readerRequest = new AsyncLocalStorage2;
+  PROXY_VARIABLES = Object.freeze([
+    "http_proxy",
+    "https_proxy",
+    "all_proxy"
+  ]);
+  NO_PROXY_VARIABLES = Object.freeze(["NO_PROXY", "no_proxy"]);
 });
 
 // src/core/paths/visibility.ts
@@ -860,7 +891,7 @@ function hasPrivacyDenyMarker(meta) {
   return false;
 }
 function markerDenyTokens(meta) {
-  return hasPrivacyDenyMarker(meta) ? Object.freeze([REMOTE_DENY_VISIBILITY_TOKEN]) : Object.freeze([]);
+  return hasPrivacyDenyMarker(meta) || visibilityIsUnclear(meta) ? Object.freeze([REMOTE_DENY_VISIBILITY_TOKEN]) : Object.freeze([]);
 }
 function remoteDenyVisibilityTokens(meta) {
   const declared = pageVisibility(meta);
@@ -871,8 +902,139 @@ function remoteDenyVisibilityTokens(meta) {
   }
   return Object.freeze(out);
 }
-var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS;
+function judgedFrontmatter(meta, raw, block) {
+  if (declaresVisibilityUnclearly(raw, block) && !remoteDenyVisibilityTokens(meta).includes(REMOTE_DENY_VISIBILITY_TOKEN)) {
+    meta[UNCLEAR_VISIBILITY] = true;
+  }
+  return meta;
+}
+function visibilityIsUnclear(meta) {
+  return meta[UNCLEAR_VISIBILITY] === true;
+}
+function declaresVisibilityUnclearly(raw, block = matchFrontmatterBlock(raw)) {
+  if (block !== null && secondHead(raw, block.length).length > 0)
+    return true;
+  const head = block === null ? unreadHead(raw) : block.block;
+  if (head === "" || !RESERVING_WORD_RE.test(head.replace(UNSEEN_RE, "")))
+    return false;
+  const written = head.split(LINE_END_RE);
+  const lines = written.map((line) => line.replace(UNSEEN_RE, ""));
+  const listsPlainValues = plainListsOf(lines);
+  for (const [at, line] of lines.entries()) {
+    const text = line.trim();
+    if (MAPPED_KEY_RE.test(text) || INDIRECT_KEY_RE.test(text))
+      return true;
+    const declared = DECLARED_KEY_RE.exec(text);
+    if (declared === null)
+      continue;
+    const [, item, properties, quote, spelled, sign, rest] = declared;
+    if (sign === undefined && !item?.startsWith("?"))
+      continue;
+    const key = spelled.toLowerCase();
+    const value = rest?.trim() ?? "";
+    if (key !== "visibility" && value !== "" && !unclearValue(key, value))
+      continue;
+    if (block === null || item !== undefined || sign !== ":")
+      return true;
+    if (properties !== "" || quote !== "")
+      return true;
+    if (!DECLARED_KEY_RE.test(written[at].trim()))
+      return true;
+    if (unclearValue(key, value))
+      return true;
+    if (value === "" && !listsPlainValues(key, at + 1))
+      return true;
+  }
+  return false;
+}
+function unreadHead(raw) {
+  const text = raw.replace(LEADING_UNSEEN_RE, "");
+  if (CONFLICT_OPENS_RE.test(text))
+    return conflictHeads(text).join(`
+`);
+  if (!HEAD_OPENS_RE.test(text))
+    return headAfterPreamble(text).join(`
+`);
+  const head = text.replace(OPENING_FENCES_RE, "");
+  const end = HEAD_END_LINE_RE.exec(head);
+  return end === null ? head : head.slice(0, end.index);
+}
+function headAfterPreamble(text) {
+  const preamble = PREAMBLE_RE.exec(text);
+  if (preamble === null || !HEAD_OPENS_RE.test(text.slice(preamble[0].length)))
+    return [];
+  return closedHead(text.slice(preamble[0].length).split(LINE_END_RE).slice(1));
+}
+function secondHead(raw, from) {
+  SECOND_HEAD_RE.lastIndex = from;
+  if (!SECOND_HEAD_RE.test(raw))
+    return [];
+  return closedHead(raw.slice(from).trimStart().split(LINE_END_RE).slice(1));
+}
+function conflictHeads(text) {
+  const lines = text.split(LINE_END_RE);
+  return lines.flatMap((line, at) => {
+    if (!CONFLICT_MARKER_RE.test(line))
+      return [];
+    const opens = lines[at + 1] ?? "";
+    return HEAD_OPENS_RE.test(opens) ? closedHead(lines, at + 2) : [];
+  });
+}
+function closedHead(lines, from = 0) {
+  let end = from;
+  while (end < lines.length && !HEAD_ENDS_RE.test(lines[end]))
+    end++;
+  if (end >= lines.length)
+    return [];
+  const head = lines.slice(from, end);
+  if (!head.every((line) => HEAD_LINE_RE.test(line)))
+    return [];
+  const listsPlainValues = plainListsOf(head);
+  return head.filter((line, at) => {
+    const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());
+    if (declared === null || declared[5] === undefined)
+      return false;
+    const [key, value] = [declared[4].toLowerCase(), declared[6].trim()];
+    return value === "" ? !listsPlainValues(key, at + 1) : unclearValue(key, value);
+  });
+}
+function unclearValue(key, value) {
+  if (STRUCTURED_VALUE_RE.test(value))
+    return true;
+  const words = value.split(BETWEEN_WORDS_RE).filter((word) => word !== "").map(normToken);
+  if (key === "visibility")
+    return words.includes(REMOTE_DENY_VISIBILITY_TOKEN);
+  const denies = (word) => PRIVACY_DENY_MARKER_VALUES.includes(word);
+  return value.startsWith("[") ? words.some(denies) : words.length > 0 && words.every(denies);
+}
+function plainListsOf(lines) {
+  const settled = new Map;
+  const settle = (key, from) => {
+    for (let at = from;at < lines.length; at++) {
+      const line = lines[at];
+      const text = line.trim();
+      if (text === "" || text.startsWith("#"))
+        continue;
+      if (!text.startsWith("-"))
+        return { at, plain: !/^\s/.test(line) };
+      const item = text.slice(1).trim();
+      if (unclearValue(key, item) || /:\s/.test(item))
+        return { at, plain: false };
+    }
+    return { at: lines.length, plain: true };
+  };
+  return (key, from) => {
+    let known = settled.get(key);
+    if (known === undefined || known.at < from) {
+      known = settle(key, from);
+      settled.set(key, known);
+    }
+    return known.plain;
+  };
+}
+var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, UNCLEAR_VISIBILITY, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, INDIRECT_KEY_RE, RESERVING_WORD_RE, STRUCTURED_VALUE_RE, BETWEEN_WORDS_RE, HEAD_OPENS_RE, HEAD_ENDS_RE, OPENING_FENCES_RE, HEAD_END_LINE_RE, PREAMBLE_RE, HEAD_LINE_RE, LINE_END_RE, SECOND_HEAD_RE, CONFLICT_OPENS_RE, CONFLICT_MARKER_RE, UNSEEN_RE, LEADING_UNSEEN_RE;
 var init_privacy_markers = __esm(() => {
+  init_frontmatter_block();
   init_visibility();
   PRIVACY_MARKER_KEYS = Object.freeze([
     "access",
@@ -885,6 +1047,27 @@ var init_privacy_markers = __esm(() => {
     "confidential"
   ]);
   PRIVACY_MARKER_KEY_TOKENS = Object.freeze(new Set(PRIVACY_MARKER_KEYS.map((key) => normToken(key))));
+  UNCLEAR_VISIBILITY = /* @__PURE__ */ Symbol("unclear visibility");
+  RESERVING_KEYS = Object.freeze(["visibility", ...PRIVACY_MARKER_KEYS]);
+  RESERVING_WORDS = RESERVING_KEYS.join("|");
+  DECLARED_KEY_RE = new RegExp(`^([-?]\\s+)?((?:[!&]\\S*\\s+)*)(["']?)(${RESERVING_WORDS})\\3(?:\\s*([:=])\\s*([^]*))?$`, "i");
+  MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_WORDS})\\b["']?\\s*:`, "i");
+  INDIRECT_KEY_RE = /^(?:[-?]\s+)?(?:\*\S+\s*:|(["']?)<<\1\s*:|"(?=[^"]*\\[xuU])[^"]*"\s*:)/;
+  RESERVING_WORD_RE = new RegExp(`\\b(?:${RESERVING_WORDS})\\b|\\\\[xuU]`, "i");
+  STRUCTURED_VALUE_RE = /^[{|>&*!]|^\[[^\]]*$|\s#|\\/;
+  BETWEEN_WORDS_RE = /[^\p{L}\p{N}]+/u;
+  HEAD_OPENS_RE = /^(?:---|\+\+\+)/;
+  HEAD_ENDS_RE = /^(?:---|\+\+\+|\.\.\.)/;
+  OPENING_FENCES_RE = /^(?:(?:(?:---|\+\+\+)[^\r\n]*|[^\S\r\n]*)(?:\r\n?|\n|$))+/;
+  HEAD_END_LINE_RE = /(?:^|[\r\n])(?:---|\+\+\+|\.\.\.)/;
+  PREAMBLE_RE = /^(?:\s+|[%#][^\r\n]*|<!--[^]*?-->)+/;
+  HEAD_LINE_RE = /^(?:\s*$|\s|#|-\s|[^\s:=]+\s*[:=](?:\s|$))/;
+  LINE_END_RE = /\r\n?|\n/;
+  SECOND_HEAD_RE = /\s*(?:---|\+\+\+)/y;
+  CONFLICT_OPENS_RE = /^<{7}(?:\s|$)/;
+  CONFLICT_MARKER_RE = /^(?:<{7}|\|{7}|={7})(?:\s|$)/;
+  UNSEEN_RE = /\p{Default_Ignorable_Code_Point}/gu;
+  LEADING_UNSEEN_RE = /^[\s\p{Default_Ignorable_Code_Point}]+/u;
 });
 
 // src/core/paths/scoped-rule-axis.ts
@@ -2518,7 +2701,32 @@ var init_platform_dirs2 = __esm(() => {
 });
 // src/core/brain/path-constants.ts
 import { posix as posix5 } from "node:path";
-var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", INSTALL_MANIFEST_FILE = "install.lock.json", INSTALL_MANIFEST_REL, SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
+function foldSegment(segment) {
+  return segment.replace(/(?<![. ])[. ]+$/u, "").toLowerCase();
+}
+function brainRootSegments(relPath) {
+  const normalized = posix5.normalize(`/${relPath.replaceAll("\\", "/")}`);
+  const segments = normalized.split("/").filter((s) => s.length > 0);
+  const head = segments[0];
+  if (head === undefined || foldSegment(head) !== foldSegment(BRAIN_ROOT_REL))
+    return null;
+  return segments.slice(1);
+}
+function isGeneratedListRel(relPath) {
+  return isInBrainLane(relPath, BRAIN_GENERATED_LISTS_REL);
+}
+function isInBrainLane(relPath, lanes) {
+  const tail = brainRootSegments(relPath);
+  if (tail === null)
+    return false;
+  return lanes.some((lane) => {
+    const laneTail = lane.split("/").slice(1);
+    if (tail.length <= laneTail.length)
+      return false;
+    return laneTail.every((segment, i) => foldSegment(segment) === foldSegment(tail[i]));
+  });
+}
+var BRAIN_INBOX_REL, BRAIN_PROCESSED_REL, BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PENDING_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL, BRAIN_SKILL_PROPOSALS_REL, BRAIN_SKILL_PROPOSALS_PENDING_REL, BRAIN_SKILL_PROPOSALS_ACCEPTED_REL, BRAIN_SKILL_PROPOSALS_REJECTED_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL, BRAIN_PROCEDURES_REL, BRAIN_PROCEDURAL_MEMORY_REL, BRAIN_ATTENTION_REL, BRAIN_OBLIGATIONS_REL, BRAIN_PLEDGES_REL, BRAIN_THESES_REL, BRAIN_DECISIONS_REL, BRAIN_TRUTH_REL, BRAIN_GAP_TASKS_REL, BRAIN_TENSIONS_REL, BRAIN_LOG_DIR = "log", BRAIN_LOG_REL, BRAIN_CAPTURES_REL, BRAIN_CAPTURES_PROCESSED_REL, BRAIN_ENTITIES_REL, BRAIN_STATE_REL, BRAIN_INTERNAL_STATE_DIR = ".state", BRAIN_INTERNAL_STATE_REL, BRAIN_ANTICIPATORY_DIR = "anticipatory", BRAIN_ANTICIPATORY_REL, BRAIN_BASES_REL, BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, BRAIN_DISTILLATIONS_REL, BRAIN_SNAPSHOTS_DIR = ".snapshots", BRAIN_SNAPSHOTS_REL, BRAIN_ARTIFACTS_DIR = ".artifacts", BRAIN_ARTIFACTS_REL, BRAIN_ARCHIVES_DIR = ".archives", BRAIN_ARCHIVES_REL, BRAIN_PAYLOADS_DIR = ".payloads", BRAIN_PAYLOADS_REL, BRAIN_WRITE_IMAGES_DIR = "write-images", BRAIN_WRITE_IMAGES_REL, BRAIN_SNAPSHOT_EXCLUDED_ENTRIES, DERIVED_STORE_DIR = ".open-second-brain", INSTALL_MANIFEST_FILE = "install.lock.json", INSTALL_MANIFEST_REL, SECRET_FOLDERS, BENCH_RUNS_REL, JSONL_LEDGER_EXT = "jsonl", BRAIN_ACTIVE_FILE = "active.md", BRAIN_LESSONS_FILE = "lessons.md", BRAIN_PROFILE_FILE = "profile.md", BRAIN_INDEX_FILE = "_INDEX.md", BRAIN_COMPILED_DIGEST_RELS, BRAIN_GENERATED_LISTS_REL, BRAIN_INDEX_REL, BRAIN_PAGE_LANES_REL;
 var init_path_constants = __esm(() => {
   init_fs();
   init_fs();
@@ -2568,7 +2776,16 @@ var init_path_constants = __esm(() => {
   BENCH_RUNS_REL = posix5.join(DERIVED_STORE_DIR, "bench-runs");
   BRAIN_COMPILED_DIGEST_RELS = Object.freeze([
     posix5.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE),
-    posix5.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE)
+    posix5.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE),
+    posix5.join(BRAIN_ROOT_REL, BRAIN_PROFILE_FILE),
+    posix5.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE)
+  ]);
+  BRAIN_GENERATED_LISTS_REL = Object.freeze([
+    posix5.join(BRAIN_ROOT_REL, "proposals"),
+    posix5.join(BRAIN_ROOT_REL, "clusters"),
+    posix5.join(BRAIN_ROOT_REL, "foresight"),
+    posix5.join(BRAIN_ROOT_REL, "dream"),
+    posix5.join(BRAIN_ROOT_REL, "triggers")
   ]);
   BRAIN_INDEX_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE);
   BRAIN_PAGE_LANES_REL = Object.freeze([
@@ -5447,7 +5664,8 @@ function quoteBefore(text, at) {
 function cookieStartsAt(text, at, limit) {
   const window = text.slice(at, Math.min(limit, at + COOKIE_WINDOW));
   const line = window.search(/[\r\n]/);
-  return COOKIE_PAIR_RE.test(line === -1 ? window : window.slice(0, line));
+  const value = line === -1 ? window : window.slice(0, line);
+  return COOKIE_PAIR_RE.test(value) || PRIVATE_COOKIE_NAME_RE.test(value);
 }
 function objectEnd(text, at) {
   const limit = Math.min(text.length, at + COOKIE_OBJECT_MAX);
@@ -5723,7 +5941,7 @@ function redactCookieFlags(text) {
       const open = quoteAt(text, at);
       const end = open === null ? bareCookieEnd(text, at, true) : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
       const stop = end === -1 ? Math.min(lineEnd(text, at), at + QUOTED_VALUE_MAX) : end;
-      if (!text.slice(at, stop).includes("="))
+      if (!text.slice(at, stop).includes("=") && !cookieStartsAt(text, open?.start ?? at, stop))
         continue;
       if (open !== null)
         at = hideQuoted(text, out, open, open.start);
@@ -5741,7 +5959,7 @@ function redactCookies(text) {
   return redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
 }
 function isCookieValue(name, value) {
-  return typeof name === "string" && COOKIE_NAME_RE.test(name) && typeof value === "string" && cookieStartsAt(value, 0, value.length);
+  return typeof name === "string" && COOKIE_NAME_RE.test(name) && typeof value === "string" && cookieStartsAt(stripPrivateRegions(value), 0, value.length + PRIVATE_REGION_PLACEHOLDER.length);
 }
 function lineBreaksOf(span) {
   return span.match(/\r\n|\n|\r/g)?.join("") ?? "";
@@ -6011,6 +6229,11 @@ function redactStructured(input, opts = {}) {
         redacted = true;
       return PLACEHOLDER;
     }
+    if (typeof value === "string" && /<private\b/i.test(value)) {
+      const bare = stripPrivateRegions(value);
+      redacted = true;
+      return walk(bare, location, false, underIdentifierKey);
+    }
     if (typeof value === "string" && (underIdentifierKey || isPathLikeValue(value))) {
       const secretShaped = opts.foreignIdentifiers === true && underIdentifierKey ? foreignIdentifierCarriesSecret(value) : identifierCarriesSecret(value);
       if (secretShaped)
@@ -6056,10 +6279,11 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, NEXT_COOKIE_PAIR_RE, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_NAME_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME_RE, NEXT_COOKIE_PAIR_RE, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_NAME_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  PRIVATE_PLACEHOLDER_PATTERN = PRIVATE_REGION_PLACEHOLDER.replace(/\*/g, "\\*");
   MAX_REDACTOR_INPUT = 1024 * 1024;
   SCAN_TRUNCATED_MARKER = `
 
@@ -6185,6 +6409,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   FRONTMATTER_ITEM_RE = new RegExp(`^([ \\t]*-[ \\t]+)(${PLACEHOLDER_PATTERN}[^\\r\\n]*)$`, "gm");
   FRONTMATTER_FLOW_ITEM_RE = new RegExp(`([[{,][ \\t]*)(${PLACEHOLDER_PATTERN})(?=[ \\t]*[,\\]}])`, "g");
   COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
+  PRIVATE_COOKIE_NAME_RE = new RegExp(`(?:^|;)\\s{0,64}[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`);
   NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
   COOKIE_WORD_RE = /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:Set[-_]?)?Cookie(?:2|(s))?(?![A-Za-z0-9_-])/gi;
   LOGIN_NAME_RE = /^[^=]{0,256}(?:sess|auth|tok|key|csrf|login|user|pass|id=)/i;
@@ -10989,15 +11214,18 @@ function releaseReporting(lockTarget, release) {
     } catch {}
   }
 }
-var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, releaseReported, RELEASE_REPORTED_MAX = 256;
+var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, heldNotes, releaseReported, RELEASE_REPORTED_MAX = 256;
 var init_local_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
   init_fs_lock();
+  init_fs();
   init_lock_wait_allowance();
   init_store_engine();
+  init_store_paths();
   ABANDONED_WRITE_TEMP_MS = 10 * STORE_LOCK_STALE_MS;
   sweptTemps = new Set;
+  heldNotes = new Set;
   releaseReported = new Set;
 });
 
@@ -13599,6 +13827,9 @@ function stripBasenameDecoration(body) {
     s = s.slice(0, -".md".length);
   return s;
 }
+function isBrainArtifactId(target) {
+  return BRAIN_ID_RE.test(target);
+}
 function stripBrainIdPrefix(id) {
   return id.trim().replace(BRAIN_ID_PREFIX_RE, "").trim();
 }
@@ -13613,11 +13844,12 @@ function extractId(linkOrId) {
   const target = parseWikilink(stripped) ?? stripped;
   return ID_PREFIX_RE.test(target) ? target : undefined;
 }
-var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_PREFIX_RE, MEDIA_EXTENSIONS, LINK_REASON_RE, ID_PREFIX_RE;
+var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_RE, BRAIN_ID_PREFIX_RE, MEDIA_EXTENSIONS, LINK_REASON_RE, ID_PREFIX_RE;
 var init_wikilink = __esm(() => {
   init_text();
   ANCHORED_WIKILINK_RE = /^\[\[([^\]]+)\]\]/;
   EXACT_WIKILINK_RE = /^\[\[([^\]]+)\]\]$/;
+  BRAIN_ID_RE = /^(pref|ret|sig)-/;
   BRAIN_ID_PREFIX_RE = /^(?:pref-|ret-)/;
   MEDIA_EXTENSIONS = new Set([
     ".png",
@@ -13662,11 +13894,18 @@ function stem(filename) {
   const dot = filename.lastIndexOf(".");
   return dot > 0 ? filename.slice(0, dot) : filename;
 }
+function pathStem(relPath) {
+  return stem(relPath.slice(relPath.lastIndexOf("/") + 1));
+}
 var init_fs_utils = () => {};
 
 // src/core/vault.ts
 import { mkdirSync as mkdirSync18, readFileSync as readFileSync24, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
-import { dirname as dirname28, join as join37, relative as relative13 } from "node:path";
+import { dirname as dirname28, isAbsolute as isAbsolute12, join as join37, posix as posix11, relative as relative13 } from "node:path";
+function parseFrontmatterText(text) {
+  const [metadata, body] = parseFrontmatterTextWithNotices(text);
+  return [metadata, body];
+}
 function parseFrontmatterWithNotices(path, opts = {}) {
   const site = opts.site ?? FRONTMATTER_SITE;
   let text;
@@ -13690,7 +13929,7 @@ function parseFrontmatterTextWithNotices(raw, opts = {}) {
   const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
   const block = matchFrontmatterBlock(text);
   if (!block) {
-    return [{}, text.trim(), notices];
+    return [judgedFrontmatter({}, text, block), text.trim(), notices];
   }
   const fmBlock = block.block;
   const body = text.slice(block.length).trim();
@@ -13749,16 +13988,40 @@ function parseFrontmatterTextWithNotices(raw, opts = {}) {
     }
     metadata[key] = stripQuotes(value);
   }
-  return [metadata, body, notices];
+  return [judgedFrontmatter(metadata, text, block), body, notices];
 }
 function clipNoticeLine(line) {
   return line.length <= NOTICE_LINE_MAX ? line : line.slice(0, NOTICE_LINE_MAX) + NOTICE_LINE_ELLIPSIS;
 }
 function quotedNotes(meta) {
-  const { type, subject_a: a, subject_b: b } = meta;
-  return type === "tension" && typeof a === "string" && typeof b === "string" ? [a, b] : [];
+  const { type, subject_a: a, subject_b: b, source } = meta;
+  if (type === "tension" && typeof a === "string" && typeof b === "string")
+    return [a, b];
+  if (typeof source !== "string" || !PLEDGE_KEYS.every((key) => key in meta))
+    return [];
+  const page = pageNamedBy(source);
+  return page === null ? [] : [page];
 }
-function quotesReadable(meta, readable, declaring) {
+function restatedNote(meta) {
+  const { kind, source_path: source } = meta;
+  if (typeof kind !== "string" || !RESTATING_KINDS.includes(kind))
+    return null;
+  if (typeof source !== "string" || source.trim() === "" || source.includes("://"))
+    return null;
+  return pageNamedBy(source) ?? pageNamedBy(`${unlinked(source)}.md`);
+}
+function unlinked(source) {
+  return source.trim().replace(/^\[\[(.*)\]\]$/u, "$1").trim();
+}
+function pageNamedBy(source) {
+  const page = posix11.normalize(unlinked(source).replaceAll("\\", "/"));
+  return page.toLowerCase().endsWith(".md") ? page : null;
+}
+function quotesReadable(vault, meta, readable, declaring, exists) {
+  const named = restatedNote(meta);
+  const source = named !== null && isAbsolute12(named) ? vaultRelative(named, vault) : named;
+  if (source !== null && exists(source) && !readable(source))
+    return false;
   return quotedNotes(meta).every((subject) => {
     if (readable(subject))
       return true;
@@ -13789,18 +14052,137 @@ function listVaultPages(vaultDir, opts) {
     site: opts.site ?? LIST_VAULT_PAGES_SITE
   });
   const readable = walked.filter((w) => isRemotelyReadable(w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata), opts.reach));
-  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).map((w) => w.page);
+  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).filter((w) => opts.reach === TRANSPORT_REACH.local || !isGeneratedListRel(vaultRelative(w.page.path, vaultDir))).map((w) => w.page);
   pages.sort((a, b) => COLLATOR.compare(a.title.toLowerCase(), b.title.toLowerCase()));
   return pages;
 }
 function withQuotesReadable(vaultDir, walked, kept, reach) {
   const quotes = (w) => quotedNotes(w.page.metadata).length > 0;
-  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(quotes))
+  const repeats = (w) => quotes(w) || restatedNote(w.page.metadata) !== null;
+  if (isRemotelyReadable([REMOTE_DENY_VISIBILITY_TOKEN], reach) || !kept.some(repeats))
     return kept;
   const relOf = (w) => vaultRelative(w.page.path, vaultDir);
-  const shown = new Set(kept.filter((w) => !quotes(w)).map(relOf));
+  const keptByRel = new Map(kept.map((w) => [relOf(w), w]));
+  const rels = new Set(walked.map(relOf));
   const ids = declaredNoteIds(walked.map((w) => ({ rel: relOf(w), meta: w.page.metadata })));
-  return kept.filter((w) => quotesReadable(w.page.metadata, (rel) => shown.has(rel), (id) => ids.get(id) ?? []));
+  const shown = (w, asked) => quotesReadable(vaultDir, w.page.metadata, (rel) => {
+    const note = keptByRel.get(rel);
+    if (note === undefined || quotes(note) || asked.has(rel))
+      return false;
+    return shown(note, new Set([...asked, rel]));
+  }, (id) => ids.get(id) ?? [], (rel) => rels.has(rel));
+  return kept.filter((w) => shown(w, new Set));
+}
+function listVaultNotePaths(vaultDir, opts = {}) {
+  const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
+  const skipFiles = new Set((opts.skipFiles ?? DEFAULT_SKIP_FILES).map((f) => f.toLowerCase()));
+  const out = [];
+  walkBasenames(vaultDir, vaultDir, skipDirs, skipFiles, out, {
+    sink: opts.notices,
+    site: opts.site ?? LIST_VAULT_NOTE_PATHS_SITE
+  });
+  return out;
+}
+function vaultNoteNames(vault) {
+  const key = (name) => name.trim().normalize("NFC").toLowerCase();
+  let listed;
+  let byStem;
+  let byAlias;
+  const pathKey = new Map;
+  const paths = () => listed ??= listVaultNotePaths(vault, { skipFiles: [] });
+  const stems = () => {
+    if (byStem !== undefined)
+      return byStem;
+    byStem = new Map;
+    for (const rel of paths()) {
+      pathKey.set(rel, `/${key(rel)}`);
+      heldUnder(byStem, key(pathStem(rel)), rel);
+    }
+    return byStem;
+  };
+  const aliases = () => {
+    if (byAlias !== undefined)
+      return byAlias;
+    byAlias = new Map;
+    for (const rel of paths()) {
+      for (const alias of new Set(noteAliases(join37(vault, rel)).map(key))) {
+        heldUnder(byAlias, alias, rel);
+      }
+    }
+    return byAlias;
+  };
+  const byName = (name) => {
+    const held = stems().get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
+    if (held.length === 0 || !name.includes("/"))
+      return held;
+    const asked = `/${key(name)}.md`;
+    return held.filter((rel) => pathKey.get(rel).endsWith(asked));
+  };
+  return {
+    paths,
+    named: (name) => {
+      if (key(name) === "")
+        return [];
+      const held = byName(name);
+      return held.length > 0 ? held : aliases().get(key(name)) ?? [];
+    }
+  };
+}
+function heldUnder(index, name, rel) {
+  const held = index.get(name);
+  if (held === undefined)
+    index.set(name, [rel]);
+  else
+    held.push(rel);
+}
+function noteAliases(path) {
+  let text;
+  try {
+    text = readFileSync24(path, "utf8");
+  } catch {
+    return [];
+  }
+  const head = text.slice(0, matchFrontmatterBlock(text)?.length ?? 0);
+  if (!head.includes("aliases"))
+    return [];
+  const declared = parseFrontmatterText(head)[0]["aliases"];
+  return (Array.isArray(declared) ? declared : [declared]).filter((alias) => typeof alias === "string");
+}
+function walkBasenames(root, dir, skipDirs, skipFiles, out, notices) {
+  let entries;
+  try {
+    entries = readdirSync6(dir, { withFileTypes: true });
+  } catch (err) {
+    if (notices.sink !== undefined) {
+      emitDegradationNotice(notices.sink, {
+        code: DEGRADATION_CODE.vaultWalkEntrySkipped,
+        site: notices.site,
+        path: dir,
+        detail: `directory listing failed: ${err instanceof Error ? err.message : String(err)}`
+      });
+    }
+    return;
+  }
+  for (const entry of entries) {
+    const full = join37(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (skipDirs.has(entry.name))
+        continue;
+      walkBasenames(root, full, skipDirs, skipFiles, out, notices);
+      continue;
+    }
+    if (!entry.isFile())
+      continue;
+    if (notices.anyFile !== true && !entry.name.toLowerCase().endsWith(".md"))
+      continue;
+    if (skipFiles.has(entry.name.toLowerCase()))
+      continue;
+    const rel = relative13(root, full);
+    const parts = rel.split(/[\\/]/);
+    if (parts.some((p) => skipDirs.has(p)))
+      continue;
+    out.push(parts.join("/"));
+  }
 }
 function walk(root, dir, skipDirs, skipFiles, out, notices) {
   let entries;
@@ -13891,7 +14273,7 @@ function splitInlineArray(inner) {
   }
   return out;
 }
-var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, DOUBLE_QUOTED_ESCAPES;
+var BYTE_ORDER_MARK = 65279, DASH_ITEM_RE, MEDIA_EXTENSIONS2, DEFAULT_SKIP_DIRS, DEFAULT_SKIP_FILES, FRONTMATTER_SITE = "vault.parseFrontmatter", NOTICE_LINE_MAX = 120, NOTICE_LINE_ELLIPSIS = "…", HASHED_FALLBACK_RE, HASHED_SLUG_STEM_RE, LIST_VAULT_PAGES_SITE = "vault.listVaultPages", COLLATOR, UNMEASURABLE_PAGE_VISIBILITY, PLEDGE_KEYS, RESTATING_KINDS, LIST_VAULT_NOTE_PATHS_SITE = "vault.listVaultNotePaths", DOUBLE_QUOTED_ESCAPES;
 var init_vault = __esm(() => {
   init_fs();
   init_wikilink();
@@ -13899,6 +14281,8 @@ var init_vault = __esm(() => {
   init_fs_utils();
   init_integrity();
   init_path_safety();
+  init_paths();
+  init_path_constants();
   init_paths();
   init_paths();
   init_text();
@@ -13938,6 +14322,11 @@ var init_vault = __esm(() => {
   UNMEASURABLE_PAGE_VISIBILITY = Object.freeze([
     REMOTE_DENY_VISIBILITY_TOKEN
   ]);
+  PLEDGE_KEYS = Object.freeze(["due", "evidence", "fulfilled"]);
+  RESTATING_KINDS = Object.freeze([
+    "brain-distillation",
+    "brain-source"
+  ]);
   DOUBLE_QUOTED_ESCAPES = Object.freeze({
     "\\": "\\",
     '"': '"',
@@ -13949,19 +14338,22 @@ var init_vault = __esm(() => {
 });
 
 // src/core/store/private-page.ts
+import { readFileSync as readFileSync25 } from "node:fs";
 function isPrivateFrontmatter(frontmatter) {
   return remoteDenyVisibilityTokens(frontmatter).includes(REMOTE_DENY_VISIBILITY_TOKEN);
 }
 function isPrivatePageFile(path) {
-  const [frontmatter, , notices] = parseFrontmatterWithNotices(path);
-  if (notices.some((n) => n.code === DEGRADATION_CODE.frontmatterUnreadable))
+  let text;
+  try {
+    text = readFileSync25(path, "utf8");
+  } catch {
     return true;
-  return isPrivateFrontmatter(frontmatter);
+  }
+  return isPrivateFrontmatter(parseFrontmatterText(text)[0]);
 }
 var init_private_page = __esm(() => {
   init_paths();
   init_paths();
-  init_integrity();
   init_vault();
 });
 
@@ -14349,7 +14741,7 @@ var init_viewed_read = __esm(() => {
 
 // src/core/store/shard-quarantine.ts
 import { createHash as createHash11 } from "node:crypto";
-import { closeSync as closeSync17, readFileSync as readFileSync25, readSync as readSync10, statSync as statSync23 } from "node:fs";
+import { closeSync as closeSync17, readFileSync as readFileSync26, readSync as readSync10, statSync as statSync23 } from "node:fs";
 import { join as join38, resolve as resolve24 } from "node:path";
 function ledgerPath2(root, dirs) {
   const key = createHash11("sha256").update(resolve24(root)).digest("hex").slice(0, 32);
@@ -14622,14 +15014,14 @@ var init_store_entities = __esm(() => {
 });
 
 // src/core/store/store-privacy.ts
-import { posix as posix11 } from "node:path";
+import { posix as posix12 } from "node:path";
 function judgesFromStore(vault, configPath) {
   return isStoreOnly({ vault, ...configPath !== undefined ? { configPath } : {} });
 }
 function signalIdOf(ref) {
   const trimmed = ref.trim();
   const target = (parseWikilink(trimmed) ?? trimmed).split("|")[0].split("#")[0].trim();
-  const base = posix11.basename(target.replaceAll("\\", "/")).replace(/\.md$/, "");
+  const base = posix12.basename(target.replaceAll("\\", "/")).replace(/\.md$/, "");
   return SIGNAL_ID_RE2.test(base) ? base : undefined;
 }
 function storePreferenceIdIsPrivate(id, configPath) {
@@ -14845,7 +15237,7 @@ var init_version = __esm(() => {
 });
 
 // src/core/store/device-state-files.ts
-import { readFileSync as readFileSync26 } from "node:fs";
+import { readFileSync as readFileSync27 } from "node:fs";
 import { join as join39 } from "node:path";
 function repairsDir(deviceStateDir) {
   return join39(deviceStateDir, REPAIRS_DIR);
@@ -14855,7 +15247,7 @@ function repairsPath(deviceStateDir, file) {
 }
 function readJsonObject(path) {
   try {
-    const parsed = JSON.parse(readFileSync26(path, "utf8"));
+    const parsed = JSON.parse(readFileSync27(path, "utf8"));
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
@@ -14965,7 +15357,7 @@ var init_requirement_gate = __esm(() => {
 });
 
 // src/core/store/process-lock.ts
-import { readFileSync as readFileSync27, statSync as statSync26, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
+import { readFileSync as readFileSync28, statSync as statSync26, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
 function parseHolder(text) {
   try {
     const v = JSON.parse(text);
@@ -14986,7 +15378,7 @@ function readHolder(path) {
   let mtimeMs;
   try {
     mtimeMs = statSync26(path).mtimeMs;
-    text = readFileSync27(path, "utf8");
+    text = readFileSync28(path, "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
       return { kind: "absent" };
@@ -15621,7 +16013,7 @@ var init_read_context = __esm(() => {
 });
 
 // src/core/store/read/memory-ids.ts
-import { posix as posix12 } from "node:path";
+import { posix as posix13 } from "node:path";
 function contextOf(vault, configPath) {
   return { vault, ...configPath !== undefined ? { configPath } : {} };
 }
@@ -15636,10 +16028,10 @@ function memoryEntities(context) {
 }
 function preferencePageRel(slug, retired) {
   const id = `${retired ? RETIRED_PREFIX : PREFERENCE_PREFIX}${slug}`;
-  return posix12.join(retired ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL, `${id}${PAGE_EXT}`);
+  return posix13.join(retired ? BRAIN_RETIRED_REL : BRAIN_PREFERENCES_REL, `${id}${PAGE_EXT}`);
 }
 function signalPageRel(id, state) {
-  return posix12.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
+  return posix13.join(SIGNAL_FOLDER[state], `${id}${PAGE_EXT}`);
 }
 function memoryRelOf(entities, id) {
   if (entities === null)
@@ -15674,7 +16066,7 @@ var init_memory_ids = __esm(() => {
 });
 
 // src/core/brain/artifact-ref-resolve.ts
-import { isAbsolute as isAbsolute12, join as join41 } from "node:path";
+import { isAbsolute as isAbsolute13, join as join41 } from "node:path";
 import { existsSync as existsSync9, statSync as statSync28 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
@@ -15728,8 +16120,8 @@ function laneRefMatch(vault, ref, scope = artifactRefScope(vault)) {
     const spelled = posixRel(unbracket(ref));
     if (spelled.length === 0)
       return NO_LANE_REF;
-    const bare = isAbsolute12(spelled) ? vaultRelative(spelled, vault) : spelled;
-    if (bare.length === 0 || isAbsolute12(bare))
+    const bare = isAbsolute13(spelled) ? vaultRelative(spelled, vault) : spelled;
+    if (bare.length === 0 || isAbsolute13(bare))
       return NO_LANE_REF;
     const canonical = canonicalLaneSpelling(bare);
     if (!laneShaped(canonical))
@@ -15896,7 +16288,7 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
   const spelled = posixRel(unbracket(ref));
   if (spelled.length === 0)
     return null;
-  const bare = canonicalLaneSpelling(isAbsolute12(spelled) ? vaultRelative(spelled, vault) : spelled);
+  const bare = canonicalLaneSpelling(isAbsolute13(spelled) ? vaultRelative(spelled, vault) : spelled);
   if (bare.length === 0)
     return null;
   if (bare.endsWith(MARKDOWN_EXT))
@@ -16005,7 +16397,7 @@ function logRefsNamePrivatePage(vault, refs, guessed, configPath) {
     return refsNamePrivatePage(vault, refs, guessed, vault === null || judgesFromStore(vault, configPath), undefined, configPath);
   }
   const fromStore = batchFromStore(batch, vault, configPath);
-  return refsNamePrivatePage(vault, refs, guessed, fromStore, batchScope(batch, vault, fromStore, configPath), configPath);
+  return refsNamePrivatePage(vault, refs, guessed, fromStore, batchScope(batch, vault, fromStore, configPath), configPath, batchNotes(batch, vault));
 }
 function privacyContextKey(vault, configPath) {
   return JSON.stringify([vault, configPath]);
@@ -16019,6 +16411,16 @@ function batchFromStore(b, vault, configPath) {
   }
   return fromStore;
 }
+function batchNotes(b, vault) {
+  if (vault === null)
+    return;
+  let notes = b.notes.get(vault);
+  if (notes === undefined) {
+    notes = vaultNoteNames(vault);
+    b.notes.set(vault, notes);
+  }
+  return notes;
+}
 function batchScope(b, vault, fromStore, configPath) {
   if (vault === null)
     return;
@@ -16030,7 +16432,14 @@ function batchScope(b, vault, fromStore, configPath) {
   }
   return scope;
 }
-function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath) {
+function linkedNotes(notes, ref) {
+  const body = ANCHORED_WIKILINK_RE.exec(ref.trim())?.[1];
+  if (body === undefined)
+    return [];
+  const target = stripWikilinkDecoration(body).replaceAll("\\", "/").replace(/\.md$/iu, "");
+  return NO_NOTE_RE.test(target) || isBrainArtifactId(target) ? [] : notes.named(target);
+}
+function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath, notes = vault === null ? undefined : vaultNoteNames(vault)) {
   let guessSpared = guessed === undefined;
   for (const ref of refs) {
     if (ref === undefined || ref === "")
@@ -16071,6 +16480,11 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath)
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
+    if (rel === null || !existsSync10(resolve25(vault, rel))) {
+      const named = notes === undefined ? [] : linkedNotes(notes, ref);
+      if (named.some((path) => isPrivatePageFile(resolve25(vault, path))))
+        return true;
+    }
     if (rel === null)
       continue;
     const abs = resolve25(vault, rel);
@@ -16079,7 +16493,7 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath)
   }
   return false;
 }
-var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false;
+var PAGE_EXTENSION = ".md", PREFERENCE_DIRS, batch = null, judgingOff = false, NO_NOTE_RE;
 var init_reference_privacy = __esm(() => {
   init_artifact_ref_resolve();
   init_paths();
@@ -16095,6 +16509,7 @@ var init_reference_privacy = __esm(() => {
   init_private_region();
   init_store_privacy();
   PREFERENCE_DIRS = new Set([BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL]);
+  NO_NOTE_RE = /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
 });
 
 // src/core/vault-adapter/vault-binding.ts
@@ -16103,7 +16518,7 @@ import {
   existsSync as existsSync11,
   mkdirSync as mkdirSync19,
   readdirSync as readdirSync7,
-  readFileSync as readFileSync28,
+  readFileSync as readFileSync29,
   realpathSync as realpathSync8,
   renameSync as renameSync3,
   statSync as statSync30
@@ -16151,7 +16566,7 @@ function readBindingEntries(path) {
     if (attempt > 0)
       sleepSync(READ_RETRY_MS2);
     try {
-      text = readFileSync28(path, "utf8");
+      text = readFileSync29(path, "utf8");
     } catch (err) {
       if (err.code === "ENOENT")
         return [];
@@ -16288,7 +16703,7 @@ var init_operation_scope = __esm(() => {
 });
 
 // src/core/store/dual-write.ts
-import { readFileSync as readFileSync29, realpathSync as realpathSync9 } from "node:fs";
+import { readFileSync as readFileSync30, realpathSync as realpathSync9 } from "node:fs";
 function isSameStore(handle, identity) {
   if (handle.storeId !== identity.storeId)
     return false;
@@ -16309,7 +16724,7 @@ function isDualWriteEnabled(configPath) {
 }
 function readDualWriteStatus(path = dualWriteStatusPath()) {
   try {
-    const parsed = JSON.parse(readFileSync29(path, "utf8"));
+    const parsed = JSON.parse(readFileSync30(path, "utf8"));
     return {
       failures: typeof parsed.failures === "number" ? parsed.failures : 0,
       skipped_no_device: typeof parsed.skipped_no_device === "number" ? parsed.skipped_no_device : 0,
@@ -16544,7 +16959,7 @@ var init_dual_write = __esm(() => {
 });
 
 // src/core/store/store-identity.ts
-import { mkdirSync as mkdirSync20, readFileSync as readFileSync30 } from "node:fs";
+import { mkdirSync as mkdirSync20, readFileSync as readFileSync31 } from "node:fs";
 import { dirname as dirname31, join as join43 } from "node:path";
 function storeIdentityPath(dirs = processDirsEnv()) {
   return join43(storesStateDir(dirs), STORE_IDENTITY_FILE2);
@@ -16558,7 +16973,7 @@ function isBinding2(value) {
 function readBindingsStrict(path) {
   let text;
   try {
-    text = readFileSync30(path, "utf8");
+    text = readFileSync31(path, "utf8");
   } catch (err) {
     return err.code === "ENOENT" ? [] : null;
   }
@@ -16648,7 +17063,7 @@ var init_store_identity = __esm(() => {
 });
 
 // src/core/store/store-write.ts
-import { mkdirSync as mkdirSync21, readFileSync as readFileSync31 } from "node:fs";
+import { mkdirSync as mkdirSync21, readFileSync as readFileSync32 } from "node:fs";
 import { dirname as dirname32, join as join44 } from "node:path";
 function tellable(reason, detail) {
   const hidden = reason === "store-error" && PRIVATE_PATH_RE.test(detail) && privateWithheld();
@@ -16737,7 +17152,7 @@ function storeWriteStatusPath(dirs = processDirsEnv()) {
 }
 function readStoreWriteStatus(path = storeWriteStatusPath()) {
   try {
-    const parsed = JSON.parse(readFileSync31(path, "utf8"));
+    const parsed = JSON.parse(readFileSync32(path, "utf8"));
     return {
       failures: typeof parsed.failures === "number" ? parsed.failures : 0,
       last_reason: typeof parsed.last_reason === "string" && Object.hasOwn(REMEDIES, parsed.last_reason) ? parsed.last_reason : null,
@@ -17238,7 +17653,7 @@ import {
   closeSync as closeSync19,
   fsyncSync as fsyncSync8,
   openSync as openSync15,
-  readFileSync as readFileSync32,
+  readFileSync as readFileSync33,
   unlinkSync as unlinkSync12,
   writeSync as writeSync8
 } from "node:fs";
@@ -17322,7 +17737,7 @@ function hasEnvelopeShape(parsed) {
 function isEnvelopeFile(keyPath) {
   let bytes;
   try {
-    bytes = readFileSync32(keyPath);
+    bytes = readFileSync33(keyPath);
   } catch {
     return false;
   }
@@ -17338,7 +17753,7 @@ function isEnvelopeBytes(bytes) {
 function readEnvelope(keyPath) {
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync32(keyPath, "utf8"));
+    parsed = JSON.parse(readFileSync33(keyPath, "utf8"));
   } catch (err) {
     throw new SecretEnvelopeError(ENVELOPE_REFUSAL_CODES.malformed, keyPath, `not parseable as an envelope: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -17534,7 +17949,7 @@ import {
   existsSync as existsSync12,
   mkdirSync as mkdirSync23,
   openSync as openSync16,
-  readFileSync as readFileSync33,
+  readFileSync as readFileSync34,
   writeFileSync as writeFileSync7,
   writeSync as writeSync9
 } from "node:fs";
@@ -17568,7 +17983,7 @@ function loadOrCreateKey(keyPath, protectToOwner) {
       }
     }
     ensureSyncExclusionMarker(keyDir, protectToOwner);
-    const key = readFileSync33(keyPath);
+    const key = readFileSync34(keyPath);
     if (isEnvelopeBytes(key))
       return heldKeyOrRefusal(keyPath);
     if (key.length !== KEY_BYTES) {
@@ -17670,7 +18085,7 @@ import {
   chmodSync as chmodSync6,
   existsSync as existsSync13,
   readdirSync as readdirSync8,
-  readFileSync as readFileSync34,
+  readFileSync as readFileSync35,
   renameSync as renameSync4,
   statSync as statSync31,
   writeFileSync as writeFileSync8
@@ -17944,7 +18359,7 @@ function readStore(vault, protectToOwner) {
 `);
     }
   }
-  const parsed = JSON.parse(readFileSync34(path, "utf8"));
+  const parsed = JSON.parse(readFileSync35(path, "utf8"));
   if (parsed === null || typeof parsed !== "object" || parsed.version !== SECRETS_SCHEMA_VERSION) {
     throw new Error(`secrets store is corrupt or from a newer version: ${path}`);
   }
@@ -18107,14 +18522,14 @@ var EGRESS_SITES = Object.freeze({
     verb: "o2b search index (embedding provider)",
     module: "src/core/search/embeddings/openai-compat.ts",
     redaction: R.unscannedNetworkPayload,
-    reason: "the largest and most continuous egress in this product: every indexed chunk BODY " + "is POSTed verbatim to whichever endpoint the operator configured, for every " + "reindex, and nothing scans it. It is declared unscanned rather than wired to the " + "guard because redaction here would corrupt the thing being built - a vector " + "computed over a placeholder is a vector for the placeholder, so the chunk would " + "come back unfindable while the index reported success, which is a silent failure " + "where this one is at least a stated exposure. The controls that do exist are " + "the operator's: semantic search is off until an endpoint and a key are configured, " + "and the endpoint is whichever host they name, including a local one. The request " + "also carries any extra body fields the operator declared in `embedding_extra_body`, " + "verbatim, next to the owned model, input and encoding fields."
+    reason: "the largest and most continuous egress in this product: the BODY of every indexed " + "chunk that may leave the machine is POSTed to whichever endpoint the operator " + "configured, and nothing scans it for secrets. An endpoint on another machine gets " + "no text of a private page, of a page whose visibility cannot be told, of the logs, " + "digests and store records, of a `<private>` region, or of a page that repeats one of " + "these: the indexer leaves those out " + "before it asks for a vector. A loopback endpoint gets every chunk. It is declared unscanned rather than wired to the " + "guard because redaction here would corrupt the thing being built - a vector " + "computed over a placeholder is a vector for the placeholder, so the chunk would " + "come back unfindable while the index reported success, which is a silent failure " + "where this one is at least a stated exposure. The controls that do exist are " + "the operator's: semantic search is off until an endpoint and a key are configured, " + "and the endpoint is whichever host they name, including a local one. The request " + "also carries any extra body fields the operator declared in `embedding_extra_body`, " + "verbatim, next to the owned model, input and encoding fields."
   },
   "search-embedding-zeroentropy": {
     id: "search-embedding-zeroentropy",
     verb: "o2b search index (zeroentropy provider)",
     module: "src/core/search/embeddings/zeroentropy.ts",
     redaction: R.unscannedNetworkPayload,
-    reason: "the same chunk bodies as the OpenAI-compatible provider, to a second vendor's " + "embed endpoint under the same operator-configured base URL. Listed separately " + "rather than folded into one 'embedding' entry because the census keys on the " + "module, and a provider that stops being reachable from the resolver would " + "otherwise leave a declaration covering a path nobody can find."
+    reason: "the same chunk bodies as the OpenAI-compatible provider, private text left out the " + "same way, to a second vendor's embed endpoint under the same operator-configured base URL. Listed separately " + "rather than folded into one 'embedding' entry because the census keys on the " + "module, and a provider that stops being reachable from the resolver would " + "otherwise leave a declaration covering a path nobody can find."
   },
   "search-rerank-cross-encoder": {
     id: "search-rerank-cross-encoder",
@@ -18315,7 +18730,7 @@ function probeVaultDirectory(vault) {
 init_connection_context();
 
 // src/core/install/launcher-check.ts
-import { lstatSync as lstatSync18, readFileSync as readFileSync36 } from "node:fs";
+import { lstatSync as lstatSync18, readFileSync as readFileSync37 } from "node:fs";
 import { join as join52 } from "node:path";
 
 // src/core/install/installed-version.ts
@@ -18329,10 +18744,10 @@ import {
   readSync as readSync11,
   realpathSync as realpathSync11
 } from "node:fs";
-import { basename as basename19, dirname as dirname37, isAbsolute as isAbsolute13, join as join49, relative as relative15, resolve as resolve30 } from "node:path";
+import { basename as basename19, dirname as dirname37, isAbsolute as isAbsolute14, join as join49, relative as relative15, resolve as resolve30 } from "node:path";
 
 // src/core/install/origin.ts
-import { readFileSync as readFileSync35, realpathSync as realpathSync10 } from "node:fs";
+import { readFileSync as readFileSync36, realpathSync as realpathSync10 } from "node:fs";
 import { dirname as dirname36, join as join48, resolve as resolve29 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
@@ -18359,7 +18774,7 @@ function packageRootFrom(start) {
   let current = resolve29(start);
   while (true) {
     try {
-      const manifest = JSON.parse(readFileSync35(join48(current, "package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync36(join48(current, "package.json"), "utf8"));
       if (manifest.name === "open-second-brain")
         return realpathSync10(current);
     } catch {}
@@ -18371,7 +18786,7 @@ function packageRootFrom(start) {
 }
 function installOrigin() {
   const root = packageRootFrom(dirname36(fileURLToPath2(import.meta.url)));
-  const manifest = JSON.parse(readFileSync35(join48(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync36(join48(root, "package.json"), "utf8"));
   if (typeof manifest.version !== "string")
     throw new Error("Open Second Brain package version is missing");
   return { kind: classifyOrigin(root), root, version: manifest.version };
@@ -18410,14 +18825,14 @@ function recordReasonText(reason, path) {
 function versionFolderReasonText(reason, path) {
   return `${path} ${FOLDER_TEXTS[reason]}`;
 }
-var posix13 = process.platform !== "win32";
+var posix14 = process.platform !== "win32";
 function processUid() {
-  if (!posix13)
+  if (!posix14)
     return null;
   return typeof process.geteuid === "function" ? process.geteuid() : null;
 }
 function processGid() {
-  if (!posix13)
+  if (!posix14)
     return null;
   return typeof process.getegid === "function" ? process.getegid() : null;
 }
@@ -18455,7 +18870,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     const opened = fstatSync13(fd);
     if (!opened.isFile())
       return null;
-    if (posix13 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
+    if (posix14 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
       return null;
     if (opened.size > maxBytes)
       return null;
@@ -18486,7 +18901,7 @@ function trustedManifestVersion(real, identity) {
     return { reason: "manifest-link" };
   if (!seen.isFile())
     return { reason: "manifest" };
-  if (posix13 && !ownedByUser(seen, identity))
+  if (posix14 && !ownedByUser(seen, identity))
     return { reason: "owner" };
   const text = readSeenFile(path, seen, MANIFEST_MAX_BYTES);
   const version = text === null ? null : manifestVersionOf(text);
@@ -18501,7 +18916,7 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
     return { reason: "link" };
   if (parseVersion(basename19(real)) === null)
     return { reason: "not-a-version" };
-  if (posix13) {
+  if (posix14) {
     try {
       if (!ownedByUser(lstatSync15(real), identity))
         return { reason: "owner" };
@@ -18567,7 +18982,7 @@ function unusableRecord(location, layout, reason) {
   };
 }
 function absoluteProjectPath(path) {
-  return posix13 ? isAbsolute13(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
+  return posix14 ? isAbsolute14(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
 }
 function entryScope(value) {
   return value === "user" || value === "project" || value === "local" ? value : null;
@@ -18589,7 +19004,7 @@ function readInstallRecord(root, options) {
     return unusableRecord(location, "plugin-cache", "link");
   if (!stat.isFile())
     return unusableRecord(location, "plugin-cache", "not-a-file");
-  if (posix13) {
+  if (posix14) {
     if (!ownedByUser(stat, identity))
       return unusableRecord(location, "plugin-cache", "owner");
     if ((stat.mode & 2) !== 0)
@@ -19012,7 +19427,7 @@ function statOf(path) {
 }
 function textOf(path) {
   try {
-    return readFileSync36(path, "utf8");
+    return readFileSync37(path, "utf8");
   } catch {
     return null;
   }
@@ -19116,7 +19531,7 @@ import {
   lstatSync as lstatSync19,
   mkdirSync as mkdirSync25,
   openSync as openSync18,
-  readFileSync as readFileSync37,
+  readFileSync as readFileSync38,
   rmSync as rmSync2,
   statSync as statSync32,
   writeSync as writeSync10,
@@ -19632,7 +20047,7 @@ function loadJsonManifest(path, name) {
   }
   let data;
   try {
-    data = JSON.parse(readFileSync37(path, "utf8"));
+    data = JSON.parse(readFileSync38(path, "utf8"));
   } catch (exc) {
     return {
       result: {
@@ -19758,7 +20173,7 @@ function checkHermesManifest(path) {
   }
   let text;
   try {
-    text = readFileSync37(path, "utf8");
+    text = readFileSync38(path, "utf8");
   } catch (exc) {
     return {
       name: "hermes_manifest",
@@ -19905,7 +20320,7 @@ function doctor(opts) {
 }
 
 // src/openclaw/identity-reminder.ts
-import { readFileSync as readFileSync38 } from "node:fs";
+import { readFileSync as readFileSync39 } from "node:fs";
 import { dirname as dirname41, resolve as resolve34 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var COMMON_TEMPLATE = "identity-reminder.txt";
@@ -19932,7 +20347,7 @@ function loadReminderTemplate() {
   if (commonTemplateCache !== undefined)
     return commonTemplateCache;
   try {
-    commonTemplateCache = readFileSync38(TEMPLATE_PATH, "utf8").trimEnd();
+    commonTemplateCache = readFileSync39(TEMPLATE_PATH, "utf8").trimEnd();
     return commonTemplateCache;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -19949,7 +20364,7 @@ function tryReadTargetTemplate(target) {
     return cached;
   let body;
   try {
-    body = readFileSync38(PER_TARGET_PATHS[target], "utf8").trimEnd();
+    body = readFileSync39(PER_TARGET_PATHS[target], "utf8").trimEnd();
   } catch (err) {
     if (err.code !== "ENOENT")
       throw err;

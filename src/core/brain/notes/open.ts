@@ -46,6 +46,7 @@ export interface NotesSessionGroup
       | "approveSession"
       | "openArtifactSession"
       | "sessionEnvelope"
+      | "sessionTargetWithheld"
     >,
     Pick<
       typeof import("./write-session/panel.ts"),
@@ -265,6 +266,7 @@ export function openNotes(): NotesHandle {
         approveSession: engine.approveSession,
         openArtifactSession: engine.openArtifactSession,
         sessionEnvelope: engine.sessionEnvelope,
+        sessionTargetWithheld: engine.sessionTargetWithheld,
         dispatchSubmit: panel.dispatchSubmit,
         openPanelSession: panel.openPanelSession,
         submitToPanelSession: panel.submitToPanelSession,

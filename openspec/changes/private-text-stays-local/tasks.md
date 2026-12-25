@@ -1,0 +1,47 @@
+# Tasks
+
+- [x] 1. Failing on the code before the change: a provider that records every text, over the incremental index, the rebuild, the backfill, a retry, the benchmark index, a second hosted provider and the three duplicate finders, with an open page, private pages, pages whose visibility cannot be told, a private region, a log page, a store record and a tension.
+- [x] 2. The same for a page that becomes private, one that becomes public, and one marked private during a run.
+- [x] 3. The same for network addresses, look-alike names and a proxy in front of a loopback host. Loopback hosts pass before and after.
+- [x] 4. The rule at the sender, and the finders.
+- [x] 5. The counts in index, status, check, backfill, the tool server and the doctor.
+- [x] 6. The rank of a page left out, in both fusion modes.
+- [x] 7. A search without a hit does not call the index unfinished because of text left out.
+- [x] 8. Documents, feature catalog, skill, changelog.
+- [x] 9. Pages that repeat a page: tensions, pledges, distillations, ingest summaries, the profile page; the detector without private regions.
+- [x] 10. The reranker, the rerank probe, the recall filter, labels, duplicates, entity names, tensions and skills with a hosted model, each failing before; with a model on this machine each as before.
+- [x] 11. Ordinary tags and aliases are no mark; unusual keys and a head after a comment are.
+- [x] 12. Private regions longer than a chunk: lines, lists, tables, code, line ends, callouts. Redirects, contradicting exemptions, a handed-in plan, store records.
+- [x] 13. No number of a remote answer gives the count away.
+- [x] 14. Status, a search without a hit, an index run without changes and a backfill measured on some thousand pages.
+- [x] 15. The lists over the vault: each generated page through the command that writes it, for the embedding provider, a hosted reranker and decision model, and a remote reader; the rows two tools show.
+- [x] 16. Label suggestions for a page that repeats a private note.
+- [x] 17. Markers in a private note, in a note with an unclear visibility, in a private region and in an open note, as a line and as a block: the signal, the rule, the fact, the skill, and the same in a conversation.
+- [x] 18. The check of a head measured by the lines it looks at.
+- [x] 19. A decision model on this machine behind a proxy, for each use that sends private records.
+- [x] 20. A preference of the private part of the store in the duplicate check, and the other conditions no test had held.
+- [x] 21. Each writer that names or repeats another page, with a private one behind it: the merge of rules and of entities, the evidence of a rule, the triggers, commit drafts and the list of decisions, a stub, a handoff, the page of a retired rule after a rollback.
+- [x] 22. A mark the reader cannot parse, through every writer that replaces the page or takes the visibility of its source.
+- [x] 23. The forms of a head that cannot be told and the harmless ones, for a remote and a local reader; each tool for a remote caller with such a page beside a private one; the answers compared with those over a private page and over none; text indexed before the mark was set.
+- [x] 24. The consolidating lint with an old pointer to a private page, from an open and from a private page.
+- [x] 25. A remote search and a remote list over 3,000 pages, before and after.
+- [x] 26. The writers searched a second time from every durable write back to its command: captures, the repair lane, retired duplicates, derived facts, the link format, the nightly enrichment, bridges, hallways and the source section of an entity, each with an open and a private page, and the store-only forms of the first three.
+- [x] 27. The files two commands load, held at what they loaded before the change.
+- [x] 28. What this machine prepares and a remote reader reads later: both packs with the links of an open page, receipts, outcomes, claims, triggers, findings, the list of missing links and the agent queries, each with a private page, an unclear one and one made private after the record was written.
+- [x] 29. A page that repeats a digest, a list, a log, a store record or a file outside the vault, for a model on this machine.
+- [x] 30. Every tool of the server that writes, run over a brain with a private page, an unclear one and a private region in each lane, with the pages as files and in the store alone: no private word on an open page or in the shared part. The tools come from the registry of the server.
+- [x] 31. The same for the commands, from the census of commands that write; the ones that are not run are named with a reason.
+- [x] 32. Each writer that renders a page again, over a page whose mark cannot be read.
+- [x] 33. A second block of fields and a conflict around the whole file; the warning of the diagnosis; the pages a knowledge pack leaves out.
+- [x] 34. Every tool and every resource the server lists, asked by a remote reader about a private page, one with an unreadable mark, one marked later and an open page that links to them: a name that is nowhere gets the same answer, and a tool or a resource without a case fails the test. A write session on such a page.
+- [x] 35. One lookup of a note by path, name, heading and alias for the writers that judge what a page cites and the readers that judge what it names; each spelling in the writers' table.
+- [x] 36. The two warnings about marks in the diagnosis of a machine with the store alone, and after a brain moved there.
+- [x] 37. A pack of a brain without a private page, compared byte by byte with the text as written; the folder of a hygiene finding; the mark of an exported page.
+- [x] 38. Private regions of open pages in every answer to a remote reader, whole and cut by a search window, with an open page of every lane in the test over all tools and resources.
+- [x] 39. A second vault with a private region in the test over all tools; a page of it that cannot be read.
+- [x] 40. Each tool that replaces a text, over a page with a private region, for a remote and a local caller; the test over all tools fails when a call takes a region out of a page.
+- [x] 41. Links, a label, a tag, a heading and an anchor inside a region in the same test; each tool there answers at least once or says why not.
+- [x] 42. A region inside a region, an open line that a region repeats, a page of many regions measured by the lines looked at, a source named by a note's name or by an alias with a colon.
+- [x] 43. The refusal with its code from the tools that make a page from a source; the outcome and the rationale of a decision, the title, description and goal of a topic; pinned text changed around a private part on this machine.
+- [x] 44. A private part inside or beside a login cookie or another secret, taken out in either order; a line cut from a page after its secrets were hidden; a field without white space.
+- [x] 45. The file that says what the vault is for, private as a whole and with a private part, in `brain_context` and in the test over all tools, resources and the answer to a new connection.
