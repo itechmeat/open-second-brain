@@ -187,7 +187,7 @@ describe("running is what the service manager says", () => {
     expect([needed("2.6.4"), needed("2.7.0"), needed("2.6.3")]).toEqual([false, true, true]);
   });
 
-  test("a record of another process, no record and no unit all read as not running", () => {
+  test("without a unit nothing runs, whatever the record says", () => {
     const nothing = {
       running: false,
       pid: null,
@@ -200,14 +200,14 @@ describe("running is what the service manager says", () => {
     };
     const at = (service: typeof runs, record: NetworkServerRecord | null) =>
       networkServerReadout({ service, record, installed: "2.7.0" });
-    expect(at(runs, { ...RECORD, pid: 4243 })).toEqual(nothing);
-    expect(at(runs, null)).toEqual(nothing);
+    expect(at(none, { ...RECORD, pid: 4243 })).toEqual(nothing);
+    expect(at(none, null)).toEqual(nothing);
     expect(at(none, RECORD)).toEqual(nothing);
   });
 
-  test("a started service with a process and no record of it runs, without an address or a version", () => {
+  test("a service with a process and no record of it runs, without an address or a version", () => {
     const at = (service: typeof runs, record: NetworkServerRecord | null) =>
-      networkServerReadout({ service, record, installed: "2.7.0", started: true });
+      networkServerReadout({ service, record, installed: "2.7.0" });
     const silent = {
       running: true,
       pid: 4242,

@@ -2,7 +2,8 @@
  * `o2b mcp token` (write-side-trust, Task 14).
  *
  * The management sub-dispatcher riding the `mcp` command: mint, limit,
- * rotate, revoke, and list the named per-agent MCP tokens. This is the
+ * rotate, revoke, and list the named per-agent MCP tokens. `mint`, `limit`
+ * and `rotate` are the owner's commands (`OWNER_VERBS`). This is the
  * store's operator surface - the transport reads the same store per
  * request, so a limit, rotation or revocation here lands on a running
  * server's NEXT request with no restart.
@@ -48,6 +49,7 @@ import { CliError, parseFlags } from "../argparse.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { loadHttpTransport } from "../../core/serving/index.ts";
 import { isoSecondAt } from "../../core/paths/index.ts";
+import { OWNER_CALL_HELP, OWNER_STATEMENT_FLAG } from "../../core/store/constants.ts";
 
 /** Every code this dispatcher can return, named once. */
 export const TOKEN_EXIT = Object.freeze({
@@ -221,6 +223,13 @@ export async function handleMcpTokenCommand(argv: ReadonlyArray<string>): Promis
   const verb = argv[0]!;
   const rest = argv.slice(1);
   switch (verb) {
+    case "-h":
+    case "--help":
+      process.stdout.write(
+        `usage: o2b mcp token <${MCP_TOKEN_VERBS.join("|")}>\nOf mint, limit and rotate:\n` +
+          OWNER_CALL_HELP,
+      );
+      return TOKEN_EXIT.ok;
     case "mint":
       return await tokenMint(rest);
     case "limit":
@@ -392,7 +401,7 @@ async function tokenRotate(argv: string[]): Promise<number> {
     emitNextStep(
       "mcp-token-ended",
       { command: "mcp", argv: ["token", "rotate", ...argv], jsonRequested: false },
-      `o2b mcp token limit --name ${record.name} --expires <value>`,
+      `o2b mcp token limit --name ${record.name} --expires <value> ${OWNER_STATEMENT_FLAG}`,
     );
   }
   return TOKEN_EXIT.ok;
@@ -448,7 +457,12 @@ async function tokenList(argv: string[]): Promise<number> {
   }
   const vault = vaultFromFlags(flags);
   if (vault === "") return usage(`o2b mcp token list: ${VAULT_NOT_CONFIGURED_REASON}`);
-  const records = listAgentTokens(vault, configFlag(flags) ?? defaultConfigPath(), restrictToOwner);
+  let records: McpTokenRecord[];
+  try {
+    records = listAgentTokens(vault, configFlag(flags) ?? defaultConfigPath(), restrictToOwner);
+  } catch (e) {
+    return storeFailure(e);
+  }
   if (records.length === 0) {
     process.stdout.write("tokens: no tokens minted\n");
     return TOKEN_EXIT.ok;

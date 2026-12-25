@@ -230,13 +230,17 @@ describe("the context of a token that may only read", () => {
       expect(readFileSync(activeOf(h), "utf8")).toContain(RULE);
       expect(written["counts"]).toEqual(read["counts"]);
 
-      // A file that says what a render says now keeps its stamp.
+      // A file that says what a render says now keeps its stamp. Below local
+      // reach the stamp is the call's own: one that depended on the file would
+      // tell that a rule this reader cannot see changed.
       const current = readFileSync(activeOf(h), "utf8");
       writeFileSync(
         activeOf(h),
         current.replace(/^generated_at: .*$/mu, `generated_at: ${STALE_STAMP}`),
       );
-      expect((await contextFor(server, READER))["generated_at"]).toBe(STALE_STAMP);
+      const again = (await contextFor(server, READER))["generated_at"];
+      if (reach === TRANSPORT_REACH.local) expect(again).toBe(STALE_STAMP);
+      else expect(Date.parse(String(again))).toBeGreaterThan(Date.parse(STALE_STAMP));
     });
   }
 
@@ -359,6 +363,32 @@ describe("the resources of a token that may only read", () => {
       expect(written).toContain("generated_at: ");
       expect(await textOf(server, uri, READER)).toBe(written);
     }
+  });
+
+  test("the stamp of a current digest reaches a local reader and no remote one", async () => {
+    const { h } = await seededBrain(true);
+    const texts = [];
+    for (const [file, uri] of [
+      ["active.md", "o2b://preferences/active"],
+      ["lessons.md", "o2b://lessons"],
+    ] as const) {
+      const local = serverOf(h, TRANSPORT_REACH.local);
+      await textOf(local, uri, WRITER);
+      const path = join(h.vault, "Brain", file);
+      const recent = new Date(Date.now() - 3_600_000).toISOString().replace(/\.\d+Z$/u, "Z");
+      const current = readFileSync(path, "utf8");
+      writeFileSync(path, current.replace(/^generated_at: .*$/mu, `generated_at: ${recent}`));
+      const remote = serverOf(h, TRANSPORT_REACH.remote);
+      texts.push([
+        uri,
+        (await textOf(local, uri, READER)).includes(recent),
+        (await textOf(remote, uri, READER)).includes(recent),
+      ]);
+    }
+    expect(texts).toEqual([
+      ["o2b://preferences/active", true, false],
+      ["o2b://lessons", true, false],
+    ]);
   });
 });
 

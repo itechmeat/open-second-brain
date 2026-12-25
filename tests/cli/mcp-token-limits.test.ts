@@ -213,7 +213,9 @@ describe("the limits in the other verbs", () => {
     expect(r.returncode).toBe(0);
     expect(r.stdout).not.toContain("keeps authenticating");
     expect(r.stdout).toContain("ended 2020-01-01T00:00:00Z");
-    expect(r.stdout).toEndWith(`next: o2b mcp token limit --name ${NAME} --expires <value>\n`);
+    expect(r.stdout).toEndWith(
+      `next: o2b mcp token limit --name ${NAME} --expires <value> --as-owner\n`,
+    );
     // The command writes the map of the vault and configuration it is given.
     expect(r.stdout).toContain("with the --vault and --config of this command");
     expect(r.stdout).toContain("the previous material then works only within 10 minutes");
@@ -277,5 +279,13 @@ describe("the limits in the other verbs", () => {
     requireTokens(true);
     expect((await token("list")).stdout).toBe(off.stdout);
     expect(off.stdout).not.toContain("limits");
+  });
+
+  test("list of a map that cannot be read says so in one line", async () => {
+    planted();
+    writeFileSync(path, "{ not a map");
+    const r = await token("list");
+    expect([r.returncode, r.stdout]).toEqual([1, ""]);
+    expect(r.stderr).toMatch(/^error: [^\n]*mcp-tokens\.json[^\n]*\n$/);
   });
 });

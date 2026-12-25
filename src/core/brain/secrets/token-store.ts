@@ -519,9 +519,9 @@ export function listAgentTokensAt(path: string, protectToOwner: OwnerProtection)
 /**
  * Whether the map holds tokens - the non-empty-map half of the
  * transport's `mcp_tokens_required` enforcement and of the non-loopback
- * bind rule: a token is active, or a record of any status carries a limit.
- * Without the second half the end or the revocation of the only limited
- * token would open the server to its former holder. Read behind the same mtime cache as
+ * bind rule. A record of any status counts, a revoked or an ended one
+ * included: a server that requires tokens keeps requiring one after the
+ * last token is revoked. Read behind the same mtime cache as
  * {@link resolveAgentForToken}, so minting the first token tightens a
  * running server without a restart.
  */
@@ -676,7 +676,9 @@ function withLimits(record: McpTokenRecord, change: McpTokenLimitChange): McpTok
 
 /** The limits of a record as an audit row states them, an absent one by what it means. */
 function auditedLimits(record: McpTokenRecord): Record<string, unknown> {
-  return { access: record.access ?? "write", expires_at: record.expires_at ?? null };
+  // Only an absent access means writing; any other value that is not known only reads.
+  const access = record.access === undefined ? "write" : record.access;
+  return { access, expires_at: record.expires_at ?? null };
 }
 
 function mintMaterial(): string {
@@ -700,7 +702,13 @@ function readTokenStoreAt(path: string, protectToOwner: OwnerProtection): TokenS
   // Same custody posture as `secrets.json`: a store that arrived by copy
   // keeps whatever ACL it came with, and the read re-applies owner-only.
   if (process.platform === "win32") protectToOwner(path, "file");
-  const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+  const text = readFileSync(path, "utf8");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new McpTokenStoreError(`MCP token store is corrupt: ${path}`);
+  }
   const version =
     parsed === null || typeof parsed !== "object"
       ? undefined
@@ -860,7 +868,7 @@ function tokenIndex(
   }
   const index: TokenIndex = {
     active,
-    holdsTokens: active.size > 0 || records.some(carriesTokenLimit),
+    holdsTokens: records.length > 0,
     holdsLimitedToken: records.some((r) => r.status === "active" && carriesTokenLimit(r)),
   };
   cacheByPath.set(path, { stamp, index });

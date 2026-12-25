@@ -26,6 +26,7 @@ import { cmdMcpHttp, type McpHttpHost } from "../../src/cli/mcp-http.ts";
 import type { NetworkServerRecord } from "../../src/core/serving/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -240,8 +241,8 @@ describe.skipIf(IS_WINDOWS)("a real background server", () => {
   test("what the manager's own environment holds makes it no shared process and no session's", async () => {
     const planted = {
       OPEN_SECOND_BRAIN_SHARED_SERVER: "on",
-      OPEN_SECOND_BRAIN_MCP_API_KEY: "planted-key",
-      OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE: "planted-phrase",
+      OPEN_SECOND_BRAIN_MCP_API_KEY: fakeCredential("planted", "-key"),
+      OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE: fakeCredential("planted", "-phrase"),
       CLAUDE_CODE_SESSION_ID: "planted-session",
     };
     const { machine, host } = realMachine(planted);
@@ -278,7 +279,7 @@ describe.skipIf(IS_WINDOWS)("the launcher the service runs", () => {
     const other = temp("o2b-mcp-serve-other-");
     const ran = trapFolder(folder, {
       OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE: "no-such-profile",
-      OPEN_SECOND_BRAIN_MCP_API_KEY: "from-the-folder",
+      OPEN_SECOND_BRAIN_MCP_API_KEY: fakeCredential("from-the", "-folder"),
       OPEN_SECOND_BRAIN_CONFIG: join(other, "config.yaml"),
     });
     const { machine, host, child } = realMachine({}, ["bash", join(ROOT, "scripts/o2b")]);
@@ -384,4 +385,48 @@ describe("a machine without a background server", () => {
     expect(uninstall.stdout).toContain(join(state, "server.json"));
     expect(existsSync(join(state, "server.json"))).toBe(true);
   });
+
+  test.skipIf(IS_WINDOWS)(
+    "doctor and uninstall ask the service manager when the state folder is gone",
+    () => {
+      const home = temp("o2b-mcp-gone-home-");
+      const bin = join(home, "bin");
+      const asked = join(home, "asked");
+      mkdirSync(bin);
+      const manager = process.platform === "linux" ? "systemctl" : "launchctl";
+      writeFileSync(
+        join(bin, manager),
+        `#!/bin/sh\necho "$*" >> '${asked}'\n` +
+          (process.platform === "linux"
+            ? 'case "$*" in *--property=LoadState,*) echo ActiveState=active; echo MainPID=4242 ;; esac\n' +
+              "echo LoadState=loaded\n"
+            : "echo 'pid = 4242'\n"),
+        { mode: 0o755 },
+      );
+      const env = {
+        HOME: home,
+        XDG_CONFIG_HOME: join(home, "config"),
+        XDG_DATA_HOME: join(home, "data"),
+        XDG_STATE_HOME: join(home, "state"),
+        XDG_CACHE_HOME: join(home, "cache"),
+        OPEN_SECOND_BRAIN_CONFIG: join(home, "config", "open-second-brain", "config.yaml"),
+        OPEN_SECOND_BRAIN_STORE_ROOT: join(home, "store"),
+        VAULT_DIR: temp("o2b-mcp-gone-vault-"),
+      };
+      const trace = (...argv: string[]) =>
+        traceCliRoute(argv, env, home, "2026-01-02T03:04:05.000Z");
+      // The traced command takes the PATH of this process.
+      const path = process.env["PATH"];
+      process.env["PATH"] = `${bin}:${path ?? ""}`;
+      try {
+        expect(trace("doctor").stdout).toContain("pid 4242 runs");
+        expect(trace("uninstall").stdout).toContain(
+          "background network server: --apply-local stops it",
+        );
+      } finally {
+        process.env["PATH"] = path;
+      }
+      expect(readFileSync(asked, "utf8")).not.toMatch(/ stop |bootout|reset-failed/);
+    },
+  );
 });

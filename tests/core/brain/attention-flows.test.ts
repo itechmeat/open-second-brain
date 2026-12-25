@@ -57,6 +57,14 @@ describe("attention flow recipes", () => {
     expect(read).toEqual(listAttentionFlows(vault));
   });
 
+  test("a remote request that may only read gets the default flow, and a page it may not see stays hidden", () => {
+    const missing = () => false;
+    const read = () => runAsReader(true, () => listAttentionFlows(vault, missing));
+    expect(read().map((flow) => flow.id)).toEqual(["open-loops"]);
+    listAttentionFlows(vault); // makes the page
+    expect(read()).toEqual([]);
+  });
+
   test("builds context block for requested flow ids", () => {
     const flows = listAttentionFlows(vault);
     const block = buildAttentionContextBlock(vault, [flows[0]!.id]);

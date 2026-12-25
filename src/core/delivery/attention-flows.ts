@@ -176,12 +176,9 @@ export function listAttentionFlows(
   const reading = readerRequestRuns();
   if (reading) {
     // A request that may only read seeds nothing: it gets the default flow
-    // as the page would say it.
+    // as the page would say it. `readable` judges pages, and here is none.
     const sourcePath = join(dir, DEFAULT_FLOW.file);
-    if (
-      !lanePageExists(vault, sourcePath) &&
-      readable?.(vaultRelative(sourcePath, vault)) !== false
-    ) {
+    if (!lanePageExists(vault, sourcePath)) {
       const { id, title, actions } = DEFAULT_FLOW;
       out.push({ id, title, actions, standingQueryScopes: [], sourcePath });
     }

@@ -48,6 +48,7 @@ import {
   PULSE_HOST_FACTS,
   pulseViewOperations,
 } from "../../../core/maintenance/pulse-operations.ts";
+import { OWNER_STATEMENT_FLAG } from "../../../core/store/constants.ts";
 import { heldBrain, heldCommandSettings } from "../../../core/pages/index.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
@@ -104,7 +105,7 @@ function readTextFile(
 
 const USAGE =
   "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move|trigger|watch|open] [args]; " +
-  "see `o2b brain help pulse`";
+  "see `o2b brain pulse --help`";
 
 const TRIGGER_USAGE = "usage: o2b brain pulse trigger test [--json] | trigger run";
 
@@ -136,7 +137,7 @@ async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
   } catch (err) {
     // A flag `trigger test` does not take is a usage error, as for every subcommand.
     if (!(err instanceof CliError)) throw err;
-    return usageError(`pulse trigger test: ${err.message}; see \`o2b brain help pulse\``);
+    return usageError(`pulse trigger test: ${err.message}; see \`o2b brain pulse --help\``);
   }
   const { flags, positional } = parsed;
   if (positional.length > 0) return usageError(TRIGGER_USAGE);
@@ -226,7 +227,7 @@ function refusalLine(sub: string, refusal: ChangeRefusal): string {
   // one meant by naming its id with the spelling.
   const choice =
     sub === "answer" && refusal.candidates !== undefined
-      ? `; to answer one of them, run o2b brain pulse answer --item <item> ${refusal.number ?? "<token>"} <text>`
+      ? `; to answer one of them, run o2b brain pulse answer --item <item> ${refusal.number ?? "<token>"} <text> ${OWNER_STATEMENT_FLAG}`
       : "";
   return `${refusal.reason} (${flag}): ${message}${choice}`;
 }
@@ -412,7 +413,7 @@ export async function cmdBrainPulse(
   } catch (err) {
     // A flag another subcommand takes is never dropped silently.
     if (!(err instanceof CliError)) throw err;
-    return usageError(`pulse ${sub}: ${err.message}; see \`o2b brain help pulse\``);
+    return usageError(`pulse ${sub}: ${err.message}; see \`o2b brain pulse --help\``);
   }
   const { flags, positional } = parsed;
   const json = Boolean(flags["json"]);

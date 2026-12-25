@@ -348,7 +348,7 @@ describe("the migrated codes resolve to a structural command", () => {
       ["recall-tuning-absent", "o2b brain tune run --dataset <path>"],
       ["tier-drift-restore", "o2b brain tiers restore <path> --apply"],
       ["tier-drift-accept", "o2b brain tiers accept <path>"],
-      ["mcp-token-ended", "o2b mcp token limit --name <name> --expires <value>"],
+      ["mcp-token-ended", "o2b mcp token limit --name <name> --expires <value> --as-owner"],
     ];
     for (const [code, command] of expected) {
       expect(`${code} -> ${resolveNextStep(code)?.nextCommand ?? "(unregistered)"}`).toBe(

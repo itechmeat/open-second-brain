@@ -250,7 +250,7 @@ describe("the version of the map", () => {
   });
 });
 
-describe("a map that held a limited token", () => {
+describe("a map whose only token was revoked", () => {
   for (const [how, change] of [
     ["access", { access: "read" }],
     ["end", { expiresAt: END }],
@@ -265,16 +265,32 @@ describe("a map that held a limited token", () => {
     });
   }
 
-  test("a map whose only token never had one counts as empty after its revocation, as before", () => {
+  test("a map counts as holding tokens after its only token, without a limit, was revoked", () => {
     mint();
     revokeAgentToken(vault, NAME, config, restrictToOwner);
-    expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(false);
+    expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(true);
   });
 
   test("no map holds no token and no limit", () => {
     expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(false);
     expect(hasLimitedAgentTokenAt(path, restrictToOwner)).toBe(false);
   });
+});
+
+test("the audit row of a token whose stored access is null does not say that it writes", () => {
+  mint();
+  const map = JSON.parse(readFileSync(path, "utf8"));
+  map.version = 2;
+  map.tokens[NAME].access = null;
+  writeFileSync(path, JSON.stringify(map));
+  limit({ expiresAt: END });
+  const dir = join(vault, "Brain", "log", "secret-custody");
+  const text = readdirSync(dir)
+    .map((file) => readFileSync(join(dir, file), "utf8"))
+    .join("");
+  const row = text.split("\n").find((line) => line.includes("mcp_token_limited"))!;
+  expect(row).toContain(END);
+  expect(row).not.toContain("write");
 });
 
 test("a limit leaves one audit row with its values and never the material", () => {

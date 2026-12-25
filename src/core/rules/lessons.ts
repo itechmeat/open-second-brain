@@ -411,7 +411,8 @@ export interface LessonsReaderOptions {
   /**
    * Nobody brought the file up to date for this reader, who may only read:
    * the stamp on disk is reused only while the file still says what a
-   * render at that instant says.
+   * render at that instant says, and never for a reader something may be
+   * withheld from: its stamp would tell that a record it cannot see changed.
    */
   readonly unrefreshed?: boolean;
 }
@@ -577,8 +578,12 @@ export function renderLessonsForReader(
   let stampMs = generatedAt === null ? Number.NaN : Date.parse(generatedAt);
   if (opts.unrefreshed === true && generatedAt !== null && !Number.isNaN(stampMs)) {
     const shared = { now: new Date(stampMs), generatedAt, policy: opts.policy };
-    const current = withPrivateShown(() => renderLessons(vault, shared, configPath)).body.trim();
-    if (readExistingBody(path) !== current) {
+    if (
+      opts.readable !== undefined ||
+      opts.withholdsPrivate === true ||
+      readExistingBody(path) !==
+        withPrivateShown(() => renderLessons(vault, shared, configPath)).body.trim()
+    ) {
       generatedAt = null;
       stampMs = Number.NaN;
     }

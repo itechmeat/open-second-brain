@@ -281,7 +281,7 @@ export async function cmdBootstrap(argv: string[]): Promise<number> {
   if (existing !== null && existing.agent !== agent) {
     process.stderr.write(
       `error: token ${name} already belongs to agent ${JSON.stringify(existing.agent)}, ` +
-        `not ${JSON.stringify(agent)}; mint a separate name with \`o2b mcp token mint\`\n`,
+        `not ${JSON.stringify(agent)}; mint a separate name with \`o2b mcp token mint --agent <name> --as-owner\`\n`,
     );
     return BOOTSTRAP_EXIT.runtimeError;
   }
@@ -361,7 +361,9 @@ function runCheck(input: CheckInput): number {
     listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
     null;
   if (record === null || record.status !== "active") {
-    lines.push(`  token: ${name} is not active; run o2b bootstrap --target ${target} --token`);
+    lines.push(
+      `  token: ${name} is not active; run o2b bootstrap --target ${target} --token --as-owner`,
+    );
     drifted = true;
   } else {
     lines.push(`  token: ${name} active (prefix ${record.token_prefix})`);
@@ -369,11 +371,13 @@ function runCheck(input: CheckInput): number {
 
   const entry = readBootstrapReceipt(vault).entries[target];
   if (entry === undefined) {
-    lines.push(`  receipt: no bootstrap receipt; run o2b bootstrap --target ${target} --token`);
+    lines.push(
+      `  receipt: no bootstrap receipt; run o2b bootstrap --target ${target} --token --as-owner`,
+    );
     drifted = true;
   } else if (!receiptTokenMatches(entry, record ?? undefined)) {
     lines.push(
-      `  receipt: the receipt disagrees with the token store; run o2b bootstrap --target ${target} --token`,
+      `  receipt: the receipt disagrees with the token store; run o2b bootstrap --target ${target} --token --as-owner`,
     );
     drifted = true;
   } else {
@@ -441,7 +445,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
     if (args.rotate) {
       if (existing === null) {
         process.stderr.write(
-          `error: no token ${name} to rotate; run o2b bootstrap --target ${target} --token to mint it\n`,
+          `error: no token ${name} to rotate; run o2b bootstrap --target ${target} --token --as-owner to mint it\n`,
         );
         return BOOTSTRAP_EXIT.runtimeError;
       }
@@ -468,7 +472,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       // healthy "already provisioned" for a credential that no longer
       // authenticates - the exact state `--check` calls drift.
       process.stderr.write(
-        `error: token ${name} is revoked; mint a new name with \`o2b mcp token mint\` instead\n`,
+        `error: token ${name} is revoked; mint a new name with \`o2b mcp token mint --agent <name> --name <new name> --as-owner\` instead\n`,
       );
       return BOOTSTRAP_EXIT.runtimeError;
     }

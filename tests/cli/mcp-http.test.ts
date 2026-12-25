@@ -29,6 +29,7 @@ import {
 import { SHARED_SESSION_ONLY_ENV } from "../../src/core/runtime/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import {
@@ -41,6 +42,7 @@ import {
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
+const PLANTED_KEY = fakeCredential("planted", "-key");
 const temp = tempDirs();
 const version = OPEN_SECOND_BRAIN_VERSION;
 
@@ -156,7 +158,6 @@ for (const platform of PLATFORMS) {
       expect(said()).toContain("pid 1001 still runs");
       expect(said()).toContain("`o2b mcp http stop`");
       expect(machine.manager.pid).toBe(1001);
-      // The state folder is what an uninstall looks for before it asks the manager.
       expect(existsSync(machine.state)).toBe(true);
       const kept = await removeNetworkServer(machine.host);
       expect(kept.stillRuns).toBe(true);
@@ -384,6 +385,43 @@ for (const platform of PLATFORMS) {
       expect(machine.manager.pid).toBe(1001);
       expect(process.env).toBe(before);
       expect(process.cwd()).toBe(folder);
+    });
+
+    test("a restart that cannot write its files leaves the running server alone", async () => {
+      expect(await http("start")).toBe(0);
+      const before = readFileSync(machine.recordPath, "utf8");
+      // A folder in the place of the file: no user, the superuser included, writes it.
+      const start = join(machine.state, "start.json");
+      rmSync(start, { force: true });
+      mkdirSync(join(start, "in-the-way"), { recursive: true });
+      machine.out.length = 0;
+      expect(await http("restart")).toBe(1);
+      expect(machine.manager.stops).toEqual([]);
+      expect(machine.manager.pid).toBe(1001);
+      expect(readFileSync(machine.recordPath, "utf8")).toBe(before);
+      expect(machine.out).toEqual([]);
+      expect(machine.err).toHaveLength(1);
+      expect(machine.err[0]).toContain("start.json");
+      expect(machine.err[0]).toContain("(pid 1001) still runs");
+    });
+
+    test("a start that cannot write its files says so in one line, and nothing runs", async () => {
+      mkdirSync(join(machine.state, "start.json", "in-the-way"), { recursive: true });
+      expect(await http("start")).toBe(1);
+      expect(machine.manager.starts).toEqual([]);
+      expect(machine.err).toHaveLength(1);
+      expect(machine.err[0]).toContain("no background network server runs");
+    });
+
+    test("a running server whose files are gone is shown, and uninstall stops it", async () => {
+      expect(await http("start")).toBe(0);
+      rmSync(machine.state, { recursive: true });
+      machine.out.length = 0;
+      expect(await http("status")).toBe(0);
+      expect(machine.out.join("\n")).toContain("pid 1001 runs");
+      expect(checkNetworkMcp(machine.host)).toMatchObject({ ok: false, fix: "o2b mcp http stop" });
+      expect((await removeNetworkServer(machine.host)).stillRuns).toBe(false);
+      expect(machine.manager.pid).toBeNull();
     });
 
     test("a failed restart keeps what the server was started with for the next one", async () => {
@@ -685,13 +723,13 @@ for (const platform of PLATFORMS) {
     test("a shared key in the environment is refused by name, not carried", async () => {
       machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
         version,
-        env: { OPEN_SECOND_BRAIN_MCP_API_KEY: "planted-key" },
+        env: { OPEN_SECOND_BRAIN_MCP_API_KEY: PLANTED_KEY },
       });
       const text = await refusal("start");
       expect(text).toContain("OPEN_SECOND_BRAIN_MCP_API_KEY");
       expect(text).toContain("o2b mcp token mint");
-      expect(text).not.toContain("planted-key");
-      expect(machine.handedOut()).not.toContain("planted-key");
+      expect(text).not.toContain(PLANTED_KEY);
+      expect(machine.handedOut()).not.toContain(PLANTED_KEY);
       expect(machine.manager.starts).toEqual([]);
     });
 
@@ -743,6 +781,58 @@ for (const platform of PLATFORMS) {
       // A failed restart leaves the same file with nothing running: the way out is named.
       expect(removal.lines.join("\n")).toContain(`remove ${join(machine.state, "start.json")}`);
       expect(existsSync(join(machine.state, "start.json"))).toBe(true);
+    });
+
+    test("a manager that answers no question about the server is never taken for one that has none", async () => {
+      expect(await http("start")).toBe(0);
+      const answered = machine.manager.run.bind(machine.manager);
+      let failsAfter = 0;
+      machine.manager.run = (argv) => {
+        const about = argv[2] === "show" || (argv[1] === "print" && argv[2]!.endsWith(NAMES.label));
+        if (!about || failsAfter-- > 0) return answered(argv);
+        return { exitCode: 1, stdout: "", stderr: "Connection timed out" };
+      };
+      machine.out.length = 0;
+      expect(await http("status")).toBe(1);
+      expect(machine.out).toEqual([]);
+      expect(machine.err.join("\n")).toContain("may still run");
+      expect(checkNetworkMcp(machine.host)).toMatchObject({ ok: false });
+      expect(await http("stop")).toBe(1);
+      expect(await http("restart")).toBe(1);
+      expect(machine.manager.pid).toBe(1001);
+      // At the first question, and at one after the server was asked to end.
+      machine.manager.drainLooks = 50;
+      for (const looks of [0, 2]) {
+        failsAfter = looks;
+        const kept = await removeNetworkServer(machine.host);
+        expect(kept.stillRuns).toBe(true);
+        expect(kept.lines.join("\n")).toContain("are kept");
+        expect(existsSync(machine.recordPath)).toBe(true);
+        expect(machine.manager.pid).toBe(1001);
+      }
+    });
+
+    test("a start that loses against another one leaves the record of the winner", async () => {
+      const answered = machine.manager.run.bind(machine.manager);
+      let raced = false;
+      machine.manager.run = (argv) => {
+        const answer = answered(argv);
+        const about = argv[2] === "show" || (argv[1] === "print" && argv[2]!.endsWith(NAMES.label));
+        if (about && !raced) {
+          // The other start wins right after this one saw that nothing runs.
+          raced = true;
+          machine.manager.loaded = true;
+          machine.manager.pid = 1001;
+          machine.record({ pid: 1001, arguments: ["--port=7901"] });
+        }
+        return answer;
+      };
+      expect(await http("start")).toBe(1);
+      expect(machine.err.join("\n")).toContain("pid 1001, http://127.0.0.1:7858/");
+      const record = JSON.parse(readFileSync(machine.recordPath, "utf8")) as {
+        arguments: string[];
+      };
+      expect(record.arguments).toEqual(["--port=7901"]);
     });
 
     test("uninstall keeps the files of a server it cannot stop", async () => {

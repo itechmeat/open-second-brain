@@ -9,18 +9,65 @@
  * installed version and what picks the machine config, so two installs or
  * two versions never share a process: an update leaves the old process to
  * its sessions and the new sessions start a new one. Constants, strings,
- * paths and one file status read; nothing here opens a socket.
+ * paths and one file status read; nothing of that opens a socket.
  *
- * It also names where the network server in the background keeps its record,
- * so the doctor and the uninstall can look for it before they load that
- * server's module, and no command loads a file for the name alone.
+ * It also holds the names of the network server in the background and the
+ * question whether this machine has one, so the doctor and the uninstall
+ * ask it before they load that server's module, and no command loads a file
+ * for the question alone.
  */
 
-import { lstatSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /** The record of the network server in the background, below the state folder of the product. */
 export const NETWORK_SERVER_RECORD = Object.freeze(["mcp-http", "server.json"] as const);
+
+/** The names a service manager knows the network server by. */
+export const NETWORK_SERVICE = Object.freeze({
+  /** The transient unit of systemd, without its suffix. */
+  unit: "open-second-brain-mcp-http" as string,
+  /** The label of the launchd agent. */
+  label: "open-second-brain.mcp-http" as string,
+});
+
+/**
+ * Whether this machine has or had the network server in the background: its
+ * folder is there below `stateRoot`, or the service manager knows the service, whose files may
+ * be gone or lie below another state folder while it runs.
+ */
+export function networkServerKnown(
+  stateRoot: string,
+  machine: {
+    readonly platform: string;
+    readonly env: Readonly<Record<string, string | undefined>>;
+  },
+): boolean {
+  if (existsSync(dirname(join(stateRoot, ...NETWORK_SERVER_RECORD)))) return true;
+  const { platform, env } = machine;
+  const uid = process.getuid?.();
+  const ask =
+    platform === "linux"
+      ? ["systemctl", "--user", "show", "--property=LoadState", `${NETWORK_SERVICE.unit}.service`]
+      : platform === "darwin" && uid !== undefined
+        ? ["launchctl", "print", `gui/${uid}/${NETWORK_SERVICE.label}`]
+        : null;
+  if (ask === null) return false;
+  try {
+    const { exitCode, stdout } = Bun.spawnSync({
+      cmd: ask,
+      env: { ...env },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+      timeout: 5_000,
+    });
+    if (exitCode !== 0) return false;
+    return platform === "darwin" || stdout.toString().trim() === "LoadState=loaded";
+  } catch {
+    return false; // no such program: no service either
+  }
+}
 
 /** The launcher switch: `on` makes `scripts/o2b mcp` use the forwarder. */
 export const SHARED_SERVER_SWITCH_ENV = "OPEN_SECOND_BRAIN_SHARED_SERVER";

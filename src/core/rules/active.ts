@@ -152,7 +152,9 @@ export interface ActiveReaderOptions {
   /**
    * Nobody brought the file up to date for this reader, who may only read:
    * the stamp on disk is reused only while the file still says what a
-   * render says now.
+   * render says now, and never for a reader something may be withheld from
+   * ({@link readerNarrowsActive}): its stamp would tell that a record it
+   * cannot see changed.
    */
   readonly unrefreshed?: boolean;
 }
@@ -329,8 +331,11 @@ export function renderActiveForReader(
   const path = compiledDigestPath(vault, "active", configPath);
   const stale =
     opts.unrefreshed === true &&
-    readExistingBody(path) !==
-      withPrivateShown(() => renderActive(vault, { policy: opts.policy, configPath })).body.trim();
+    (readerNarrowsActive(vault, opts, configPath) ||
+      readExistingBody(path) !==
+        withPrivateShown(() =>
+          renderActive(vault, { policy: opts.policy, configPath }),
+        ).body.trim());
   const generatedAt = stale ? null : readGeneratedAt(path);
   return renderActive(vault, {
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),

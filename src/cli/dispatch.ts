@@ -93,6 +93,7 @@ import {
   assertDestinationOutsideView,
   NoVaultConfiguredError,
   normalizeFlagString,
+  ownerCall,
   requireVault,
   resolveOptionalVault,
   resolveSemanticConfigState,
@@ -1642,7 +1643,7 @@ async function runMcpServer(
         process.stderr.write(
           "o2b mcp: mcp_tokens_required is on, but no agent token is minted for this server yet; " +
             "credential-less requests are not refused until one exists " +
-            "(mint one with `o2b mcp token mint --agent <name>`)\n",
+            "(the owner mints one with `o2b mcp token mint --agent <name> --as-owner`)\n",
         );
       }
       const handle = await http.startHttp(
@@ -2235,7 +2236,10 @@ function sayUnlinkedPointer(rest: ReadonlyArray<string>): void {
  * A handler that lives in another file is imported in its own `case`, so
  * the command loads that file's graph and none of its siblings'.
  */
-async function routeCommand(command: string, rest: string[]): Promise<number> {
+async function routeCommand(command: string, given: string[]): Promise<number> {
+  // An owner's verb goes on only when something shows that the owner makes the call.
+  const rest = ownerCall(command, given);
+  if (typeof rest === "number") return rest;
   try {
     switch (command) {
       case "status":

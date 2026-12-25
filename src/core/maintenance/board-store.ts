@@ -8,9 +8,8 @@
  * type `BoardStoreSource` it answers by structure.
  */
 
-import { resolveDeviceId } from "../config.ts";
-import { DEVICE_ID_ENV, readerRequestRuns } from "../paths/index.ts";
-import { callerEnv } from "../runtime/index.ts";
+import { deviceIdOptedOut, resolveDeviceId } from "../config.ts";
+import { readerRequestRuns } from "../paths/index.ts";
 import { storeFor } from "../store/dual-write.ts";
 import { assertStoreIdentityForWrite } from "../store/store-identity.ts";
 import { inspectStore, type StoreHandle } from "../store/store-open.ts";
@@ -62,7 +61,7 @@ function look(
   // The empty id switches the board off, but for a request that may only read
   // it can also say that none was made yet: the topics are read without one,
   // and there is no board shard of this device to miss.
-  const off = device === "" && (callerEnv()[DEVICE_ID_ENV] === "" || !readerRequestRuns());
+  const off = device === "" && (deviceIdOptedOut() || !readerRequestRuns());
   return { store: off ? null : { ...store, device } };
 }
 

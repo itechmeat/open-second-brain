@@ -517,7 +517,7 @@ flags for a narrower per-process full server.
 | `brain_analytics`           | Brain analytics for any lens: `view: timeline \| attention_flows \| belief_evolution \| concept_synthesis \| dedup`. `view=attention_flows` seeds its default flow recipe when the vault lacks one; `view=dedup` summarises the persisted exact-hash ingest dedup records into a trend plus a per-source re-ingest ranking; every count is an exact sha-256 drop, never a semantic figure (the semantic detectors nominate merge candidates and never drop). | `view`                                         |
 | `brain_search`              | Vault search with optional structured query lanes, explicit focus hints, time ranges, evidence-pack diagnostics, a selectable recall `profile` (`fast \| balanced \| thorough`), an FTS `match_mode` (`all` \| `any`), a pushed `kind` filter (`page` \| `section`) plus SQL pushdown for the promoted `properties` keys (since v1.80.0), and since v1.82.0 an opt-in iterative recall loop (`iterative`, `iterative_token`, `iterative_payload`) whose surviving coverage gaps pause with a plan the caller answers. Write-classified: it persists activation access events by default and the opt-in reinforce, recall-telemetry and query-demand ledgers under `Brain/search/` - ranking state later searches read back. | `query`                                        |
 | `brain_changes`             | Change probe over the brain store (phase 1 trial, active only when a store is in use): returns the record ids added since an optional watermark (`since`; absent starts from the first record), grouped by partition, stream, scope and topic, plus the watermark to pass next (`truncated: true` when `limit` cut the page, `reset: true` when the watermark came from a replaced index, `warnings` when a catch-up failed), so an agent or hook can see what other agents saved without running a search. Read-only; local reach only. | none (`since`, `limit` optional) |
-| `brain_settings`            | Shared brain settings, the ones every machine agrees on, named `<block>.<field>` (`dream.candidate_threshold`, `decision_model.enabled`, `guardrails.derived_fact_synthesis`) or by a scalar key (`primary_agent`): `action: get \| list \| set \| unset`. `view.language` is retired: a value an earlier release stored changes nothing, and `get`, `set` or `unset` of it answers that it is no setting. A `set` value is a scalar or a list of scalars and goes through the same validator the settings file goes through. Once the machine is switched to the brain store, a write is a `setting-set` or `setting-unset` record with agent authority; a value the operator set (`o2b brain settings set`, human authority) is refused with `human_value_in_force`, never written and outvoted, and while a shared settings shard cannot be read (or is gone since this machine read it) an agent's write is refused with `settings_unreadable`. Before the switch it edits the vault's settings file, where a value that differs from the shipped default counts as the operator's and is refused the same way. A setting that holds a safety or privacy boundary (every `integrity` gate, `notes.read_paths`, `vault.ignore_paths` and `vault.include_paths`, `write_binding.path_prefixes`, the `sessions` capture patterns, the promotion thresholds, the instruction-file ceiling and the trust and owner-scope toggles of `guardrails`, the decision-model opt-out `decision_model.enabled`, the permissions document `permissions.document`, the vault map `vault_map.document`) is the operator's alone: an agent's write is refused with `operator_only_setting` in both modes, whether or not the operator set it. A setting of one machine (snapshots, storage, embeddings, decision-model endpoints) is refused with `device_setting` and the machine-config key to set instead. Works on a server with no vault. | `action` (`name` for get/set/unset, `value` for set) |
+| `brain_settings`            | Shared brain settings, the ones every machine agrees on, named `<block>.<field>` (`dream.candidate_threshold`, `decision_model.enabled`, `guardrails.derived_fact_synthesis`) or by a scalar key (`primary_agent`): `action: get \| list \| set \| unset`. `view.language` is retired: a value an earlier release stored changes nothing, and `get`, `set` or `unset` of it answers that it is no setting. A `set` value is a scalar or a list of scalars and goes through the same validator the settings file goes through. Once the machine is switched to the brain store, a write is a `setting-set` or `setting-unset` record with agent authority; a value the operator set (`o2b brain settings set`, human authority) is refused with `human_value_in_force`, never written and outvoted, and while a shared settings shard cannot be read (or is gone since this machine read it) an agent's write is refused with `settings_unreadable`. Before the switch it edits the vault's settings file, where a value that differs from the shipped default counts as the operator's and is refused the same way. A setting that holds a safety or privacy boundary (every `integrity` gate, `notes.read_paths`, `vault.ignore_paths` and `vault.include_paths`, `write_binding.path_prefixes`, the `sessions` capture patterns, the promotion thresholds, the instruction-file ceiling, the trust and owner-scope toggles and the consent to ambient capture (`ambient_writeback`) of `guardrails`, `dream.apply_drafts`, the decision-model opt-out `decision_model.enabled`, the permissions document `permissions.document`, the vault map `vault_map.document`, the `topics` settings, `migration.silent_device_days`, `pulse.project_names`, `pulse.project_order`, `repairs.off`, `rules.strike_limit`) is the operator's alone: an agent's write is refused with `operator_only_setting` in both modes, whether or not the operator set it, and the refusal names the command for the operator, which `o2b` refuses to an agent's shell as well ([the owner's commands](cli-reference.md#the-owners-commands)). A setting of one machine (snapshots, storage, embeddings, decision-model endpoints) is refused with `device_setting` and the machine-config key to set instead. Works on a server with no vault. | `action` (`name` for get/set/unset, `value` for set) |
 | `brain_dream_owner`         | The dream owner: the one device, and the agent on it, that runs live dream passes on this brain (the twin of `o2b dream owner`). `operation: status \| take \| release`. `status` (the default) names the owner's device and agent, whether this device is the owner, the revision, a pending transfer, why this device cannot release the role to it (`release_blocked`, when a file of its coverage cannot be read; `release` is then refused too) and what became of this device's own request; it is served at every reach and names devices and agents, never a host path, and at local reach the owner's device also hands a pending request over. `take` (local reach only) takes the role for `owner_agent`, default the calling agent: on a brain with no owner it adopts it, on the owner's device it changes the agent at once, and on another device it records a request the owner's device releases the next time it looks. `release` (local reach only) gives the role up with no successor. A move carries agent authority and goes through no settings write, so a transfer a person made earlier never blocks it. There is no forced transfer here: that is `o2b dream owner --here --force` on the command line. On a device that is not the owner, `brain_dream` refuses a live pass, a step that writes and the staged `stage`, `apply`, `discard` and `retriage` with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. | `operation`, `owner_agent` for take |
 | `brain_topic`               | Topics (see [topics.md](topics.md)): `action: list \| show \| review` reads (topic heads, one topic with its items and rendered page, proposed merges and quiet topics); `create`, `rename`, `status`, `goal`, `assign`, `unassign`, `merge`, `split`, `link`, `archive` and `undo` record what the user asked; `record` adds the agent's own decision, open question, log entry, milestone, resolution or completion. Every write carries agent authority unless the call passes `authority: "human"` because the user asked for it, which is refused below local reach. A personal topic is private by default. Below local reach a private topic is absent from every answer, and a write that names one is refused as for an unknown id. Never write topic pages with a note tool. | `action` |
 | `brain_pulse`           | The pulse board (see "The pulse board" below): what the agents of each project report to the owner (a `notice` for a significant outcome, which needs no reply and which only the owner ends) and need from the owner (a question, an approval or an action). `op: read` shows the caller's project, every project (`scope: all`) or items by `tokens`; `op: write` replaces the session's work lines and raises, edits, closes, withdraws and reopens items, records an owner's answer by an item's id and renames the project's letters on its own word or relaying the owner's, in one batch of up to 20 changes; every change of an item carries `change_text`, one sentence the owner gets as a notification (with a `spoken_text`, one short sentence for the ear on what changed and what it concerns), and so does a write that changes the session's work lines, as `lines.change_text`. The server stamps the project, agent, device and session; a child session may read and not write. A line `=<token> <text>` from the owner is a reply to that item, `=<token> ?` shows it, and `=<token> ! <text>` in another project's session records the owner's answer there by the item's id. The board has no language of its own: an agent writes every text on it in the language it speaks with the owner, and `owner_language` on a write may name the tag of the language it is written in. | `op` |
@@ -1119,7 +1119,9 @@ Since 1.79.0 the HTTP transport also answers per-agent credentials. `o2b mcp
 token mint` (or `o2b bootstrap --token`) mints a named token per agent into
 the vault's hash-at-rest store (`.open-second-brain/secrets/mcp-tokens.json`;
 only a sha-256 hash and a non-secret prefix are stored, the material is shown
-exactly once). The mint refuses a placeholder agent name - one the identity
+exactly once). Both, and `limit` and `rotate`, are
+[the owner's commands](cli-reference.md#the-owners-commands): outside your own
+terminal, in a setup script for example, add `--as-owner`. The mint refuses a placeholder agent name - one the identity
 layer treats as absent, a harness's own name among them - with exit 2, the
 refusal `o2b bootstrap --token` gives. A token minted under such a name before
 the refusal existed keeps authenticating: `o2b mcp token list` flags it and
@@ -1147,7 +1149,9 @@ stat, which re-reads the file while that stat is younger than two seconds
 key keeps its launch-time capture. The gate
 `mcp_tokens_required` (device config key or
 `OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED`, default `false`) makes the endpoint
-refuse credential-less requests whenever a non-empty token map exists; with
+refuse credential-less requests whenever the token map holds a token, a
+revoked or an ended one included: a server that requires tokens keeps
+requiring one after the last token is revoked; with
 the key absent every credential-less posture - loopback keyless, non-loopback
 keyed - is unchanged, and one corner tightens everywhere: a presented
 credential that matches neither the token map nor the shared key is refused
@@ -1234,7 +1238,10 @@ already open. A call that already runs is not cut off.
 
 **What a limit does not cover.** It binds the holder of a token over HTTP. It
 is no boundary for a stdio server, for the shared process or for the shared
-key: whoever starts those already acts as the user of this machine.
+key: whoever starts those already acts as the user of this machine. Nor does
+it bind a program with a shell of this user, an agent on this machine
+included. `o2b mcp token` refuses to give an agent's call a token or to lift
+a limit, but that holds a mistake, not a program that means to pass as you.
 
 **Older releases.** While any token of the file has a limit, or had one and
 was revoked, the file is written in a new version of its format. A release
@@ -1283,13 +1290,14 @@ foreground command, `o2b mcp --transport http --port <port>`.
 - **`restart`** stops the server and starts the `o2b` command installed now,
   with the arguments, folder and variables of the first start. What can be
   known in advance is checked first: the installed command, the folder, the
-  arguments and the configuration. When one of them refuses the new start, the
-  running server is left alone. A start that fails later, on a taken port for
+  arguments, the configuration and that its files can be written. When one of
+  them refuses the new start, the running server is left alone. A start that fails later, on a taken port for
   example, leaves no server; the settings are kept, and the next `restart`
   uses them.
 - **`status`** shows the process id, the address, the running and the
   installed version, and `restart needed` when the two differ. A server that
-  runs but has not said that it listens is shown with its process id alone,
+  runs but has not said that it listens, or whose files are gone, is shown
+  with its process id alone,
   and `stop` ends it; a start takes up to a minute, so end it only when it
   stays so. After a crash it says how the server ended. `--json`
   prints the same as one object. It
@@ -1297,7 +1305,7 @@ foreground command, `o2b mcp --transport http --port <port>`.
   a terminal. `o2b doctor` shows the same as `network_mcp`.
 - **`logs`** prints the last 50 lines by default.
 
-**Only you start it.** Nothing brings the server up at a login, a boot, after
+**It starts only by this command.** Nothing brings the server up at a login, a boot, after
 a crash or after an update, and no command restarts it for you. On Linux it
 ends with your last login session unless lingering is on
 (`loginctl enable-linger`); `start` says so.
@@ -2430,7 +2438,7 @@ same board from a terminal with `o2b brain pulse` (see
    [ <id>, ... ] } ] }`. `id` is the item's immutable id. When an agent in
    a project reads a live (non-archived) item that belongs to another
    project, `owner_command` carries the exact owner command to move it to
-   the caller's project (`o2b brain pulse move <token> <caller letters>`);
+   the caller's project (`o2b brain pulse move <token> <caller letters> --as-owner`);
    items of the caller's own project and archived items omit the field. The items come in the page's
    order (the groups in board order, and in a group the open questions,
    approvals and actions, then the answered items, then the open notices,
@@ -2892,10 +2900,10 @@ index) and `field` names the property; `board` carries the caller's compact
 listing when the board was readable so the agent can retry on the current
 board. A refusal whose way out is an owner's command names the exact
 command to hand over in `owner_command` and repeats the same command at
-the end of `message` (`owner-ends-notice`: `o2b brain pulse done <token>`,
+the end of `message` (`owner-ends-notice`: `o2b brain pulse done <token> --as-owner`,
 also naming the web page's seen control; `other-project`:
-`o2b brain pulse move <token> <caller letters>`, beside the `!` reply rule;
-`adoption`: `o2b brain pulse adopt <key> <project>`; quote or clear
+`o2b brain pulse move <token> <caller letters> --as-owner`, beside the `!` reply rule;
+`adoption`: `o2b brain pulse adopt <key> <project> --as-owner`; quote or clear
 refusals on `name` or `rename`: `o2b brain pulse name ...` or
 `o2b brain pulse rename ...`). A refusal with no owner's way out has no
 `owner_command` field. A refusal for a spelling that names several items
@@ -3013,7 +3021,7 @@ projects it names first, in its order, then the others in their order of
 first appearance, then "Outside projects" unless named. The setting is
 operator-only: `brain_settings` refuses it to an agent
 (`operator_only_setting`), every reader ignores a record of it that
-another authority wrote, and the write gate denies an agent's shell run
+another authority wrote, and the program and the write gate refuse an agent's shell run
 of `o2b brain pulse order` and of `o2b brain settings set` or `unset` of
 `pulse.project_order`.
 
@@ -3060,7 +3068,7 @@ item raised under 2.2.0 with that key is open or answered, wherever it is
 shown now, such a write of any shape (changes, lines only, a close only)
 is refused whole, `invalid` naming `adoption`, with a text in the board
 language that names the counts and the owner's command
-`o2b brain pulse adopt <key> <project>` (or `adopt <key> q`); nothing is
+`o2b brain pulse adopt <key> <project> --as-owner` (or `q` for the project); nothing is
 written, the language seed included. Reads are never refused.
 
 An agent may edit, close, withdraw and reopen only the items of its own
@@ -3202,14 +3210,14 @@ rules, all of them rules of the writer:
    the stored date, and no listing shows a deadline for it.
 2. Only the owner ends it. An agent's `close` of a notice whose state is
    not `answered` is refused `owner-ends-notice`: `owner_command` holds
-   `o2b brain pulse done <token>` (and the message ends with it and also
+   `o2b brain pulse done <token> --as-owner` (and the message ends with it and also
    names the seen control on the pulse page). The message tells the agent
    to correct a wrong notice with `edit`, to replace it by raising or
    editing its successor with `replaces`, and notes that an
    answer is recorded only with the owner's own words.
 3. No agent withdraws it. An agent's `withdraw` of a notice that is open
    or answered is refused `owner-ends-notice` with the same `owner_command`
-   (`o2b brain pulse done <token>`) and seen-control guidance: a correction
+   (`o2b brain pulse done <token> --as-owner`) and seen-control guidance: a correction
    by `edit` stays visible until the owner has read it, a replacement uses
    `replaces` on its successor, and a plain withdrawal would remove
    what the owner has not read.
@@ -3281,10 +3289,12 @@ writes by its own rules until it is updated.
 with the owner's: every `o2b` run other than the MCP server and the import
 verbs is an operator's run, and a shared setting written through the CLI is
 the owner's, so the verb keeps that rule, may change any item, and has no
-group rule. Nothing tells the owner's terminal from a command an agent runs
-through its shell tool, and the board adds no guess: an agent writes the
-board with the tool, and the instructions of every scope say that no agent
-runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`,
+group rule. The program runs a writing subcommand only when something shows
+that the owner makes the call, a terminal of the owner's or the owner's
+statement `--as-owner`, or when the brain is a scratch one
+([The owner's commands](cli-reference.md#the-owners-commands)). An agent
+writes the board with the tool, and the instructions of every scope say
+that no agent runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`,
 `checkpoint`, `rename`, `name`, `order`, `adopt` or `move`, or `o2b brain
 settings set` or `unset` of `pulse.project_names` or `pulse.project_order`,
 from a shell, nor posts to the pulse page, whose two writes (the order of
@@ -3293,20 +3303,23 @@ the projects and a notice marked seen) carry the owner's authority too.
 When the board needs a change that is the owner's alone (ending a notice,
 moving an item to its project, adopting a group, naming or ordering
 projects), do not stop at saying you cannot: give the owner the exact
-command to type, with the token and the project filled in.
+command to type, with the token and the project filled in. Each works at
+the owner's terminal and behind a session's own shell prefix (in Claude
+Code `! o2b ...`), where a command has no terminal; `--as-owner` is the
+owner's word, never an agent's.
 
 | Owner-only change | Command or control |
 | --- | --- |
-| Answer an item from a terminal | `o2b brain pulse answer <token> <text>` |
-| Close an item or end an unanswered notice | `o2b brain pulse done <token>` (or the seen control on the pulse page) |
-| Withdraw an item | `o2b brain pulse withdraw <token>` |
-| Reopen a closed item | `o2b brain pulse reopen <token> --reason <text>` |
-| Declare a project checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key>` |
-| Change the token letters of a project other than the agent's own | `o2b brain pulse rename <old> <new>` |
-| Set or clear a project's display name | `o2b brain pulse name <project> <name>` / `o2b brain pulse name <project> --clear` |
-| Set or clear project display order | `o2b brain pulse order <project>...` / `o2b brain pulse order --clear` |
-| Adopt an earlier-version group into a project | `o2b brain pulse adopt <key> <project\|q>` |
-| Move one item to another project (or Outside projects) | `o2b brain pulse move <token> <project\|q>` |
+| Answer an item from a terminal | `o2b brain pulse answer <token> <text> --as-owner` |
+| Close an item or end an unanswered notice | `o2b brain pulse done <token> --as-owner` (or the seen control on the pulse page) |
+| Withdraw an item | `o2b brain pulse withdraw <token> --as-owner` |
+| Reopen a closed item | `o2b brain pulse reopen <token> --reason <text> --as-owner` |
+| Declare a project checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key> --as-owner` |
+| Change the token letters of a project other than the agent's own | `o2b brain pulse rename <old> <new> --as-owner` |
+| Set or clear a project's display name | `o2b brain pulse name <project> --as-owner -- <name>` / `o2b brain pulse name <project> --clear --as-owner` |
+| Set or clear project display order | `o2b brain pulse order <project>... --as-owner` / `o2b brain pulse order --clear --as-owner` |
+| Adopt an earlier-version group into a project | `o2b brain pulse adopt <key> <project\|q> --as-owner` |
+| Move one item to another project (or Outside projects) | `o2b brain pulse move <token> <project\|q> --as-owner` |
 
 A child session or a subagent reads the board and puts its questions for the
 owner into its report. A process whose environment sets
@@ -3332,36 +3345,39 @@ checks the tool name itself, then denies a `brain_pulse` write when
 the payload marks a subagent (`agent_id`) or the hook's environment sets
 the child role, and a shell command any segment of which runs a writing
 subcommand of the verb, from any agent, the main thread included.
-Segments split on unquoted `;`, `&`, `|` and line ends; subshells,
-groups, command substitutions, keywords such as `then`, launchers such as
-`env`, `nohup` and `sudo`, variable assignments (an empty one included),
-package runners such as `npx`, quoted words and a `bash -c` or `eval`
-inside the command are seen, and an argument array that starts a shell
-with an option cluster holding `c` is read as its script. Reads, the verb
+The gate refuses what is certain: a command of the owner written out in
+the text of the call. Segments split on unquoted `;`, `&`, `|` and line
+ends; subshells, groups, command substitutions, keywords such as `then`,
+launchers such as `env`, `nohup` and `sudo`, variable assignments (an
+empty one included), package runners such as `npx`, quoted words and a
+`bash -c` or `eval` inside the command are seen, and an argument array
+that starts a shell with an option cluster holding `c` is read as its
+script. The program may be computed (`"$O2B" brain pulse done 5`); the
+words of the command itself may not: a call whose words the shell
+computes (`o2b $c`, `"$@"`, a loop over a list) passes the gate, and so
+do a script file, an alias and a shell function, because the program
+reads the exact words and refuses the call by itself. Reads, the verb
 named only as data in an argument (`echo "o2b brain pulse done 5"`)
-and every other command pass with no output. Not seen, and held by the
-instructions: a script file that runs the verb, an alias or a shell
-function, the binary held together with more words of the command in
-one variable or produced with them by one expansion, a computed program
-that ends in the name of another file (`$D/run.sh view accept`), a computed
-program that is a Windows shell, a runtime or launcher the
-matcher does not list, and a verb whose every word is
-computed while the command speaks of it in none of the ways below
-(`"$O" "$V" "$S" page` with values from the environment, a file, an earlier
-command, another variable or a program that makes them, as in `V=$W` and
-`V=$(echo view)`, or a word cut into pieces that each stand in a default
-of their own inside one value, and so a loop that
-reads the words from a list, `while read -r v s; do "$RUN" $v $s page; done
-< list`). Such a row is refused when the command names `o2b`, its entry file, its package, a
-setting of the owner or a word for each place after the binary; when it
-gives the variable in one of those places its word, whole or in pieces
-(`V=view`, a default that is assigned as in `${V:=view}`); when the
-program's variable has `o2b` in its name (`$O2B_BIN`, not `$BIN`); or when a word of it cannot be read with certainty. Denied
-though they may be harmless: a line of a here-document that starts with the
-verb, even as data, and a command too long or nested too deeply to be
-judged in time, with that reason. The answer of a refusal names the words
-that were read as the verb and their line: words of the verb and names of
-variables that are whole words, and no other text of the command.
+and every other command pass with no output. The gate also refuses a
+command that holds the owner's statement `--as-owner` together with the
+name of the product, wherever it stands, so that no agent makes that
+statement in a command; a search for it with `git` or `grep`, a text
+that is only printed, and the body of a here-document that is data
+pass. Denied though they may be harmless: a line of a here-document that
+starts with a written-out command of the owner, even as data, and a
+command too long or nested too deeply to be judged in time, with that
+reason. The answer of a refusal names the words that were read as the
+command and their line, and no other text of the command.
+
+What the two checks hold together, and what they do not: they stop an
+agent's mistake and overreach, not a process of the same user that sets
+out to pass as the owner. Open are an agent that takes `--as-owner` from
+a file or builds it from pieces, one that types into a terminal of its
+own (a host whose agent works in the person's own terminal and gives its
+commands no name of its own included), an older copy of the product,
+which does not check, and a program that writes the files of the store by
+itself. Each such record carries the machine it came from, and the owner
+can answer over it.
 A subagent's start context carries one line telling it not to write the board. Per
 host: Claude Code runs the gate for both cases; the generated Codex hook
 file carries it for `exec_command` and `shell`, though whether Codex
@@ -3510,8 +3526,8 @@ a JSON string with escapes, the flags before or after the tool's name,
 the last `op` kept; inside a Windows shell coarsely, any `op=` value that
 can reach the bridge as `write`, in either order), is `write`, through the
 same command matcher as the owner's verbs (launchers, `env`, shells to a
-depth of three, and the product's own entry file `src/cli/main.ts` run by
-`bun` or `node`); a read through the bridge passes, and a main session's
+depth of three, and an entry file of the product, `src/cli/main.ts` or
+`src/cli/deps-bootstrap.ts`, run by `bun` or `node`); a read through the bridge passes, and a main session's
 call passes. That is the reach of a pre-tool gate, not a guarantee: it
 sees the command an agent types, not what a script file, a wrapper or a
 variable expansion runs. The hard stop for a child session is the
@@ -4786,7 +4802,8 @@ format characters), when it contains NUL, or when it exceeds the cap.
   digest without such a preference or retired record: its line, its
   count and its most-applied entry go, and the pack's top-K walk skips
   it. A remote caller always gets that render, stamped with the file's
-  `generated_at`; a local caller with no owner scope still gets the
+  `generated_at`, or with the time of the call when its token may only
+  read; a local caller with no owner scope still gets the
   file's own bytes. `brain_brief` `view="digest"`, the
   `o2b://digest/latest` resource and the `o2b://lessons` resource do the
   same for the activity and lessons digests: such a record, its rows,

@@ -3,7 +3,7 @@
  * counters: generated histories for each pair and witness, and generated
  * chains up to one hop past MAX_CHAIN_DEPTH.
  */
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 
 import { openRules } from "../../../src/core/rules/index.ts";
 import { MAX_CHAIN_DEPTH, resolveChainTip } from "../../../src/core/paths/index.ts";
@@ -14,6 +14,9 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 const rules = await openRules().groups("lifecycle", "preferences", "subjects");
 
 setDefaultTimeout(120_000);
+
+// Every device sets the clock; the next test, of this file or another, reads the real one.
+afterEach(() => void setSystemTime());
 
 const SEEDS = Array.from({ length: 12 }, (_, index) => index + 1);
 

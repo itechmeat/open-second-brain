@@ -48,7 +48,7 @@ No service definition, argument, handed-on variable or record SHALL hold a key, 
 
 ### Requirement: Removal leaves nothing behind
 
-The removal of Open Second Brain from the machine by the owner's command SHALL stop a running background server and remove its record, its definition and its log, and its preview SHALL name them.
+The removal of Open Second Brain from the machine by the owner's command SHALL stop a running background server, also when its files are gone, and remove its record, its definition and its log, and its preview SHALL name them.
 
 #### Scenario: Uninstall with a running server
 - **WHEN** the background server runs and the owner removes the product from the machine
@@ -56,7 +56,7 @@ The removal of Open Second Brain from the machine by the owner's command SHALL s
 
 ### Requirement: Stop drains before it forces
 
-`o2b mcp http stop` SHALL let requests in flight finish up to the drain deadline, force the end only after it, and return once the server is gone. With no server running it SHALL say so. `restart` SHALL stop the server the same way and run it with the arguments, folder and variables it was started with. It SHALL refuse a start that the installed command, the folder, the arguments or the configuration rule out before it stops the running server, and a restart that fails later SHALL keep those settings for the next one. Work the server started detached SHALL go on after its end.
+`o2b mcp http stop` SHALL let requests in flight finish up to the drain deadline, force the end only after it, and return once the server is gone. With no server running it SHALL say so. `restart` SHALL stop the server the same way and run it with the arguments, folder and variables it was started with. It SHALL refuse a start that the installed command, the folder, the arguments, the configuration or a state folder that takes no file rule out before it stops the running server, and a restart that fails later SHALL keep those settings for the next one. Work the server started detached SHALL go on after its end.
 
 #### Scenario: A request in flight
 - **WHEN** a request runs while `stop` is called
@@ -64,7 +64,7 @@ The removal of Open Second Brain from the machine by the owner's command SHALL s
 
 ### Requirement: Running is what the service manager says
 
-`o2b mcp http status` SHALL say that the server runs only when the service manager names a running process, and SHALL show an address and a version only when the record of the server names the same one. A started server that runs without such a record SHALL be shown with its process id, as one that has not said that it listens, together with the command that stops it. After the server ended on its own it SHALL say that none runs, and SHALL NOT show the recorded process id as alive. `logs` SHALL print the last lines the server wrote, and go on with `--follow`.
+`o2b mcp http status` SHALL say that the server runs only when the service manager names a running process, and SHALL show an address and a version only when the record of the server names the same one. A server that runs without such a record SHALL be shown with its process id, as one that has not said that it listens or whose record is gone, together with the command that stops it. After the server ended on its own it SHALL say that none runs, and SHALL NOT show the recorded process id as alive. `logs` SHALL print the last lines the server wrote, and go on with `--follow`.
 
 #### Scenario: A crash
 - **WHEN** the server process is killed and `status` runs
@@ -73,6 +73,10 @@ The removal of Open Second Brain from the machine by the owner's command SHALL s
 #### Scenario: A server that never said it listens
 - **WHEN** the server was started, runs, wrote no record and could not be stopped, and `status` runs
 - **THEN** it names the process id and `o2b mcp http stop`, and with `--json` `running` is true while the address and the running version are null
+
+#### Scenario: The files of a running server are gone
+- **WHEN** the server runs, its state folder is removed, and `status` or `o2b doctor` runs
+- **THEN** it names the process id and `o2b mcp http stop`
 
 #### Scenario: A record of another process
 - **WHEN** the record names a process id that belongs to another living program and no unit runs

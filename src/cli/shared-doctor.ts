@@ -17,14 +17,14 @@ import {
   findHandedOverProcesses,
   HANDED_OVER_SOCKET_NAME,
   loadSharedLock,
-  NETWORK_SERVER_RECORD,
+  networkServerKnown,
   pathsBeside,
   SHARED_SERVER_SWITCH_ENV,
   sharedPaths,
   sharedSocketDir,
 } from "../core/serving/index.ts";
 import { accessSync, constants, existsSync, readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { type PlatformDirsEnv, stateRootDir } from "../core/paths/index.ts";
 import type { CheckResult } from "../core/types.ts";
@@ -178,14 +178,11 @@ export async function checkSharedMcp(
 
 /**
  * The check of the network server in the background (`network_mcp`), on a
- * machine that has a record of one, or the definition of its last start
- * (`start.json` beside the record): that server may run without a record.
- * Without either there is nothing to check, and nothing about that server
- * is loaded.
+ * machine that has its files or whose service manager knows it. Without
+ * either there is nothing to check, and nothing about that server is loaded.
  */
 export async function networkMcpResults(dirs: PlatformDirsEnv): Promise<CheckResult[]> {
-  const record = join(stateRootDir(dirs), ...NETWORK_SERVER_RECORD);
-  if (!existsSync(record) && !existsSync(join(dirname(record), "start.json"))) return [];
+  if (!networkServerKnown(stateRootDir(dirs), dirs)) return [];
   const { checkNetworkMcp } = await import("./mcp-http.ts");
   return [checkNetworkMcp()];
 }

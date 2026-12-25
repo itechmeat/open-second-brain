@@ -68,14 +68,14 @@ For a read token an argument that asks a reading tool for a record SHALL make th
 
 ### Requirement: A limit needs the credential requirement
 
-The command line SHALL refuse to set a limit while `mcp_tokens_required` is off, naming the setting. A map that holds a limited token, ended and revoked ones included, SHALL count as holding tokens for that requirement.
+The command line SHALL refuse to set a limit while `mcp_tokens_required` is off, naming the setting. A map that holds a token, ended and revoked ones included, SHALL count as holding tokens for that requirement.
 
 #### Scenario: The setting is off
 - **WHEN** `o2b mcp token mint --agent ada --access read` runs with `mcp_tokens_required` off
 - **THEN** it exits 2, names the setting, and the map is unchanged
 
-#### Scenario: The only limited token is revoked
-- **WHEN** the requirement is on, the only token is a read token and it is revoked
+#### Scenario: The only token is revoked
+- **WHEN** the requirement is on and the only token, with or without a limit, is revoked
 - **THEN** a request without a credential is refused
 
 ### Requirement: Only the command line changes a limit, for one token, at the next request
