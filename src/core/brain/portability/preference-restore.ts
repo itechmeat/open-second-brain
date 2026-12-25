@@ -326,6 +326,11 @@ export interface PreferenceRestoreResult {
    * keeps its status, its pin and everything else it has here.
    */
   readonly kept: ReadonlyArray<string>;
+  /**
+   * Those of `kept` whose revision here is ahead of the bundle's: a trusted
+   * restore refuses the row as `revision_conflict`, so it is no way out.
+   */
+  readonly keptAhead: ReadonlyArray<string>;
   readonly failed: ReadonlyArray<PreferenceRestoreFailureRecord>;
   /** Exported fields a restore cannot reconstruct; see the constant. */
   readonly fieldsNotRestored: ReadonlyArray<keyof ExportedPreferenceRow>;
@@ -710,10 +715,10 @@ function reasonForCollision(kind: CollisionKind): PreferenceRestoreFailure {
 const WAY_OUT: Readonly<Partial<Record<PreferenceRestoreFailure, string>>> = Object.freeze({
   [PREFERENCE_RESTORE_FAILURE.ruleHeld]:
     "this brain holds the rule as confirmed, in quarantine or pinned, with other words, and " +
-    "keeps it; pass --trusted-restore to replace it with the bundle's",
+    "keeps it; the owner passes --trusted-restore --as-owner to replace it with the bundle's",
   [PREFERENCE_RESTORE_FAILURE.ruleRetiredByOwner]:
-    "you retired this rule here, or it was tombstoned, and it stays so; pass --trusted-restore " +
-    "to bring it back",
+    "this rule was retired by you or tombstoned here, and it stays so; the owner passes " +
+    "--trusted-restore --as-owner to bring it back",
   [PREFERENCE_RESTORE_FAILURE.ruleForgotten]:
     "you forgot this rule here and it stays forgotten, with --trusted-restore too; to have it " +
     "again, record it yourself with `o2b brain feedback ... --force-confirmed`",
@@ -741,6 +746,7 @@ export function restorePreferences(
   const clock = opts.now !== undefined ? { now: opts.now } : {};
   const restored: string[] = [];
   const kept: string[] = [];
+  const keptAhead: string[] = [];
   const failed: PreferenceRestoreFailureRecord[] = [];
   const derived: PreferenceRestoreDerivation[] = [];
   const fieldsStanding: PreferenceRestoreStanding[] = [];
@@ -788,11 +794,15 @@ export function restorePreferences(
           ? input
           : demoteToUnconfirmed(input, restoreInstant, demotionWindowDays);
     const revision = effective.revision ?? 0;
+    let ahead = false;
     try {
       const result = opts.policy.writePreferenceTxn(
         vault,
         effective,
         [
+          ({ existing }) => {
+            ahead = (existing?.revision ?? 0) > revision;
+          },
           ...(trusted ? [opts.policy.noForgottenReturn(opts.configPath)] : []),
           trusted || packStamp !== null
             ? opts.policy.noRevisionRewind(revision)
@@ -830,7 +840,9 @@ export function restorePreferences(
       }
     } catch (exc) {
       if (exc instanceof opts.policy.BrainCollisionError && exc.kind === RULE_KEPT) {
-        kept.push(`${PREFERENCE_ID_PREFIX}${input.slug}`);
+        const keptId = `${PREFERENCE_ID_PREFIX}${input.slug}`;
+        kept.push(keptId);
+        if (ahead) keptAhead.push(keptId);
       } else {
         failed.push(failure(id, index, exc, opts.policy));
       }
@@ -841,6 +853,7 @@ export function restorePreferences(
     carried: rows.length,
     restored: Object.freeze(restored),
     kept: Object.freeze(kept),
+    keptAhead: Object.freeze(keptAhead),
     failed: Object.freeze(failed),
     fieldsNotRestored: PREFERENCE_FIELDS_NOT_RESTORED,
     fieldsStanding: Object.freeze(fieldsStanding),

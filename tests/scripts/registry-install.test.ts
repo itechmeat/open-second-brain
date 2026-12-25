@@ -145,6 +145,7 @@ if (registryFailure) {
         "--agent",
         "registry-bootstrap",
         "--token",
+        "--as-owner",
       ]);
       expect(bootstrap.exitCode).toBe(0);
       const codexConfig = readFileSync(join(install.env.CODEX_HOME!, "config.toml"), "utf8");

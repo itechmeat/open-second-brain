@@ -433,7 +433,8 @@ the session.
 ## Drafts
 
 Every text answer is kept with its author. The shared setting
-`dream.apply_drafts` decides when it is applied:
+`dream.apply_drafts` decides when it is applied, and is
+[yours alone](cli-reference.md#the-owners-commands) to set:
 
 1. `auto` (default): the next pass applies it. A rollup summary is written
    to its note under `Brain/rollups/` with `written_by`, `written_by_model`
@@ -441,9 +442,11 @@ Every text answer is kept with its author. The shared setting
    whose record names the agent and the model.
 2. `review`: the answer waits in the state `awaiting-review`. List the
    waiting text with `o2b dream queue --state awaiting-review`, then
-   `o2b dream queue approve <id>` (the next pass applies it) or
-   `o2b dream queue reject <id> --reason <text>` (nothing is written and
-   the item is closed with the reason).
+   `o2b dream queue approve <id> --as-owner` (the next pass applies it) or
+   `o2b dream queue reject <id> --reason <text> --as-owner` (nothing is written and
+   the item is closed with the reason). Both are your judgment and
+   [yours alone](cli-reference.md#the-owners-commands); at your own
+   terminal they run without `--as-owner` too.
 
 ## The board
 
@@ -640,7 +643,7 @@ for that machine's own board. Only the dream agent answers them.
    joins it to the card it was captured as); an answer with one quote
    that is not in its turn writes nothing at all. Under
    `dream.apply_drafts: review` the answer waits for
-   `o2b dream queue approve <id>` like any other text answer.
+   `o2b dream queue approve <id> --as-owner` like any other text answer.
 2. **Two cards that may be one** (`board-same`). Two open cards (Inbox
    included) of one project, or both without one, whose titles hold at
    least half of the longer title's words in common. `same` adds a merge
