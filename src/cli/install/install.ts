@@ -62,7 +62,11 @@ import {
   frictionRowFor,
 } from "../../core/install/friction.ts";
 import type { FrictionInput } from "../../core/install/index.ts";
-import { isInstallTargetId, type InstallTargetId } from "../../core/paths/index.ts";
+import {
+  MissingOperationError,
+  isInstallTargetId,
+  type InstallTargetId,
+} from "../../core/paths/index.ts";
 import { renderDataOwnership } from "../../core/install/ownership.ts";
 import type { DataOwnership } from "../../core/install/index.ts";
 import { measureDataOwnership } from "../../core/install/ownership-measure.ts";
@@ -713,8 +717,11 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     }
     return INSTALL_EXIT.ok;
   } catch (e) {
-    const replaced = copies ?? (e instanceof InstallError ? e.copies : undefined);
-    for (const line of copyLines(replaced)) process.stderr.write(`${line}\n`);
+    const replaced = copies ?? (e instanceof InstallError ? e.copies : undefined) ?? [];
+    const rules = instructionApply?.backupPath ?? null;
+    for (const line of copyLines([...replaced, ...(rules === null ? [] : [rules])])) {
+      process.stderr.write(`${line}\n`);
+    }
     if (e instanceof InstallError) {
       process.stderr.write(`error: ${e.message}\n`);
       if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);
@@ -792,24 +799,34 @@ async function runCheck(
   return unmeasured && code === INSTALL_EXIT.ok ? INSTALL_EXIT.runtimeError : code;
 }
 
-/** Try the connections of `targets` with the time a person waits for them. */
-async function triedNow(
-  env: InstallEnv,
+/**
+ * Try the connections of `targets` with the time a person waits for them. A
+ * check that breaks off is a failed connection of each: what else the run has
+ * found out is still told.
+ */
+export async function triedNow(
+  env: Pick<InstallEnv, "vault" | "home">,
   targets: ReadonlyArray<string>,
   expectedTools: ExpectedTools,
 ): Promise<ReadonlyArray<ConnectionResult>> {
-  // Loaded by the check alone: no other form of the verb starts a program of a host.
-  const { openInstall } = await import("../../core/install/index.ts");
-  const { CONNECTION_TIMEOUT_MS, checkConnections, connectionDeadline } =
-    await openInstall().connection();
-  return checkConnections({
-    vault: env.vault,
-    targets,
-    env: process.env,
-    home: env.home,
-    deadlineMs: connectionDeadline(CONNECTION_TIMEOUT_MS),
-    expectedTools,
-  });
+  try {
+    // Loaded by the check alone: no other form of the verb starts a program of a host.
+    const { openInstall } = await import("../../core/install/index.ts");
+    const { CONNECTION_TIMEOUT_MS, checkConnections, connectionDeadline } =
+      await openInstall().connection();
+    return await checkConnections({
+      vault: env.vault,
+      targets,
+      env: process.env,
+      home: env.home,
+      deadlineMs: connectionDeadline(CONNECTION_TIMEOUT_MS),
+      expectedTools,
+    });
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
+    const detail = `the check broke off: ${(e as Error).message}`;
+    return targets.map((target) => ({ target, entry: null, status: "failed", detail }));
+  }
 }
 
 /**

@@ -5,7 +5,15 @@
  * names, and leaves nothing running however it ends.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -63,6 +71,18 @@ function probe(script: WireServerScript, asked: Asked = {}): Promise<WireOutcome
     timeoutMs: asked.timeoutMs ?? PATIENT_MS,
   });
 }
+
+/** The outcome for an entry as it is given, with nothing expected of a server behind it. */
+const started = (
+  entry: Partial<Parameters<typeof probeWire>[0]["entry"]> & { readonly command: string },
+): Promise<WireOutcome> =>
+  probeWire({
+    entry: { args: [], env: {}, ...entry },
+    expected: [],
+    env: process.env,
+    home: temp(),
+    timeoutMs: PATIENT_MS,
+  });
 
 /** The reason of an outcome that did not pass. */
 function reasonOf(outcome: WireOutcome): string {
@@ -128,6 +148,26 @@ describe("the names a registered server lists", () => {
   });
 });
 
+test("names that are a guess leave a missing one undecided", async () => {
+  const entry = {
+    command: process.execPath,
+    args: [SERVER, JSON.stringify({ pages: [["brain_note"]] })],
+    env: {},
+  };
+  const outcome = await probeWire({
+    entry,
+    expected: TOOLS,
+    guessed: true,
+    env: process.env,
+    home: temp(),
+    timeoutMs: PATIENT_MS,
+  });
+  expect(outcome).toEqual({
+    kind: "undecided",
+    reason: "the server does not list brain_context, brain_search",
+  });
+});
+
 describe("the start of a registered command", () => {
   test("it runs in the home folder with the variables of the entry over those of the caller", async () => {
     const home = temp();
@@ -167,17 +207,47 @@ describe("the start of a registered command", () => {
     expect(heard.find((m) => m["id"] === "from-the-server")).toMatchObject({ result: {} });
   });
 
-  test("a program that is not there fails and is named", async () => {
+  test("a program that is not there fails and is named; a bare name was only not found here", async () => {
     const absent = join(temp(), "no-such-program");
-    for (const command of [absent, "o2b-no-such-program"]) {
-      const outcome = await probeWire({
-        entry: { command, args: [], env: {} },
-        expected: TOOLS,
-        env: process.env,
-        home: temp(),
-        timeoutMs: PATIENT_MS,
-      });
-      expect(outcome).toEqual({ kind: "failed", reason: `the program ${command} was not found` });
+    for (const [command, kind] of [
+      [absent, "failed"],
+      ["o2b-no-such-program", "not-found"],
+    ] as const) {
+      const outcome = await started({ command });
+      expect(outcome).toEqual({ kind, reason: `the program ${command} was not found` });
+    }
+  });
+
+  test("it runs in the folder the entry names, and a relative program is looked for there", async () => {
+    const folder = join(temp(), "a folder");
+    const file = join(folder, "started.json");
+    mkdirSync(folder);
+    const script: WireServerScript = { pages: [TOOLS], started: { file, names: [] } };
+    const entry = { command: process.execPath, args: [SERVER, JSON.stringify(script)] };
+    expect((await started({ ...entry, cwd: folder })).kind).toBe("passed");
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ cwd: folder });
+    writeFileSync(join(folder, "program"), "");
+    for (const none of ["gone", "program", join("program", "below")]) {
+      const gone = await started({ ...entry, cwd: join(folder, none) });
+      expect(gone.kind).toBe("failed");
+      expect(reasonOf(gone)).toContain("folder");
+    }
+    const relative = await started({ command: "./program", cwd: folder });
+    // Found there, and it is no program.
+    expect(reasonOf(relative)).not.toContain("was not found");
+  });
+
+  test("a start this check declines says nothing about the server", async () => {
+    const program = join(temp(), "o2b.cmd");
+    writeFileSync(program, "");
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    try {
+      const outcome = await started({ command: program, args: ["mcp", "--vault", "C:\\a (b)"] });
+      expect(outcome.kind).toBe("undecided");
+      expect(reasonOf(outcome)).toContain("could not be started");
+    } finally {
+      Object.defineProperty(process, "platform", platform);
     }
   });
 });
@@ -256,6 +326,46 @@ describe("a program that is no server", () => {
     );
     expect(reasonOf(outcome)).toMatch(/error: key .* refused/);
     expect(reasonOf(outcome)).not.toContain("plainword");
+  });
+
+  test("the credentials of an address are hidden, whatever its variable is called", async () => {
+    const value = fakeCredential("zq81", "kdvw");
+    const outcome = await probe(
+      { exit: 1, errors: ["error: cannot connect to {DATABASE_URL}"] },
+      { callerEnv: { DATABASE_URL: `postgres://app:${value}@db.example/x` } },
+    );
+    expect(reasonOf(outcome)).toContain("cannot connect to postgres://");
+    expect(reasonOf(outcome)).not.toContain(value);
+  });
+
+  test("the working folder of the shell is no credential", async () => {
+    const outcome = await probe(
+      { exit: 1, errors: ["error: no such vault /home/user/vault"] },
+      { callerEnv: { PWD: "/home/user/project", OLDPWD: "/home/user/vault" } },
+    );
+    expect(reasonOf(outcome)).toContain("error: no such vault /home/user/vault");
+  });
+
+  test("only the start of a line is read, and colour codes in it do not split a value", async () => {
+    const value = fakeCredential("Wq7+tR2", "mX9_vB4");
+    const coloured = `\u001b[1m${value.slice(0, 6)}\u001b[31m${value.slice(6)}\u001b[0m`;
+    const line = `Welcome ${coloured}${" ".repeat(20_000)}late`;
+    const outcome = await probe({ noise: [line] }, { env: { SERVER_LOGIN: value } });
+    expect(reasonOf(outcome)).toContain("Welcome");
+    for (const word of [value.slice(0, 6), value.slice(6), "31m", "late"]) {
+      expect(reasonOf(outcome)).not.toContain(word);
+    }
+  });
+
+  test("a runtime without Bun.stripANSI repeats the line as well", async () => {
+    const runtime = Bun as unknown as { stripANSI?: unknown };
+    const own = runtime.stripANSI;
+    runtime.stripANSI = undefined;
+    try {
+      expect(reasonOf(await probe({ noise: ["Welcome"] }))).toContain("Welcome");
+    } finally {
+      runtime.stripANSI = own;
+    }
   });
 });
 

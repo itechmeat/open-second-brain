@@ -14,7 +14,7 @@ import { readManifest } from "./manifest.ts";
 import { runScriptIndex } from "./payload.ts";
 import { readRegisteredEntries, type RegisteredCommandEntry } from "./registered-entries.ts";
 import type { HostPlace, InstallAdapter, ManifestEntry } from "./types.ts";
-import { probeWire, startEnvironment, WIRE_END_BUDGET_MS } from "./wire-probe.ts";
+import { probeWire, startEnvironment, startFolder, WIRE_END_BUDGET_MS } from "./wire-probe.ts";
 
 /** How long `o2b setup` and `o2b install --check` wait for the answers of a server. */
 export const CONNECTION_TIMEOUT_MS = 10_000;
@@ -26,6 +26,8 @@ export const CONNECTION_STATUS = Object.freeze({
   failed: "failed",
   /** The program started and did not answer in time. */
   silent: "silent",
+  /** The bare name of the program is not on the search path of the caller. */
+  notFound: "not-found",
   notChecked: "not-checked",
 } as const);
 
@@ -42,12 +44,13 @@ export interface ConnectionResult {
 
 /**
  * The names a server of this version lists when `o2b mcp` is started with
- * `args` in `env`, or null when it refuses them. The commands give it: what
+ * `args` in `env` and in the folder `cwd`, or null when it refuses them. The commands give it: what
  * the tool server lists is not known below them.
  */
 export type ExpectedTools = (
   args: ReadonlyArray<string>,
   env: Readonly<Record<string, string>>,
+  cwd: string,
 ) => Promise<ReadonlyArray<string> | null>;
 
 export interface ConnectionCheck {
@@ -72,8 +75,8 @@ interface Trial {
   readonly target: string;
   readonly entry: RegisteredCommandEntry;
   readonly expected: ReadonlyArray<string> | null;
-  /** Whether the names are those of a start without arguments, the entry's own being unknown. */
-  readonly plain: boolean;
+  /** Why the names are only those of a start without arguments; null when they are the entry's own. */
+  readonly guess: string | null;
 }
 
 /**
@@ -140,6 +143,10 @@ function entriesOf(
         `the entry ${entry.place} in ${path} cannot be read as a command: ${entry.reason}`,
       );
     }
+    if (entry.filledIn !== undefined) {
+      const why = `the host adds ${entry.filledIn}, which this check does not`;
+      return notChecked(target, entry.key, why);
+    }
     return entry;
   });
 }
@@ -147,29 +154,52 @@ function entriesOf(
 async function trialOf(
   target: string,
   entry: RegisteredCommandEntry,
-  { env, expectedTools }: ConnectionCheck,
+  { env, home, expectedTools }: ConnectionCheck,
 ): Promise<Trial> {
   const started = startEnvironment(env, entry.env);
+  const cwd = startFolder(home, entry.cwd);
   const args = serverArguments(entry);
-  const own = args === null ? null : await expectedTools(args, started);
-  return own !== null
-    ? { target, entry, expected: own, plain: false }
-    : { target, entry, expected: await expectedTools([], started), plain: true };
+  const own = args === null ? null : await expectedTools(args, started, cwd);
+  if (own !== null) return { target, entry, expected: own, guess: null };
+  const why =
+    args === null ? "the entry starts another command" : "this version refuses the arguments";
+  return {
+    target,
+    entry,
+    expected: await expectedTools([], started, cwd),
+    guess: `; expected are the tools of a start without arguments, because ${why}`,
+  };
 }
 
+/** What each outcome of the wire says of the connection. */
+const OUTCOME_STATUS = Object.freeze({
+  failed: CONNECTION_STATUS.failed,
+  silent: CONNECTION_STATUS.silent,
+  "not-found": CONNECTION_STATUS.notFound,
+  undecided: CONNECTION_STATUS.notChecked,
+} as const);
+
 async function tried(
-  { target, entry, expected, plain }: Trial,
+  { target, entry, expected, guess }: Trial,
   { env, home, deadlineMs }: ConnectionCheck,
 ): Promise<ConnectionResult> {
   const timeoutMs = deadlineMs - WIRE_END_BUDGET_MS - Date.now();
   if (timeoutMs <= 0) {
     const detail = "the time of the check was over before the program could be started";
-    return { target, entry: entry.key, status: CONNECTION_STATUS.silent, detail };
+    return notChecked(target, entry.key, detail);
   }
-  const outcome = await probeWire({ entry, expected: expected ?? [], env, home, timeoutMs });
+  const outcome = await probeWire({
+    entry,
+    expected: expected ?? [],
+    guessed: guess !== null,
+    env,
+    home,
+    timeoutMs,
+  });
   const result = { target, entry: entry.key };
   if (outcome.kind !== "passed") {
-    return { ...result, status: CONNECTION_STATUS[outcome.kind], detail: outcome.reason };
+    const detail = outcome.reason + (outcome.kind === "undecided" ? (guess ?? "") : "");
+    return { ...result, status: OUTCOME_STATUS[outcome.kind], detail };
   }
   if (expected === null) {
     const why = `the server lists ${outcome.tools} tools, but this version refuses its settings`;
@@ -179,14 +209,18 @@ async function tried(
     ...result,
     status: CONNECTION_STATUS.passed,
     detail:
-      `the server lists ${outcome.tools} tools, every expected one among them` +
-      (plain ? "; expected are those of a start without arguments, the command being another" : ""),
+      `the server lists ${outcome.tools} tools, every expected one among them` + (guess ?? ""),
   };
 }
 
-/** A program of ours by its file: the command, its Windows form, or the script Bun runs. */
-const OWN_PROGRAM_RE = /(?:^|[\\/])o2b(?:\.cmd|\.js)?$/i;
-const OWN_SCRIPT_RE = /(?:^|[\\/])(?:bin[\\/]o2b\.js|src[\\/]cli[\\/](?:main|deps-bootstrap)\.ts)$/;
+/**
+ * A program of ours by its file: the command, its Windows form, or the script
+ * Bun runs. The group matches the launcher of the tool server itself, which
+ * takes no verb.
+ */
+const OWN_PROGRAM_RE = /(?:^|[\\/])o2b(-mcp)?(?:\.cmd|\.js)?$/i;
+const OWN_SCRIPT_RE =
+  /(?:^|[\\/])(?:bin[\\/]o2b(-mcp)?\.js|src[\\/]cli[\\/](?:main|deps-bootstrap)\.ts)$/;
 const BUN_RE = /(?:^|[\\/])bun[\w-]*(?:\.exe)?$/i;
 const CMD_RE = /(?:^|[\\/])cmd(?:\.exe)?$/i;
 /** The verb of the tool server. */
@@ -197,14 +231,21 @@ export function serverArguments({
   command,
   args,
 }: Pick<RegisteredCommandEntry, "command" | "args">): ReadonlyArray<string> | null {
-  let own: ReadonlyArray<string> | null = null;
-  if (OWN_PROGRAM_RE.test(command)) own = args;
-  else if (BUN_RE.test(command) && args[0] === "run") {
+  /** The arguments behind the word at `at` when it is a program of ours. */
+  const behind = (word: string, at: number, ours: RegExp): ReadonlyArray<string> | null => {
+    const found = ours.exec(word);
+    if (found === null) return null;
+    const own = args.slice(at + 1);
+    if (found[1] !== undefined) return own;
+    return own[0] === SERVER_VERB ? own.slice(1) : null;
+  };
+  if (BUN_RE.test(command) && args[0] === "run") {
     const script = runScriptIndex(args);
-    if (OWN_SCRIPT_RE.test(args[script] ?? "")) own = args.slice(script + 1);
-  } else if (CMD_RE.test(command)) {
-    const program = args.findIndex((arg) => !arg.startsWith("/"));
-    if (OWN_PROGRAM_RE.test(args[program] ?? "")) own = args.slice(program + 1);
+    return behind(args[script] ?? "", script, OWN_SCRIPT_RE);
   }
-  return own?.[0] === SERVER_VERB ? own.slice(1) : null;
+  if (CMD_RE.test(command)) {
+    const program = args.findIndex((arg) => !arg.startsWith("/"));
+    return behind(args[program] ?? "", program, OWN_PROGRAM_RE);
+  }
+  return behind(command, -1, OWN_PROGRAM_RE);
 }

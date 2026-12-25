@@ -3,8 +3,9 @@
  * reader of what a registration says. It knows the JSON hosts (`mcpServers`,
  * and the `mcp` and `mcp.servers` of opencode, comments included) and the
  * `[mcp_servers.*]` tables of Codex and Grok Build, a command as a text with
- * its arguments or as one list, and the variables under `env` or
- * `environment`.
+ * its arguments or as one list, the variables under `env` or `environment`,
+ * and the folder under `cwd`. What a host fills in itself is named and not
+ * filled in here.
  */
 
 import { looksLikeServerEntry } from "./adapters/opencode.ts";
@@ -28,6 +29,10 @@ export interface RegisteredCommandEntry extends EntryPlace {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly env: Readonly<Record<string, string>>;
+  /** The folder the host starts it in, where the host has such a key and the entry names one. */
+  readonly cwd?: string;
+  /** What the host fills in before it starts the program, so that the entry alone does not tell it. */
+  readonly filledIn?: string;
 }
 
 /** An entry that names the address of a running server. */
@@ -58,6 +63,17 @@ const ADDRESS_KEYS: ReadonlyArray<string> = ["url", "httpUrl", "serverUrl"];
 
 /** The switches of the hosts, and the value of each that turns an entry off. */
 const SWITCHES: Readonly<Record<string, boolean>> = { enabled: false, disabled: true };
+
+/** The key of the folder a program is started in. */
+const FOLDER_KEY = "cwd";
+/** The key of a file with more variables. */
+const VARIABLES_FILE_KEY = "envFile";
+
+/**
+ * The places a host fills in: `${NAME}` and `${env:NAME}`, `{env:NAME}` and
+ * `{file:path}`, and `$NAME` as a whole value or at the head of a path.
+ */
+const PLACEHOLDER_RE = /\$\{[^}]*\}|\{(?:env|file):[^}]*\}|^\$[A-Za-z_]\w*(?=$|[\\/])/;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -161,13 +177,33 @@ function entryOf(
   if (!isObject(env) || !isTexts(Object.values(env))) {
     return unreadable("its environment is no list of names with a text each");
   }
-  return {
-    kind: "command",
-    ...at,
+  const cwd = hostKeys.includes(FOLDER_KEY) ? fields[FOLDER_KEY] : undefined;
+  if (cwd !== undefined && typeof cwd !== "string") return unreadable("its folder is no text");
+  const entry = {
     command: program,
     args: [...(words.slice(1) as string[]), ...args],
     env: env as Record<string, string>,
+    ...(cwd !== undefined && { cwd }),
   };
+  const filledIn =
+    hostKeys.includes(VARIABLES_FILE_KEY) && fields[VARIABLES_FILE_KEY] !== undefined
+      ? `the variables of the file under ${VARIABLES_FILE_KEY}`
+      : placeholderIn(entry);
+  return { kind: "command", ...at, ...entry, ...(filledIn !== null && { filledIn }) };
+}
+
+/** Which part of an entry holds a placeholder, without its text; null when none does. */
+function placeholderIn({
+  command,
+  args,
+  env,
+  cwd = "",
+}: Pick<RegisteredCommandEntry, "command" | "args" | "env" | "cwd">): string | null {
+  if (PLACEHOLDER_RE.test(command)) return "a placeholder in its command";
+  if (args.some((arg) => PLACEHOLDER_RE.test(arg))) return "a placeholder in its arguments";
+  if (PLACEHOLDER_RE.test(cwd)) return "a placeholder in its folder";
+  const name = Object.keys(env).find((key) => PLACEHOLDER_RE.test(env[key]!));
+  return name === undefined ? null : `a placeholder in its variable ${name}`;
 }
 
 const isTexts = (value: unknown): value is ReadonlyArray<string> =>

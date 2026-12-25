@@ -28,7 +28,7 @@ import type {
   VerifyResult,
 } from "../core/install/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { INSTALL_EXIT } from "./install/install.ts";
+import { INSTALL_EXIT, triedNow } from "./install/install.ts";
 import { connectionFailed, connectionWord, copyLines } from "./install/render.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
@@ -547,28 +547,8 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
       exitCode = INSTALL_EXIT.mcpUnreachable;
     }
   };
-  if (exitCode !== INSTALL_EXIT.runtimeError && adapter !== undefined && kind.kind === "adapter") {
-    // The host is written by now: a check that breaks is a failed step of
-    // the report, never the loss of the report.
-    try {
-      const { openInstall } = await import("../core/install/index.ts");
-      const { CONNECTION_TIMEOUT_MS, checkConnections, connectionDeadline } =
-        await openInstall().connection();
-      const connections = await checkConnections({
-        vault: env.vault,
-        targets: [target],
-        env: process.env,
-        home: env.home,
-        deadlineMs: connectionDeadline(CONNECTION_TIMEOUT_MS),
-        expectedTools: hive.expectedTools,
-      });
-      connections.forEach(tell);
-    } catch (error) {
-      if (error instanceof MissingOperationError) throw error;
-      const detail = `the check broke off: ${(error as Error).message}`;
-      tell({ target, entry: null, status: "failed", detail });
-    }
-  } else if (exitCode !== INSTALL_EXIT.runtimeError) {
+  /** Ask a server inside this process for its tools, where no start of a host tells it. */
+  const askHere = async () => {
     const probe = await captureStdout(() =>
       hive.runMcpProbe({
         vault: undefined,
@@ -587,6 +567,13 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
       ...(probe.output ? { output: probe.output } : {}),
     });
     if (probe.value !== 0 && exitCode === INSTALL_EXIT.ok) exitCode = INSTALL_EXIT.runtimeError;
+  };
+  if (exitCode !== INSTALL_EXIT.runtimeError && adapter !== undefined && kind.kind === "adapter") {
+    const connections = await triedNow(env, [target], hive.expectedTools);
+    connections.forEach(tell);
+    if (connections.every(({ status }) => status === "not-checked")) await askHere();
+  } else if (exitCode !== INSTALL_EXIT.runtimeError) {
+    await askHere();
     // The server was asked inside this process; what the host starts was not.
     const detail = "the host keeps its registration in no file Open Second Brain writes";
     tell({ target, entry: null, status: "not-checked", detail });

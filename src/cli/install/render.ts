@@ -268,6 +268,7 @@ const CONNECTION_WORDS: Readonly<Record<ConnectionResult["status"], string>> = {
   passed: "passed",
   failed: "failed",
   silent: "failed",
+  "not-found": "failed",
   "not-checked": "not checked",
 };
 
@@ -276,8 +277,8 @@ export function connectionWord({ status }: ConnectionResult): string {
 }
 
 /** Whether the connection was tried and does not work, a server without an answer included. */
-export function connectionFailed({ status }: ConnectionResult): boolean {
-  return status === "failed" || status === "silent";
+export function connectionFailed(connection: ConnectionResult): boolean {
+  return connectionWord(connection) === CONNECTION_WORDS.failed;
 }
 
 /** One line per connection, or nothing. */
@@ -298,7 +299,14 @@ export function renderVerifyJson(
 ): string {
   return installJson({
     targets: rows,
-    ...(connections.length === 0 ? {} : { connections }),
+    ...(connections.length === 0
+      ? {}
+      : {
+          connections: connections.map((connection) => ({
+            ...connection,
+            status: connectionWord(connection),
+          })),
+        }),
     ...(ownership === null ? {} : { [DATA_OWNERSHIP_KEY]: ownership }),
   });
 }

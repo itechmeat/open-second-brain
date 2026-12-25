@@ -12,6 +12,7 @@
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import onExit from "signal-exit";
@@ -37,6 +38,15 @@ const MAX_PAGES = 50;
 const MAX_NAMED = 10;
 /** The length of a repeated line of the program. */
 const MAX_LINE_CHARS = 300;
+/** What is read of a line that is repeated: hiding the values in it takes time for each character. */
+const MAX_READ_CHARS = 4096;
+
+/** The colour codes and other terminal sequences in a line. */
+const TERMINAL_SEQUENCES_RE =
+  // oxlint-disable-next-line no-control-regex -- the control characters are what this looks for
+  /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[ -/]*[0-~]/g;
+/** Variables whose names look like those of passwords and hold the folders of the shell. */
+const SHELL_FOLDERS: ReadonlySet<string> = new Set(["PWD", "OLDPWD"]);
 
 /** How long a server has to end by itself after its input closed. */
 const CLOSE_GRACE_MS = 500;
@@ -56,15 +66,19 @@ export interface WireEntry {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly env: Readonly<Record<string, string>>;
+  /** The folder the program is started in, the home folder when absent; a relative one is below that. */
+  readonly cwd?: string;
 }
 
 export interface WireRequest {
   readonly entry: WireEntry;
   /** The names the server must list. */
   readonly expected: ReadonlyArray<string>;
+  /** Whether these names are only a guess, by which a server cannot fail. */
+  readonly guessed?: boolean;
   /** The environment of the caller, under the entry's own. */
   readonly env: Readonly<Record<string, string | undefined>>;
-  /** The folder the program is started in. */
+  /** The home folder of the user, in which a host starts its servers. */
   readonly home: string;
   /** How long the program has to answer everything. */
   readonly timeoutMs: number;
@@ -74,6 +88,10 @@ export type WireOutcome =
   /** Every expected name is listed; `tools` is how many the server lists. */
   | { readonly kind: "passed"; readonly tools: number }
   | { readonly kind: "failed"; readonly reason: string }
+  /** A bare name is not on the search path of the caller; that of the host may be another. */
+  | { readonly kind: "not-found"; readonly reason: string }
+  /** What was seen says nothing about the server: this check cannot start it, or only guesses its names. */
+  | { readonly kind: "undecided"; readonly reason: string }
   /** No answer in time. */
   | { readonly kind: "silent"; readonly reason: string };
 
@@ -99,22 +117,31 @@ export async function probeWire(request: WireRequest): Promise<WireOutcome> {
   const { AGENT_PROGRAMS, endTree, programInvocation } = await loadAgentPrograms();
   const { entry, home } = request;
   const env = startEnvironment(request.env, entry.env);
+  const cwd = startFolder(home, entry.cwd);
+  if (entry.cwd !== undefined && !isFolder(cwd)) {
+    return {
+      kind: "failed",
+      reason: `the folder ${entry.cwd} to start the program in is not there`,
+    };
+  }
   // A relative path leads where the program is started; a bare name is searched on the path.
-  const command = /[\\/]/.test(entry.command) ? resolve(home, entry.command) : entry.command;
+  const isPath = /[\\/]/.test(entry.command);
+  const command = isPath ? resolve(cwd, entry.command) : entry.command;
   const program = AGENT_PROGRAMS.findProgram(command, env);
   if (program === null) {
-    return { kind: "failed", reason: `the program ${entry.command} was not found` };
+    const reason = `the program ${entry.command} was not found`;
+    return { kind: isPath ? "failed" : "not-found", reason };
   }
   const invocation = programInvocation(program, entry.args, env, process.platform);
   if ("error" in invocation) {
-    return { kind: "failed", reason: `the program could not be started: ${invocation.error}` };
+    return { kind: "undecided", reason: `the program could not be started: ${invocation.error}` };
   }
   const tell = lineTeller(entry.env, request.env);
   let child: ChildProcess;
   try {
     child = spawn(invocation.command, [...invocation.args], {
       env,
-      cwd: home,
+      cwd,
       shell: false,
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
@@ -136,7 +163,7 @@ export async function probeWire(request: WireRequest): Promise<WireOutcome> {
     const rest = missing.length - MAX_NAMED;
     const named = missing.slice(0, MAX_NAMED).join(", ");
     return {
-      kind: "failed",
+      kind: request.guessed === true ? "undecided" : "failed",
       reason: `the server does not list ${named}${rest > 0 ? ` and ${rest} more` : ""}`,
     };
   } catch (err) {
@@ -145,6 +172,19 @@ export async function probeWire(request: WireRequest): Promise<WireOutcome> {
   } finally {
     if (pid !== undefined) await endProgram(child, (signal) => endTree(pid, signal));
     release();
+  }
+}
+
+/** Where the program of an entry is started. */
+export function startFolder(home: string, cwd: string | undefined): string {
+  return cwd === undefined ? home : resolve(home, cwd);
+}
+
+function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
   }
 }
 
@@ -411,21 +451,27 @@ const SHORT_VALUE_CHARS = 4;
 /**
  * What repeats a line of the program: on one line, without the values of
  * the entry's environment and the credentials of the caller's, through the
- * redactor and cut to {@link MAX_LINE_CHARS}.
+ * redactor and cut to {@link MAX_LINE_CHARS}. Of a line longer than
+ * {@link MAX_READ_CHARS} only the start is read.
  */
 function lineTeller(entry: WireEntry["env"], caller: WireRequest["env"]): (line: string) => string {
   const values = Object.values(entry);
   for (const [name, value] of Object.entries(caller)) {
-    if (value !== undefined && isSecretKeyName(name)) values.push(value);
+    if (value === undefined || SHELL_FOLDERS.has(name)) continue;
+    if (isSecretKeyName(name)) values.push(value);
   }
   const hide = valueHider(values);
   return (line) => {
     // Colour codes and control characters could split a value.
-    const plain = Bun.stripANSI(line)
+    const plain = line
+      .slice(0, MAX_READ_CHARS)
+      .replace(TERMINAL_SEQUENCES_RE, "")
       .replace(/[\p{Cc}\p{Cf}\s]+/gu, " ")
       .trim();
-    const told = redactRawOutput(hide(plain));
-    return told.length > MAX_LINE_CHARS ? `${told.slice(0, MAX_LINE_CHARS)}...` : told;
+    const told = redactRawOutput(hide(plain), { redactUrlCredentials: true });
+    return told.length > MAX_LINE_CHARS || line.length > MAX_READ_CHARS
+      ? `${told.slice(0, MAX_LINE_CHARS)}...`
+      : told;
   };
 }
 

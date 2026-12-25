@@ -2041,6 +2041,8 @@ const CONNECTION_READINESS: Readonly<Record<ConnectionStatus, ReadinessStatus>> 
   passed: READINESS_STATUS.pass,
   failed: READINESS_STATUS.fail,
   silent: READINESS_STATUS.unknown,
+  // The host may have another search path than this command.
+  "not-found": READINESS_STATUS.unknown,
   "not-checked": READINESS_STATUS.skipped,
 });
 
@@ -2081,13 +2083,15 @@ export async function probeConnections(opts: ReadinessOptions): Promise<Readines
       startedAtMs + (opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS) - CONNECTION_MARGIN_MS,
     expectedTools: opts.expectedTools!,
   });
+  const counted = (status: ConnectionStatus): number =>
+    results.filter((result) => result.status === status).length;
   const rows = results
     .map((result) => ({ ...result, status: CONNECTION_READINESS[result.status] }))
     .toSorted((a, b) => readinessRank(a.status) - readinessRank(b.status));
-  const counts = countByStatus(rows.map((row) => row.status));
   const census =
-    `${counts.pass} connection(s) answered with every tool, ${counts.fail} failed, ` +
-    `${counts.unknown} did not answer in time, ${counts.skipped} not checked`;
+    `of ${rows.length} connection(s) ${counted("passed")} answered with every tool, ` +
+    `${counted("failed")} failed, ${counted("silent")} did not answer in time, ` +
+    `${counted("not-found")} not found on this search path, ${counted("not-checked")} not checked`;
   const lines = rows.map(({ target, entry, status, detail }) => {
     const said = status === READINESS_STATUS.skipped ? `not checked: ${detail}` : detail;
     return `${target}${entry === null ? "" : ` ${entry}`}: ${flattenReason(said)}`;

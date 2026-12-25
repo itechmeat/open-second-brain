@@ -14,6 +14,7 @@ import {
   describe,
   expect,
   setDefaultTimeout,
+  spyOn,
   test,
 } from "bun:test";
 import {
@@ -22,6 +23,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
   utimesSync,
 } from "node:fs";
@@ -41,8 +43,11 @@ import {
 } from "../helpers/rules-output-fixture.ts";
 import { runCli as baseRunCli, type RunCliOptions, type RunResult } from "../helpers/run-cli.ts";
 import { standInServer } from "../helpers/stand-in-server.ts";
-import { INSTALL_EXIT, exitCodeForVerify } from "../../src/cli/install/install.ts";
-import type { VerifyResult } from "../../src/core/install/types.ts";
+import { INSTALL_EXIT, exitCodeForVerify, triedNow } from "../../src/cli/install/install.ts";
+import { renderVerifyJson } from "../../src/cli/install/render.ts";
+import { openInstall } from "../../src/core/install/index.ts";
+import { MissingOperationError } from "../../src/core/paths/index.ts";
+import type { InstallEnv, VerifyResult } from "../../src/core/install/types.ts";
 
 // The install/uninstall adapters resolve the target home directory from the
 // environment at module-load time, so they need a fresh child process per call
@@ -383,6 +388,49 @@ describe("o2b install --check tries the registered connection", () => {
     expect(connections[0]!.detail).toContain("brain_context");
   });
 
+  test("the JSON tells each outcome in the words of the documents", () => {
+    const statuses = ["passed", "failed", "silent", "not-found", "not-checked"] as const;
+    const connections = statuses.map((status) => ({
+      target: "cursor",
+      entry: "open-second-brain",
+      status,
+      detail: status,
+    }));
+    const said = JSON.parse(renderVerifyJson([], null, connections)) as {
+      connections: Array<{ status: string }>;
+    };
+    expect(said.connections.map(({ status }) => status)).toEqual([
+      "passed",
+      "failed",
+      "failed",
+      "failed",
+      "not checked",
+    ]);
+  });
+
+  test("a check that breaks off is a failed connection of each host, and drift still decides", async () => {
+    await install("cursor");
+    const env = { vault, home } as InstallEnv;
+    const tried = await triedNow(env, ["cursor", "kiro"], async () => {
+      throw new Error("no list");
+    });
+    const detail = "the check broke off: no list";
+    const failed = { entry: null, status: "failed" as const, detail };
+    expect(tried).toEqual([
+      { target: "cursor", ...failed },
+      { target: "kiro", ...failed },
+    ]);
+    const cursor = { target: "cursor", details: [], fix_hint: null };
+    expect(exitCodeForVerify([{ ...cursor, status: "ok" }], tried)).toBe(
+      INSTALL_EXIT.mcpUnreachable,
+    );
+    expect(exitCodeForVerify([{ ...cursor, status: "drift" }], tried)).toBe(INSTALL_EXIT.drift);
+    const missing = triedNow(env, ["cursor"], async () => {
+      throw new MissingOperationError("nothing was handed over");
+    });
+    await expect(missing).rejects.toBeInstanceOf(MissingOperationError);
+  });
+
   test("an entry the host has switched off is told as not checked, and is no failure", async () => {
     await install("kiro");
     edit(join(home, ".kiro", "settings.json"), (entry) => {
@@ -390,7 +438,7 @@ describe("o2b install --check tries the registered connection", () => {
     });
     const { code, connections } = await check("kiro");
     expect(code).toBe(INSTALL_EXIT.ok);
-    expect(connections.map(({ status }) => status)).toEqual(["not-checked", "passed"]);
+    expect(connections.map(({ status }) => status)).toEqual(["not checked", "passed"]);
     const human = await runCli(["install", "--check", "--target", "kiro"], { env: envBase() });
     expect(human.stdout).toContain("connection kiro open-second-brain: not checked - ");
   });
@@ -444,6 +492,28 @@ describe("o2b install --check exit codes distinguish the verify states", () => {
     const codes = Object.values(INSTALL_EXIT);
     expect(new Set(codes).size).toBe(codes.length);
   });
+});
+
+test("a step that fails after the instruction file changed leaves its copy named", async () => {
+  writeFileSync(join(vault, "AGENTS.md"), "# Mes règles\n");
+  // The last look of an install at the registered hosts, after every write. In this
+  // process, so opencode is the host: the environment alone says where its files are.
+  const { defaultRegistry } = await openInstall().adapters();
+  const targets = spyOn(defaultRegistry, "targets").mockImplementation(() => {
+    throw new Error("the hosts cannot be listed");
+  });
+  try {
+    const args = ["install", "--target", "opencode", "--apply", "--yes", "--config", configPath];
+    const env = envBase({ XDG_CONFIG_HOME: join(home, "xdg") });
+    const { returncode, stderr } = await baseRunCli(args, { env });
+    expect(returncode).toBe(INSTALL_EXIT.runtimeError);
+    expect(stderr).toContain("error: the hosts cannot be listed");
+    const copies = readdirSync(vault).filter((name) => name.startsWith("AGENTS.md.bak."));
+    expect(copies).toHaveLength(1);
+    expect(stderr).toContain(`copy of the file as it was: ${join(vault, copies[0]!)}\n`);
+  } finally {
+    targets.mockRestore();
+  }
 });
 
 describe("o2b uninstall --target X", () => {

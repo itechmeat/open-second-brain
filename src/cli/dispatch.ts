@@ -1584,17 +1584,18 @@ async function toolSurfaceOf(
 
 /**
  * The tools a server of this version lists when it is started as
- * `o2b mcp <args>` in `env`, or null when it refuses that start. Every
+ * `o2b mcp <args>` in `env` and in the folder `cwd`, or null when it refuses that start. Every
  * setting is read from `env`, the config file it names included, and the
  * environment of this process stays as it is.
  */
 async function expectedTools(
   args: ReadonlyArray<string>,
   env: Readonly<Record<string, string>>,
+  cwd: string,
 ): Promise<ReadonlyArray<string> | null> {
   const machine = processDirsEnv();
   const config = configPathFromEnv({ ...machine, env });
-  const connection = { id: "connection-check", env: { ...env }, cwd: machine.home };
+  const connection = { id: "connection-check", env: { ...env }, cwd };
   const listed = async (): Promise<ReadonlyArray<string> | null> => {
     try {
       // The file of the arguments counts over that of the environment.

@@ -55,9 +55,9 @@ Copies are not pruned: they appear only when an entry changes, as for instructio
 
 ### D4. The check starts what the host would start
 
-1. `src/core/install/wire-probe.ts` starts the command of one entry with its arguments, its environment over that of the caller, in the home folder, without a shell, and speaks the protocol over standard input and output: `initialize`, `notifications/initialized`, `tools/list` with every `nextCursor`. The bytes and the pages it reads are bounded.
+1. `src/core/install/wire-probe.ts` starts the command of one entry with its arguments, its environment over that of the caller, in the home folder or the `cwd` of the entry where the host has that key, without a shell, and speaks the protocol over standard input and output: `initialize`, `notifications/initialized`, `tools/list` with every `nextCursor`. The bytes and the pages it reads are bounded.
 2. It then closes standard input, waits a moment and ends the process and what it started. The time of the check is shorter than that of the probe around it, so nothing is left running.
-3. The expected names come from this version: the arguments and settings of the entry go through `resolveMcpLaunch` and the tool surface of `src/mcp`, without tools that the server never lists. `src/core` may not load `src/mcp`, so the command passes them in. They are worked out one entry after the other before the first process starts, from a copy of the environment and never by changing that of the caller. A tool profile the user chose is therefore no missing tool.
+3. The expected names come from this version: the arguments and settings of the entry go through `resolveMcpLaunch` and the tool surface of `src/mcp`, without tools that the server never lists. `src/core` may not load `src/mcp`, so the command passes them in. They are worked out one entry after the other before the first process starts, from a copy of the environment and never by changing that of the caller. A tool profile the user chose is therefore no missing tool. A command that is not `o2b mcp` or `o2b-mcp`, or arguments this version refuses, leave only the names of a start without arguments, which are a guess.
 4. The verdicts:
 
 | What happened | Verdict |
@@ -65,14 +65,18 @@ Copies are not pruned: they appear only when an entry changes, as for instructio
 | Every expected name is listed | pass, with the number of tools |
 | A name is missing | fail, up to ten names and the number of the rest |
 | The program is absent, ends early or does not speak the protocol | fail, with the exit code and one line of its error output, redacted |
+| A name is missing and the names are a guess | not checked, with the names |
+| The entry names a program without a path, and the search path of the caller has none | fail in setup and `--check`; unknown in the readiness report, because the host may have another path |
 | No answer in time | fail after 10 s in setup and `--check`; unknown in the readiness report, inside its limit |
 | The entry is an address, cannot be read as a command, or is switched off in the host | not checked, with the reason |
+| The entry holds a placeholder or names a file of variables the host reads | not checked; nothing is filled in |
+| The program cannot be given the arguments, or the time was over before its start | not checked, with the reason |
 | The host keeps no entry in a file we write | not checked, with the reason |
 
-5. Setup for a host with an adapter replaces its in-process check by this one. For a host with its own plugin mechanism it keeps the in-process check and prints "connection: not checked" with the reason. `--check` runs the same check. The readiness report gets the probe `connections`, all hosts at once.
+5. Setup for a host with an adapter replaces its in-process check by this one, and runs that check too when no connection could be tried. For a host with its own plugin mechanism it keeps the in-process check and prints "connection: not checked" with the reason. `--check` runs the same check. The readiness report gets the probe `connections`, all hosts at once.
 6. Only entries under our own names are started, and only from the file the host itself reads. The adapter names it from the home folder and the environment (`entriesFile`); the path in the install record does not decide it, because the record can come from the folder of the brain. A host without such a file (Aider, Pi, `generic`) is not checked. No value of the environment is printed.
 7. A server does the daily upkeep of its brain after the first `tools/list` and may start a dream at `initialize`. A check must not set that off. It therefore starts the server with a variable of its own, `OPEN_SECOND_BRAIN_CONNECTION_CHECK`, above the environment of the entry. A server that sees it answers and does nothing else: no upkeep, no migration, no dream, no repair, no shared process. It is no setting and stands in no list of settings. Turning the single switches off was rejected: with the migration off the upgrade of an old brain would start by itself. A program of an earlier version does not know the variable and does what it does for its host.
-8. The check covers the registered command, not a shared server behind it, which `o2b mcp status` reports.
+8. The check covers the registered command, not a shared server behind it, which `o2b mcp shared status` reports.
 
 Rejected: comparing numbers of tools, which passes a renamed one; a fixed list of required tools, which is wrong under a profile; the check in every `o2b update`, which would start programs nobody asked for.
 

@@ -8,7 +8,7 @@ How a registered connection is tried, and what the result says.
 
 ### Requirement: The connection is tried as the host would try it
 
-`o2b setup` for a host whose file it writes, `o2b install --target <host> --check` and `o2b doctor --readiness` SHALL start the command the host's file holds, with its arguments and environment, and run `initialize` and `tools/list` over that connection. The file SHALL be the one the host reads, found by the home folder and the environment; the path in the install record SHALL NOT decide it. Only the entries of Open Second Brain SHALL be started. The check SHALL end every process it started itself.
+`o2b setup` for a host whose file it writes, `o2b install --target <host> --check` and `o2b doctor --readiness` SHALL start the command the host's file holds, with its arguments and environment and in the folder the entry names where the host has such a key, and run `initialize` and `tools/list` over that connection. The file SHALL be the one the host reads, found by the home folder and the environment; the path in the install record SHALL NOT decide it. Only the entries of Open Second Brain SHALL be started. The check SHALL end every process it started itself.
 
 #### Scenario: The record names another file
 
@@ -25,6 +25,11 @@ How a registered connection is tried, and what the result says.
 
 - **WHEN** the registered program is absent, ends early, or answers with something that is not the protocol
 - **THEN** the check fails, setup exits with a failure, and the reason is one line that holds no value of the environment
+
+#### Scenario: The search path has no such program
+
+- **WHEN** the entry names its program without a path and the search path of the caller has none of that name
+- **THEN** setup and `--check` fail, and the readiness report says unknown, because the host may have another search path
 
 #### Scenario: The command is silent
 
@@ -55,6 +60,11 @@ The check SHALL compare the names of the listed tools with the names this versio
 - **WHEN** the server lists as many tools as expected, one of them under another name
 - **THEN** the check fails and names the expected one
 
+#### Scenario: The command is not ours
+
+- **WHEN** the entry starts another program, or arguments this version refuses, and an expected tool is not listed
+- **THEN** the check names the tool and says "not checked", because the names are those of a start without arguments
+
 #### Scenario: A tool profile
 
 - **WHEN** the registration names a tool profile and the server lists the tools of that profile
@@ -69,6 +79,16 @@ A connection that could not be tried SHALL be reported as not checked, with the 
 - **WHEN** the entry under one of our names is an address instead of a command
 - **THEN** the check says "not checked" and why, and nothing is sent to the address
 
+#### Scenario: The host completes the entry
+
+- **WHEN** the entry holds a placeholder, or names a file of variables where the host has such a key
+- **THEN** the check says "not checked" and which part the host completes, and fills in nothing
+
+#### Scenario: The check itself cannot start it
+
+- **WHEN** the program cannot be given these arguments, or the time was over before its start
+- **THEN** the check says "not checked" and why
+
 #### Scenario: The host has the entry switched off
 
 - **WHEN** the host keeps the entry with its own switch set to off
@@ -78,3 +98,13 @@ A connection that could not be tried SHALL be reported as not checked, with the 
 
 - **WHEN** setup finishes for a host whose registration is in no file Open Second Brain writes
 - **THEN** the result says that the connection was not checked
+
+#### Scenario: Setup could try no connection
+
+- **WHEN** setup finishes and every connection of the host is "not checked"
+- **THEN** a server inside the process of setup is asked for its tools, and setup fails when it does not answer
+
+#### Scenario: The check breaks off
+
+- **WHEN** the check itself ends with an error in setup or `--check`
+- **THEN** the connection of each host is told as failed with the reason, and what else was found out is still told
