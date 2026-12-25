@@ -9,21 +9,21 @@
    if (release === null) {
      // The later entries of the session wait too, so its order holds.
      run.busySessions.add(listed.session);
-@@ -784,7 +784,7 @@
-     } catch (failure) {
-       outcome = { failure };
+@@ -791,7 +791,7 @@
      }
--    if (apart !== null) release = lockSession(run.tools, run.dir, slot.session);
-+    if (apart !== null) release = lockSession(run.tools, run.dir, slot.key);
-     if (release === null) run.busySessions.add(slot.session);
-     // A child that did not answer and still holds the lock still captures.
-     // One that answered is through with the entry, whoever has the lock now.
-@@ -931,7 +931,7 @@
-     throw new Error("not the name of a claimed event");
-   }
+     if (apart !== null) {
+       try {
+-        release = lockSession(run.tools, run.dir, slot.session);
++        release = lockSession(run.tools, run.dir, slot.key);
+       } catch (fault) {
+         // The answer of the child counts all the same.
+         run.faults.push(fault);
+@@ -945,7 +945,7 @@
    const tools = await loadTools();
--  const release = lockSession(tools, dir, slot.session);
-+  const release = lockSession(tools, dir, slot.key);
-   if (release === null) return "gone";
+   let release: (() => void) | null = null;
    try {
+-    release = lockSession(tools, dir, slot.session);
++    release = lockSession(tools, dir, slot.key);
+     if (release === null) return "gone";
      const read = readSlot(tools, join(dir, slot.name));
+     if (read === null) return "gone";
