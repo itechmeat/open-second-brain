@@ -2194,8 +2194,9 @@ cells replaced, and the columns headed by a credential name. A column of
 counts (`tokens`) and a short value under a name that only ends in `key`
 stay readable there.
 
-One-time codes and login links are taken out of the page and the archived
-copy of every ingested source, whatever its format.
+One-time codes and login links are taken out of the summary, the derived
+section and the archived copy of every ingested source, whatever its
+format. The address a source is known by stays on the page as it was given.
 
 The redactor does not catch everything in a cell. It replaces whole
 columns under a credential-named header, `key=value` and `key: value`
@@ -2220,7 +2221,7 @@ operator and the source allow; when they share none, the page is
 withheld below local reach.
 
 A Markdown or text source gets no derived section: its page holds the
-summary alone.
+summary with its provenance and links, and nothing copied from the source.
 
 ## Brain store dual writes (phase 1 trial)
 

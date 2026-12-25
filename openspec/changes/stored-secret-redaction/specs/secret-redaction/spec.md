@@ -16,7 +16,7 @@ A change to the redaction rules SHALL hide everything the rules before it hid, a
 
 ### Requirement: Settings in a table are read with their names
 
-The system SHALL store a row of a CSV or TSV source with its value cell hidden when another cell of the row names a credential, in a table with a value column and in a table of two columns, both in the rendered note and in the archived copy of the source. A table of two columns whose second heading says that it holds something else SHALL be read as no list of settings, and a switch, an empty word and a decimal number SHALL stay.
+The system SHALL store a row of a CSV or TSV source with its value cell hidden when another cell of the row names a credential, in a table with a value column and in a table of two columns, both in the rendered note and in the archived copy of the source.
 
 #### Scenario: Two columns
 
@@ -27,6 +27,16 @@ The system SHALL store a row of a CSV or TSV source with its value cell hidden w
 
 - **WHEN** the first record of a table of two columns names a credential
 - **THEN** its second cell is hidden
+
+#### Scenario: Second column of another kind
+
+- **WHEN** the second heading of a table of two columns is `status`, `type` or `note`
+- **THEN** the table is read as no list of settings, and its cells stay
+
+#### Scenario: Plain value beside a credential name
+
+- **WHEN** the value beside a credential name is a switch, an empty word or a decimal number
+- **THEN** it stays, unless its own column is headed by a credential name
 
 #### Scenario: Task list
 
@@ -45,12 +55,17 @@ The system SHALL store a row of a CSV or TSV source with its value cell hidden w
 
 ### Requirement: Stored activity rows hide named credentials
 
-The system SHALL write an activity row with the whole value hidden under a field whose name declares a credential, whatever the type or look of the value, and SHALL mark the row as redacted. A null value, a number, a switch or a list under a flag about a credential or under a name with a slash, and the absolute path of a working directory SHALL stay.
+The system SHALL write an activity row with the whole value hidden under a field whose name declares a credential, whatever the type or look of the value, and SHALL mark the row as redacted.
 
 #### Scenario: Ordinary word as a password
 
 - **WHEN** a payload holds `password: plainword` and `note: plainword`
 - **THEN** the stored row holds the placeholder under `password` and `plainword` under `note`
+
+#### Scenario: Flag, path and working directory
+
+- **WHEN** a number, a switch or a list stands under a flag such as `has_password` or under a name with a slash, `pwd` holds an absolute path, or a field with a credential name holds null
+- **THEN** the value is stored unchanged
 
 #### Scenario: Private value under a credential name
 
