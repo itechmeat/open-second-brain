@@ -20,9 +20,9 @@
  * (`./lifecycle/capture-event.ts`).
  */
 
-import { stripSignInSecrets, stripSignInSecretsIn } from "../redactor.ts";
+import { stripSignInSecretsIn } from "../redactor.ts";
 import type { PackStampReads, SearchConfigOperations } from "../search/index.ts";
-import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
+import { isDreamSessionTranscript, minedPrompt, minedWords } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
 import { eventOriginFields, recordOriginOf, writerOrigin } from "./record-origin.ts";
 import { basename, isAbsolute, join } from "node:path";
@@ -646,8 +646,8 @@ async function captureEvent(
     promptText = undefined;
   }
   // The boundary judged the prompt as it was received; what is kept from it
-  // holds no one-time code and no login link.
-  if (promptText !== undefined) promptText = stripSignInSecrets(promptText);
+  // is the person's words, without the blocks of the host and without secrets.
+  if (promptText !== undefined) promptText = minedPrompt(promptText) ?? undefined;
 
   if (mayWrite && promptText !== undefined) {
     captureMarkers(vault, normalized, promptText, captureOpts, now, ensureDedup, counters);
@@ -761,7 +761,8 @@ async function captureEvent(
             counters.suppressed_messages++;
             continue;
           }
-          const kept = stripSignInSecrets(turn.text);
+          const kept = minedWords(turn);
+          if (kept === null) continue;
           captureMarkers(vault, normalized, kept, captureOpts, now, ensureDedup, counters);
           const facts = extractFacts(kept);
           if (facts.length === 0) continue;
@@ -1044,6 +1045,14 @@ function recordWorktreeIdentityMarker(
   }
 }
 
+/** A turn as the handoff note quotes it: a user turn with the person's words only. */
+function asMined(turn: SessionTurn): SessionTurn {
+  if (turn.role !== "user" || turn.text === undefined) return turn;
+  const { text: _received, ...rest } = turn;
+  const words = minedWords(turn);
+  return words === null ? rest : { ...rest, text: words };
+}
+
 /**
  * Read the recorded transcript via the session adapters and write a
  * handoff note. Trust model: `transcript_path` is produced by the host
@@ -1063,7 +1072,7 @@ async function writeHandoffNoteFromTranscript(
   if (turns.length === 0) return null;
   const { writeHandoffNote } = await import("../delivery/handoff.ts");
   return writeHandoffNote(vault, {
-    turns,
+    turns: turns.map(asMined),
     sessionId: normalized.sessionId ?? basename(path),
     agent,
     now,

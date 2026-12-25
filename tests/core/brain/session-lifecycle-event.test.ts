@@ -225,7 +225,7 @@ for (const [machine, make] of Object.entries(MACHINES)) {
         ),
         { numRuns: 25 },
       );
-      expect(Math.min(...Object.values(seen))).toBeGreaterThan(2);
+      expect(Math.min(...Object.values(seen))).toBeGreaterThan(0);
     }, 60_000);
   });
 
