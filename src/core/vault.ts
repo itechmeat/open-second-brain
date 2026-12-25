@@ -859,7 +859,7 @@ function editFrontmatterLines(lines: string[], key: string, line: string | null)
  * and nested values stay. No line of another field changes in any case.
  *
  * @throws {FrontmatterEditError} when `raw` has no closed frontmatter block
- *   to edit.
+ *   to edit, or the field holds a structure the parser does not read.
  */
 export function addFrontmatterValue(raw: string, key: string, value: string): string {
   const [fields, body] = parseFrontmatterText(raw);
@@ -896,6 +896,9 @@ export function addFrontmatterValue(raw: string, key: string, value: string): st
   const line = lines[at]!;
   const cr = line.endsWith("\r") ? "\r" : "";
   const text = KEY_VALUE_RE.exec(line.trim())![2]!;
+  // A structure of YAML the parser does not read: printed anew it would lose
+  // what it holds.
+  if (/^[|>{&*!]/.test(text) || (text.startsWith("[") && !text.includes("]"))) throw refusal;
   const dash = lines.slice(at + 1, end).find((entry) => DASH_ITEM_RE.test(entry.trim()));
   const indent = dash === undefined ? "  " : /^\s*/.exec(dash)![0];
   // The parser takes a comment behind the key for the value, and no list under it.
