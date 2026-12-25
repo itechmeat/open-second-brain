@@ -20459,15 +20459,15 @@ function checkConfigPermissions(config, euid = process.geteuid?.()) {
         message: `config permissions not checked; not a file: ${config}`
       };
     }
+    const updateRepairs = lstatSync19(config).isFile();
     if ((stat.mode & 63) !== 0 && stat.uid !== euid) {
       return {
         name: "config_permissions",
         ok: false,
-        message: `config is accessible by group or others: ${config}; it belongs to user ${stat.uid}` + `${stat.uid === 0 ? " (root)" : ""}, so it is theirs to narrow`
+        message: `config is accessible by group or others: ${config}; it belongs to user ${stat.uid}` + `${stat.uid === 0 ? " (root)" : ""}` + (euid === 0 && updateRepairs ? "; `o2b update` run as the superuser narrows it too" : ", so it is theirs to narrow")
       };
     }
     if ((stat.mode & 63) !== 0) {
-      const updateRepairs = lstatSync19(config).isFile();
       return {
         name: "config_permissions",
         ok: false,
