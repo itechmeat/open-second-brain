@@ -359,7 +359,10 @@ export const HOOK_WAIT_MS = 7_000;
 /** The wait of a hook that also runs at a session's end, where Codex gives 3 seconds. */
 export const SESSION_END_WAIT_MS = 2_000;
 
-/** The hooks of `hooks/hooks.json` that run at a session's end. */
+/**
+ * The hooks a host runs at a session's end: the one of `hooks/hooks.json`,
+ * and the two beside it that a hooks file of an earlier version still names.
+ */
 export const SESSION_END_HOOKS: ReadonlySet<string> = new Set([
   "gap-promote",
   "pulse-session-end",

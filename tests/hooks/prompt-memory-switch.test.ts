@@ -27,6 +27,7 @@ import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { hookNames } from "../helpers/hook-names.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
@@ -329,21 +330,11 @@ const NOT_ASKED: Readonly<Record<string, string>> = {
   "view-render": "starts a render, says nothing",
 };
 
-describe("every registered hook has its place in the switch", () => {
-  const registered = [
-    ...new Set(
-      [
-        ...readFileSync(join(HOOKS_DIR, "hooks.json"), "utf8").matchAll(
-          /scripts\/o2b-hook\\" ([a-z-]+)/g,
-        ),
-      ].map((match) => match[1]!),
-    ),
-  ].toSorted();
-
+describe("every hook that runs has its place in the switch", () => {
   test("it asks the switch and has a case, or it is listed with what it does", () => {
     const here = ["active-inject", "subagent-inject", ...LANES.map((lane) => lane.hook)];
     const asked = [...here, ...Object.keys(LANES_ELSEWHERE)];
-    expect([...asked, ...Object.keys(NOT_ASKED)].toSorted()).toEqual(registered);
+    expect([...asked, ...Object.keys(NOT_ASKED)].toSorted()).toEqual(hookNames());
     const asks = (hook: string): boolean =>
       readFileSync(join(HOOKS_DIR, `${hook}.ts`), "utf8").includes("promptMemoryDeferred(");
     expect(asked.filter((hook) => !asks(hook))).toEqual([]);

@@ -26,6 +26,7 @@ import { openView } from "../../src/core/view/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { treeEntries } from "../helpers/vault-digest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { hookNames } from "../helpers/hook-names.ts";
 import { VIEW_PORTS } from "../helpers/view-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -143,14 +144,6 @@ function outsideSandbox(e: StoreEnv): Map<string, string> {
 function expectNothingOutside(e: StoreEnv, before: Map<string, string>): void {
   expect(outsideSandbox(e)).toEqual(before);
   expect(existsSync(noVaultRoot())).toBe(false);
-}
-
-/** The hook names `hooks/hooks.json` registers, from each command's `o2b-hook <name>` fallback. */
-function registeredHooks(): string[] {
-  const text = readFileSync(join(HOOKS, "hooks.json"), "utf8");
-  return [
-    ...new Set([...text.matchAll(/exec o2b-hook ([a-z][a-z-]*)/g)].map((m) => m[1]!)),
-  ].toSorted();
 }
 
 describe("hooks with no vault", () => {
@@ -347,15 +340,15 @@ describe("hooks with no vault", () => {
     },
   };
 
-  test("the matrix covers exactly the hooks hooks/hooks.json registers", () => {
-    expect(Object.keys(HOOK_CASES).toSorted()).toEqual(registeredHooks());
+  test("the matrix covers exactly the hooks a host or the worker of a session's end runs", () => {
+    expect(Object.keys(HOOK_CASES).toSorted()).toEqual(hookNames());
   });
 
   // One run per hook, with its flags on: the enabled path runs everything
   // the default path runs and more. With nothing seeded there is nothing
   // for a hook to report; what each store-side hook does is asserted by
   // its behaviour test above or below.
-  for (const name of registeredHooks()) {
+  for (const name of hookNames()) {
     test(`${name} exits 0 and writes nothing outside the state and the store`, async () => {
       const hook = HOOK_CASES[name];
       expect(hook).toBeDefined();

@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { sessionEndParts } from "../helpers/hook-names.ts";
 import { runShellCase } from "../helpers/shell-case.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -406,31 +407,34 @@ describe("hooks.json PreToolUse host-settings backup entry (t_f4555087)", () => 
   });
 });
 
-describe("hooks.json SessionEnd pulse-session-end entry (design D11.2)", () => {
-  const groups =
-    (
-      JSON.parse(readFileSync(HOOKS_JSON, "utf8")) as {
-        hooks: Record<
-          string,
-          Array<{ matcher?: string; hooks: Array<HookEntry & { timeout?: number }> }>
-        >;
-      }
-    ).hooks["SessionEnd"] ?? [];
+describe("hooks.json at the end of a session", () => {
+  const { hooks } = JSON.parse(readFileSync(HOOKS_JSON, "utf8")) as {
+    hooks: Record<
+      string,
+      Array<{ matcher?: string; hooks: Array<HookEntry & { timeout?: number }> }>
+    >;
+  };
 
-  test("the SessionEnd group carries exactly one pulse-session-end entry, after the session capture", () => {
-    expect(groups.length).toBe(1);
-    const hooks = groups[0]!.hooks;
-    const carriers = hooks.filter((h) => h.command.includes("o2b-hook pulse-session-end"));
-    expect(carriers.length).toBe(1);
-    const entry = carriers[0]!;
-    expect(entry.type).toBe("command");
-    expect(entry.timeout).toBe(10);
-    expect(entry.statusMessage).toBe("O2B: ending this session's pulse work lines");
-    expect(entry.command.trimEnd()).toEndWith(
-      "command -v o2b-hook >/dev/null 2>&1 && exec o2b-hook pulse-session-end; exit 0",
-    );
-    const capture = hooks.findIndex((h) => h.command.includes("o2b-hook session-capture"));
-    expect(hooks.indexOf(entry)).toBeGreaterThan(capture);
-    expect(existsSync(join(REPO, "hooks", "pulse-session-end.ts"))).toBe(true);
+  test("one command runs, the session capture, whose worker runs the other parts of the end", () => {
+    expect(hooks["SessionEnd"]).toEqual([
+      {
+        matcher: "*",
+        hooks: [
+          {
+            type: "command",
+            command: expect.stringMatching(/&& exec o2b-hook session-capture; exit 0$/),
+            timeout: 10,
+            statusMessage: "O2B: capturing session end",
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("the two parts the worker runs stay, for it and for a hooks file of an earlier version", () => {
+    expect(sessionEndParts()).toEqual(["gap-promote", "pulse-session-end"]);
+    for (const part of sessionEndParts()) {
+      expect(allCommands().filter((command) => command.includes(`o2b-hook ${part};`))).toEqual([]);
+    }
   });
 });
