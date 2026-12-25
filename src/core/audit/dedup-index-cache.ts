@@ -234,15 +234,17 @@ export async function loadDedupIndex(
   const started = Date.now();
   const concurrency = Math.max(1, opts.concurrency ?? DEFAULT_CONCURRENCY);
   const plan = planWalk(vault, opts);
-  await pool(plan.toStat, concurrency, opts.safeguard, async (file) => {
+  const statFile = async (file: WalkFile): Promise<void> => {
     try {
       const st = await stat(file.path);
       file.size = st.size;
       file.mtimeMs = st.mtimeMs;
     } catch {
+      if (followApproval(file)) return statFile(file);
       file.statFailed = true;
     }
-  });
+  };
+  await pool(plan.toStat, concurrency, opts.safeguard, statFile);
   await pool(plan.toParse(), concurrency, opts.safeguard, async (file) => {
     let text: string | null = null;
     try {
@@ -315,7 +317,9 @@ function storeDedupIndex(vault: string, opts: DedupIndexOptions): Map<string, De
 interface WalkFile {
   readonly dir: string;
   readonly name: string;
-  readonly path: string;
+  path: string;
+  /** Where a signal that waits stands once it is approved. */
+  approvedPath?: string;
   size?: number;
   mtimeMs?: number;
   statFailed?: boolean;
@@ -349,9 +353,11 @@ function planWalk(vault: string, opts: DedupIndexOptions): WalkPlan {
       for (const [name, e] of Object.entries(d.files ?? {})) byName.set(name, e);
     }
   }
-  const dirs: WalkDir[] = [];
+  const listed = new Map<string, WalkDir>();
   const toStat: WalkFile[] = [];
-  for (const dir of [inbox, processed, archived, ...(withStaged ? [pending] : [])]) {
+  // Those that wait first: one that is approved meanwhile is in this listing
+  // or in that of the inbox.
+  for (const dir of [...(withStaged ? [pending] : []), inbox, processed, archived]) {
     safeguard?.checkpoint();
     if (!existsSync(dir)) continue;
     let names: string[];
@@ -373,17 +379,23 @@ function planWalk(vault: string, opts: DedupIndexOptions): WalkPlan {
       cached.count === names.length &&
       cached.namesDigest === digest &&
       names.every((n) => cached.files[n] !== undefined);
-    const files: WalkFile[] = names.map((name) => ({ dir, name, path: join(dir, name) }));
+    const files: WalkFile[] = names.map((name) => ({
+      dir,
+      name,
+      path: join(dir, name),
+      ...(dir === pending ? { approvedPath: join(inbox, name) } : {}),
+    }));
     if (fast) {
       for (const f of files) f.entry = cached.files[f.name]!;
     } else {
       toStat.push(...files);
     }
-    dirs.push({ dir, files, mtimeMs, namesDigest: digest, fast });
+    listed.set(dir, { dir, files, mtimeMs, namesDigest: digest, fast });
   }
   const unread = withStaged ? undefined : cache?.dirs[pending];
   return {
-    dirs,
+    // One that waits stands behind the others: the first holder of a hash counts.
+    dirs: [inbox, processed, archived, pending].flatMap((dir) => listed.get(dir) ?? []),
     toStat,
     left: unread === undefined ? {} : { [pending]: unread },
     toParse: () =>
@@ -399,13 +411,22 @@ function planWalk(vault: string, opts: DedupIndexOptions): WalkPlan {
   };
 }
 
+/** Turn to where an approved signal stands, once; false when there is no other place. */
+function followApproval(file: WalkFile): boolean {
+  if (file.approvedPath === undefined) return false;
+  file.path = file.approvedPath;
+  file.approvedPath = undefined;
+  return true;
+}
+
 function statOne(file: WalkFile): void {
   try {
     const st = statSync(file.path);
     file.size = st.size;
     file.mtimeMs = st.mtimeMs;
   } catch {
-    file.statFailed = true;
+    if (followApproval(file)) statOne(file);
+    else file.statFailed = true;
   }
 }
 

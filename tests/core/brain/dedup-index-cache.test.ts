@@ -33,6 +33,7 @@ import { buildDedupIndex, loadDedupIndex } from "../../../src/core/audit/dedup-t
 import { dedupIndexCachePath } from "../../../src/core/audit/dedup-index-cache.ts";
 import {
   createSafeguard,
+  type Safeguard,
   SafeguardTimeoutError,
 } from "../../../src/core/brain/policy/safeguard.ts";
 
@@ -315,8 +316,43 @@ describe("signals that wait for approval", () => {
     }
     const onDisk = buildDedupIndex(vault, { staged: false });
     expect(plain(onDisk)).toEqual([["both", "sig-2026-05-01-taken", taken]]);
-    // A walk that left them out keeps what the cache knows of them.
-    expect(buildDedupIndex(vault).has("waits")).toBe(true);
+  });
+
+  test("a walk that leaves them out keeps what the cache knows of them", () => {
+    settle();
+    stage("sig-2026-05-02-waits", "waits");
+    buildDedupIndex(vault);
+    // Something else has changed, so the cache is written again.
+    put("", "sig-2026-05-03-new", "new");
+    settle();
+    expect(buildDedupIndex(vault, { staged: false }).has("new")).toBe(true);
+    const { dirs } = JSON.parse(readFileSync(dedupIndexCachePath(vault)!, "utf8")) as {
+      readonly dirs: Record<string, { readonly files: Record<string, unknown> }>;
+    };
+    expect(Object.keys(dirs[pendingDir()]?.files ?? {})).toEqual(["sig-2026-05-02-waits.md"]);
+    expect(Object.values(dirs).flatMap(({ files }) => Object.keys(files))).toContain(
+      "sig-2026-05-03-new.md",
+    );
+  });
+
+  test("a signal that is approved during the walk is not missed", async () => {
+    settle();
+    const waiting = stage("sig-2026-05-02-waits", "waits");
+    const inbox = join(vault, "Brain", "inbox");
+    // Before each of the four listings, and before the page is looked at.
+    for (const nth of [1, 2, 3, 4, 5]) {
+      for (const walk of [buildDedupIndex, loadDedupIndex]) {
+        let looks = 0;
+        const approve = (): void => {
+          if (++looks === nth) renameSync(waiting, join(inbox, "sig-2026-05-02-waits.md"));
+        };
+        const safeguard = { checkpoint: approve } as unknown as Safeguard;
+        // oxlint-disable-next-line no-await-in-loop -- one walk after the other
+        const index = await walk(vault, { safeguard, fresh: true });
+        expect([nth, index.has("waits")]).toEqual([nth, true]);
+        renameSync(join(inbox, "sig-2026-05-02-waits.md"), waiting);
+      }
+    }
   });
 
   test("a rejected or approved signal leaves the index with its page", () => {
