@@ -386,6 +386,27 @@ describe("extractHtml - parts", () => {
     expect(renderPartsSection(result)).not.toContain(password);
   });
 
+  test("a one-time code on a line of its own in a heading or a title is hidden before the fold", () => {
+    const lines = ["Verification code", "Please enter it below", "123456"];
+    const kept = `Verification code Please enter it below ${REDACTION_PLACEHOLDER}`;
+    for (const [end, tag] of [
+      ["\n", "<br>"],
+      ["\r\n   ", "<br/>\n  "],
+    ] as const) {
+      const result = extracted(
+        `<title>${lines.join(end)}</title><h1>${lines.join(tag)}</h1><p>x</p>`,
+      );
+      expect(result.title).toBe(kept);
+      expect(result.parts[0]?.heading).toBe(kept);
+    }
+    // Words a line break parts still name the code, and other lines are only folded.
+    expect(extracted("<h1>123456 is<br>your login code</h1>").parts[0]?.heading).toBe(
+      `${REDACTION_PLACEHOLDER} is your login code`,
+    );
+    const plain = extracted("<title>Invoice\n 123456</title><h1>Invoice<br>123456</h1>");
+    expect([plain.title, plain.parts[0]?.heading]).toEqual(["Invoice 123456", "Invoice 123456"]);
+  });
+
   describe("a huge heading or title is redacted in a bounded window", () => {
     const MIB = 1 << 20;
     test.each([

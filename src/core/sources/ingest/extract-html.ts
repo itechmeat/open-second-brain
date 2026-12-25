@@ -307,11 +307,14 @@ class LineSink {
   }
 }
 
-/** `text` with every whitespace run folded to one space, trimmed. */
-function collapseWhitespace(text: string): string {
+/** The lines of `text`, each with its whitespace runs folded to one space, the empty ones left out. */
+function collapsedLines(text: string): string[] {
   const sink = new LineSink();
-  sink.appendFlowing(text);
-  return sink.text();
+  for (const line of text.split(/[\r\n]+/u)) {
+    sink.appendFlowing(line);
+    sink.breakLine();
+  }
+  return sink.lines;
 }
 
 /**
@@ -333,16 +336,20 @@ const HEADING_SCAN_MAX_CHARS = 4_096;
 const CUT_MARK = "…";
 
 /**
- * A folded heading or title as it is kept: its first
- * {@link HEADING_SCAN_MAX_CHARS} code units redacted, folded onto one line
- * again (the redactor's own notices carry line breaks), then cut to
- * {@link HTML_HEADING_MAX_CHARS} code points. A heading longer than the
- * window ends in the cut mark even when its redacted window is short.
+ * The lines of a heading or title as they are kept: their first
+ * {@link HEADING_SCAN_MAX_CHARS} code units redacted and folded onto one
+ * line, then cut to {@link HTML_HEADING_MAX_CHARS} code points. One-time
+ * codes and login links go before the fold, since a code may stand on a
+ * line of its own, and after it, since a line break may part the words that
+ * name it. The redactor's own notices carry line breaks, so its answer is
+ * folded again. A heading longer than the window ends in the cut mark even
+ * when its redacted window is short.
  */
-function keptHeading(folded: string): string {
-  const windowCut = folded.length > HEADING_SCAN_MAX_CHARS;
-  const window = windowCut ? codePointPrefix(folded, HEADING_SCAN_MAX_CHARS) : folded;
-  const kept = oneLine(redactRawOutput(stripSignInSecrets(window), HEADING_REDACTION));
+function keptHeading(lines: string): string {
+  const windowCut = lines.length > HEADING_SCAN_MAX_CHARS;
+  const window = windowCut ? codePointPrefix(lines, HEADING_SCAN_MAX_CHARS) : lines;
+  const folded = stripSignInSecrets(oneLine(stripSignInSecrets(window)));
+  const kept = oneLine(redactRawOutput(folded, HEADING_REDACTION));
   return capCodePoints(windowCut ? `${kept}${CUT_MARK}` : kept, HTML_HEADING_MAX_CHARS);
 }
 
@@ -548,13 +555,13 @@ class HtmlScanner {
     const open = this.openHeading;
     if (open === null) return;
     this.openHeading = null;
-    const folded = oneLine(this.sink.lines.slice(open.linesBefore).join(SPACE));
-    if (folded.length === 0) return;
+    const lines = this.sink.lines.slice(open.linesBefore).join(LINE_FEED).trim();
+    if (oneLine(lines).length === 0) return;
     if (this.scanned.length >= HTML_SCANNED_MAX) {
       this.unscanned++;
       return;
     }
-    const heading = keptHeading(folded);
+    const heading = keptHeading(lines);
     while ((this.sections.at(-1)?.level ?? PREAMBLE_LEVEL) >= open.level) this.sections.pop();
     this.sections.push({ level: open.level, heading });
     this.scanned.push({
@@ -706,8 +713,8 @@ class HtmlScanner {
       const content = stripPrivateRegions(decodeAll(this.readUntilEndTag(name)));
       if (name === TITLE_ELEMENT) {
         if (this.title === null) {
-          const folded = oneLine(collapseWhitespace(content));
-          if (folded.length > 0) this.title = keptHeading(folded);
+          const lines = collapsedLines(content).join(LINE_FEED).trim();
+          if (oneLine(lines).length > 0) this.title = keptHeading(lines);
         }
         return;
       }
