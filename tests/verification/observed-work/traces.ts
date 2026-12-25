@@ -124,8 +124,6 @@ const tool = makeTraceTool<Schedule>({
   },
 });
 
-export const exportSchedule = tool.exportSchedule;
-export const exportTraces = tool.exportTraces;
 export const runTraces = tool.runTraces;
 
 if (import.meta.main) await runCli(tool);

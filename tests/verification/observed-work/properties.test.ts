@@ -33,8 +33,9 @@ describe("the observed work properties", () => {
 
   for (const invariant of INVARIANTS) {
     test(`${invariant} holds, and its histories reach every situation`, async () => {
+      // It throws on a broken invariant and on a situation below the threshold.
       const counts = await runProperty(invariant);
-      expect(counterProblems(invariant, counts)).toEqual([]);
+      expect(Object.keys(counts)).toEqual(expect.arrayContaining([...SITUATIONS[invariant]]));
     }, 240_000);
 
     test(`${invariant}: a situation one history below the threshold is reported`, () => {
@@ -48,6 +49,21 @@ describe("the observed work properties", () => {
       expect(counterProblems(invariant, {})).toHaveLength(SITUATIONS[invariant].length);
     });
   }
+
+  test("a late run that closes a card is judged by what it had read, not by a later look", async () => {
+    const reached = await runHistory("doneIsCommitted", [
+      { act: "ask", s: "s-1", run: "whole" },
+      { act: "edit", s: "s-1", file: "f1" },
+      { act: "commit", files: ["f1"] },
+      { act: "end", s: "s-1", whole: false, run: "late-commits" },
+      { act: "ask", s: "s-1", run: "whole" },
+      { act: "edit", s: "s-1", file: "f2" },
+      { act: "other", run: "whole" },
+      { act: "release" },
+    ]);
+    expect(reached.has("closed")).toBe(true);
+    expect(reached.has("late")).toBe(true);
+  });
 
   test("a history without work reaches no situation", async () => {
     const reached = await runHistory("oneOpenCard", [

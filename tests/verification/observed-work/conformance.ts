@@ -70,7 +70,11 @@ class WorkerProcess {
     this.#proc.stdin.write(`${JSON.stringify(told)}\n`);
     await this.#proc.stdin.flush();
     const line = await this.#replies.next();
-    if (line.done === true) throw new Error(`the worker ended with ${await this.#proc.exited}`);
+    if (line.done === true) {
+      // The next one who asks for this worker gets a new process.
+      for (const [n, held] of pool) if (held === this) pool.delete(n);
+      throw new Error(`the worker ended with ${await this.#proc.exited}`);
+    }
     return JSON.parse(line.value) as WorkerReply;
   }
   async end(): Promise<void> {
@@ -138,12 +142,15 @@ export class ConformanceSession {
   }
 
   async cleanup(): Promise<void> {
-    for (const n of this.#held) {
-      // oxlint-disable-next-line no-await-in-loop -- one worker after the other
-      await workerOf(n).ask({ cmd: "stop" });
+    try {
+      for (const n of this.#held) {
+        // oxlint-disable-next-line no-await-in-loop -- one worker after the other
+        await workerOf(n).ask({ cmd: "stop" });
+      }
+    } finally {
+      this.#held.clear();
+      this.#env.cleanup();
     }
-    this.#held.clear();
-    this.#env.cleanup();
   }
 
   #saveGit(): void {

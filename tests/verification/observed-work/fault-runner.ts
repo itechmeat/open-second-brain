@@ -25,7 +25,6 @@ export const FAULT_CHILD_TIMEOUT_MS = 240_000;
 
 export interface ChildReport {
   readonly ok: boolean;
-  readonly name?: string;
   readonly message?: string;
   readonly wrongResult?: string | null;
   readonly counters?: Record<string, number>;

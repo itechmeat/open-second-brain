@@ -24,8 +24,7 @@ try {
   console.log(
     JSON.stringify({
       ok: false,
-      name: cause instanceof Error ? cause.name : "Error",
-      message: cause instanceof Error ? cause.message : String(cause),
+      message: String(cause),
       wrongResult: cause instanceof PropertyViolation ? cause.wrongResult : null,
     }),
   );

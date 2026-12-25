@@ -85,6 +85,25 @@ interface Snapshot {
   readonly reported: boolean;
 }
 
+/** The work of one card, as there was to read of it. */
+interface Work {
+  /** When its first turn began. */
+  readonly since: number;
+  readonly files: ReadonlySet<string>;
+  /** Whether the turn of its last change was over. */
+  readonly over: boolean;
+  /** How many turns changed a file. */
+  readonly turns: number;
+}
+
+/** What git says of a piece of work whose turn is `over` or runs. */
+interface GitState {
+  readonly over: boolean;
+  readonly landed: boolean;
+  /** Its files that are not committed. */
+  readonly open: ReadonlyArray<string>;
+}
+
 /** One card of the rule, with what its records say. */
 interface RuleCard {
   readonly id: string;
@@ -101,7 +120,8 @@ interface RuleCard {
 const RULE = "observed";
 const NOTE_KIND = "card-note";
 const CLOSE_KIND = "card-close";
-const isOpen = (card: RuleCard): boolean => card.column !== null && card.column !== "done";
+const isOpen = (card: Pick<RuleCard, "column">): boolean =>
+  card.column !== null && card.column !== "done";
 const SESSIONS: ReadonlyArray<SessionName> = ["s-1", "s-2"];
 
 class StoppedError extends Error {
@@ -118,10 +138,17 @@ class World {
   readonly #truth: Readonly<Record<SessionName, Truth>>;
   readonly #firstOf = new Map<string, number>();
   readonly #closed = new Set<string>();
+  /** The last reading of each session by any run. */
   readonly #read = new Map<string, Snapshot>();
+  /** The readings of the run that went on last: what a card it closed is judged by. */
+  #ran: ReadonlyMap<string, Snapshot> = new Map();
   #cards: ReadonlyArray<RuleCard> = [];
-  #late: { readonly letGo: () => void; readonly over: Promise<unknown>; runs: number } | null =
-    null;
+  #late: {
+    readonly letGo: () => void;
+    readonly over: Promise<unknown>;
+    readonly read: ReadonlyMap<string, Snapshot>;
+    runs: number;
+  } | null = null;
   #count = 0;
   /** Why runs failed that nothing stopped. */
   readonly #failures: string[] = [];
@@ -153,7 +180,14 @@ class World {
   }
 
   /** What a run of `kind` gets beside the event, and the promise that it stands still. */
-  #hostFor(kind: RunKind): { over: Partial<ObservedContext>; stands: Promise<void> | null } {
+  #hostFor(kind: RunKind): {
+    over: Partial<ObservedContext>;
+    stands: Promise<void> | null;
+    /** What the run read of each session. */
+    read: ReadonlyMap<string, Snapshot>;
+    /** Whether the run read the board again behind the last transcript it read. */
+    inSecondHalf: () => boolean;
+  } {
     const { host, source } = observedContext(this.#clock);
     let reached!: () => void;
     let letGo!: () => void;
@@ -168,11 +202,14 @@ class World {
       await free;
     };
     let reads = 0;
+    let readsOfLook = 0;
+    const snapshots = new Map<string, Snapshot>();
     const over: Partial<ObservedContext> = {
       source: {
         ...source,
         get foldTopics() {
           reads += 1;
+          readsOfLook += 1;
           if (typeof kind === "object" && reads === kind.stoppedAt) throw new StoppedError();
           return source.foldTopics;
         },
@@ -181,11 +218,14 @@ class World {
         ...host,
         readTranscript: async (path, place) => {
           const read = await host.readTranscript(path, place);
+          readsOfLook = 0;
           const { turns, reported, lastLine } = this.#truth[this.#nameOf(path)];
-          this.#read.set(this.#nameOf(path), {
+          const snapshot: Snapshot = {
             turns: turns.map((turn) => ({ ...turn, files: [...turn.files] })),
             reported: reported > 0 && reported >= lastLine,
-          });
+          };
+          snapshots.set(this.#nameOf(path), snapshot);
+          this.#read.set(this.#nameOf(path), snapshot);
           if (kind === "late-transcript") await hold();
           return read;
         },
@@ -200,7 +240,12 @@ class World {
         },
       },
     };
-    return { over, stands: typeof kind === "string" && kind !== "whole" ? stands : null };
+    return {
+      over,
+      stands: typeof kind === "string" && kind !== "whole" ? stands : null,
+      read: snapshots,
+      inSecondHalf: () => readsOfLook > 1,
+    };
   }
   #letGo: () => void = () => {};
 
@@ -209,15 +254,16 @@ class World {
     start: (over: Partial<ObservedContext>) => Promise<ObservedAnswer>,
   ): Promise<void> {
     // One worker is late at a time: another one that would be runs to its end.
-    const { over, stands } = this.#hostFor(
+    const { over, stands, read, inSecondHalf } = this.#hostFor(
       this.#late !== null && typeof kind === "string" ? "whole" : kind,
     );
+    this.#ran = read;
     const letGo = this.#letGo;
     const run = start(over).then((answer) => {
       const names = answer.failed.map(({ reason }) => reason);
       const other = names.filter((name) => name !== "StoppedError");
       this.#failures.push(...other);
-      if (typeof kind === "object" && kind.stoppedAt > 1 && names.length > 0) {
+      if (typeof kind === "object" && inSecondHalf() && names.length > other.length) {
         this.reached.add("stopped");
       }
     });
@@ -227,14 +273,15 @@ class World {
       return this.#learn();
     }
     const first = await Promise.race([stands.then(() => "stands"), run.then(() => "over")]);
-    if (first === "stands") this.#late = { letGo, over: run, runs: 0 };
+    if (first === "stands") this.#late = { letGo, over: run, read, runs: 0 };
     this.#learn();
   }
 
   async #release(): Promise<void> {
     if (this.#late === null) return;
-    const { letGo, over, runs } = this.#late;
+    const { letGo, over, read, runs } = this.#late;
     this.#late = null;
+    this.#ran = read;
     letGo();
     await over;
     if (runs > 0) this.reached.add("late");
@@ -340,7 +387,6 @@ class World {
         (entry) => entry.outcome === "applied" && entry.kind !== NOTE_KIND,
       );
       const source = String(bodies.get(applied[0]!.record)?.["source"]);
-      const open = card.column !== null && card.column !== "done";
       return {
         id: card.id,
         identity: card.identity,
@@ -348,13 +394,13 @@ class World {
         key: keyOf.get(card.id) ?? "",
         column: card.column,
         hands: applied.map((entry) => bodies.get(entry.record)?.["rule"] === RULE),
-        reopened: open && applied.some((entry) => entry.kind === CLOSE_KIND),
+        reopened: isOpen(card) && applied.some((entry) => entry.kind === CLOSE_KIND),
       };
     });
   }
 
   /** The files of the work of `card`, as there was to read of them, and when it began. */
-  #workOf(card: RuleCard, read: Snapshot) {
+  #workOf(card: RuleCard, read: Snapshot): Work {
     const first = this.#firstOf.get(card.key) ?? 1;
     const turns = read.turns.slice(first - 1);
     const last = turns.findLastIndex((turn) => turn.files.length > 0);
@@ -391,6 +437,23 @@ class World {
     this.#cards = cards;
   }
 
+  /** Judge a card the rule closed just now, by what the run that closed it had read. */
+  #judgeClose(card: RuleCard, fail: (detail: string) => never): void {
+    const read = this.#ran.get(card.session);
+    if (read === undefined) return fail("closed by a run that read nothing of its session");
+    const { over, landed, open } = this.#stateOf(this.#workOf(card, read));
+    if (over && landed && open.length === 0) return;
+    fail(`over ${over}, committed ${landed}, not committed: ${open.join() || "none"}`);
+  }
+
+  /** What git says of `work` now. */
+  #stateOf({ since, files, over }: Work): GitState {
+    const landed = this.#git.commits.some(
+      (commit) => commit.authorMs >= since && commit.paths.some((path) => files.has(path)),
+    );
+    return { over, landed, open: [...files].filter((path) => this.#git.dirty.has(path)) };
+  }
+
   #judge(
     card: RuleCard,
     read: Snapshot,
@@ -398,18 +461,14 @@ class World {
     invariant: Invariant,
     fail: (detail: string) => never,
   ): void {
-    const { since, files, over, turns } = this.#workOf(card, read);
-    const landed = this.#git.commits.some(
-      (commit) => commit.authorMs >= since && commit.paths.some((path) => files.has(path)),
-    );
-    const open = [...files].filter((path) => this.#git.dirty.has(path));
+    const work = this.#workOf(card, read);
+    const { turns } = work;
+    const { over, landed, open } = this.#stateOf(work);
     const byRule = card.hands.at(-1) === true;
     if (card.column === "done" && byRule && !this.#closed.has(card.id)) {
       this.#closed.add(card.id);
       this.reached.add("closed");
-      if (invariant === "doneIsCommitted" && !(over && landed && open.length === 0)) {
-        fail(`over ${over}, committed ${landed}, not committed: ${open.join() || "none"}`);
-      }
+      if (invariant === "doneIsCommitted") this.#judgeClose(card, fail);
     }
     const before = this.#cards.find(({ id }) => id === card.id);
     const own = cards.filter(({ session }) => session === card.session);
@@ -421,7 +480,7 @@ class World {
       if (card.column === "todo" && byRule) this.reached.add("parked");
       if (before?.column === "todo" && card.column === "doing" && byRule) this.reached.add("back");
       if (card.reopened) this.reached.add("reopened");
-      const earlier = own.find((other) => other.id !== card.id && !isOpen(other));
+      const earlier = own.slice(0, own.indexOf(card)).findLast((other) => !isOpen(other));
       if (earlier !== undefined) {
         this.reached.add(earlier.hands.at(-1) === true ? "afterDone" : "afterHand");
       }
@@ -491,6 +550,7 @@ const TEMPLATES: Readonly<Record<Invariant, ReadonlyArray<Template>>> = {
       release,
       other(),
     ],
+    (s) => [...worked(s, "f1"), other(), commit("f1"), end(s, false, { stoppedAt: 2 }), other()],
   ],
   handsOff: [
     (s) => [...worked(s, "f1"), other(), hand(s, "todo"), commit("f1"), end(s, true)],
