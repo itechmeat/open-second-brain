@@ -1547,7 +1547,7 @@ reuses the id of a rule forgotten there. That state never makes a rule
 exist, so it never brings back a rule another machine forgot. So a
 retired rule leaves `rules.md` and About me, a
 rule confirmed later appears, and the confirmed count of `o2b brain
-status` matches the rules on `rules.md`. The content repair
+status` matches the rules on `rules.md`. Since 2.7.0 the content repair
 `rule-states-follow-rules` carries the state an earlier release left in
 the private partition for a shared rule to the shared one
 ([updating.md](updating.md), "Upgrading from 2.6.4").
