@@ -683,7 +683,12 @@
       "name": "core/brain/sessions",
       "layer": "host",
       "tier": 1,
-      "units": ["core/brain/sessions", "core/discipline", "core/brain/agent-backend"],
+      "units": [
+        "core/brain/sessions",
+        "core/discipline",
+        "core/brain/agent-backend",
+        "core/brain/lifecycle"
+      ],
       "groups": [
         "core/brain/claude-memory-manifest.ts",
         "core/brain/claude-memory-parser.ts",

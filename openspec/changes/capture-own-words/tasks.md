@@ -26,11 +26,11 @@ Slices 1 and 2 can be built side by side. Slice 3 needs neither. 4 needs 3. 5 ne
 
 ## 4. The hook and its worker
 
-- [ ] 4.1 Test first: `tests/hooks/session-capture.test.ts` and `session-capture-anticipate.test.ts`: the hook returns while the store's lock is held; read-only store, then writable; kill after the hand-over; malformed before valid; the key in the environment; two vaults; the hand-over switched off.
-- [ ] 4.2 `hooks/session-capture.ts`: the short route imports the outbox, the reader of standard input and the starter of processes, everything else on demand in the worker. The mode `--anticipate` and the temporary spool go; old files of the exact name pattern are removed after a day.
-- [ ] 4.3 `src/core/brain/session-lifecycle.ts`, `src/core/brain/lifecycle/lifecycle-line.ts` and `capture-event.ts`: `event_id` in the lifecycle line, the look for it, a refused write told to the caller and no line after it, the cache refresh inline.
-- [ ] 4.4 `tests/hooks/hook-load-pins.test.ts`: the short routes with their lower figures; the worker as routes of its own with the figures of today as their limit.
-- [ ] 4.5 `bun run scripts/store-golden.ts`, because the lifecycle line has a new field.
+- [x] 4.1 Test first: `tests/hooks/session-capture.test.ts` and `session-capture-anticipate.test.ts`: the hook returns while the store's lock is held; read-only store, then writable; kill after the hand-over; malformed before valid; the key in the environment; two vaults; the hand-over switched off.
+- [x] 4.2 `hooks/session-capture.ts`: the short route imports the outbox, the reader of standard input and the starter of processes, everything else on demand in the worker. The mode `--anticipate` and the temporary spool go; old files of the exact name pattern are removed after a day.
+- [x] 4.3 `src/core/brain/session-lifecycle.ts`, `src/core/brain/lifecycle/lifecycle-line.ts` and `capture-event.ts`: `event_id` in the lifecycle line, the look for it, a refused write told to the caller and no line after it, the cache refresh inline.
+- [x] 4.4 `tests/hooks/hook-load-pins.test.ts`: the short routes with their lower figures; the worker as routes of its own with the figures of today as their limit.
+- [x] 4.5 `bun run scripts/store-golden.ts`: the snapshot stays, because its scenario captures without an outbox and such a line has no `event_id`.
 
 ## 5. The miners ask for the person's words
 
@@ -40,18 +40,18 @@ Slices 1 and 2 can be built side by side. Slice 3 needs neither. 4 needs 3. 5 ne
 
 ## 6. The end of a session (side by side with 7)
 
-- [ ] 6.1 Test first: `tests/hooks/session-end-worker.test.ts`: a slow capture after the hook has returned, the group killed, two firings, resumed session, a resume before the end was handled, a kill between the parts, all three parts done, a missing pulse board does not stop the promotion of gaps. `tests/hooks/hooks-json-shape.test.ts`: one command at `SessionEnd`.
-- [ ] 6.2 `hooks/hooks.json`, `bun run sync-plugin-mirrors`, `src/core/install/grok-asset.ts` with its golden file, `tests/core/install/adapters/opencode-hook-parity.test.ts`, `install/opencode.md`, `bun run scripts/plugin-surface.ts`.
-- [ ] 6.3 `hooks/session-resume.ts`: the bounded wait, only with handoff notes on; its figure stays.
-- [ ] 6.4 `tests/scripts/codex-windows-hook.test.ts` prints the time of the short hook on Windows. It is a report and no gate.
+- [x] 6.1 Test first: `tests/hooks/session-end-worker.test.ts`: a slow capture after the hook has returned, the group killed, two firings, resumed session, a resume before the end was handled, a kill between the parts, all three parts done, a missing pulse board does not stop the promotion of gaps. `tests/hooks/hooks-json-shape.test.ts`: one command at `SessionEnd`.
+- [x] 6.2 `hooks/hooks.json`, `bun run sync-plugin-mirrors`, `src/core/install/grok-asset.ts` with its golden file, `tests/core/install/adapters/opencode-hook-parity.test.ts`, `install/opencode.md`, `bun run scripts/plugin-surface.ts`.
+- [x] 6.3 `hooks/session-resume.ts`: the bounded wait, only with handoff notes on; its figure stays.
+- [x] 6.4 `tests/scripts/codex-windows-hook.test.ts` prints the time of the short hook on Windows. It is a report and no gate.
 
 ## 7. Doctor, notice, places (side by side with 6)
 
-- [ ] 7.1 Test first: doctor names waiting and parked entries by number and age and holds no text; one notice at session start while a parked entry exists; nothing on a healthy machine, byte-equal.
-- [ ] 7.2 `src/core/brain/doctor/store-check.ts`, `exits.ts`, `src/core/brain/runtime-notices.ts`, `src/core/install/ownership.ts`.
+- [x] 7.1 Test first: doctor names waiting and parked entries by number and age and holds no text; one notice at session start while a parked entry exists; nothing on a healthy machine, byte-equal.
+- [x] 7.2 `src/core/brain/doctor/device-state-check.ts` with the host member that looks at the outbox, `exits.ts`, `src/core/brain/runtime-notices.ts`, `src/core/install/ownership.ts`.
 
 ## 8. Records and acceptance
 
 - [x] 8.1 `docs/how-it-works.md`, `hooks/README.md`, `docs/catalog/capture.json`, `CHANGELOG.md` under Unreleased.
-- [ ] 8.2 `bun run catalog:build`, `bun run boundaries:update -- --base origin/main`, `bun run scripts/pack-manifest.ts --write`, the OpenClaw bundle when its bytes change.
+- [x] 8.2 `bun run catalog:build`, `bun run boundaries:update -- --base origin/main`, `bun run scripts/pack-manifest.ts --write`, the OpenClaw bundle when its bytes change.
 - [ ] 8.3 In a scratch home: the import of eight turns gives one fact; the read-only case gives the event back; `/clear` with handoff notes shows the note.
