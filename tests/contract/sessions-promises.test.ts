@@ -39,6 +39,7 @@ import {
   minedPrompt,
   minedWords,
   shownLines,
+  shownText,
   readSessionDetectHead,
   recordSessionImports,
   SessionImportError,
@@ -499,5 +500,13 @@ describe("7. a card shows only lines that need no hiding", () => {
     // The boundary is asked about the text as it was received.
     const received = `${text}\n<system-reminder>host</system-reminder>`;
     expect(shownLines(said(received), (asked) => asked === received)).toEqual([]);
+  });
+
+  test("a text shown beside a request loses its secrets and its private regions", () => {
+    expect(shownText("fix the port")).toBe("fix the port");
+    const shown = shownText("fix password: example-value <private>the hidden</private>");
+    expect(shown).toStartWith("fix ");
+    expect(shown).not.toContain("example-value");
+    expect(shown).not.toContain("the hidden");
   });
 });

@@ -11,6 +11,7 @@ export {
   minedPrompt,
   minedWords,
   shownLines,
+  shownText,
 } from "./dream-transcript.ts";
 export type { RuntimeCoverage, SessionDiscovery, SessionImportRecord } from "./discover.ts";
 export { buildMiningCensus, minedTurnMaterial } from "./mining-census.ts";

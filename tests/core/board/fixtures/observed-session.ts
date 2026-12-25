@@ -22,11 +22,10 @@ import {
   type ObservedContext,
   type ObservedGit,
 } from "../../../../src/core/board/index.ts";
-import { getAdapter, shownLines } from "../../../../src/core/brain/sessions/index.ts";
+import { getAdapter, shownLines, shownText } from "../../../../src/core/brain/sessions/index.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { openInstall } from "../../../../src/core/install/index.ts";
 import { openProjectHistory } from "../../../../src/core/project-history/index.ts";
-import { hideCredentials, stripPrivateRegions } from "../../../../src/core/redactor.ts";
 import { OWN_STORE } from "../../../helpers/own-store.ts";
 import type { StoreEnv } from "../../store/fixtures/store-env.ts";
 
@@ -230,7 +229,7 @@ export function observedContext(
       readTranscript: (path, place) => claude.readOn!(path, place),
       readTurnAt: (path, offset) => claude.readTurnAt!(path, offset),
       shownLines: (turn) => shownLines(turn, () => false),
-      hideSecrets: (text) => stripPrivateRegions(hideCredentials(text)),
+      hideSecrets: shownText,
       git: REAL_GIT,
     },
     ...over,

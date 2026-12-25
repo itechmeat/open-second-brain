@@ -101,3 +101,6 @@ export function shownLines(
     .filter((line) => untouched.has(line) && hideCredentials(line) === line)
     .map((line) => line.split(PRIVATE_REGION_PLACEHOLDER));
 }
+
+/** A text beside the request, such as a commit's subject, as a card may show it. */
+export const shownText = (text: string): string => stripPrivateRegions(hideCredentials(text));
