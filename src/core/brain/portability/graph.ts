@@ -278,7 +278,7 @@ function mergeIntoPage(
 
 /** How the report names a page an edit refused. */
 function leftAsItIs(path: string, err: FrontmatterEditError): { path: string; reason: string } {
-  return { path, reason: `${err.message}, so it was left as it is` };
+  return { path, reason: `the page was left as it is: ${err.message}` };
 }
 
 const LIVE_WIKILINK_ENDS = ["]]", "|", "#"] as const;
