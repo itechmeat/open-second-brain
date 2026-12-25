@@ -53,6 +53,7 @@ const SIGN_IN_ROWS: ReadonlyArray<Row> = [
   ["one endless random link value", (n) => `https://example.com/login/${repeated("a1B")(n)}`],
   ["escaped slashes", (n) => `https:\\/\\/example.com${repeated("\\/login")(n)}`],
   ["escaped marks", (n) => `https://example.com/login?token=${repeated("\\_")(n)}`],
+  ["marks before a sign", (n) => `https://example.com/login?token=a1b2${repeated("!")(n)}=`],
   ["marks behind a value", (n) => `https://example.com/login?token=a1${repeated(",b")(n)}`],
   ["marks in every piece", (n) => `https://example.com/login${repeated("?token=,a")(n)}`],
   ["hosts that never bind a code", repeated("@a.b.c.d.e.f.g.h #")],

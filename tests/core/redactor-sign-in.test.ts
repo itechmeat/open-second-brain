@@ -49,6 +49,8 @@ const sentence = fc.constantFrom(
   "Your one-time passcode (OTP) is #",
   "Your one time password (OTP) for login is #",
   "Your verification code [Example]: #",
+  "Your verification code [Auth0]: #",
+  "Your verification code (Office365) is #",
 );
 
 test("a code a sentence binds to a sign-in is hidden, and the words around it stay", async () => {
@@ -147,7 +149,10 @@ test("a login link ends before the text or the cell after it, and in JSON text",
     [`https://x.example/login?token=abc,def123`, kept],
     [`https://x.example/login?token=abc123!Secret99`, kept],
     [`https://x.example/login?token=abc123*Secret99 now`, `${kept} now`],
+    [`https://x.example/login?token=abc123!!Secret99`, kept],
     // As Markdown and JSON escape a mark.
+    [`https://x.example/login?token=abc123\\!Secret99`, kept],
+    [`https://my\\-app.example/magic-link/${value}`, kept.replace("x.", "my\\-app.")],
     [`https://x.example/login?token=abc\\_def123`, kept],
     [`https://x.example/magic\\-link/${value}\\_${value} now`, `${kept} now`],
     [`https://x.example/login?token\\u003d${value}`, kept],
@@ -221,6 +226,9 @@ const ORDINARY = [
   "See you there\n@example.com #garden",
   "Notes\n@example.com #2024",
   "Out for a walk\n@ann.example.com #day1",
+  "Out for a walk\n@ann.example.com #30days",
+  "Out for a walk\n@ann.example.com #2024goals",
+  "https://x.example/login?code\\u003derror,Oslo",
   "https://x.example/verify?model=example-ai%2FExampleSeek-V4.1-Flash-1017",
   "https://x.example/verify?name=Some%20Product%20Name%20V4%20X1",
   "https://x.example/home,login,0a1b2c3d4e5f60718293",

@@ -165,7 +165,7 @@ const LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*";
  * suffix (`_count`, `_type`, `_url`) names something about a credential,
  * not the credential itself.
  */
-const LABEL_SUFFIX = "[-_](?:access[-_]?)?key";
+export const LABEL_SUFFIX = "[-_](?:access[-_]?)?key";
 
 /** A whole label: identifier parts, the credential word, an optional suffix. */
 const LABEL_PATTERN = `${LABEL_PREFIX}(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?`;
@@ -3013,7 +3013,8 @@ const PROGRAM_WORDS =
 /** The same with the sender's name inside it (`your Example code`); it needs a sign and a long code. */
 const NAMED_PHRASE = `(?:${SIGN_IN_PHRASE}|your(?:[ \\t]{1,4}(?!${ORDINARY_CODE_KINDS}\\b)[^\\s.,:;]{1,40}){1,3}?[ \\t]{1,4}code)`;
 /** The short name of such a code in brackets after the phrase: `one-time password (OTP)`. */
-const PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[]\\d?[A-Za-z]{2,12}[)\\]])?";
+const PHRASE_SHORT_NAME =
+  "(?:[ \\t]{1,4}[(\\[](?:\\d?[A-Za-z]{2,12}|[A-Za-z]{4}\\d|[A-Za-z]{6,11}\\d{1,3})[)\\]])?";
 /** Words right after the phrase that say where the code is for. */
 const PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?";
 /** The verbs that ask for a code, and what it is entered for. */
@@ -3056,7 +3057,7 @@ const SIGN_IN_CODE_RES: ReadonlyArray<RegExp> = [
  * and `@ann.example.com #day1` are a mention and a tag. A year is no code.
  */
 const SITE_BOUND_CODE_RE =
-  /((?:^|\n)@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}[ \t]+#)(?=[A-Z-]{0,11}\d|[A-Za-z0-9-]{0,10}\d[A-Za-z]{1,9}\d)(?!(?:19|20)\d\d(?!\S))([A-Za-z0-9-]{4,12})(?=(?:[ \t]+[@%][^\s]{1,253})?\s*$)/;
+  /((?:^|\n)@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}[ \t]+#)(?=[A-Z-]{0,11}\d[A-Z0-9-]{0,11}(?!\S)|[A-Za-z0-9-]{0,10}\d[A-Za-z]{1,9}\d)(?!(?:19|20)\d\d(?!\S))([A-Za-z0-9-]{4,12})(?=(?:[ \t]+[@%][^\s]{1,253})?\s*$)/;
 
 /**
  * No code: a year, a name with a number in it (`SHA256`, `RFC6238`), an error
@@ -3071,13 +3072,13 @@ const NO_CODE_RE =
  * does (`\_`); any other backslash ends the link.
  */
 const LINK_RE =
-  /(\bhttps?:(?:\\?\/){2}[^\s"'<>`)\]\\/?#]+)((?=[/?#]|\\\/)[^\s"'<>`)\]\\]*(?:\\(?:[/_.~=&?#%+-]|u0026|u003d)[^\s"'<>`)\]\\]*)*)/gi;
+  /(\bhttps?:(?:\\?\/){2}(?:[^\s"'<>`)\]\\/?#]|\\[._~-])+)((?=[/?#]|\\\/)[^\s"'<>`)\]\\]*(?:\\(?:[/_.~=&?#%+!*-]|u0026|u003d)[^\s"'<>`)\]\\]*)*)/gi;
 /** What parts the pieces of a link after its host. */
 const LINK_SEPARATOR_RE = /(\\?[/?#&]|\\u0026|;)/iu;
 /** Marks that end a value: they belong to the text or the table around the link. */
 const LINK_MARK_RE = /[,|!*]/u;
 /** Text after such a mark that is no more of the link; `!` and `*` may stand in a value, so no word follows them. */
-const LINK_TAIL_RE = /^(?:[!*]+(?![\p{L}\p{N}_-])[^&=/?#\\]*|[,|][^&=/?#\\]*)$/u;
+const LINK_TAIL_RE = /^(?:[!*]+(?![!*\p{L}\p{N}_-])[^&=/?#\\]*|[,|][^&=/?#\\]*)$/u;
 /** An encoded character, which parts words inside a value. */
 const ENCODED_CHARACTER_RE = /%[0-9A-F]{2}/gi;
 /** Path segments that name what a sign-in link does. */
@@ -3197,11 +3198,12 @@ function textAfterSignIn(rest: string): string | null {
     if (index % 2 === 1) continue;
     const mark = piece.search(LINK_MARK_RE);
     const word = mark === -1 ? piece : piece.slice(0, mark);
+    const plain = piece.replace(/\\u003d/giu, "=").replaceAll("\\", "");
     // The signs at the end pad a base64 value; they name no field.
-    const part = word
-      .replace(/\\u003d/giu, "=")
-      .replaceAll("\\", "")
-      .replace(/={1,2}$/u, "");
+    const part = (mark === -1 ? plain : plain.slice(0, plain.search(LINK_MARK_RE))).replace(
+      /={1,2}$/u,
+      "",
+    );
     const eq = part.indexOf("=");
     const name = linkName(eq === -1 ? part : part.slice(0, eq));
     if (action) {
@@ -3215,7 +3217,7 @@ function textAfterSignIn(rest: string): string | null {
         const tail = rest.slice(start + word.length);
         return LINK_TAIL_RE.test(tail) && !tail.split(LINK_MARK_RE).some(isOpaque) ? tail : "";
       }
-      if (field && mark !== -1 && holdsLoginValue(name, piece.slice(eq + 1))) return "";
+      if (field && mark !== -1 && holdsLoginValue(name, plain.slice(eq + 1))) return "";
     }
     action ||= eq === -1 && mark === -1 && LOGIN_SEGMENTS.has(name);
   }

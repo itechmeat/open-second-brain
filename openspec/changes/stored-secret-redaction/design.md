@@ -71,7 +71,7 @@ A code is 4 to 8 digits, two groups of 3 or 4 digits, 6 to 10 capitals and digit
 - the code, then `is your`, then up to three words, then `code`, `OTP`, `passcode`, `PIN` or `one-time password`, unless the words go on to a piece of a program (`your code coverage`);
 - `your code is`, then the code;
 - `enter` or `use`, a code of six characters or more, then `to sign in`, `to log in` or `to verify`, or the code after `enter this code to sign in:`;
-- a last line that binds a code to a site (`@example.com #482913`), which needs no words; the site has a dot and the code a digit, one in small letters also letters between digits, so a mention beside a tag stays.
+- a last line that binds a code to a site (`@example.com #482913`), which needs no words; the site has a dot and the code a digit, one in small letters also letters between digits, so a mention beside a tag stays. The fixed form is proof enough for a code that looks like a ticket or a standard (`#AB1234`); only a year is none there.
 
 `code` alone binds nothing, so an error code, a discount code and a postal code stay. A year, the name of a standard or an algorithm (`RFC6238`, `SHA256`), of an error or a ticket (`TS2345`, `JIRA1234`), a number of up to five digits before a counted word (`1200 lines`) and a number after `line` or `PR` are no codes. A ticket such as `ABC-123` looks like a code of two groups and stays.
 

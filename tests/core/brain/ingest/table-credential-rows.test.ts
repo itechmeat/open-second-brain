@@ -109,15 +109,17 @@ describe("a settings table", () => {
   });
 
   test("a long value is hidden by a name that ends in key or tokens in every place", () => {
-    const value = fakeCredential(VALUE_CORE, "a1B2c3D4", "e5F6");
-    for (const text of [
-      `user,openai_key\nann,ab,${value}\n`,
-      `min_value,3\nopenai_key,${value}\n`,
-      `access_tokens,email\n${value},ann@x.example\n`,
-    ]) {
-      const out = stored(text);
-      expect(out.note).not.toContain(VALUE_CORE);
-      expect(out.archive).toBe(text.replace(value, REDACTION_PLACEHOLDER));
+    const plain = fakeCredential("live-", "abcdefghijklmnop", "1234");
+    for (const value of [fakeCredential(VALUE_CORE, "a1B2c3D4", "e5F6"), plain]) {
+      for (const text of [
+        `user,openai_key\nann,ab,${value}\n`,
+        `min_value,3\nopenai_key,${value}\n`,
+        `access_tokens,email\n${value},ann@x.example\n`,
+      ]) {
+        const out = stored(text);
+        expect(out.note).not.toContain(value);
+        expect(out.archive).toBe(text.replace(value, REDACTION_PLACEHOLDER));
+      }
     }
   });
 
@@ -156,7 +158,7 @@ describe("a settings table", () => {
       expect(out.note).toContain(`https://x.example/${REDACTION_PLACEHOLDER} | Oslo`);
     }
     const cells = stored(
-      `subject,body\nhello,"Your verification code is:\n\n482913"\nsite,"Sign in.\n\n@example.com #731946"\nhi,${link}${"a1B2".repeat(80)}\n`,
+      `subject,body\nhello,"Your verification code is:\n\n482913"\nsite,"Sign in.\n\n@example.com #731946" \nhi,${link}${"a1B2".repeat(80)}\n`,
     );
     for (const copy of [cells.note, cells.archive]) {
       expect(copy).not.toMatch(/482913|731946/u);

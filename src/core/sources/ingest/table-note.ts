@@ -655,15 +655,16 @@ export function hideTableCredentials(path: string, text: string): string {
       for (const [column, cell] of record.entries()) {
         if (cell === "") continue;
         const span = spans[index]![column]!;
-        const isName = mayHoldNames && column === 0 && !VALUE_CELL_RE.test(cell);
+        const isName = mayHoldNames && column === 0 && namedValue(cell) !== null;
         const heading =
           isHeader || isName ? null : columnNames[Math.min(column, layout.width - 1)]!;
         if (holdsValue(column) || heading === "credential" || hidesValue(heading, cell)) {
           edits.push({ span, text: REDACTION_PLACEHOLDER });
         } else if (readings.length === 1 && /:\/\/|#/u.test(cell)) {
-          // Without its quotes, since a code may have to end the text it is in.
-          const quotes = csv && span.end - span.start > 1 && text[span.start] === '"' ? 1 : 0;
-          const inner = { start: span.start + quotes, end: span.end - quotes };
+          // Without its quotes, since a code may have to end the text it is
+          // in; text may follow the closing quote.
+          const close = csv && text[span.start] === '"' ? text.lastIndexOf('"', span.end - 1) : -1;
+          const inner = close > span.start ? { start: span.start + 1, end: close } : span;
           edits.push({ span: inner, text: stripSignInSecrets(text.slice(inner.start, inner.end)) });
         }
       }

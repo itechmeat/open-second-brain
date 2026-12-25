@@ -98,10 +98,10 @@ function gluedAssignment(names: string): RegExp {
  * ends in a credential word, or on a line after its label, as a prompt and
  * its answer stand. A quoted value is read whole, a quoted label is none.
  */
-function unreadValue(names: string): RegExp {
+function unreadValue(names: string, suffix: string): RegExp {
   return new RegExp(
     `((?<=[a-z0-9])(?:${names})\\s*[=:]\\s*|(?:${names})[ \\t]*[=:][ \\t]*\\r?\\n\\s*)` +
-      `(?:("[^"]*"|'[^']*')(?!(?<=(?:${names})["'])[ \\t]*[=:])|(?=\\S))`,
+      `(?:("[^"]*"|'[^']*')(?!(?<=(?:${names})(?:${suffix})?["'])[ \\t]*[=:])|(?=\\S))`,
     "gi",
   );
 }
@@ -113,14 +113,14 @@ function unreadValue(names: string): RegExp {
  * this file for every invocation.
  */
 export async function redactSecrets(text: string): Promise<string> {
-  const { absentMark, REDACTION_PLACEHOLDER, redactRawOutput, SECRET_KEYS } =
+  const { absentMark, LABEL_SUFFIX, REDACTION_PLACEHOLDER, redactRawOutput, SECRET_KEYS } =
     await import("../core/redactor.ts");
   const names = namesOf(SECRET_KEYS);
   // The word at a value's mark is hidden last: it may be a label itself, and
   // the redactor has to read the value behind it first.
   const value = absentMark(text);
   const marked = text.replace(
-    unreadValue(names),
+    unreadValue(names, LABEL_SUFFIX),
     (_match: string, label: string, quoted: string | undefined) =>
       `${label}${quoted === undefined ? value : REDACTION_PLACEHOLDER}`,
   );
@@ -131,7 +131,10 @@ export async function redactSecrets(text: string): Promise<string> {
     redactVendorTokens: true,
   })
     .replaceAll(flag, "")
-    .replace(new RegExp(`${value}(?:Bearer[ \\t]+)?\\S+`, "gi"), REDACTION_PLACEHOLDER)
+    .replace(
+      new RegExp(`${value}(?:"[^"\\n]*"|'[^'\\n]*'|(?:Bearer[ \\t]+)?\\S+)`, "gi"),
+      REDACTION_PLACEHOLDER,
+    )
     .replaceAll(value, "")
     .replace(gluedAssignment(names), `$1${REDACTION_PLACEHOLDER}`);
 }
