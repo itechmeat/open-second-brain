@@ -52,7 +52,7 @@ Two sessions of the agent that start at the same moment SHALL report a settlemen
 
 ### Requirement: Without consent nothing is recorded or reported
 
-With `write_approval.report_settled` off, which is the default, staging SHALL write no interest and a start SHALL report nothing. Sources staged in bulk by extraction SHALL register no interest. A private note SHALL be reported without its path and its reason, one that became private after it was staged too. A note whose page is no longer in its place, and one whose rejection names a private page, SHALL be reported as a private one. A reason SHALL be told without the sign-in codes, login links and other secrets the redactor knows. An interest without a verdict SHALL be deleted by the first start of its agent, with the reports on, more than 90 days after the staging. A failure to record an interest SHALL NOT fail the staging.
+With `write_approval.report_settled` off, which is the default, staging SHALL write no interest and a start SHALL report nothing. Sources staged in bulk by extraction SHALL register no interest. A private note SHALL be reported without its path and its reason, one that became private after it was staged too. A note whose page is no longer in its place, and one whose rejection names a private page, SHALL be reported as a private one. A reason SHALL be told without the sign-in codes, login links and the passwords, keys and tokens it names as such. An interest without a verdict SHALL be deleted by the first start of its agent, with the reports on, more than 90 days after the staging. A failure to record an interest SHALL NOT fail the staging.
 
 #### Scenario: Off
 - **WHEN** a note is staged and applied with the setting off
