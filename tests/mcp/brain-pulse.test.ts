@@ -456,7 +456,9 @@ describe("the shape of the arguments", () => {
     const err = await refusal({ op: "bogus" });
     expect(err.code).toBe(INVALID_PARAMS);
     expect(codeOf(err)).toBe(TOOL_ERROR_CODE.unknownOperation);
-    expect(err.message).toBe("brain_pulse: 'op' must be one of read, write");
+    expect(err.message).toBe(
+      `brain_pulse: 'op' must be one of read, write. Send: brain_pulse {"op":"read|write"}`,
+    );
   });
 });
 

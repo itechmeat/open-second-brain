@@ -173,7 +173,8 @@
         "`second_brain_capabilities` lists available and withheld tools with reasons and the host tool-count ceiling",
         "Text results of budgeted tools over 2000 chars are parked, redacted, 24 h; `brain_artifact_get` returns them",
         "Summarizes per-tool call latency at p50, p95 and p99 once `mcp_route_metrics_enabled` records it",
-        "Runs a tool handler from the shell (`o2b tool-call <tool> --tool-arg k=v`)"
+        "Runs a tool handler from the shell (`o2b tool-call <tool> --tool-arg k=v`)",
+        "Marks each tool in `tools/list` as reading, adding or replacing, and those that start outside programs"
       ],
       "limits": [
         "HTTP answers each request with one JSON or single-event SSE response; progress tokens are refused there",
@@ -380,6 +381,7 @@
       "status": "stable",
       "capabilities": [
         "Refuses a top-level argument a tool does not declare and names the closest declared one, if any",
+        "A refused call shows a call to send with placeholders, or the names the tool accepts",
         "Names and counts an unhandled promise rejection and keeps serving; HTTP `/health` shows the count",
         "Rate-limits fault lines to a burst per window, then one summary line; the count is never limited",
         "Exits on an uncaught exception, letting its exit hooks checkpoint the search index and release locks",
