@@ -2117,8 +2117,17 @@ const COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)";
 /** A `name=` at the start of a value, or after a `;` in it. */
 const COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
 
-/** The same where the name, or its end, was in a private region: the value stands right behind it. */
-const PRIVATE_COOKIE_NAME = `[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`;
+/**
+ * The same where the name, or its end, was in a private region, or went with
+ * the start of the value for a token: the rest of the value stands right behind it.
+ */
+const PRIVATE_COOKIE_NAME =
+  "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}" +
+  `(?:${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]|${PLACEHOLDER_PATTERN}[A-Za-z0-9_-])`;
+/** Whether a text can hold such a name. */
+const HIDDEN_NAME_RE = new RegExp(
+  `${PRIVATE_PLACEHOLDER_PATTERN}|${PLACEHOLDER_PATTERN}[A-Za-z0-9_-]`,
+);
 const PRIVATE_COOKIE_NAME_RE = new RegExp(`(?:^|;)\\s{0,64}${PRIVATE_COOKIE_NAME}`);
 
 /** The names a reading of the cookies knows: where a cookie starts, and its next pair from a `;` on. */
@@ -2132,7 +2141,7 @@ const PLAIN_NAMES: CookieNames = {
   starts: [COOKIE_PAIR_RE],
   next: new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y"),
 };
-/** Those, and the names a private region held. */
+/** Those, and the names a private region held or a token took. */
 const PRIVATE_NAMES_TOO: CookieNames = {
   starts: [COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME_RE],
   next: new RegExp(`;[ \\t]{0,64}(?:${COOKIE_PAIR}|${PRIVATE_COOKIE_NAME})`, "y"),
@@ -2622,7 +2631,7 @@ function redactCookies(text: string): string {
   };
   // The names that can be read come first: a private name never takes the start
   // of a cookie that they hide.
-  if (!text.includes(PRIVATE_REGION_PLACEHOLDER)) return read(text, PLAIN_NAMES, true);
+  if (!HIDDEN_NAME_RE.test(text)) return read(text, PLAIN_NAMES, true);
   return read(read(text, PLAIN_NAMES, false), PRIVATE_NAMES_TOO, true);
 }
 
@@ -2762,7 +2771,7 @@ const cookieLayoutRe = (pair: string): RegExp =>
       "[*_`]{0,3}[ \\t]{0,8}(?:[:=][ \\t]{0,8}[*_`]{1,3}|(\\|))[ \\t]{0,16}[*_`]{0,3}|" +
       "[*_`]{1,3}[ \\t]{0,8}[:=][ \\t]{0,16}[*_`]{0,3}|" +
       "([*_`]{0,3}[ \\t]{0,8}:?[*_`]{0,3}[ \\t]{0,8}(?:[|>][+-]?\\d?)?[ \\t]{0,8}\\r?\\n[ \\t>]{0,64}))" +
-      `(?!${COOKIE_ATTRIBUTE}|${PLACEHOLDER_PATTERN})(?=${pair})`,
+      `(?!${COOKIE_ATTRIBUTE}|${PLACEHOLDER_PATTERN}(?![A-Za-z0-9_-]))(?=${pair})`,
     "gi",
   );
 const COOKIE_LAYOUT_RE = cookieLayoutRe(COOKIE_PAIR);
@@ -3152,7 +3161,11 @@ const SHARE_LINKS: ReadonlyArray<readonly [address: string, fragment: string]> =
     `vault\\.(?:bitwarden\\.(?:com|eu)|bitwarden-gov\\.com)${LINK_QUERY}`,
     `${LINK_SLASH}send${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}`,
   ],
-  [`pass\\.proton\\.me${LINK_SLASH}(?:s|secure-link)${LINK_SLASH}${LINK_PART}${LINK_QUERY}`, ""],
+  [
+    // The id in the path can go for a token, and the end of the host with it.
+    `pass\\.proton\\.(?:me${LINK_SLASH}(?:s|secure-link)${LINK_SLASH}${LINK_PART}|${PLACEHOLDER_PATTERN}[A-Za-z0-9_-]{0,256})${LINK_QUERY}`,
+    "",
+  ],
   [
     `(?:keepersecurity\\.(?:com|eu|com\\.au|ca|jp)|govcloud\\.keepersecurity\\.us)` +
       `${LINK_SLASH}vault${LINK_SLASH}share${LINK_QUERY}`,
@@ -3163,10 +3176,15 @@ const SHARE_LINKS: ReadonlyArray<readonly [address: string, fragment: string]> =
     `${LINK_SLASH}(?:[sf]${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}|r${LINK_SLASH}${LINK_PART})`,
   ],
 ];
+/** A fragment another rule has hidden a part of: a token can end inside a key and take the slash before it. */
+const LINK_PART_HIDDEN = `(?:(?!#)${LINK_REST_CHARS}){0,256}?${PLACEHOLDER_PATTERN}`;
+/** The sign before the fragment; of an encoded one a token can take the digits. */
+const LINK_SIGN = `(?:#|%23|%(?=${PLACEHOLDER_PATTERN}))`;
 const SHARE_LINK_RE = new RegExp(
   `(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${SHARE_LINKS.map(
-    ([address, fragment]) => `${address}(?=(?:#|%23)${fragment}${LINK_REST_CHARS})`,
-  ).join("|")})(?:#|%23))${LINK_REST_CHARS}+`,
+    ([address, fragment]) =>
+      `${address}(?=${LINK_SIGN}(?:${fragment}${LINK_REST_CHARS}|${LINK_PART_HIDDEN}))`,
+  ).join("|")})${LINK_SIGN})${LINK_REST_CHARS}+`,
   "gi",
 );
 
