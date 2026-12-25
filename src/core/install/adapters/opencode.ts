@@ -715,6 +715,49 @@ const base = createJsonMcpAdapter({
   postNotes: ["Restart opencode to load the new MCP servers and the Open Second Brain plugin."],
 });
 
+/** What stands in the files of opencode, against what this version writes. */
+function verifyFiles(env: InstallEnv): VerifyResult {
+  const baseResult = verifyConfig(env, resolveConfigState(env));
+  if (baseResult.status !== "ok") return baseResult;
+  const note = oldFileNote(env);
+  if (note !== null) {
+    return { target: base.target, status: "drift", details: [note], fix_hint: FIX_HINT };
+  }
+  const plugin = pluginPath(env);
+  const current = readPluginCopy(plugin);
+  if (current === null) {
+    return {
+      target: base.target,
+      status: "drift",
+      details: [`plugin file missing, unreadable, or not a regular file: ${plugin}`],
+      fix_hint: FIX_HINT,
+    };
+  }
+  if (current !== installedPluginContent()) {
+    return {
+      target: base.target,
+      status: "drift",
+      details: [`plugin file differs from the bundled version: ${plugin}`],
+      fix_hint: FIX_HINT,
+    };
+  }
+  return baseResult;
+}
+
+/** Whether an install without --force refuses what stands in the files. */
+function installRefuses(env: InstallEnv): boolean {
+  try {
+    const state = resolveConfigState(env);
+    const payload = expectedPayloadForOpencode(env);
+    const next = nextConfig(state, payload);
+    const edited = editedFiles(env, state, readOldFile(env), payload, next);
+    return edited.config || edited.old;
+  } catch {
+    // A file that cannot be read is no edit; the verdict names it.
+    return false;
+  }
+}
+
 export const opencodeAdapter = {
   ...base,
 
@@ -832,31 +875,9 @@ export const opencodeAdapter = {
   },
 
   verify(env: InstallEnv): VerifyResult {
-    const baseResult = verifyConfig(env, resolveConfigState(env));
-    if (baseResult.status !== "ok") return baseResult;
-    const note = oldFileNote(env);
-    if (note !== null) {
-      return { target: base.target, status: "drift", details: [note], fix_hint: FIX_HINT };
-    }
-    const plugin = pluginPath(env);
-    const current = readPluginCopy(plugin);
-    if (current === null) {
-      return {
-        target: base.target,
-        status: "drift",
-        details: [`plugin file missing, unreadable, or not a regular file: ${plugin}`],
-        fix_hint: FIX_HINT,
-      };
-    }
-    if (current !== installedPluginContent()) {
-      return {
-        target: base.target,
-        status: "drift",
-        details: [`plugin file differs from the bundled version: ${plugin}`],
-        fix_hint: FIX_HINT,
-      };
-    }
-    return baseResult;
+    const result = verifyFiles(env);
+    const edited = result.fix_hint === FIX_HINT && installRefuses(env);
+    return edited ? { ...result, fix_hint: `${FIX_HINT} --force` } : result;
   },
 
   otherBrain(env: InstallEnv): OtherBrain | undefined {
@@ -916,9 +937,12 @@ function editedFiles(
     block: Readonly<Record<string, unknown>> | null,
     form?: EntryForm,
   ) => partEdited(env.vault, base.target, named, entriesPart(name, block, payload, form));
+  // Only a comment this write would take away counts.
   const commented = () =>
     [V2_SHAPE_PATH, V1_SHAPE_PATH].some((path) =>
-      OUR_KEYS.some((key) => hasCommentInside(state.raw, path, key)),
+      OUR_KEYS.some(
+        (key) => hasCommentInside(state.raw, path, key) && !hasCommentInside(next, path, key),
+      ),
     );
   return {
     config:

@@ -278,7 +278,12 @@ export const piAdapter: InstallAdapter = {
     }
     for (const path of recorded) {
       if (resolve(path) === resolve(target)) continue;
-      skipped.push([path, "recorded, but not where Pi has the skill here; left as it is"]);
+      // PI_HOME can change between install and uninstall.
+      const isLink = basename(path) === "brain-memory" && lstatOrNull(path)?.isSymbolicLink();
+      if (isLink && foreignLink(path) === null) {
+        if (!opts.dryRun) rmSync(path, { force: true });
+        removed_paths.push(path);
+      } else skipped.push([path, "recorded, but no link to our skill; left as it is"]);
     }
     if (!opts.dryRun) removeEntry(env.vault, TARGET);
     return { target: TARGET, removed_keys: [], removed_paths, skipped };

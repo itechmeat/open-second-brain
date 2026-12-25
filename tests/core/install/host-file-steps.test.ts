@@ -361,6 +361,22 @@ describe("what stands in and below a table of ours", () => {
     expect(read(file()).trimStart()).toBe(team);
   });
 
+  test.each(TOML_HOSTS)(
+    "%s: an uninstall leaves a comment that an empty line parts from a table below ours",
+    (target, file) => {
+      install(target, envAt(THEN));
+      const tools =
+        `# ask before a search\n[mcp_servers.${FULL}.tools.brain_search]\n` +
+        'approval_mode = "prompt"\n';
+      const text = saveLater(file(), `# my settings\n\n${tools}\n${read(file())}`);
+      expect(update(target, envAt(SINCE)).status).toBe("applied");
+      expect(read(file())).toStartWith(`# my settings\n\n${tools}`);
+      saveLater(file(), text);
+      uninstall(target, envAt(THEN));
+      expect(read(file()).trim()).toBe("# my settings");
+    },
+  );
+
   test.each(["mcp", "mcp.servers"])(
     "opencode: a comment in an entry is an edit where the entry is to be written again (%s)",
     (key) => {
@@ -381,6 +397,32 @@ describe("what stands in and below a table of ours", () => {
       expect(read(file)).toStartWith("// mine\n");
     },
   );
+});
+
+describe("a comment and the entry it stands in", () => {
+  const file = () => at(".config", "opencode", "opencode.jsonc");
+  const note = "// ask Ann";
+
+  test("opencode: one in an entry that stays as it is stops no clean-up beside it", () => {
+    put(file(), '// mine\n{ "mcp": { "servers": {} } }\n');
+    install("opencode", envAt(THEN));
+    const old = JSON.stringify(serversIn(file(), ["mcp", "servers"])).slice(1, -1);
+    const text = read(file()).replace(/"type": ?"local"/, `\n${note}\n$&`);
+    saveLater(file(), text.replace('"servers":', `${old},\n"servers":`));
+    expect(update("opencode", envAt(THEN)).status).toBe("applied");
+    expect(Object.keys(serversIn(file(), ["mcp"]))).toEqual(["servers"]);
+    expect(read(file())).toContain(note);
+  });
+
+  test("opencode: the repair of an entry the user changed says --force, that of a stale one does not", () => {
+    put(file(), "// mine\n{}\n");
+    install("opencode", envAt(THEN));
+    const plain = "o2b install --target opencode --apply";
+    expect(verify("opencode", envAt(SINCE)).fix_hint).toBe(plain);
+    saveLater(file(), read(file()).replace(/"type": ?"local"/, `${note}\n$&`));
+    expect(verify("opencode", envAt(THEN)).status).toBe("ok");
+    expect(verify("opencode", envAt(SINCE)).fix_hint).toBe(`${plain} --force`);
+  });
 });
 
 describe("what the user took out", () => {
@@ -492,6 +534,28 @@ describe("the file a record names", () => {
     expect(skipped.map(([path]) => path)).toEqual([conf, notes]);
     expect(removed_paths).toEqual([join(place.vault, ".open-second-brain", "aider-context.md")]);
     expect(read(at(".aider.conf.yml"))).not.toContain("aider-context.md");
+  });
+
+  test("aider: an uninstall leaves the block of another brain in a file that is not recorded", () => {
+    const second = { ...place, vault: join(dirname(place.vault), "second") };
+    mkdirSync(join(second.vault, "Brain"), { recursive: true });
+    const conf = at("team", "aider.yml");
+    const env = envAt(THEN);
+    install("aider", { ...env, env: { ...env.env, AIDER_CONFIG: conf } });
+    put(conf, "model: one\n");
+    install("aider", envOf(second, THEN));
+    const theirs = read(at(".aider.conf.yml"));
+    const { skipped } = uninstall("aider", env);
+    expect(read(at(".aider.conf.yml"))).toBe(theirs);
+    expect(skipped.map(([path]) => path)).toContain(at(".aider.conf.yml"));
+  });
+
+  test.skipIf(IS_WINDOWS)("pi: an uninstall takes away the recorded link to our skill", () => {
+    const env = envAt(THEN);
+    install("pi", { ...env, env: { ...env.env, PI_HOME: at("other-pi") } });
+    const link = at("other-pi", "skills", "brain-memory");
+    expect(uninstall("pi", env).removed_paths).toEqual([link]);
+    expect(readdirSync(dirname(link))).toEqual([]);
   });
 
   test.skipIf(IS_WINDOWS)("pi: an uninstall takes away its own link and no other", () => {

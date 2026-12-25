@@ -482,8 +482,10 @@ export const copilotCliAdapter: InstallAdapter = {
         throw keptByUser(TARGET, recorded, ["the registry of the copilot CLI"]);
       }
       // The CLI takes away what it has before it registers anew, and the file
-      // is the way out when it refuses: one of no use stops the run before that.
-      applyViaFile(env, payload, { ...opts, dryRun: true });
+      // is the way out when it refuses: one of no use stops the run before
+      // that. What stands in its entries is judged when they are written.
+      const path = fallbackPath(env);
+      naming(path, () => serversIn(readHostFile(path)));
       if (opts.dryRun || applyViaCli(env, payload, opts.stderr)) {
         result = {
           target: TARGET,
@@ -625,27 +627,31 @@ export const copilotCliAdapter: InstallAdapter = {
         target: TARGET,
         status: verdict.status,
         details: [handshakeNote(probe)],
-        fix_hint: verdict.fixHint,
+        // One of the two gone is an edit to `apply`.
+        fix_hint: probe.missing.length === 1 ? `${FIX_HINT} --force` : verdict.fixHint,
       };
     }
     // file-fallback path
     const path = fallbackPath(env);
-    const drift = (detail: string): VerifyResult => ({
+    const drift = (detail: string, edited = false): VerifyResult => ({
       target: TARGET,
       status: "drift",
       details: [detail],
-      fix_hint: FIX_HINT,
+      fix_hint: edited ? `${FIX_HINT} --force` : FIX_HINT,
     });
     if (!isThere(path)) return drift(`fallback file missing: ${path}`);
     const found = serversOnDisk(ENTRY_FORM, path);
     if ("problem" in found) return drift(found.problem);
-    if (!SERVER_NAMES.every((name) => Object.hasOwn(found.servers, name))) {
-      return drift(`${path}: missing O2B keys`);
-    }
     const expected = expectedPayloadFromEnv(env, TARGET);
     const part = entriesPart(ENTRIES, found.servers, expected, ENTRY_FORM);
+    const named = vaultNamedBy(Object.values(plainEntries(found.servers, ENTRY_FORM)));
+    // What an install without --force refuses.
+    const edited = partEdited(env.vault, TARGET, named, part);
+    if (!SERVER_NAMES.every((name) => Object.hasOwn(found.servers, name))) {
+      return drift(`${path}: missing O2B keys`, edited);
+    }
     if (part.present !== part.next) {
-      return drift(`${path}: O2B keys differ from canonical payload`);
+      return drift(`${path}: O2B keys differ from canonical payload`, edited);
     }
     // The file is right. Whether the host READ it is the probe's
     // question, and a host that answers and does not list the servers

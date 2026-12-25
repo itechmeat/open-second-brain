@@ -283,7 +283,12 @@ export const aiderAdapter: InstallAdapter = {
     // Remove managed block from conf file
     if (hostFileExists(conf)) {
       const raw = readHostFile(conf);
-      if (hasManagedBlock(raw)) {
+      // In a file that is not the recorded one a block may be of another brain.
+      const own = sidecarIn(blockText(raw)) === sidecar;
+      const recorded = stored?.config_path && resolve(stored.config_path) === resolve(conf);
+      if (hasManagedBlock(raw) && !own && !recorded) {
+        skipped.push([conf, "its block names the context file of another brain; left as it is"]);
+      } else if (hasManagedBlock(raw)) {
         const next = removeManagedBlock(raw);
         if (!opts.dryRun) {
           copy = replaceHostFile(conf, next, { ...HOST_FILE_WRITE, expectBefore: raw });

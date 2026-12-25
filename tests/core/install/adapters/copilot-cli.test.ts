@@ -197,6 +197,38 @@ describe("copilot-cli adapter — the way the servers were registered", () => {
     },
   );
 
+  test("through the CLI: an entry the user changed in the file does not stop it", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    apply();
+    const servers = { mcpServers: { [O2B_KEY_FULL]: { command: "/mine", args: [] } } };
+    const text = hosts.put(fallbackFile(), JSON.stringify(servers));
+    host.calls.length = 0;
+    expect(apply().manifest.operation).toBe("subprocess");
+    expect(namesOf(host.calls, "add")).toEqual(BOTH_KEYS);
+    expect(readFileSync(fallbackFile(), "utf8")).toBe(text);
+  });
+
+  test("the repair says --force where an install without it refuses", () => {
+    const plain = "o2b install --target copilot-cli --apply";
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    apply();
+    host.runner.run(["mcp", "remove", O2B_KEY_WRITER], env());
+    stageProbeFrom(host);
+    expect(copilotCliAdapter.verify(env()).fix_hint).toBe(`${plain} --force`);
+    host.runner.run(["mcp", "remove", O2B_KEY_FULL], env());
+    expect(copilotCliAdapter.verify(env()).fix_hint).toBe(plain);
+
+    apply();
+    setCopilotRunner({ ...host.runner, available: () => false });
+    apply();
+    const later = { ...env(), env: { ...env().env, VAULT_TIMEZONE: "Europe/Paris" } };
+    expect(copilotCliAdapter.verify(later).fix_hint).toBe(plain);
+    hosts.editServers(fallbackFile(), ["mcpServers"], (ours) => delete ours[hosts.WRITER]);
+    expect(copilotCliAdapter.verify(env()).fix_hint).toBe(`${plain} --force`);
+  });
+
   test("a file that cannot be used is no installation where the CLI has none and none is recorded", () => {
     const host = fakeCopilotHost();
     setCopilotRunner(host.runner);

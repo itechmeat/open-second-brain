@@ -672,10 +672,18 @@ describe("probeRegisteredCommands", () => {
   test("the repair of a file made with --out writes that file, its path as one word", async () => {
     writeConfig("");
     const out = join(home, "un dossier", "servers.json");
-    clientConfig(out, join(tmp, "bin", "gone-o2b"));
+    // As an earlier version wrote it, whose program is gone.
+    const gone = (...flags: string[]) => ({
+      command: join(tmp, "gone", "bun"),
+      args: ["run", join(tmp, "gone", "src", "cli", "main.ts"), "mcp", ...flags, "--vault", tmp],
+    });
     const team = { command: "x" };
-    const { mcpServers } = JSON.parse(readFileSync(out, "utf8"));
-    writeFileSync(out, JSON.stringify({ mcpServers: { team, ...mcpServers } }));
+    const ours = {
+      "open-second-brain": gone(),
+      "open-second-brain-writer": gone("--writer-only"),
+    };
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, JSON.stringify({ mcpServers: { team, ...ours } }));
     writeManifestEntries({ generic: manifestEntry("generic", out, "print") });
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.fail);
@@ -690,7 +698,7 @@ describe("probeRegisteredCommands", () => {
     expect(ran.returncode).toBe(0);
     expect(JSON.parse(readFileSync(out, "utf8")).mcpServers.team).toEqual(team);
     const repaired = await probeRegisteredCommands(installedRuntimeOpts());
-    expect(repaired.detail).not.toContain("gone-o2b");
+    expect(repaired.detail).not.toContain(join(tmp, "gone"));
     expect(repaired.status).not.toBe(READINESS_STATUS.fail);
   });
 

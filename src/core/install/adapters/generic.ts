@@ -10,7 +10,8 @@
  *   probe for this target).
  * - `apply` writes payload as JSON (default) or YAML. JSON is merged into
  *   what the file holds; a YAML file with anything beside our two servers
- *   is replaced with `--force` only.
+ *   is replaced with `--force` only. So is an entry of ours, in both
+ *   forms, that the user changed.
  * - `uninstall` reports the path the operator wrote to but does not
  *   delete it — the consuming runtime may rely on it.
  */
@@ -18,8 +19,22 @@
 import { statSync, writeFileSync } from "node:fs";
 
 import { readHostFile, replaceHostFile } from "../../fs-atomic.ts";
-import { mergeMcpServers, naming } from "../json-merge.ts";
-import { assertManifestWritable, recordEntry, removeEntry, readManifest } from "../manifest.ts";
+import {
+  ENTRIES,
+  entriesPart,
+  mergeMcpServers,
+  naming,
+  plainEntries,
+  serversIn,
+} from "../json-merge.ts";
+import {
+  assertManifestWritable,
+  partEdited,
+  readManifest,
+  recordEntry,
+  removeEntry,
+} from "../manifest.ts";
+import { vaultNamedBy } from "../payload-host.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../paths/index.ts";
 import {
   InstallError,
@@ -96,9 +111,60 @@ const OWN_YAML_RE = new RegExp(
   "gm",
 );
 
+/** The way back from {@link yamlScalar}. */
+function yamlValue(text: string): string {
+  try {
+    return text.startsWith('"') ? String(JSON.parse(text)) : text;
+  } catch {
+    return text;
+  }
+}
+
+/** Our servers in a YAML text. A line {@link renderYaml} does not write is a key of its own. */
+function yamlServers(text: string): Record<string, unknown> {
+  const servers: Record<string, unknown> = {};
+  for (const [block] of text.matchAll(OWN_YAML_RE)) {
+    const [head = "", ...lines] = block.trimEnd().split(/\r?\n/);
+    const args: string[] = [];
+    const env: Record<string, string> = {};
+    const entry: Record<string, unknown> = { args };
+    for (const line of lines) {
+      const [, item] = /^ {6}- (.+)$/.exec(line) ?? [];
+      const [, indent = "", key = "", value] = /^( {4}| {6})(\w+):(?: (.+))?$/.exec(line) ?? [];
+      const deep = indent.length > 4;
+      if (item !== undefined) args.push(yamlValue(item));
+      else if (deep && value !== undefined)
+        entry["env"] = Object.assign(env, { [key]: yamlValue(value) });
+      else if (!deep && key === "command" && value !== undefined) entry[key] = yamlValue(value);
+      else if (deep || value !== undefined || !["args", "env"].includes(key)) entry[line] = true;
+    }
+    servers[head.trim().slice(0, -1)] = entry;
+  }
+  return servers;
+}
+
 /** The text for the file at `path`, which holds `before`. */
-function nextText(path: string, before: string, payload: McpPayload, opts: ApplyOpts): string {
-  if (opts.format !== "yaml") return naming(path, () => mergeMcpServers(before, payload));
+function nextText(
+  vault: string,
+  path: string,
+  before: string,
+  payload: McpPayload,
+  opts: ApplyOpts,
+): string {
+  const yaml = opts.format === "yaml";
+  const servers = yaml ? yamlServers(before) : naming(path, () => serversIn(before));
+  const named = vaultNamedBy(Object.values(plainEntries(servers)));
+  const part = entriesPart(ENTRIES, servers, payload);
+  if (!opts.force && partEdited(vault, TARGET, named, part)) {
+    throw new InstallError(
+      `${TARGET}: ${path} appears hand-edited: our entry there is not as an install writes it. ` +
+        "Refusing to overwrite.",
+      TARGET,
+      "user-modified-block",
+      "re-run with --force to overwrite, or name another file with --out",
+    );
+  }
+  if (!yaml) return naming(path, () => mergeMcpServers(before, payload));
   const others = before.replace(OWN_YAML_RE, "").trim();
   if (others !== "" && others !== "mcpServers:" && !opts.force) {
     throw new InstallError(
@@ -115,14 +181,24 @@ function nextText(path: string, before: string, payload: McpPayload, opts: Apply
  * Write the servers to the file the user named. Returns the copy of what
  * stood there. A dry run refuses what a real one refuses.
  */
-function writeOut(path: string, payload: McpPayload, opts: ApplyOpts): string | null {
+function writeOut(
+  vault: string,
+  path: string,
+  payload: McpPayload,
+  opts: ApplyOpts,
+): string | null {
+  const there = statSync(path, { throwIfNoEntry: false });
+  if (there?.isDirectory()) {
+    const message = `${TARGET}: ${path} is a folder, and --out names a file.`;
+    throw new InstallError(message, TARGET, "other", "name a file with --out");
+  }
   // A pipe or a terminal takes the text and keeps nothing.
-  if (statSync(path, { throwIfNoEntry: false })?.isFile() === false) {
+  if (there?.isFile() === false) {
     if (!opts.dryRun) writeFileSync(path, rendered(payload, opts));
     return null;
   }
   const before = readHostFile(path);
-  const next = nextText(path, before, payload, opts);
+  const next = nextText(vault, path, before, payload, opts);
   if (opts.dryRun) return null;
   return replaceHostFile(path, next, { followLink: true, expectBefore: before });
 }
@@ -159,7 +235,7 @@ export const genericAdapter: InstallAdapter = {
     const explicitStdout = opts.outPath === "-";
     const outPath = !explicitStdout && opts.outPath ? opts.outPath : null;
 
-    const copy = outPath === null ? null : writeOut(outPath, payload, opts);
+    const copy = outPath === null ? null : writeOut(env.vault, outPath, payload, opts);
     // A dry run leaves stdout to the CLI layer, which names the planned action.
     if (outPath === null && !opts.dryRun) opts.stdout.write(rendered(payload, opts));
 

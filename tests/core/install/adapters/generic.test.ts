@@ -146,6 +146,53 @@ describe("generic adapter", () => {
     expect(copies!.map((copy) => readFileSync(copy, "utf8"))).toEqual([theirs]);
   });
 
+  test.each([true, false])(
+    "a folder named with --out is refused by name (dry run: %p)",
+    (dryRun) => {
+      const run = () =>
+        genericAdapter.apply(
+          genericAdapter.plan(payload, env),
+          payload,
+          env,
+          applyOpts({ outPath: home, dryRun }),
+        );
+      expect(run).toThrow(`${home} is a folder`);
+    },
+  );
+
+  const EDITS = [
+    ["json", (text: string) => text.replace('"command":', '"disabled": true,\n      "command":')],
+    ["json", (text: string) => text.replace(/"command": "[^"]*"/, '"command": "/mine"')],
+    ["yaml", (text: string) => text.replace("    command:", "    disabled: true\n    command:")],
+    ["yaml", (text: string) => text.replace(/ command: .*/, " command: /mine")],
+    ["yaml", (text: string) => text.replace("    args:", "    # ask Ann\n    args:")],
+  ] as const;
+  test.each(EDITS)(
+    "%s: an entry of ours the user changed stays until --force: %p",
+    (format, edit) => {
+      const outPath = join(home, "servers");
+      const write = (timezone: string, over: { dryRun?: boolean; force?: boolean } = {}) => {
+        const next = buildPayload({ vault: "/home/u/vault", agent_name: "a", timezone });
+        const opts = applyOpts({ outPath, format, ...over });
+        return genericAdapter.apply(genericAdapter.plan(next, env), next, env, opts);
+      };
+      write("UTC");
+      // What an earlier run wrote is no edit.
+      write("Europe/Paris");
+      const ours = readFileSync(outPath, "utf8");
+      const edited = edit(ours);
+      expect(edited).not.toBe(ours);
+      writeFileSync(outPath, edited);
+      for (const dryRun of [true, false]) {
+        expect(() => write("Europe/Paris", { dryRun })).toThrow(outPath);
+      }
+      expect(readFileSync(outPath, "utf8")).toBe(edited);
+      const { copies } = write("Europe/Paris", { force: true });
+      expect(readFileSync(outPath, "utf8")).toBe(ours);
+      expect(copies!.map((copy) => readFileSync(copy, "utf8"))).toEqual([edited]);
+    },
+  );
+
   test("apply with --out - writes to stdout", () => {
     const plan = genericAdapter.plan(payload, env);
     genericAdapter.apply(plan, payload, env, applyOpts({ outPath: "-" }));

@@ -94,7 +94,7 @@ const COMMENT_RE = /^\s*(?:#.*)?$/;
 /**
  * A line of the text and whose it is: of our entry; of the host, which are
  * its keys in our table ({@link TABLE_HOST_KEYS}) and its own tables below
- * ours, each with the comments above it; or of the rest of the file.
+ * ours, each with the comments right above it; or of the rest of the file.
  */
 interface OwnedLine extends ServerTable {
   readonly line: string;
@@ -127,6 +127,15 @@ function ownedLines(toml: string, names: ReadonlyArray<string>): ReadonlyArray<O
       const opened = serverTable(line);
       const next = opened && names.includes(opened.name) ? opened : undefined;
       if (ownerOf(next) !== "host") giveComments();
+      else {
+        // The block right above the header is of that table, an earlier one is not.
+        const above = comments.slice(comments.findLastIndex((text) => text.trim() === "") + 1);
+        const earlier = comments.slice(0, comments.length - above.length);
+        if (earlier.some((text) => text.trim() !== "")) {
+          give(earlier, "rest");
+          comments = above;
+        }
+      }
       table = next;
     }
     const key = table?.part === "" && HOST_LINE_RE.test(line);
