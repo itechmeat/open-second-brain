@@ -135,6 +135,8 @@ interface Held {
   readonly refused: boolean;
   /** The worker gave the event to a child, or got it back from one. */
   readonly apart: boolean;
+  /** What the child answered of an event the worker got back. */
+  readonly answered?: string;
 }
 
 export interface Observed {
@@ -351,10 +353,9 @@ export class ConformanceSession {
 
   /** End the run of the worker: its capture answers, and the outbox acts on the answer. */
   private async settle(): Promise<void> {
-    const { event, refused, next, apart } = this.heldBy("worker");
+    const { event, refused, next, apart, answered } = this.heldBy("worker");
     if (refused || next === "fact") this.counted(event).refusals += 1;
-    const outcome = refused ? "refused" : "done";
-    const said = apart ? { outcome } : {};
+    const said = apart ? { outcome: answered ?? "done" } : {};
     await this.process("worker").ask({ cmd: "settle", open: this.open, ...said });
     this.held.delete("worker");
   }
@@ -433,7 +434,8 @@ export class ConformanceSession {
           this.held.set("worker", {
             ...this.heldBy("worker"),
             next: "settle",
-            refused: answer.ended === "refused",
+            refused: answer.ended === "refused" || answer.ended === "unfinished",
+            ...(answer.ended === undefined ? {} : { answered: String(answer.ended) }),
           });
         }
         return null;

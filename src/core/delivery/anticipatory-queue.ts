@@ -373,9 +373,11 @@ export function inspectCaptureOutbox(dir: string): CaptureOutboxState {
  * How a capture ended, when it did not throw. `refused`: the store refused
  * a write for a cause that passes, so the entry waits and no attempt is
  * spent; an error of such a cause that a step throws means the same.
- * Everything else that keeps an event from being captured is thrown.
+ * `unfinished`: the event is stored and only a part of its end was refused,
+ * so it waits too, but its place takes events. Everything else that keeps
+ * an event from being captured is thrown.
  */
-export type CaptureOutcome = "done" | "refused";
+export type CaptureOutcome = "done" | "refused" | "unfinished";
 
 /** An entry a capture receives: its payload is an object. */
 export type CapturableEntry = Extract<ReadCaptureEntry, { readonly kind: "entry" }>["entry"];
@@ -419,7 +421,7 @@ export interface CaptureSteps {
    * The two other parts of a session end, also of a second firing and of
    * one whose line stands. `resumed` is asked again right before them.
    */
-  readonly endParts: (entry: CapturableEntry, result: CaptureResult) => Promise<CaptureOutcome>;
+  readonly endParts: (entry: CapturableEntry, result: CaptureResult) => Promise<"done" | "refused">;
   /**
    * What an attempt left to do that no entry waits for: called once the
    * attempt is settled and the lock of its session free, whatever came of it.
@@ -482,7 +484,7 @@ async function loadTools(): Promise<Tools> {
 
 /**
  * Take the lock `name` of the outbox `dir`; its release, or `null` when
- * another process keeps it. A holder is judged by its process: one that is
+ * another process keeps it. Any other failure is thrown. A holder is judged by its process: one that is
  * gone, or whose pid was reused, is taken over, and one that runs keeps the
  * lock however old. Only a record that cannot be read goes by age, because
  * its writer died while writing it.
@@ -509,8 +511,9 @@ function takeLock(
         // on its way out; the next worker takes the lock over once it is gone.
       }
     };
-  } catch {
-    return null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ELOCKED") return null;
+    throw error;
   }
 }
 
@@ -701,8 +704,8 @@ function settleEntry(
     run.busySessions.add(slot.session);
     run.held.add(slot.key);
     if (existsSync(path)) renameSync(path, join(run.dir, nameAt(slot.key, before)));
-  } else if (outcome === "refused") {
-    run.closedPlaces.add(place);
+  } else if (outcome === "refused" || outcome === "unfinished") {
+    if (outcome === "refused") run.closedPlaces.add(place);
     run.held.add(slot.key);
     run.count.refused += 1;
     renameSync(path, join(run.dir, nameAt(slot.key, before)));
@@ -720,15 +723,18 @@ async function captureEntry(
   slot: Slot,
   context: CaptureContext,
 ): Promise<CaptureOutcome> {
+  let refusal: CaptureOutcome = "refused";
   try {
     const result = await steps.capture(entry, context);
     if (result.refused) return "refused";
     if (slot.kind !== "end") return "done";
+    refusal = "unfinished";
     // Asked again: the session may have been resumed since the capture looked.
     const resumed = result.resumed || context.resumed();
-    return await steps.endParts(entry, { ...result, resumed: resumed || context.relaunched() });
+    const parts = { ...result, resumed: resumed || context.relaunched() };
+    return (await steps.endParts(entry, parts)) === "done" ? "done" : refusal;
   } catch (error) {
-    if (await waitsForItsPlace(error)) return "refused";
+    if (await waitsForItsPlace(error)) return refusal;
     throw error;
   }
 }
@@ -857,13 +863,14 @@ export async function drainCaptureOutbox(
   const pending = (): Slot[] => slotsIn(dir).filter((slot) => !run.met.has(slot.key));
   if (namesIn(dir).length === 0) return result(0);
   for (;;) {
-    const release = takeLock(
-      tools,
-      dir,
-      OUTBOX_WORKER_LOCK,
-      "capture outbox worker lock",
-      WORKER_LOCK_BUDGET_MS,
-    );
+    let release: (() => void) | null;
+    try {
+      const label = "capture outbox worker lock";
+      release = takeLock(tools, dir, OUTBOX_WORKER_LOCK, label, WORKER_LOCK_BUDGET_MS);
+    } catch (fault) {
+      run.faults.push(fault);
+      return result(0);
+    }
     if (release === null) return result(0);
     try {
       for (const slot of pending()) {
@@ -930,7 +937,8 @@ export async function captureClaimedEntry(
 }
 
 /**
- * Remove what nobody will take: entries past their age, the oldest parked
+ * Remove what nobody will take: entries past their age that this run came
+ * to (one the deadline kept it from is the next worker's), the oldest parked
  * ones past the limit, files and locks a killed process left. What expires
  * is counted where every skipped write is. Returns the expired entries.
  */
@@ -941,7 +949,8 @@ async function keepHouse(run: Run): Promise<number> {
   const over = (slot: Slot): boolean => run.now() - slot.at > CAPTURE_ENTRY_MAX_AGE_MS;
   let expired = 0;
   try {
-    for (const slot of slotsIn(dir).filter(over)) {
+    for (const slot of slotsIn(dir)) {
+      if (!over(slot) || !run.met.has(slot.key)) continue;
       const release = lockSession(tools, dir, slot.session);
       if (release === null) continue;
       try {

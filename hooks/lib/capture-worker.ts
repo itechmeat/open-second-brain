@@ -84,7 +84,12 @@ const CHILD_STOP_MS = 1_000;
 /** What a child answers its worker, as the first line of its standard output. */
 type ChildAnswer = { readonly outcome: CaptureOutcome | "gone" } | { readonly failure: string };
 
-const OUTCOMES: ReadonlySet<unknown> = new Set(["done", "refused", "gone"]);
+const OUTCOMES: ReadonlySet<unknown> = new Set(
+  Object.keys({ done: 0, refused: 0, unfinished: 0, gone: 0 } satisfies Record<
+    CaptureOutcome | "gone",
+    0
+  >),
+);
 
 /** Milliseconds to `at`, for a child or a deadline that needs at least one. */
 const until = (at: number): number => Math.max(1, at - Date.now());
@@ -293,7 +298,7 @@ async function runEndParts(
   payload: unknown,
   resumed: boolean,
   ceilingAt: number,
-): Promise<CaptureOutcome> {
+): Promise<"done" | "refused"> {
   const { runSelf, selfCommand } = await programs();
   const failures: unknown[] = [];
   let refused = false;

@@ -31,7 +31,7 @@ import {
   inspectCaptureOutbox,
   writeCaptureEntry,
 } from "../../../src/core/delivery/anticipatory-queue.ts";
-import { readCaptureEntry } from "../../../src/core/delivery/capture-entry.ts";
+import { captureSettingsOf, readCaptureEntry } from "../../../src/core/delivery/capture-entry.ts";
 import { processStartIdentity } from "../../../src/core/runtime/index.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { readStoreWriteStatus } from "../../../src/core/store/store-write.ts";
@@ -48,6 +48,7 @@ import {
   entryOf,
   makeScratch,
   MINUTE,
+  OWN,
   parkedIn,
   put,
   type Scratch,
@@ -103,9 +104,10 @@ function holdLock(lock: string, holder: Partial<Holder> = {}): void {
 
 const done = stepsOf(async () => "done");
 const refuse: Attempt = async () => "refused";
-const fail: Attempt = async () => {
+const crash = async (): Promise<never> => {
   throw new TypeError("a message that quotes the words of the person");
 };
+const fail: Attempt = crash;
 
 describe("writing an entry", () => {
   test("leaves one file whose name says time, kind and session, and nothing else", async () => {
@@ -273,6 +275,16 @@ describe("the worker's lock", () => {
   });
 });
 
+test("a folder of locks that cannot be made is a fault of the outbox, and no other worker", async () => {
+  const { name } = await put(outbox);
+  writeFileSync(join(outbox, "locks"), "");
+  const drained = await drainWith(outbox, done);
+  expect(drained).toMatchObject({ captured: 0, faults: [expect.any(Error)] });
+  const own = await captureWaitingEntry(outbox, name, done);
+  expect(own).toMatchObject({ captured: 0, faults: [expect.any(Error)] });
+  expect(waitingIn(outbox)).toEqual([name]);
+});
+
 describe("a store that refuses", () => {
   test("ten refused runs spend no attempt, and the next one captures", async () => {
     const { name } = await put(outbox, { prompt: "use tabs" });
@@ -350,7 +362,7 @@ describe("an event that cannot be captured", () => {
   // The settings are read before the capture begins, so what they throw
   // never reaches the result of a capture.
   test("an error of a cause that passes is a refusal, thrown by either step", async () => {
-    const readOnly: Attempt = async () => {
+    const readOnly = async (): Promise<never> => {
       throw new Error("the settings", {
         cause: Object.assign(new Error("read-only"), { code: "EROFS" }),
       });
@@ -358,7 +370,7 @@ describe("an event that cannot be captured", () => {
     const { name } = await put(outbox, { event: "SessionEnd" });
     for (let run = 0; run < 4; run++) {
       expect(await drain(outbox, { capture: readOnly })).toMatchObject({ refused: 1, failed: 0 });
-      const parts = { ...done, endParts: async () => readOnly(null as never, null as never) };
+      const parts = { ...done, endParts: readOnly };
       expect(await drainWith(outbox, parts)).toMatchObject({ refused: 1, failed: 0 });
       expect(waitingIn(outbox)).toEqual([name]);
     }
@@ -569,7 +581,7 @@ describe("the parts of a session end", () => {
   /** Steps that note their order; the capture answers `result`. */
   const noting = (
     result: { readonly refused: boolean; readonly resumed: boolean },
-    endOutcome: Attempt = async () => "done",
+    endOutcome: () => Promise<"done" | "refused"> = async () => "done",
   ) => {
     const calls: unknown[] = [];
     const steps: CaptureSteps = {
@@ -577,15 +589,10 @@ describe("the parts of a session end", () => {
         calls.push({ capture: context.resumed() });
         return result;
       },
-      endParts: async (entry, given) => {
+      endParts: async (_entry, given) => {
         calls.push({ endParts: given });
         expect(waitingIn(outbox)).toHaveLength(1);
-        return endOutcome(entry, {
-          name: "",
-          othersAt: () => [],
-          resumed: () => false,
-          relaunched: () => false,
-        });
+        return endOutcome();
       },
     };
     return { calls, steps };
@@ -617,10 +624,25 @@ describe("the parts of a session end", () => {
   test("hold the entry when they are refused, and spend an attempt when they fail", async () => {
     const { name } = await put(outbox, { event: "SessionEnd" });
     const captured = { refused: false, resumed: false };
-    await drainWith(outbox, noting(captured, refuse).steps);
+    await drainWith(outbox, noting(captured, async () => "refused").steps);
     expect(waitingIn(outbox)).toEqual([name]);
-    await drainWith(outbox, noting(captured, fail).steps);
+    await drainWith(outbox, noting(captured, crash).steps);
     expect(waitingIn(outbox)).toEqual([name.replace(".json", "-a1.json")]);
+  });
+
+  test.each([
+    ["the worker itself", OWN.settings],
+    ["a child", captureSettingsOf({ VAULT_DIR: "/vault/other" })],
+  ])("hold back no later event of the place when they are refused in %s", async (_, settings) => {
+    const { name } = await put(outbox, { event: "SessionEnd" });
+    await put(outbox, { at: T0 + SECOND, prompt: "later", session: "s2" });
+    const steps: CaptureSteps = { ...done, endParts: async () => "refused" };
+    const result = await drainWith(outbox, steps, {
+      own: { ...OWN, settings },
+      captureApart: (_entry, context) => captureClaimedEntry(outbox, context.name, steps),
+    });
+    expect(result).toMatchObject({ refused: 1, captured: 1 });
+    expect(waitingIn(outbox)).toEqual([name]);
   });
 
   test("run in the child that captures an entry of other settings", async () => {
@@ -700,6 +722,20 @@ describe("limits", () => {
     const result = await drain(outbox, { capture, now: () => T0 + 30 * DAY });
     expect(prompts).toEqual(["old"]);
     expect(result).toMatchObject({ captured: 1, expired: 0 });
+  });
+
+  test("an old entry the deadline keeps a run from stays for the next one", async () => {
+    let now = T0 + 30 * DAY;
+    const left = await put(outbox, { at: T0 + 1, prompt: "left", session: "s2" });
+    await put(outbox, { at: T0, prompt: "refused" });
+    const capture: Attempt = async () => {
+      now += MINUTE;
+      return "refused";
+    };
+    const result = await drain(outbox, { capture, now: () => now, deadline: now + MINUTE });
+    // The one the store refused has waited too long; the other was never tried.
+    expect(result).toMatchObject({ refused: 1, expired: 1 });
+    expect(waitingIn(outbox)).toEqual([left.name]);
   });
 
   test("a clock that was moved back expires nothing and keeps the order", async () => {
