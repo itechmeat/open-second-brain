@@ -1232,6 +1232,8 @@ describe("probeWritebackContract", () => {
     writeFileSync(join(tmp, "CLAUDE.md"), "plain\n");
     const report = await runReadinessProbes({
       searchOperations,
+      // No path, so the installed `claude` of the machine is never asked.
+      env: {},
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,

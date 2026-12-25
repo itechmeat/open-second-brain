@@ -93,4 +93,8 @@ export type { NoteWriteRecord } from "./write-log.ts";
 export type { WritePathAdvisoryField } from "./write-path-advisory.ts";
 export type { SessionSubmitPolicy, WriteSessionRequestReason } from "./write-session/engine.ts";
 export type { WriteSessionEnvelope, WriteSessionIntent } from "./write-session/types.ts";
-export type { WritebackContractFinding, WritebackContractShadow } from "./writeback-contract.ts";
+export type {
+  ClaudeCodeInstructionRow,
+  WritebackContractFinding,
+  WritebackContractShadow,
+} from "./writeback-contract.ts";

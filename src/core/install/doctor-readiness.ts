@@ -80,13 +80,15 @@
  * built here, so a file without the block is skipped, not failed. Since
  * t_00b617b6 the probe also grades placement shadowing: a host reading a
  * contract-free file while another candidate carries the contract is a
- * proved `fail`, because the operative host never sees the gate.
+ * proved `fail`, because the operative host never sees the gate. For Claude
+ * Code it also grades the files above the vault, the user's setting and the
+ * version, each of which can keep `AGENTS.md` unread.
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { providerProducesVectors } from "../egress/provider-vectors.ts";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve as resolvePath } from "node:path";
 
 import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
 import { homedir } from "node:os";
@@ -109,6 +111,7 @@ import { defaultRegistry } from "./registry.ts";
 import { registerAllAdapters } from "./adapters/all.ts";
 import { looksLikeServerEntry } from "./adapters/opencode.ts";
 import type {
+  ClaudeCodeInstructionRow,
   NotesWritebackContractGroup,
   WritebackContractFinding,
   WritebackContractShadow,
@@ -119,6 +122,7 @@ import {
   resolveDefaultConfigPath,
   type PlatformDirsEnv,
   AGENT_INSTRUCTION_FILES,
+  CLAUDE_CODE_AGENTS_MIN_VERSION,
   MissingOperationError,
 } from "../paths/index.ts";
 
@@ -1460,6 +1464,29 @@ export function clientAskBudgetMs(probeBudgetMs: number, elapsedMs: number = 0):
   );
 }
 
+/**
+ * How a probe that started at `startedAtMs` asks a client its version.
+ *
+ * Each ask's budget is read at ask time against the probe's own start, so
+ * what the probe read before and the time spawning earlier children took
+ * come off the later asks' share, never off the wrapper's margin. A budget
+ * with nothing left spawns nothing: a child started only to be killed on a
+ * zero timer would race its own first tick.
+ */
+function clientVersionAsk(
+  opts: ReadinessOptions,
+  startedAtMs: number,
+): NonNullable<ReadinessOptions["clientVersionRunner"]> {
+  if (opts.clientVersionRunner !== undefined) return opts.clientVersionRunner;
+  const probeBudgetMs = opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS;
+  return (argv) => {
+    const budgetMs = clientAskBudgetMs(probeBudgetMs, Date.now() - startedAtMs);
+    return budgetMs <= 0
+      ? Promise.reject(new ReadinessTimeoutError(`client version ${argv[0]}`, 0))
+      : spawnClientVersion(argv, budgetMs);
+  };
+}
+
 /** First stdout line, trimmed and length-capped - the raw line, never parsed. */
 function firstVersionLine(stdout: string): string | null {
   const line = stdout.split("\n")[0]?.trim() ?? "";
@@ -1594,20 +1621,7 @@ export async function probeClientVersions(opts: ReadinessOptions): Promise<Readi
   // whole probe budget on the first slow client - the cutoff would then
   // replace every answered row with a bare timeout while the loop kept
   // spawning children nobody awaited any more.
-  const probeBudgetMs = opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS;
-  // Each ask's budget is read at ask time against the probe's own start,
-  // so the manifest read and the time spawning the earlier children took
-  // come off the later asks' share, never off the wrapper's margin. A
-  // budget with nothing left spawns nothing: a child started only to be
-  // killed on a zero timer would race its own first tick.
-  const ask =
-    opts.clientVersionRunner ??
-    ((argv: ReadonlyArray<string>) => {
-      const budgetMs = clientAskBudgetMs(probeBudgetMs, Date.now() - startedAtMs);
-      return budgetMs <= 0
-        ? Promise.reject(new ReadinessTimeoutError(`client version ${argv[0]}`, 0))
-        : spawnClientVersion(argv, budgetMs);
-    });
+  const ask = clientVersionAsk(opts, startedAtMs);
   // Promise.all preserves the manifest's order, whichever ask settles first.
   const rows: ReadinessVersionRow[] = await Promise.all(
     installs.map((entry) => clientVersionRow(entry.target, ask)),
@@ -1893,6 +1907,103 @@ function writebackShadowRowDetail(
   );
 }
 
+/** What a row about Claude Code does to the result: one that is only noted leaves it alone. */
+const CLAUDE_CODE_ROW_STATUS: Readonly<
+  Record<ClaudeCodeInstructionRow["outcome"], ReadinessStatus>
+> = Object.freeze({
+  hidden: READINESS_STATUS.fail,
+  undecided: READINESS_STATUS.unknown,
+  noted: READINESS_STATUS.skipped,
+});
+
+/** Where Claude Code can hold a setting this probe does not see. */
+const CLAUDE_CODE_UNREAD_SETTINGS =
+  "managed settings of Claude Code and the --settings file of one session were not read";
+
+const CLAUDE_CODE_VERSION_COMMAND: ReadonlyArray<string> = Object.freeze(["claude", "--version"]);
+
+/** One graded finding of {@link probeWritebackContract}, keyed by what it is about. */
+interface WritebackContractRow {
+  readonly path: string;
+  readonly status: ReadinessStatus;
+  readonly detail: string;
+}
+
+/** Whether `claude` is on the path the probes resolve commands against. */
+function claudeCodeOnPath(opts: ReadinessOptions): boolean {
+  const { verdict } = probeCommandResolvability(CLAUDE_CODE_VERSION_COMMAND[0]!, [], {
+    env: readinessEnv(opts),
+  });
+  return verdict === COMMAND_PROBE_VERDICT.resolves;
+}
+
+/**
+ * What keeps the contract of `AGENTS.md` from Claude Code, as rows of the
+ * probe. The version is asked only when no other file shows it the contract.
+ */
+async function claudeCodeContractRows(
+  opts: ReadinessOptions,
+  notes: Pick<NotesWritebackContractGroup, "auditClaudeCodeInstructions">,
+  audits: Parameters<NotesWritebackContractGroup["auditClaudeCodeInstructions"]>[0],
+): Promise<ReadonlyArray<WritebackContractRow>> {
+  const startedAtMs = Date.now();
+  const home = opts.home ?? homedir();
+  const configured = readinessEnv(opts)["CLAUDE_CONFIG_DIR"]?.trim();
+  const settingsFolder = configured ? resolvePath(configured) : join(home, ".claude");
+  const onPath = claudeCodeOnPath(opts);
+  const audit = notes.auditClaudeCodeInstructions(audits, {
+    vault: opts.vault,
+    home,
+    settingsFolder,
+    present: onPath || existsSync(settingsFolder),
+  });
+  if (audit === null) return [];
+  const rows: WritebackContractRow[] = audit.rows.map((row) => ({
+    path: row.path,
+    status: CLAUDE_CODE_ROW_STATUS[row.outcome],
+    detail: row.detail,
+  }));
+  if (audit.agentsFileAlone && onPath) {
+    const version = await claudeCodeVersionRow(clientVersionAsk(opts, startedAtMs));
+    if (version !== null) rows.push(version);
+  }
+  return rows;
+}
+
+/**
+ * A row when the installed Claude Code is too old to read `AGENTS.md` or does
+ * not tell its version; `null` when it reads it, or is gone from the path.
+ */
+async function claudeCodeVersionRow(
+  ask: ReturnType<typeof clientVersionAsk>,
+): Promise<WritebackContractRow | null> {
+  const command = CLAUDE_CODE_VERSION_COMMAND.join(" ");
+  const needed = `Claude Code reads AGENTS.md from ${CLAUDE_CODE_AGENTS_MIN_VERSION} on`;
+  const unknown = (why: string): WritebackContractRow => ({
+    path: command,
+    status: READINESS_STATUS.unknown,
+    detail: `${why}, and ${needed}`,
+  });
+  let answered: { readonly exitCode: number; readonly stdout: string };
+  try {
+    answered = await ask(CLAUDE_CODE_VERSION_COMMAND);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return null;
+    return unknown(`the version could not be asked: ${flattenReason((err as Error).message)}`);
+  }
+  if (answered.exitCode !== 0) return unknown(`it ended with ${answered.exitCode}`);
+  const version = /^v?(\d+\.\d+\.\d+)/.exec(firstVersionLine(answered.stdout) ?? "")?.[1];
+  if (version === undefined) return unknown("it answered without a version");
+  if (!isOlderVersion(version, CLAUDE_CODE_AGENTS_MIN_VERSION)) return null;
+  return {
+    path: command,
+    status: READINESS_STATUS.fail,
+    detail:
+      `${version} is installed, and ${needed}; the contract stands in AGENTS.md alone; ` +
+      "fix: update Claude Code",
+  };
+}
+
 /**
  * Does the vault's workspace agent-instruction file(s) carry the same-turn
  * atomic-fact memory write gate? Reads the candidates
@@ -1927,7 +2038,8 @@ function writebackShadowRowDetail(
  * not read is. Each shadow triple becomes one `fail` row keyed by the file
  * the host reads, naming the host, both files and the read-only recovery
  * clause; shadow-free multi-file workspaces and absent-only workspaces
- * grade exactly as before. Shadow rows enter the census and the worst-of
+ * grade exactly as before. Claude Code follows rules of its own and gets its
+ * rows from {@link claudeCodeContractRows}. All rows enter the census and the worst-of
  * aggregate like any other row, which is why the fail header counts
  * findings, not files.
  */
@@ -1935,6 +2047,7 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
   const {
     WRITEBACK_CONTRACT_FINDING,
     WRITEBACK_CONTRACT_RECOVERY,
+    auditClaudeCodeInstructions,
     auditWorkspaceWritebackContract,
     resolveShadowedInstructionContracts,
   } = await (await import("../brain/notes/index.ts")).openNotes().writebackContract();
@@ -1953,7 +2066,8 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
       shadow,
     ),
   }));
-  const graded = [...rows, ...shadowRows];
+  const claudeRows = await claudeCodeContractRows(opts, { auditClaudeCodeInstructions }, audits);
+  const graded = [...rows, ...shadowRows, ...claudeRows];
   const counts = countByStatus(graded.map((row) => row.status));
   // Worst rows lead the detail; toSorted is stable, so within one bucket
   // the candidate list's priority order stands.
@@ -1965,7 +2079,11 @@ export async function probeWritebackContract(opts: ReadinessOptions): Promise<Re
   if (counts.fail > 0) {
     return {
       status: READINESS_STATUS.fail,
-      detail: `${counts.fail} agent-instruction finding(s) fail the write-back contract ${census}: ${rowText}`,
+      detail:
+        `${counts.fail} agent-instruction finding(s) fail the write-back contract ${census}: ${rowText}` +
+        (claudeRows.some((row) => row.status === READINESS_STATUS.fail)
+          ? `; ${CLAUDE_CODE_UNREAD_SETTINGS}`
+          : ""),
     };
   }
   if (counts.unknown > 0) {

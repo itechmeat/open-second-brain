@@ -130,6 +130,7 @@ export interface NotesWritebackContractGroup extends Pick<
   typeof import("./writeback-contract.ts"),
   | "WRITEBACK_CONTRACT_FINDING"
   | "WRITEBACK_CONTRACT_RECOVERY"
+  | "auditClaudeCodeInstructions"
   | "auditWorkspaceWritebackContract"
   | "resolveShadowedInstructionContracts"
 > {}
@@ -373,6 +374,7 @@ export function openNotes(): NotesHandle {
       return {
         WRITEBACK_CONTRACT_FINDING: writebackContract.WRITEBACK_CONTRACT_FINDING,
         WRITEBACK_CONTRACT_RECOVERY: writebackContract.WRITEBACK_CONTRACT_RECOVERY,
+        auditClaudeCodeInstructions: writebackContract.auditClaudeCodeInstructions,
         auditWorkspaceWritebackContract: writebackContract.auditWorkspaceWritebackContract,
         resolveShadowedInstructionContracts: writebackContract.resolveShadowedInstructionContracts,
       };
