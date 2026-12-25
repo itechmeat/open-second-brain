@@ -321,6 +321,49 @@ test("below local reach a private heading and a date of the text are kept back",
   }
 });
 
+const FRONT_DATES = [
+  ["created_at: 2026-04-02", "filed", "2026-04-02"],
+  ["authored_at: 2026-03-19T10:00:00Z", "authored", "2026-03-19T10:00:00Z"],
+  ["date: 2026-03-20", "content", "2026-03-20"],
+  ["valid_from: 2026-03-01", "content", "2026-03-01/.."],
+] as const;
+
+test("a date in a private region of the front matter is kept back, one beside it is not", async () => {
+  const fallback = { filed: GUIDE_FILE_TIME, authored: "unknown", content: undefined };
+  for (const [line, field, value] of FRONT_DATES) {
+    const secret = "<private>\nsecret: x\n</private>\n";
+    for (const [front, remote] of [
+      [`<private>\n${line}\n</private>\n`, fallback[field]],
+      [`${secret}${line}\n`, value],
+    ] as const) {
+      writeGuide(front);
+      await indexVault(config(), {});
+      for (const [transportReach, expected] of [
+        ["local", value],
+        ["remote", remote],
+      ] as const) {
+        const [card, row] = await guideHits({ transportReach });
+        expect([line, row.dates![field]]).toEqual([line, expected]);
+        expect(card.dates).toEqual(row.dates);
+        const instant = field === "authored" && expected === value;
+        expect("authoredAt" in row).toBe(instant);
+      }
+    }
+  }
+});
+
+test("a date made private since the last run is kept back", async () => {
+  const dates = "valid_until: 2027-01-01\nauthored_at: 2026-03-19T10:00:00Z\n";
+  writeGuide(dates);
+  await indexVault(config(), {});
+  const kept = { filed: GUIDE_FILE_TIME, filed_source: "file_time", authored: "unknown" };
+  const [open] = await guideHits({ transportReach: "remote", selfHeal: false });
+  expect(open.dates).toMatchObject({ content: "../2027-01-01", authored_source: "authored_at" });
+  writeGuide(`<private>\n${dates}</private>\n`);
+  const [now] = await guideHits({ transportReach: "remote", selfHeal: false });
+  expect(now.dates).toEqual(kept);
+});
+
 test("a heading made private since the last run is kept back, from the cache as well", async () => {
   writeGuide("", "# Guide\n\n## Hidden\n\nThe zeppelin, on 2026-03-15.");
   await indexVault(config(), {});

@@ -56,7 +56,7 @@ Joined with ` > ` as the chunker writes it. For a caller on another machine a he
 | `authored` | the stored `authored_at`, else the word `unknown` | `authored_at` |
 | `content` | the declared validity, else `date`, else the stored date of the text, absent when there is none | `validity`, `date`, `body` |
 
-The index keeps the first of `created_at` and `date` only, so both are read from the front matter, which the search has read already. For a caller on another machine a date with the source `body` is left out when the page holds a private region. Nothing is guessed from a file name. `authoredAt` stays. The cost is about 30 tokens a hit.
+The index keeps the first of `created_at` and `date` only, so both are read from the front matter, which the search has read already. For a caller on another machine a page with a private region gives only the dates its front matter states outside the regions: a date with the source `body` is left out, and what the index holds of `authored_at` and of a validity is not taken. Nothing is guessed from a file name. `authoredAt` stays, and is left out where `authored` is kept back. The cost is about 30 tokens a hit.
 
 Files: `chunker.ts`, `cards.ts`, `search.ts`, `serialize.ts`, `search-result.ts`, `types.ts`, `query-cache.ts` (`details` is part of the key when set, so no old cached answer is served without the fields); `src/mcp/search-tools.ts`; `src/cli/search/outcome-render.ts`, `verbs/query.ts`, `verbs/expand.ts`.
 
@@ -175,7 +175,7 @@ Task numbers are those of `tasks.md`. No part changes a step of a protocol that 
 | 5 | Every candidate of a context pack is delivered or listed as skipped with its id, tokens, reason and path, never both and never neither. | law | `tests/core/brain/context-pack.test.ts`, a property over random candidates and budgets |
 | 5 | `truncated` is true exactly when the token budget skipped a candidate; a filter or a guard does not set it. | law | the same property |
 | 5 | The same pack with the stated `minimum_budget` skips nothing for the budget. | law | the same property |
-| 6 | The count of a value equals the number of pages the property filter of a search admits for it. | law | `tests/core/search/annotations.test.ts`, over every key and value of a generated vault |
+| 6 | The count of a value equals the number of pages the property filter of a search admits for it, at local reach. | law | `tests/core/search/annotations.test.ts`, over every key and value of a generated vault |
 | 6 | Paging and a smallest count only narrow the listing: no key or value above it is missing across the pages. | law | the same file |
 | 6 | The listing of comments returns exactly the comments outside code fences that hold the asked text. | example | the same file |
 

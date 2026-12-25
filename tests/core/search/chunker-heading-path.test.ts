@@ -10,10 +10,10 @@ import { test, expect } from "bun:test";
 
 import {
   chunkMarkdown,
+  documentSections,
   headingBreadcrumb,
   headingsAt,
   replayChunks,
-  sectionEnd,
   sharedHeadings,
 } from "../../../src/core/search/chunker.ts";
 
@@ -241,8 +241,8 @@ test("the shared headings of a stretch, and the end of a section with its subsec
   expect(shared(3, 5)).toEqual(["Guide", "Setup", "Install"]);
   expect(shared(6, 9)).toEqual(["Guide"]);
   const section = (text: string) => {
-    const heading = headings.find((h) => h.text === text)!;
-    return lines.slice(heading.line, sectionEnd(replay, heading));
+    const found = documentSections(replay).find(({ path }) => path.at(-1)!.text === text)!;
+    return lines.slice(found.path.at(-1)!.line, found.to);
   };
   expect(section("Setup")).toEqual(["## Setup", "### Install", "a", "### Usage", "b"]);
   expect(section("Usage")).toEqual(["### Usage", "b"]);

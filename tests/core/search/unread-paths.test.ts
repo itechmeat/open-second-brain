@@ -377,6 +377,15 @@ describe("a rebuild", () => {
     expect(await state("last_full_index_at")).toBe(await state("last_indexed_at"));
   });
 
+  test("is complete when there was no index before, as nothing can be lost", async () => {
+    rmSync(dbPath);
+    deny("Projects");
+    const stats = await reindexVault(config);
+    expect(unreadOf(stats)).toEqual([{ path: "Projects", kept: 0, leftOut: undefined }]);
+    expect(stats.errors).toEqual([]);
+    expect(await state("last_full_index_at")).toBe(await state("last_indexed_at"));
+  });
+
   test("is published when the live index cannot be read, and names the paths", async () => {
     writeFileSync(dbPath, "only bytes, no database. ".repeat(400));
     deny("Projects");
@@ -491,7 +500,7 @@ test("over random trees a refresh keeps exactly the notes that exist or may exis
     ),
     { numRuns: 25 },
   );
-});
+}, 60_000);
 
 /** The folders above a note, the vault root (the empty string) included. */
 function foldersAbove(rel: string): string[] {

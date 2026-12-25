@@ -4,13 +4,13 @@
  * into its fuller note (layer 2) and paginated raw chunks (layer 3).
  */
 
-import { usableAuthoredAtSeconds } from "./authored-at.ts";
+import { parseAuthoredAtSeconds, usableAuthoredAtSeconds } from "./authored-at.ts";
 import { storeRecordJudge } from "./brain-store/entity-filter.ts";
 import {
+  documentSections,
   headingBreadcrumb,
   headingsAt,
   replayChunks,
-  sectionEnd,
   sharedHeadings,
   type DocumentReplay,
   type HeadingMark,
@@ -37,6 +37,7 @@ import {
   toCodePointOffset,
   windowStartWithin,
 } from "./snippet-window.ts";
+import { openFields } from "./result-filters.ts";
 import { Store } from "./store.ts";
 import type { ChunkRow, HydratedChunk } from "./store/chunks.ts";
 import { SearchError } from "./search-error.ts";
@@ -193,11 +194,14 @@ export function readStoredNote(
     starts.push(at);
     at += line.length + 1;
   }
+  // Both the headings and the regions stand in the order of the text.
+  let next = 0;
   const hidden = replay.headings.filter((h) => {
     const from = starts[h.line]!;
     const line = replay.lines[h.line]!;
+    while (next < regions.length && regions[next]!.end <= from) next++;
     return (
-      regions.some((r) => r.start < from + line.length && r.end > from) ||
+      (regions[next]?.start ?? Infinity) < from + line.length ||
       (now.has(line.trim()) && !known.has(line.trim()))
     );
   });
@@ -259,24 +263,31 @@ export function sectionOfHit(
 ): { readonly from: number; readonly to: number } | null {
   const { replay, hidden } = note;
   const chunk = replay.chunks[index]!;
-  const named = replay.headings
-    .filter(
-      (h) =>
-        !hidden.has(h) && headingPathOf(headingsAt(replay.headings, h.line), hidden) === section,
-    )
-    .map((h) => ({ from: h.line, to: sectionEnd(replay, h) }));
+  const named = documentSections(replay)
+    .filter(({ path }) => !hidden.has(path.at(-1)!) && headingPathOf(path, hidden) === section)
+    .map(({ path, to }) => ({ from: path.at(-1)!.line, to }));
   const touching = (from: number) => named.find((s) => s.from < chunk.to && s.to > from);
   return touching(chunk.bodyFrom) ?? touching(chunk.from) ?? named[0] ?? null;
 }
 
 /** The whole lines a private region of `text` touches, trimmed and without the tags. */
 function privateLines(text: string): ReadonlySet<string> {
-  const out = new Set<string>();
+  // The regions of one line are read together, so that no line is read twice.
+  const touched: { from: number; to: number }[] = [];
   for (const { start, end } of privateRegionSpans(text)) {
-    const from = text.lastIndexOf("\n", start - 1) + 1;
+    let last = touched.at(-1);
+    if (last === undefined || start > last.to) {
+      last = { from: start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1, to: start };
+      touched.push(last);
+    }
+    if (end <= last.to) continue;
     const to = text.indexOf("\n", end - 1);
-    const touched = text.slice(start === 0 ? 0 : from, to < 0 ? text.length : to);
-    const bare = touched.replace(PRIVATE_OPEN_TAG_RE, "").replace(PRIVATE_CLOSE_TAG_RE, "");
+    last.to = to < 0 ? text.length : to;
+  }
+  const out = new Set<string>();
+  for (const { from, to } of touched) {
+    const lines = text.slice(from, to);
+    const bare = lines.replace(PRIVATE_OPEN_TAG_RE, "").replace(PRIVATE_CLOSE_TAG_RE, "");
     for (const line of bare.split("\n")) out.add(line.trim());
   }
   return out;
@@ -442,17 +453,20 @@ export function withHitDetails(outcome: SearchOutcome, ctx: HitDetailsContext): 
   const hydrated = ctx.store.hydrateChunks(rows.map((row) => row.chunkId));
   const notes = new Map<number, NoteOfHit>();
   const detailed = <T extends BrainSearchResult | SearchCard>(row: T): T => {
-    const { headingPath: _path, dates: _dates, ...rest } = row;
+    const { headingPath: _path, dates: _dates, ...rest } = row as BrainSearchResult;
     const chunk = hydrated.get(row.chunkId);
     // A run that wrote the note again since the ranking took this chunk away,
     // and a cached path or date of it is not told on trust.
     if (chunk === undefined) return Object.freeze(rest) as T;
     let note = notes.get(chunk.documentId);
     if (note === undefined) notes.set(chunk.documentId, (note = noteOfHit(chunk, ctx)));
+    // The instant a full row carries beside its dates is kept back with them.
+    const { authoredAt: _authoredAt, ...undated } = rest;
+    const heldBack = note.dates.authored === AUTHORED_UNKNOWN;
     const index = note.chunkIds.indexOf(row.chunkId);
     const headingPath = index < 0 ? "" : hitHeadingPath(note, index, ctx.query);
     return Object.freeze({
-      ...rest,
+      ...(heldBack ? undated : rest),
       ...(headingPath !== "" ? { headingPath } : {}),
       dates: note.dates,
     }) as T;
@@ -488,22 +502,30 @@ function readNote(
   return { note, chunkIds: chunks.map((c) => c.id) };
 }
 
+/**
+ * What states the dates of `chunk`. With `heldBack` the caller has to be kept
+ * from a private region of the note: a date counts only when the front matter
+ * outside the regions states it now, whatever the index holds.
+ */
 function datesInput(
   chunk: HydratedChunk,
-  withoutBodyDate: boolean,
+  heldBack: boolean,
   { store, config, frontmatterCache, nowMs }: HitDetailsContext,
 ): HitDatesInput {
   const { path, mtime, authoredAt } = chunk;
+  const frontmatter = isStoreRecordPath(path)
+    ? {}
+    : readCachedFrontmatterEntry(frontmatterCache, config.vault, path).meta;
+  const known = { path, mtime, withoutBodyDate: heldBack, nowMs };
+  if (!heldBack) {
+    return { ...known, authoredAt, anchor: store.eventAnchorForPath(path), frontmatter };
+  }
+  const open = openFields(config.vault, path, frontmatter, frontmatterCache);
   return {
-    path,
-    mtime,
-    authoredAt,
-    anchor: store.eventAnchorForPath(path),
-    frontmatter: isStoreRecordPath(path)
-      ? {}
-      : readCachedFrontmatterEntry(frontmatterCache, config.vault, path).meta,
-    withoutBodyDate,
-    nowMs,
+    ...known,
+    authoredAt: parseAuthoredAtSeconds(open["authored_at"], nowMs),
+    anchor: resolveEventAnchor(open, ""),
+    frontmatter: open,
   };
 }
 

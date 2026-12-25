@@ -825,19 +825,34 @@ export function sharedHeadings(
   for (const h of headings) {
     if (h.line <= from) continue;
     if (h.line >= to || shared.length === 0) break;
-    const here = new Set(headingsAt(headings, h.line));
-    shared = shared.filter((s) => here.has(s));
+    shared = shared.filter((s) => s.level < h.level);
   }
   return shared;
 }
 
-/**
- * The end (exclusive) of the section `heading` opens in `replay`, its
- * subsections included: the next heading of its level or above.
- */
-export function sectionEnd(replay: DocumentReplay, heading: HeadingMark): number {
-  const next = replay.headings.find((h) => h.line > heading.line && h.level <= heading.level);
-  return next?.line ?? replay.lines.length;
+/** One section of a {@link DocumentReplay}, its subsections included. */
+export interface DocumentSection {
+  /** The headings its lines stand under, outermost first; the last one opens it. */
+  readonly path: ReadonlyArray<HeadingMark>;
+  /** Its end (exclusive): the next heading of its level or above. */
+  readonly to: number;
+}
+
+/** The sections of a document, one for each heading and in their order. */
+export function documentSections(replay: DocumentReplay): ReadonlyArray<DocumentSection> {
+  const sections: { path: HeadingMark[]; to: number }[] = [];
+  let open: typeof sections = [];
+  for (const heading of replay.headings) {
+    const above = open.filter(({ path }) => path.at(-1)!.level < heading.level);
+    for (const ended of open.slice(above.length)) ended.to = heading.line;
+    const section = {
+      path: [...(above.at(-1)?.path ?? []), heading],
+      to: replay.lines.length,
+    };
+    sections.push(section);
+    open = [...above, section];
+  }
+  return sections;
 }
 
 /**

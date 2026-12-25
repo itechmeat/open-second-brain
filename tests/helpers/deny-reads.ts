@@ -7,7 +7,7 @@
 
 import { spyOn } from "bun:test";
 import * as fs from "node:fs";
-import { sep } from "node:path";
+import { resolve, sep } from "node:path";
 
 type AnyRead = (...args: unknown[]) => unknown;
 
@@ -30,7 +30,8 @@ export function denyReads(
   code = "EACCES",
   only: ReadonlyArray<(typeof DENIED)[number]["name"]> = DENIED.map((d) => d.name),
 ): () => void {
-  const denied = paths.map((path) => fs.realpathSync(path));
+  // A read may name a path by the links above it, as in the temp folder of macOS.
+  const denied = paths.flatMap((path) => [resolve(path), fs.realpathSync(path)]);
   const covers = (path: string, atPath: boolean): boolean =>
     denied.some((d) => (path === d ? atPath : path.startsWith(d.endsWith(sep) ? d : d + sep)));
   const spies = DENIED.filter((d) => only.includes(d.name)).map(({ name, call, atPath }) => {

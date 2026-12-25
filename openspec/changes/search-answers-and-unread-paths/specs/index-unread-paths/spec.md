@@ -33,6 +33,11 @@ A path that cannot be read and under which the index holds no document SHALL NOT
 - **WHEN** the vault holds an unreadable folder that never held an indexed note
 - **THEN** the run has no error for it, and a forced run is recorded as the last full run
 
+#### Scenario: The first build
+
+- **WHEN** there is no index yet and a folder of the vault cannot be read
+- **THEN** the build names the folder, has no error for it, and is recorded as the last full run
+
 ### Requirement: A rebuild does not lose notes it could not look at
 
 Before any text is embedded and before anything is published, a rebuild SHALL look for live notes whose file or a folder above it cannot be read. When there is one, it SHALL stop with the code `INDEX_SOURCE_UNREADABLE` and SHALL leave the live index byte-identical. `--skip-unreadable` SHALL publish the build anyway. Records of the brain store SHALL NOT take part in the comparison.

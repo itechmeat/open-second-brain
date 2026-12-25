@@ -154,6 +154,23 @@ describe("the section of a hit", () => {
     expect(hidden("# Open\n\n## <private>Plan</private>\n\nword\n")).toEqual(["Plan"]);
     expect(hidden(null)).toEqual(["Open", "Plan", "Rest"]);
   });
+
+  test("the time grows with the length of a note, not with its square", () => {
+    // A reading in square time takes seconds for each of the three.
+    const spent = (run: () => void): number => {
+      const start = performance.now();
+      run();
+      return performance.now() - start;
+    };
+    const oneLine = "<private>x</private> ".repeat(20_000);
+    expect(spent(() => stored([oneLine], 0, oneLine))).toBeLessThan(1_000);
+    const alternating = "## A\n<private>x</private>\n".repeat(20_000);
+    expect(spent(() => stored([alternating], 0, alternating))).toBeLessThan(1_000);
+    const headings = stored(["## A\nword\n".repeat(40_000)]);
+    expect(spent(() => sectionOfHit(headings, 0, "elsewhere"))).toBeLessThan(1_000);
+    expect(spent(() => sectionOfHit(headings, 0, "A"))).toBeLessThan(1_000);
+    expect(spent(() => hitHeadingPath(headings, 0, "elsewhere"))).toBeLessThan(1_000);
+  });
 });
 
 describe("the dates of a hit", () => {

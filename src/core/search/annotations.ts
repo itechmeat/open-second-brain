@@ -15,22 +15,17 @@
  * (`property-pushdown.ts`).
  */
 
-import {
-  PRIVATE_REGION_PLACEHOLDER,
-  privateRegionSpans,
-  stripPrivateRegions,
-} from "../redactor.ts";
+import { PRIVATE_REGION_PLACEHOLDER, privateRegionSpans } from "../redactor.ts";
 import { resolvedTransportReach, TRANSPORT_REACH } from "../paths/index.ts";
 import { pageTextAt, readCachedFrontmatterEntry } from "../sources/provenance/reach-read.ts";
 import { isStoreRecordPath } from "../sources/provenance/store-record-path.ts";
 import { type FrontmatterMap, normalizeSchemaToken } from "../text/index.ts";
-import { parseFrontmatterText } from "../vault.ts";
 import type { FrontmatterCache } from "../brain/artifact-ref-view.ts";
 import { findHtmlComments } from "./chunker.ts";
 import { openReadWithUpgrade } from "./index-repair.ts";
 import { admitIndexRefs, resolvePoolFilters, type IndexRef } from "./pipeline/pool-filters.ts";
 import { filterableValues } from "./property-filter.ts";
-import { applyExactStateBarrier } from "./result-filters.ts";
+import { applyExactStateBarrier, openFields } from "./result-filters.ts";
 import { SearchError } from "./search-error.ts";
 import type { Store } from "./store.ts";
 import type { ResolvedSearchConfig, SearchOptionsBase } from "./types.ts";
@@ -355,31 +350,6 @@ function listed(
     values: Object.freeze([...values]),
     moreValues: valuesOf(tally).length - values.length,
   });
-}
-
-/**
- * The fields of a page as a caller on another machine may read them: a value
- * that stands in a `<private>` region, in part or whole, is taken out.
- */
-function openFields(
-  vault: string | null,
-  path: string,
-  meta: FrontmatterMap,
-  cache: FrontmatterCache,
-): FrontmatterMap {
-  if (Object.keys(meta).length === 0) return meta;
-  const text = pageTextAt(vault, path, cache);
-  if (text === null) return {};
-  if (privateRegionSpans(text).length === 0) return meta;
-  const [open] = parseFrontmatterText(stripPrivateRegions(text));
-  const fields: FrontmatterMap = {};
-  for (const [key, value] of Object.entries(open)) {
-    if (!Object.hasOwn(meta, key)) continue;
-    const live = new Set(filterableValues(meta[key]));
-    const kept = filterableValues(value).filter((v) => live.has(v));
-    if (kept.length > 0) fields[key] = Array.isArray(value) ? kept : value;
-  }
-  return fields;
 }
 
 /**

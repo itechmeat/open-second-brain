@@ -8,8 +8,10 @@
  * search leaves out, and the results are what they are without the list.
  */
 
+import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { utimesSync } from "node:fs";
+import { renameSync, utimesSync } from "node:fs";
+import { join } from "node:path";
 
 import { openSearch } from "../../../src/core/search/index.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
@@ -188,6 +190,23 @@ test("for a caller on another machine a page with a private region is not named"
   for (const transportReach of ["remote", undefined] as const) {
     expect(await listed({ ...IN_APRIL, transportReach })).toEqual([open]);
   }
+});
+
+test("a page of the exact-state folder, in an index of an older version, is not named", async () => {
+  note("state.md", "", "nine on 2026-03-15", EARLIER);
+  note("unclear.md", "valid_until: some day", "eight", EARLIER);
+  await indexVault(config());
+  const moved = { "state.md": "Brain/state/a.md", "unclear.md": "Brain/state/b.md" };
+  expect((await ask()).warnings.join()).toContain("unclear.md");
+  const db = new Database(dbPath);
+  for (const [from, to] of Object.entries(moved)) {
+    renameSync(join(vault, from), writeMd(vault, to, ""));
+    db.run("UPDATE documents SET path = ? WHERE path = ?", [to, from]);
+  }
+  db.close();
+  const answer = await ask({ ...IN_APRIL, selfHeal: false });
+  expect("beforeWindow" in answer).toBe(false);
+  expect(answer.warnings.join()).not.toContain("Brain/state");
 });
 
 test("the results and their order are the same with the list and without it", async () => {

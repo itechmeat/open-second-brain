@@ -63,9 +63,14 @@ A search that does not ask for these details SHALL return an answer without them
 
 ### Requirement: A date out of a private region stays on the machine
 
-For a caller on another machine a content date read from the text of a page that holds a private region SHALL be left out.
+For a caller on another machine a page that holds a private region SHALL give only the dates its front matter states outside the regions at that moment. A content date read from its text SHALL be left out.
 
 #### Scenario: The date stands in the private region
 
 - **WHEN** a page names 3 March only inside a private region and a caller on another machine finds the page
 - **THEN** the hit has no `content` date, and the same search on the owner's machine names 3 March with the source `body`
+
+#### Scenario: A date of the front matter is private
+
+- **WHEN** a page declares `created_at` inside a private region of its front matter and `date` outside it, and a caller on another machine finds the page
+- **THEN** `filed` is the time of the file, and `content` is that `date`

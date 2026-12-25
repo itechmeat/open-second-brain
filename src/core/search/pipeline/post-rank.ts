@@ -43,6 +43,7 @@ import { applyRelationalRerankPin } from "./relational-arm.ts";
 import type { DecisionRerankExtras } from "../rerank/decision-model.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 import {
+  applyExactStateBarrier,
   applyReachFilter,
   readCachedFrontmatter,
   supersedeFadeAdjuster,
@@ -570,7 +571,8 @@ export function admitOutsideRange(
   const { vault } = config;
   const dropped = sinceMs === null ? [] : input.filtered.dropped;
   const pages = new Map<number, HydratedChunk>();
-  for (const page of [...input.filtered.warnings.map((w) => w.page), ...dropped]) {
+  const met = [...input.filtered.warnings.map((w) => w.page), ...dropped];
+  for (const page of applyExactStateBarrier(met)) {
     pages.set(page.documentId, page);
   }
   const ctx: FilterContext = { vault, store, frontmatterCache, snapshot: operations };

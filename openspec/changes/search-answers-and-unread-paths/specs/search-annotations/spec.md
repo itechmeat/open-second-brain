@@ -29,6 +29,15 @@
 - **WHEN** the smallest count is not a positive whole number
 - **THEN** the call is refused and names the argument
 
+### Requirement: A private value is not told to another machine
+
+For a caller on another machine a value inside a private region of the front matter SHALL be neither listed nor counted, also where the property filter of a search admits its page.
+
+#### Scenario: One of three pages hides its value
+
+- **WHEN** three pages have `status: done`, one of them inside a private region of its front matter
+- **THEN** the count of `done` is 3 on the owner's machine and 2 for a caller on another machine
+
 ### Requirement: The notes that carry a comment are listed
 
 `o2b search comments` and `brain_search_fields` with `list` set to `comments` SHALL list path, line and text of every HTML comment that holds the given text, in the pages the caller may see. A comment inside a code fence SHALL NOT be listed. For a caller on another machine a comment inside a private region SHALL NOT be listed.
