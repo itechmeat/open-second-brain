@@ -24,7 +24,9 @@ import {
   otherEvent,
   REAL_GIT,
   Repository,
+  SECOND,
   Session,
+  setBoardCapture,
 } from "./fixtures/observed-session.ts";
 
 let env: StoreEnv | undefined;
@@ -230,6 +232,66 @@ describe("the card follows the work", () => {
     expect(JSON.stringify(only().notes)).toContain("its working folder is gone");
   });
 
+  test("more files than a record names: Done only when nothing in the checkout is uncommitted", async () => {
+    const at = setup();
+    at.session.ask("rename it in every file");
+    await at.session.event("prompt");
+    const names = Array.from({ length: 70 }, (_, n) => `many/f${n}.ts`);
+    for (const name of names) at.session.edit(at.repository, name);
+    at.session.commit(at.repository, "most", names.slice(0, 69));
+    await at.session.event("turn-over");
+    const [record] = deviceRecords(at.e);
+    expect((JSON.parse(record!) as { piece: { paths: string[] } }).piece.paths).toHaveLength(64);
+    expect(only().column).toBe("doing");
+    at.session.commit(at.repository, "the last", [names[69]!]);
+    await at.session.event("turn-over");
+    expect(only().column).toBe("done");
+  });
+
+  test("a secret in the commit's subject is hidden in the evidence", async () => {
+    const at = setup();
+    await worked(at);
+    at.session.commit(at.repository, "fix: the port, password=zq7secretzq9");
+    await at.session.event("turn-over");
+    const evidence = String(privateBoard(at.e.storeRoot).at(-1)?.record.body["evidence"]);
+    expect(evidence).toStartWith("fix: the port, password=");
+    expect(evidence).not.toContain("zq7secretzq9");
+  });
+
+  test("a transcript that was written anew: its record goes, its card stays, and the next work is seen", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    writeFileSync(at.session.transcript, "");
+    const answer = await at.session.event("end");
+    expect([answer.failed, answer.moved, deviceRecords(at.e)]).toEqual([[], [], []]);
+    expect(only().column).toBe("doing");
+    await worked(at, "another thing altogether");
+    await at.session.event("turn-over");
+    expect(board()).toEqual([
+      ["fix the port in the settings", "doing"],
+      ["another thing altogether", "doing"],
+    ]);
+  });
+
+  test("one run looks at sixteen sessions, and the next one begins with the others", async () => {
+    const at = setup();
+    for (let n = 0; n < 18; n += 1) {
+      const session = new Session(at.e, at.clock, `m-${n}`, at.repository.top);
+      session.ask(`the task number ${n}`);
+      // oxlint-disable-next-line no-await-in-loop -- one session after the other
+      await session.event("prompt");
+      session.edit(at.repository, `m-${n}.ts`);
+      at.clock.tick(-2 * SECOND);
+    }
+    at.clock.tick(HOUR);
+    const first = await otherEvent(at.e, at.clock);
+    expect([first.failed, first.looked, first.made.length]).toEqual([[], 16, 16]);
+    at.clock.tick();
+    const second = await otherEvent(at.e, at.clock);
+    expect([second.looked, second.made.length]).toEqual([2, 2]);
+  });
+
   test("a checkout that takes names without case knows a file a tool named in another case", async () => {
     const at = setup();
     at.repository.git(["config", "core.ignorecase", "true"]);
@@ -275,6 +337,38 @@ describe("a card another hand moved is left alone", () => {
     ]);
   });
 
+  test("Done undone by the person: a further commit moves nothing, and later work makes no second card", async () => {
+    const at = setup();
+    await worked(at);
+    at.session.commit(at.repository, "one");
+    await at.session.event("turn-over");
+    expect(only().column).toBe("done");
+    ok(at.e.vault, { action: "undo", id: only().identity });
+    expect(only().column).toBe("doing");
+    at.session.ask("and the rest of it");
+    at.session.edit(at.repository);
+    at.session.commit(at.repository, "two");
+    const answer = await at.session.event("end");
+    expect([answer.failed, answer.moved, only().column]).toEqual([[], [], "doing"]);
+  });
+
+  test("a card the person set to Waiting is still open: later work joins it, and it stays there", async () => {
+    const at = setup();
+    await worked(at);
+    await at.session.event("turn-over");
+    ok(at.e.vault, {
+      action: "move",
+      id: only().identity,
+      column: "waiting",
+      waitingFor: "the answer of the vendor",
+    });
+    at.session.ask("and the second part");
+    at.session.edit(at.repository);
+    at.session.commit(at.repository, "both");
+    await at.session.event("end");
+    expect(only().column).toBe("waiting");
+  });
+
   test("a session that captured its card with the tool gets no second one", async () => {
     const at = setup();
     capture(at.e.vault, [captured("next-step", "fix the port in the settings")]);
@@ -300,6 +394,20 @@ describe("observed work stays on the device", () => {
       await held.session.event("turn-over");
     });
     expect([deviceRecords(held.e), board()]).toEqual([[], []]);
+  });
+
+  test("with board.capture off nothing is observed, and with it on again the work is", async () => {
+    const at = setup();
+    await setBoardCapture(at.e, "off");
+    await worked(at);
+    const answer = await at.session.event("turn-over");
+    expect([answer.looked, deviceRecords(at.e), board()]).toEqual([0, [], []]);
+    await setBoardCapture(at.e, "on");
+    at.clock.tick(HOUR);
+    at.session.ask("fix the port again");
+    at.session.edit(at.repository);
+    await at.session.event("turn-over");
+    expect(board()).toEqual([["fix the port again", "doing"]]);
   });
 
   test.skipIf(IS_WINDOWS)("a record is 0600 in a 0700 folder (POSIX only)", async () => {

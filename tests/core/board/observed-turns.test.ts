@@ -1,0 +1,255 @@
+/**
+ * What a transcript shows of the work (change board-observed-work, decisions
+ * 1, 2 and 4): which tools and commands are work, which line names the card,
+ * and that a transcript read in parts gives the card it gives in one look.
+ * All of it is asked through the group, as a worker asks.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { appendFileSync } from "node:fs";
+import * as fc from "fast-check";
+
+import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { cards } from "./fixtures/capture.ts";
+import {
+  Clock,
+  deviceRecords,
+  MemoryGit,
+  observedContext,
+  Repository,
+  Session,
+} from "./fixtures/observed-session.ts";
+
+let env: StoreEnv | undefined;
+afterEach(() => {
+  env?.cleanup();
+  env = undefined;
+});
+
+function setup() {
+  const e = makeStoreEnv("o2b-observed-turns-");
+  env = e;
+  const clock = new Clock();
+  const repository = new Repository(e, clock);
+  const session = new Session(e, clock, "s-1", repository.top);
+  return { e, clock, repository, session };
+}
+
+const titles = (): string[] => cards().map((card) => card.title);
+const quotes = (): Array<string | undefined> =>
+  cards().map((card) => card.evidence[0]?.entry.quote as string | undefined);
+
+describe("which calls are work", () => {
+  test("each tool that changes a file, by the field that names it", async () => {
+    for (const [name, field] of [
+      ["Edit", "file_path"],
+      ["MultiEdit", "file_path"],
+      ["Write", "file_path"],
+      ["NotebookEdit", "notebook_path"],
+    ] as const) {
+      const at = setup();
+      at.session.ask("change the notebook");
+      at.session.call(name, { [field]: at.repository.path("n.ipynb") });
+      // oxlint-disable-next-line no-await-in-loop -- one store after the other
+      await at.session.event("turn-over");
+      expect([name, titles()]).toEqual([name, ["change the notebook"]]);
+      at.e.cleanup();
+    }
+  });
+
+  test("a delegated agent's edit in the same transcript is no work of the session", async () => {
+    const at = setup();
+    const edit = { type: "tool_use", id: "x", name: "Edit" };
+    at.session.ask("ask the other agent");
+    at.session.line("assistant", [{ ...edit, input: { file_path: at.repository.path("a.ts") } }], {
+      isSidechain: true,
+    });
+    at.session.line("user", [{ type: "tool_result", tool_use_id: "x", content: "" }], {
+      isSidechain: true,
+    });
+    await at.session.event("turn-over");
+    expect(titles()).toEqual([]);
+  });
+
+  test("git commit under options, in a chain and with .exe; no other command that names it", async () => {
+    for (const [command, counts] of [
+      ["git -C sub commit -m x", true],
+      ["git -c user.name=a commit", true],
+      ["git --no-pager commit -am x", true],
+      ["npm test && git commit -m x", true],
+      ["git.exe commit -m x", true],
+      ["git add a.ts; git commit", true],
+      ["git commit-tree abc", false],
+      ["git log --grep commit", false],
+      ["echo commit", false],
+      ["mygit commit", false],
+    ] as const) {
+      const at = setup();
+      at.session.ask("save the work");
+      at.session.call("Bash", { command }, "ok", () => {
+        at.repository.write("a.ts", "new");
+        at.repository.commit("saved", ["a.ts"]);
+      });
+      // oxlint-disable-next-line no-await-in-loop -- one store after the other
+      await at.session.event("turn-over");
+      expect([command, titles().length]).toEqual([command, counts ? 1 : 0]);
+      at.e.cleanup();
+    }
+  });
+});
+
+describe("which line names the card", () => {
+  const titled = async (text: string): Promise<void> => {
+    const at = setup();
+    at.session.ask(text);
+    at.session.edit(at.repository);
+    const answer = await at.session.event("turn-over");
+    expect(answer.failed).toEqual([]);
+  };
+
+  test("a long line is cut between two words", async () => {
+    const word = "settings";
+    await titled(`fix ${`${word} `.repeat(40)}`);
+    const [title] = titles();
+    expect(title!.length).toBeLessThanOrEqual(200);
+    expect(title!.length).toBeGreaterThan(200 - word.length - 2);
+    expect(new Set(title!.split(" "))).toEqual(new Set(["fix", word]));
+    expect(quotes()).toEqual([title]);
+  });
+
+  test("a line that names a card of a board is passed over for the next one", async () => {
+    await titled("c-1a2b3c4d is the card\nfix the port");
+    expect([titles(), quotes()]).toEqual([["fix the port"], ["fix the port"]]);
+  });
+
+  test("a prompt of one word: no card alone, and the request before it names one", async () => {
+    await titled("continue");
+    expect(titles()).toEqual([]);
+    env!.cleanup();
+    const at = setup();
+    at.session.ask("fix the port");
+    at.session.ask("continue");
+    at.session.edit(at.repository);
+    await at.session.event("turn-over");
+    expect(titles()).toEqual(["fix the port"]);
+  });
+});
+
+test("a first look at a file larger than one look: the card is made, its quote without a place", async () => {
+  const at = setup();
+  at.session.line("assistant", "x".repeat(8 * 1024 * 1024));
+  at.session.ask("fix the port");
+  at.session.edit(at.repository);
+  const answer = await at.session.event("turn-over");
+  expect(answer.failed).toEqual([]);
+  expect(cards().map((card) => card.evidence[0]?.entry)).toMatchObject([
+    { quote: "fix the port", turn: null, checked: true },
+  ]);
+});
+
+// ----- In parts and in one look ----------------------------------------------
+
+type Part =
+  | { readonly kind: "ask"; readonly words: number }
+  | { readonly kind: "note" }
+  | { readonly kind: "headless" }
+  | { readonly kind: "edit"; readonly file: number; readonly outcome: "ok" | "failed" | "none" };
+
+const part: fc.Arbitrary<Part> = fc.oneof(
+  fc.record({ kind: fc.constant("ask" as const), words: fc.integer({ min: 1, max: 4 }) }),
+  fc.constant({ kind: "note" as const }),
+  fc.constant({ kind: "headless" as const }),
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      kind: fc.constant("edit" as const),
+      file: fc.integer({ min: 0, max: 3 }),
+      outcome: fc.constantFrom("ok" as const, "ok" as const, "failed" as const, "none" as const),
+    }),
+  },
+);
+
+test("a transcript read in parts gives the card and the record of one look", async () => {
+  const seen = { card: 0, insideLine: 0, callWithoutItsAnswer: 0, joined: 0 };
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(part, { minLength: 1, maxLength: 14 }),
+      fc.array(fc.integer({ min: 0, max: 1000 }), { minLength: 1, maxLength: 4 }),
+      async (parts, cuts) => {
+        const e = makeStoreEnv("o2b-observed-parts-", { legacyTree: false });
+        try {
+          const git = new MemoryGit(e);
+          const begun = new Clock();
+          const lines = (id: string): { session: Session; rows: string } => {
+            const clock = new Clock(begun.now);
+            const session = new Session(e, clock, id, git.top);
+            const rows: string[] = [];
+            session.sink = (row) => rows.push(row);
+            let word = 0;
+            for (const p of parts) {
+              if (p.kind === "ask") {
+                session.ask(Array.from({ length: p.words }, () => `word${++word}`).join(" "));
+              } else if (p.kind === "note") {
+                session.line("user", "it is done", { origin: { kind: "task-notification" } });
+              } else if (p.kind === "headless") {
+                session.line("user", "a brief for you", { entrypoint: "sdk-cli" });
+              } else {
+                session.call("Edit", { file_path: git.path(`f${p.file}`) }, p.outcome);
+              }
+            }
+            return { session, rows: rows.join("") };
+          };
+          const recordOf = (id: string) =>
+            JSON.parse(deviceRecords(e).find((text) => text.includes(`"session":"${id}"`))!) as {
+              turns: { calls: ReadonlyArray<unknown> };
+              piece: Readonly<Record<string, unknown>> | null;
+            };
+          const looksAt = async (id: string, at: ReadonlyArray<number>) => {
+            const { session, rows } = lines(id);
+            const bytes = Buffer.from(rows);
+            let from = 0;
+            for (const to of [
+              ...at.map((cut) => Math.floor((cut * bytes.length) / 1000)),
+              bytes.length,
+            ]) {
+              const added = bytes.subarray(from, to);
+              if (added.length > 0 && added.at(-1) !== 0x0a) seen.insideLine++;
+              appendFileSync(session.transcript, added);
+              from = to;
+              // oxlint-disable-next-line no-await-in-loop -- one look after the other
+              const answer = await session.event("turn-over", {
+                host: { ...observedContext(session.clock).host, git },
+              });
+              expect(answer.failed).toEqual([]);
+              if (to < bytes.length && recordOf(id).turns.calls.length > 0) {
+                seen.callWithoutItsAnswer++;
+              }
+            }
+            const record = recordOf(id);
+            return {
+              cards: cards()
+                .filter((card) => card.source === `session:${id}`)
+                .map((card) => [card.title, card.column, card.evidence[0]?.entry]),
+              turns: { ...record.turns, calls: record.turns.calls.length },
+              piece: record.piece === null ? null : { ...record.piece, key: "" },
+            };
+          };
+          const whole = await looksAt("session-whole", []);
+          const inParts = await looksAt(
+            "session-parts",
+            cuts.toSorted((a, b) => a - b),
+          );
+          const text = JSON.stringify(whole).replaceAll("session-whole", "session-parts");
+          expect(JSON.stringify(inParts)).toBe(text);
+          if (whole.cards.length > 0) seen.card++;
+          if (whole.piece !== null && whole.piece["first"] !== whole.piece["last"]) seen.joined++;
+        } finally {
+          e.cleanup();
+        }
+      },
+    ),
+    { numRuns: 200, seed: 20261225 },
+  );
+  for (const [name, count] of Object.entries(seen)) {
+    expect([name, count >= 10]).toEqual([name, true]);
+  }
+}, 60_000);

@@ -131,7 +131,7 @@ export interface ObservedHost {
    * secret, and none at all when the capture boundary leaves the message out.
    */
   shownLines(turn: SessionTurn): ReadonlyArray<ShownLine>;
-  /** `text` with every secret hidden. */
+  /** `text` of a commit with every secret and every private region hidden. */
   hideSecrets(text: string): string;
   readonly git: ObservedGit;
 }
@@ -583,7 +583,7 @@ export async function settleLook(run: ObservedRun, look: TakenLook): Promise<Set
   } else if (card.column === COLUMN_TODO && piece.worked > piece.parked) {
     writes = [{ kind: CARD_MOVE_KIND, body: { ...base, to: COLUMN_DOING } }];
   }
-  if (writes.length === 0 || !lastMoveIsOwn(local, card)) return done(null, null);
+  if (writes.length === 0) return done(null, null);
   // Where the work stood is kept before the card is parked, so a run stopped
   // between the two does not take the parked card back for work it had seen.
   if (kept.parked !== piece.parked) {

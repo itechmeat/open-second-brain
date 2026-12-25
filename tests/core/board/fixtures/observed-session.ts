@@ -6,8 +6,15 @@
  * says how long a silence was without waiting.
  */
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  appendFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, sep } from "node:path";
 
 import {
   openBoard,
@@ -16,9 +23,10 @@ import {
   type ObservedGit,
 } from "../../../../src/core/board/index.ts";
 import { getAdapter, shownLines } from "../../../../src/core/brain/sessions/index.ts";
+import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { openInstall } from "../../../../src/core/install/index.ts";
 import { openProjectHistory } from "../../../../src/core/project-history/index.ts";
-import { hideCredentials } from "../../../../src/core/redactor.ts";
+import { hideCredentials, stripPrivateRegions } from "../../../../src/core/redactor.ts";
 import { OWN_STORE } from "../../../helpers/own-store.ts";
 import type { StoreEnv } from "../../store/fixtures/store-env.ts";
 
@@ -42,7 +50,7 @@ export const REAL_GIT: ObservedGit = {
 
 /** The time of a test, one for all of its sessions. */
 export class Clock {
-  now = Math.floor(Date.now() / 1000) * 1000;
+  constructor(public now = Math.floor(Date.now() / 1000) * 1000) {}
   /** One second on, or `ms`; the new time. */
   tick(ms = SECOND): number {
     this.now += ms;
@@ -96,12 +104,41 @@ export class Repository {
   }
 }
 
+/** A commit of {@link MemoryGit}. */
+type MemoryCommit = NonNullable<Awaited<ReturnType<ObservedGit["commitsSince"]>>>[number];
+
+/** A checkout whose git is a list in memory, for the tests that draw many histories. */
+export class MemoryGit implements ObservedGit {
+  readonly top: string;
+  readonly commits: MemoryCommit[] = [];
+  readonly dirty = new Set<string>();
+  constructor(env: Pick<StoreEnv, "parent">, name = "memory") {
+    mkdirSync(join(env.parent, name), { recursive: true });
+    this.top = realpathSync.native(join(env.parent, name));
+  }
+  path(name: string): string {
+    return join(this.top, name);
+  }
+  readWorkCheckout(dir: string) {
+    const inside = dir === this.top || dir.startsWith(this.top + sep);
+    return inside ? { topLevel: this.top, ignoreCase: false } : null;
+  }
+  commitsSince(_dir: string, since: number) {
+    return this.commits.filter((commit) => commit.committerMs >= since);
+  }
+  uncommittedPaths(_dir: string, paths: ReadonlyArray<string> | null) {
+    return [...this.dirty].filter((path) => paths === null || paths.includes(path));
+  }
+}
+
 let calls = 0;
 let edits = 0;
 
 /** One session of a person at the terminal. */
 export class Session {
   readonly transcript: string;
+  /** Where the lines go: to the transcript, unless a test writes it itself. */
+  sink = (row: string): void => appendFileSync(this.transcript, row);
   constructor(
     readonly env: Pick<StoreEnv, "parent" | "vault">,
     readonly clock: Clock,
@@ -122,7 +159,7 @@ export class Session {
       message: { role: type, content },
       ...over,
     };
-    appendFileSync(this.transcript, `${JSON.stringify(row)}\n`);
+    this.sink(`${JSON.stringify(row)}\n`);
   }
   /** The person types `text`. */
   ask(text: string): void {
@@ -191,7 +228,7 @@ export function observedContext(
       readTranscript: (path, place) => claude.readOn!(path, place),
       readTurnAt: (path, offset) => claude.readTurnAt!(path, offset),
       shownLines: (turn) => shownLines(turn, () => false),
-      hideSecrets: hideCredentials,
+      hideSecrets: (text) => stripPrivateRegions(hideCredentials(text)),
       git: REAL_GIT,
     },
     ...over,
@@ -205,6 +242,29 @@ export function otherEvent(
   over: Partial<ObservedContext> = {},
 ): Promise<ObservedAnswer> {
   return observeWork(env.vault, null, observedContext(clock, over));
+}
+
+/** Turn the setting `board.capture` on or off, as the person does. */
+export async function setBoardCapture(
+  env: Pick<StoreEnv, "vault" | "configPath">,
+  value: "on" | "off",
+): Promise<void> {
+  const policy = openPolicy({
+    vault: env.vault,
+    configPath: env.configPath,
+    deviceProvider: () => "dev-a",
+    warn: () => {},
+  });
+  try {
+    const { setBrainSetting } = await policy.settings();
+    setBrainSetting(
+      { forgetDreamOwnerCheck: () => {}, authority: "human", agent: "cli" },
+      "board.capture",
+      value,
+    );
+  } finally {
+    policy.close();
+  }
 }
 
 /** The device records as they lie on the disk: name and text. */
