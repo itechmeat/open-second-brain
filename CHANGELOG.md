@@ -87,6 +87,14 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **The write gate of the pulse board sees a command it could overlook.** Earlier releases could miss a command that is yours alone when certain shell expressions stood in front of it in the same call, so an agent could have run it. Such a command is refused now, also when it is started through the second entry file of the package. A command too long or too deeply nested to be judged in time is refused with that reason, where the time limit of the host could let it through before.
 - **A restore writes through no link that leads out of the vault, and a revoked token stays revoked.** This concerns `o2b state rollback` and the way back from a store migration. The recovery of a stopped skill accept changes a file outside the vault only on the machine that began it.
 - **A server that requires tokens keeps requiring one after the last token is revoked.** This concerns an HTTP server on the loopback address with `mcp_tokens_required: true` and no shared key. To let clients in again, mint a token; it works at once. To serve without tokens, switch the setting off and restart the server.
+- **More secrets are hidden before text is stored.** This holds for new text; pages and rows written earlier stay as they are.
+  - One-time codes and login links are taken out of captured messages, of session transcripts and what is made from them, and of the page and the archived copy of an ingested source. English sentences are recognised. Quotes in a distilled source and on the task board stay as they are. Your source files are not changed.
+  - A table that lists settings is stored with the values of passwords, tokens and keys hidden, in the note and in the archived copy.
+  - Activity rows hide the whole value of a field named as a credential, also a number or a list.
+  - The key in a share link of 1Password, Bitwarden Send, Proton Pass, Keeper or Yopass is hidden; the address stays.
+  - A credential right after a colour code of terminal output is hidden like any other, and hiding bare tokens no longer leaves the value of a label that looks like a token itself.
+  - Login cookies are recognised in more names and layouts, and in lists of headers and arguments as in plain text.
+  - The `--json` envelope of commands without a JSON form of their own uses the common redactor. Ids and file names stay readable there. Its placeholder is now `***REDACTED***` instead of `[REDACTED]`.
 
 ### Added
 

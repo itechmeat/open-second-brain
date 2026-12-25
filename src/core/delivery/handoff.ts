@@ -13,7 +13,7 @@ import { join, relative, resolve } from "node:path";
 
 import type { CheckoutState } from "../audit/lineage/git-identity.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { stripPrivateRegions } from "../redactor.ts";
+import { stripPrivateAndSignIn, stripSignInSecretsIn } from "../redactor.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { assertLaneWrite, withHeldFields, writeLanePage } from "../store/lane-pages.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
@@ -146,14 +146,17 @@ function section(title: string, entries: ReadonlyArray<string>): string {
 /**
  * Render the handoff note body (without frontmatter). Pure. The note is open and
  * takes single lines, so a private region of a turn is cut before any is taken:
- * its tags may stand on other lines.
+ * its tags may stand on other lines. So are the one-time codes and login links
+ * of every part of a turn.
  */
 export function buildHandoffNote(
   recorded: ReadonlyArray<SessionTurn>,
   opts: HandoffNoteOptions,
 ): string {
-  const turns = recorded.map((turn) =>
-    turn.text ? { ...turn, text: stripPrivateRegions(turn.text) } : turn,
+  const turns = stripSignInSecretsIn(
+    recorded.map((turn) =>
+      turn.text ? { ...turn, text: stripPrivateAndSignIn(turn.text) } : turn,
+    ),
   );
   const firstUser = turns.find((turn) => turn.role === "user" && turn.text);
   const request = firstUser?.text?.trim().slice(0, MAX_REQUEST_CHARS) ?? "(none captured)";

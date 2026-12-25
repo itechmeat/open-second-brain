@@ -1,7 +1,7 @@
 import { defaultConfigPath } from "../config.ts";
 import { createHash } from "node:crypto";
 
-import { privateRegionTexts } from "../redactor.ts";
+import { privateRegionTexts, stripSignInSecrets } from "../redactor.ts";
 import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
 import {
   CONTINUITY_AGENT_ID_KEY,
@@ -1003,8 +1003,11 @@ function importRawTurn(
   registry: PayloadRegistry,
   dedupe: DedupeIndex,
 ): ContinuityRecord {
-  const original = turn.text ?? "";
-  // Keyed on the ORIGINAL text, so a re-import of the same transcript
+  // Without its one-time codes and login links: a digest of a short code
+  // would give it away. A row an earlier release stored for such a turn has
+  // the digest of the original, so a re-import adds this one beside it.
+  const original = stripSignInSecrets(turn.text ?? "");
+  // Keyed on this text as a whole, so a re-import of the same transcript
   // dedupes against rows written before the registry existed as well as
   // after it, and a threshold change never duplicates a turn.
   const textHash = hash(original);

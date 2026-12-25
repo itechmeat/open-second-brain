@@ -68,6 +68,7 @@ import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
 import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { censusSessionSignals, type ImportCensus } from "../import-census.ts";
 import { appendContinuityRecord } from "../../audit/continuity/store.ts";
+import { stripSignInSecretsIn } from "../../redactor.ts";
 
 import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
@@ -720,7 +721,7 @@ export async function importSession(
       return "admit";
     };
 
-    for await (const turn of adapter.iterate(path)) {
+    for await (const received of adapter.iterate(path)) {
       turnsScanned++;
       // Past the boundary an earlier run recorded: the extraction, the
       // hashing and the writes for these turns already happened. The lines
@@ -734,7 +735,9 @@ export async function importSession(
         // from the recall DAG while the run reported success. Re-collecting
         // them is cheap (the lines are read either way) and idempotent (the
         // recall importer keys each turn on a content dedupe key).
-        if (opts.recall === true && mayWrite && admitTurn(turn) === "admit") recallTurns.push(turn);
+        if (opts.recall === true && mayWrite && admitTurn(received) === "admit") {
+          recallTurns.push(stripSignInSecretsIn(received));
+        }
         continue;
       }
       // Everything before THIS turn is done, so the boundary is recorded
@@ -759,7 +762,7 @@ export async function importSession(
           now,
         );
       }
-      const admission = admitTurn(turn);
+      const admission = admitTurn(received);
       if (admission === "filtered") {
         filteredTurns++;
         continue;
@@ -769,6 +772,9 @@ export async function importSession(
         continue;
       }
       if (admission === "before_since") continue;
+      // The filters and boundaries judged the turn as it was received; what is
+      // kept from it holds no one-time code and no login link.
+      const turn = stripSignInSecretsIn(received);
       if (opts.recall === true && mayWrite) recallTurns.push(turn);
 
       // Facts from USER turns only (the HANDOFF carve-out's conservative
