@@ -88,6 +88,10 @@
  * in the vault. What its list of plugins says is judged in
  * `skill-visibility.ts`; every other recorded host gets a line that says
  * "unknown" and why, and no part in the verdict.
+ *
+ * The `connections` probe starts every registered server and asks it for its
+ * tools (`connection-check.ts`). It ends what it started before its own
+ * budget is over.
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -106,8 +110,6 @@ import {
   type CommandProbeContext,
   type CommandProbeOutcome,
 } from "./command-probe.ts";
-import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
-import { parseJsoncObject } from "./jsonc.ts";
 import { readManifest } from "./manifest.ts";
 import { buildInstallEnv, openInstallBlockReader } from "./env.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
@@ -121,7 +123,9 @@ import {
   skillTextLine,
   type SkillVisibility,
 } from "./skill-visibility.ts";
-import { looksLikeServerEntry } from "./adapters/opencode.ts";
+// The reader of the entries and the check of the connections are loaded once a host is recorded.
+import type { RegisteredCommandEntry, RegisteredEntry } from "./registered-entries.ts";
+import type { ConnectionStatus, ExpectedTools } from "./connection-check.ts";
 import type {
   ClaudeCodeInstructionRow,
   NotesWritebackContractGroup,
@@ -136,6 +140,7 @@ import {
   AGENT_INSTRUCTION_FILES,
   CLAUDE_CODE_AGENTS_MIN_VERSION,
   MissingOperationError,
+  requireMembers,
 } from "../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
@@ -154,6 +159,7 @@ export const READINESS_PROBE = {
   clientVersions: "client_versions",
   writebackContract: "writeback_contract",
   hostSkills: "host_skills",
+  connections: "connections",
   decisionModel: "decision_model",
 } as const;
 
@@ -399,6 +405,11 @@ export interface ReadinessOptions {
    * before the first budget starts; a probe called alone opens it itself.
    */
   readonly loadInstallBlockSafe?: InstallBlockReader;
+  /**
+   * The tools a server of this version lists for given arguments. The
+   * `connections` probe refuses to go on without it once a host is recorded.
+   */
+  readonly expectedTools?: ExpectedTools;
   /**
    * Ask one client binary something, its version in most cases. Injected
    * only by tests, which cannot install clients; the product spawns `argv`
@@ -991,44 +1002,6 @@ function flattenReason(message: string): string {
 
 // ----- Registered-command probe (t_3477c9e8) --------------------------------
 
-/**
- * Top-level JSON objects an Open Second Brain MCP registration may live under: the
- * json-merge default (`mcpServers` - cursor, kiro, gemini-cli and the
- * generic printout), opencode's legacy `mcp`, and opencode V2's native
- * `mcp.servers` - the one dotted key, resolved through nested objects,
- * so a healthy V2 install is probed instead of reported as having no
- * entry.
- */
-const JSON_MCP_TOP_LEVEL_KEYS: ReadonlyArray<string> = ["mcpServers", "mcp", "mcp.servers"];
-
-/** The Open Second Brain entry names, as JSON keys and as `[mcp_servers.<name>]` tables. */
-const O2B_ENTRY_KEYS: ReadonlySet<string> = new Set([O2B_KEY_FULL, O2B_KEY_WRITER]);
-
-/** Matches exactly the `[mcp_servers.<name>]` table header grok/codex write. */
-const TOML_MCP_SERVER_HEADER = /^\[mcp_servers\.([^[\]]+)\]$/;
-
-/**
- * One registered command extracted from a client config: the Open Second Brain entry
- * name plus the `command`/`args` exactly as the config records them.
- */
-interface RegisteredCommandEntry {
-  readonly key: string;
-  readonly command: string;
-  readonly args: ReadonlyArray<string>;
-}
-
-/**
- * What one recorded config file yielded. `none` and `malformed` are
- * distinct on purpose: a config with no Open Second Brain command entry has nothing to
- * probe (and registration drift is the installed-runtimes probe's
- * finding), while Open Second Brain entries that exist but carry no usable command stop
- * the measurement - which is the `unknown` vocabulary, not a skip.
- */
-type CommandExtraction =
-  | { readonly kind: "entries"; readonly entries: ReadonlyArray<RegisteredCommandEntry> }
-  | { readonly kind: "none" }
-  | { readonly kind: "malformed"; readonly reason: string };
-
 /** Worst-first severity order over the readiness statuses. */
 const READINESS_SEVERITY: ReadonlyArray<ReadinessStatus> = [
   READINESS_STATUS.fail,
@@ -1108,7 +1081,8 @@ export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<R
   }
   const env = installEnvFor(opts, opts.loadInstallBlockSafe ?? (await openInstallBlockReader()));
   const context: CommandProbeContext = { env: env.env, cwd: env.cwd };
-  const rows = installs.map((entry) => registeredCommandRow(entry, context));
+  const { readRegisteredEntries } = await import("./registered-entries.ts");
+  const rows = installs.map((entry) => registeredCommandRow(entry, context, readRegisteredEntries));
   const counts = countByStatus(rows.map((row) => row.status));
   // Worst rows lead the detail; toSorted is stable, so within one bucket
   // the manifest's own order stands.
@@ -1156,6 +1130,7 @@ interface RegisteredCommandRow {
 function registeredCommandRow(
   entry: ManifestEntry,
   context: CommandProbeContext,
+  readEntries: (raw: string) => ReadonlyArray<RegisteredEntry>,
 ): RegisteredCommandRow {
   const target = entry.target;
   if (entry.config_path === null) {
@@ -1186,25 +1161,29 @@ function registeredCommandRow(
         `recorded config ${configPath} could not be read: ` + flattenReason((err as Error).message),
     };
   }
-  const extraction = extractRegisteredCommands(raw);
-  switch (extraction.kind) {
-    case "none":
-      return {
-        target,
-        status: READINESS_STATUS.skipped,
-        detail: `no Open Second Brain command entry found in ${configPath} - nothing to probe`,
-      };
-    case "malformed":
-      return {
-        target,
-        status: READINESS_STATUS.unknown,
-        detail:
-          `registered Open Second Brain entry in ${configPath} is not a usable command: ` +
-          flattenReason(extraction.reason),
-      };
-    case "entries":
-      return probeRegisteredEntries(target, configPath, extraction.entries, context, entry.origin);
+  const entries = readEntries(raw);
+  const commands = entries.filter((found) => found.kind === "command");
+  if (commands.length > 0) {
+    return probeRegisteredEntries(target, configPath, commands, context, entry.origin);
   }
+  const unreadable = entries.filter((found) => found.kind === "unreadable");
+  if (unreadable.length > 0) {
+    return {
+      target,
+      status: READINESS_STATUS.unknown,
+      detail:
+        `registered Open Second Brain entry in ${configPath} is not a usable command: ` +
+        unreadable.map(({ place, reason }) => `${place}: ${reason}`).join(", "),
+    };
+  }
+  return {
+    target,
+    status: READINESS_STATUS.skipped,
+    detail:
+      entries.length > 0
+        ? `the Open Second Brain entries in ${configPath} are addresses, which start no program - nothing to probe`
+        : `no Open Second Brain command entry found in ${configPath} - nothing to probe`,
+  };
 }
 
 function probeRegisteredEntries(
@@ -1729,192 +1708,6 @@ export async function probeClientVersions(opts: ReadinessOptions): Promise<Readi
   };
 }
 
-function extractRegisteredCommands(raw: string): CommandExtraction {
-  const fromJson = extractFromJsonConfig(raw);
-  if (fromJson !== null) return fromJson;
-  return extractFromTomlConfig(raw);
-}
-
-/** Walk a (possibly dotted) key path through parsed JSON objects; null when any hop is missing or not an object. */
-function resolveJsonKeyPath(root: Record<string, unknown>, dottedKey: string): unknown {
-  let current: unknown = root;
-  for (const segment of dottedKey.split(".")) {
-    if (current === null || typeof current !== "object" || Array.isArray(current)) return null;
-    current = (current as Record<string, unknown>)[segment] ?? null;
-  }
-  return current;
-}
-
-/**
- * Read the Open Second Brain entries out of a JSON client config. Returns `null` when
- * the text is not JSON at all, so the TOML reader gets its turn - grok
- * and codex record the very same Open Second Brain names as `[mcp_servers.*]` tables.
- * A JSONC config (opencode V2's `.jsonc`, comments and trailing commas)
- * parses through the vendored editor; text neither reader accepts is
- * not JSON.
- */
-function extractFromJsonConfig(raw: string): CommandExtraction | null {
-  // Editors may save a BOM at the head; JSON.parse refuses it (the same
-  // tolerance json-merge applies when writing these files).
-  const stripped = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripped);
-  } catch {
-    try {
-      parsed = parseJsoncObject(raw);
-    } catch {
-      return null;
-    }
-  }
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { kind: "none" };
-  }
-  const root = parsed as Record<string, unknown>;
-  const entries: RegisteredCommandEntry[] = [];
-  const malformed: string[] = [];
-  // The resolved shape's key owns the probe: a V2 file that still holds
-  // legacy top-level copies would otherwise have the same entry name
-  // scanned twice, and a stale legacy copy reported as a broken command
-  // beside its healthy native twin. The native block is scanned alone
-  // when it is present AND is the native map - the same judgment the
-  // opencode adapter's `shapeIsV2` makes (its `looksLikeServerEntry`,
-  // shared here so both readers resolve one file to one shape): a block
-  // carrying type/command/url directly on it is a legacy user server
-  // that happens to be named `servers`, the file keeps the legacy shape,
-  // and the legacy keys are scanned (entry names deduped, first block
-  // wins) instead.
-  const native = resolveJsonKeyPath(root, "mcp.servers");
-  const scanKeys =
-    native !== null &&
-    typeof native === "object" &&
-    !Array.isArray(native) &&
-    !looksLikeServerEntry(native)
-      ? ["mcp.servers"]
-      : JSON_MCP_TOP_LEVEL_KEYS.filter((topKey) => topKey !== "mcp.servers");
-  const seen = new Set<string>();
-  for (const topKey of scanKeys) {
-    const block = resolveJsonKeyPath(root, topKey);
-    if (block === null || typeof block !== "object" || Array.isArray(block)) continue;
-    for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
-      if (!O2B_ENTRY_KEYS.has(key) || seen.has(key)) continue;
-      seen.add(key);
-      const normalized = normalizeOnDiskEntry(value);
-      if (normalized === null) malformed.push(`${topKey}.${key}`);
-      else entries.push({ key, ...normalized });
-    }
-  }
-  if (entries.length > 0) return { kind: "entries", entries };
-  if (malformed.length > 0) {
-    return {
-      kind: "malformed",
-      reason: `Open Second Brain entries ${malformed.join(", ")} carry no usable command/args`,
-    };
-  }
-  return { kind: "none" };
-}
-
-/**
- * The two on-disk entry shapes this repo writes: `{command, args}` and
- * opencode's whole-argv form `{command: [bin, ...args]}`. Anything else
- * is not a command this probe can judge.
- */
-function normalizeOnDiskEntry(
-  value: unknown,
-): { command: string; args: ReadonlyArray<string> } | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
-  if (typeof record["command"] === "string" && record["command"].length > 0) {
-    const args = stringArgsOrEmpty(record["args"]);
-    return args === null ? null : { command: record["command"], args };
-  }
-  const argv = stringArgsOrEmpty(record["command"]);
-  if (argv !== null && argv.length > 0 && argv[0]!.length > 0) {
-    return { command: argv[0]!, args: argv.slice(1) };
-  }
-  return null;
-}
-
-/** A string array as stored, `[]` when absent, `null` when malformed. */
-function stringArgsOrEmpty(candidate: unknown): ReadonlyArray<string> | null {
-  if (candidate === undefined) return [];
-  if (!Array.isArray(candidate) || !candidate.every((a) => typeof a === "string")) return null;
-  return candidate as string[];
-}
-
-/**
- * Read the Open Second Brain entries out of a grok/codex-style TOML config, by
- * line-section and only for the value shapes `grok-config.ts` writes: a
- * quoted-string `command` and a single-line string-array `args`. Codex's
- * CLI-serialized layout has no published grammar and is not guessed at -
- * a table whose values do not parse reports `malformed`, naming it.
- */
-function extractFromTomlConfig(raw: string): CommandExtraction {
-  const tables = new Map<string, { command: string | null; args: ReadonlyArray<string> | null }>();
-  let current: string | null = null;
-  for (const rawLine of raw.split("\n")) {
-    const line = rawLine.trim();
-    if (line.startsWith("[")) {
-      const header = TOML_MCP_SERVER_HEADER.exec(line);
-      current = header !== null && O2B_ENTRY_KEYS.has(header[1]!) ? header[1]! : null;
-      continue;
-    }
-    if (current === null || line.length === 0 || line.startsWith("#")) continue;
-    const eq = line.indexOf("=");
-    if (eq <= 0) continue;
-    const field = line.slice(0, eq).trim();
-    const value = line.slice(eq + 1).trim();
-    const table = tables.get(current) ?? { command: null, args: null };
-    tables.set(current, table);
-    if (field === "command") table.command = parseTomlBasicString(value);
-    else if (field === "args") table.args = parseTomlStringArray(value);
-  }
-  const entries: RegisteredCommandEntry[] = [];
-  const malformed: string[] = [];
-  for (const [name, table] of tables) {
-    if (typeof table.command === "string" && table.command.length > 0) {
-      entries.push({ key: name, command: table.command, args: table.args ?? [] });
-    } else {
-      malformed.push(name);
-    }
-  }
-  if (entries.length > 0) return { kind: "entries", entries };
-  if (malformed.length > 0) {
-    return {
-      kind: "malformed",
-      reason: `Open Second Brain tables ${malformed.join(", ")} declare no parseable command`,
-    };
-  }
-  return { kind: "none" };
-}
-
-/** TOML basic string, or a literal string (no escapes) between single quotes. */
-function parseTomlBasicString(value: string): string | null {
-  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
-    try {
-      const parsed: unknown = JSON.parse(value);
-      return typeof parsed === "string" ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1);
-  }
-  return null;
-}
-
-function parseTomlStringArray(value: string): ReadonlyArray<string> | null {
-  if (value.length < 2 || !value.startsWith("[") || !value.endsWith("]")) return null;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "string")) return null;
-    return parsed as ReadonlyArray<string>;
-  } catch {
-    return null;
-  }
-}
-
 // ----- Write-back contract probe (t_7c01bb39) -------------------------------
 
 /**
@@ -2241,6 +2034,67 @@ export async function probeHostSkills(opts: ReadinessOptions): Promise<Readiness
   };
 }
 
+// ----- Connections probe -----------------------------------------------------
+
+/** What one connection does to the result. */
+const CONNECTION_READINESS: Readonly<Record<ConnectionStatus, ReadinessStatus>> = Object.freeze({
+  passed: READINESS_STATUS.pass,
+  failed: READINESS_STATUS.fail,
+  silent: READINESS_STATUS.unknown,
+  "not-checked": READINESS_STATUS.skipped,
+});
+
+/** What the check leaves of the budget of its probe, so that its answer comes before the cutoff. */
+const CONNECTION_MARGIN_MS = 250;
+
+/**
+ * Whether the registered servers answer and list their tools, all recorded
+ * hosts at once. A server that does not answer inside the budget is unknown,
+ * and one that could not be tried is skipped with its reason.
+ */
+export async function probeConnections(opts: ReadinessOptions): Promise<ReadinessVerdict> {
+  const startedAtMs = Date.now();
+  let recorded: number;
+  try {
+    recorded = Object.keys(readManifest(opts.vault).installs).length;
+  } catch (err) {
+    return {
+      status: READINESS_STATUS.unknown,
+      detail:
+        "install manifest could not be read, so no connection could be tried: " +
+        flattenReason((err as Error).message),
+    };
+  }
+  if (recorded === 0) {
+    return {
+      status: READINESS_STATUS.skipped,
+      detail: "install manifest records no installs; no connection to try",
+    };
+  }
+  requireMembers(opts, ["expectedTools"], "probeConnections");
+  const { checkConnections } = await import("./connection-check.ts");
+  const results = await checkConnections({
+    vault: opts.vault,
+    env: readinessEnv(opts),
+    home: opts.home ?? homedir(),
+    deadlineMs:
+      startedAtMs + (opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS) - CONNECTION_MARGIN_MS,
+    expectedTools: opts.expectedTools!,
+  });
+  const rows = results
+    .map((result) => ({ ...result, status: CONNECTION_READINESS[result.status] }))
+    .toSorted((a, b) => readinessRank(a.status) - readinessRank(b.status));
+  const counts = countByStatus(rows.map((row) => row.status));
+  const census =
+    `${counts.pass} connection(s) answered with every tool, ${counts.fail} failed, ` +
+    `${counts.unknown} did not answer in time, ${counts.skipped} not checked`;
+  const lines = rows.map(({ target, entry, status, detail }) => {
+    const said = status === READINESS_STATUS.skipped ? `not checked: ${detail}` : detail;
+    return `${target}${entry === null ? "" : ` ${entry}`}: ${flattenReason(said)}`;
+  });
+  return { status: rows[0]!.status, detail: `${census}: ${lines.join("; ")}` };
+}
+
 // ----- Runner ---------------------------------------------------------------
 
 export interface NamedProbe {
@@ -2259,6 +2113,7 @@ export const DEFAULT_PROBES: ReadonlyArray<NamedProbe> = [
   { name: READINESS_PROBE.clientVersions, fn: probeClientVersions },
   { name: READINESS_PROBE.writebackContract, fn: probeWritebackContract },
   { name: READINESS_PROBE.hostSkills, fn: probeHostSkills },
+  { name: READINESS_PROBE.connections, fn: probeConnections },
   { name: READINESS_PROBE.decisionModel, fn: probeDecisionModel },
 ];
 

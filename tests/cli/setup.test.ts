@@ -18,6 +18,7 @@ import { captureStdout, cmdSetup } from "../../src/cli/setup.ts";
 import { cmdInit, runMcpProbe } from "../../src/cli/dispatch.ts";
 import { main } from "../../src/cli/main.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -56,6 +57,7 @@ beforeEach(() => {
     OPEN_SECOND_BRAIN_CONFIG: configPath,
     OPEN_SECOND_BRAIN_STORE_ROOT: join(root, "store"),
     TMPDIR: join(root, "tmp"),
+    PATH: pathWithLauncher(),
   };
   baseline = snapshot(root);
 });
@@ -92,6 +94,7 @@ async function runSetupInProcess(args: string[]): Promise<number> {
       cmdSetup([...args, "--config", configPath], {
         cmdInit: (argv) => cmdInit(argv, (cmd) => main(cmd)),
         runMcpProbe,
+        expectedTools: async () => [],
         runMain: (cmd) => main(cmd),
       }),
     )

@@ -200,6 +200,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
   return {
     target: spec.target,
     label: spec.label,
+    ...(spec.hostKeys && { hostKeys: spec.hostKeys }),
 
     detect(env: InstallEnv): DetectResult {
       const path = spec.resolveConfigPath(env);

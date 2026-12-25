@@ -107,6 +107,7 @@ async function report(
     protectToOwner: restrictToOwner,
     searchOperations,
     platformDirsEnv: processDirsEnv(),
+    expectedTools: async () => [],
     perCheckTimeoutMs: PATIENT_MS,
     ...(answer === null
       ? {}

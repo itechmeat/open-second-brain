@@ -20,6 +20,8 @@ import { hasLegacyTree } from "../core/store/store-only.ts";
 import { InstallError } from "../core/install/types.ts";
 import type {
   ApplyResult,
+  ConnectionResult,
+  ExpectedTools,
   InstallAdapter,
   InstallEnv,
   McpPayload,
@@ -27,7 +29,7 @@ import type {
 } from "../core/install/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { INSTALL_EXIT } from "./install/install.ts";
-import { copyLines } from "./install/render.ts";
+import { connectionFailed, connectionWord, copyLines } from "./install/render.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import { processDirsEnv } from "../core/runtime/index.ts";
@@ -49,6 +51,8 @@ export interface SetupHive {
     capabilityWindow: import("../core/serving/index.ts").RuntimeCapabilityWindow | undefined;
     hostTarget: import("../core/paths/index.ts").InstallTargetId | undefined;
   }) => Promise<number>;
+  /** The tools a server of this version lists for given arguments. */
+  readonly expectedTools: ExpectedTools;
   readonly runMain: (command: string[]) => Promise<number>;
 }
 
@@ -532,7 +536,39 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     exitCode = 7;
   }
 
-  if (exitCode !== INSTALL_EXIT.runtimeError) {
+  /** Add the outcome of a connection to the report; one that failed decides the exit code. */
+  const tell = (connection: ConnectionResult) => {
+    const { entry, detail } = connection;
+    const name = entry === null ? "connection" : `connection ${entry}`;
+    const word = connectionWord(connection);
+    verification.push({ name, status: word === "passed" ? "ok" : word, details: [detail] });
+    steps.push({ name, outcome: word, output: detail });
+    if (connectionFailed(connection) && exitCode === INSTALL_EXIT.ok) {
+      exitCode = INSTALL_EXIT.mcpUnreachable;
+    }
+  };
+  if (exitCode !== INSTALL_EXIT.runtimeError && adapter !== undefined && kind.kind === "adapter") {
+    // The host is written by now: a check that breaks is a failed step of
+    // the report, never the loss of the report.
+    try {
+      const { openInstall } = await import("../core/install/index.ts");
+      const { CONNECTION_TIMEOUT_MS, checkConnections, connectionDeadline } =
+        await openInstall().connection();
+      const connections = await checkConnections({
+        vault: env.vault,
+        targets: [target],
+        env: process.env,
+        home: env.home,
+        deadlineMs: connectionDeadline(CONNECTION_TIMEOUT_MS),
+        expectedTools: hive.expectedTools,
+      });
+      connections.forEach(tell);
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
+      const detail = `the check broke off: ${(error as Error).message}`;
+      tell({ target, entry: null, status: "failed", detail });
+    }
+  } else if (exitCode !== INSTALL_EXIT.runtimeError) {
     const probe = await captureStdout(() =>
       hive.runMcpProbe({
         vault: undefined,
@@ -551,6 +587,9 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
       ...(probe.output ? { output: probe.output } : {}),
     });
     if (probe.value !== 0 && exitCode === INSTALL_EXIT.ok) exitCode = INSTALL_EXIT.runtimeError;
+    // The server was asked inside this process; what the host starts was not.
+    const detail = "the host keeps its registration in no file Open Second Brain writes";
+    tell({ target, entry: null, status: "not-checked", detail });
   }
 
   if (wrote) {

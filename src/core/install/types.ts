@@ -232,6 +232,11 @@ export interface InstallAdapter {
    */
   registeredCommands?(env: InstallEnv): ReadonlyArray<RegisteredCommand>;
   /**
+   * The keys the host keeps in an entry of ours itself, the switch that
+   * turns the entry off among them. A host without one has none in a file.
+   */
+  readonly hostKeys?: ReadonlyArray<string>;
+  /**
    * Where this runtime keeps its session logs, or `null` when it keeps
    * none.
    *

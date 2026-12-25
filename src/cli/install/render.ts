@@ -24,6 +24,7 @@ import type { FrictionDiff, FrictionMatrix } from "../../core/install/index.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import type {
   ApplyResult,
+  ConnectionResult,
   DetectResult,
   InstallPlan,
   VerifyResult,
@@ -262,12 +263,42 @@ export function renderVerifyTable(rows: ReadonlyArray<VerifyResult>): string {
   return lines.join("\n");
 }
 
+/** How each outcome of a connection is told to a person who waited for it. */
+const CONNECTION_WORDS: Readonly<Record<ConnectionResult["status"], string>> = {
+  passed: "passed",
+  failed: "failed",
+  silent: "failed",
+  "not-checked": "not checked",
+};
+
+export function connectionWord({ status }: ConnectionResult): string {
+  return CONNECTION_WORDS[status];
+}
+
+/** Whether the connection was tried and does not work, a server without an answer included. */
+export function connectionFailed({ status }: ConnectionResult): boolean {
+  return status === "failed" || status === "silent";
+}
+
+/** One line per connection, or nothing. */
+export function renderConnections(connections: ReadonlyArray<ConnectionResult>): string {
+  return connections
+    .map((connection) => {
+      const { target, entry, detail } = connection;
+      const name = entry === null ? target : `${target} ${entry}`;
+      return `connection ${name}: ${connectionWord(connection)} - ${detail}\n`;
+    })
+    .join("");
+}
+
 export function renderVerifyJson(
   rows: ReadonlyArray<VerifyResult>,
   ownership: DataOwnership | null,
+  connections: ReadonlyArray<ConnectionResult> = [],
 ): string {
   return installJson({
     targets: rows,
+    ...(connections.length === 0 ? {} : { connections }),
     ...(ownership === null ? {} : { [DATA_OWNERSHIP_KEY]: ownership }),
   });
 }

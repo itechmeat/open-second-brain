@@ -219,6 +219,8 @@ function syncState(env: InstallEnv): { mcpOk: boolean; hooksOk: boolean; anyPres
 export const grokAdapter = {
   target: TARGET,
   label: LABEL,
+  // The switch of a server, as `grok mcp disable` writes it.
+  hostKeys: ["enabled"],
 
   /**
    * The status vocabulary has a member for "this machine is not one this

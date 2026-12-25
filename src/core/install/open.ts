@@ -156,6 +156,15 @@ export interface InstallReadinessGroup extends Pick<
   "READINESS_STATUS" | "runReadinessProbes"
 > {}
 
+/** The connection group: the check that starts a registered server and asks it for its tools. */
+export interface InstallConnectionGroup
+  extends
+    Pick<
+      typeof import("./connection-check.ts"),
+      "CONNECTION_STATUS" | "CONNECTION_TIMEOUT_MS" | "checkConnections" | "connectionDeadline"
+    >,
+    Pick<typeof import("./wire-probe.ts"), "probeWire"> {}
+
 /** The resolverParity group: the comparison with the vault the Hermes plugin resolves. */
 export interface InstallResolverParityGroup extends Pick<
   typeof import("./doctor-hermes-parity.ts"),
@@ -198,6 +207,7 @@ export interface InstallGroups {
   readonly boardHost: InstallBoardHostGroup;
   readonly ownership: InstallOwnershipGroup;
   readonly readiness: InstallReadinessGroup;
+  readonly connection: InstallConnectionGroup;
   readonly resolverParity: InstallResolverParityGroup;
   readonly selftest: InstallSelftestGroup;
   readonly friction: InstallFrictionGroup;
@@ -231,6 +241,7 @@ export interface InstallHandle {
   boardHost(): Promise<InstallBoardHostGroup>;
   ownership(): Promise<InstallOwnershipGroup>;
   readiness(): Promise<InstallReadinessGroup>;
+  connection(): Promise<InstallConnectionGroup>;
   resolverParity(): Promise<InstallResolverParityGroup>;
   selftest(): Promise<InstallSelftestGroup>;
   friction(): Promise<InstallFrictionGroup>;
@@ -419,6 +430,19 @@ export function openInstall(): InstallHandle {
       return {
         READINESS_STATUS: doctorReadiness.READINESS_STATUS,
         runReadinessProbes: doctorReadiness.runReadinessProbes,
+      };
+    },
+    async connection(): Promise<InstallConnectionGroup> {
+      const [connectionCheck, wireProbe] = await Promise.all([
+        import("./connection-check.ts"),
+        import("./wire-probe.ts"),
+      ]);
+      return {
+        CONNECTION_STATUS: connectionCheck.CONNECTION_STATUS,
+        CONNECTION_TIMEOUT_MS: connectionCheck.CONNECTION_TIMEOUT_MS,
+        checkConnections: connectionCheck.checkConnections,
+        connectionDeadline: connectionCheck.connectionDeadline,
+        probeWire: wireProbe.probeWire,
       };
     },
     async resolverParity(): Promise<InstallResolverParityGroup> {

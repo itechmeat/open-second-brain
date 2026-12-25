@@ -397,6 +397,8 @@ function withoutOurTables(current: string): string | null {
 export const codexAdapter: InstallAdapter = {
   target: TARGET,
   label: LABEL,
+  // The switch of a server: https://learn.chatgpt.com/docs/config-file/config-reference
+  hostKeys: ["enabled"],
 
   detect(env: InstallEnv): DetectResult {
     const path = configPath(env);

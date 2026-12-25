@@ -892,7 +892,7 @@ export function resolveLinkOutputFormat(configPath?: string): LinkOutputFormat {
  * happens in the resolver, which fails open on unknown names.
  */
 export function resolveMcpToolProfile(configPath?: string): string | null {
-  const env = process.env["OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"]?.trim();
+  const env = callerEnv()["OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"]?.trim();
   if (env) return env;
   const raw = discoverConfig(configPath).data["mcp_tool_profile"]?.trim();
   return raw ? raw : null;

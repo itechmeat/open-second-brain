@@ -88,7 +88,7 @@ import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
 import { CliError, parseFlags, readRoutedConfigFrom } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
-import { callerCwd, startedForCheck } from "../core/runtime/connection-context.ts";
+import { callerCwd, runInConnection, startedForCheck } from "../core/runtime/connection-context.ts";
 import {
   assertDestinationOutsideView,
   NoVaultConfiguredError,
@@ -845,6 +845,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         vault,
         config,
         cwd: process.cwd(),
+        expectedTools,
         // The probes resolve `config`, so its needs decide what is composed.
         searchOperations: await searchConfigOperations(config),
       });
@@ -1563,6 +1564,43 @@ export async function resolveMcpLaunch(
     vault,
     repoRoot,
   };
+}
+
+/**
+ * The tools a server of this version lists when it is started as
+ * `o2b mcp <args>` in `env`, or null when it refuses that start. Every
+ * setting is read from `env`, the config file it names included, and the
+ * environment of this process stays as it is.
+ */
+async function expectedTools(
+  args: ReadonlyArray<string>,
+  env: Readonly<Record<string, string>>,
+): Promise<ReadonlyArray<string> | null> {
+  const { evaluateToolSurface } = await import("../mcp/tools.ts");
+  const machine = processDirsEnv();
+  const config = configPathFromEnv({ ...machine, env });
+  const connection = { id: "connection-check", env: { ...env }, cwd: machine.home };
+  const listed = async (): Promise<ReadonlyArray<string> | null> => {
+    try {
+      // The file of the arguments counts over that of the environment.
+      const launch = await resolveMcpLaunch(["--config", config, ...args], () => {});
+      if (typeof launch === "number" || launch.kind !== "serve") return null;
+      const { tools } = evaluateToolSurface({
+        scope: launch.scope,
+        serverName: launch.serverName,
+        window: launch.capabilityWindow,
+        hostTarget: launch.hostTarget,
+      });
+      return tools.filter((tool) => tool.hidden !== true).map((tool) => tool.name);
+    } catch (exc) {
+      // A server started this way ends with the same words.
+      const refusals = [CliError, ConfigReadError, NoVaultConfiguredError];
+      if (refusals.some((refusal) => exc instanceof refusal)) return null;
+      throw exc;
+    }
+  };
+  // The `--config` of the command running now is none of the server's.
+  return runInConnection(connection, () => withCommandLineConfig(undefined, listed));
 }
 
 async function cmdMcp(argv: string[]): Promise<number> {
@@ -2314,6 +2352,7 @@ async function routeCommand(command: string, given: string[]): Promise<number> {
         ).cmdSetup(rest, {
           cmdInit: (argv) => asCommandLine("init", argv, () => cmdInit(argv, runCommandLine)),
           runMcpProbe,
+          expectedTools,
           runMain: runCommandLine,
         });
       case "doctor":
@@ -2329,7 +2368,7 @@ async function routeCommand(command: string, given: string[]): Promise<number> {
       case "install-cli":
         return await cmdInstallCli(rest);
       case "install":
-        return await (await import("./install/install.ts")).cmdInstall(rest);
+        return await (await import("./install/install.ts")).cmdInstall(rest, { expectedTools });
       case "bootstrap":
         return await (await import("./bootstrap/run.ts")).cmdBootstrap(rest);
       case "update":
