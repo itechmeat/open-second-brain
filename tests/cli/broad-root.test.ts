@@ -19,7 +19,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, resolve, win32 } from "node:path";
 
 import { vaultFolder } from "../../src/cli/argparse.ts";
 import { expandTilde } from "../../src/core/paths/index.ts";
@@ -250,10 +250,11 @@ describe("a folder that is no vault", () => {
   });
 
   test("the parser reads a tilde as the core does", () => {
-    for (const given of ["~", "~/a b", "~/", "~a", "a/~", "./~", "~\\a", "/x"]) {
+    for (const given of ["~", "~/a b", "~/", "~a", "a/~", "./~", "~\\a", "/x", "C:\\x"]) {
+      const folder = expandTilde(given, process.platform, homedir());
       expect([given, vaultFolder(given)]).toEqual([
         given,
-        expandTilde(given, process.platform, homedir()),
+        win32.isAbsolute(folder) ? folder : resolve(folder),
       ]);
     }
   });

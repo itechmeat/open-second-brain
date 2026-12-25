@@ -7,12 +7,12 @@
  * via parallel suites in tests/core/config.test.ts.
  */
 
-import { callerCwd, callerEnv } from "./runtime/connection-context.ts";
+import { absoluteVaultRoot, callerCwd, callerEnv } from "./runtime/connection-context.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve, win32 } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
 import { processDirsEnv } from "./runtime/platform-dirs.ts";
@@ -425,6 +425,19 @@ export function resolveTimezone(configPath?: string): string | null {
 }
 
 /**
+ * The full path of the vault a setting names, `~` read as `home`. Never a
+ * relative one: Bun on Windows fails with `EEXIST` when it is to make a
+ * folder that is there and whose path climbs with `..` (oven-sh/bun#49972),
+ * so the second write below such a vault would fail. A full path of Windows
+ * stays as it is on every system: read elsewhere, as in a configuration
+ * carried over, it is no folder below the one the process runs in.
+ */
+export function vaultRootOf(named: string, home: string = homedir()): string {
+  const folder = expandTilde(named, process.platform, home);
+  return win32.isAbsolute(folder) ? folder : absoluteVaultRoot(folder);
+}
+
+/**
  * Resolve the vault directory.
  *
  * Order: `VAULT_DIR` env → project pointer walk-up → active profile →
@@ -436,7 +449,7 @@ export function resolveVault(
   opts: { cwd?: string; discovery?: ConfigDiscovery } = {},
 ): string | null {
   const env = process.env["VAULT_DIR"];
-  if (env) return expandTilde(env, process.platform, homedir());
+  if (env) return vaultRootOf(env);
   // Project pointer (Workspace Insight Suite, t_1375e69f): a pointer file
   // in (or above) the working directory is the most specific durable
   // artifact, so it beats the profile pointer. It counts only where this
@@ -446,7 +459,7 @@ export function resolveVault(
   // dangling targets fail soft to the next resolution step.
   const path = opts.discovery?.path ?? configPath ?? defaultConfigPath();
   const pointerVault = projectPointers(path, opts.cwd ?? callerCwd()).vault;
-  if (pointerVault !== null) return expandTilde(pointerVault, process.platform, homedir());
+  if (pointerVault !== null) return vaultRootOf(pointerVault);
   // Multi-vault profiles (v0.22.0): an active named profile overrides the
   // bare `vault` key. With no profiles registry the result is unchanged.
   // A caller that already read the config passes it, so it is not read twice.
@@ -541,9 +554,9 @@ export function machineConfiguredVault(
   home: string = homedir(),
 ): string | null {
   const profileVault = resolveActiveProfileVault(discovery.path);
-  if (profileVault) return expandTilde(profileVault, process.platform, home);
+  if (profileVault) return vaultRootOf(profileVault, home);
   const cfg = discovery.data["vault"];
-  if (cfg) return expandTilde(cfg, process.platform, home);
+  if (cfg) return vaultRootOf(cfg, home);
   return null;
 }
 
@@ -555,7 +568,7 @@ export function machineConfiguredVault(
  */
 export function configuredVaultKey(configPath?: string): string | null {
   const value = discoverConfig(configPath).data["vault"];
-  return value ? expandTilde(value, process.platform, homedir()) : null;
+  return value ? vaultRootOf(value) : null;
 }
 
 // The unconfigured identity and its guard are facts of the kernel paths

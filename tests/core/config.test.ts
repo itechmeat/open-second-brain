@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { ConfigReadError, parseSimpleYaml } from "../../src/core/paths/index.ts";
 import {
+  configuredVaultKey,
   defaultConfigPath,
   discoverConfig,
   resolveAgentName,
@@ -272,6 +273,17 @@ describe("resolveVault", () => {
     const got = resolveVault(cfg);
     expect(got).not.toBeNull();
     expect(got!.startsWith("~")).toBe(false);
+  });
+
+  // Bun on Windows fails to make a folder that is there when its path climbs with `..`.
+  test("a relative vault is the full path of its folder, wherever it is named", () => {
+    const relative = join("..", "beside", "vault");
+    const cfg = join(tmp, "config.yaml");
+    writeFileSync(cfg, `vault: ${relative}\n`);
+    expect(resolveVault(cfg)).toBe(resolve(relative));
+    expect(configuredVaultKey(cfg)).toBe(resolve(relative));
+    process.env["VAULT_DIR"] = relative;
+    expect(resolveVault(join(tmp, "missing.yaml"))).toBe(resolve(relative));
   });
 });
 

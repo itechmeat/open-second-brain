@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import {
   checkClaudeManifest,
@@ -209,6 +209,18 @@ describe("checkHermesResolverParity", () => {
     });
     expect(r?.ok).toBe(true);
     expect(r?.message).toContain("/agreed/vault");
+  });
+
+  // Needs a real Python 3 to run the plugin side (see HAS_PYTHON).
+  test.skipIf(!HAS_PYTHON)("a relative vault is one folder to both resolvers", () => {
+    const root = stubPluginResolver('def resolve_vault():\n    return "../agreed"\n');
+    const r = checkHermesResolverParity({
+      repoRoot: root,
+      config: writeConfig("../agreed"),
+      cwd: tmp,
+    });
+    expect(r?.message).toContain(resolve("../agreed"));
+    expect(r?.ok).toBe(true);
   });
 
   // Needs a real Python 3 to run the plugin side (see HAS_PYTHON).

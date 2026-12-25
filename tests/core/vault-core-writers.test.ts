@@ -32,7 +32,8 @@ import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
-import { readDeviceId, resolveDeviceId } from "../../src/core/config.ts";
+import { vaultFolder } from "../../src/cli/argparse.ts";
+import { configuredVaultKey, readDeviceId, resolveDeviceId } from "../../src/core/config.ts";
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { recordLineageObservation } from "../../src/core/audit/lineage/ledger.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
@@ -1147,7 +1148,11 @@ describe("vaults the guard does not concern", () => {
     const link = join(root, "link");
     symlinkSync(vault, link, "junction");
     linkFolder("Brain/dead-ends", ".ssh");
-    for (const spelled of [link, relative(process.cwd(), vault)]) {
+    const climbing = relative(process.cwd(), vault);
+    const relativeConfig = join(root, "relative.yaml");
+    atomicWriteFileSync(relativeConfig, `vault: ${climbing}\n`);
+    // A relative vault reaches a writer as the flag and the configuration read it.
+    for (const spelled of [link, vaultFolder(climbing), configuredVaultKey(relativeConfig)!]) {
       writeLaneText(spelled, join(spelled, "Brain", "sources", "x.md"), `# ${spelled}\n`);
       expect(read("Brain/sources/x.md")).toBe(`# ${spelled}\n`);
       expect(
