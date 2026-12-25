@@ -444,6 +444,7 @@ for (const over of ["store", "vault"] as const) {
     test("a private page is known by every spelling of its path, and by the path behind a link", async () => {
       privatePage("clinic");
       privatePage("my clinic");
+      privatePage("my_clinic+plan");
       const spelled = [
         "read **Daily/clinic.md** in full",
         "read _Daily/clinic.md_ in full",
@@ -457,6 +458,8 @@ for (const over of ["store", "vault"] as const) {
         "read `[[Daily/clinic]]` in full",
         "| [[my clinic\\|it]] | in full |",
         "read [[../Daily/clinic]] in full",
+        "read [[/Daily/clinic]] in full",
+        "read Daily/my\\_clinic+plan in full",
         "read obsidian://open?vault=vault&file=Daily%2Fmy%20clinic in full",
       ];
       for (const text of spelled) await note(90, text);
@@ -510,18 +513,32 @@ for (const over of ["store", "vault"] as const) {
         });
       decide("Which clinic", ["private"]);
       decide("Which road");
+      writeLanePage(
+        env.vault,
+        join(env.vault, "Brain", "entities", "person", "twin.md"),
+        { visibility: "private" },
+        "x\n",
+      );
+      writeLanePage(env.vault, join(env.vault, "Brain", "decisions", "twin.md"), {}, "x\n");
       await note(89, "a bed, see Brain/decisions/decision-which-clinic.md");
       await note(89, "a bed, see [it](Brain/decisions/decision-which-clinic)");
       await note(89, "a bed, see [[decisions/decision-which-clinic]]");
-      await note(88, "the way is in Brain/decisions/decision-which-road.md");
+      await note(89, "a bed, see `[[decision-which-clinic]]`");
+      await note(89, "a bed of Brain/entities/person/twin.md");
+      await note(88, "the way is in Brain/decisions/decision-which-road.md and docs/map.md");
+      await note(
+        88,
+        "the rule is Brain/preferences/pref-tabs.md, read Brain/active.md and docs/a.md",
+      );
       await note(
         88,
         "the list is in Brain/log/2026-01-01.md and https://forge.example/a/b/README.md",
       );
       const block = (await start()) ?? "";
       expect(block).toContain("the way is in");
+      expect(block).toContain("the rule is");
       expect(block).toContain("the list is in");
-      expect(block).not.toMatch(/bed|clinic/);
+      expect(block).not.toMatch(/bed|clinic|twin/);
     });
 
     test("a text that names a decision marked private later is not told", async () => {

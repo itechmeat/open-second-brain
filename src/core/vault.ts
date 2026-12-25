@@ -46,7 +46,7 @@
  * per-call channel at every reader would duplicate that, not add to it.
  */
 
-import { STORE_VAULT_DIR } from "./fs/index.ts";
+import { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "./fs/index.ts";
 import {
   existsSync,
   mkdirSync,
@@ -1794,37 +1794,58 @@ const PATH_BEGIN = /(?<=^|[^\p{L}\p{N}\p{M}/\\.%-])(?=\S)/gu;
 const PATH_MAX_CHARS = 1024;
 
 /** A path with no blank in it, whose page may be named without its ending. */
-const PLAIN_PATH = /[\p{L}\p{N}\p{M}/\\._%-]+/gu;
+const PLAIN_PATH = /[^\s()[\]<>"`|*=:;,]+/gu;
+/** What stands around a path and is no part of it. */
+const AROUND_PATH = /^['_]+|(?<![._/'!?-])[._/'!?-]+$/g;
 /** A blank or a mark a shell or Markdown text writes a backslash before. */
-const ESCAPED_MARK = /\\(?=[\s()[\]'"&*])/g;
+const ESCAPED_MARK = /\\(?=[\s()[\]'"&*_])/g;
 
 /**
  * Everything in `text` that may be meant as the path of a page: a text says
  * nowhere where a path with blanks begins, so each beginning in the line is
- * given. A path without its ending is known when no blank stands in it. Which
- * of them is a page only a look at its place can tell.
+ * given, and a backslash is read as a separator and as an escape. A path
+ * without its ending is known when no blank stands in it. Which of them is a
+ * page only a look at its place can tell.
  */
 export function pagePathsIn(text: string): ReadonlyArray<string> {
   const paths = new Set<string>();
   for (const { index } of text.matchAll(PAGE_NAME_END)) {
     const from = Math.max(text.lastIndexOf("\n", index) + 1, index - PATH_MAX_CHARS);
-    const line = text
-      .slice(from, index + ".md".length)
-      .replace(ESCAPED_MARK, "")
-      .replaceAll("\\", "/");
-    for (const begin of line.matchAll(PATH_BEGIN)) {
-      const path = line.slice(begin.index);
-      paths.add(path);
-      if (path.includes("%")) paths.add(percentDecoded(path));
+    for (const line of readings(text.slice(from, index + ".md".length))) {
+      for (const begin of line.matchAll(PATH_BEGIN)) {
+        const path = line.slice(begin.index);
+        paths.add(path);
+        if (path.includes("%")) paths.add(percentDecoded(path));
+      }
     }
   }
   for (const [plain] of text.matchAll(PLAIN_PATH)) {
-    const path = percentDecoded(plain)
-      .replaceAll("\\", "/")
-      .replace(/^_+|[._/-]+$/g, "");
-    if (path.includes("/") && !/\.md$/i.test(path)) paths.add(`${path}.md`);
+    if (plain.length > PATH_MAX_CHARS) continue;
+    for (const line of readings(percentDecoded(plain))) {
+      const path = line.replace(AROUND_PATH, "");
+      if (path.includes("/") && !/\.md$/i.test(path)) paths.add(`${path}.md`);
+    }
   }
   return [...paths];
+}
+
+function readings(text: string): ReadonlySet<string> {
+  return new Set([text, text.replace(ESCAPED_MARK, "")].map((line) => line.replaceAll("\\", "/")));
+}
+
+/**
+ * The paths in `text` below the root of the brain, from there on and each to
+ * the end of the first page it names. A page of the store is no file of the
+ * vault, so only its path can be judged.
+ */
+export function brainPathsIn(text: string): ReadonlyArray<string> {
+  const paths = pagePathsIn(text).flatMap((path) => {
+    const at = `/${path}`.indexOf(`/${BRAIN_ROOT_REL}/`);
+    if (at === -1) return [];
+    const below = path.slice(at);
+    return [below.slice(0, below.search(PAGE_NAME_END) + ".md".length)];
+  });
+  return [...new Set(paths)];
 }
 
 function percentDecoded(path: string): string {
@@ -1841,24 +1862,26 @@ function percentDecoded(path: string): string {
  */
 export function linkTargetsIn(text: string): ReadonlyArray<string> {
   return extractWikilinks(text.replace(/[`~]/g, " ").replaceAll("\\|", "|")).map((target) =>
-    target.replaceAll("\\", "/").replace(/^(?:\.{1,2}\/)+/, ""),
+    target.replaceAll("\\", "/").replace(/^(?:\.{0,2}\/)+/, ""),
   );
 }
 
-/** A path on the share of another machine, which a look at it would ask over the network. */
-const ON_A_SHARE = /^[\\/]{2}/;
+/** The machine of a path on a share, which a look at the path would ask over the network. */
+function machineOf(path: string): string | undefined {
+  return /^[\\/]{2}([^\\/]+)/.exec(path)?.[1]?.toLowerCase();
+}
 
 /** The pages of `vault`, relative to it, that `text` names by a path. */
 export function vaultPagesNamedIn(vault: string, text: string): ReadonlyArray<string> {
   const pages = new Set<string>();
   // A path may also begin above the vault: at the home folder, or beside it.
   const folder = `/${basename(vault)}/`;
-  const shared = ON_A_SHARE.test(resolve(vault));
+  const machine = machineOf(resolve(vault));
   for (const path of pagePathsIn(text)) {
     const below = `/${path}`.split(folder).at(-1)!;
     for (const file of new Set([path, below])) {
       const at = resolve(vault, file);
-      if ((ON_A_SHARE.test(at) && !shared) || !existsSync(at)) continue;
+      if (machineOf(at) !== machine || !existsSync(at)) continue;
       const page = pathInVault(vault, file);
       if (page !== null) pages.add(page);
     }

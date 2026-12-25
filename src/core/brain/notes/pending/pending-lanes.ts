@@ -42,8 +42,8 @@ import { basename, dirname, join } from "node:path";
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault } from "../../../path-safety.ts";
 import {
+  brainPathsIn,
   linkTargetsIn,
-  pagePathsIn,
   parseFrontmatter,
   readPageToReplace,
   vaultPagesNamedIn,
@@ -417,24 +417,22 @@ export function settledEntryIsPrivate(vault: string, write: SettledWrite): boole
   const at = rejected ? join(brainDirs(vault).retired, `${id}.md`) : join(vault, target);
   const path = ensureInsideVault(at, vault);
   if (!lanePageExists(vault, path)) return true;
+  const links = linkTargetsIn(reason);
+  const isPageThere = (page: string): boolean => lanePageExists(vault, join(vault, page));
+  // One with a blank may be the rest of a sentence.
+  const isPage = (page: string): boolean => !/\s/.test(page) || isPageThere(page);
   // The reason is judged as it is told: without its private regions.
   const [{ retired_reason: _, ...fields }, body] = parseLanePage(vault, path);
   const told = {
     target,
     reason: reason.replaceAll(PRIVATE_REGION_PLACEHOLDER, ""),
-    // The judge knows a path only as a text of its own, and no link in code.
-    paths: [...lanePathsIn(reason), ...vaultPagesNamedIn(vault, reason)],
-    links: linkTargetsIn(reason).map((target) => `[[${target}]]`),
+    // The judge knows a path only as a text of its own, and no link in code
+    // or by the folder of a lane.
+    paths: [...brainPathsIn(reason).filter(isPage), ...vaultPagesNamedIn(vault, reason)],
+    links: links.map((target) => `[[${target}]]`),
+    linked: links.map((target) => `${BRAIN_ROOT_REL}/${target}.md`).filter(isPageThere),
   };
   return isPrivateEntry(vault, { ...fields, told }, body);
-}
-
-/** The paths in a text below the root of the brain: a page of the store is no file of the vault. */
-function lanePathsIn(text: string): ReadonlyArray<string> {
-  return pagePathsIn(text).flatMap((path) => {
-    const at = `/${path}`.indexOf(`/${BRAIN_ROOT_REL}/`);
-    return at === -1 ? [] : [path.slice(at)];
-  });
 }
 
 /**

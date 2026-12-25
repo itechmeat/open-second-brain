@@ -375,11 +375,15 @@ for (const over of ["store", "vault"] as const) {
       }
       reject(await stage("Notes/One.md"), "repeats Brain/decisions/decision-which-clinic.md there");
       reject(await stage("Notes/Two.md"), "repeats `[[decision-which-clinic]]`");
-      reject(await stage("Notes/Three.md"), "repeats Brain/decisions/decision-which-road.md there");
-      const said = (await start()) ?? "";
-      expect(said.match(/a private note/g)).toHaveLength(2);
+      reject(await stage("Notes/Four.md"), "repeats [[decisions/decision-which-clinic]]");
+      reject(
+        await stage("Notes/Three.md"),
+        "repeats Brain/decisions/decision-which-road.md and docs/map.md there",
+      );
+      const said = `${await start()}${await start()}`;
+      expect(said.match(/a private note/g)).toHaveLength(3);
       expect(said).not.toContain("clinic");
-      expect(said).toContain("which-road.md there");
+      expect(said).toContain("which-road.md and docs/map.md there");
     });
 
     test("a batch, a stub and a source page register, the entity pages of an extraction do not", async () => {
