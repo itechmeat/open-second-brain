@@ -378,7 +378,8 @@ function withoutOurTables(current: string): string | null {
 export const codexAdapter: InstallAdapter = {
   target: TARGET,
   label: LABEL,
-  hostKeys: TABLE_HOST_KEYS,
+  // Codex starts a server in the `cwd` of its table. An update keeps no such line: it is an edit.
+  hostKeys: [...TABLE_HOST_KEYS, "cwd"],
   entriesFile: configPath,
 
   detect(env: InstallEnv): DetectResult {

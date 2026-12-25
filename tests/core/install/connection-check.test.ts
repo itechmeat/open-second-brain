@@ -249,8 +249,11 @@ describe("the connections of the recorded hosts", () => {
     const args = serving({ pages: [TOOLS], started: { file: seen, names: [] } });
     const entry = { command: process.execPath, args, cwd: vault };
     const asked: string[] = [];
-    const inFolder = async (target: string): Promise<string> => {
-      record({ [target]: mcpServers({ [FULL]: entry }) });
+    const inFolder = async (
+      target: string,
+      text = mcpServers({ [FULL]: entry }),
+    ): Promise<string> => {
+      record({ [target]: text });
       const results = await check(async (_, __, cwd) => {
         asked.push(cwd);
         return TOOLS;
@@ -258,8 +261,16 @@ describe("the connections of the recorded hosts", () => {
       expect(results).toMatchObject([{ status: CONNECTION_STATUS.passed }]);
       return (JSON.parse(readFileSync(seen, "utf8")) as { cwd: string }).cwd;
     };
-    expect([await inFolder("gemini-cli"), await inFolder("kiro")]).toEqual([vault, home]);
-    expect(asked).toEqual([vault, home]);
+    const lines = Object.entries(entry).map(
+      ([key, value]) => `${key} = ${JSON.stringify(value)}\n`,
+    );
+    const table = `[mcp_servers.${FULL}]\n${lines.join("")}`;
+    expect([
+      await inFolder("gemini-cli"),
+      await inFolder("codex", table),
+      await inFolder("kiro"),
+    ]).toEqual([vault, vault, home]);
+    expect(asked).toEqual([vault, vault, home]);
   });
 
   test("time that was over before the start is no silence of the server", async () => {
