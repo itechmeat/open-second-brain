@@ -38,6 +38,21 @@ A capture that is repeated after a crash SHALL leave the same signals, facts and
 - **WHEN** the host runs the hook twice for one session end
 - **THEN** the store holds one lifecycle line for it
 
+#### Scenario: The second firing is captured first
+
+- **WHEN** an end hook fires twice and the later entry is captured before the earlier one
+- **THEN** one line records the end, and the other parts of the end have run
+
+#### Scenario: A resume that could not be captured lies between two ends
+
+- **WHEN** a session ends, is resumed and ends again within ten minutes, and the entry of the resume is parked
+- **THEN** both ends are recorded
+
+#### Scenario: The resume between two ends was lost
+
+- **WHEN** a session ends, is resumed and ends again within ten minutes, and neither the outbox nor the log holds an event of the resume
+- **THEN** both ends are recorded, because the transcript grew between them
+
 #### Scenario: A resumed session
 
 - **WHEN** a session ends, is resumed, gets a further turn and ends again
@@ -129,6 +144,16 @@ A host SHALL start one hook of Open Second Brain at a session end. The capture, 
 
 - **WHEN** the worker dies after the capture of a session end and before the end of the session's pulse lines
 - **THEN** the next run ends the lines and writes no second capture
+
+#### Scenario: Two firings wait and nothing else
+
+- **WHEN** both firings of one end wait in the outbox
+- **THEN** the session does not count as resumed, and its pulse lines end
+
+#### Scenario: The resume was captured before the end
+
+- **WHEN** the end of a session is captured after the log already holds the start that resumed it
+- **THEN** the pulse lines and the focus of the running session stay
 
 #### Scenario: A session resumed before its end was handled
 
