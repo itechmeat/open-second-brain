@@ -221,6 +221,40 @@ describe("atomicWriteFileSync on win32: the check before the rename", () => {
     expect(readdirSync(dirname(target))).toEqual(["note.md"]);
   });
 
+  test("a sharing violation of its read is waited out like one of the rename", () => {
+    const target = join(mkTemp("o2b-atomic-retry-"), "note.md");
+    writeFileSync(target, "old\n");
+    const clock = fakeTime();
+    const read = fs.readFileSync;
+    let held = 0;
+    const spy = spyOn(fs, "readFileSync").mockImplementation(((path: string, options: object) => {
+      // Another program opened the note for itself after the first refusal.
+      if (path === target && held > 0 && held++ < 3) throw errno("EBUSY");
+      return read(path, options);
+    }) as typeof fs.readFileSync);
+    try {
+      atomicWriteFileSync(target, "new\n", {
+        expectBefore: "old\n",
+        retry: {
+          platform: "win32",
+          now: clock.now,
+          sleep: clock.sleep,
+          rename: (from, to) => {
+            if (held === 0) {
+              held = 1;
+              throw errno("EBUSY");
+            }
+            renameSync(from, to);
+          },
+        },
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(held).toBeGreaterThan(2);
+    expect(readFileSync(target, "utf8")).toBe("new\n");
+  });
+
   test("is asked before every attempt, so a refusal that comes during the backoff publishes nothing", () => {
     const dir = mkTemp("o2b-atomic-retry-");
     const target = join(dir, "entry.cmd");
