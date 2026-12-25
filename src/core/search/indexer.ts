@@ -645,20 +645,50 @@ export async function runIndex(
   return await indexInto(config, operations, opts);
 }
 
-/** The unread paths of a walk by their relative path, the first report of a path kept. */
-type UnreadPaths = Map<string, UnreadPath>;
-
-/**
- * The unread path that hides the note at `relPath`: its own, or a folder
- * above it up to the vault root. Null when nothing above it was unread, so
- * a walk that did not yield the note proves it gone.
- */
-function unreadAbove(unread: ReadonlyMap<string, UnreadPath>, relPath: string): string | null {
+/** The key of `map` that is `relPath` or a folder above it up to the vault root. */
+function nearestAbove(map: ReadonlyMap<string, unknown>, relPath: string): string | null {
   let at = relPath;
   for (;;) {
-    if (unread.has(at)) return at;
+    if (map.has(at)) return at;
     if (at === "") return null;
     at = at.slice(0, Math.max(0, at.lastIndexOf("/")));
+  }
+}
+
+/** What a walk could not look at, filled by the callbacks it is given. */
+class UnreadPaths {
+  /** By relative path, the first report of a path kept. */
+  readonly paths = new Map<string, UnreadPath>();
+  /** Folders the walk left out, with the path it was in them under. */
+  readonly #links = new Map<string, string>();
+
+  readonly note = (path: UnreadPath): void => {
+    if (!this.paths.has(path.relPath)) this.paths.set(path.relPath, path);
+  };
+
+  readonly linked = (relPath: string, walkedAs: string): void => {
+    this.#links.set(relPath, walkedAs);
+  };
+
+  /**
+   * The unread path that hides the note at `relPath`: its own, or a folder
+   * above it, also where the walk was in that folder under another path. Null
+   * when nothing above it was unread, so a walk that did not yield the note
+   * proves it gone.
+   */
+  above(relPath: string): string | null {
+    let path = relPath;
+    for (;;) {
+      const own = nearestAbove(this.paths, path);
+      if (own !== null) return own;
+      // A path the walk took lies in no folder it left out, so each turn
+      // meets the next link further down and the last one ends the search.
+      const link = nearestAbove(this.#links, path);
+      if (link === null) return null;
+      const below = path.slice(link.length + 1);
+      const walkedAs = this.#links.get(link)!;
+      path = walkedAs === "" ? below : `${walkedAs}/${below}`;
+    }
   }
 }
 
@@ -699,30 +729,7 @@ interface UnreadVerdict {
  * the notes are in the build and before any text is embedded. Throws to
  * refuse the build.
  */
-type JudgeUnread = (unread: ReadonlyMap<string, UnreadPath>, build: Store) => UnreadVerdict;
-
-/** The callbacks of a walk that fill `unread`. */
-interface UnreadCollector {
-  /** Keeps the first report of a path. */
-  readonly note: (path: UnreadPath) => void;
-  /** What was unread below `walkedAs` is unread below `relPath` as well. */
-  readonly linked: (relPath: string, walkedAs: string) => void;
-}
-
-function unreadCollector(unread: UnreadPaths): UnreadCollector {
-  const note = (path: UnreadPath): void => {
-    if (!unread.has(path.relPath)) unread.set(path.relPath, path);
-  };
-  const linked = (relPath: string, walkedAs: string): void => {
-    // A link to a folder above itself: no note was ever stored through it.
-    if (relPath.startsWith(`${walkedAs}/`)) return;
-    for (const u of [...unread.values()]) {
-      if (!u.relPath.startsWith(`${walkedAs}/`)) continue;
-      note({ relPath: relPath + u.relPath.slice(walkedAs.length), message: u.message });
-    }
-  };
-  return { note, linked };
-}
+type JudgeUnread = (unread: UnreadPaths, build: Store) => UnreadVerdict;
 
 /**
  * @param outerProgress The RUN's counter when the caller owns it.
@@ -780,7 +787,7 @@ async function indexIntoRun(
       store.setState(CHUNKER_VERSION_STATE_KEY, String(CHUNKER_VERSION));
     }
     const seen = new Set<string>();
-    const unread: UnreadPaths = new Map();
+    const unread = new UnreadPaths();
     // Changed docs declaring a frontmatter `kind`, for the tier-guard
     // post-pass (write-time-integrity-governance).
     const tieredDocs: Array<{
@@ -789,8 +796,7 @@ async function indexIntoRun(
       frontmatter: Record<string, unknown>;
     }> = [];
 
-    const collector = unreadCollector(unread);
-    for (const file of walkVault(config, operations, collector.note, collector.linked)) {
+    for (const file of walkVault(config, operations, unread.note, unread.linked)) {
       // Cooperative deadline: abort between files, never mid-write.
       // Per-file document upserts are transactional, so a tripped
       // guard leaves a consistent (partially refreshed) index.
@@ -831,7 +837,7 @@ async function indexIntoRun(
           // Bytes that were read and are no text are a fault of the note.
           const message = e instanceof SearchError ? null : unreadMessage(e);
           if (message === null) throw e;
-          collector.note({ relPath: file.relPath, message });
+          unread.note({ relPath: file.relPath, message });
           opts?.onFile?.({ path: file.relPath, kind: "error", message });
           continue;
         }
@@ -1030,10 +1036,10 @@ async function indexIntoRun(
     // A note at or below a path that could not be read is not proven gone:
     // it stays, as long as the scope rules still let it in.
     const kept = new Map<string, number>();
-    const admits = unread.size === 0 ? null : walkAdmits(config, operations);
+    const admits = unread.paths.size === 0 ? null : walkAdmits(config, operations);
     for (const [path] of existing) {
       writerLeaseCheckIn();
-      const hiddenBy = admits === null ? null : unreadAbove(unread, path);
+      const hiddenBy = admits === null ? null : unread.above(path);
       if (hiddenBy !== null && (seen.has(path) || admits?.(path) === true)) {
         countNote(kept, hiddenBy);
         continue;
@@ -1046,7 +1052,7 @@ async function indexIntoRun(
       }
     }
     const verdict = judgeUnread?.(unread, store);
-    stats.unread = unreadReport(unread, kept, verdict?.leftOut);
+    stats.unread = unreadReport(unread.paths, kept, verdict?.leftOut);
     // An unread path that concerns no indexed note is no failure. Without an
     // index to ask, a run over the whole vault cannot tell that it does not.
     const unknown = verdict?.unknown ?? (opts?.force === true && existing.size === 0);
@@ -2186,11 +2192,8 @@ async function reindexInto(
     // built: a refused rebuild has not read the store and leaves a staging
     // file an earlier run may resume. A note whose content turns out
     // unreadable is judged by the build itself, before it embeds.
-    const judgeUnread = (
-      unread: ReadonlyMap<string, UnreadPath>,
-      build: Store | null,
-    ): UnreadVerdict => {
-      if (unread.size === 0) return { leftOut: new Map(), unknown: false };
+    const judgeUnread = (unread: UnreadPaths, build: Store | null): UnreadVerdict => {
+      if (unread.paths.size === 0) return { leftOut: new Map(), unknown: false };
       // The index a stopped swap left parked is the live one.
       restoreParkedIndexUnderLock(config.dbPath, lease);
       const { skipUnreadable = false } = opts ?? {};
@@ -2199,7 +2202,7 @@ async function reindexInto(
       const hidden = notesHidden(live, unread, walkAdmits(config, operations));
       if (hidden.length > 0) {
         const accepted = typeof skipUnreadable === "function" ? skipUnreadable() : skipUnreadable;
-        if (!accepted) throw sourceUnreadable(unread, hidden);
+        if (!accepted) throw sourceUnreadable(unread.paths, hidden);
       }
       // A resumed build may hold such a note from the run it resumes.
       const built = build?.listDocuments();
@@ -2301,7 +2304,8 @@ async function reindexInto(
       // Nothing is lost with a build this run began: it was refused before it
       // embedded. One it resumed may hold embeddings of the run before, and
       // the next run adds the notes it lacks.
-      if (!resume && judging) discardStaging(newPath);
+      // A lock another run took over leaves the file at that path to it.
+      if (!resume && judging && leaseStillHeld(lease)) discardStaging(newPath);
       throw e;
     });
     if (storeError !== null) stats = { ...stats, errors: [...stats.errors, storeError] };
@@ -2596,12 +2600,12 @@ function countByUnread(notes: ReadonlyArray<HiddenNote>): ReadonlyMap<string, nu
  */
 function notesHidden(
   live: ReadonlyArray<string>,
-  unread: ReadonlyMap<string, UnreadPath>,
+  unread: UnreadPaths,
   admits: (relPath: string) => boolean,
 ): ReadonlyArray<HiddenNote> {
   const hidden: HiddenNote[] = [];
   for (const path of live) {
-    const unreadPath = unreadAbove(unread, path);
+    const unreadPath = unread.above(path);
     if (unreadPath !== null && admits(path)) hidden.push({ path, unreadPath });
   }
   return hidden;
@@ -2612,15 +2616,14 @@ function listUnread(
   config: ResolvedSearchConfig,
   operations: IndexRunOperations,
   opts: IndexVaultOptions | undefined,
-): ReadonlyMap<string, UnreadPath> {
-  const unread: UnreadPaths = new Map();
-  const collector = unreadCollector(unread);
-  for (const file of walkVault(config, operations, collector.note, collector.linked)) {
+): UnreadPaths {
+  const unread = new UnreadPaths();
+  for (const file of walkVault(config, operations, unread.note, unread.linked)) {
     opts?.safeguard?.checkpoint();
     writerLeaseCheckIn();
     operations.throwIfAborted(opts?.signal, "index");
     const message = deniedNote(file.absPath);
-    if (message !== null) collector.note({ relPath: file.relPath, message });
+    if (message !== null) unread.note({ relPath: file.relPath, message });
   }
   return unread;
 }
@@ -3753,11 +3756,10 @@ export async function indexBehindCount(
   try {
     const existing = store.listDocuments();
     const seen = new Set<string>();
-    const unread: UnreadPaths = new Map();
-    const collector = unreadCollector(unread);
+    const unread = new UnreadPaths();
     let unindexed = 0;
     let changed = 0;
-    for (const file of walkVault(config, scope, collector.note, collector.linked)) {
+    for (const file of walkVault(config, scope, unread.note, unread.linked)) {
       seen.add(file.relPath);
       const prev = existing.get(file.relPath);
       if (prev?.mtime === Math.floor(file.stat.mtimeMs / 1000) && prev.size === file.stat.size) {
@@ -3765,20 +3767,20 @@ export async function indexBehindCount(
       }
       // The next run cannot take up a note it is not allowed to read.
       const message = deniedNote(file.absPath);
-      if (message !== null) collector.note({ relPath: file.relPath, message });
+      if (message !== null) unread.note({ relPath: file.relPath, message });
       else if (prev === undefined) unindexed++;
       else changed++;
     }
     const kept = new Map<string, number>();
-    const admits = unread.size === 0 ? null : walkAdmits(config, scope);
+    const admits = unread.paths.size === 0 ? null : walkAdmits(config, scope);
     let deleted = 0;
     for (const path of existing.keys()) {
-      const hiddenBy = admits === null ? null : unreadAbove(unread, path);
+      const hiddenBy = admits === null ? null : unread.above(path);
       if (hiddenBy !== null && (seen.has(path) || admits?.(path) === true)) {
         countNote(kept, hiddenBy);
       } else if (!seen.has(path)) deleted++;
     }
-    const keeping = unreadReport(unread, kept).filter((u) => u.kept > 0);
+    const keeping = unreadReport(unread.paths, kept).filter((u) => u.kept > 0);
     return Object.freeze({
       behind: unindexed + changed + deleted,
       unindexed,

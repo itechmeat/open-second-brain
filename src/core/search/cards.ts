@@ -570,17 +570,17 @@ export function withOpenInstants(
 }
 
 /**
- * Whether an answer computed earlier over these chunks may still show the
- * authoring instants the index holds for them: below local reach a page that
- * no longer states its instant openly takes the answer out of use.
+ * The authoring instants a ranking of these rows may use for this caller, as
+ * one text to compare; undefined at local reach, where the index decides.
  */
-export function storedInstantsOpen(
-  chunkIds: ReadonlyArray<number>,
+export function openInstantsOf(
+  { cards, results }: Pick<SearchOutcome, "cards" | "results">,
   ctx: Pick<HitDetailsContext, "store"> & Parameters<typeof withOpenInstants>[1],
-): boolean {
-  const stored = ctx.store.hydrateChunkRefs(chunkIds);
-  const open = withOpenInstants(stored, ctx);
-  return [...stored].every(([id, row]) => open.get(id)?.authoredAt === row.authoredAt);
+): string | undefined {
+  if (resolvedTransportReach(ctx.transportReach) === TRANSPORT_REACH.local) return undefined;
+  const ids = (cards ?? results).map((row) => row.chunkId);
+  const rows = withOpenInstants(ctx.store.hydrateChunkRefs(ids), ctx);
+  return JSON.stringify(ids.map((id) => rows.get(id)?.authoredAt ?? null));
 }
 
 /**

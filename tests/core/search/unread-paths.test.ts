@@ -233,11 +233,19 @@ describe("a refresh", () => {
     restore = denyReads(["deep", "one.md"].map((rel) => join(vault, "A", rel)));
     const stats = await indexVault(config);
     expect(unreadOf(stats)?.filter((u) => u.kept > 0)).toEqual([
-      { path: "Projects/deep", kept: 1, leftOut: undefined },
-      { path: "Projects/one.md", kept: 1, leftOut: undefined },
+      { path: "A/deep", kept: 1, leftOut: undefined },
+      { path: "A/one.md", kept: 1, leftOut: undefined },
     ]);
     const kept = (await indexed()).filter((path) => path.startsWith("Projects/"));
     expect(kept).toEqual(["Projects/deep/five.md", "Projects/one.md"]);
+  });
+
+  test("keeps them through a link inside that folder as well", async () => {
+    writeSymlink(vault, "Projects/deep/up", join(vault, "Projects"));
+    writeSymlink(vault, "A", join(vault, "Projects/deep"));
+    restore = denyReads([join(vault, "A/five.md")]);
+    await indexVault(config);
+    expect(await indexed()).toContain("Projects/deep/five.md");
   });
 
   test("a note that cannot be read is kept and named once", async () => {

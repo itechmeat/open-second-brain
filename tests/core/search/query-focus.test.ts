@@ -322,8 +322,7 @@ describe.skipIf(!sqliteVecLoadable())("sentences are read by Unicode property", 
       ["the harbour\n\nwhere is the lantern?", "where is the lantern?"],
       ["Answer in one line.\nwhere is the lantern?", "where is the lantern?"],
       ['Say "yes."\nwhere is the lantern?', "where is the lantern?"],
-      ["Where is the lantern of\nHamburg?", "Where is the lantern of Hamburg?"],
-      ["Where is the lantern?\n\nHamburg?", "Where is the lantern?"],
+      ["Where is the lantern?\n- the harbour\nThoughts?", "Where is the lantern?"],
     ] as const) {
       sent.length = 0;
       // One search after the other: the record is read between them.

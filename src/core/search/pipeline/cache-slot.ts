@@ -397,6 +397,8 @@ export interface CacheProbe {
   /** Null when the cache could not be reached; nothing is written back. */
   readonly slot: CacheSlot | null;
   readonly hit: SearchOutcome | null;
+  /** The instants {@link hit} was ranked with (`CachedOutcome`). */
+  readonly rankedInstants?: string | undefined;
 }
 
 export interface CacheProbeInput {
@@ -498,17 +500,32 @@ export function probeQueryCache(input: CacheProbeInput): CacheProbe {
       `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}${policy.wantSemantic ? queryFocusSuffix(input) : ""}`,
     );
     const hit = getCachedOutcome(store, key, generation, ttlMs, Date.now());
-    return { slot: { key, generation, ttlMs }, hit };
+    return {
+      slot: { key, generation, ttlMs },
+      hit: hit?.outcome ?? null,
+      rankedInstants: hit?.rankedInstants,
+    };
   } catch {
     return { slot: null, hit: null };
   }
 }
 
 /** Write the computed outcome back. Best-effort: never fails a search. */
-export function persistCachedOutcome(store: Store, slot: CacheSlot, outcome: SearchOutcome): void {
+export function persistCachedOutcome(
+  store: Store,
+  slot: CacheSlot,
+  outcome: SearchOutcome,
+  rankedInstants: () => string | undefined,
+): void {
   try {
     store.queryCacheSweep(slot.generation, Date.now() - slot.ttlMs);
-    putCachedOutcome(store, slot.key, slot.generation, outcome, Date.now());
+    putCachedOutcome(
+      store,
+      slot.key,
+      slot.generation,
+      { outcome, rankedInstants: rankedInstants() },
+      Date.now(),
+    );
   } catch {
     // Cache persistence is best-effort; never fail a search on it.
   }

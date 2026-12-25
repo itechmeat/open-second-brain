@@ -16,6 +16,7 @@
  */
 
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { statSync, utimesSync } from "node:fs";
 
 import { expandHit } from "../../../src/core/search/cards.ts";
@@ -392,10 +393,25 @@ test("nor in a cached one, once a page keeps its instant to itself", async () =>
     });
     return out.results.find((r) => r.path === GUIDE)!.score;
   };
+  /** When each stored answer was computed. */
+  const cachedAt = () => {
+    const db = new Database(tmp.dbPath, { readonly: true });
+    try {
+      return db.query("SELECT created_at FROM query_cache").all();
+    } finally {
+      db.close();
+    }
+  };
   const open = await score();
   expect(await score()).toBe(open);
   writeGuide(`<private>\n${line}\n</private>\n`);
-  expect(await score()).not.toBe(open);
+  const hidden = await score();
+  expect(hidden).not.toBe(open);
+  // That answer holds nothing private, so it is served from the cache.
+  const stored = cachedAt();
+  setSystemTime(new Date("2026-05-20T00:00:30Z"));
+  expect(await score()).toBe(hidden);
+  expect(cachedAt()).toEqual(stored);
 });
 
 test("a date made private since the last run is kept back", async () => {

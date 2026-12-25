@@ -189,9 +189,8 @@ function unwrapped(text: string): string {
  * The part of a long query that is embedded: of the sentences of
  * {@link MIN_SENTENCE_WORDS} words the last one that ends in a question
  * mark, else the last one, else the last {@link LONG_QUERY_CHARS} characters.
- * A shorter question takes in the open line above it, whose last word it may
- * be. Sentences and words are those of `Intl.Segmenter` without a locale, so
- * no language is read by a rule of its own.
+ * Sentences and words are those of `Intl.Segmenter` without a locale, so no
+ * language is read by a rule of its own.
  */
 function focusOf(query: string): { readonly text: string; readonly part: QueryPart } {
   const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
@@ -204,14 +203,8 @@ function focusOf(query: string): { readonly text: string; readonly part: QueryPa
     return false;
   };
   const sentences = Array.from(segmenter.segment(query), ({ segment }) => segment.trim());
-  for (let at = sentences.length - 1; at >= 0; at--) {
-    let question = sentences[at]!;
-    if (!endsInQuestionMark(question)) continue;
-    for (let above = at - 1; !saysEnough(question) && endsOpen(sentences[above] ?? ""); above--) {
-      question = `${sentences[above]} ${question}`;
-    }
-    if (saysEnough(question)) return { text: question, part: "question" };
-  }
+  const question = sentences.findLast((s) => endsInQuestionMark(s) && saysEnough(s));
+  if (question !== undefined) return { text: question, part: "question" };
   const sentence = sentences.findLast(saysEnough);
   if (sentence !== undefined) return { text: sentence, part: "sentence" };
   return { text: [...query.trim()].slice(-LONG_QUERY_CHARS).join(""), part: "end" };
