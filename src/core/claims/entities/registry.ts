@@ -63,9 +63,11 @@ import {
   conflictClaimants,
   ENTITY_CONFLICT_KIND,
   findEntityConflict,
+  mayNameEntity,
   parseEntityFile,
   type EntityIndex,
 } from "./index-builder.ts";
+export { mayNameEntity } from "./index-builder.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { writeLockedEntity } from "./locked-write.ts";
 import {
@@ -88,8 +90,11 @@ import {
 } from "./types.ts";
 import {
   assertLaneWrite,
+  isPrivateFrontmatter,
+  laneEntryInPrivate,
   lanePageExists,
   laneStoreStamp,
+  parseLanePage,
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { lanePagesInStore, type LaneEntrySnapshot } from "../../store/lane-entry-store.ts";
@@ -966,6 +971,23 @@ function missingEndpoint(index: EntityIndex, ref: EntityRef, untrustedOrigin: bo
     `${base} - ${quarantined.id} holds that name in quarantine, where an untrusted source ` +
     "introduced it. Release it (entity archive --restore) to relate it."
   );
+}
+
+/**
+ * {@link relateEntities} for an edge the product or an agent chose: `null`,
+ * and nothing written, when it would name a private entity on an open page
+ * ({@link mayNameEntity}).
+ */
+export function relateEntitiesUnasked(
+  vault: string,
+  input: RelateEntitiesInput,
+): BrainEntity | null {
+  const index = buildEntityIndex(vault);
+  const untrusted = input.untrustedOrigin === true;
+  const from = resolveWriteTarget(index, input.from, untrusted);
+  const to = resolveWriteTarget(index, input.to, untrusted);
+  if (from !== null && to !== null && !mayNameEntity(vault, from, to)) return null;
+  return relateEntities(vault, input);
 }
 
 export function relateEntities(vault: string, input: RelateEntitiesInput): BrainEntity {

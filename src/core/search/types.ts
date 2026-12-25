@@ -304,6 +304,39 @@ export interface HeldChunkReport {
   readonly items: ReadonlyArray<HeldChunkReportItem>;
 }
 
+/** Why text stays out of a request to an embedding provider on another machine. */
+export const EMBEDDING_WITHHELD_REASON = Object.freeze({
+  /** The page is reserved: marked private, or it quotes a private note. */
+  private: "private",
+  /** The page's visibility cannot be read, or is written in a form this version does not know. */
+  unreadable: "unreadable",
+  /** A log page or a compiled digest, which readers elsewhere never get. */
+  internal: "internal",
+  /** Only the parts that carry a private region of the page stay out. */
+  region: "region",
+} as const);
+
+export type EmbeddingWithheldReason =
+  (typeof EMBEDDING_WITHHELD_REASON)[keyof typeof EMBEDDING_WITHHELD_REASON];
+
+/**
+ * What the index keeps from an embedding provider on another machine, as
+ * counts and never as names. Only chunks without a vector count: a page
+ * whose vectors were computed earlier is still found by meaning.
+ */
+export interface EmbeddingWithheld {
+  /** Pages with at least one chunk that stays out. */
+  readonly pages: number;
+  /** Records of the brain store that stay out. */
+  readonly records: number;
+  /** Chunks of those pages and records. */
+  readonly chunks: number;
+  /** The pages by reason; a reason no page has is absent. */
+  readonly reasons: Readonly<Partial<Record<EmbeddingWithheldReason, number>>>;
+  /** The counts as one sentence for a person. */
+  readonly detail: string;
+}
+
 export interface IndexStats {
   readonly added: number;
   readonly updated: number;
@@ -330,6 +363,8 @@ export interface IndexStats {
    * exactly when {@link embeddingsHeld} is.
    */
   readonly heldChunks?: ReadonlyArray<HeldChunkRecord>;
+  /** What the embedding phase kept from the provider; absent when nothing was. */
+  readonly embeddingsWithheld?: EmbeddingWithheld;
   readonly errors: ReadonlyArray<{
     readonly path: string;
     readonly message: string;
@@ -547,6 +582,8 @@ export interface IndexStatusSnapshot {
    * they are absent too. The list is capped; `total` names the whole.
    */
   readonly heldChunks?: HeldChunkReport;
+  /** What stays out of embedding because the provider is another machine; absent when nothing does. */
+  readonly embeddingWithheld?: EmbeddingWithheld;
   readonly warnings: ReadonlyArray<string>;
 }
 
@@ -569,10 +606,12 @@ export interface IndexStatusSnapshot {
 export type PendingVectorCensus =
   | {
       readonly verdict: "measured";
-      /** Chunks with no row in `embeddings`. */
+      /** Chunks with no row in `embeddings` that the configuration owes one. */
       readonly pending: number;
       /** Chunks the index holds at all. */
       readonly chunks: number;
+      /** What stays out on purpose, and is not pending; absent when nothing does. */
+      readonly withheld?: EmbeddingWithheld;
     }
   | {
       /** No count was taken; the index was absent or would not open. */

@@ -19,7 +19,11 @@ import { runNeighbourRelevant } from "../../src/core/delivery/agent-context/neig
 import { resolveDecisionModelConfig } from "../../src/core/decision-model/config.ts";
 import { MIN_REQUEST_MS } from "../../src/core/decision-model/request-floor.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
-import { type FakeSystemOne, startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
+import {
+  FakeDecisionProvider,
+  type FakeSystemOne,
+  startFakeSystemOne,
+} from "../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
@@ -108,5 +112,63 @@ describe("the neighbour lane's decision wait", () => {
     expect(server.requests).toHaveLength(1);
     expect(out.applied).toBe(false);
     expect(out.judged.size).toBe(0);
+  });
+
+  test("a private update goes to a model on this machine, and to none behind a proxy", async () => {
+    const vault = mkdtempSync(join(tmpdir(), "o2b-neighbour-proxied-"));
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    dirs.push(vault);
+    const direct = { O2B_TEST_WAIT_KEY: FAKE_DECISION_KEY };
+    const config = resolveDecisionModelConfig(
+      {
+        protectToOwner: restrictToOwner,
+        markSource: processDirsEnv(),
+        env: direct,
+        config: {
+          decision_model_enabled: "true",
+          decision_model_provider: "compatible",
+          decision_model_base_url: "http://127.0.0.1:9/v1",
+          decision_model_id: "nb-model",
+          decision_model_env_key: "O2B_TEST_WAIT_KEY",
+          decision_model_uses: "neighbour_relevant:enforce",
+        },
+        vault,
+        thresholdsPath: null,
+        resolveSecret: resolveNamedSecret,
+      },
+      defaultConfigPath(),
+    );
+    const update = (record: string, isPrivate: boolean) => ({
+      record,
+      kind: "decision",
+      topic: "01KA0000000000000000000001",
+      topicTitle: isPrivate ? "Closed title" : "Shard writer",
+      text: isPrivate ? "closed update" : "open update",
+      seq: 1,
+      device: "dev-b",
+      agent: "neighbour",
+      private: isPrivate,
+      titlePrivate: isPrivate,
+    });
+    for (const [env, closed] of [
+      [direct, true],
+      [{ ...direct, HTTP_PROXY: "http://proxy.example:3128" }, false],
+    ] as const) {
+      const provider = new FakeDecisionProvider({ answer: () => 0.9 });
+      await runNeighbourRelevant({
+        protectToOwner: restrictToOwner,
+        config,
+        candidates: [update("rec-1", true), update("rec-2", false)],
+        prompt: "Work.",
+        remainingMs: 5000,
+        env,
+        provider,
+        resolveSecret: resolveNamedSecret,
+      });
+      const asked = JSON.stringify(provider.requests);
+      expect(asked).toContain("open update");
+      expect(asked.includes("closed update")).toBe(closed);
+      expect(asked.includes("Closed title")).toBe(closed);
+    }
   });
 });

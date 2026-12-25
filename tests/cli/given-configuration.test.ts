@@ -11,6 +11,7 @@ import {
   anyFileHolding,
   brainEntries,
   makeTwoBrains,
+  yesterday,
   type TwoBrains,
 } from "../helpers/two-brains.ts";
 
@@ -58,11 +59,13 @@ describe("a command given a configuration", () => {
   });
 
   test("retires a rule of that brain, its receipt included", async () => {
-    const b = (brains = makeTwoBrains());
+    const b = (brains = makeTwoBrains({ day: yesterday() }));
     await onGiven(b, ["dream", "run"]);
     const rule = "Brain/preferences/pref-topic-given.md";
     await onGiven(b, ["brain", "lifecycle", "tombstone", rule, "--reason", "replaced"]);
-    expect(await onGiven(b, ["brain", "decision", "history"])).toContain("ret-topic-given");
+    expect(await onGiven(b, ["brain", "decision", "history"])).toContain(
+      `${rule}: status:unconfirmed -> status:tombstoned (tombstone)`,
+    );
   });
 
   test("indexes and searches that brain, its records of use included", async () => {

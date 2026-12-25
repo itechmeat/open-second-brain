@@ -106,3 +106,21 @@ test("a frozen vault refuses --write and leaves every note untouched; a dry run 
 
   expect((await runCli(["brain", "unfreeze"], { env: env() })).returncode).toBe(0);
 });
+
+test("the folder of a private note is written onto a private page only", async () => {
+  mkdirSync(join(vault, "Clinic folder"), { recursive: true });
+  const secret = join(vault, "Clinic folder", "visit.md");
+  const open = join(vault, "Brain", "notes", "index.md");
+  const hidden = join(vault, "Brain", "notes", "diary.md");
+  for (const mark of ["visibility: private", '"visibility": private']) {
+    writeFileSync(secret, `---\n${mark}\n---\n# Visit\n`);
+    writeFileSync(open, "Links: [[alpha]], [[visit]].\n");
+    writeFileSync(hidden, "---\nvisibility: private\n---\n[[visit]]\n");
+    const r = await runCli(["brain", "links", "normalize", "--mode", "full", "--write"], {
+      env: env(),
+    });
+    expect(r.returncode).toBe(0);
+    expect(readFileSync(open, "utf8")).toBe("Links: [[Brain/notes/alpha]], [[visit]].\n");
+    expect(readFileSync(hidden, "utf8")).toContain("[[Clinic folder/visit]]");
+  }
+});

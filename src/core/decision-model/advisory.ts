@@ -15,10 +15,11 @@
 import { readFileSync } from "node:fs";
 
 import { discoverConfigAt } from "../paths/index.ts";
-import { remoteDenyVisibilityTokens } from "../paths/index.ts";
+import { declaresVisibilityUnclearly, plainVisibilityTokens } from "../paths/index.ts";
 import { privateRegionTexts } from "../redactor.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { parseFrontmatterText } from "../vault.ts";
 import { decisionModelModeFor, resolveDecisionModelConfig } from "./config.ts";
+import { decisionTextLeavesMachine, type TextDestination } from "./state.ts";
 import type { ResolvedDecisionModelConfig } from "./config-types.ts";
 import type { DecisionModelUse, DecisionProvider } from "./contract.ts";
 import type { OwnerProtection } from "../brain/secrets/index.ts";
@@ -116,25 +117,46 @@ export interface PageEgressFacts {
   readonly visibility: ReadonlyArray<string> | null;
   /** The page's own `<private>` regions, or null when unreadable. */
   readonly privateRegions: ReadonlyArray<string> | null;
+  /**
+   * Whether a sentence another page repeats from this one may be sent. A
+   * copy does not say where on the page it stood, so a page with a private
+   * region gives none to a model on another machine.
+   */
+  readonly quotable: boolean;
 }
 
-const UNREADABLE: PageEgressFacts = Object.freeze({ visibility: null, privateRegions: null });
+const UNREADABLE: PageEgressFacts = Object.freeze({
+  visibility: null,
+  privateRegions: null,
+  quotable: false,
+});
 
 /**
- * Visibility and private regions of the page at `absPath`. Anything that
- * cannot be read resolves to null facts, which the state builder never
- * sends.
+ * What of the page at `absPath` may be sent to the model `to` names; without
+ * one the text is taken to leave the machine.
+ * Anything that cannot be read resolves to null facts, which the state
+ * builder never sends, and so does a page whose visibility cannot be told
+ * when the text leaves the machine. `stored` is the text of a page the store
+ * holds, which has no file.
  */
-export function pageEgressFacts(absPath: string | null): PageEgressFacts {
+export function pageEgressFacts(
+  absPath: string | null,
+  to: TextDestination | null = null,
+  stored?: string,
+): PageEgressFacts {
   if (absPath === null) return UNREADABLE;
   try {
-    const [meta] = parseFrontmatter(absPath);
-    const text = readFileSync(absPath, "utf8");
+    const text = stored ?? readFileSync(absPath, "utf8");
+    const [meta] = parseFrontmatterText(text);
+    const leaves = decisionTextLeavesMachine(to);
+    if (leaves && declaresVisibilityUnclearly(text)) return UNREADABLE;
+    const privateRegions = privateRegionTexts(text);
     // The tokens fold in an informal privacy marker's reservation
     // (paths/privacy-markers.ts), so a marker-only page cannot leave.
     return {
-      visibility: remoteDenyVisibilityTokens(meta),
-      privateRegions: privateRegionTexts(text),
+      visibility: plainVisibilityTokens(meta),
+      privateRegions,
+      quotable: !leaves || privateRegions.length === 0,
     };
   } catch {
     return UNREADABLE;

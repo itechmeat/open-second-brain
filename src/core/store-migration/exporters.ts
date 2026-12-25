@@ -93,6 +93,7 @@ import {
   type SignalsFold,
 } from "../store/fold-signals.ts";
 import { foldPreferences } from "../store/fold-preferences.ts";
+import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { formatFrontmatter, parseFrontmatterWithNotices } from "../vault.ts";
 import { migratedMark, type MigratedMark } from "./migration-records.ts";
@@ -435,6 +436,21 @@ function preferenceBody(
 /** The folders {@link exportPreferences} writes to. */
 const PREFERENCE_PAGE_DIRS = [BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL];
 
+/**
+ * Whether the open page of a preference would name a private successor: the
+ * link carries its principle, and the record of the retire kept it whole. The
+ * page is written without it, as the retire itself writes it (`moveToRetired`).
+ */
+function linksPrivateSuccessor(
+  fold: ReturnType<typeof foldPreferences>,
+  frontmatter: FrontmatterMap,
+): boolean {
+  const link = frontmatter["superseded_by"];
+  if (typeof link !== "string" || isPrivateFrontmatter(frontmatter)) return false;
+  const successor = fold.preferences.get(link.replace(/^\[\[|\]\]$|\|.*$/gs, ""));
+  return successor !== undefined && isPrivateFrontmatter(successor.fields);
+}
+
 /** Rewrite every preference `ids` names from the fold of `all`. */
 function exportPreferences(
   vault: string,
@@ -462,6 +478,7 @@ function exportPreferences(
     // the body the fields render when there is no page.
     const { [PREFERENCE_TEXT_FIELD]: text, ...fields } = state.fields;
     const frontmatter = { ...fields, ...state.counters } as FrontmatterMap;
+    if (linksPrivateSuccessor(fold, frontmatter)) delete frontmatter["superseded_by"];
     const keepBody = [target, other].find((p) => existsSync(p));
     const body = preferenceBody(frontmatter, text, isRetired, keepBody, bodies);
     write(vault, target, formatFrontmatter(frontmatter, body), before);

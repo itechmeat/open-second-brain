@@ -1053,6 +1053,8 @@ describe("parseFrontmatterText round-trips what formatFrontmatter writes", () =>
     [{}, "---\n---\n\nbody"],
     [{}, "---"],
   ])("map %j, body %j", (map, body) => {
-    expect(parseFrontmatterText(formatFrontmatter(map, body))).toEqual([map, body]);
+    const [fields, text] = parseFrontmatterText(formatFrontmatter(map, body));
+    // The fields alone: a body that opens with a head of its own leaves a verdict beside them.
+    expect([Object.fromEntries(Object.entries(fields)), text]).toEqual([map, body]);
   });
 });

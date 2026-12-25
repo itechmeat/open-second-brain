@@ -528,6 +528,11 @@
       "failSoft": true
     },
     {
+      "name": "privacyMarkerCheck",
+      "module": "src/core/brain/doctor/privacy-marker-check.ts",
+      "failSoft": true
+    },
+    {
       "name": "migrationCheck",
       "module": "src/core/brain/doctor/migration-check.ts",
       "failSoft": true
@@ -617,6 +622,11 @@
     {
       "name": "mcpTokenAgentCheck",
       "module": "src/core/brain/doctor/mcp-token-agent-check.ts",
+      "failSoft": true
+    },
+    {
+      "name": "privacyMarkerCheck",
+      "module": "src/core/brain/doctor/privacy-marker-check.ts",
       "failSoft": true
     }
   ]

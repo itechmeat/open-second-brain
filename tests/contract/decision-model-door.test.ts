@@ -161,7 +161,13 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./request-floor.ts": { values: ["mayStartRequest"], types: [] },
   "./run.ts": { values: ["runDecision"], types: ["BuiltDecisionState", "DecisionRunResult"] },
   "./state.ts": {
-    values: ["buildCandidateState", "clip", "estimateTokens", "mayLeaveMachine"],
+    values: [
+      "buildCandidateState",
+      "clip",
+      "decisionTextLeavesMachine",
+      "estimateTokens",
+      "mayLeaveMachine",
+    ],
     types: ["CandidateStateResult", "StateCandidate"],
   },
   "./thresholds-fit.ts": { values: ["runThresholdFit"], types: [] },
@@ -219,7 +225,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const VALUE_COUNT = 90;
+const VALUE_COUNT = 91;
 const TYPE_COUNT = 33;
 const PRIVATE_NAME = "resetThresholdsStoreCache";
 

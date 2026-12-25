@@ -62,6 +62,27 @@ describe("lintConsolidate — fix-merged-link", () => {
     expect(content).toContain("[[pref-canon#section]]");
   });
 
+  for (const mark of ["visibility: private", '"visibility": private']) {
+    test(`an open page keeps its link when it would name a page with ${mark}`, () => {
+      const [key, value] = mark.split(": ") as [string, string];
+      writePref("secretmark", { topic: "x", principle: "y", [key]: value });
+      writePref("dup", { topic: "x", principle: "y", merged_into: "pref-secretmark" });
+      const open = join(vault, "Brain", "preferences", "pref-open.md");
+      const own = join(vault, "Brain", "preferences", "pref-own.md");
+      writeFileSync(open, "---\nid: pref-open\n---\nsee [[pref-dup]]\n");
+      writeFileSync(own, `---\nid: pref-own\n${mark}\n---\nsee [[pref-dup]]\n`);
+
+      const report = lintConsolidate(vault, { policy: testRulePolicy, apply: true });
+      expect(readFileSync(open, "utf8")).toContain("see [[pref-dup]]");
+      expect(report.unresolved.map((link) => [link.path, link.target])).toEqual([
+        [open, "pref-dup"],
+      ]);
+      expect(JSON.stringify(report.unresolved)).not.toContain("secretmark");
+      // A private page may name it.
+      expect(readFileSync(own, "utf8")).toContain("see [[pref-secretmark]]");
+    });
+  }
+
   test("an escaped bracket names no link to converge", () => {
     // `\[[pref-dup]]` is literal text by the odd-backslash-run rule every
     // link reader applies; a merge over its target would mutate bytes

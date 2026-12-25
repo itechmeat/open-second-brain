@@ -112,32 +112,35 @@ describe("detectTensionsInVault", () => {
     expect(listTensions(vault)[0]!.detectedCount).toBe(2);
   });
 
-  test("a tension drafted from a marker-only note carries the reserved token", () => {
-    // One side reserves itself under the informal key only - no
-    // `visibility:` line anywhere in the corpus - so the derived tension
-    // page inherits the reservation through the marker union or not at all.
-    writeConfig("\nnotes:\n  read_paths:\n    - Notes\n");
-    writeMd(
-      "Notes/tabs.md",
-      "---\nid: note-tabs\naccess: private\n---\nAlways use tabs for indentation in source files.\n",
-    );
-    writeMd(
-      "Notes/spaces.md",
-      "---\nid: note-spaces\n---\nNever use tabs for indentation in source files.\n",
-    );
-    const res = detectTensionsInVault(vault, {
-      policy: testRulePolicy,
-      platformDirsEnv: processDirsEnv(),
-      noteWalk: tensionNoteWalk(testRulePolicy),
-      resolveAgentName,
-      agent: "tester",
-      configPath: defaultConfigPath(),
-    });
-    expect(res.created).toBe(1);
-    const persisted = listTensions(vault);
-    expect(persisted.length).toBe(1);
-    expect(persisted[0]!.visibility).toEqual([REMOTE_DENY_VISIBILITY_TOKEN]);
-  });
+  test.each([["access: private"], ['"visibility": private']])(
+    "a tension drafted from a note marked %s alone carries the reserved token",
+    (mark) => {
+      // One side reserves itself under the informal key only - no
+      // `visibility:` line anywhere in the corpus - so the derived tension
+      // page inherits the reservation through the marker union or not at all.
+      writeConfig("\nnotes:\n  read_paths:\n    - Notes\n");
+      writeMd(
+        "Notes/tabs.md",
+        `---\nid: note-tabs\n${mark}\n---\nAlways use tabs for indentation in source files.\n`,
+      );
+      writeMd(
+        "Notes/spaces.md",
+        "---\nid: note-spaces\n---\nNever use tabs for indentation in source files.\n",
+      );
+      const res = detectTensionsInVault(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        noteWalk: tensionNoteWalk(testRulePolicy),
+        resolveAgentName,
+        agent: "tester",
+        configPath: defaultConfigPath(),
+      });
+      expect(res.created).toBe(1);
+      const persisted = listTensions(vault);
+      expect(persisted.length).toBe(1);
+      expect(persisted[0]!.visibility).toEqual([REMOTE_DENY_VISIBILITY_TOKEN]);
+    },
+  );
 
   test("an unconfigured vault (no read_paths) scans nothing and creates nothing", () => {
     // No notes block at all: default read_paths is empty.

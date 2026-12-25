@@ -837,12 +837,14 @@ Each runs only when something shows that the owner makes the call:
    the owner's statement "I make this call". An agent never writes it:
    the pre-tool hook refuses a command of an agent that holds it.
 3. **On a scratch brain** it runs with no more ado: every folder of the
-   brain (the store, the vault, the folder of the pages) lies in a
-   temporary folder of the machine, or its machine config says
-   `scratch_brain: true`. Links are followed, those of the store's two
-   partitions too. Neither counts for the brain that the account's
-   own config file names, so a temporary config that points at a real
-   vault makes nothing scratch. A second real brain, which another config
+   brain (the store, the vault, the folder of the pages) and the server's
+   token map beside the machine config lie in a temporary folder of the
+   machine, or that config says `scratch_brain: true`. Links are
+   followed, those of the store's two partitions too, and so is the
+   marker of a store that moved. Neither counts for the brain that the
+   account's own config file names, so a temporary config that points at
+   a real vault makes nothing scratch, nor for a config in the folder of
+   that file, which shares its token map. A second real brain, which another config
    file names, has no such protection: a call whose `TMPDIR` is a folder
    above it takes it for a scratch one.
 
@@ -1290,7 +1292,7 @@ o2b brain session-grep        --query <text> [--session-id <id>] [--limit <n>] [
 o2b brain session-describe    --session-id <id> [--topics] [--json]
 o2b brain session-expand      <record-id> [--raw-limit <n>] [--cursor <offset>] [--json]
 o2b brain handoff             <session-file> [--session-id <id>] [--format auto|claude|codex|hermes|opencode|grok] [--json] - write Brain/handoffs/<date>-<scope>.md (since v0.37.0)
-o2b brain hygiene             scan | apply --ids <id,...> [--detectors conflicts,dedup,document-dedup,freshness,usefulness,slug-collisions,tags,capture-scope] [--dry-run] [--json] - hygiene findings pipeline; review findings never execute (since v1.3.0); the default sweep runs every detector except the opt-in ones (since v1.64.0: `slug-collisions` is default-on and reports same-stem groups such as topic.md beside topic-2.md as info findings, `tags` is opt-in and audits inline body tags only - frontmatter tags arrays are out of scope; since v1.67.0 `capture-scope` is default-on and warns, with proposed action review, when a retrievable page of active knowledge cites only sources that are currently url-only; since v1.81.0 the detector also names a cited source whose durable archive entry under Brain/.archives/ is missing or no longer matches the hash stamped on the page; since v1.85.0 `document-dedup` is opt-in - near-duplicate ingest summary copies at a lexical similarity of 0.8 or an embedding similarity of 0.97, keeping the newest `created_at` copy as the canonical, a page without `created_at` ineligible - because its remediation is the destructive-class `retire` action, which `apply` routes through the retirement core: inbound wikilinks retarget to the canonical within the detector's scope, the copy's manifest entry drops, one `source_invalidation` audit records each copy, and the whole span sits behind the destructive-snapshot gate, failing soft per copy)
+o2b brain hygiene             scan | apply --ids <id,...> [--detectors conflicts,dedup,document-dedup,freshness,usefulness,slug-collisions,tags,capture-scope] [--dry-run] [--json] - hygiene findings pipeline; review findings never execute (since v1.3.0); an open duplicate of a private page is not retired; the default sweep runs every detector except the opt-in ones (since v1.64.0: `slug-collisions` is default-on and reports same-stem groups such as topic.md beside topic-2.md as info findings, `tags` is opt-in and audits inline body tags only - frontmatter tags arrays are out of scope; since v1.67.0 `capture-scope` is default-on and warns, with proposed action review, when a retrievable page of active knowledge cites only sources that are currently url-only; since v1.81.0 the detector also names a cited source whose durable archive entry under Brain/.archives/ is missing or no longer matches the hash stamped on the page; since v1.85.0 `document-dedup` is opt-in - near-duplicate ingest summary copies at a lexical similarity of 0.8 or an embedding similarity of 0.97, keeping the newest `created_at` copy as the canonical, a page without `created_at` ineligible - because its remediation is the destructive-class `retire` action, which `apply` routes through the retirement core: inbound wikilinks retarget to the canonical within the detector's scope, the copy's manifest entry drops, one `source_invalidation` audit records each copy, and the whole span sits behind the destructive-snapshot gate, failing soft per copy)
 o2b brain hygiene             scan: with the optional `dedup` decision-model use in enforce, dedup findings carry an advisory `decision_model` verdict and a confident `different` is listed last; `o2b brain doctor` annotates `entity-alias-candidate` warnings the same way; `apply` ignores verdicts
 o2b brain refresh             --stale [--dry-run] [--json] - targeted recompile of stale derived pages; orphans archive into Brain/.snapshots (since v1.3.0)
 o2b brain anticipate          --session <id> [--refresh] [--signal <text>] [--json] - read or warm the anticipatory context cache for the session's lineage root (since v1.3.0)
@@ -1357,7 +1359,7 @@ Every subcommand also takes `--vault`, `--agent` and `--session`.
 ```text
 o2b brain project             link <path> [--vault V] | list | remove <path> | status [path] [--json] - .o2b-vault.json pointer files; the nearest pointer that this machine linked names the vault (VAULT_DIR still wins). A pointer counts only when `projects.json` beside the config file holds the same link, as `link` records it; one that came with the project is not followed, `status` shows it, and a terminal names once the command that links it. A pointer is read only as a regular file that is itself no symbolic link, opened without waiting: a link, folder, FIFO, socket or device at the name is no pointer, and the walk goes on to the parent; a regular file over 64 KiB is not read and counts as a malformed pointer
 o2b brain source              add <vault> --alias <name> | list | remove <alias> [--json] - read-only recall sources of the active vault; BROKEN flag for missing targets
-o2b brain links               normalize [path-prefix] [--mode preserve|full|short] [--write] [--json] - wikilink path format rewrite; dry-run by default; config key wiki_link_format
+o2b brain links               normalize [path-prefix] [--mode preserve|full|short] [--write] [--json] - wikilink path format rewrite; dry-run by default; config key wiki_link_format; on an open page a link to a private note is not made longer
 o2b brain profile             [--stale-seconds N] [--force] [--json] - materialize Brain/profile.md digest + .o2bfs root marker (age-gated)
 o2b brain sgrep               <query> [path-prefix] [--limit N] [--keyword-only] [--agent-scope <name>] [--json] - grep-shaped output over the normal search pipeline: keyword search, with the semantic lane added only when it is on (`search_semantic_enabled`, off by default) and skipped under --keyword-only; path:line: lines; exit 1 on no matches
 o2b brain trigger             scan | list [--status S] | ack <id> | dismiss <id> | act <id> | suppress <id> | unsuppress <id> | snooze <id> | unsnooze <id> | history [--json] - grounded trigger queue; acted findings cool down via trigger_cooldown_days (default 7); suppress silences a finding indefinitely and unsuppress restores the status it interrupted; snooze defers a trigger until a bounded window ends or the finding fires again, whichever comes first, and unsnooze wakes it by hand; a dismissed finding resurfaces only when it re-fires on changed source artifacts, not when a window elapses; list reports the suppressed count; scan, list and history all print `unreadable: <n>` followed by one line per record the store could not parse - printed at zero too, so an omitted line can never read as a clean queue, and printed BEFORE "no open triggers" so that line is never the only thing said about a queue holding something unparseable
@@ -1477,7 +1479,7 @@ Custom lane tasks (since v1.65.0) put an install's own upkeep under the lane's w
 ### Link and recall intelligence (since v0.45.0)
 
 ```text
-o2b brain bridges             discover [--max N] [--min-similarity X] [--progress] | list | accept <source> <target> | dismiss <source> <target> - embedding-near link proposals over the vec index, reviewable artifact, accept writes one related: wikilink
+o2b brain bridges             discover [--max N] [--min-similarity X] [--progress] | list | accept <source> <target> | dismiss <source> <target> - embedding-near link proposals over the vec index, reviewable artifact, accept writes one related: wikilink; it refuses a private target on an open source
 o2b brain clusters            run [--min-size N] [--batch-size N] [--if-stale] [--progress] | list - graph-wide community detection; derived digests under Brain/clusters/, regenerated per run; --batch-size materializes in chunks with isolated, reported per-batch failures; --if-stale recomputes only when the freshness verdict is not `fresh` (see "Materialization freshness" below)
 o2b brain co-occurrence       [--min-co N] [--min-score X] [--limit N] [--write] [--vault <path>] [--json] - suggest edges between entities co-referenced from the same notes, scored by a structural PMI and document-frequency metric over the wikilink graph (no word list, any script). Read-only by default; --write persists `Brain/link-graph/co-occurrence.json`. Pairs that already link directly are never suggested, and notes are never changed
 o2b brain vitals               [--orphan-threshold N] - aggregate governance scorecard over confirmed preferences: domain_diversity (scope entropy), connectivity_index (mean evidenced_by count), orphan_preferences (below threshold, default 2), gap_pressure (open concept-gap findings ÷ preference count, reused from doctor); records the vault_vitals metric
@@ -1516,6 +1518,8 @@ o2b brain tension             verify [<slug>] - read-only advisory decision-mode
 o2b brain authored-at-backfill  [--apply] - stamp authored_at on pre-1.33.0 session signals from their preserved turn instant; dry-run default, idempotent, never re-embeds; a page that cannot be read or changed safely is left as it is and named
 o2b brain session-grep        gains --since <time> and --before <time> bounds on turn time
 ```
+
+The successor you name is written as you name it: `--superseded-by` of `lifecycle tombstone` and `signal retire`, `--successor` of `lifecycle correct` and the pages of `lifecycle supersede` go into the other page without a question about their visibility. An open page that names a private successor shows its id to every reader of that page; leave the successor out, or mark the page `visibility: private`.
 
 Supersession is now consumer-aware: context packs inject only the tip of a supersedes chain under budget (an explicit historical flag keeps the whole chain), recall annotates superseded hits with their replacement, and the dream pass accelerates decay of low-recall superseded ancestors (`chain-decay` events). Decisions carry an optional commitment tier (`exploring | leaning | decided | locked`, also valid on preferences and theses) that renders in injected text in place of the raw confidence float when set. Every decision mutation and lifecycle transition appends an accountable `decision_change.v1` receipt (before, after, evidence, confidence delta, actor, reason code) with durable idempotency keys. Search results expose `authored_at` when the source turn carried an instant, and exact hybrid-score ties order newer-first.
 
@@ -1717,9 +1721,9 @@ mutation.
 
 ```text
 o2b brain telegram-capture   run | catchup - explicit inbound capture runner (fetch-based long-poll getUpdates); gated by telegram_bot_token (env TELEGRAM_BOT_TOKEN) and the telegram_chat_allowlist chat-id allowlist (env TELEGRAM_CHAT_ALLOWLIST, empty accepts nothing); each accepted message becomes one staged capture note under Brain/captures/ with provenance; rejected updates log one decision each; catchup replays captures since the last acknowledged one; a missing token is a typed startup error
-o2b brain inbox-drain        [--apply] - walk staged captures, classify each structurally (URL-shaped body -> source reference, explicit obligation marker -> task, otherwise atomic idea), route on apply (source ingest, note in captured/, obligation open), archive processed captures, and report every item with action and reason; dry-run default writes nothing; rerun after apply is a no-op. Since v1.64.0 an applied idea route also stages its page's area-hub outcome in the repair lane's apply-gated store - an `area_membership` candidate for exactly one structurally validated hub, a `skip-no-hub` refusal for none, `skip-ambiguous-hub` listing every candidate for several - and a store failure aborts the drain loudly before the archive, so the still-staged capture makes a rerun recover it
+o2b brain inbox-drain        [--apply] - walk staged captures, classify each structurally (URL-shaped body -> source reference, explicit obligation marker -> task, otherwise atomic idea), route on apply (source ingest, note in captured/, obligation open), archive processed captures, and report every item with action and reason; dry-run default writes nothing; rerun after apply is a no-op. A private capture, and one with a `<private>` region, stays staged and is reported with the reason, because every route writes an open page. Since v1.64.0 an applied idea route also stages its page's area-hub outcome in the repair lane's apply-gated store - an `area_membership` candidate for exactly one structurally validated hub, a `skip-no-hub` refusal for none, `skip-ambiguous-hub` listing every candidate for several - and a store failure aborts the drain loudly before the archive, so the still-staged capture makes a rerun recover it
 o2b brain diarize            <entity> [--json] - entity profile skeleton plus one needs-llm-step envelope; the stated-vs-evidenced section is computed deterministically (stated claims versus evidence frequency and recency), every line carrying an evidence identity; unknown entity is a typed error
-o2b brain repair-lane        [--apply --confirm "apply repair"] - propose link-graph edges ordered by identity strength (explicit references, session continuity, same-topic evidence; inferred opt-in) under a confidence threshold and a hard per-run write cap; dry-run default; reruns after apply converge to zero writes. --apply plans first and then runs the paired graph-efficacy holdout harness over every edge that plan proposes, taking anchor and target from the edge itself: it reports graph lift (targets reachable only through the graph) apart from direct recall (targets already a 1-hop neighbour) and refuses the apply, writing nothing, when any target resolves to no durable-memory note or hydrates into no evidence. The refusal names the failing edges with their verdict and resolves its exit through the registered repair-holdout-unresolved diagnostic; --json carries the counts in an additive holdout object beside next_command. Dry-run does not evaluate the gate and its bytes are unchanged - it already names each unresolvable endpoint as a skip-missing-target decision. Explicit references pool page titles and frontmatter aliases; a mentioned term that exactly one page carries proposes an edge, and a term several pages carry proposes none - each (mentioning page, carrying page) pair is reported as a skip-ambiguous decision, never written, never counted against the write cap and never sent to the holdout gate. Since v1.64.0 the lane also merges the hub candidates and refusals `o2b brain inbox-drain` staged at intake (Brain/.state/repair-candidates.jsonl) with the graph-collected ones before planning, so a hub proposal made when a capture was routed reaches the same apply + confirm + holdout gate; refusals propose no edge and are never holdouts. The store keeps one record per routed page, prunes records whose page is gone, is reported by `o2b state status` as the `repair_candidates` surface, and a corrupt line is dropped and counted as `skipped_corrupt` on the drain report
+o2b brain repair-lane        [--apply --confirm "apply repair"] - propose link-graph edges ordered by identity strength (explicit references, session continuity, same-topic evidence; inferred opt-in) under a confidence threshold and a hard per-run write cap; dry-run default; reruns after apply converge to zero writes. --apply plans first and then runs the paired graph-efficacy holdout harness over every edge that plan proposes, taking anchor and target from the edge itself: it reports graph lift (targets reachable only through the graph) apart from direct recall (targets already a 1-hop neighbour) and refuses the apply, writing nothing, when any target resolves to no durable-memory note or hydrates into no evidence. The refusal names the failing edges with their verdict and resolves its exit through the registered repair-holdout-unresolved diagnostic; --json carries the counts in an additive holdout object beside next_command. Dry-run does not evaluate the gate and its bytes are unchanged - it already names each unresolvable endpoint as a skip-missing-target decision. Explicit references pool page titles and frontmatter aliases; a mentioned term that exactly one page carries proposes an edge, and a term several pages carry proposes none - each (mentioning page, carrying page) pair is reported as a skip-ambiguous decision, never written, never counted against the write cap and never sent to the holdout gate. A private target is not linked from an open page: the pair is reported as `skip-private-target`. Since v1.64.0 the lane also merges the hub candidates and refusals `o2b brain inbox-drain` staged at intake (Brain/.state/repair-candidates.jsonl) with the graph-collected ones before planning, so a hub proposal made when a capture was routed reaches the same apply + confirm + holdout gate; refusals propose no edge and are never holdouts. The store keeps one record per routed page, prunes records whose page is gone, is reported by `o2b state status` as the `repair_candidates` surface, and a corrupt line is dropped and counted as `skipped_corrupt` on the drain report
 o2b brain orphan-repair      [--apply --confirm "apply orphan repair"] - detach dangling session references from observation signals (the findings `o2b brain doctor` reports as `orphan-session-ref`, each naming this verb on its `fix` field); --apply removes ONLY the `session_ref` key from each signal's frontmatter, keeping the observation body, topic and every other field, and quotes the detached value in the report; dry-run default writes nothing, the exact confirmation phrase is required for apply, a hard per-run write cap bounds the run, and a rerun after apply converges to zero writes; the doctor pass never repairs; a page that cannot be changed safely is left as it is (`skip-unsafe`)
 o2b brain design-note        <topic> [--payload <json> | --payload-file <path>] [--agent <name>] [--json] - the one-shot sibling of `o2b brain panel`. Without a payload it is read-only: it grounds the topic in the vault's tension records, decision records and truth projections and prints the single needs-llm-step envelope the calling agent answers, naming any store the vault holds nothing in (which is not the same as a store that matched nothing). With a payload it validates the written note and commits it as Brain/decisions/design-<date>-<topic>.md. The note must weigh named alternatives and mark EXACTLY ONE recommended: zero and two-plus are both refused, and the refusal states the count. A second note for the same topic on the same day is refused, never overwritten
 o2b brain skill-proposals    page-candidates [--json] - read-only: gate the vault's user pages on the page-meta trio (core tier, non-stale lifecycle, high confidence) and an observed-reuse floor, skip any page an installed skill already covers, and return one needs-llm-step envelope per admitted page plus every skip with its reason
@@ -2285,7 +2289,7 @@ file under exit `0` can never be read as a machine that recorded nothing.
 ```text
 o2b brain hallways mine      [--min-co N] [--min-score X] [--limit N] [--min-sessions N] [--progress] - fold the mined-mention ledger into entity-to-session incidence and pairwise PMI; writes Brain/link-graph/hallways.json and the reviewable Brain/proposals/hallways.md
 o2b brain hallways show      read the proposals back
-o2b brain hallways promote   <family> <key> [--min-sessions N] - promote one association into the entity registry
+o2b brain hallways promote   <family> <key> [--min-sessions N] - promote one association into the entity registry; an open entity gets no link to a private one
 o2b brain hallways dismiss   <family> <key> - silence one key across future runs
 ```
 
@@ -3255,8 +3259,10 @@ o2b search schema check       Re-derive the artifact and compare it with the com
 decision model and its `decision_model_*` config; see
 [`docs/decision-models.md`](decision-models.md). The `openai-compat` kind
 sends an endpoint only the candidates that may leave this machine: no private
-page, no tension that quotes a private note, and no text of a `<private>`
-region. A candidate that is not sent keeps its place in the order.
+page, no page that repeats a private one, and no text of a `<private>`
+region; an endpoint on another machine also gets no page whose visibility
+[cannot be told](#private-text-and-embeddings). A candidate that is not sent
+keeps its place in the order.
 
 `o2b brain doctor` checks the rerank configuration (since v1.66.0)
 whenever `search_rerank_enabled` is on with the `openai-compat` kind. The
@@ -3386,6 +3392,90 @@ named reason in brackets (`index-absent`, `index-stale`,
 With neither a degradation nor a corpus statement, the line is exactly
 what it always was. The English sentences belong to the transcript alone;
 the machine surfaces carry codes.
+
+### Private text and embeddings
+
+An embedding provider on another machine is not sent private text. These
+stay here and are found by their words, not by their meaning:
+
+- pages marked `visibility: private`, or with an `access`,
+  `confidentiality` or `sensitivity` mark that says `private`, `secret` or
+  `confidential`;
+- pages whose visibility cannot be told: an unreadable file, a quoted or
+  unusually written key, a nested or unfinished value, `private` among
+  other words in one value (`visibility: private, team` without brackets),
+  a mark in a frontmatter block that stands after a title, a comment or
+  another block, or in a file whose conflict markers stand around all of it.
+  `o2b brain doctor` names these pages (`visibility-unclear`);
+- a page that repeats another one, while that page is private, its
+  visibility cannot be told, or it has a `<private>` region: a tension, a
+  pledge, a distillation, the summary of an ingested source;
+- the logs, the compiled digests, the lists the product writes over the vault
+  (the page index, the bridge and hallway proposals, the clusters, the
+  forecasts, the triggers, the reports of the nightly pass) and the records of
+  the brain store;
+- the text inside `<private>...</private>` on a page that is otherwise sent.
+
+Other `visibility:` words, such as `team`, and an `owner:` do not make a
+page private, here as elsewhere. A tag or an alias that happens to be one of
+these words does not either.
+
+The same rule decides what a reranker and a [decision
+model](decision-models.md#privacy-what-leaves-the-machine) on another machine
+are sent.
+
+What this rule cannot do:
+
+- It recognises a mark by the form of the frontmatter. A mark in a form that
+  no frontmatter has is plain text of the page. `o2b search status` counts
+  the pages that stay out; write `visibility: private` in a frontmatter block
+  at the top of the file to be sure of a page.
+- It holds back a page you meant to be open when its mark is written in an
+  unusual way. Such a page is closed to a remote reader as well, who gets the
+  answer a missing page gives; on this machine you read it as before. Write the
+  mark plainly, for example `visibility: team`, or take it out to open the page.
+- It does not know text that was copied by hand, or that an agent wrote in
+  its own words into another page. Mark that page as well.
+- A distillation or a summary whose source is an address, a file outside the
+  vault or a deleted page is judged by its own mark.
+- What an `@o2b` marker says has the visibility of its note, and is private
+  inside a `<private>` region: the signal, the fact and the skill draft are
+  written that way, and the rules and skills made of them keep it. This holds
+  from the release that brought it. Signals, rules and skills written before
+  are not changed; mark the ones that came from a private note.
+- A request that is repeated after an error of the provider carries the text
+  that was judged before the first attempt.
+
+The address in `embedding_base_url` decides what another machine is. Only
+`localhost`, `127.0.0.1` and `::1` are this machine; an address of the
+local network or a tailnet is not. A loopback address counts as another
+machine while a proxy variable (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`)
+is set and `NO_PROXY` or `no_proxy` does not name that host or `*`; when
+both are set, both have to. A redirect is never followed. With a provider on
+this machine, the offline `local` one included, every page is embedded as
+before.
+
+A page that becomes private keeps the vector it has: it lies in the index
+on this machine, and search shows the page only to a reader who may see
+it. No new text of it is sent, so after an edit or a rebuild the page is
+found by words. A page that becomes public is embedded by the next run
+that computes embeddings. Text that an earlier release sent cannot be
+called back; ask the provider about deletion.
+
+`o2b search index`, `status`, `check`, `vector-backfill` and `o2b brain
+doctor` say how many pages stay out and why, as a count without names, and
+do not count them as missing. `--json` carries the count as
+`embeddings_withheld` (index), `embedding_withheld` (status) or `withheld`
+(check, backfill). A caller on another machine is told neither this count nor
+the totals of chunks and vectors it could be worked out from. A page that was
+edited after the last index run is not sent by a backfill: it waits for `o2b
+search index --embeddings`, and the backfill counts it as
+`changed_since_index`.
+
+In a hybrid search a page that stays out is ranked by its words in place
+of the missing vector, and its `reasons` say `semantic_stand_in`.
+
+### Embedding settings
 
 Embedding providers (since v0.36.0): `embedding_provider` accepts the
 built-in `openai-compat`, the offline `local` feature-hashing embedder
@@ -4005,8 +4095,8 @@ by the id below.
 
 | id                               | verb                                     | what leaves                                                                                                                                        | when it can happen                                                                                                                |
 | -------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `search-embedding-openai-compat` | `o2b search index` / any reindex         | every indexed chunk BODY, verbatim, plus any fields declared in `embedding_extra_body`                                                             | only once `search_embedding_endpoint` + an API key are configured; the endpoint is whichever host you name, including a local one |
-| `search-embedding-zeroentropy`   | `o2b search index` (zeroentropy profile) | the same chunk bodies, to a second vendor's embed endpoint                                                                                         | same gate, when that provider profile is selected                                                                                 |
+| `search-embedding-openai-compat` | `o2b search index` / any reindex | the BODY of every indexed chunk that may leave the machine ([private text stays](#private-text-and-embeddings)), plus any fields declared in `embedding_extra_body` | only once `search_embedding_endpoint` + an API key are configured; the endpoint is whichever host you name, including a local one |
+| `search-embedding-zeroentropy` | `o2b search index` (zeroentropy profile) | the same chunk bodies, private text left out the same way, to a second vendor's embed endpoint | same gate, when that provider profile is selected |
 | `search-rerank-cross-encoder`    | `o2b search --rerank`                    | the QUERY plus the top-of-pool candidate DOCUMENTS - vault text the embedding path may never have seen, chosen by relevance to what you just asked | only with a reranker endpoint configured                                                                                          |
 | `brain-telegram-capture`         | `o2b brain telegram-run`                 | reply text POSTed to the Telegram Bot API; the `/catchup` reply is composed from vault content                                                     | only while the runner verb is running; an install that never starts it never reaches this path                                    |
 | `research-external-fetch`        | `o2b brain research`                     | an agent-composed search query (not a page body) to the configured research provider                                                               | key-gated: with no key set every call is a typed `disabled` error                                                                 |

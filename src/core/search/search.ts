@@ -33,7 +33,8 @@ import {
   emptyOutcome,
   withIndexStale,
 } from "./pipeline/outcome.ts";
-import { applyPostRankPhases } from "./pipeline/post-rank.ts";
+import { applyPostRankPhases, chunksWithheldFromEmbedding } from "./pipeline/post-rank.ts";
+import { embeddingTextLeavesMachine } from "./provider-consent.ts";
 import { cachedAnswerAdmitted, resolvePoolFilters } from "./pipeline/pool-filters.ts";
 import { resolveQueryShape } from "./pipeline/query-shape.ts";
 import {
@@ -1141,6 +1142,17 @@ export async function runSearch(
       },
       signals,
       relationalRankedChunkIds: relational.rankedChunkIds,
+      ...(semanticHits.length > 0 && embeddingTextLeavesMachine(effectiveConfig.semantic)
+        ? {
+            semanticStandInChunkIds: chunksWithheldFromEmbedding(
+              keywordHits,
+              hydrated,
+              store,
+              effectiveConfig.vault,
+              frontmatterCache,
+            ),
+          }
+        : {}),
       degraded,
       weightProfile,
       sessionFocus,

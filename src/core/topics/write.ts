@@ -33,6 +33,7 @@
  * topic a record names must exist or be created in the same call.
  */
 
+import { PrivatePartsHeldError } from "../paths/index.ts";
 import type { AppendResult } from "../store/appender.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD } from "../store-engine/index.ts";
@@ -232,6 +233,23 @@ export function touchesPrivateItem(
 }
 
 /**
+ * Refuse a new title, description or goal of a caller below local reach
+ * where the one that counts is private: the caller was shown an earlier one
+ * and would replace a text it does not know of.
+ */
+function assertKeepsPrivateHead(read: TopicRead, event: TopicEvent): void {
+  const topic = read.fold.topics.get(event.topic);
+  if (topic === undefined || topic.private) return;
+  for (const field of ["title", "description", "goal"] as const) {
+    if (event.body[field] === undefined || !topic.privateFields[field]) continue;
+    throw new PrivatePartsHeldError(
+      `the ${field} of this topic has a private version, which this caller is not shown, so it ` +
+        "cannot be replaced from here; nothing was written. Change it on the machine that keeps it",
+    );
+  }
+}
+
+/**
  * Refuse a topic write while the vault of the caller, configured or served,
  * is frozen or a migration holds it (`assertStoreNativeWrite`).
  */
@@ -280,6 +298,7 @@ export function writeTopicEvents(
   const read = withPrivateShown(() => readTopics(options.configPath));
   if (read.unreadable.length > 0) throw topicsUnreadable(read.unreadable);
   const seen = privateWithheld() ? readTopics(options.configPath) : null;
+  if (seen !== null) for (const event of events) assertKeepsPrivateHead(read, event);
   const created = new Map(
     events.filter((e) => e.kind === TOPIC_CREATE_KIND).map((e) => [e.topic, e] as const),
   );

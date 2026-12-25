@@ -38,7 +38,7 @@ import { memoryIdOfStoreRef } from "./lifecycle/memory-target.ts";
 import { routeSignalState, signalsStoreOnly, storeSignal } from "./signal-state.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import { ensureInsideVault } from "../path-safety.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import { readPageToReplace, writeFrontmatterAtomic } from "../vault.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { isoSecondAt } from "../paths/index.ts";
@@ -149,7 +149,7 @@ export function retireSignal(
       }
       throw new SignalNotFoundError(trimmed);
     }
-    const [meta, body] = parseFrontmatter(srcPath);
+    const [meta, body] = readPageToReplace(srcPath);
     if (meta["kind"] !== "brain-signal") {
       throw new InvalidSignalIdError(trimmed);
     }

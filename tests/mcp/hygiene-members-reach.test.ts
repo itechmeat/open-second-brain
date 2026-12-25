@@ -7,6 +7,8 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   notePage,
@@ -194,4 +196,39 @@ describe("brain_hygiene builds a finding from the pages the caller may read", ()
       for (const name of localNames) expect(local).toContain(name);
     });
   }
+
+  test.each([
+    ["tags", "#hidden-tag"],
+    ["frontmatter-tags", "two words"],
+  ])("%s: a file that is no text is not there", async (detector, tag) => {
+    pair = privateEntryPair({ "Notes/a.md": notePage("#open") }, {});
+    const text = '---\ntags: ["two words"]\n---\n\n#hidden-tag ';
+    writeFileSync(
+      join(pair.withEntry.vault, "VAULT.md"),
+      Buffer.concat([Buffer.from(text), Buffer.from([0xe9, 0x0a])]),
+    );
+    const args = { mode: "scan", detectors: [detector] };
+    const { withEntry, withoutEntry } = await remoteAnswers(pair, "brain_hygiene", args);
+    expect(withEntry).toBe(withoutEntry);
+    const local = await toolAnswer(pair.withEntry, "brain_hygiene", args, true);
+    expect(local).toContain(tag);
+    expect(local).toContain("VAULT.md");
+  });
+
+  test("a collision keeps the folder and the shared beginning of the names", async () => {
+    const signal = (id: string): string => notePage(id);
+    pair = privateEntryPair(
+      {
+        "Brain/reports/src-plan-one.md": signal("One."),
+        "Brain/reports/src-plan-one-2.md": signal("Two."),
+      },
+      { "Notes/hidden.md": notePage("Hidden.", { reserved }) },
+    );
+    const args = { mode: "scan", detectors: ["slug-collisions"] };
+    const evidence = (answer: string): unknown =>
+      JSON.parse(answer).findings.map((each: { evidence: unknown }) => each.evidence);
+    const local = evidence(await toolAnswer(pair.withEntry, "brain_hygiene", args, true));
+    expect(local).toMatchObject([{ stem: "src-plan-one", directory: "Brain/reports" }]);
+    expect(evidence(await toolAnswer(pair.withEntry, "brain_hygiene", args, false))).toEqual(local);
+  });
 });

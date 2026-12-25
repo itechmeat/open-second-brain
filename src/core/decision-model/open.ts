@@ -30,7 +30,11 @@ export interface DecisionModelRunGroup
     Pick<typeof import("./run.ts"), "runDecision">,
     Pick<
       typeof import("./state.ts"),
-      "buildCandidateState" | "clip" | "estimateTokens" | "mayLeaveMachine"
+      | "buildCandidateState"
+      | "clip"
+      | "decisionTextLeavesMachine"
+      | "estimateTokens"
+      | "mayLeaveMachine"
     > {}
 
 /** The provider group: the provider adapter of a resolved configuration. */
@@ -263,6 +267,7 @@ export function openDecisionModel(): DecisionModelHandle {
         runDecision: run.runDecision,
         buildCandidateState: state.buildCandidateState,
         clip: state.clip,
+        decisionTextLeavesMachine: state.decisionTextLeavesMachine,
         estimateTokens: state.estimateTokens,
         mayLeaveMachine: state.mayLeaveMachine,
       };

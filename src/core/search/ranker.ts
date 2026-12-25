@@ -130,6 +130,14 @@ export interface RankerInputs {
    * pre-feature ranking.
    */
   readonly pinnedDocIds?: ReadonlySet<number>;
+  /**
+   * Keyword hits without a vector because their text may not reach the
+   * embedding provider. The semantic share they cannot earn is read off the
+   * keyword lane: the best semantic score of the pool, scaled by their own
+   * keyword score. Read only while the semantic lane has a vote; an absent
+   * or empty set leaves every score as it is.
+   */
+  readonly semanticStandInChunkIds?: ReadonlySet<number>;
 }
 
 /**
@@ -354,6 +362,7 @@ type BoostGateReceipt = NonNullable<ScoreBreakdown["gate"]>;
 function buildReasons(parts: {
   keywordScore: number;
   semanticScore: number;
+  semanticStandIn: boolean;
   linkBoost: number;
   recency: number;
   tierMul: number;
@@ -374,6 +383,8 @@ function buildReasons(parts: {
   const reasons: string[] = [];
   if (parts.keywordScore > 0) reasons.push(`fts5_bm25: ${fmt(parts.keywordScore)}`);
   if (parts.semanticScore > 0) reasons.push(`semantic_cos: ${fmt(parts.semanticScore)}`);
+  if (parts.semanticStandIn)
+    reasons.push("semantic_stand_in: ranked by words, no vector on purpose");
   if (parts.rrf && parts.rrf > 0) reasons.push(`rrf: ${fmt(parts.rrf)}`);
   if (parts.entityBoost && parts.entityBoost > 0) {
     reasons.push(`entity_match: ${fmt(parts.entityBoost)}`);
@@ -510,6 +521,10 @@ export function rankResults(inputs: RankerInputs, opts: RankerOptions): BrainSea
     }
   }
 
+  const standIns: ReadonlySet<number> =
+    semNorm.size > 0 ? (inputs.semanticStandInChunkIds ?? new Set()) : new Set();
+  const bestSemantic = standIns.size > 0 ? Math.max(...semNorm.values()) : 0;
+
   // Reciprocal Rank Fusion (Embedding Provider Suite): fuse the lanes by
   // rank position instead of weighted magnitude. Off by default; when on,
   // it replaces the linear relevance term while every boost still applies.
@@ -526,6 +541,7 @@ export function rankResults(inputs: RankerInputs, opts: RankerOptions): BrainSea
       keywordRankedChunkIds: keywordRanked,
       semanticRankedChunkIds: semanticRanked,
       relationalRankedChunkIds: inputs.relationalRankedChunkIds ?? [],
+      semanticStandInChunkIds: standIns,
       k: opts.rrfK ?? DEFAULT_RRF_K,
       // The intent profile weights the per-lane CONTRIBUTIONS, not the
       // fused score: a post-fusion multiplier is a constant factor on
@@ -663,11 +679,13 @@ export function rankResults(inputs: RankerInputs, opts: RankerOptions): BrainSea
     // CONFIGURED lane weights stay out of it, because they calibrate two
     // score magnitudes and rank fusion reads no magnitudes.
     const rrf = rrfByChunk?.get(c.chunkId) ?? 0;
+    const standsIn = standIns.has(c.chunkId) && c.searchType === "keyword";
+    const semanticShare = standsIn ? bestSemantic * c.keywordScore : c.semanticScore;
     const weighted =
       rrfByChunk !== null
         ? rrf
         : opts.keywordWeight * kwMul * c.keywordScore +
-          (semanticEnabled ? opts.semanticWeight * semMul : 0) * c.semanticScore;
+          (semanticEnabled ? opts.semanticWeight * semMul : 0) * semanticShare;
     // Tier multiplier applied to the relevance portion only so the
     // tag / link / recency boosts stay tier-neutral. Default
     // `supporting` → 1.0 keeps untagged vaults bit-identical.
@@ -817,6 +835,7 @@ export function rankResults(inputs: RankerInputs, opts: RankerOptions): BrainSea
           pinnedBoost,
           keywordScore: c.keywordScore,
           semanticScore: semanticEnabled ? c.semanticScore : 0,
+          semanticStandIn: standsIn,
           linkBoost: linkBoostVoted,
           recency: recencyVoted,
           tierMul,

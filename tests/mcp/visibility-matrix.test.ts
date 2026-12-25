@@ -211,6 +211,9 @@ function patchArtifact(rel: string, frontmatter: ReadonlyArray<string>, body: st
 /** The frontmatter line that reserves a page against remote reads. */
 const RESERVE_LINE = `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`;
 
+/** One the parser does not read: such a page is held as a reserved one is. */
+const UNCLEAR_LINE = `"visibility": ${REMOTE_DENY_VISIBILITY_TOKEN}`;
+
 /**
  * The reserved-page fixture: the same artifact SHAPES the owner matrix
  * seeds, tagged with the reserved visibility token instead of an `owner:`.
@@ -223,6 +226,7 @@ const RESERVE_LINE = `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]`;
 async function seedReservedFixture(): Promise<void> {
   const reserved = `${RESERVED_MARKER}-r`;
   const reservedOnSharedTopic = `${RESERVED_MARKER}-r2`;
+  const unclear = `${RESERVED_MARKER}-u`;
 
   writeSignal(
     vault,
@@ -243,6 +247,7 @@ async function seedReservedFixture(): Promise<void> {
   makePref("hub");
   makePref(reserved, { evidenced_by: [`[[sig-2026-05-01-${NEUTRAL_SIGNAL_SLUG}]]`] });
   makePref(reservedOnSharedTopic, { topic: SHARED_TOPIC });
+  makePref(unclear, { topic: SHARED_TOPIC });
 
   patchArtifact(`Brain/preferences/${SHARED_ID}.md`, [`title: ${SHARED_TITLE}`], "");
   patchArtifact(
@@ -251,6 +256,11 @@ async function seedReservedFixture(): Promise<void> {
     `See [[${SHARED_ID}]]. Also ${SHARED_TITLE} ${RESERVED_MARKER} here.`,
   );
   patchArtifact(`Brain/preferences/pref-${reservedOnSharedTopic}.md`, [RESERVE_LINE], "");
+  patchArtifact(
+    `Brain/preferences/pref-${unclear}.md`,
+    [UNCLEAR_LINE],
+    `See [[${SHARED_ID}]] and ${SHARED_TITLE}.`,
+  );
   patchArtifact(
     "Brain/preferences/pref-hub.md",
     [],
@@ -287,7 +297,12 @@ async function seedReservedFixture(): Promise<void> {
     `---\n${RESERVE_LINE}\n---\n\n${QUERY} ${PROBE_TERMS} [[missing-${RESERVED_MARKER}-target]]\n`,
   );
 
-  for (const slug of [reserved, reservedOnSharedTopic]) {
+  writeFileSync(
+    join(vault, "notes", `${RESERVED_MARKER}-u.md`),
+    `---\n${UNCLEAR_LINE}\n---\n\n${QUERY} ${PROBE_TERMS} [[shared]] [[missing-${RESERVED_MARKER}-u]]\n`,
+  );
+
+  for (const slug of [reserved, reservedOnSharedTopic, unclear]) {
     appendLogEvent(
       vault,
       {
@@ -531,12 +546,11 @@ const COVERED_TOOLS: ReadonlySet<string> = new Set(
  * The list is per RECIPE rather than per tool because a tool need not be
  * one classification: `brain_trigger operation=scan` named the pages it
  * queued while a transition did not, until the reach view joined its
- * owner view and its sources ran over the readable records.
+ * owner view and its sources ran over the readable records. It is empty
+ * since both packs leave out the links of a readable page that lead to a
+ * reserved one.
  */
-const STILL_NAMED_AT_REMOTE: ReadonlySet<string> = new Set([
-  "brain_anticipatory_context",
-  "brain_context_pack",
-]);
+const STILL_NAMED_AT_REMOTE: ReadonlySet<string> = new Set<string>();
 
 /**
  * How many recipes the fixture actually puts the reserved page in front

@@ -35,6 +35,7 @@ import { statSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import { ensureInsideVault, vaultRelative } from "../../path-safety.ts";
+import { isPrivatePageFile } from "../../store/dual-write-records.ts";
 import { renderStub } from "../wikilink.ts";
 import type { CreateNoteIfExists } from "../../paths/index.ts";
 import {
@@ -46,6 +47,7 @@ import {
 import { resolveNoteTarget as resolveNoteTitle } from "./note-title-resolver.ts";
 import {
   type PlatformDirsEnv,
+  REMOTE_DENY_VISIBILITY_TOKEN,
   requirePolicyOperations,
   NoteTitleResolutionError,
   ScaffoldStubError,
@@ -272,6 +274,11 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
     sources.map((source) => withoutSuffix(source)),
     {},
   );
+  // The stub names its sources, and its title is a word of theirs: it is
+  // private when one of them is.
+  if (sources.some((source) => isPrivatePageFile(join(vault, source)))) {
+    frontmatter["visibility"] = REMOTE_DENY_VISIBILITY_TOKEN;
+  }
 
   if (input.apply !== true) {
     // The path is still resolved by the caller's next call, not guessed

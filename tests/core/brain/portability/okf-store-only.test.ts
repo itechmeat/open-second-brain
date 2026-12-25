@@ -111,6 +111,24 @@ describe("private-partition records in the bundle", () => {
     const sharedPage = files.find((f) => f.path.endsWith("rep-open.md"))!;
     expect(parseFrontmatterText(sharedPage.contents)[0]["visibility"]).toBeUndefined();
   });
+
+  test("a page whose mark cannot be read carries a plain one, and an open page none", () => {
+    mkdirSync(join(env.vault, "notes"), { recursive: true });
+    const put = (name: string, head: string): void =>
+      writeFileSync(join(env.vault, "notes", `${name}.md`), `---\n${head}\n---\n\nText.\n`);
+    put("quoted", '"visibility": private');
+    put("team", "visibility: team # everyone");
+    put("open", "title: Open");
+
+    const { files } = buildOkfBundle(env.vault);
+    const marks = (name: string): unknown => {
+      const page = files.find((f) => f.path.endsWith(`/${name}.md`))!;
+      return parseFrontmatterText(page.contents)[0]["visibility"];
+    };
+    expect(marks("quoted")).toEqual(["private"]);
+    expect(marks("team")).toContain("private");
+    expect(marks("open")).toBeUndefined();
+  });
 });
 
 describe("importOkfBundle on a switched machine", () => {

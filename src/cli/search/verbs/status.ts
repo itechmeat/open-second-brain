@@ -214,6 +214,9 @@ function renderStatusHuman(
     lines.push(`rebuild_estimate:    ${describeIndexEstimate(census)}`);
   }
   lines.push(`embeddings: ${s.embeddings} (stale: ${s.staleEmbeddings})`);
+  if (s.embeddingWithheld !== undefined) {
+    lines.push(`embedding_withheld:  ${s.embeddingWithheld.detail}`);
+  }
   lines.push(`embedding_model:     ${s.embeddingModel ?? "(none)"}`);
   lines.push(`embedding_dimension: ${s.embeddingDimension ?? "(none)"}`);
   lines.push(`embedding_signature: ${s.embeddingSignature ?? "(disabled)"}`);

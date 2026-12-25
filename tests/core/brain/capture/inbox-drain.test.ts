@@ -979,3 +979,54 @@ test("an idea joins an existing note without touching its fields, or names the n
   expect(refused.reason).toContain(`${rel} was left as it is`);
   expect(readFileSync(note)).toEqual(latin);
 });
+
+/** Every page of the vault, as `path: text`. */
+function vaultText(): string {
+  return readdirSync(vault, { recursive: true, encoding: "utf8" })
+    .filter((rel) => rel.endsWith(".md"))
+    .map((rel) => `${rel}: ${readFileSync(join(vault, rel), "utf8")}`)
+    .join("\n");
+}
+
+describe("a capture marked private", () => {
+  const ROUTES: ReadonlyArray<readonly [string, string]> = [
+    ["idea", "a standalone clinic idea"],
+    ["obligation", `${CAPTURE_OBLIGATION_MARKER}:weekly call the clinic`],
+    ["link", "https://example.com/clinic"],
+  ];
+  for (const [route, body] of ROUTES) {
+    for (const mark of ["visibility: private", '"visibility": private']) {
+      test(`stays staged and names the reason: ${route}, ${mark}`, () => {
+        const capture = writeCaptureNote(vault, {
+          ...testMarkerGrammar,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          body,
+          provenance: prov(1),
+        });
+        const path = join(vault, capture.path);
+        writeFileSync(path, readFileSync(path, "utf8").replace("---\n", `---\n${mark}\n`));
+        const before = vaultText();
+        for (const apply of [false, true]) {
+          const report = drainInbox(vault, SNAPSHOT_GATE, {
+            policy: testRulePolicy,
+            stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+            obligations: CAPTURE_DRAIN_OBLIGATIONS,
+            admitIngest,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            apply,
+            agent: "tester",
+            now: NOW,
+            platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
+          });
+          expect(report.items.map((i) => [i.classification, i.action, i.routed])).toEqual([
+            ["unroutable", "skip", false],
+          ]);
+          expect(report.items[0]!.reason).toContain("the capture is private");
+        }
+        expect(listStagedCaptures(vault).map((c) => c.id)).toEqual([capture.id]);
+        expect(vaultText()).toBe(before);
+      });
+    }
+  }
+});

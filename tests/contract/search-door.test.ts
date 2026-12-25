@@ -187,6 +187,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./indexer.ts": {
     values: [
       "embeddingSpendOf",
+      "embeddingTextGate",
       "estimatePendingEmbeddingSpend",
       "indexBehindCount",
       "indexCheck",

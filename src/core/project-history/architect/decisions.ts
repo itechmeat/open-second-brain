@@ -21,6 +21,7 @@
 import { join } from "node:path";
 
 import { compareStable } from "./scan.ts";
+import { isPrivateFrontmatter } from "../../store/dual-write-records.ts";
 import { lanePageExists, listLaneFiles, parseLanePage } from "../../store/lane-pages.ts";
 
 /** Where the commit miner puts its drafts, relative to the vault root. */
@@ -38,6 +39,8 @@ export interface DecisionCandidateFact {
   readonly sha: string | null;
   /** Deterministic signal ids that made the commit decision-shaped. */
   readonly signals: ReadonlyArray<string>;
+  /** Whether the candidate is private: only a private note may list it. */
+  readonly reserved: boolean;
 }
 
 /** The first ATX heading of a candidate body, without its marker. */
@@ -85,6 +88,7 @@ export function listRepoDecisionCandidates(
         title: headingOf(body) ?? stem,
         sha: stringField(metadata["sha"]),
         signals: Object.freeze(listField(metadata["signals"])),
+        reserved: isPrivateFrontmatter(metadata),
       }),
     );
   }

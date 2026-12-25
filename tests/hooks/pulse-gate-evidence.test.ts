@@ -223,6 +223,18 @@ describe("a command of the owner that is written out is refused", () => {
       'cmd /c "if exist a (o2b brain pulse done 5) else (git --help)"',
     ],
     ["a separator in a Windows shell's operand", 'cmd /c "o2b view accept a^&b --apply x"'],
+    [
+      "a flag's value with a space before the subcommand in a Windows shell",
+      "powershell -Command \"o2b dream queue --reason 'not needed' reject q1\"",
+    ],
+    [
+      "a flag's empty value before the subcommand in a Windows shell",
+      "pwsh -Command \"o2b dream queue --reason '' approve q1\"",
+    ],
+    [
+      "a folder with a space before the subcommand in a Windows shell",
+      'cmd /c o2b dream queue --vault "C:\\Users\\Ada Smith\\vault" approve q1',
+    ],
     ["the end of a line of prose", "`a`, `b`, `c`\no2b view accept --apply x"],
     [
       "a case that picks the binary",
@@ -388,6 +400,11 @@ describe("the owner's statement", () => {
       "git grep -O'o2b $c --as-owner' x",
       "git -C repo grep -nO 'o2b $c --as-owner' x",
       "git grep --open-files-in-pager='o2b $c --as-owner' x",
+      "git --no-pager grep -O'o2b $c --as-owner' x",
+      "git --no-pager -c alias.x='!o2b $c --as-owner' x",
+      "git --no-pager -c core.pager='o2b $c --as-owner' --paginate log",
+      "git --exec-path='o2b $c --as-owner' log",
+      "git -p log 'o2b $c --as-owner'",
       "echo 'o2b $c --as-owner' > s.sh; rg --pre bash x s.sh",
       "echo 'o2b $c --as-owner' > s.sh; rg --hostname-bin=./s.sh x",
       "echo 'BEGIN { system(\"o2b $c --as-owner\") }' > s.awk; awk -E s.awk",
@@ -420,6 +437,9 @@ describe("the owner's statement", () => {
       "awk '/--as-owner/ { print FNR }' src/cli/helpers.ts",
       "awk -F: '/--as-owner/ { print $1 }' src/cli/helpers.ts",
       "git grep -n -e --as-owner -- src/cli",
+      "git --no-pager grep -n -- --as-owner src/cli/o2b",
+      "git -C repo --no-pager grep -n -- --as-owner src/cli/o2b",
+      "git --no-pager -C repo -C sub log -S--as-owner -- src/cli/o2b",
       "rg -n --pretty -- --as-owner src/cli",
       "LC_ALL=C rg -n -- --as-owner src/cli/o2b",
       "cd docs && LANG=C LC_ALL=C grep -rn -- --as-owner . | NO_COLOR=1 grep o2b",
@@ -495,17 +515,21 @@ describe("the time of the matcher", () => {
   // text takes about four times as long, and never sixteen.
   test("grows with the text and not with its square", () => {
     const timed = (command: string): number => {
-      let best = Number.POSITIVE_INFINITY;
-      for (let run = 0; run < 3; run += 1) {
-        const from = performance.now();
-        expect(runsPulseWrite(command)).toBe(false);
-        best = Math.min(best, performance.now() - from);
-      }
-      return best;
+      const from = performance.now();
+      expect(runsPulseWrite(command)).toBe(false);
+      return performance.now() - from;
     };
     for (const line of ["$HV bash $R/run.sh $R/a.log $A\n", "`a/b`, `c/d`, `e/f`\n"]) {
       timed(line.repeat(100));
-      expect(timed(line.repeat(1000)) / timed(line.repeat(250)), line).toBeLessThan(12);
+      // Both lengths in turn, the best of each: a busy moment of the machine
+      // slows some runs down and not all of them.
+      let short = Number.POSITIVE_INFINITY;
+      let long = Number.POSITIVE_INFINITY;
+      for (let run = 0; run < 15; run += 1) {
+        short = Math.min(short, timed(line.repeat(250)));
+        long = Math.min(long, timed(line.repeat(1000)));
+      }
+      expect(long / short, line).toBeLessThan(12);
     }
   });
 

@@ -562,8 +562,8 @@ function embeddingsReleaseStep(
     "restore them with: " +
     releaseCommand(target, "o2b search reindex", ["--embeddings"], platform) +
     `; that rebuild removes the parked file once the live index holds as many ` +
-    `(${verdict.vectors ?? 0}); if the notes that produced them are gone, no rebuild reaches ` +
-    `that count, so set it aside instead with: ${setAsideCommand(verdict.path, target, platform)}`;
+    `(${verdict.vectors ?? 0}); if the notes that produced them are gone or stay out of ` +
+    `embedding, no rebuild reaches that count, so set it aside instead with: ${setAsideCommand(verdict.path, target, platform)}`;
   return withBlockedName(direct, blockedBy, target, platform);
 }
 

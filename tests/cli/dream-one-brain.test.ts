@@ -22,6 +22,7 @@ import {
   brainEntries,
   filesHolding,
   makeTwoBrains,
+  yesterday,
   type TwoBrains,
 } from "../helpers/two-brains.ts";
 
@@ -83,7 +84,7 @@ async function callTool(
 
 describe("a dream entry given a config", () => {
   test("o2b dream run --config learns from and writes to that brain only", async () => {
-    const b = (brains = makeTwoBrains());
+    const b = (brains = makeTwoBrains({ day: yesterday() }));
     await onGivenBrain(b, async () => {
       const run = await dreamCli(b, ["run"], { subprocess: true });
       expect(run.stderr).toBe("");
@@ -94,20 +95,20 @@ describe("a dream entry given a config", () => {
   });
 
   test("private signals of the other brain never reach the given one", async () => {
-    const b = (brains = makeTwoBrains({ private: "other" }));
+    const b = (brains = makeTwoBrains({ day: yesterday(), private: "other" }));
     await onGivenBrain(b, () => dreamCli(b, ["run"]));
     learned(b, "shared");
   });
 
   test("what the given brain learns from private signals stays in its private partition", async () => {
-    const b = (brains = makeTwoBrains({ private: "given" }));
+    const b = (brains = makeTwoBrains({ day: yesterday(), private: "given" }));
     await onGivenBrain(b, () => dreamCli(b, ["run"]));
     learned(b, "private");
     expect(filesHolding(b.given, "shared", b.given.text)).toEqual([]);
   });
 
   test("the MCP dream tool of a server started with a config", async () => {
-    const b = (brains = makeTwoBrains());
+    const b = (brains = makeTwoBrains({ day: yesterday() }));
     await onGivenBrain(b, async () => {
       const answer = await callTool(b, "brain_dream", {});
       expect(answer.result?.isError ?? false).toBe(false);
@@ -116,7 +117,7 @@ describe("a dream entry given a config", () => {
   });
 
   test("the staged MCP routes read and write that brain only", async () => {
-    const b = (brains = makeTwoBrains());
+    const b = (brains = makeTwoBrains({ day: yesterday() }));
     await onGivenBrain(b, async () => {
       const staged = await callTool(b, "brain_dream", { action: "stage" });
       const bundle = JSON.stringify(staged.result);

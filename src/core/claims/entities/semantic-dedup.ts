@@ -19,7 +19,11 @@
  * preserving O2B's deterministic, audit-friendly core.
  */
 
-import { pluginConfigData, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  declaresVisibilityUnclearly,
+  pluginConfigData,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import { envOrConfig, parseBool, parseFloat01 } from "../../validate.ts";
 import { jaccard, tokenise } from "../../text/index.ts";
 import { buildEntityIndex } from "./index-builder.ts";
@@ -27,7 +31,12 @@ import { normalizeEntityName } from "./canonical.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { providerProducesVectors } from "../../egress/provider-vectors.ts";
 import type { BrainEntity } from "./types.ts";
-import { parseLanePage, vaultOfBrainPath } from "../../store/lane-pages.ts";
+import {
+  laneEntryInPrivate,
+  parseLanePage,
+  readLaneText,
+  vaultOfBrainPath,
+} from "../../store/lane-pages.ts";
 import type { OwnerProtection } from "../../brain/secrets/index.ts";
 
 /**
@@ -73,6 +82,8 @@ export interface EntitySemanticDedupResult {
 export interface EntityDedupEmbedder {
   readonly name: string;
   readonly producesVectors?: boolean;
+  /** True when what `embed` gets stays on this machine; absent counts as leaving it. */
+  readonly textStaysOnMachine?: boolean;
   embed(texts: ReadonlyArray<string>): Promise<number[][]>;
 }
 
@@ -211,6 +222,16 @@ function activeEntities(vault: string, keep?: (entity: BrainEntity) => boolean):
       (keep === undefined || keep(e)),
   );
   return entities.slice(0, ENTITY_DEDUP_CANDIDATE_CAP);
+}
+
+/**
+ * Whether a provider on another machine may get the name of `entity`: its page
+ * is neither reserved nor held in the private partition, and says so clearly.
+ */
+function nameMayLeave(vault: string, entity: BrainEntity): boolean {
+  if (entity.reserved === true || laneEntryInPrivate(vault, entity.path)) return false;
+  const text = readLaneText(vault, entity.path);
+  return text !== null && !declaresVisibilityUnclearly(text);
 }
 
 /** True when a and b already reference each other by canonical name / alias. */
@@ -363,7 +384,9 @@ export async function detectEntityAliasCandidates(
 
   if (provider === null || !providerProducesVectors(provider)) return lexical();
 
-  const entities = activeEntities(vault);
+  const entities = activeEntities(vault).filter(
+    (entity) => provider.textStaysOnMachine === true || nameMayLeave(vault, entity),
+  );
   const pairs = comparablePairs(entities);
   if (pairs.length === 0) return Object.freeze({ method: "embedding" as const, candidates: [] });
 

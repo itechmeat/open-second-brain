@@ -3,7 +3,7 @@
  */
 
 import { readFileSync, statSync } from "node:fs";
-import { homedir, tmpdir, userInfo } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { isatty } from "node:tty";
 
@@ -24,8 +24,9 @@ import {
   LEGACY_VIEW_DEFAULT_DIR,
   type PlatformDirsEnv,
 } from "../core/paths/index.ts";
+import { accountHome } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
-import { STORE_PARTITIONS } from "../core/store-engine/index.ts";
+import { readRelocationMarker, STORE_PARTITIONS } from "../core/store-engine/index.ts";
 import { ownerVerbIn, type OwnerVerbFound } from "../core/store/constants.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { CliError } from "./argparse.ts";
@@ -441,34 +442,36 @@ function givenVaults(argv: ReadonlyArray<string>): string[] {
   });
 }
 
-/** This account's home folder by the system's own record, which no variable changes. */
-function accountHome(): string {
-  try {
-    return userInfo().homedir;
-  } catch {
-    return homedir();
-  }
-}
-
 /**
  * The stores and vaults of a brain that is one of `vaults` under the config
- * at `configPath`, links resolved. A partition of a store may be a link of
- * its own, so each is named besides the store.
+ * at `configPath`, links resolved, and the network server's token map, which
+ * lies beside the config (`deviceTokenStorePath`, a file this check does not
+ * load). A store that moved is opened where its marker says, so that root is
+ * one of them; a marker another store left there only makes the answer
+ * stricter. A partition of a store may be a link of its own, so each is
+ * named besides the store.
  */
 function brainFolders(
   configPath: string,
   vaults: ReadonlyArray<string | null>,
   dirs?: PlatformDirsEnv,
 ): string[] {
-  const stores = vaults.map((vault) => resolveConfiguredStoreRoot(configPath, vault, dirs).root);
+  const stores = vaults.flatMap((vault) => {
+    const { root } = resolveConfiguredStoreRoot(configPath, vault, dirs);
+    const moved = readRelocationMarker(root);
+    return moved.kind === "valid" ? [root, moved.marker.to] : [root];
+  });
   const partitions = stores.flatMap((store) => STORE_PARTITIONS.map((name) => join(store, name)));
-  return [...stores, ...partitions, ...vaults].filter((path) => path !== null).map(landingPath);
+  const tokenMap = join(dirname(configPath), "mcp-tokens.json");
+  return [...stores, ...partitions, tokenMap, ...vaults]
+    .filter((path) => path !== null)
+    .map(landingPath);
 }
 
 /**
  * Whether the brain this command line acts on is a scratch one: every
- * folder of it (the store, the vault, the folder of its pages) lies in a
- * temporary folder of the machine, or its configuration says
+ * folder of it (the store, the vault, the folder of its pages) and its token
+ * map lie in a temporary folder of the machine, or its configuration says
  * `scratch_brain: true`. Neither holds for the brain the account's own
  * configuration file names, so a temporary configuration that names it, or
  * a temporary folder set around it, makes nothing scratch.

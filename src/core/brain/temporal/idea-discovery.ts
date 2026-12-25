@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { textAtReach } from "../../store/lane-reach-guard.ts";
 import { buildMorningBrief, type MorningBriefOpenQuestion } from "./morning-brief.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "../wikilink.ts";
 import { fileAgeMs, msToWholeDays } from "../../paths/index.ts";
@@ -245,7 +246,7 @@ export function discoverIdeas(
   for (const note of allNotes) {
     let content: string;
     try {
-      content = note.stored?.text ?? readFileSync(note.absPath, "utf8");
+      content = textAtReach(note.stored?.text ?? readFileSync(note.absPath, "utf8"));
     } catch {
       continue;
     }

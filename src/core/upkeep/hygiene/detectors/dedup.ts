@@ -88,6 +88,8 @@ export interface SemanticDedupResult {
 
 interface PrefCandidate {
   readonly id: string;
+  /** The page of the rule, relative to the vault. */
+  readonly path: string;
   readonly topic: string;
   readonly scope: string | null;
   readonly principle: string;
@@ -102,27 +104,34 @@ interface PrefCandidate {
 function preferenceReads(
   vault: string,
   { memoryFromStore, parsePreference, parsePreferenceMeta, storePagesIn }: DedupPort,
-): ReadonlyArray<() => BrainPreference> | null {
+): ReadonlyArray<{ readonly path: string; readonly read: () => BrainPreference }> | null {
   const dir = brainDirs(vault).preferences;
   if (memoryFromStore(vault)) {
-    return storePagesIn(vault, dir).map((page) => () => parsePreferenceMeta(page.meta, page.path));
+    return storePagesIn(vault, dir).map((page) => ({
+      path: vaultRelative(page.path, vault),
+      read: () => parsePreferenceMeta(page.meta, page.path),
+    }));
   }
   if (!existsSync(dir)) return null;
   return readdirSync(dir)
     .toSorted()
     .filter((name) => name.endsWith(".md"))
-    .map((name) => () => parsePreference(join(dir, name)));
+    .map((name) => ({
+      path: vaultRelative(join(dir, name), vault),
+      read: () => parsePreference(join(dir, name)),
+    }));
 }
 
 function listPreferenceCandidates(vault: string, operations: DedupPort): PrefCandidate[] {
   const reads = preferenceReads(vault, operations);
   if (reads === null) return [];
   const out: PrefCandidate[] = [];
-  for (const read of reads) {
+  for (const { path, read } of reads) {
     try {
       const pref = read();
       out.push({
         id: pref.id,
+        path,
         topic: pref.topic,
         scope: pref.scope ?? null,
         principle: pref.principle,
@@ -209,11 +218,11 @@ export async function detectSemanticDedup(
     ],
     "detectSemanticDedup",
   );
-  const { resolveSearchConfig, makeProvider } = await (
+  const { resolveSearchConfig, makeProvider, embeddingTextGate } = await (
     await import("../../../search/index.ts")
   )
     .openSearch()
-    .groups("config", "embedding");
+    .groups("config", "embedding", "index");
   const provider =
     opts.provider === undefined
       ? resolveConfiguredProvider(
@@ -239,7 +248,12 @@ export async function detectSemanticDedup(
   // rather than assumed (provenance-at-the-boundary, F2).
   if (provider === null || !providerProducesVectors(provider)) return lexical();
 
-  const candidates = listPreferenceCandidates(vault, opts.operations);
+  // A provider on another machine compares only the rules it may get. The
+  // others are in no pair of this result; `detectDedup` compares them.
+  const sendable = embeddingTextGate(vault, provider.textStaysOnMachine !== true);
+  const candidates = listPreferenceCandidates(vault, opts.operations).filter(
+    (candidate) => sendable(candidate.path, candidate.principle) === candidate.principle,
+  );
   if (candidates.length < 2) return lexical();
   const threshold = opts.threshold ?? DEDUP_EMBEDDING_THRESHOLD;
 

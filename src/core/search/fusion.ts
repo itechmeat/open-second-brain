@@ -100,6 +100,13 @@ export function rrfFuse(opts: {
    * two-lane fusion is byte-identical when the relational arm is off.
    */
   relationalRankedChunkIds?: ReadonlyArray<number>;
+  /**
+   * Chunks the semantic lane could not rank because their text may not
+   * reach the embedding provider. Each counts there at its own keyword
+   * position, so a missing vector is no vote against it. Absent or empty
+   * leaves the fusion as it is.
+   */
+  semanticStandInChunkIds?: ReadonlySet<number>;
   k: number;
   /** Per-lane intent multipliers; absent means neutral on both lanes. */
   laneWeights?: RrfLaneWeights;
@@ -118,6 +125,10 @@ export function rrfFuse(opts: {
   };
   accumulate(opts.keywordRankedChunkIds, keywordWeight);
   accumulate(opts.semanticRankedChunkIds, semanticWeight);
+  for (const [at, id] of opts.keywordRankedChunkIds.entries()) {
+    if (opts.semanticStandInChunkIds?.has(id) !== true) continue;
+    raw.set(id, (raw.get(id) ?? 0) + semanticWeight / (k + (at + 1)));
+  }
   if (opts.relationalRankedChunkIds) {
     accumulate(opts.relationalRankedChunkIds, RELATIONAL_LANE_WEIGHT);
   }
