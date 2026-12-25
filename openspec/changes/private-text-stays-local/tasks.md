@@ -47,3 +47,5 @@
 - [x] 45. The file that says what the vault is for, private as a whole and with a private part, in `brain_context` and in the test over all tools, resources and the answer to a new connection.
 - [x] 46. A field that is a path only without its private part, a cookie whose pair stands in one, and the end of a header whose names are all private; a generated test with a fixed seed over secrets with private parts in and around them.
 - [x] 47. A file that is no text, in the tag reports of `brain_hygiene` for a remote reader.
+- [x] 48. The names of cookies that can be read come before private names, so that a private name takes no cookie from them.
+- [x] 49. A token that may only read, asked over the same tools and resources as any other remote reader.

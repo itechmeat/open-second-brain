@@ -382,3 +382,44 @@ test(
   },
   SWEEP_TIMEOUT_MS,
 );
+
+test(
+  "a token that may only read is told no more than any other remote reader",
+  async () => {
+    const seeded = await seedRemoteReaderVault(makeTemp("o2b-remote-reader-"), { regions: true });
+    const own: RemoteReaderVault = {
+      ...seeded,
+      identity: { agent: "reader", via: "token", readOnly: true },
+    };
+    const { remote } = TRANSPORT_REACH;
+    const found: string[] = [];
+    const heard = new Set<string>();
+    const look = async (label: string, ask: Ask): Promise<void> => {
+      const answer = await ask(remote);
+      if (answers(answer)) heard.add(label.split(" ", 1)[0]!);
+      found.push(...namedIn(answer).map((kind) => `${label} names ${kind}`));
+      found.push(...regionWordsIn(answer).map((word) => `${label} shows ${word}`));
+    };
+    await look("initialize", async (reach) =>
+      JSON.stringify(await request(own, reach, "initialize", { protocolVersion: "2025-06-18" })),
+    );
+    for (const { label, ask } of fixedCalls(own)) await look(label, ask);
+    for (const [name, { asks }] of Object.entries(REMOTE_READER_ANSWERS)) {
+      for (const args of asks ?? []) {
+        await look(`${name} ${JSON.stringify(args)}`, (reach) => callTool(own, reach, name, args));
+      }
+    }
+    for (const { label, ask } of namedCalls(own)) {
+      await look(label, (reach) => ask(reach, REGION_PAGE));
+      const kinds = await differing(remote, ask);
+      found.push(...kinds.map((kind) => `${label} tells ${kind} from absent`));
+    }
+    expect(found).toEqual([]);
+    // The digests are rendered for such a reader, and the tools that read do answer.
+    for (const name of ["initialize", "brain_context", "brain_search", "o2b://lessons"]) {
+      expect([...heard]).toContain(name);
+    }
+    expect(heard.size).toBeGreaterThan(30);
+  },
+  SWEEP_TIMEOUT_MS,
+);

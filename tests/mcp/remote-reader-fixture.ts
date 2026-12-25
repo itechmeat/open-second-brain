@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import type { TransportReach } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
+import { JSONRPC_VERSION, type RequestIdentity } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { restrictToOwner, processDirsEnv } from "../../src/core/runtime/index.ts";
 import { openPortability } from "../../src/core/brain/portability/index.ts";
@@ -81,6 +81,8 @@ export interface RemoteReaderVault {
   readonly configPath: string;
   /** Ids of what was prepared here: receipts by kind. */
   readonly prepared: { readonly pack: string; readonly preCompress: string };
+  /** Who asks, where a token of the network server says so. */
+  readonly identity?: RequestIdentity;
 }
 
 const SHARED_TITLE = "Shared Widget Rule";
@@ -134,19 +136,22 @@ export type ToolAnswer = Record<string, unknown>;
 
 /** Send one JSON-RPC request to a server of this vault at `reach`. */
 export async function request(
-  at: Pick<RemoteReaderVault, "vault" | "configPath">,
+  at: Pick<RemoteReaderVault, "vault" | "configPath" | "identity">,
   reach: TransportReach,
   method: string,
   params: Record<string, unknown>,
 ): Promise<{ readonly result?: ToolAnswer; readonly error?: ToolAnswer }> {
   const server = new MCPServer({ vault: at.vault, configPath: at.configPath }, { reach });
-  const answer = await server.handleRequest({ jsonrpc: JSONRPC_VERSION, id: 1, method, params });
+  const answer = await server.handleRequest(
+    { jsonrpc: JSONRPC_VERSION, id: 1, method, params },
+    at.identity,
+  );
   return answer as { result?: ToolAnswer; error?: ToolAnswer };
 }
 
 /** Call one tool and return the whole answer as it goes over the wire. */
 export async function callTool(
-  at: Pick<RemoteReaderVault, "vault" | "configPath">,
+  at: Pick<RemoteReaderVault, "vault" | "configPath" | "identity">,
   reach: TransportReach,
   name: string,
   args: Record<string, unknown>,
