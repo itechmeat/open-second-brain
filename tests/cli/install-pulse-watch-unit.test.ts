@@ -29,6 +29,7 @@ import {
   pulseWatchUnitPlace,
 } from "../../src/core/pages/pulse/watch-unit.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
@@ -207,6 +208,23 @@ describe.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
       expect(uninstall.stdout).toContain("pulse watch service: removed the");
       expect(existsSync(u.unit)).toBe(false);
     });
+
+    test.skipIf(CHMOD_CANNOT_DENY)(
+      "uninstall --apply-local keeps the configuration when the file of the unit stays",
+      async () => {
+        const u = unitMachine();
+        await run(u, ["install", "--target", "cursor", "--apply", "--yes"]);
+        chmodSync(dirname(u.unit), 0o500);
+        const uninstall = await run(u, ["uninstall", "--apply-local"]);
+        chmodSync(dirname(u.unit), 0o700);
+        expect(uninstall.stdout).toContain("the machine-local config folder is kept");
+        expect([uninstall.returncode, existsSync(u.unit), existsSync(u.m.config)]).toEqual([
+          1,
+          true,
+          true,
+        ]);
+      },
+    );
 
     test("macOS: uninstall --apply-local keeps the configuration while launchd may still hold the agent", async () => {
       const u = unitMachine();

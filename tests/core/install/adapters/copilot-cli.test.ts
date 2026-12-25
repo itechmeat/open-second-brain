@@ -223,7 +223,7 @@ describe("copilot-cli adapter — the way the servers were registered", () => {
           : host.runner.run(args, on),
     };
     setCopilotRunner(refusing);
-    expect(() => apply()).toThrow("so it has none now");
+    expect(() => apply()).toThrow("so it has none of them now");
     stageProbeFrom(host);
     expect(copilotCliAdapter.verify(env()).fix_hint).toEndWith("--apply --force");
   });

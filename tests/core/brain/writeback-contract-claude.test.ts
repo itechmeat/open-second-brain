@@ -198,6 +198,7 @@ describe("the imports of a file", () => {
       "A lone ` mark.\n\n@AGENTS.md\n\nAnother ` mark.",
       "    ```\n\n@AGENTS.md",
       ">     ```\n> @AGENTS.md\n\nEnd.",
+      `${"    ```js\n\n".repeat(40)}@AGENTS.md`,
       "    ```\n\n- item\n\n    ~~~html\n    <!--\n    ~~~\n\n@AGENTS.md",
     ];
     for (const line of spellings.flatMap(bothLineEnds)) {

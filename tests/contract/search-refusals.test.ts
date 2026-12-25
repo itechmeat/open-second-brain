@@ -768,6 +768,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/dream/queue/serve.ts": 3,
   "src/core/dream/trigger/check.ts": 1,
   "src/core/dream/trigger/due.ts": 1,
+  "src/core/install/adapters/copilot-cli.ts": 1,
   "src/core/install/doctor-readiness.ts": 6,
   "src/core/install/doctor-selftest.ts": 1,
   "src/core/install/manifest.ts": 1,

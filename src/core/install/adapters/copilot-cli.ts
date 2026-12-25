@@ -31,7 +31,7 @@
  */
 
 import { callerEnv } from "../../runtime/index.ts";
-import { INSTALL_TARGET_ID } from "../../paths/index.ts";
+import { INSTALL_TARGET_ID, MissingOperationError } from "../../paths/index.ts";
 import { join, resolve } from "node:path";
 
 import { HOST_FILE_WRITE, hostFileExists, readHostFile, replaceHostFile } from "../../fs-atomic.ts";
@@ -513,10 +513,18 @@ export const copilotCliAdapter: InstallAdapter = {
     try {
       result ??= applyViaFile(env, payload, opts);
     } catch (exc) {
-      if (!viaCli || !(exc instanceof InstallError)) throw exc;
-      const { message, kind, hint, copies: made } = exc;
-      const lost = "The copilot CLI took our servers out and refused to register them anew";
-      throw new InstallError(`${message} ${lost}, so it has none now.`, TARGET, kind, hint, made);
+      if (!viaCli || exc instanceof MissingOperationError) throw exc;
+      const { message, kind, hint, copies } =
+        exc instanceof InstallError
+          ? exc
+          : new InstallError((exc as Error).message, TARGET, "other");
+      const lost = "The copilot CLI refused to register our servers, so it has none of them now.";
+      // An uninstall goes by the record, which names the CLI, and leaves the file as it is.
+      const way =
+        kind === "user-modified-block"
+          ? `re-run with --force to overwrite, or take our entries out of ${fallbackPath(env)} first`
+          : hint;
+      throw new InstallError(`${message} ${lost}`, TARGET, kind, way, copies);
     }
     const { manifest, copies = [] } = result;
     if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));

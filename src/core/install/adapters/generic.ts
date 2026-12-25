@@ -240,7 +240,8 @@ export const genericAdapter: InstallAdapter = {
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
     const explicitStdout = opts.outPath === "-";
-    const outPath = !explicitStdout && opts.outPath ? opts.outPath : null;
+    // Whole, because the record is read from another folder too.
+    const outPath = !explicitStdout && opts.outPath ? resolve(opts.outPath) : null;
 
     const copy = outPath === null ? null : writeOut(env.vault, outPath, payload, opts);
     // A dry run leaves stdout to the CLI layer, which names the planned action.

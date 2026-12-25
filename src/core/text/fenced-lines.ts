@@ -345,6 +345,18 @@ export function nonProseSpans(text: string): Array<[number, number]> {
     for (const line of found.stray) plain.add(line);
     found = walk(plain);
   }
+  if (found.stray.length > 0) {
+    // Too many to try one by one: from the first of them on, none opens a fence.
+    const from = Math.min(...found.stray);
+    let offset = 0;
+    for (const line of text.split("\n")) {
+      if (offset >= from && FENCE_RUN_RE.test(line)) {
+        if (openFence(expandTabsWithMap(line).text) === null) plain.add(offset);
+      }
+      offset += line.length + 1;
+    }
+    found = walk(plain);
+  }
   const spans = [...found.inline, ...found.spans, ...found.left];
   if (found.openStart !== null) spans.push([found.openStart, text.length]);
   return spans.toSorted(([a], [b]) => a - b);
