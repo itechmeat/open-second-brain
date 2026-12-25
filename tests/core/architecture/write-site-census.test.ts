@@ -2009,8 +2009,10 @@ const DIRECT_WRITE_ROWS = 105;
  * 136 -> 138: the two device-local records of the store migration
  * (`auto-removal-notice.ts`, `relocation-surface.ts`) join when the
  * vocabulary is read through a door as well.
+ * 138 -> 137: `src/core/brain/notes/write-session/engine.ts` commits the page
+ * of a write session through the lane page store.
  */
-const SHARED_HELPER_ROWS = 138;
+const SHARED_HELPER_ROWS = 137;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2338,8 +2340,9 @@ const UNSTAMPED_DIRECT_ROWS = 104;
  * 130 -> 131: the freeze marker a migration carries, a stop signal and no note.
  * 131 -> 132: the watermark of the transition import, device-local, and no note.
  * 132 -> 134: two device-local records of the store migration, and no note.
+ * 134 -> 133: the page a write session commits goes through the lane page store.
  */
-const UNSTAMPED_SHARED_ROWS = 134;
+const UNSTAMPED_SHARED_ROWS = 133;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

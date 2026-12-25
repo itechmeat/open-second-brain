@@ -1,0 +1,278 @@
+/**
+ * A page a write session commits is a page of its lane: where the machine
+ * keeps its brain pages in the store it is an entry there, so the lists and
+ * the search find it, and nothing is written into the vault. Where the
+ * pages are files it is a file. A path no entry of the store can have is
+ * refused before the session exists.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { openNotes, type WriteSessionEnvelope } from "../../../src/core/brain/notes/index.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
+import { processDirsEnv } from "../../../src/core/runtime/index.ts";
+import { openSearch } from "../../../src/core/search/index.ts";
+import { probeIndexedStore, storeIndexPath } from "../../../src/core/store/index-location.ts";
+import { listIngestedSources } from "../../../src/core/sources/ingest/sources-registry.ts";
+import {
+  laneEntryInPrivate,
+  readLaneText,
+  removeLanePage,
+  writeLanePage,
+} from "../../../src/core/store/lane-pages.ts";
+import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
+import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { makeConfig } from "../../helpers/search-fixtures.ts";
+import { LANE_MODES, makeLaneEnv, type LaneEnv, type LaneMode } from "./fixtures/lane-env.ts";
+
+const {
+  WriteSessionRequestError,
+  approveSession,
+  dispatchSubmit,
+  listWriteSessions,
+  openArtifactSession,
+  openPanelSession,
+} = await openNotes().session();
+const { search } = await openSearch().search();
+const { reindexVault } = await openSearch().index();
+
+/** Zero: every search looks at the store at once. */
+const CATCH_UP_INTERVAL_ENV = "OPEN_SECOND_BRAIN_STORE_CATCHUP_INTERVAL_MS";
+/** The lanes a session may write (`docs/cli-reference.md`). */
+const SESSION_LANES = ["sources", "reports", "distillations", "notes", "decisions/panels"].map(
+  (lane) => `Brain/${lane}`,
+);
+const NOW = "2026-11-20T10:00:00.000Z";
+const SOURCE = "Brain/sources/terns.md";
+
+const savedInterval = process.env[CATCH_UP_INTERVAL_ENV];
+let lane: LaneEnv | null = null;
+afterEach(() => {
+  if (savedInterval === undefined) delete process.env[CATCH_UP_INTERVAL_ENV];
+  else process.env[CATCH_UP_INTERVAL_ENV] = savedInterval;
+  lane?.cleanup();
+  lane = null;
+});
+function env(mode: LaneMode): LaneEnv {
+  lane = makeLaneEnv(mode, "o2b-ws-pages-");
+  return lane;
+}
+
+const page = (word: string, more = ""): string =>
+  `---\nkind: brain-source\nsource_path: Articles/terns.md\n${more}---\n\n# Terns\n\nThey nest at ${word}.\n`;
+
+function open(
+  e: LaneEnv,
+  targetPath: string,
+  over: { intent?: "create" | "overwrite" | "merge"; requireReview?: boolean } = {},
+): WriteSessionEnvelope {
+  return openArtifactSession(e.vault, {
+    readDeviceId,
+    agent: "tester",
+    targetPath,
+    now: NOW,
+    ...over,
+  });
+}
+function submit(e: LaneEnv, sessionId: string, artifact: string): WriteSessionEnvelope {
+  return dispatchSubmit(e.vault, {
+    sessionId,
+    text: artifact,
+    now: NOW,
+    policy: testRulePolicy,
+    configPath: defaultConfigPath(),
+  });
+}
+const commit = (
+  e: LaneEnv,
+  target: string,
+  text: string,
+  intent: "create" | "overwrite" | "merge" = "create",
+): WriteSessionEnvelope => submit(e, open(e, target, { intent }).session_id, text);
+
+const textAt = (e: LaneEnv, target: string): string | null =>
+  readLaneText(e.vault, join(e.vault, target));
+
+/** A file an earlier release left at `target`, which no list reads on a store machine. */
+function leaveFile(e: LaneEnv, target: string, text: string): string {
+  const path = join(e.vault, target);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+  return path;
+}
+
+for (const mode of LANE_MODES) {
+  describe(`a committed page is a page of its lane (${mode})`, () => {
+    test("in every lane a session may write", () => {
+      const e = env(mode);
+      const before = e.vaultHash();
+      for (const folder of SESSION_LANES) {
+        for (const name of ["terns.md", "deep/terns.md"]) {
+          const target = `${folder}/${name}`;
+          expect(commit(e, target, page(folder)).status).toBe("done");
+          expect(textAt(e, target)).toBe(page(folder));
+          expect(existsSync(join(e.vault, target))).toBe(mode === "legacy");
+        }
+      }
+      // On a store machine no byte lands in the vault, nor in the root a
+      // machine without a vault is handed.
+      if (mode !== "legacy") expect(e.vaultHash()).toBe(before);
+      expect(listIngestedSources(e.vault).map((s) => s.path)).toEqual([SOURCE]);
+    });
+
+    test("merge and overwrite change the page, create refuses it", () => {
+      const e = env(mode);
+      commit(e, SOURCE, page("the north shore"));
+      expect(commit(e, SOURCE, page("the pier")).errors.map((x) => x.code)).toEqual([
+        "target-exists",
+      ]);
+      expect(textAt(e, SOURCE)).toBe(page("the north shore"));
+
+      const merged = open(e, SOURCE, { intent: "merge" });
+      expect(submit(e, merged.session_id, page("the marsh")).status).toBe("done");
+      expect(textAt(e, SOURCE)).toBe(
+        `${page("the north shore")}\n<!-- o2b:ws-merge ${merged.session_id} -->\n\n${page("the marsh")}`,
+      );
+
+      expect(commit(e, SOURCE, page("the dunes"), "overwrite").status).toBe("done");
+      expect(textAt(e, SOURCE)).toBe(page("the dunes"));
+    });
+
+    test("an approved page, and a target taken while it waited for review", () => {
+      const e = env(mode);
+      const approve = (sessionId: string): WriteSessionEnvelope =>
+        approveSession(
+          e.vault,
+          { sessionId, now: NOW, policy: testRulePolicy },
+          defaultConfigPath(),
+        );
+      const first = open(e, SOURCE, { requireReview: true });
+      const second = open(e, SOURCE, { requireReview: true });
+      expect(submit(e, first.session_id, page("the north shore")).status).toBe("needs-review");
+      expect(submit(e, second.session_id, page("the pier")).status).toBe("needs-review");
+      expect(textAt(e, SOURCE)).toBeNull();
+      expect(approve(first.session_id).status).toBe("done");
+      expect(approve(second.session_id).errors.map((x) => x.code)).toEqual(["target-exists"]);
+      expect(textAt(e, SOURCE)).toBe(page("the north shore"));
+    });
+  });
+}
+
+describe("a page of a write session on a store machine", () => {
+  test("is found by a search, also after an overwrite", async () => {
+    const e = env("store");
+    const store = probeIndexedStore(e.env.storeRoot, processDirsEnv());
+    if (store === null) throw new Error("no store under the fixture root");
+    const config = {
+      ...makeConfig({ vault: e.vault, dbPath: storeIndexPath(store, e.vault) }),
+      brainStore: store,
+    };
+    // Every write is read at once, not after the pause between two looks at the store.
+    process.env[CATCH_UP_INTERVAL_ENV] = "0";
+    const found = async (query: string): Promise<string[]> => {
+      const { results } = await search(config, {
+        query,
+        limit: 5,
+        transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
+      });
+      return results.map((hit) => hit.content).filter((text) => text.includes(query));
+    };
+    await reindexVault(config);
+    commit(e, SOURCE, page("ternhaven"));
+    expect(await found("ternhaven")).toHaveLength(1);
+    commit(e, SOURCE, page("dunehaven"), "overwrite");
+    expect(await found("dunehaven")).toHaveLength(1);
+  });
+
+  test("a panel's note is a page of its lane", () => {
+    const e = env("store");
+    const before = e.vaultHash();
+    const target = "Brain/decisions/panels/where-terns-nest.md";
+    const opened = openPanelSession(e.vault, {
+      readDeviceId,
+      agent: "tester",
+      topic: "Where terns nest",
+      personas: ["technical"],
+      targetPath: target,
+      now: NOW,
+    });
+    let answer: WriteSessionEnvelope = opened;
+    for (const text of ["They need open sand.", "Keep the shore closed in spring."]) {
+      answer = submit(e, opened.session_id, text);
+    }
+    expect(answer.status).toBe("done");
+    expect(textAt(e, target)).toContain("Keep the shore closed in spring.");
+    expect(e.vaultHash()).toBe(before);
+  });
+
+  test("a reserved page is written to the private partition, and an overwrite keeps it there", () => {
+    const e = env("store");
+    commit(e, SOURCE, page("the cove", "visibility: private\n"));
+    expect(laneEntryInPrivate(e.vault, join(e.vault, SOURCE))).toBe(true);
+    commit(e, SOURCE, page("the pier"), "overwrite");
+    expect(textAt(e, SOURCE)).toBe(page("the pier"));
+    expect(laneEntryInPrivate(e.vault, join(e.vault, SOURCE))).toBe(true);
+  });
+
+  test("a merge takes in the file an earlier release left, and leaves the file as it is", () => {
+    const e = env("store");
+    const left = leaveFile(e, SOURCE, page("the north shore"));
+    expect(commit(e, SOURCE, page("the pier")).errors.map((x) => x.code)).toEqual([
+      "target-exists",
+    ]);
+    expect(textAt(e, SOURCE)).toBeNull();
+    expect(commit(e, SOURCE, page("the marsh"), "merge").status).toBe("done");
+    expect(textAt(e, SOURCE)).toContain("the north shore");
+    expect(textAt(e, SOURCE)).toContain("the marsh");
+    expect(readFileSync(left, "utf8")).toBe(page("the north shore"));
+  });
+
+  test("a removed page can be created again", () => {
+    const e = env("store");
+    writeLanePage(e.vault, join(e.vault, SOURCE), { kind: "brain-source" }, "Old.\n");
+    removeLanePage(e.vault, join(e.vault, SOURCE), SNAPSHOT_GATE);
+    expect(commit(e, SOURCE, page("the pier")).status).toBe("done");
+    expect(textAt(e, SOURCE)).toBe(page("the pier"));
+  });
+
+  test("a path no entry can have is refused before a session exists", () => {
+    const e = env("store");
+    const before = e.vaultHash();
+    const opens = [
+      () => open(e, "Brain/Sources/terns.md"),
+      () =>
+        openPanelSession(e.vault, {
+          readDeviceId,
+          agent: "tester",
+          topic: "Where terns nest",
+          targetPath: "Brain/Notes/terns.md",
+          now: NOW,
+        }),
+    ];
+    for (const attempt of opens) {
+      let refusal: unknown;
+      try {
+        attempt();
+      } catch (exc) {
+        refusal = exc;
+      }
+      expect(refusal).toBeInstanceOf(WriteSessionRequestError);
+      expect(
+        (refusal as InstanceType<typeof WriteSessionRequestError>).errors.map((x) => x.code),
+      ).toEqual(["target-unnamed"]);
+      expect((refusal as Error).message).toContain("nothing was written");
+    }
+    expect(listWriteSessions(e.vault, NOW)).toEqual([]);
+    expect(e.vaultHash()).toBe(before);
+  });
+});
+
+test("a machine whose pages are files takes a lane folder in another letter case", () => {
+  const e = env("legacy");
+  expect(commit(e, "Brain/Sources/terns.md", page("the pier")).status).toBe("done");
+  expect(readFileSync(join(e.vault, "Brain/Sources/terns.md"), "utf8")).toBe(page("the pier"));
+});

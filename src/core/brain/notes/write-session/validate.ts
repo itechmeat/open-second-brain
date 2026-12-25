@@ -38,7 +38,7 @@ import {
 } from "../../../paths/index.ts";
 import { brainRelOf, heldInStore, storeEntryRead } from "../../../store/lane-entry-store.ts";
 import { readLaneText } from "../../../store/lane-pages.ts";
-import { lanePlaceOf } from "../../../store/lane-paths.ts";
+import { laneNameRefusal, lanePlaceOf } from "../../../store/lane-paths.ts";
 import type { ExistingTargetInfo, WriteSessionError } from "./types.ts";
 
 export { ARTIFACT_MAX_BYTES } from "../../../paths/index.ts";
@@ -221,6 +221,24 @@ export function buildCorrectionPrompt(errors: ReadonlyArray<WriteSessionError>):
     "The previous submission failed validation. Fix every issue below and resubmit the full corrected artifact:",
     ...lines,
   ].join("\n");
+}
+
+/**
+ * The refusal of a target whose pages live in the store on this machine
+ * and whose path no entry of the store can have (a lane folder in another
+ * letter case), or `null`. A page written there would be a file that no
+ * list and no search reads. A machine whose pages are files refuses none.
+ */
+export function storeTargetRefusal(vault: string, targetPath: string): WriteSessionError | null {
+  const absolute = join(vault, targetPath);
+  if (!heldInStore(vault, absolute)) return null;
+  const refusal = laneNameRefusal(brainRelOf(vault, absolute));
+  if (refusal === null) return null;
+  return err(
+    "target-unnamed",
+    "target",
+    `${targetPath} is no page of the brain store: ${refusal}; nothing was written`,
+  );
 }
 
 /**

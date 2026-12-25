@@ -1348,7 +1348,7 @@ o2b brain panel               open <topic...> [--personas a,b,c] [--target T] [-
                               status <id> - live envelope of a panel session
 ```
 
-Envelopes are stable JSON with `--json` (`status`, `step`, `prompt`, `errors`, `attempts_left`, `expires_at`, `target_path`, `existing`) - the same contract the MCP `brain_write_session` tool returns. `create` intent never overwrites an existing target; `merge` appends a session-stamped delimited section; a target must sit under `Brain/sources/`, `Brain/reports/`, `Brain/distillations/`, `Brain/notes/` or `Brain/decisions/panels/` (case-folded); the rest of `Brain/` is refused with `target-reserved`, and the commit re-checks where the bytes land and applies the write binding. The Brain never generates content - the calling agent does.
+Envelopes are stable JSON with `--json` (`status`, `step`, `prompt`, `errors`, `attempts_left`, `expires_at`, `target_path`, `existing`) - the same contract the MCP `brain_write_session` tool returns. `create` intent never overwrites an existing target; `merge` appends a session-stamped delimited section; a target must sit under `Brain/sources/`, `Brain/reports/`, `Brain/distillations/`, `Brain/notes/` or `Brain/decisions/panels/` (case-folded); the rest of `Brain/` is refused with `target-reserved`, and the commit re-checks where the bytes land and applies the write binding. On a machine whose brain is in the store the page is written there, and a path no record can have, such as `Brain/Sources/`, is refused with `target-unnamed`. The Brain never generates content - the calling agent does.
 
 ### Recall activation (since v0.42.0)
 

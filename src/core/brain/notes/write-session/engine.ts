@@ -22,10 +22,10 @@
  *     audit event through the existing log chokepoint.
  */
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { atomicWriteFileSync } from "../../../fs-atomic.ts";
+import { FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
 import type { NotesBindingPort } from "../note-walk.ts";
 import type { RuleCallerPort } from "../../../rules/index.ts";
@@ -43,6 +43,7 @@ import {
   buildCorrectionPrompt,
   inspectExistingTarget,
   storeTargetNeverHeld,
+  storeTargetRefusal,
   storeTargetText,
   validateArtifact,
   validateTargetPath,
@@ -57,6 +58,7 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
+import { writeLaneText } from "../../../store/lane-pages.ts";
 import { assertLaneWriteAtReach } from "../../../store/lane-reach-guard.ts";
 
 export const DEFAULT_RETRY_CAP = 3;
@@ -112,13 +114,7 @@ export function openArtifactSession(
   input: OpenArtifactSessionInput,
 ): WriteSessionEnvelope {
   requireDeviceIdReader(input?.readDeviceId, "openArtifactSession");
-  const targetErrors = validateTargetPath(input.targetPath);
-  if (targetErrors.length > 0) {
-    throw new WriteSessionRequestError(
-      `target rejected: ${targetErrors[0]!.message}`,
-      targetErrors,
-    );
-  }
+  assertTargetAccepted(vault, input.targetPath);
   // Below local reach a session is never opened on a target the store
   // holds in `private`: refused with the fixed answer before it exists.
   assertLaneWriteAtReach(vault, [join(vault, input.targetPath)]);
@@ -227,15 +223,7 @@ export function submitToSession(
     ...validateArtifactForSession(vault, session, input.artifact, input.policy),
   ];
   if (session.intent === "create" && inspectExistingTarget(vault, session.targetPath) !== null) {
-    errors.push(
-      Object.freeze({
-        code: "target-exists",
-        path: "target",
-        message:
-          `${session.targetPath} already exists; reopen the session with overwrite or merge intent ` +
-          "(or abandon)",
-      }),
-    );
+    errors.push(targetExists(session.targetPath));
   }
 
   if (errors.length > 0) {
@@ -320,6 +308,16 @@ export function sessionEnvelope(
 }
 
 // ----- Shared internals (panel module reuses these) -------------------------
+
+/** Refuse, before a session exists, a target no commit of it could write. */
+export function assertTargetAccepted(vault: string, targetPath: string): void {
+  const errors = validateTargetPath(targetPath);
+  const unnamed = errors.length > 0 ? null : storeTargetRefusal(vault, targetPath);
+  const all = unnamed === null ? errors : Object.freeze([unnamed]);
+  if (all.length > 0) {
+    throw new WriteSessionRequestError(`target rejected: ${all[0]!.message}`, all);
+  }
+}
 
 export function resolveNow(now: string | undefined): string {
   if (now === undefined) return new Date().toISOString();
@@ -428,6 +426,17 @@ export function recordFailedAttempt(
   return sessionEnvelope(corrected);
 }
 
+/** The refusal of a `create` whose target is taken. */
+function targetExists(targetPath: string): WriteSessionError {
+  return Object.freeze({
+    code: "target-exists",
+    path: "target",
+    message:
+      `${targetPath} already exists; reopen the session with overwrite or merge intent ` +
+      "(or abandon)",
+  });
+}
+
 /** Validated commit + terminal bookkeeping (artifact and panel share it). */
 export function commitArtifact(
   vault: string,
@@ -487,23 +496,9 @@ export function commitArtifact(
     session.intent === "create" &&
     (stored === undefined ? existsSync(absolute) : stored !== null)
   ) {
-    return recordFailedAttempt(
-      vault,
-      session,
-      [
-        Object.freeze({
-          code: "target-exists",
-          path: "target",
-          message:
-            `${session.targetPath} already exists; reopen the session with overwrite or merge intent ` +
-            "(or abandon)",
-        }),
-      ],
-      now,
-    );
+    return recordFailedAttempt(vault, session, [targetExists(session.targetPath)], now);
   }
   const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
-  mkdirSync(dirname(absolute), { recursive: true });
   const mergedOnto =
     session.intent !== "merge"
       ? null
@@ -512,12 +507,19 @@ export function commitArtifact(
         : existsSync(absolute)
           ? readFileSync(absolute, "utf8")
           : null;
-  if (mergedOnto !== null) {
-    const existing = mergedOnto.replace(/\s+$/u, "");
-    const merged = `${existing}\n\n<!-- o2b:ws-merge ${session.id} -->\n\n${body}`;
-    atomicWriteFileSync(absolute, merged);
-  } else {
-    atomicWriteFileSync(absolute, body);
+  const text =
+    mergedOnto === null
+      ? body
+      : `${mergedOnto.replace(/\s+$/u, "")}\n\n<!-- o2b:ws-merge ${session.id} -->\n\n${body}`;
+  // Through the page store of the lanes: the page is an entry of the store
+  // where this machine keeps its pages there, and a file elsewhere, so the
+  // lists and the search that read the lane find it on both.
+  try {
+    writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
+  } catch (exc) {
+    // Another writer took the target since the check above.
+    if (session.intent !== "create" || !(exc instanceof FileAlreadyExistsError)) throw exc;
+    return recordFailedAttempt(vault, session, [targetExists(session.targetPath)], now);
   }
   const done: WriteSessionRecord = Object.freeze({
     ...session,
@@ -581,6 +583,10 @@ function assertCommitTargetGoverned(
     });
     throw new WriteSessionRequestError(error.message, [error]);
   }
+  // A session opened before the pages moved into the store may name a path
+  // no entry of it can have.
+  const unnamed = storeTargetRefusal(vault, targetPath);
+  if (unnamed !== null) throw new WriteSessionRequestError(unnamed.message, [unnamed]);
   const bindingRefusal = policy.checkWriteBinding(vault, targetPath, configPath);
   if (bindingRefusal !== null) {
     const error = Object.freeze({

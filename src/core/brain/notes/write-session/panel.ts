@@ -17,6 +17,7 @@ import { join } from "node:path";
 
 import {
   WriteSessionRequestError,
+  assertTargetAccepted,
   commitArtifact,
   loadLiveSession,
   recordFailedAttempt,
@@ -32,7 +33,7 @@ import {
 } from "./engine.ts";
 import { createWriteSession, saveWriteSession } from "./store.ts";
 import { loadPersonas } from "./personas.ts";
-import { inspectExistingTarget, validateTargetPath } from "./validate.ts";
+import { inspectExistingTarget } from "./validate.ts";
 import { formatFrontmatter } from "../../../vault.ts";
 import {
   heldLegacyPanelName,
@@ -90,13 +91,7 @@ export function openPanelSession(
   const personas = selectPersonas(loadPersonas(vault), input.personas);
   const now = resolveNow(input.now);
   const targetPath = input.targetPath ?? defaultPanelTarget(vault, topic, now.slice(0, 10));
-  const targetErrors = validateTargetPath(targetPath);
-  if (targetErrors.length > 0) {
-    throw new WriteSessionRequestError(
-      `target rejected: ${targetErrors[0]!.message}`,
-      targetErrors,
-    );
-  }
+  assertTargetAccepted(vault, targetPath);
   // Below local reach a session is never opened on a target the store
   // holds in `private`, as for an artifact session (`engine.ts`).
   assertLaneWriteAtReach(vault, [join(vault, targetPath)]);
