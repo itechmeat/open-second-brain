@@ -900,7 +900,7 @@ describe("a record that was not changed for seven days", () => {
       ...record,
       idle: true,
       ended: at.clock.now,
-      piece: { ...piece, parked: piece["worked"] },
+      piece: { ...piece, parked: piece?.["worked"] },
     }));
     at.clock.tick(8 * DAY);
     await otherEvent(at.e, at.clock);
