@@ -115,6 +115,20 @@ describe("the reads of a session start", () => {
     expect(facts.recordsSince).not.toBeNull();
   });
 
+  test("a handoff that left before the part that is read still holds back what its session says later", () => {
+    const { vault, storeRoot } = machine("store");
+    const path = handoff(vault, "session-a", "the removed plan");
+    growShard(storeRoot, DEVICE);
+    asDevice(OTHER, "state-other", () => removeLanePage(vault, path, SNAPSHOT_GATE));
+    const later = new Date(Date.now() + 60 * 60_000);
+    handoff(vault, "session-b", "the plan of another", later);
+    const { records } = read("store", vault, later);
+    expect(records.filter((record) => record.private)).toMatchObject([
+      { session: sessionKey("session-a"), request: null },
+    ]);
+    expect(records.map((record) => record.request)).toContain("the plan of another");
+  });
+
   test("with a shard of the pages that cannot be read no handoff is shown", () => {
     const { vault, storeRoot } = machine("store");
     handoff(vault, "session-a", "the plan");

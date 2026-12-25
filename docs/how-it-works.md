@@ -859,9 +859,9 @@ are told apart by the project's name alone. Handoffs and digests marked
 private, and everything in the private partition, are never shown; a
 session that left only such a record is not shown by its notes either, and
 once you mark a handoff private, no other handoff or digest of its session
-is shown. What names a private page of the vault, by a link or by its path,
-is left out as well, also when you marked the page after the note was
-written; a title without a link is not recognised. Notes and decisions join a session by
+is shown, in another project too. What names a private page, by a link or by
+its path, is left out as well, also when you marked the page after the note
+was written; a title without a link is not recognised. Notes and decisions join a session by
 the stamp of the session that wrote them, so those of a host that names no
 session to its MCP server are not shown (`OPEN_SECOND_BRAIN_SESSION_ID`
 gives them one).

@@ -47,8 +47,15 @@
  */
 
 import { STORE_VAULT_DIR } from "./fs/index.ts";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, posix, relative } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
 import {
@@ -64,7 +71,7 @@ import {
   type DegradationNotice,
   emitDegradationNotice,
 } from "./integrity/index.ts";
-import { vaultRelative } from "./path-safety.ts";
+import { pathIsInside, vaultRelative } from "./path-safety.ts";
 import { TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
 import { isGeneratedListRel } from "./brain/path-constants.ts";
 import {
@@ -1753,6 +1760,80 @@ export function vaultNoteNames(vault: string): NoteNames {
       return held.length > 0 ? held : (aliases().get(key(name)) ?? []);
     },
   };
+}
+
+/**
+ * Where `file` is in `vault`, relative to it, or `null` outside it. The links
+ * on the way are followed as far as they are there, on both sides: a vault
+ * reached through a link holds what it holds by its own path, and a linked
+ * page is the page it leads to. A link that leads out of the vault keeps its
+ * place in it.
+ */
+export function pathInVault(vault: string, file: string): string | null {
+  const path = resolve(vault, file);
+  const [real, root] = [linksFollowed(path), linksFollowed(vault)];
+  if (pathIsInside(real, root)) return vaultRelative(real, root);
+  return pathIsInside(path, vault) ? vaultRelative(path, vault) : null;
+}
+
+function linksFollowed(path: string): string {
+  for (let at = path; ; at = dirname(at)) {
+    try {
+      return join(realpathSync.native(at), relative(at, path));
+    } catch {
+      if (dirname(at) === at) return path;
+    }
+  }
+}
+
+/** The end of the name of a page in a text. */
+const PAGE_NAME_END = /\.md(?![\p{L}\p{N}\p{M}])/giu;
+/** Where a path may begin in a line: not inside a word and not after a separator. */
+const PATH_BEGIN = /(?<=^|[^\p{L}\p{N}\p{M}/\\.%-])(?=\S)/gu;
+/** No path is longer; what stands farther before the end of a name is not read. */
+const PATH_MAX_CHARS = 1024;
+
+/**
+ * Everything in `text` that may be meant as the path of a page: a text says
+ * nowhere where a path with blanks begins, so each beginning in the line is
+ * given. Which of them is a page only a look at its place can tell.
+ */
+export function pagePathsIn(text: string): ReadonlyArray<string> {
+  const paths = new Set<string>();
+  for (const { index } of text.matchAll(PAGE_NAME_END)) {
+    const from = Math.max(text.lastIndexOf("\n", index) + 1, index - PATH_MAX_CHARS);
+    const line = text.slice(from, index + ".md".length).replaceAll("\\", "/");
+    for (const begin of line.matchAll(PATH_BEGIN)) {
+      const path = line.slice(begin.index);
+      paths.add(path);
+      if (path.includes("%")) paths.add(percentDecoded(path));
+    }
+  }
+  return [...paths];
+}
+
+function percentDecoded(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/** The pages of `vault`, relative to it, that `text` names by a path, in any spelling. */
+export function vaultPagesNamedIn(vault: string, text: string): ReadonlyArray<string> {
+  const pages = new Set<string>();
+  // A path may also begin above the vault: at the home folder, or beside it.
+  const folder = `/${basename(vault)}/`;
+  for (const path of pagePathsIn(text)) {
+    const below = `/${path}`.split(folder).at(-1)!;
+    for (const file of new Set([path, below])) {
+      if (!existsSync(resolve(vault, file))) continue;
+      const page = pathInVault(vault, file);
+      if (page !== null) pages.add(page);
+    }
+  }
+  return [...pages];
 }
 
 function heldUnder(index: Map<string, string[]>, name: string, rel: string): void {

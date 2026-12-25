@@ -346,6 +346,20 @@ for (const over of ["store", "vault"] as const) {
       expect(said).not.toMatch(/clinic|visit|Notes/);
     });
 
+    test("a reason that names a private page in another spelling is not told, one that names a file elsewhere is", async () => {
+      askForReports();
+      mkdirSync(join(env.vault, "Daily"), { recursive: true });
+      writeFileSync(join(env.vault, "Daily", "my clinic.md"), "---\nvisibility: private\n---\nx\n");
+      reject(await stage("Notes/One.md"), "repeats **Daily/my clinic.md**");
+      reject(await stage("Notes/Two.md"), "repeats [it](Daily/my%20clinic.md)");
+      reject(await stage("Notes/Three.md"), "same as /elsewhere/code/README.md");
+      const said = (await start()) ?? "";
+      expect(said.match(/a private note/g)).toHaveLength(2);
+      expect(said).not.toContain("clinic");
+      expect(said).toContain('"Notes/Three.md"');
+      expect(said).toContain("same as /elsewhere/code/README.md");
+    });
+
     test("a batch, a stub and a source page register, the entity pages of an extraction do not", async () => {
       askForReports();
       await tool("brain_write_batch", {

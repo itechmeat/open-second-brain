@@ -41,7 +41,12 @@ import { basename, dirname, join } from "node:path";
 
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault } from "../../../path-safety.ts";
-import { parseFrontmatter, readPageToReplace, writeFrontmatterAtomic } from "../../../vault.ts";
+import {
+  parseFrontmatter,
+  readPageToReplace,
+  vaultPagesNamedIn,
+  writeFrontmatterAtomic,
+} from "../../../vault.ts";
 import type { FrontmatterMap } from "../../../text/index.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
@@ -416,7 +421,7 @@ export function settledEntryIsPrivate(vault: string, write: SettledWrite): boole
     target,
     reason: reason.replaceAll(PRIVATE_REGION_PLACEHOLDER, ""),
     // The judge knows a path only as a text of its own.
-    paths: reason.match(/[^\s()[\]<>"'`|]+\.md\b/gi) ?? [],
+    paths: vaultPagesNamedIn(vault, reason),
   };
   return isPrivateEntry(vault, { ...fields, told }, body);
 }

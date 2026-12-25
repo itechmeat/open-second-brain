@@ -441,6 +441,84 @@ for (const over of ["store", "vault"] as const) {
       expect(await start()).not.toMatch(/write up|the visit/);
     });
 
+    test("a private page is known by every spelling of its path, and by the path behind a link", async () => {
+      privatePage("clinic");
+      privatePage("my clinic");
+      const spelled = [
+        "read **Daily/clinic.md** in full",
+        "read _Daily/clinic.md_ in full",
+        "file=Daily/clinic.md in full",
+        "read Daily/my clinic.md in full",
+        "read [it](Daily/my%20clinic.md) in full",
+        "read [it](<Daily/my clinic.md>) in full",
+        `read ${join(env.vault, "Daily", "clinic.md")} in full`,
+      ];
+      for (const text of spelled) await note(90, text);
+      await note(88, "read other/clinic.md and /elsewhere/README.md last");
+      const block = (await start()) ?? "";
+      expect(block).toContain("other/clinic.md and /elsewhere/README.md last");
+      expect(block).not.toContain("in full");
+    });
+
+    test.skipIf(process.platform === "win32")(
+      "a vault reached through a link holds the same private pages, and a linked page is judged as the page it leads to",
+      async () => {
+        const link = join(env.parent, "brain-link");
+        symlinkSync(env.vault, link);
+        const page = privatePage("clinic");
+        writeFileSync(page, "open\n");
+        writeFileSync(join(env.vault, "AGENTS.md"), "open\n");
+        symlinkSync("AGENTS.md", join(env.vault, "CLAUDE.md"));
+        await note(90, `read ${page} today`);
+        await note(89, "edited CLAUDE.md of the code");
+        await handoff(60, "the visit", { session: "session-wrote", wrote: page });
+        const linked = { env: { VAULT_DIR: link } };
+        expect(await start(app, linked)).toContain("the visit");
+        privatePage("clinic");
+        const block = (await start(app, linked)) ?? "";
+        expect(block).toContain("edited CLAUDE.md of the code");
+        expect(block).not.toMatch(/visit|clinic/);
+      },
+    );
+
+    test("a page marked private later holds back what its session left in another project too", async () => {
+      const page = privatePage("clinic");
+      writeFileSync(page, "open\n");
+      await handoff(30 * 60, "the surgery of [[Daily/clinic]]", { project: "app-two" });
+      await handoff(60, "the surgery, part two");
+      expect(await start()).toContain("the surgery, part two");
+      privatePage("clinic");
+      expect(await start()).not.toContain("surgery");
+    });
+
+    test("a text that names a decision marked private later is not told", async () => {
+      recordDecision(env.vault, {
+        title: "Which ward",
+        chosen: "the north one",
+        assumption: "it is near",
+        agent: "agent-a",
+        now: ago(90),
+        origin: { project: "app-one", writerSession: sessionKey(EARLIER) },
+      });
+      const decisions = join(env.vault, "Brain", "decisions");
+      const [decided] = listLaneFiles(env.vault, decisions);
+      const id = decided!.replace(/\.md$/, "");
+      await note(89, `the bed goes by [[${id}]]`);
+      await note(89, `the bed goes by Brain/decisions/${id}.md`);
+      await note(88, "a plain step");
+      expect(await start()).toContain("the bed");
+      const path = join(decisions, decided!);
+      const [fields, body] = parseLanePage(env.vault, path);
+      writeLanePage(env.vault, path, { ...fields, visibility: "private" }, body, {
+        overwrite: true,
+      });
+      const noted = (await start()) ?? "";
+      expect(noted).toContain("a plain step");
+      expect(noted).not.toMatch(/ward|the bed/);
+      await handoff(50, `the bed by [[${id}]]`, { session: "session-bed" });
+      expect(await start()).not.toContain("the bed");
+    });
+
     test("a session whose handoff the owner made private has no later handoff or digest shown", async () => {
       const path = await handoff(30 * 60, "a hidden plan");
       const [fields, body] = parseLanePage(env.vault, path);
