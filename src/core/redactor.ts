@@ -923,12 +923,15 @@ const ENV_RE = readingRegExp(
  * The same assignment under a label with a suffix after the credential
  * word ({@link LABEL_SUFFIX}). It runs after every other rule, on what they
  * left, so it only ever hides more; a quoted value is read to its real
- * closing quote ({@link wordValue}).
+ * closing quote ({@link wordValue}). `mark` may stand before the value.
  */
-const ENV_SUFFIXED_RE = readingRegExp(
-  `(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*)(${wordValue("none", true)})`,
-  "gi",
-);
+function envSuffixedRe(mark: string): Reading {
+  return readingRegExp(
+    `(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*(?:${mark})?)(${wordValue("none", true)})`,
+    "gi",
+  );
+}
+const ENV_SUFFIXED_RE = envSuffixedRe("");
 
 /**
  * The value behind a mark {@link markSuffixedValues} set after its sign: the
@@ -1601,21 +1604,38 @@ function redactCookiesInRuns(text: string, mark: string): string {
  * value is still found when the token pass takes its label for a token,
  * whatever token shape that is. A base64 run of the token pass may hold the
  * label's last word, the sign and the start of the value; there the run and
- * the whole value are replaced at once.
+ * the whole value are replaced at once, unless the value opens with the name
+ * of a cookie header, whose cookie is still to be read.
  */
 function markSuffixedValues(text: string, mark: string): string {
   return replaceReadings(
     text,
     ENV_SUFFIXED_RE,
-    (match: string, key: string, sep: string, value: string) => {
-      // A header's own name is no value: the cookie after it is still to be read.
-      if (COOKIE_HEAD_VALUE_RE.test(value)) return match;
+    (_match: string, key: string, sep: string, value: string) => {
       const label = BASE64_RUN_END_RE.exec(key)![0];
       const run = `${label}${sep}${BASE64_RUN_START_RE.exec(value)![0]}`;
-      return run.search(BASE64_SECRET_RE) === 0
-        ? `${key.slice(0, key.length - label.length)}${PLACEHOLDER}`
-        : `${key}${sep}${mark}${value}`;
+      if (run.search(BASE64_SECRET_RE) !== 0) return `${key}${sep}${mark}${value}`;
+      const start = `${key.slice(0, key.length - label.length)}${PLACEHOLDER}`;
+      return COOKIE_HEAD_VALUE_RE.test(value) ? `${start}${mark}${value}` : start;
     },
+  );
+}
+
+/**
+ * Hide the values behind `mark` and take the mark out. A value that opens
+ * with the name of a cookie header keeps its mark when `beforeCookies` is
+ * set: the cookie pass reads past the end of that value, and what it does
+ * not take is hidden after it.
+ */
+function hideMarkedValues(text: string, mark: string, beforeCookies: boolean): string {
+  if (!text.includes(mark)) return text;
+  return replaceReadings(
+    text,
+    markedValueRe(mark),
+    (match: string, _mark: string, sep: string, value: string, ...where: unknown[]) =>
+      beforeCookies && COOKIE_HEAD_VALUE_RE.test(value)
+        ? match
+        : wordValueReplacement(match, "", sep, value, ...where),
   );
 }
 
@@ -3392,21 +3412,26 @@ function redactPasses(text: string, opts: RedactRawOutputOptions): string {
   // value starts after `=`, which a base64 run of the token pass may hold,
   // so replaced any earlier it would stop that run from hiding the label's
   // own last word.
+  if (valueMark !== null) out = hideMarkedValues(out, valueMark, true);
   if (valueMark !== null && out.includes(valueMark)) {
+    // The label of a value that waits for the cookies still stands: read as ever.
+    const mark = valueMark;
     out = replaceReadings(
       out,
-      markedValueRe(valueMark),
-      (match: string, _mark: string, sep: string, value: string, ...where: unknown[]) =>
-        wordValueReplacement(match, "", sep, value, ...where),
+      envSuffixedRe(mark),
+      (match: string, label: string, sep: string, value: string, ...where: unknown[]) =>
+        wordValueReplacement(match, label, sep.replace(mark, ""), value, ...where),
     );
+  } else {
+    out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   }
-  out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
 
   // Cookies over what every labelled rule left: hidden earlier, a label
   // inside a cookie would be gone, and with it what its rule reads past the
   // end of the cookie.
   out = redactCookies(out);
+  if (valueMark !== null) out = hideMarkedValues(out, valueMark, false);
 
   // Share links, over what the other rules left. Then last: a placeholder
   // any pass put into frontmatter value position has to be quoted or the

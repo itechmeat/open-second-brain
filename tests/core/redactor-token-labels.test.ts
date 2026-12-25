@@ -52,6 +52,36 @@ test("a value under a credential label is hidden with token redaction as without
   );
 });
 
+test("a value that opens like a cookie header is hidden with token redaction", () => {
+  // The token pass takes these labels whole.
+  const taken = [
+    `${fakeCredential("tenant-", "12345678-abcdefghi")}-secret_key`,
+    `${fakeCredential("AbC1".repeat(9), "/x")}/password_KEY`,
+  ];
+  for (const label of [...taken, ...LABEL_OPENINGS.map((start) => `${start}-secret_key`)]) {
+    for (const value of [
+      `Cookie:${VALUE_CORE}`,
+      `"Cookie:${VALUE_CORE}"`,
+      `set-cookie:a[x]=${VALUE_CORE}`,
+      `"Cookie: sid=${VALUE_CORE}; b=${VALUE_CORE}"`,
+    ]) {
+      const line = `run ${label}=${value} next`;
+      expect(redactRawOutput(line)).not.toContain(VALUE_CORE);
+      for (const opts of [{ redactTokens: true }, { redactVendorTokens: true }]) {
+        const out = redactRawOutput(line, opts);
+        expect(out).not.toContain(VALUE_CORE);
+        expect(out).toContain(" next");
+        expect(redactRawOutput(out, opts)).toBe(out);
+      }
+    }
+  }
+  // The cookie of a real header is read to its end first.
+  for (const label of taken) {
+    const header = `run ${label}=Cookie: sid=${VALUE_CORE}; b=${VALUE_CORE}`;
+    expect(redactRawOutput(header, { redactTokens: true })).not.toContain(VALUE_CORE);
+  }
+});
+
 test("a base64 run over the label's last word and the sign leaves no rest of the value", () => {
   const value = `${fakeCredential("AbC1".repeat(9), "/x")}-${VALUE_CORE}`;
   expect(redactRawOutput(`password_key=${value} next`, { redactTokens: true })).not.toContain(
