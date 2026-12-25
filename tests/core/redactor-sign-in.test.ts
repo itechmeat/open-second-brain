@@ -145,8 +145,20 @@ test("a login link ends before the text or the cell after it, and in JSON text",
     [`https://x.example/login?to=a,b&token=${value}`, kept],
     [`https://x.example/login?token=${value},${value}`, kept],
     [`https://x.example/login?token=abc,def123`, kept],
+    [`https://x.example/login?token=abc123!Secret99`, kept],
+    [`https://x.example/login?token=abc123*Secret99 now`, `${kept} now`],
+    // As Markdown and JSON escape a mark.
+    [`https://x.example/login?token=abc\\_def123`, kept],
+    [`https://x.example/magic\\-link/${value}\\_${value} now`, `${kept} now`],
+    [`https://x.example/login?token\\u003d${value}`, kept],
   ]) {
     expect(stripSignInSecrets(text!)).toBe(expected!);
+  }
+});
+
+test("a code in brackets behind the phrase is no short name of it", () => {
+  for (const words of ["verification code (482913) 555555", "verification code (A1B2C3)"]) {
+    expect(stripSignInSecrets(words)).not.toMatch(/482913|A1B2C3/u);
   }
 });
 
@@ -208,6 +220,7 @@ const ORDINARY = [
   "@ann #1234",
   "See you there\n@example.com #garden",
   "Notes\n@example.com #2024",
+  "Out for a walk\n@ann.example.com #day1",
   "https://x.example/verify?model=example-ai%2FExampleSeek-V4.1-Flash-1017",
   "https://x.example/verify?name=Some%20Product%20Name%20V4%20X1",
   "https://x.example/home,login,0a1b2c3d4e5f60718293",

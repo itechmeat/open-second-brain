@@ -109,6 +109,9 @@ describe("a stored payload", () => {
         expect(JSON.stringify(redactStructured(tree).value)).not.toContain(VALUE_CORE);
       }
     }
+    const numbered = { rows: [{ key: "1", header: "X-Api-Key", value: VALUE_CORE }] };
+    expect(JSON.stringify(safeContinuityPayload(numbered).payload)).not.toContain(VALUE_CORE);
+    expect(JSON.stringify(redactStructured(numbered).value)).not.toContain(VALUE_CORE);
     for (const label of ["colour", "max_tokens", "dedupe_key", "key"]) {
       const value = "plain word";
       const rows = { parameter: { key: label, value }, rows: [{ key: label, value }] };

@@ -3013,7 +3013,7 @@ const PROGRAM_WORDS =
 /** The same with the sender's name inside it (`your Example code`); it needs a sign and a long code. */
 const NAMED_PHRASE = `(?:${SIGN_IN_PHRASE}|your(?:[ \\t]{1,4}(?!${ORDINARY_CODE_KINDS}\\b)[^\\s.,:;]{1,40}){1,3}?[ \\t]{1,4}code)`;
 /** The short name of such a code in brackets after the phrase: `one-time password (OTP)`. */
-const PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[][A-Za-z0-9]{2,12}[)\\]])?";
+const PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[]\\d?[A-Za-z]{2,12}[)\\]])?";
 /** Words right after the phrase that say where the code is for. */
 const PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?";
 /** The verbs that ask for a code, and what it is entered for. */
@@ -3051,11 +3051,12 @@ const SIGN_IN_CODE_RES: ReadonlyArray<RegExp> = [
 
 /**
  * The last line of a message that binds a code to a site; its form is fixed,
- * so it needs no words. The site is a host with a dot and the code holds a
- * digit: `@ann #garden` is a mention and a tag.
+ * so it needs no words. The site is a host with a dot, and the code holds a
+ * digit; one in small letters holds letters between digits: `@ann #garden`
+ * and `@ann.example.com #day1` are a mention and a tag. A year is no code.
  */
 const SITE_BOUND_CODE_RE =
-  /((?:^|\n)@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}[ \t]+#)(?=[A-Z-]{0,11}\d)([A-Z0-9-]{4,12})(?=(?:[ \t]+[@%][^\s]{1,253})?\s*$)/;
+  /((?:^|\n)@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}[ \t]+#)(?=[A-Z-]{0,11}\d|[A-Za-z0-9-]{0,10}\d[A-Za-z]{1,9}\d)(?!(?:19|20)\d\d(?!\S))([A-Za-z0-9-]{4,12})(?=(?:[ \t]+[@%][^\s]{1,253})?\s*$)/;
 
 /**
  * No code: a year, a name with a number in it (`SHA256`, `RFC6238`), an error
@@ -3065,17 +3066,18 @@ const NO_CODE_RE =
   /^(?:(?:19|20)\d\d|[A-Z]{2,5}\d{4}|(?:E|TS|RFC|SHA|AES|ISO|IEC|HS|RS|ES|PS|MD|UTF|HTTP|TLS|BASE|FIPS)\d+|(?=[A-Z-]*[AEIOU])[A-Z]{4}-[A-Z]{4})$/i;
 
 /**
- * A link in running text: scheme and host, then the rest. A slash and an `&`
- * may be escaped as JSON text holds them; any other backslash ends the link.
+ * A link in running text: scheme and host, then the rest. A slash, an `&`
+ * and a `=` may be escaped as JSON text holds them, and a mark as Markdown
+ * does (`\_`); any other backslash ends the link.
  */
 const LINK_RE =
-  /(\bhttps?:(?:\\?\/){2}[^\s"'<>`)\]\\/?#]+)((?=[/?#]|\\\/)[^\s"'<>`)\]\\]*(?:\\(?:\/|u0026)[^\s"'<>`)\]\\]*)*)/gi;
+  /(\bhttps?:(?:\\?\/){2}[^\s"'<>`)\]\\/?#]+)((?=[/?#]|\\\/)[^\s"'<>`)\]\\]*(?:\\(?:[/_.~=&?#%+-]|u0026|u003d)[^\s"'<>`)\]\\]*)*)/gi;
 /** What parts the pieces of a link after its host. */
-const LINK_SEPARATOR_RE = /(\\\/|\\u0026|[/?#&;])/u;
+const LINK_SEPARATOR_RE = /(\\?[/?#&]|\\u0026|;)/iu;
 /** Marks that end a value: they belong to the text or the table around the link. */
 const LINK_MARK_RE = /[,|!*]/u;
-/** Text after such a mark that is no more of the link. */
-const LINK_TAIL_RE = /^[,|!*][^&=/?#\\]*$/u;
+/** Text after such a mark that is no more of the link; `!` and `*` may stand in a value, so no word follows them. */
+const LINK_TAIL_RE = /^(?:[!*]+(?![\p{L}\p{N}_-])[^&=/?#\\]*|[,|][^&=/?#\\]*)$/u;
 /** An encoded character, which parts words inside a value. */
 const ENCODED_CHARACTER_RE = /%[0-9A-F]{2}/gi;
 /** Path segments that name what a sign-in link does. */
@@ -3196,7 +3198,10 @@ function textAfterSignIn(rest: string): string | null {
     const mark = piece.search(LINK_MARK_RE);
     const word = mark === -1 ? piece : piece.slice(0, mark);
     // The signs at the end pad a base64 value; they name no field.
-    const part = word.replace(/={1,2}$/u, "");
+    const part = word
+      .replace(/\\u003d/giu, "=")
+      .replaceAll("\\", "")
+      .replace(/={1,2}$/u, "");
     const eq = part.indexOf("=");
     const name = linkName(eq === -1 ? part : part.slice(0, eq));
     if (action) {
@@ -3217,14 +3222,6 @@ function textAfterSignIn(rest: string): string | null {
   return null;
 }
 
-/** Take the login links out of `text`: scheme and host stay. */
-export function stripLoginLinks(text: string): string {
-  return text.replace(LINK_RE, (match: string, origin: string, rest: string) => {
-    const tail = textAfterSignIn(rest);
-    return tail === null ? match : `${origin}/${PLACEHOLDER}${tail}`;
-  });
-}
-
 /**
  * Take one-time codes and login links out of a text the product received
  * from outside. A code goes only where the sentence binds it to a sign-in,
@@ -3235,13 +3232,18 @@ export function stripLoginLinks(text: string): string {
  */
 export function stripSignInSecrets(text: string): string {
   let out = text;
-  for (const re of [...SIGN_IN_CODE_RES, SITE_BOUND_CODE_RE]) {
+  for (const re of SIGN_IN_CODE_RES) {
     out = out.replace(re, (match: string, lead: string, code: string) =>
       // The words are read in any case, a code in capitals only.
       /[a-z]/u.test(code) || NO_CODE_RE.test(code) ? match : `${lead}${PLACEHOLDER}`,
     );
   }
-  return stripLoginLinks(out);
+  return out
+    .replace(SITE_BOUND_CODE_RE, `$1${PLACEHOLDER}`)
+    .replace(LINK_RE, (match: string, origin: string, rest: string) => {
+      const tail = textAfterSignIn(rest);
+      return tail === null ? match : `${origin}/${PLACEHOLDER}${tail}`;
+    });
 }
 
 /** {@link stripSignInSecrets} over every string of a JSON-shaped value; a value without any is returned as it is. */
@@ -3750,8 +3752,9 @@ export function siblingPairDeclaresSecret(
   if (!("value" in record)) return false;
   if (declares(record["name"]) || isCookiePair(record)) return true;
   // An HTTP archive keeps a header as such a pair, some tools under `key`.
-  const label = record["key"] ?? record["header"];
-  return typeof label === "string" && declares(label) && keyHidesValue(label);
+  return [record["key"], record["header"]].some(
+    (label) => typeof label === "string" && declares(label) && keyHidesValue(label),
+  );
 }
 
 /**

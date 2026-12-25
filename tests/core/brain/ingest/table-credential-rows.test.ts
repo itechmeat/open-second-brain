@@ -90,6 +90,7 @@ describe("a settings table", () => {
       "API keys",
       "password1",
       "api_key_2",
+      "API keys 2",
       "Password for admin account",
     ]) {
       const out = stored(`user,${name},city\nann,${VALUE_CORE},Oslo\n`);
@@ -105,6 +106,19 @@ describe("a settings table", () => {
     expect(out.archive).toBe(
       `user,password\nann,${REDACTION_PLACEHOLDER},${REDACTION_PLACEHOLDER}\n`,
     );
+  });
+
+  test("a long value is hidden by a name that ends in key or tokens in every place", () => {
+    const value = fakeCredential(VALUE_CORE, "a1B2c3D4", "e5F6");
+    for (const text of [
+      `user,openai_key\nann,ab,${value}\n`,
+      `min_value,3\nopenai_key,${value}\n`,
+      `access_tokens,email\n${value},ann@x.example\n`,
+    ]) {
+      const out = stored(text);
+      expect(out.note).not.toContain(VALUE_CORE);
+      expect(out.archive).toBe(text.replace(value, REDACTION_PLACEHOLDER));
+    }
   });
 
   test("a list without a header is read whatever its first setting is named", () => {
@@ -142,10 +156,10 @@ describe("a settings table", () => {
       expect(out.note).toContain(`https://x.example/${REDACTION_PLACEHOLDER} | Oslo`);
     }
     const cells = stored(
-      `subject,body\nhello,"Your verification code is:\n\n482913"\nhi,${link}${"a1B2".repeat(80)}\n`,
+      `subject,body\nhello,"Your verification code is:\n\n482913"\nsite,"Sign in.\n\n@example.com #731946"\nhi,${link}${"a1B2".repeat(80)}\n`,
     );
     for (const copy of [cells.note, cells.archive]) {
-      expect(copy).not.toContain("482913");
+      expect(copy).not.toMatch(/482913|731946/u);
       expect(copy).not.toContain("magic-link");
     }
   });
