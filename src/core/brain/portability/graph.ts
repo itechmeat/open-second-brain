@@ -162,7 +162,7 @@ export interface GraphImportResult {
   readonly rejected: string[];
   /** Those of `rejected` that are pages of the human view, each with why. */
   readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
-  /** Those of `rejected` whose page an overwrite could not read or change without a loss, each with why. */
+  /** Those of `rejected` whose page could not be read, changed without a loss or taken, each with why. */
   readonly unreadablePages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
@@ -274,6 +274,11 @@ function mergeIntoPage(
   }
   const next = lines.length === 0 ? body : [body, appended].filter(Boolean).join("\n\n");
   writeEditedPage(path, raw, editFrontmatterText(raw, changes, next), withNoteLock);
+}
+
+/** How the report names a page an edit refused. */
+function leftAsItIs(path: string, err: FrontmatterEditError): { path: string; reason: string } {
+  return { path, reason: `${err.message}, so it was left as it is` };
 }
 
 const LIVE_WIKILINK_ENDS = ["]]", "|", "#"] as const;
@@ -516,7 +521,8 @@ export function importVaultGraph(
         result.merged.push(node.path);
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
-        result.rejected.push(node.path); // left as it is
+        result.rejected.push(node.path);
+        result.unreadablePages.push(leftAsItIs(node.path, err));
       }
       continue;
     }
@@ -532,10 +538,7 @@ export function importVaultGraph(
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
         result.rejected.push(node.path);
-        result.unreadablePages.push({
-          path: node.path,
-          reason: `${err.message}, so it was left as it is`,
-        });
+        result.unreadablePages.push(leftAsItIs(node.path, err));
       }
       continue;
     }

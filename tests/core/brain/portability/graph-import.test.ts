@@ -30,7 +30,7 @@ import {
   importVaultGraph,
 } from "../../../../src/core/brain/portability/graph.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../../helpers/platform.ts";
-import { withStepBeforeLock, withStepBeforeName } from "../../../helpers/held-note.ts";
+import { holdNote, withStepBeforeLock, withStepBeforeName } from "../../../helpers/held-note.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let vault: string;
@@ -152,6 +152,27 @@ describe("importVaultGraph", () => {
     expect(once).toContain("[[Beta]]");
     merge();
     expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(once);
+  });
+
+  test("merge mode names a page another writer holds and says why", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(page, "old body\n", "utf8");
+    const letGo = holdNote(page);
+    try {
+      const result = importVaultGraph(vault, GRAPH, {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      });
+      expect(result.rejected).toEqual(["Notes/Alpha.md"]);
+      expect(result.unreadablePages.map((left) => left.path)).toEqual(["Notes/Alpha.md"]);
+      expect(result.unreadablePages[0]!.reason).toContain("another writer holds the page");
+    } finally {
+      letGo();
+    }
+    expect(readFileSync(page, "utf8")).toBe("old body\n");
   });
 
   test("merge mode writes only known relations as fields, each target once, however it is spelled", () => {
