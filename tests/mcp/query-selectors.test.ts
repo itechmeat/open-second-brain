@@ -25,11 +25,13 @@ import {
 } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts";
+import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { pickSelector } from "../../src/mcp/coerce.ts";
 import { assertKnownArguments } from "../../src/mcp/argument-guard.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { mcpHarness } from "../helpers/in-process-mcp.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 
@@ -396,6 +398,19 @@ describe("the narrowest selector that finds something", () => {
     }
     expect(await outcome(LOCAL, {})).toMatch(/preference, ids, topic, since/);
     expect(await outcome(LOCAL, { ids: [], topic: " " })).toMatch(/preference, ids, topic, since/);
+  });
+
+  test("an unknown argument beside several selectors is refused as before", async () => {
+    const { response } = await mcpHarness(mkTemp).call("brain_query", {
+      preference: PREF,
+      topic: TOPIC,
+      topics: TOPIC,
+    });
+    expect(response.error?.code).toBe(INVALID_PARAMS);
+    expect(response.error?.data).toMatchObject({
+      code: "unknown_argument",
+      unknown_arguments: [{ name: "topics", suggestion: "topic" }],
+    });
   });
 
   test("a call with one selector and the others empty answers without a receipt", async () => {
