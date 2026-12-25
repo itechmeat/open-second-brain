@@ -421,3 +421,21 @@ test("search names the section and the dates of a hit, and search expand --secti
   expect(unknown.stderr).toContain("has no section: Guide > Removal");
   expect(unknown.stdout).toBe("");
 });
+
+test("search --since names the notes from before the start beside its results", async () => {
+  const env = { OPEN_SECOND_BRAIN_CONFIG: config };
+  writeVaultFile("old.md", "---\ntitle: Old price\n---\n\nThe zeppelin cost nine on 2026-03-15.\n");
+  await runCli(["search", "index"], { env });
+  const ask = ["search", "zeppelin", "--since", "2026-04-01", "--until", "2026-04-30"];
+  const entry = { path: "old.md", title: "Old price", date: "2026-03-15", source: "body" };
+  for (const mode of [[], ["--disclosure", "cards"]]) {
+    const json = JSON.parse((await runCli([...ask, "--json", ...mode], { env })).stdout);
+    expect([json.results, json.before_window]).toEqual([[], [entry]]);
+    const human = await runCli([...ask, ...mode], { env });
+    expect(human.stdout).toContain(
+      "dated before the window:\n    2026-03-15 (body)  •  old.md  •  Old price\n\nwarning: ",
+    );
+  }
+  const undated = await runCli(["search", "zeppelin"], { env });
+  expect(undated.stdout).not.toContain("before the window");
+});

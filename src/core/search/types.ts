@@ -1565,6 +1565,17 @@ export interface SearchOutcomeIterativeFinal {
   readonly evidenceIds?: ReadonlyArray<number>;
 }
 
+/** A page named by {@link SearchOutcome.beforeWindow}. */
+export interface EarlierNote {
+  readonly path: string;
+  readonly title: string | null;
+  /** A date of the page as {@link HitDates} gives it, and what states it. */
+  readonly date: string;
+  readonly source: string;
+  /** The vault of the page, in a search over several. */
+  readonly origin?: string;
+}
+
 export interface SearchOutcome {
   readonly results: ReadonlyArray<BrainSearchResult>;
   readonly warnings: ReadonlyArray<string>;
@@ -1668,6 +1679,12 @@ export interface SearchOutcome {
    * keeping the outcome byte-identical whenever the mode did nothing.
    */
   readonly iterative?: SearchOutcomeIterative;
+  /**
+   * What a search with a start date found that is dated before it: the
+   * newest three pages that name no end before the start. They are no
+   * results and change none. Absent when there is none.
+   */
+  readonly beforeWindow?: ReadonlyArray<EarlierNote>;
   /**
    * Normalized-confidence chain-stop (t_23c1b929). Present only when
    * `searchAcrossVaults` ran with `chainStopEnabled` and a completed origin's

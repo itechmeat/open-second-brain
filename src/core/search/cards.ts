@@ -41,7 +41,9 @@ import { Store } from "./store.ts";
 import type { ChunkRow, HydratedChunk } from "./store/chunks.ts";
 import { SearchError } from "./search-error.ts";
 import type { BrainSearchResult, HitDates } from "./search-result.ts";
+import { parseValidityWindow } from "./validity.ts";
 import type {
+  EarlierNote,
   ExpandHitInput,
   ExpandHitResult,
   ResolvedSearchConfig,
@@ -305,13 +307,8 @@ export interface HitDatesInput {
  * text; a `created_at` is never content.
  */
 export function hitDates(input: HitDatesInput): HitDates {
-  const { anchor, frontmatter } = input;
-  const created = resolveEventAnchor({ created_at: frontmatter["created_at"] }, "");
-  const dated = resolveEventAnchor({ date: frontmatter["date"] }, "");
+  const { created, content } = statedDates(input);
   const authored = usableAuthoredAtSeconds(input.authoredAt, input.nowMs);
-  const inText = anchor?.source === EVENT_ANCHOR_SOURCE.body && !input.withoutBodyDate;
-  const content =
-    anchor?.source === EVENT_ANCHOR_SOURCE.validity ? anchor : (dated ?? (inText ? anchor : null));
   const filedAt = isStoreRecordPath(input.path) ? RECORD_TIME_SOURCE : FILE_TIME_SOURCE;
   return Object.freeze({
     filed: created !== null ? anchorDate(created) : isoInstant(input.mtime * 1000),
@@ -321,6 +318,88 @@ export function hitDates(input: HitDatesInput): HitDates {
       : { authored: AUTHORED_UNKNOWN }),
     ...(content !== null ? { content: anchorDate(content), content_source: content.source } : {}),
   });
+}
+
+/** The dates {@link hitDates} finds stated, as the spans of time they are. */
+function statedDates({ anchor, frontmatter, withoutBodyDate }: HitDatesInput): {
+  readonly created: EventAnchor | null;
+  readonly content: EventAnchor | null;
+} {
+  const created = resolveEventAnchor({ created_at: frontmatter["created_at"] }, "");
+  const dated = resolveEventAnchor({ date: frontmatter["date"] }, "");
+  const inText = anchor?.source === EVENT_ANCHOR_SOURCE.body && !withoutBodyDate;
+  const content =
+    anchor?.source === EVENT_ANCHOR_SOURCE.validity ? anchor : (dated ?? (inText ? anchor : null));
+  return { created, content };
+}
+
+/**
+ * The date of a page outside the range of a search, when all of it lies
+ * before `sinceMs` and the page names no end before that: the content date,
+ * else the filed one. `null` for any other page. One that declares its
+ * validity never has such a date, because outside the range it has ended,
+ * starts later, or cannot be read; a range of days in the text ends as well,
+ * a single day does not.
+ */
+export function dateBefore(
+  input: HitDatesInput,
+  sinceMs: number,
+): Pick<EarlierNote, "date" | "source"> | null {
+  if (parseValidityWindow(input.frontmatter) !== null) return null;
+  const { created, content } = statedDates(input);
+  if (content?.source === EVENT_ANCHOR_SOURCE.validity) return null;
+  const { startMs, endMs } = content ?? created ?? { startMs: input.mtime * 1000, endMs: null };
+  const last = endMs ?? startMs;
+  if (last === null || last >= sinceMs) return null;
+  if (startMs !== null && last - startMs >= DAY_MS) return null;
+  const dates = hitDates(input);
+  return dates.content !== undefined && dates.content_source !== undefined
+    ? { date: dates.content, source: dates.content_source }
+    : { date: dates.filed, source: dates.filed_source };
+}
+
+/** Most entries of {@link SearchOutcome.beforeWindow}. */
+const BEFORE_WINDOW_MAX = 3;
+
+/** The entries of `notes` a search gives, newest first. Only as many are asked of `given` as it takes. */
+export function newestNotes<T extends EarlierNote>(
+  notes: ReadonlyArray<T>,
+  given: (note: T) => boolean = () => true,
+): ReadonlyArray<T> {
+  const place = (n: T): string => `${n.origin ?? ""}\n${n.path}`;
+  const order = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1);
+  const newest: T[] = [];
+  for (const note of notes.toSorted((a, b) => order(b.date, a.date) || order(place(a), place(b)))) {
+    if (newest.length === BEFORE_WINDOW_MAX) break;
+    if (given(note)) newest.push(note);
+  }
+  return Object.freeze(newest);
+}
+
+/**
+ * The {@link SearchOutcome.beforeWindow} of `rows`, chunks the range of a
+ * search left out and the caller's filters admit. For a caller below local
+ * reach a page with a private region is left out: what it was found by, or
+ * its date, may stand in there alone. A search without a brain store does
+ * not name the records an index holds of one.
+ */
+export function notesBefore(
+  rows: ReadonlyArray<HydratedChunk>,
+  sinceMs: number,
+  ctx: HitDetailsContext,
+): ReadonlyArray<EarlierNote> {
+  const withoutStore = (ctx.config.brainStore ?? null) === null;
+  const rowOf = new Map<string, HydratedChunk>();
+  const notes: EarlierNote[] = [];
+  for (const row of rows) {
+    const { path, title } = row;
+    if (rowOf.has(path) || (withoutStore && isStoreRecordPath(path))) continue;
+    rowOf.set(path, row);
+    const dated = dateBefore(datesInput(row, false, ctx), sinceMs);
+    if (dated !== null) notes.push(Object.freeze({ path, title, ...dated }));
+  }
+  // The text of a note is read here, so only of the ones in question.
+  return newestNotes(notes, ({ path }) => !readNote(rowOf.get(path)!, ctx).note.holdsPrivate);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -393,26 +472,39 @@ interface NoteOfHit extends StoredNote {
 }
 
 function noteOfHit(chunk: HydratedChunk, ctx: HitDetailsContext): NoteOfHit {
-  const { store, config, frontmatterCache } = ctx;
-  const { path } = chunk;
-  const chunks = store.getChunksByDocument(chunk.documentId);
-  const note = readStoredNote(
-    chunks,
-    config.chunkOverlap,
-    pageForCaller(config, path, resolvedTransportReach(ctx.transportReach), frontmatterCache),
-  );
-  const dates = hitDates({
+  const { note, chunkIds } = readNote(chunk, ctx);
+  return { ...note, chunkIds, dates: hitDates(datesInput(chunk, note.holdsPrivate, ctx)) };
+}
+
+/** The note of `chunk` as the caller of the search may see it. */
+function readNote(
+  chunk: HydratedChunk,
+  ctx: HitDetailsContext,
+): { readonly note: StoredNote; readonly chunkIds: ReadonlyArray<number> } {
+  const chunks = ctx.store.getChunksByDocument(chunk.documentId);
+  const reach = resolvedTransportReach(ctx.transportReach);
+  const page = pageForCaller(ctx.config, chunk.path, reach, ctx.frontmatterCache);
+  const note = readStoredNote(chunks, ctx.config.chunkOverlap, page);
+  return { note, chunkIds: chunks.map((c) => c.id) };
+}
+
+function datesInput(
+  chunk: HydratedChunk,
+  withoutBodyDate: boolean,
+  { store, config, frontmatterCache, nowMs }: HitDetailsContext,
+): HitDatesInput {
+  const { path, mtime, authoredAt } = chunk;
+  return {
     path,
-    mtime: chunk.mtime,
-    authoredAt: chunk.authoredAt,
+    mtime,
+    authoredAt,
     anchor: store.eventAnchorForPath(path),
     frontmatter: isStoreRecordPath(path)
       ? {}
       : readCachedFrontmatterEntry(frontmatterCache, config.vault, path).meta,
-    withoutBodyDate: note.holdsPrivate,
-    nowMs: ctx.nowMs,
-  });
-  return { ...note, chunkIds: chunks.map((c) => c.id), dates };
+    withoutBodyDate,
+    nowMs,
+  };
 }
 
 /**

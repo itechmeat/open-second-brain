@@ -17,6 +17,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { utimesSync } from "node:fs";
+import { join } from "node:path";
 
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { expandHit } from "../../../src/core/search/cards.ts";
@@ -188,6 +190,42 @@ describe("a withheld page appears in no answer shape", () => {
           });
         }
       });
+  }
+
+  for (const row of ROWS) {
+    test(`${row.name}: a dated search names it in no result, no entry and no warning`, async () => {
+      const page = (front: string, text: string) => `---\n${front}\n---\n\n# ${text}\n`;
+      writeMd(vault, VISIBLE, page("title: Visible", "Zephyr of 2026-04-10"));
+      // Dropped by the date in its text, and by one that cannot be read.
+      writeMd(vault, WITHHELD, page(row.frontmatter, "Zephyr of 2026-03-10"));
+      const unclear = `${row.frontmatter}\nvalid_until: some day`;
+      writeMd(vault, "unclear.md", page(unclear, "Zephyr of old"));
+      utimesSync(join(vault, "unclear.md"), new Date("2026-03-05"), new Date("2026-03-05"));
+      await indexVault(makeConfig({ vault, dbPath }));
+      const ask = async (caller: Caller, disclosure: "full" | "cards", cacheEnabled: boolean) =>
+        JSON.stringify(
+          await search(makeConfig({ vault, dbPath, cacheEnabled }), {
+            backgroundBuild: hostReindexStartInput(),
+            query: "zephyr",
+            since: "2026-04-01",
+            until: "2026-04-30",
+            disclosure,
+            ...caller,
+          }),
+        );
+      for (const cacheEnabled of [false, true]) {
+        for (const disclosure of ["full", "cards"] as const) {
+          // The admitted caller comes first, so a cached answer would be its own.
+          const admitted = await ask(row.admitted, disclosure, cacheEnabled);
+          expect(admitted).toContain(VISIBLE);
+          expect(admitted).toContain(WITHHELD);
+          expect(admitted).toContain("unclear.md");
+          const withheld = await ask(row.caller, disclosure, cacheEnabled);
+          expect(withheld).toContain(VISIBLE);
+          expect(withheld).not.toMatch(/withheld\.md|unclear\.md/);
+        }
+      }
+    });
   }
 
   test("a cached answer is not served once the page's frontmatter withholds it, before any reindex", async () => {

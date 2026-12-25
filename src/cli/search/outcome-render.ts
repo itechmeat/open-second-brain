@@ -127,6 +127,16 @@ function detailLines(hit: Pick<BrainSearchResult, "headingPath" | "dates">): Rea
   return lines;
 }
 
+/** What is dated before the start of the search; no lines when there is nothing. */
+function beforeWindowLines({ beforeWindow }: SearchOutcome): ReadonlyArray<string> {
+  if (beforeWindow === undefined) return [];
+  const entries = beforeWindow.map(
+    ({ path, title, date, source, origin }) =>
+      `    ${date} (${source})${BULLET}${path}${title !== null ? `${BULLET}${title}` : ""}${originSuffix(origin)}`,
+  );
+  return ["dated before the window:", ...entries, ""];
+}
+
 /** Cross-vault origin label, appended only when the hit carries one. */
 function originSuffix(origin: string | undefined): string {
   return origin !== undefined ? `${BULLET}${origin}` : "";
@@ -191,6 +201,7 @@ export function jsonForOutcome(
     })),
     warnings: o.warnings,
     total: o.total,
+    ...(o.beforeWindow !== undefined ? { before_window: o.beforeWindow } : {}),
     ...(o.cards ? { cards: o.cards.map(serializeSearchCard) } : {}),
     ...(o.evidencePack ? { evidence_pack: serializeEvidencePack(o.evidencePack) } : {}),
     ...(o.surface !== undefined ? { surface: o.surface } : {}),
@@ -360,6 +371,7 @@ export function renderOutcomeHuman(
       lines.push(...duplicatesLine(c.duplicatePointers ?? []));
       lines.push("");
     });
+    lines.push(...beforeWindowLines(o));
     for (const w of o.warnings) lines.push(`warning: ${w}`);
     if (options.explain)
       lines.push(...explainLines(o, options, { retrievalTraceUnavailableReason }, laneTiming));
@@ -404,6 +416,7 @@ export function renderOutcomeHuman(
     );
     lines.push("");
   });
+  lines.push(...beforeWindowLines(o));
   for (const w of o.warnings) lines.push(`warning: ${w}`);
   if (options.explain)
     lines.push(...explainLines(o, options, { retrievalTraceUnavailableReason }, laneTiming));

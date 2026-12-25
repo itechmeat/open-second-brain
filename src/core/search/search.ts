@@ -33,7 +33,11 @@ import {
   emptyOutcome,
   withIndexStale,
 } from "./pipeline/outcome.ts";
-import { applyPostRankPhases, chunksWithheldFromEmbedding } from "./pipeline/post-rank.ts";
+import {
+  admitOutsideRange,
+  applyPostRankPhases,
+  chunksWithheldFromEmbedding,
+} from "./pipeline/post-rank.ts";
 import { embeddingTextLeavesMachine } from "./provider-consent.ts";
 import { cachedAnswerAdmitted, resolvePoolFilters } from "./pipeline/pool-filters.ts";
 import { resolveQueryShape } from "./pipeline/query-shape.ts";
@@ -85,6 +89,7 @@ import { sha256Hex } from "../integrity/index.ts";
 import { MissingOperationError, resolvedTransportReach, TRANSPORT_REACH } from "../paths/index.ts";
 import type { BrainSearchResult } from "./search-result.ts";
 import type {
+  EarlierNote,
   IterativeStopReason,
   ResolvedSearchConfig,
   SearchRequestOptions,
@@ -1119,6 +1124,7 @@ export async function runSearch(
     // content memory drops from O(candidates) to O(rankCap).
     const hydrated = store.hydrateChunkRefs(idsList);
 
+    let beforeWindow: ReadonlyArray<EarlierNote> = [];
     if (timeRange !== null) {
       const inRange = filterCandidatesInRange({
         hydrated,
@@ -1130,7 +1136,20 @@ export async function runSearch(
       });
       keywordHits = inRange.keywordHits;
       semanticHits = inRange.semanticHits;
-      for (const w of inRange.warnings) warnings.push(w);
+      const outside = admitOutsideRange({
+        operations,
+        store,
+        config: effectiveConfig,
+        opts,
+        query,
+        structured: shape.structured,
+        frontmatterCache,
+        nowMs,
+        filtered: inRange,
+        sinceMs: timeRange.sinceMs,
+      });
+      for (const w of outside.warnings) warnings.push(w);
+      beforeWindow = outside.beforeWindow;
     }
 
     const signals = collectCandidateSignals({
@@ -1271,6 +1290,7 @@ export async function runSearch(
       poolSize,
       degraded,
       corpus,
+      beforeWindow,
       // The arm's reach-gated paths ride into the outcome builder so
       // the retrieval trail renders them; empty (arm off) projects to
       // no trail entry at all.

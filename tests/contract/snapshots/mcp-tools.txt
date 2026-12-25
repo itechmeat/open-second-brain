@@ -7261,6 +7261,33 @@
           "recall_hint": {
             "type": "string"
           },
+          "before_window": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "title",
+                "date",
+                "source"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "title": {},
+                "date": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "evidence_pack": {
             "type": "object"
           },

@@ -30,6 +30,7 @@ import {
 } from "../../paths/index.ts";
 import { SUCCESSOR_CARRY } from "../relation-polarity.ts";
 import {
+  admitIndexRefs,
   applyPoolFilters,
   resolvePoolFilters,
   type FilterContext,
@@ -53,7 +54,10 @@ import {
   storedMemoryPageText,
 } from "../../sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
+import { notesBefore } from "../cards.ts";
 import { applyStructuredExclusions } from "../structured-lanes.ts";
+import { SEARCH_TRUST_GATE_MODE } from "../trust-gate-mode.ts";
+import type { RangeFilterOutcome } from "./event-time.ts";
 import { isPathOwnerVisible, sendableVisibility } from "../../sources/provenance/reach-read.ts";
 import type { HydratedChunk } from "../store/chunks.ts";
 import { noteDegradation, type RetrievalDegradationSink } from "../retrieval-trail.ts";
@@ -61,6 +65,7 @@ import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { Store } from "../store.ts";
 import type { BrainSearchResult } from "../search-result.ts";
 import type {
+  EarlierNote,
   ResolvedSearchConfig,
   SearchOptions,
   StructuredRecallQueryDocument,
@@ -399,6 +404,12 @@ export function chunksWithheldFromEmbedding(
   return out;
 }
 
+/** Whether a page's front matter says that another page took its place. */
+function namesSuccessor(frontmatter: FrontmatterMap): boolean {
+  const pointer = frontmatter[SUPERSEDED_BY_KEY];
+  return typeof pointer === "string" && pointer.trim() !== "";
+}
+
 /**
  * The serve-with-correction coupling over the pool's retired-but-serveable
  * rows (truth-correctable-time-aware, contract item 3, Task 18). A row
@@ -428,8 +439,7 @@ function applyCorrectionCoupling(
   }
   const retired: RetiredRow[] = [];
   for (const result of pool) {
-    const pointer = readCachedFrontmatter(frontmatterCache, vault, result.path)[SUPERSEDED_BY_KEY];
-    if (typeof pointer !== "string" || pointer.trim() === "") continue;
+    if (!namesSuccessor(readCachedFrontmatter(frontmatterCache, vault, result.path))) continue;
     retired.push({ result, tipDocumentId: resolveChainTipDocumentId(store, result.documentId) });
   }
   if (retired.length === 0) return { pool, pulledIn: false };
@@ -468,10 +478,7 @@ function applyCorrectionCoupling(
     // forbids. The drop counts as unresolved for the predecessor too,
     // and the fail-closed branch takes the predecessor with it.
     if (verdict.action === "serve_coupled") {
-      const tipPointer = readCachedFrontmatter(frontmatterCache, vault, verdict.correctionPath)[
-        SUPERSEDED_BY_KEY
-      ];
-      if (typeof tipPointer === "string" && tipPointer.trim() !== "") {
+      if (namesSuccessor(readCachedFrontmatter(frontmatterCache, vault, verdict.correctionPath))) {
         const ownTipId = resolveChainTipDocumentId(store, tipId!);
         const ownVerdict = chainTipVerdict(
           store,
@@ -537,6 +544,70 @@ function applyCorrectionCoupling(
     return a.chunkId - b.chunkId;
   });
   return { pool: out, pulledIn: true };
+}
+
+/**
+ * What a search says about the pages its date range met outside the results:
+ * the warnings, and the notes from before `sinceMs`. The range is applied
+ * before the caller's own filters, so nothing here names a page until they
+ * admit it.
+ *
+ * A note passes what a result passes. A page that names a successor is a
+ * result only beside that successor, which a list of pointers cannot give,
+ * so it is no entry.
+ */
+export function admitOutsideRange(
+  input: Pick<
+    PostRankInput,
+    "store" | "config" | "opts" | "query" | "structured" | "frontmatterCache" | "nowMs"
+  > & {
+    readonly operations: PostRankInput["operations"];
+    readonly filtered: Pick<RangeFilterOutcome, "warnings" | "dropped">;
+    readonly sinceMs: number | null;
+  },
+): { readonly warnings: ReadonlyArray<string>; readonly beforeWindow: ReadonlyArray<EarlierNote> } {
+  const { store, config, opts, frontmatterCache, operations, sinceMs } = input;
+  const { vault } = config;
+  const dropped = sinceMs === null ? [] : input.filtered.dropped;
+  const pages = new Map<number, HydratedChunk>();
+  for (const page of [...input.filtered.warnings.map((w) => w.page), ...dropped]) {
+    pages.set(page.documentId, page);
+  }
+  const ctx: FilterContext = { vault, store, frontmatterCache, snapshot: operations };
+  const refs = admitIndexRefs([...pages.values()], resolvePoolFilters(opts), ctx);
+  const admitted = new Set(refs.map((page) => page.documentId));
+  const warnings = input.filtered.warnings
+    .filter((w) => admitted.has(w.page.documentId))
+    .map((w) => w.text);
+  if (sinceMs === null) return { warnings, beforeWindow: [] };
+
+  const readPage = (path: string): FrontmatterMap =>
+    readCachedFrontmatter(frontmatterCache, vault, path);
+  let rows: ReadonlyArray<HydratedChunk> = dropped.filter(
+    (row) => admitted.has(row.documentId) && !namesSuccessor(readPage(row.path)),
+  );
+  if (rows.length > 0 && (input.structured?.lex.exclude.length ?? 0) > 0) {
+    // The words a query excludes are looked for in the text, which the pool does not hold.
+    const texts = store.hydrateChunks(rows.map((row) => row.chunkId));
+    rows = applyStructuredExclusions(
+      rows.flatMap((row) => texts.get(row.chunkId) ?? []),
+      input.structured,
+    );
+  }
+  if (rows.length > 0 && config.recall.searchTrustGateMode === SEARCH_TRUST_GATE_MODE.enforce) {
+    const refused = operations.collectTrustGateRefusals(rows, readPage);
+    const refusedPaths = new Set(refused.map((refusal) => refusal.path));
+    rows = rows.filter((row) => !refusedPaths.has(row.path));
+  }
+  const beforeWindow = notesBefore(rows, sinceMs, {
+    store,
+    config,
+    frontmatterCache,
+    query: input.query,
+    transportReach: opts.transportReach,
+    nowMs: input.nowMs,
+  });
+  return { warnings, beforeWindow };
 }
 
 export async function applyPostRankPhases(input: PostRankInput): Promise<PostRankOutcome> {

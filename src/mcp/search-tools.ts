@@ -307,6 +307,21 @@ const SEARCH_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
     // SearchOutcome.total, and in docs/mcp.md.
     total: { type: "integer" },
     recall_hint: { type: "string" },
+    before_window: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["path", "title", "date", "source"],
+        properties: {
+          path: { type: "string" },
+          // Unconstrained for the reason a result's title is.
+          title: {},
+          date: { type: "string" },
+          source: { type: "string" },
+          origin: { type: "string" },
+        },
+      },
+    },
     evidence_pack: { type: "object" },
     decision_model: {
       type: "object",
@@ -1320,6 +1335,7 @@ async function toolBrainSearch(
       : {}),
     warnings: outcome.warnings,
     total: outcome.total,
+    ...(outcome.beforeWindow !== undefined ? { before_window: outcome.beforeWindow } : {}),
     ...(outcome.evidencePack ? { evidence_pack: serializeEvidencePack(outcome.evidencePack) } : {}),
     ...(recallHint !== null ? { recall_hint: recallHint } : {}),
     // Summary-search router (t_7b96f242): advisory routing hint, present
