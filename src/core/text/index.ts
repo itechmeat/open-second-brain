@@ -4,6 +4,7 @@ export {
   closedFencedSpans,
   endsInsideOpenFence,
   fencedLineMask,
+  htmlCommentSpans,
   openFenceStart,
 } from "./fenced-lines.ts";
 export type { FrontmatterMap, FrontmatterValue } from "./frontmatter.ts";

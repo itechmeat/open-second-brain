@@ -180,12 +180,19 @@ interface FenceWalk {
  * One line walk over `text` pairing fences. With `indented`, a fence may
  * start after more than three spaces (a fence continued inside a list item);
  * otherwise four or more columns are indented code and open nothing.
+ * `inline` is given what each line outside a fence holds, as `[from, to)`,
+ * and says where what began there ends: a line before that end opens no fence.
  */
-function walkFences(text: string, indented: boolean): FenceWalk {
+function walkFences(
+  text: string,
+  indented: boolean,
+  inline: (from: number, to: number) => number = (from) => from,
+): FenceWalk {
   const spans: Array<[number, number]> = [];
   const closeRe = indented ? INDENTED_CLOSE_RE : CONTAINED_CLOSE_RE;
   let fence: (OpenFence & { readonly start: number }) | null = null;
   let offset = 0;
+  let inlineEnd = 0;
   for (const rawLine of text.split("\n")) {
     const raw = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
     const expanded = expandTabsWithMap(raw);
@@ -211,12 +218,14 @@ function walkFences(text: string, indented: boolean): FenceWalk {
       // The line left the fence's containers: its opener never closed.
       fence = null;
     }
-    const opened = openFence(expanded.text, indented);
+    const opened = offset < inlineEnd ? null : openFence(expanded.text, indented);
     if (opened !== null) {
       fence = {
         ...opened,
         start: offset + expanded.rawAt[opened.markerStart]!,
       };
+    } else {
+      inlineEnd = inline(Math.max(offset, inlineEnd), offset + rawLine.length);
     }
     offset += rawLine.length + 1;
   }
@@ -246,6 +255,73 @@ export function closedFencedSpans(text: string): Array<[number, number]> {
  */
 export function openFenceStart(text: string): number | null {
   return walkFences(text, false).openStart;
+}
+
+const COMMENT_OPEN = "<!--";
+const COMMENT_CLOSE = "-->";
+
+/** What opens a comment or a code span. */
+const INLINE_OPENER_RE = /<!--|`+/g;
+
+/** A line that may be a fence. */
+const FENCE_RUN_RE = /`{3}|~{3}/;
+
+/**
+ * Where each inline code span of `text` ends, by the start of its opening
+ * run: after the next run of its length in its paragraph, which a blank line
+ * or a fence ends.
+ */
+function codeSpanEnds(text: string): ReadonlyMap<number, number> {
+  const ends = new Map<number, number>();
+  /** The end of the nearest run to the right, by its length. */
+  const nearest = new Map<number, number>();
+  let offset = text.length + 1;
+  for (const line of text.split("\n").toReversed()) {
+    offset -= line.length + 1;
+    if (
+      line.trim() === "" ||
+      (FENCE_RUN_RE.test(line) && openFence(expandTabsWithMap(line).text, true) !== null)
+    ) {
+      nearest.clear();
+      continue;
+    }
+    for (const run of [...line.matchAll(/`+/g)].toReversed()) {
+      const start = offset + run.index;
+      const close = nearest.get(run[0].length);
+      if (close !== undefined) ends.set(start, close);
+      nearest.set(run[0].length, start + run[0].length);
+    }
+  }
+  return ends;
+}
+
+/**
+ * The HTML comments of `text`, as `[start, end)` spans; one that never closes
+ * runs to the end. Of a comment, a code span and a fenced block, the one that
+ * opens first holds the marks of the others, so a comment inside code is none.
+ */
+export function htmlCommentSpans(text: string): Array<[number, number]> {
+  const comments: Array<[number, number]> = [];
+  if (!text.includes(COMMENT_OPEN)) return comments;
+  const codeEnds = codeSpanEnds(text);
+  const openers = [...text.matchAll(INLINE_OPENER_RE)];
+  let next = 0;
+  walkFences(text, true, (from, to) => {
+    let at = from;
+    for (; next < openers.length && openers[next]!.index < to; next++) {
+      const { index, 0: opener } = openers[next]!;
+      if (index < at) continue;
+      if (opener !== COMMENT_OPEN) {
+        at = codeEnds.get(index) ?? index + opener.length;
+        continue;
+      }
+      const close = text.indexOf(COMMENT_CLOSE, index + COMMENT_OPEN.length);
+      at = close === -1 ? text.length : close + COMMENT_CLOSE.length;
+      comments.push([index, at]);
+    }
+    return at;
+  });
+  return comments;
 }
 
 /** Whether `text` ends inside an unclosed fenced code block, by the rules of {@link openFenceStart}. */

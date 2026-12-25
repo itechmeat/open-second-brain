@@ -178,6 +178,16 @@ describe("the imports of a file", () => {
       "```\n@other.md\n```\n\n@AGENTS.md",
       "Use ```x``` here.\n@AGENTS.md\n```\nnever closed",
       "~~~~\n~~~\n~~~~\n@AGENTS.md\n\n- ```\n  never closed",
+      // Of a comment, a code span and a fence, the one that opens first holds the marks of the others.
+      "<!--\n```\n-->\n\n@AGENTS.md",
+      "<!-- it`s -->\n@AGENTS.md\n\nUse `x`.",
+      "Notes <!-- a ` mark --> here\n@AGENTS.md\nand `code`.",
+      "Notes <!-- `\n~~~\n--> here ``` \n@AGENTS.md",
+      "A lone ` mark.\n\n<!-- it`s -->\n@AGENTS.md",
+      "`<!--` opens a comment.\n@AGENTS.md",
+      "```html\n<!--\n```\n@AGENTS.md",
+      "- item\n\n    ```html\n    <!--\n    ```\n\n@AGENTS.md",
+      "A lone ` mark.\n```js\nx`y <!--\n```\n@AGENTS.md",
     ];
     for (const line of spellings) {
       put(join(vault, "CLAUDE.md"), `# Notes\n\n${line}\n`);
@@ -196,6 +206,11 @@ describe("the imports of a file", () => {
       "```md\n@AGENTS.md\n```",
       "~~~\n@AGENTS.md",
       "<!-- @AGENTS.md -->",
+      "<!--\n```\n-->\n```\n@AGENTS.md\n```",
+      "<!-- ` --> `@AGENTS.md`",
+      "`<!--` and `-->`\n\n```\n@AGENTS.md\n```",
+      "<!--\n\n@AGENTS.md",
+      "    ```\n\n<!-- @AGENTS.md -->",
       "@@AGENTS.md",
       "me@AGENTS.md",
       "@AGENTS.md.bak",
