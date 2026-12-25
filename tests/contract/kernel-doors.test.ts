@@ -210,6 +210,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "fenceUntrustedContent",
       "CONTEXT_GUARD_PLACEHOLDER",
       "maskPromptInjection",
+      "personWords",
       "findSimilarPairs",
       "jaccard",
       "neutralizeSingleLine",

@@ -85,6 +85,7 @@ export {
   sortByProvenanceTrust,
   CONTEXT_GUARD_PLACEHOLDER,
   maskPromptInjection,
+  personWords,
 } from "./untrusted-source.ts";
 export type {
   ContextGuardSource,

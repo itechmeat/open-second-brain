@@ -4,7 +4,9 @@
  * the frontmatter facts a writer stamps on content of untrusted intake,
  * with the other trust stamps of a page: the entity-contamination marker
  * and the provenance level with the trust ordering it gives recall. It also
- * holds the prompt-injection detector the policy context guard composes.
+ * holds the prompt-injection detector the policy context guard composes, and
+ * `personWords`, which takes such fences and the blocks of a host out of a
+ * user turn: a file of its own would be one more on every route of this door.
  * Policy, claims and the decision model take them from this door; the
  * policy file that wraps whole notes keeps its exports by importing them.
  */
@@ -40,6 +42,130 @@ export function fenceUntrustedContent(text: string, origin: string): string {
   const body = neutralizeUntrustedText(text);
   const open = `<${UNTRUSTED_SOURCE_TAG} origin="${escapeAttribute(origin)}">`;
   return `${open}\n${body}\n</${UNTRUSTED_SOURCE_TAG}>`;
+}
+
+// ----- The person's words of a user turn ------------------------------------
+
+/** The blocks a host or Open Second Brain writes into a user turn; they go with their content. */
+const HOST_BLOCK_TAGS = [
+  UNTRUSTED_SOURCE_TAG,
+  "system-reminder",
+  "task-notification",
+  "command-name",
+  "command-message",
+  "local-command-caveat",
+  "local-command-stdout",
+  "local-command-stderr",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+];
+/** The person typed what stands between these: only the tags go. */
+const ARGUMENTS_TAG = "command-args";
+/** The person chose to paste what stands between these: all of it stays. */
+const PASTE_TAG = "pasted_content";
+
+/**
+ * One tag of a host. An opening whose attributes run into the next `<` or
+ * into the end of the text counts: a fence can be cut inside its own tag.
+ */
+const HOST_TAG_RE = new RegExp(
+  `<(/?)(${[...HOST_BLOCK_TAGS, ARGUMENTS_TAG, PASTE_TAG].join("|")})(\\s[^<>]*)?(>|(?=<)|$)`,
+  "g",
+);
+
+interface HostTag {
+  readonly name: string;
+  readonly closing: boolean;
+  readonly attributes: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+function hostTagsOf(text: string): HostTag[] {
+  const tags: HostTag[] = [];
+  for (const match of text.matchAll(HOST_TAG_RE)) {
+    const closing = match[1] !== "";
+    if (closing && match[4] !== ">") continue;
+    const start = match.index;
+    tags.push({
+      name: match[2]!,
+      closing,
+      attributes: match[3] ?? "",
+      start,
+      end: start + match[0].length,
+    });
+  }
+  return tags;
+}
+
+/** Whether only white space stands between `at` and the start of its line, or `from`. */
+function startsLine(text: string, at: number, from: number): boolean {
+  let before = at - 1;
+  while (before >= from && /[^\S\r\n]/.test(text[before]!)) before--;
+  return before < from || text[before] === "\n" || text[before] === "\r";
+}
+
+/**
+ * The text of a user turn without what a host or Open Second Brain wrote
+ * into it, or null when nothing the person wrote is left.
+ *
+ * A block counts only where its opening tag starts a line or stands right
+ * behind another block, so a sentence that names such a tag stays whole. One
+ * that is not closed goes to the end of the text: with the tag alone gone,
+ * the host's text would pass for the person's. A text without a block is
+ * returned as it is, and a second call changes nothing.
+ */
+export function personWords(text: string): string | null {
+  const tags = hostTagsOf(text);
+  const lastPasteEnd = new Map<string, number>();
+  for (const [index, tag] of tags.entries()) {
+    if (tag.closing && tag.name === PASTE_TAG) lastPasteEnd.set(tag.attributes, index);
+  }
+  let words = "";
+  let kept = 0;
+  let inArguments = false;
+  for (let index = 0; index < tags.length; index++) {
+    const tag = tags[index]!;
+    if (tag.closing) {
+      if (tag.name !== ARGUMENTS_TAG || !inArguments) continue;
+      inArguments = false;
+      words += text.slice(kept, tag.start);
+      kept = tag.end;
+      // Joined to what follows, the arguments could spell a tag nobody wrote.
+      if (/[^\r\n]/.test(words.slice(-1)) && /[^\r\n]/.test(text.charAt(kept))) words += "\n";
+      continue;
+    }
+    if (!startsLine(text, tag.start, kept)) continue;
+    if (tag.name === PASTE_TAG) {
+      if ((lastPasteEnd.get(tag.attributes) ?? -1) < index) continue;
+      do index++;
+      while (
+        !tags[index]!.closing ||
+        tags[index]!.name !== PASTE_TAG ||
+        tags[index]!.attributes !== tag.attributes
+      );
+      continue;
+    }
+    words += text.slice(kept, tag.start);
+    kept = tag.end;
+    if (tag.name === ARGUMENTS_TAG) {
+      inArguments = true;
+      continue;
+    }
+    // Only a block of the same kind that starts a line itself is one inside this one.
+    for (let open = 1; open > 0;) {
+      const next = tags[++index];
+      if (next === undefined) return words.trim() === "" ? null : words;
+      if (next.name !== tag.name) continue;
+      if (next.closing) open--;
+      else if (startsLine(text, next.start, kept)) open++;
+      kept = next.end;
+    }
+  }
+  if (kept > 0) words += text.slice(kept);
+  else words = text;
+  return words.trim() === "" ? null : words;
 }
 
 // ----- The untrusted-provenance marker, writer's half (`trust/untrusted-provenance.ts` keeps the reader)
