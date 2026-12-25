@@ -9,12 +9,14 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 
 import { BRAIN_STATE_REL } from "../brain/path-constants.ts";
+import { privateRegionSpans, stripPrivateRegions } from "../redactor.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { isVisible, pageVisibility } from "../paths/index.ts";
+import { CHECKOUT_FIELDS, isVisible, pageVisibility } from "../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import { scopeAxisReachable, scopeFromFrontmatter, type CompositeScope } from "../scope-key.ts";
 import {
   applyDegreeFilters,
+  filterableValues,
   filterByProperties,
   type DegreeLookup,
   type DegreePredicate,
@@ -31,9 +33,11 @@ import type { BrainSearchResult } from "./search-result.ts";
 import {
   isPathOwnerVisible,
   isPathReadableAtReach,
+  pageTextAt,
   readCachedFrontmatterEntry,
 } from "../sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../brain/artifact-ref-view.ts";
+import { parseFrontmatterText } from "../vault.ts";
 
 // The frontmatter read the reach rule rests on, and the reach rule itself,
 // are facts the sources read as well when they decide what a caller may
@@ -58,6 +62,37 @@ export function readCachedFrontmatter(
   return readCachedFrontmatterEntry(cache, vault, path).meta;
 }
 
+const LOCAL_FIELDS: ReadonlySet<string> = new Set(Object.values(CHECKOUT_FIELDS));
+
+/**
+ * The fields of a page as a caller on another machine may read them: a value
+ * that stands in a `<private>` region, in part or whole, is taken out, and so
+ * is the recorded state of a checkout.
+ */
+export function openFields(
+  vault: string | null,
+  path: string,
+  held: FrontmatterMap,
+  cache: FrontmatterCache,
+): FrontmatterMap {
+  const meta: FrontmatterMap = Object.fromEntries(
+    Object.entries(held).filter(([key]) => !LOCAL_FIELDS.has(key)),
+  );
+  if (Object.keys(meta).length === 0) return meta;
+  const text = pageTextAt(vault, path, cache);
+  if (text === null) return {};
+  if (privateRegionSpans(text).length === 0) return meta;
+  const [open] = parseFrontmatterText(stripPrivateRegions(text));
+  const fields: FrontmatterMap = {};
+  for (const [key, value] of Object.entries(open)) {
+    if (!Object.hasOwn(meta, key)) continue;
+    const live = new Set(filterableValues(meta[key]));
+    const kept = filterableValues(value).filter((v) => live.has(v));
+    if (kept.length > 0) fields[key] = Array.isArray(value) ? kept : value;
+  }
+  return fields;
+}
+
 const EXACT_STATE_LANE_PREFIX = `${BRAIN_STATE_REL}/`;
 
 /**
@@ -71,9 +106,9 @@ const EXACT_STATE_LANE_PREFIX = `${BRAIN_STATE_REL}/`;
  * Path-based and I/O-free: a vault that never used the lane has no lane
  * results, so the same array is returned unchanged (byte-identical no-op).
  */
-export function applyExactStateBarrier(
-  results: ReadonlyArray<BrainSearchResult>,
-): ReadonlyArray<BrainSearchResult> {
+export function applyExactStateBarrier<T extends { readonly path: string }>(
+  results: ReadonlyArray<T>,
+): ReadonlyArray<T> {
   if (!results.some((r) => r.path.startsWith(EXACT_STATE_LANE_PREFIX))) return results;
   return results.filter((r) => !r.path.startsWith(EXACT_STATE_LANE_PREFIX));
 }

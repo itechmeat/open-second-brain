@@ -311,6 +311,7 @@ export type {
 } from "./board-host.ts";
 
 export {
+  CHECKOUT_FIELDS,
   isRemotelyReadable,
   isVisible,
   normToken,

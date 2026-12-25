@@ -3,9 +3,17 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as fc from "fast-check";
 
+import { listAttentionFlows } from "../../../src/core/delivery/attention-flows.ts";
 import { normalizeContextLane } from "../../../src/core/delivery/context-lanes.ts";
-import { packContext } from "../../../src/core/delivery/context-pack.ts";
+import {
+  ContextPackPackingLaneEmptyError,
+  packContext,
+  type ContextPackOptions,
+  type ContextPackReport,
+} from "../../../src/core/delivery/context-pack.ts";
+import { PACKING_POLICIES } from "../../../src/core/audit/receipts/char-budget.ts";
 import { CONTEXT_GUARD_PLACEHOLDER } from "../../../src/core/text/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -758,4 +766,262 @@ describe("packContext - epistemic provenance markers (ACM)", () => {
     expect(byId.get("pref-hyp")!.epistemic).toBe("hypothesis");
     expect(byId.get("pref-unk")!.epistemic).toBe("unknown");
   });
+});
+
+describe("packContext: what the budget left out", () => {
+  const pack = (
+    opts: Omit<ContextPackOptions, "platformDirsEnv" | "protectToOwner">,
+  ): ContextPackReport =>
+    packContext(
+      vault,
+      { platformDirsEnv: processDirsEnv(), protectToOwner: restrictToOwner, ...opts },
+      defaultConfigPath(),
+      searchMembers,
+    );
+  const pagePath = (slug: string) => join(vault, "Brain", "preferences", `pref-${slug}.md`);
+
+  /** Five core pages of 100 tokens each, newest first in the order of their names. */
+  function writeFive(): void {
+    for (const [index, slug] of ["a", "b", "c", "d", "e"].entries()) {
+      writePref(slug, {
+        topic: "t",
+        principle: `rule ${slug}`,
+        tier: "core",
+        created_at: `2026-05-0${9 - index}T00:00:00Z`,
+        // The blank line after the front matter belongs to the body.
+        body: "x".repeat(400),
+      });
+    }
+  }
+
+  test("two of five fit: the rest is skipped by path and the needed budget is named", () => {
+    writeFive();
+    const r = pack({ maxTokens: 250 });
+    expect(r.items.map((i) => [i.id, i.tokens])).toEqual([
+      ["pref-a", 100],
+      ["pref-b", 100],
+    ]);
+    expect(r.skipped).toEqual(
+      ["c", "d", "e"].map((slug) => ({
+        id: `pref-${slug}`,
+        path: pagePath(slug),
+        tokens: 100,
+        reason: "over-budget" as const,
+      })),
+    );
+    expect(r.truncated).toBe(true);
+    expect(r.minimumBudget).toBe(500);
+  });
+
+  test("the named budget holds everything, and one token less does not", () => {
+    writeFive();
+    const whole = pack({ maxTokens: 500 });
+    expect(whole.items).toHaveLength(5);
+    expect(whole.skipped).toEqual([]);
+    expect(whole.truncated).toBe(false);
+    expect(whole).not.toHaveProperty("minimumBudget");
+
+    const short = pack({ maxTokens: 499 });
+    expect(short.truncated).toBe(true);
+    expect(short.minimumBudget).toBe(500);
+  });
+
+  test("an entry the query left out neither sets the flag nor counts", () => {
+    writeFive();
+    const fits = pack({ maxTokens: 100, query: "rule c" });
+    expect(fits.items.map((i) => i.id)).toEqual(["pref-c"]);
+    expect(fits.skipped).toHaveLength(4);
+    expect(fits.skipped.find((s) => s.id === "pref-a")?.path).toBe(pagePath("a"));
+    expect(fits.truncated).toBe(false);
+    expect(fits).not.toHaveProperty("minimumBudget");
+
+    const short = pack({ maxTokens: 99, query: "rule c" });
+    expect(short.truncated).toBe(true);
+    expect(short.minimumBudget).toBe(100);
+  });
+
+  test("a page withheld by the caller's view is in neither figure", () => {
+    writeFive();
+    const visible = (path: string) => path !== pagePath("b") && path !== pagePath("e");
+    const r = pack({ maxTokens: 250, visible });
+    expect([...r.items, ...r.skipped].map((entry) => entry.id)).toEqual([
+      "pref-a",
+      "pref-c",
+      "pref-d",
+    ]);
+    expect(r.minimumBudget).toBe(300);
+    expect(pack({ maxTokens: 300, visible }).truncated).toBe(false);
+  });
+
+  test("a character limit has its own reason and does not set the flag", () => {
+    writeFive();
+    const r = pack({ maxTokens: 10_000, maxTotalChars: 900 });
+    expect(r.skipped.map((s) => [s.id, s.reason, s.path])).toEqual(
+      ["c", "d", "e"].map((slug) => [`pref-${slug}`, "over-char-budget", pagePath(slug)]),
+    );
+    expect(r.truncated).toBe(false);
+    expect(r).not.toHaveProperty("minimumBudget");
+  });
+
+  test("both limits at once: the budget is named, the character limit stays", () => {
+    writeFive();
+    const r = pack({ maxTokens: 350, maxTotalChars: 900 });
+    expect(r.skipped.map((s) => s.reason)).toEqual([
+      "over-budget",
+      "over-budget",
+      "over-char-budget",
+    ]);
+    expect(r.truncated).toBe(true);
+    expect(r.minimumBudget).toBe(500);
+    const again = pack({ maxTokens: 500, maxTotalChars: 900 });
+    expect(new Set(again.skipped.map((s) => s.reason))).toEqual(new Set(["over-char-budget"]));
+    expect(again.truncated).toBe(false);
+  });
+
+  test("the per-page character limit prices the page at its trimmed size", () => {
+    writeFive();
+    const r = pack({ maxTokens: 250, maxCharsPerMemory: 200 });
+    expect(r.truncated).toBe(false);
+    const short = pack({ maxTokens: 249, maxCharsPerMemory: 200 });
+    expect(short.minimumBudget).toBe(250);
+  });
+
+  test("the attention block counts, and carries its path when it did not fit", () => {
+    writeFive();
+    listAttentionFlows(vault); // bootstraps the default flow fixtures
+    const attentionFlowIds = ["open-loops"];
+    const r = pack({ maxTokens: 500, attentionFlowIds });
+    const block = r.skipped.find((s) => s.id === "attention-flows")!;
+    expect(block.reason).toBe("over-budget");
+    expect(block.path).toBe(join(vault, "Brain", "attention", "flows"));
+    expect(r.truncated).toBe(true);
+    expect(r.minimumBudget).toBe(500 + block.tokens);
+    const whole = pack({ maxTokens: r.minimumBudget!, attentionFlowIds });
+    expect(whole.items).toHaveLength(6);
+    expect(whole.truncated).toBe(false);
+  });
+
+  test("a budget of zero reads nothing and states neither field", () => {
+    writeFive();
+    const r = pack({ maxTokens: 0 });
+    expect(r.skipped).toEqual([]);
+    expect(r).not.toHaveProperty("truncated");
+    expect(r).not.toHaveProperty("minimumBudget");
+  });
+
+  test("every candidate is delivered or skipped once, and the named budget holds them all", async () => {
+    const pageArb = fc.record({
+      retired: fc.boolean(),
+      tier: fc.constantFrom("core", "supporting", "peripheral"),
+      day: fc.integer({ min: 1, max: 28 }),
+      bytes: fc.integer({ min: 0, max: 100 }),
+      // The query, the query with its last word grown (the filter keeps it,
+      // the tail trim does not), and a page the filter drops.
+      text: fc.constantFrom("alpha beta", "alpha beta", "alpha betas", "gamma"),
+    });
+    const caseArb = fc.record({
+      pages: fc.array(pageArb, { minLength: 5, maxLength: 10 }),
+      maxTokens: fc.integer({ min: 1, max: 120 }),
+      query: fc.constantFrom(true, true, false),
+      policy: fc.constantFrom(undefined, undefined, undefined, ...PACKING_POLICIES),
+      tailTrim: fc.constantFrom(true, true, false),
+      dedup: fc.boolean(),
+      attention: fc.constantFrom(true, false, false),
+      cap: fc.option(fc.integer({ min: 1, max: 150 }), { nil: undefined }),
+      total: fc.option(fc.integer({ min: 1, max: 500 }), { nil: undefined }),
+    });
+    // What the runs reached, so the property cannot hold for want of cases.
+    const reached = { unified: 0, policy: 0, tailTrimmed: 0, attentionSkipped: 0 };
+    await fc.assert(
+      fc.property(caseArb, (c) => {
+        rmSync(vault, { recursive: true, force: true });
+        mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
+        mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
+        if (c.attention) listAttentionFlows(vault);
+        const paths = c.pages.map((page, index) => {
+          const path = join(
+            vault,
+            "Brain",
+            page.retired ? "retired" : "preferences",
+            `page-${index}.md`,
+          );
+          writeFileSync(
+            path,
+            [
+              "---",
+              // One name for two pages: an entry is told apart by its path.
+              `id: page-${index % 7}`,
+              `topic: ${page.text}`,
+              `principle: rule ${index}`,
+              `tier: ${page.tier}`,
+              `created_at: 2026-05-${String(page.day).padStart(2, "0")}T00:00:00Z`,
+              "---",
+              "",
+              "y".repeat(page.bytes),
+            ].join("\n"),
+          );
+          return path;
+        });
+        const run = (maxTokens: number): ContextPackReport | null => {
+          try {
+            return pack({
+              maxTokens,
+              ...(c.query ? { query: "alpha beta" } : {}),
+              ...(c.policy !== undefined ? { packingPolicy: c.policy } : {}),
+              ...(c.tailTrim ? { tailTrim: true } : {}),
+              ...(c.dedup ? { transforms: { deduplicateRepeatedContext: true } } : {}),
+              ...(c.attention ? { attentionFlowIds: ["open-loops"] } : {}),
+              ...(c.cap !== undefined ? { maxCharsPerMemory: c.cap } : {}),
+              ...(c.total !== undefined ? { maxTotalChars: c.total } : {}),
+            });
+          } catch (error) {
+            // A policy over a vault with an empty lane is refused by name.
+            if (error instanceof ContextPackPackingLaneEmptyError) return null;
+            throw error;
+          }
+        };
+        const expected = [
+          ...paths,
+          ...(c.attention ? [join(vault, "Brain", "attention", "flows")] : []),
+        ].toSorted();
+        const entries = (r: ContextPackReport) =>
+          [...r.items, ...r.skipped].map((entry) => entry.path).toSorted();
+        const report = run(c.maxTokens);
+        if (report === null) return;
+        expect(entries(report)).toEqual(expected);
+        for (const entry of [...report.items, ...report.skipped]) {
+          const index = paths.indexOf(entry.path);
+          expect(entry.id).toBe(index < 0 ? "attention-flows" : `page-${index % 7}`);
+        }
+        if ((report.tailTrim?.dropped ?? 0) > 0) reached.tailTrimmed += 1;
+        const overBudget = report.skipped.filter((s) => s.reason === "over-budget");
+        expect(report.truncated).toBe(overBudget.length > 0);
+        if (report.truncated !== true) {
+          expect(report).not.toHaveProperty("minimumBudget");
+          return;
+        }
+        reached[c.policy === undefined ? "unified" : "policy"] += 1;
+        if (overBudget.some((s) => s.id === "attention-flows")) reached.attentionSkipped += 1;
+        // The sum of every candidate the query let through, at its price here.
+        // A repeated body is replaced after the budget was charged, so those
+        // items no longer show the price.
+        if (!c.dedup) {
+          const priced = [
+            ...report.items,
+            ...report.skipped.filter((s) => s.reason !== "filter-miss"),
+          ];
+          expect(report.minimumBudget).toBe(priced.reduce((sum, entry) => sum + entry.tokens, 0));
+        }
+        const whole = run(report.minimumBudget!)!;
+        expect(entries(whole)).toEqual(expected);
+        expect(whole.truncated).toBe(false);
+        expect(whole.skipped.map((s) => s.reason)).not.toContain("over-budget");
+      }),
+      { seed: 20261225, numRuns: 250 },
+    );
+    expect(reached.unified).toBeGreaterThan(20);
+    expect(reached.policy).toBeGreaterThan(20);
+    expect(reached.attentionSkipped).toBeGreaterThan(5);
+    expect(reached.tailTrimmed).toBeGreaterThan(5);
+  }, 60_000);
 });

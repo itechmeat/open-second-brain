@@ -27,6 +27,7 @@ import {
   RETRIEVAL_DETAIL_IDENTIFIER,
   describeRetrievalDegradation,
   retrievalTrailEnvelope,
+  semanticLaneMissing,
 } from "../../../src/core/search/retrieval-trail.ts";
 import {
   RETRIEVAL_DEGRADATION,
@@ -83,6 +84,20 @@ test("the rerank liveness code is kebab-case and its sentence names no provider"
   expect(isRetrievalDegradationCode("rerank-provider-unavailable")).toBe(true);
   const sentence = describeRetrievalDegradation(RETRIEVAL_DEGRADATION.rerankProviderUnavailable);
   expect(sentence).not.toMatch(RERANK_VENDOR_NAMES);
+});
+
+test("a shortened query states its code and both lengths, and names no word of the query", () => {
+  const code = RETRIEVAL_DEGRADATION.semanticQueryShortened;
+  expect(code).toBe("semantic-query-shortened");
+  expect(isRetrievalDegradationCode(code)).toBe(true);
+  expect(describeRetrievalDegradation(code)).toContain("question");
+  // The lane ran on the shortened text, so the answer is not keyword-only.
+  expect(semanticLaneMissing([code])).toBe(false);
+  const detail = { queryChars: 1200, embeddedChars: 63 };
+  const retrievalTrail = { retrieved: 1, pool: 1, degraded: [{ code, detail }] };
+  expect(retrievalTrailEnvelope({ retrievalTrail })).toEqual({
+    [RETRIEVAL_TRAIL_KEY]: { retrieved: 1, pool: 1, degraded: [{ code, detail }] },
+  });
 });
 
 test("the derived person ambiguity code narrows and its detail keys carry the form", () => {

@@ -22,6 +22,7 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
     chunk: { type: "string" },
     "raw-limit": { type: "string" },
     cursor: { type: "string" },
+    section: { type: "string" },
     "agent-scope": { type: "string" },
     visibility: { type: "string-array" },
     "session-scope": { type: "string" },
@@ -42,6 +43,8 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
   }
   const cfg = await resolveConfig(flags);
   const cursor = flagString(flags, "cursor");
+  // The heading path of the card, as its section line gives it.
+  const section = flagString(flags, "section");
   const agentScope = flagString(flags, "agent-scope");
   const visibility = flags["visibility"] as string[] | undefined;
   // The session/project scope of the search that handed out the card, as
@@ -60,6 +63,7 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
       transportReach: CLI_TRANSPORT_REACH,
       ...(rawLimit !== undefined ? { rawLimit } : {}),
       ...(cursor !== undefined ? { cursor } : {}),
+      ...(section !== undefined ? { section } : {}),
       ...(agentScope !== undefined ? { agentScope } : {}),
       ...(visibility !== undefined && visibility.length > 0 ? { visibility } : {}),
       ...(sessionScope !== undefined || projectScope !== undefined
@@ -117,7 +121,11 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
     lines.push("");
   }
   if (result.next_cursor !== null) {
-    lines.push(`more: o2b search expand --chunk ${result.chunkId} --cursor ${result.next_cursor}`);
+    // A heading can hold what a shell would read, so the path is not repeated here.
+    const same = section !== undefined ? " (with the same --section)" : "";
+    lines.push(
+      `more: o2b search expand --chunk ${result.chunkId} --cursor ${result.next_cursor}${same}`,
+    );
   }
   process.stdout.write(lines.join("\n") + "\n");
   return 0;

@@ -20,9 +20,9 @@ import type { EmbeddingPriceSource } from "./embeddings/pricing.ts";
 import { makeProvider } from "./embeddings/provider.ts";
 import {
   prepareQueryEmbed,
-  queryEmbedCutMessage,
   queryEmbedEmptyFitMessage,
   queryEmbedRefusalMessage,
+  queryEmbedShortenedMessage,
 } from "./embeddings/query-embed.ts";
 import { estimateCostUsd } from "./embeddings/signature.ts";
 import { SearchError } from "./search-error.ts";
@@ -49,8 +49,8 @@ export interface BeliefSemanticRelevance extends BeliefVectorScores {
   readonly report: BeliefSemanticQueryReport;
   /**
    * The search lane's embedding-ABI drift warning when the index
-   * contradicts this build, and one warning when the query was cut to the
-   * model's input window.
+   * contradicts this build, and one warning when the query was embedded by
+   * a part of it or cut to the model's input window.
    */
   readonly warnings: ReadonlyArray<string>;
 }
@@ -106,8 +106,9 @@ export function spentQueryDisclosure(spent: BeliefSemanticQueryReport): string {
 const QUERY_VECTOR_CONTEXT = "belief semantic query";
 
 /**
- * Embed `query`, fitted to the model's input window, once and score every
- * indexed belief note by its stored vectors. Throws a named
+ * Embed `query` once, a long one by its question and each fitted to the
+ * model's input window, and score every indexed belief note by its stored
+ * vectors. Throws a named
  * {@link SearchError} for a blocked tier (`EMBEDDING_DISABLED`,
  * `EMBEDDING_KEY_MISSING`), for a store without sqlite-vec
  * (`VEC_EXTENSION_UNAVAILABLE`), for an unpriced model under a positive
@@ -225,9 +226,8 @@ export async function loadBeliefSemanticRelevance(
     const contradicted = contradictedAbiFields(store.embeddingAbiMismatches());
     const warnings: string[] = [];
     if (contradicted.length > 0) warnings.push(formatEmbeddingAbiDrift(contradicted));
-    if (prepared.truncated) {
-      warnings.push(`semantic belief order: ${queryEmbedCutMessage(prepared, query)}`);
-    }
+    const shortenedMessage = queryEmbedShortenedMessage(prepared);
+    if (shortenedMessage !== null) warnings.push(`semantic belief order: ${shortenedMessage}`);
     return {
       ...beliefs.scoreBeliefsByVector({ model, queryVector, vectorsByPath }),
       report,

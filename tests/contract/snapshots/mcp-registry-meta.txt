@@ -129,3 +129,4 @@ get_skill kind=read previewBudget=none
 skills_attach kind=read previewBudget=2000
 second_brain_wiring kind=read previewBudget=none
 tool_hydrate kind=read previewBudget=none
+brain_search_fields kind=read previewBudget=2000

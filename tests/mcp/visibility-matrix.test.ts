@@ -294,12 +294,16 @@ async function seedReservedFixture(): Promise<void> {
   writeFileSync(join(vault, "notes", "shared.md"), `# Shared\n\n${QUERY} ${PROBE_TERMS} shared\n`);
   writeFileSync(
     join(vault, "notes", `${RESERVED_MARKER}-r.md`),
-    `---\n${RESERVE_LINE}\n---\n\n${QUERY} ${PROBE_TERMS} [[missing-${RESERVED_MARKER}-target]]\n`,
+    `---\n${RESERVE_LINE}\n---\n\n${QUERY} ${PROBE_TERMS} [[missing-${RESERVED_MARKER}-target]]\n` +
+      `<!-- ${RESERVED_MARKER} -->\n`,
   );
 
   writeFileSync(
     join(vault, "notes", `${RESERVED_MARKER}-u.md`),
-    `---\n${UNCLEAR_LINE}\n---\n\n${QUERY} ${PROBE_TERMS} [[shared]] [[missing-${RESERVED_MARKER}-u]]\n`,
+    // The default scope of a search leaves out a page that says `private`, at
+    // every reach. Only this one shows that the listings ask for the reach.
+    `---\n${UNCLEAR_LINE}\ntopic: ${RESERVED_MARKER}-u\n---\n\n` +
+      `${QUERY} ${PROBE_TERMS} [[shared]] [[missing-${RESERVED_MARKER}-u]]\n<!-- ${RESERVED_MARKER} -->\n`,
   );
 
   for (const slug of [reserved, reservedOnSharedTopic, unclear]) {
@@ -336,7 +340,7 @@ async function seedReservedFixture(): Promise<void> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The fourteen surfaces `SCOPED_SURFACES` names.
+ * The fifteen surfaces `SCOPED_SURFACES` names.
  *
  * The owner matrix drives them through bespoke behavioural tests rather
  * than through its probe list, so the shared catalogue carries no recipes
@@ -383,6 +387,21 @@ const SCOPED_CALLS: ReadonlyArray<ProbeEntry> = [
         args: reservedChunkArgs,
         label: "chunk_id=reserved",
         reason: "the key-addressed drill-down over a reserved page's own chunk",
+      },
+    ],
+  },
+  {
+    name: "brain_search_fields",
+    calls: [
+      {
+        args: { list: "properties", key: "topic" },
+        label: "list=properties",
+        reason: "every value of a key the reserved pages hold too",
+      },
+      {
+        args: { list: "comments" },
+        label: "list=comments",
+        reason: "path, line and text of the comments, one of them on a reserved page",
       },
     ],
   },
@@ -445,7 +464,7 @@ function reservedChunkId(vaultDir: string): number {
   }
 }
 
-/** Every recipe this axis drives: the shared ninety-nine plus the fourteen. */
+/** Every recipe this axis drives: the shared ninety-nine plus the fifteen. */
 const ALL_ENTRIES: ReadonlyArray<ProbeEntry> = [...PROBE_ENTRIES, ...SCOPED_CALLS];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -511,10 +530,12 @@ const RECIPES_REACHING_RESERVED_CONTENT: ReadonlyArray<{
   { name: "brain_query", args: { since: "2026-05-01" } },
   { name: "brain_backlinks", args: { id: SHARED_ID } },
   { name: "second_brain_query", args: {} },
+  { name: "brain_search_fields", args: { list: "properties", key: "topic" } },
+  { name: "brain_search_fields", args: { list: "comments" } },
 ];
 
 for (const probe of RECIPES_REACHING_RESERVED_CONTENT) {
-  test(`${probe.name}: the fixture reaches the reserved page at local reach`, async () => {
+  test(`${probe.name} ${JSON.stringify(probe.args)}: the fixture reaches the reserved page at local reach`, async () => {
     expect(await drive(TRANSPORT_REACH.local, probe.name, probe.args)).toContain(RESERVED_MARKER);
   });
 }

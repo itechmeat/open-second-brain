@@ -27,6 +27,7 @@ export const SEARCH_ERROR_CODES = [
   "BELIEF_VECTORS_MISSING",
   "RERANK_PROVIDER_HTTP",
   "INDEX_LOCKED",
+  "INDEX_SOURCE_UNREADABLE",
   "INVALID_INPUT",
 ] as const;
 export type SearchErrorCode = (typeof SEARCH_ERROR_CODES)[number];
@@ -48,10 +49,20 @@ export const EMBEDDING_QUOTA_MESSAGE =
  */
 export type EmbeddingErrorCategory = "quota" | "rate_limit" | "auth" | "transient" | "fatal";
 
+/** A path of the vault that could not be read, on an `INDEX_SOURCE_UNREADABLE`. */
+export interface UnreadSource {
+  /** Vault-relative path; `.` is the vault root. */
+  readonly path: string;
+  /** Notes the index holds at or below it. */
+  readonly notes: number;
+  /** What the system answered. */
+  readonly message: string;
+}
+
 /**
- * Additive structured context for a {@link SearchError} originating from a
- * provider HTTP response. Both fields are optional so every existing
- * two-argument call site stays valid.
+ * Additive structured context for a {@link SearchError}: of a provider HTTP
+ * response, of the failure underneath, of the paths behind a refusal. Every
+ * field is optional so every existing two-argument call site stays valid.
  */
 export interface SearchErrorOptions {
   /** Upstream HTTP status code. */
@@ -64,6 +75,12 @@ export interface SearchErrorOptions {
    * refusal says what to do, the cause says why the repair did not work.
    */
   readonly cause?: unknown;
+  /**
+   * The paths that could not be read. Apart from the message,
+   * because the message of a failed repair reaches tool answers and a record
+   * in the vault: only the command line prints these.
+   */
+  readonly unread?: ReadonlyArray<UnreadSource>;
 }
 
 export class SearchError extends Error {
@@ -72,12 +89,15 @@ export class SearchError extends Error {
   readonly status?: number;
   /** Parsed `Retry-After` delay in milliseconds when the provider supplied one. */
   readonly retryAfterMs?: number;
+  /** The paths that could not be read ({@link SearchErrorOptions.unread}). */
+  readonly unread?: ReadonlyArray<UnreadSource>;
   constructor(code: SearchErrorCode, message: string, opts?: SearchErrorOptions) {
     super(message, opts?.cause === undefined ? undefined : { cause: opts.cause });
     this.name = "SearchError";
     this.code = code;
     if (opts?.status !== undefined) this.status = opts.status;
     if (opts?.retryAfterMs !== undefined) this.retryAfterMs = opts.retryAfterMs;
+    if (opts?.unread !== undefined) this.unread = opts.unread;
   }
 }
 

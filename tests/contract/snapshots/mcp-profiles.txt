@@ -130,6 +130,7 @@ profile full scope full
   listed skills_attach
   listed second_brain_wiring
   listed tool_hydrate
+  listed brain_search_fields
 profile writer scope writer
   listed brain_feedback
   listed brain_apply_evidence
@@ -230,6 +231,7 @@ profile catalog scope catalog
   hidden brain_search
   hidden brain_search_by_source
   hidden brain_search_expand
+  hidden brain_search_fields
   hidden brain_secrets
   hidden brain_session_checkpoint
   hidden brain_session_describe
@@ -359,6 +361,7 @@ profile recall scope full
   withheld brain_scaffold_stub
   withheld brain_search_by_source
   withheld brain_search_expand
+  withheld brain_search_fields
   withheld brain_secrets
   withheld brain_session_checkpoint
   withheld brain_session_describe
@@ -489,6 +492,7 @@ profile minimal scope full
   withheld brain_scaffold_stub
   withheld brain_search_by_source
   withheld brain_search_expand
+  withheld brain_search_fields
   withheld brain_secrets
   withheld brain_session_checkpoint
   withheld brain_session_describe

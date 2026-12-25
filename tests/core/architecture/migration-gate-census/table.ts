@@ -703,6 +703,7 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   // the query path is not driven here.
   search: r,
   "search check": r,
+  "search comments": r,
   "search event-anchor-backfill": u("index"),
   "search expand": r,
   "search feedback": w(G, [
@@ -718,6 +719,7 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "search focus": o("index"),
   "search index": { kind: "recorder", records: /^Brain\/metrics\// },
   "search plan": r,
+  "search properties": r,
   "search provider": w(G, [
     "search",
     "provider",
@@ -941,6 +943,7 @@ export const MCP_CENSUS: Readonly<Record<string, McpRow>> = Object.freeze({
   brain_search: { kind: "writer", guard: V, undriven: true },
   brain_search_by_source: { kind: "reader" },
   brain_search_expand: { kind: "reader" },
+  brain_search_fields: { kind: "reader" },
   brain_secrets: { kind: "writer", guard: V, undriven: true },
   brain_session_checkpoint: { kind: "writer", guard: V, undriven: true },
   brain_session_describe: { kind: "reader" },

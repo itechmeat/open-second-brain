@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -408,4 +408,69 @@ test("chain-stop off (default) runs every origin bit-identically and records no 
   const labels = new Set(outcome.results.map((r) => r.origin));
   expect(labels).toEqual(new Set(["local", "source/team"]));
   expect(outcome.chainStop).toBeUndefined();
+});
+
+test("every origin gives the section and the dates of its own notes, on rows and on cards", async () => {
+  addRecallSource(configPath, active, "team", external);
+  for (const disclosure of ["full", "cards"] as const) {
+    const outcome = await searchAcrossVaults(configPath, active, {
+      searchOperations,
+      backgroundBuild: hostReindexStartInput(),
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      query: "griffin",
+      limit: 10,
+      disclosure,
+      details: true,
+    });
+    const hits = (outcome.cards ?? outcome.results).map((hit) => [
+      hit.path,
+      hit.headingPath,
+      hit.dates?.filed_source,
+      hit.dates?.authored,
+    ]);
+    expect(hits.toSorted()).toEqual([
+      ["Brain/notes/external-note.md", "External", "file_time", "unknown"],
+      ["Brain/notes/local-note.md", "Local", "file_time", "unknown"],
+    ]);
+  }
+});
+
+test("the notes from before the window are the newest three of all vaults, each with its vault", async () => {
+  addRecallSource(configPath, active, "team", external);
+  const days = { [active]: ["01", "04", "05"], [external]: ["02", "03", "06"] };
+  for (const [vault, own] of Object.entries(days)) {
+    for (const day of own) {
+      writeMd(
+        vault,
+        `Brain/notes/day-${day}.md`,
+        `---\ndate: 2026-03-${day}\n---\n\nA zeppelin.\n`,
+      );
+      const at = new Date("2026-03-07T00:00:00Z");
+      utimesSync(join(vault, "Brain", "notes", `day-${day}.md`), at, at);
+    }
+    await indexVault(
+      resolveSearchConfig({
+        searchOperations,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+    );
+  }
+  const outcome = await searchAcrossVaults(configPath, active, {
+    searchOperations,
+    backgroundBuild: hostReindexStartInput(),
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    query: "zeppelin",
+    since: "2026-04-01",
+  });
+  expect(outcome.results).toEqual([]);
+  expect(outcome.beforeWindow?.map((n) => [n.date, n.path, n.origin])).toEqual([
+    ["2026-03-06", "Brain/notes/day-06.md", "source/team"],
+    ["2026-03-05", "Brain/notes/day-05.md", "local"],
+    ["2026-03-04", "Brain/notes/day-04.md", "local"],
+  ]);
 });
