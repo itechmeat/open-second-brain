@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
+import { textFromAfar } from "../../src/mcp/brain/reach-events.ts";
 import { NOTES_TOOLS } from "../../src/mcp/brain/notes-tools.ts";
 import {
   ORIGIN_CHANNEL,
@@ -238,11 +239,11 @@ describe("brain_search rows at remote reach", () => {
 
   test("a handoff does not tell the checkout it was written in, in any answer with its text", async () => {
     const answers = async (reach: TransportReach): Promise<string[]> => {
-      const out = await search(HANDOFF_WORD, reach, { disclosure: "cards" });
+      const out = await search("workspace_device", reach, { disclosure: "cards" });
       const chunkId = out.cards![0]!.chunk_id;
       const full = await search("workspace_device", reach);
       const expanded = await expandTool().handler(ctxFor(reach), { chunk_id: chunkId });
-      return [full, expanded].map((answer) => JSON.stringify(answer));
+      return [out, full, expanded].map((answer) => JSON.stringify(answer));
     };
     for (const answer of await answers(TRANSPORT_REACH.local)) {
       expect(answer).toContain("workspace_device: dev-1");
@@ -251,6 +252,23 @@ describe("brain_search rows at remote reach", () => {
       expect(answer).toContain("title: Handoff");
       expect(answer).not.toMatch(/workspace_|feat\/terns|dev-1/u);
     }
+  });
+
+  test("a window that opens inside the checkout fields does not tell their rest", () => {
+    const page = `---\ntitle: Handoff\nworkspace_branch: feat/terns\nworkspace_device: dev-1\n---\n\nWords.\n`;
+    const card = page.replace(/\s+/gu, " ").trim();
+    for (const text of [page, card]) {
+      for (let at = 0; at < text.indexOf("Words"); at++) {
+        const shown = textFromAfar(`…${text.slice(at)}`, page);
+        expect([at, shown]).toEqual([at, expect.stringContaining("Words.")]);
+        expect([at, shown]).toEqual([at, expect.not.stringMatching(/terns|dev-1|[a-z]-1|ice:/u)]);
+      }
+      for (let to = text.indexOf("workspace_branch"); to < text.length; to++) {
+        const shown = textFromAfar(`${text.slice(0, to)}…`, page);
+        expect([to, shown]).toEqual([to, expect.not.stringMatching(/feat|dev-/u)]);
+      }
+    }
+    expect(textFromAfar("…1 more word", page)).toBe("…1 more word");
   });
 
   test("a withheld row is dropped exactly as before: no fence, no count", async () => {

@@ -351,7 +351,7 @@ describe("the active digest treats a withheld preference as absent at remote rea
     expect(await resource(f, TRANSPORT_REACH.remote)).toContain("confidence: low (0.00)");
   });
 
-  test("settings nobody can read cost a remote caller the digest, and neither the answer", async () => {
+  test("unreadable settings cost a remote caller the digest but not the answer, and the owner neither", async () => {
     const f = fixture(true);
     await context(f, TRANSPORT_REACH.local);
     // The digest is read by then; who may see what of it stands in the settings.
@@ -368,5 +368,13 @@ describe("the active digest treats a withheld preference as absent at remote rea
     const local = await contextPayload(f, TRANSPORT_REACH.local);
     expect(local).toMatchObject({ error, counts: { confirmed: 2 } });
     expect(local.content).toContain(MARKER);
+    // With an enforced owner scope a caller nobody can name may be any of them.
+    writeFileSync(
+      brainConfigPath(f.vault),
+      `schema_version: 1\nintegrity:\n  owner_scope_delivery: ${GATE_MODE.fail}\n`,
+    );
+    const unnamed = await contextPayload(f, TRANSPORT_REACH.local);
+    expect(unnamed).toMatchObject({ error, counts: { confirmed: 0 } });
+    expect(unnamed.content).not.toContain(MARKER);
   });
 });

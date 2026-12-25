@@ -39,6 +39,7 @@ import type { BrainConfig } from "../../core/brain/types.ts";
 import { openRules } from "../../core/rules/index.ts";
 import type { RegenerateActiveResult } from "../../core/rules/index.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
+import { GATE_MODE } from "../../core/integrity/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { parseFrontmatter, parseFrontmatterText } from "../../core/vault.ts";
 import { withoutPrivateParts } from "../../core/redactor.ts";
@@ -291,8 +292,13 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // and stamped with the generation already on disk. A token that may only
   // read always gets the render: nothing above brought the file up to date.
   if (!error) {
+    let isNarrowed = true;
     try {
       const configPath = ctx.configPath ?? defaultConfigPath();
+      // The name of the caller may be what cannot be read below: with an
+      // enforced owner scope it could be anyone.
+      const gate = policy.loadIntegrityConfigSafe(vault, configPath).owner_scope_delivery;
+      isNarrowed = contextReach(ctx) !== TRANSPORT_REACH.local || gate === GATE_MODE.fail;
       const readable = readableAtContextReachOrUndefined(ctx);
       // With a vault the uses are judged by the owner gate too, as in
       // `brain_query`; with none every page is a store record.
@@ -305,22 +311,23 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
         ...(refs === undefined ? {} : { refs, ...(await rulesShown(false, refs, vault)) }),
         ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),
       };
+      isNarrowed = readerNarrowsActive(vault, reader, configPath);
       if (readOnly) {
         const render = renderActiveForReader(vault, { ...reader, unrefreshed: true }, configPath);
         content = render.document;
         counts = render.counts;
         const stamp = parseFrontmatterText(content)[0]["generated_at"];
         if (typeof stamp === "string" && stamp.trim().length > 0) generatedAt = stamp;
-      } else if (readerNarrowsActive(vault, reader, configPath)) {
+      } else if (isNarrowed) {
         const narrowed = renderActiveForReader(vault, reader, configPath);
         content = narrowed.document;
         counts = narrowed.counts;
       }
     } catch (err) {
       error = (err as Error)?.message ?? String(err);
-      // What was read above is the file of every reader, which one below local
-      // reach may not see. The owner keeps it beside the error.
-      if (contextReach(ctx) !== TRANSPORT_REACH.local) {
+      // What was read above is the file of every reader, which one with a digest
+      // of its own may not see. Any other keeps it beside the error.
+      if (isNarrowed) {
         content = "";
         counts = EMPTY_CONTEXT_COUNTS;
         generatedAt = null;

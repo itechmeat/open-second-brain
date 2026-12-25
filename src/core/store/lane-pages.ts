@@ -769,6 +769,7 @@ export function moveLanePage(
               rewrite?.frontmatter ?? source.value.fields,
               rewrite?.body ?? source.value.text,
               isPrivate ||
+                [from, to].some(laneSkillJudge(vault, fold)) ||
                 reach.entryPrivateInFold(vault, fold, from) ||
                 reach.entryPrivateInFold(vault, fold, to),
               "located",

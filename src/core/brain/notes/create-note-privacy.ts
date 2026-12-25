@@ -4,7 +4,7 @@
  * operation so both judge a create by one rule.
  *
  * A create is private when the frontmatter it writes reserves the page as
- * private, when its path lies in a private skill (the note is not there yet,
+ * private or make it a staged rewrite of a private skill, when its path lies in a private skill (the note is not there yet,
  * and carries no mark of its own), when its frontmatter, content or template
  * names a private page or carries a `<private>` region, when any other
  * caller-supplied field does, or when an enclosing operation is private. The
@@ -16,7 +16,7 @@
 
 import { join } from "node:path";
 
-import { isPrivateFrontmatter } from "../../store/dual-write-records.ts";
+import { fieldsReserve } from "../../store/dual-write-records.ts";
 import {
   callerInput,
   opaqueFields,
@@ -49,11 +49,13 @@ const CREATE_INPUT_OPAQUE: ReadonlySet<string> = opaqueFields("configPath");
 export function createNotePrivacy(
   vault: string,
   input: JudgedCreate,
-  ofSkill: (file: string) => boolean = insideWithheldSkill(vault),
+  ofSkill?: (file: string) => boolean,
 ): OperationPrivacy {
   const { storePrivate, platformDirsEnv: _host, ...caller } = input;
   return operationPrivacy(vault, {
-    target: () => isPrivateFrontmatter(input.frontmatter ?? {}) || ofSkill(join(vault, input.path)),
+    target: () =>
+      fieldsReserve(vault, input.frontmatter ?? {}) ||
+      (ofSkill ?? insideWithheldSkill(vault))(join(vault, input.path)),
     content: [callerInput(caller, CREATE_INPUT_OPAQUE)],
     inherit: [storePrivate],
   });

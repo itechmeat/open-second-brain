@@ -40,7 +40,7 @@ import type { NoteEvidencePrivacyPolicy, NoteTargetPolicy } from "./note-walk.ts
 import { type PlatformDirsEnv, requirePolicyOperations } from "../../paths/index.ts";
 import { existsSync } from "node:fs";
 
-import { isPrivateFrontmatter, isPrivatePageFile } from "../../store/dual-write-records.ts";
+import { fieldsReserve, isPrivatePageFile } from "../../store/dual-write-records.ts";
 import {
   callerInput,
   opaqueFields,
@@ -152,7 +152,7 @@ function operationVerdict(
       return operationPrivacy(vault, {
         target: () =>
           pageIsPrivate(vault, op.path, ofSkill, platformDirsEnv, configPath, policy, memo) ||
-          isPrivateFrontmatter(op.frontmatter ?? {}),
+          fieldsReserve(vault, op.frontmatter ?? {}),
         content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
       });
     case "append_note":

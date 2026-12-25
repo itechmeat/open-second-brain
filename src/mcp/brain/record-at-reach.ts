@@ -235,18 +235,29 @@ export async function rulesAtReach(
   return (stored) => fields(isUnused(stored) ? stored : rule(stored, wholeLog()));
 }
 
+/**
+ * How far a confidence worked out anew for the uses a reader may see can be
+ * from the one a pass would store: its moment is told by a value of four digits.
+ */
+const CONFIDENCE_ROUNDING = 2e-4;
+
 /** What a pass reads the rules and their uses with, as far as it reads them. */
 export type RuleReads = Partial<
   Pick<RulesDiagnosticReadsGroup, "parsePreference" | "storePreferenceRecords"> &
     Pick<RulesDreamScanGroup, "parsePreferenceMeta"> &
-    Pick<RulesDreamPassGroup, "readEvidenceDays">
+    Pick<
+      RulesDreamPassGroup,
+      "computeConfidence" | "readEvidenceDays" | "storePreferenceEntries" | "wouldRewritePreference"
+    >
 >;
 
 /**
  * `policy` for a pass whose findings follow from how a rule was used (the
  * doctor, the hygiene scan, the preview of a dream): each rule has the figures
  * the reader `refs` judges for may see, and the log the uses. The references of
- * a rule stay whole, for a check that looks for a page that is missing.
+ * a rule stay whole, for a check that looks for a page that is missing. What is
+ * stored of a rule with a withheld use counts that use, so a preview compares
+ * what it would write with the rule as the reader sees it.
  */
 export async function countedRuleReads<T extends RuleReads>(
   refs: ArtifactRefView,
@@ -254,9 +265,15 @@ export async function countedRuleReads<T extends RuleReads>(
   policy: T,
 ): Promise<T> {
   const { rule, wholeLog } = await evidenceAtReach(refs, vault, vault);
-  const counted = (stored: BrainPreference): BrainPreference =>
-    isUnused(stored) ? stored : rule(stored, wholeLog());
+  const narrowed = new Map<string, BrainPreference>();
+  const counted = (stored: BrainPreference): BrainPreference => {
+    if (isUnused(stored)) return stored;
+    const shown = rule(stored, wholeLog());
+    if (shown !== stored) narrowed.set(brainArtifactSlug(stored.id), shown);
+    return shown;
+  };
   const { parsePreference, parsePreferenceMeta, readEvidenceDays, storePreferenceRecords } = policy;
+  const { computeConfidence, storePreferenceEntries, wouldRewritePreference } = policy;
   const reads: RuleReads = {
     ...(parsePreference && {
       parsePreference: (...args) => counted(parsePreference(...args)),
@@ -275,6 +292,41 @@ export async function countedRuleReads<T extends RuleReads>(
       storePreferenceRecords: (...args) => {
         const read = storePreferenceRecords(...args);
         return { ...read, records: read.records.map((r) => ({ ...r, pref: counted(r.pref) })) };
+      },
+    }),
+    ...(storePreferenceEntries && {
+      storePreferenceEntries: (...args) =>
+        new Map(
+          [...storePreferenceEntries(...args)].map(([slug, entry]) => {
+            const shown = narrowed.get(slug);
+            if (shown === undefined) return [slug, entry];
+            const { applied_count, violated_count } = shown;
+            const counters = { ...entry.sharedCounters, applied_count, violated_count };
+            const state = { ...entry.state, counters };
+            return [slug, { ...entry, state, sharedCounters: counters }];
+          }),
+        ),
+    }),
+    ...(computeConfidence && {
+      computeConfidence: (applied, violated, last, ...rest) => {
+        const now = computeConfidence(applied, violated, last, ...rest);
+        const same = [...narrowed.values()].find(
+          (shown) =>
+            shown.applied_count === applied &&
+            shown.violated_count === violated &&
+            shown.last_evidence_at === last &&
+            shown.confidence === now.band &&
+            Math.abs((shown.confidence_value ?? Infinity) - now.value) <= CONFIDENCE_ROUNDING,
+        );
+        return { ...now, value: same?.confidence_value ?? now.value };
+      },
+    }),
+    ...(wouldRewritePreference && {
+      wouldRewritePreference: (at, input, ...rest) => {
+        const shown = narrowed.get(input.slug);
+        return shown === undefined
+          ? wouldRewritePreference(at, input, ...rest)
+          : USE_FIELDS.some((key) => input[key] !== shown[key]);
       },
     }),
   };

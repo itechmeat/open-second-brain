@@ -28,7 +28,14 @@ import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
@@ -549,6 +556,56 @@ const CASES: Record<string, Case> = {
         platformDirsEnv: processDirsEnv(),
         path: "Notes/kit/owned.md",
         frontmatter: { owner: "agent-cross-owner" },
+        content: "plain body",
+        configPath: defaultConfigPath(),
+      });
+    },
+  },
+  "create_note (watched foreign owner in a new folder behind a link)": {
+    triggers: ["open", "target"],
+    minRecords: 2,
+    heldPrivateRecord: true,
+    seed: (trigger) => {
+      watchOwnerWrites();
+      writePage(
+        "Notes/kit/SKILL.md",
+        trigger === "target" ? "name: kit\nvisibility: private" : "name: kit",
+      );
+      mkdirSync(join(vault, "Notes", "kit", "docs"));
+      symlinkSync(join(vault, "Notes", "kit", "docs"), join(vault, "Notes", "linked"), "junction");
+    },
+    run: () => {
+      createNote(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        path: "Notes/linked/new/deep/owned.md",
+        frontmatter: { owner: "agent-cross-owner" },
+        content: "plain body",
+        configPath: defaultConfigPath(),
+      });
+    },
+  },
+  "create_note (watched foreign owner, a staged rewrite of a skill)": {
+    triggers: ["open", "target"],
+    minRecords: 2,
+    heldPrivateRecord: true,
+    seed: (trigger) => {
+      watchOwnerWrites();
+      writePage(
+        "skills/kit/SKILL.md",
+        trigger === "target" ? "name: kit\nvisibility: private" : "name: kit",
+      );
+    },
+    run: () => {
+      createNote(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        path: "Notes/rewrite.md",
+        frontmatter: {
+          owner: "agent-cross-owner",
+          kind: "brain-skill-proposal",
+          rewrites_skill: "kit",
+        },
         content: "plain body",
         configPath: defaultConfigPath(),
       });

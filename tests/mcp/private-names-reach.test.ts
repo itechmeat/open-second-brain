@@ -429,6 +429,7 @@ describe.each(MODES)("a brain in %s", (mode) => {
       "notes/lost.md",
       "notes/lost.md:3",
       "100% done",
+      // Inside a sentence it cannot be told from a path of the vault that is gone.
       "see /srv/elsewhere/plan.md today",
     ];
     logNotes(at, [
@@ -954,6 +955,27 @@ describe.each(MODES)("a rule with withheld uses, in %s", (mode) => {
     }
   });
 
+  test("a preview tells no change that only the withheld uses make", async () => {
+    const previews = async (isWithheld: boolean, reach: TransportReach): Promise<unknown> => {
+      const at = brain(mode);
+      ruleSince(at, "open", 60, { status: "confirmed", confirmed_at: ago(59) });
+      useRule(at, "open", [
+        [50, "applied"],
+        ...only<Use>(isWithheld, [40, "applied", "hidden"], [39, "violated", "hidden"]),
+      ]);
+      const now = ago(1);
+      await tool(at, LOCAL, "brain_dream", { now });
+      pageAt(at, HIDDEN_NOTE, true);
+      const { structuredContent } = JSON.parse(
+        await tool(at, reach, "brain_dream", { dry_run: true, now }),
+      );
+      return structuredContent.changed;
+    };
+    expect(await previews(false, LOCAL)).toBe(false);
+    expect(await previews(false, REMOTE)).toBe(false);
+    expect(await previews(true, REMOTE)).toBe(false);
+  });
+
   test("the diagnosis quotes its open uses alone", async () => {
     const at = brain(mode);
     const [shown, hidden] = [250, 200].map((days) => days * DAY_HOURS) as [number, number];
@@ -1203,6 +1225,14 @@ describe("on page files", () => {
   test("a path in a sentence is judged with the spaces of its name", async () => {
     const at = brain("files");
     pageAt(at, `Brain/entities/The ${HIDDEN} plan.md`, true);
+    for (const name of [
+      `Dr. ${HIDDEN}`,
+      `Anna's ${HIDDEN}`,
+      `${HIDDEN}, John`,
+      `Plan (${HIDDEN})`,
+    ]) {
+      pageAt(at, `Brain/entities/${name}.md`, true);
+    }
     pageAt(at, `Daily Notes/${HIDDEN}.md`, true);
     pageAt(at, `notes/pref-open ${HIDDEN}.md`, true);
     pageAt(at, "notes/The open plan.md", false);
@@ -1223,6 +1253,12 @@ describe("on page files", () => {
       `moved "Brain/entities/The ${HIDDEN} plan.md:3" away`,
       `read Daily Notes/${HIDDEN}.md today`,
       `read notes/pref-open ${HIDDEN}.md today`,
+      `see **Brain/entities/The ${HIDDEN} plan.md**`,
+      `see **Brain/entities/The ${HIDDEN} plan**`,
+      `moved Brain/entities/Dr. ${HIDDEN} away`,
+      `moved Brain/entities/Anna's ${HIDDEN} away`,
+      `moved Brain/entities/${HIDDEN}, John away`,
+      `moved (Brain/entities/Plan (${HIDDEN})).`,
       ...open,
     ]);
     expect(await notesAt(at, REMOTE)).toEqual(open);

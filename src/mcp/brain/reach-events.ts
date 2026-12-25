@@ -112,11 +112,21 @@ export function refWithheld(ctx: ServerContext): ((ref: string) => boolean) | un
   return (ref) => verdict(ref) === "withheld";
 }
 
+const CHECKOUT_KEYS = Object.values(CHECKOUT_FIELDS).join("|");
+
 /** A line of front matter that holds a {@link CHECKOUT_FIELDS} value. */
-const CHECKOUT_LINE_RE = new RegExp(
-  `^(?:${Object.values(CHECKOUT_FIELDS).join("|")}):.*(?:\\n|$)`,
-  "gmu",
-);
+const CHECKOUT_LINE_RE = new RegExp(`^(?:${CHECKOUT_KEYS}):.*(?:\\n|$)`, "gmu");
+
+/** Such a field in a text whose lines were made one. */
+const CHECKOUT_PAIR_RE = new RegExp(`(?:${CHECKOUT_KEYS}):[^\\S\\n]*\\S+[^\\S\\n]?`, "gu");
+
+/** What a window puts before a text it cut. */
+const CUT_START_RE = /^(\s*(?:…|\.{3})\s*)([\s\S]*)$/u;
+
+/** How much of what follows a cut field is compared with the page. */
+const CUT_CONTEXT = 12;
+
+const flat = (text: string): string => text.replace(/\s+/gu, " ").trim();
 
 /**
  * `text` of `page` for a reader below local reach: without what the page keeps
@@ -125,7 +135,33 @@ const CHECKOUT_LINE_RE = new RegExp(
 export function textFromAfar(text: string, page: string): string {
   const shown = withoutPrivateParts(text, page);
   const head = page.slice(0, matchFrontmatterBlock(page)?.length ?? 0);
-  return head.search(CHECKOUT_LINE_RE) < 0 ? shown : shown.replace(CHECKOUT_LINE_RE, "");
+  const held = (head.match(CHECKOUT_LINE_RE) ?? []).map(flat);
+  if (held.length === 0) return shown;
+  // A card has all its words on one line. What it holds of these fields goes
+  // word by word where the value is not the one the page has now.
+  return held
+    .reduce((left, field) => left.replaceAll(`${field} `, ""), withoutCutField(shown, held, page))
+    .replace(CHECKOUT_LINE_RE, "")
+    .replace(CHECKOUT_PAIR_RE, "");
+}
+
+/** `text` without the end of one of the `held` fields of `page` that a window begins in. */
+function withoutCutField(text: string, held: ReadonlyArray<string>, page: string): string {
+  const whole = flat(page);
+  const [, mark, cut] = CUT_START_RE.exec(text) ?? [];
+  if (mark === undefined || cut === undefined) return text;
+  for (const field of held) {
+    for (let from = 0; from < field.length; from++) {
+      const end = field.slice(from).trimStart();
+      if (!cut.startsWith(end)) continue;
+      const rest = cut.slice(end.length);
+      // The words after it tell the field from a text that only begins alike.
+      if (whole.includes(flat(`${field} ${flat(rest).slice(0, CUT_CONTEXT)}`))) {
+        return mark + rest;
+      }
+    }
+  }
+  return text;
 }
 
 /**

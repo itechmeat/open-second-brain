@@ -133,7 +133,7 @@ export function storeMemoryRel(
 export function memoryRelOf(entities: StoreEntities | null, id: string): string | null {
   if (entities === null) return null;
   const signal = entities.signals.get(id);
-  if (signal !== undefined) return signalPageRel(id, signal.state);
+  if (signal !== undefined) return signalRecordRel(id, signal.state, signal.record.body["path"]);
   const retiredAsked = id.startsWith(RETIRED_PREFIX);
   const slug = retiredAsked
     ? id.slice(RETIRED_PREFIX.length)

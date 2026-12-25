@@ -138,8 +138,13 @@ const FOLDER_WORDS = 5;
 /** The most words after a path into the brain that are read as the rest of its name. */
 const NAME_WORDS = 8;
 
-/** One more word of a name without its extension, with the space before it. */
-const NEXT_WORD_RE = /[^\S\n]+[^\s"'`()[\]{}<>|]+/uy;
+/** What follows a path up to the next space, and one more word with the space before it. */
+const NEXT_WORD_RE = /[^\S\n]*\S+/uy;
+
+/** The most marks behind a name that may be those of the sentence. */
+const END_MARKS = 4;
+
+const END_MARK_RE = /[\p{P}\p{S}]$/u;
 
 const PAGE_EXT_RE = /\.md$/u;
 
@@ -238,8 +243,12 @@ function addNames(names: TextNames, text: string): void {
       // Emphasis around a path is no part of it, but a name can begin or end so too.
       const plain = path.replace(EMPHASIS_RE, "").replace(LINE_RANGE_RE, "");
       if (plain !== path) addPath(names, plain);
-      for (const page of spacedPages(text, index, path)) names.spaced.add(page);
-      for (const page of namesFrom(text, index, path)) names.spaced.add(page);
+      const lead = /^[*_]*/u.exec(path)![0].length;
+      for (const skipped of new Set([0, lead])) {
+        const from = path.slice(skipped);
+        for (const page of spacedPages(text, index + skipped, from)) names.spaced.add(page);
+        for (const page of namesFrom(text, index + skipped, from)) names.spaced.add(page);
+      }
     }
   }
 }
@@ -254,7 +263,13 @@ function namesFrom(text: string, index: number, path: string): ReadonlyArray<str
     const word = NEXT_WORD_RE.exec(text)?.[0];
     if (word === undefined) break;
     name += word;
-    pages.push(`${name}.md`, `${name.replace(/[\p{P}\p{S}]+$/u, "")}.md`);
+    // A mark at the end is one of the name or of the sentence around it.
+    let ended = name;
+    pages.push(`${ended}.md`);
+    for (let marks = 0; marks < END_MARKS && END_MARK_RE.test(ended); marks++) {
+      ended = ended.replace(END_MARK_RE, "");
+      pages.push(`${ended}.md`);
+    }
   }
   return pages;
 }

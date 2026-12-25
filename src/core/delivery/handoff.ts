@@ -172,29 +172,44 @@ const AWAITS_VALUE_RE = /(?:[:=]|\b(?:bearer|basic|token))[ \t]*["'`]?$/iu;
 const LINE_MARKS_RE = /^(?:[-*+>#]+[ \t]+)*[*_`]*|[*_`]+$/gu;
 
 /** What may stand between a label and its value: a fence, bare marks or the word of a scheme. */
-const BEFORE_VALUE_RE = /^(?:(?:`{3,}|~{3,})\S*|["'`*_>-]+|basic|bearer|token)$/iu;
+const BEFORE_VALUE_RE = /^(?:(?:`{3,}|~{3,})[^\s`~]*|["'`*_>-]+|basic|bearer|token)$/iu;
 
 /** Stands for a value, to ask whether a label is one of a secret. */
 const VALUE_PROBE = "x1y2z3w4";
 
+/** Stands for a one-time code, which only its own label makes one. */
+const CODE_PROBE = "482913";
+
+/** A label the value of a secret stands below. */
+interface OpenLabel {
+  readonly words: string;
+  /** Whether any one word below it is the value. */
+  readonly takesAnyWord: boolean;
+}
+
 const hideSecrets = (value: string): string => withoutSecrets(stripSignInSecrets(value));
 
 /** The label a secret is given below, or null when `line` ends in none. */
-function openLabel(line: string): string | null {
+function openLabel(line: string): OpenLabel | null {
   const label = neutralizeSingleLine(line).trim().replace(LINE_MARKS_RE, "").replace(/[*`]/gu, "");
   if (!AWAITS_VALUE_RE.test(label)) return null;
-  const probed = `${label} ${VALUE_PROBE}`;
-  return hideSecrets(probed) === probed ? null : label;
+  const isHidden = (value: string): boolean =>
+    hideSecrets(`${label} ${value}`) !== `${label} ${value}`;
+  const takesAnyWord = isHidden(VALUE_PROBE);
+  return takesAnyWord || isHidden(CODE_PROBE) ? { words: label, takesAnyWord } : null;
 }
 
 /**
  * `text` with each value hidden that stands on a line below its label. One
- * word is the value whatever it looks like; of several words only what the
- * label would hide on its own line, and a list below a label is no value.
+ * word below the label of a password, key or token is the value whatever it
+ * looks like; of anything else only what the label would hide on its own line,
+ * and a list below a label is no value. What the text as a whole hides is left
+ * as it is for that: a value over several lines is known by its shape.
  */
 function withoutValuesBelow(text: string): string {
+  const whole = withoutSecrets(text);
   const out: string[] = [];
-  let label: string | null = null;
+  let label: OpenLabel | null = null;
   for (const line of text.split("\n")) {
     const plain = neutralizeSingleLine(line).trim();
     const isBetween = label !== null && (plain === "" || BEFORE_VALUE_RE.test(plain));
@@ -208,14 +223,21 @@ function withoutValuesBelow(text: string): string {
       label = nextLabel;
       continue;
     }
+    if (!whole.includes(line.trim())) {
+      out.push(line);
+      label = null;
+      continue;
+    }
     const words = plain.replace(LINE_MARKS_RE, "");
-    if (!/\s/u.test(words)) out.push(line.replace(plain, REDACTION_PLACEHOLDER));
+    const isOneWord = !/\s/u.test(words);
+    if (isOneWord && label.takesAnyWord) out.push(REDACTION_PLACEHOLDER);
     else if (/^[-*+]\s/u.test(plain)) out.push(line);
     else {
-      const joined = `${label} ${words}`;
+      const before = label.words;
+      const joined = `${before} ${words}`;
       const hidden = hideSecrets(joined);
       out.push(
-        hidden === joined ? line : hidden.slice(hidden.startsWith(label) ? label.length + 1 : 0),
+        hidden === joined ? line : hidden.slice(hidden.startsWith(before) ? before.length + 1 : 0),
       );
     }
     label = null;

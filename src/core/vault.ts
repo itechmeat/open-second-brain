@@ -1617,8 +1617,9 @@ export function pageMark(file: string): PageMark | null {
  * reader on another machine, at any depth and in any folder: the files beside a
  * `SKILL.md` carry no mark of their own. The root of the vault is no skill. The
  * folders of the path as given are asked, and those of the place it really is,
- * so a link to such a file is judged as the file; a caller that knows its paths
- * hold no link passes `throughLinks` false. Each folder is asked once for the
+ * so a link to such a file is judged as the file, and a file that is still to be
+ * made by the folders that are there; a caller that knows its paths hold no link
+ * passes `throughLinks` false. Each folder is asked once for the
  * life of the returned function. `markOf` says what the skill in a folder says
  * of itself, for a caller that keeps skills elsewhere than in files; `top` is
  * the vault as that folder spells it.
@@ -1648,10 +1649,13 @@ export function insideWithheldSkill(
     }
     return found;
   };
+  const realPlace = (folder: string): string => {
+    const found = realPath(folder);
+    if (found !== null || dirname(folder) === folder) return found ?? folder;
+    return join(realPlace(dirname(folder)), basename(folder));
+  };
   const reallyWithheld = (file: string): boolean => {
-    const folder = realPath(dirname(file));
-    // A place that is not there holds nothing to tell.
-    if (folder === null) return false;
+    const folder = realPlace(dirname(file));
     const named = join(folder, basename(file));
     const target = unlessAbsent(() => lstatSync(named))?.isSymbolicLink()
       ? realPathOf(named)

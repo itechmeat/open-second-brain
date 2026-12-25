@@ -268,26 +268,39 @@ describe("the lines of the page", () => {
 
   test("a value below its label goes with the label, and the line after it stays", () => {
     const labels = [
-      ...[
-        "Password:",
-        "api_key =",
-        "Password:\n",
-        "**Password:**",
-        "`Password:`",
-        "- **Password**:",
-      ],
-      ...[
-        "Password:\n```",
-        "Password:\n\n```text",
-        "Authorization:\nBearer",
-        "Authorization:\nBasic",
-      ],
+      "Password:",
+      "api_key =",
+      "Password:\n",
+      "**Password:**",
+      "`Password:`",
+      "- **Password**:",
+      "Password:\n```",
+      "Password:\n\n```text",
+      "Authorization:\nBearer",
+      "Authorization:\nBasic",
     ];
     for (const label of labels) {
       const page = note(`${label}\n${secrets.password}\nTODO: tag it`);
       expect([label, kept(page)]).toEqual([label, []]);
       expect(page).toContain("- TODO: tag it");
     }
+  });
+
+  test("a value below its label is hidden however it is written", () => {
+    for (const [said, ...parts] of [
+      ["Password:\nhun\u200Bter2", "hun", "ter2"],
+      ["Password:\nab<cd9", "ab<", "cd9"],
+      ["Password:\n```hunter2```", "hunter2"],
+      ['api_key =\n"first part\nsecond part"', "first part", "second part"],
+      ["password:\n  correct horse\n  battery staple", "correct horse", "battery staple"],
+      ["Your sign-in code:\n482\u200B913", "482", "913"],
+      ["Your sign-in code:\n482913", "482913"],
+    ] as const) {
+      const page = note(`${said}\nTODO: tag it`);
+      expect([said, parts.filter((part) => page.includes(part))]).toEqual([said, []]);
+      expect(page).toContain("- TODO: tag it");
+    }
+    expect(note("Your code:\nworks\nTODO: tag it")).toContain("Your code:\nworks\n");
   });
 
   test("two files that differ only in a secret are listed once", () => {
