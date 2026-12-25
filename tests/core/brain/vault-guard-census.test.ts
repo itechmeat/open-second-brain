@@ -248,6 +248,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the board HTML page, its stamp and its lock mark in the store's device state directory, never in the vault or the store records.",
   "src/core/pages/opener.ts":
     "never writes a file. Its only write call writes a message to standard output in the launcher script it generates.",
+  "src/core/brain/lifecycle/capture-event.ts":
+    "makes the folder of one lock, that of the index of transcript paths in the store's device state directory, outside every vault. The capture it wraps asks its own guard.",
   "src/core/board/observed-record.ts":
     "writes and removes the records of observed work in the store's device state directory, outside every vault.",
   "src/core/board/project-resolver.ts":
@@ -550,6 +552,8 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/search/bench/run-store.ts": "writes only benchmark records in the bench runs directory",
   "src/core/pages/html-state.ts": "writes only store device state outside the vault",
   "src/core/pages/opener.ts": "writes nothing on disk",
+  "src/core/brain/lifecycle/capture-event.ts":
+    "makes only the folder of a lock in the store device state outside the vault",
   "src/core/board/observed-record.ts": "writes only store device state outside the vault",
   "src/core/board/project-resolver.ts": "never writes; its filesystem open is read-only",
   "src/core/board/quiet-notice-day.ts": "writes only store device state outside the vault",

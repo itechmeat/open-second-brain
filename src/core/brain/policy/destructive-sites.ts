@@ -568,6 +568,15 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "publishes the board HTML page and its stamp in the store's device state by staged file and rename, and removes only its staging folder, its temp file and its own lock mark; nothing under Brain is touched.",
     },
+    "src/core/board/observed-record.ts": {
+      calls: ["unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "the record of one session's observed work, in the store's device state and never in a " +
+        "vault: removed seven days after its last change, or when the transcript it was read " +
+        "from was rewritten. The card on the board stays; a session that works on is seen anew.",
+    },
+
     "src/core/board/quiet-notice-day.ts": {
       calls: ["unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,

@@ -11,6 +11,7 @@ import * as fc from "fast-check";
 import * as log from "../../../src/core/brain/log.ts";
 import { WRITE_APPROVAL_ENABLED_ENV_KEY } from "../../../src/core/paths/index.ts";
 import type { StoreEnv } from "../store/fixtures/store-env.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import {
   capture,
   lineIds,
@@ -296,32 +297,35 @@ describe.skipIf(!canChmod)("a log that cannot be asked (POSIX modes)", () => {
 
   for (const [machine, make] of Object.entries(MACHINES)) {
     for (const what of ["file", "folder"] as const) {
-      test(`refuses the event on a ${machine} machine when its ${what} cannot be read, and writes nothing`, async () => {
-        const e = (env = make());
-        await capture(e, PROMPT, { eventId: "a", now: at(0) });
-        const places = logPlaces(e)[what];
-        expect(places.length).toBeGreaterThan(0);
-        // Writable all the time: only a look can tell that the line may stand.
-        for (const place of places) chmodSync(place, 0o300);
-        const again = await capture(e, PROMPT, { eventId: "a", now: at(0) });
-        const other = await capture(
-          e,
-          { ...START, prompt: "@o2b feedback positive topic=new" },
-          {
-            eventId: "b",
-            now: at(1),
-          },
-        );
-        for (const place of places) chmodSync(place, 0o700);
-        for (const result of [again, other]) {
-          expect(result).toMatchObject({ refused: true, line: "none" });
-        }
-        expect(lineIds(e)).toEqual(["a: UserPromptSubmit"]);
-        expect(await capture(e, PROMPT, { eventId: "a", now: at(0) })).toMatchObject({
-          refused: false,
-          recorded: "event",
-        });
-      });
+      test.skipIf(CHMOD_CANNOT_DENY)(
+        `refuses the event on a ${machine} machine when its ${what} cannot be read, and writes nothing`,
+        async () => {
+          const e = (env = make());
+          await capture(e, PROMPT, { eventId: "a", now: at(0) });
+          const places = logPlaces(e)[what];
+          expect(places.length).toBeGreaterThan(0);
+          // Writable all the time: only a look can tell that the line may stand.
+          for (const place of places) chmodSync(place, 0o300);
+          const again = await capture(e, PROMPT, { eventId: "a", now: at(0) });
+          const other = await capture(
+            e,
+            { ...START, prompt: "@o2b feedback positive topic=new" },
+            {
+              eventId: "b",
+              now: at(1),
+            },
+          );
+          for (const place of places) chmodSync(place, 0o700);
+          for (const result of [again, other]) {
+            expect(result).toMatchObject({ refused: true, line: "none" });
+          }
+          expect(lineIds(e)).toEqual(["a: UserPromptSubmit"]);
+          expect(await capture(e, PROMPT, { eventId: "a", now: at(0) })).toMatchObject({
+            refused: false,
+            recorded: "event",
+          });
+        },
+      );
     }
   }
 });
