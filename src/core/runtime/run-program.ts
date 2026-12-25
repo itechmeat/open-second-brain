@@ -93,9 +93,10 @@ function isFile(path: string): boolean {
 }
 
 /**
- * The absolute path of `name` on `env`'s `PATH` (on Windows through
- * `PATHEXT`), or `name` itself when it is already absolute and exists;
- * `null` when it cannot be found.
+ * The absolute path of `name` on `env`'s `PATH`, or `name` itself when it is
+ * already absolute and exists; `null` when it cannot be found. On Windows a
+ * name without an extension of `PATHEXT` is tried with each of them first: npm
+ * puts a script without one beside its launcher, and Windows cannot start it.
  */
 export function findProgram(
   name: string,
@@ -106,10 +107,12 @@ export function findProgram(
   if (isAbsolute(name)) return isFile(name) ? name : null;
   if (name.includes("/") || (platform === "win32" && name.includes("\\"))) return null;
   const path = env["PATH"] ?? env["Path"] ?? "";
-  const exts =
+  const known =
     platform === "win32"
-      ? ["", ...(env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";").filter((e) => e !== "")]
-      : [""];
+      ? (env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";").filter((e) => e !== "")
+      : [];
+  const complete = known.some((ext) => name.toLowerCase().endsWith(ext.toLowerCase()));
+  const exts = complete ? ["", ...known] : [...known, ""];
   for (const dir of path.split(platform === "win32" ? ";" : delimiter)) {
     if (dir === "") continue;
     for (const ext of exts) {

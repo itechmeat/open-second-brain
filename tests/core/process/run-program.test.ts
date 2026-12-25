@@ -242,6 +242,24 @@ describe("findProgram", () => {
     expect(findProgram("absent-tool", { PATH: dir })).toBeNull();
     expect(findProgram("./tool", { PATH: dir })).toBeNull();
   });
+
+  test("on Windows a launcher wins over a script of the same name without an extension", () => {
+    // npm puts both into one folder, and Windows cannot start the script.
+    const first = mkTemp("o2b-find-program-");
+    const second = mkTemp("o2b-find-program-");
+    for (const name of ["tool", "tool.CMD", "tool.CMD.EXE", "lone"]) script(first, name, "x");
+    script(second, "lone.CMD", "x");
+    const found = (name: string, platform: NodeJS.Platform, separator: string) =>
+      findProgram(name, { PATH: [first, second].join(separator), PATHEXT: ".EXE;.CMD" }, platform);
+    if (process.platform !== "win32") {
+      expect(found("tool", "linux", ":")).toBe(join(first, "tool"));
+      expect(found("tool", "darwin", ":")).toBe(join(first, "tool"));
+    }
+    expect(found("tool", "win32", ";")).toBe(join(first, "tool.CMD"));
+    // A name with its extension is taken as it is, and the first folder that has the name decides.
+    expect(found("tool.CMD", "win32", ";")).toBe(join(first, "tool.CMD"));
+    expect(found("lone", "win32", ";")).toBe(join(first, "lone"));
+  });
 });
 
 describe("programInvocation", () => {
