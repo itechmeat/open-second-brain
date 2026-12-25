@@ -26,6 +26,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   readSync,
@@ -38,6 +39,8 @@ import {
   writeSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+
+import { BRAIN_ROOT_REL, foldSegment, isPathInside, landingPath } from "./fs/index.ts";
 
 /** Whose a file or a folder is. */
 export type FileOwner = Pick<Stats, "uid" | "gid">;
@@ -102,6 +105,11 @@ export interface AtomicWriteOptions {
    * steps ask here whether they still hold their lock.
    */
   readonly beforeRename?: () => void;
+  /**
+   * The target is a file of this program outside every vault, a cache say:
+   * one that cannot be read is replaced, since nobody can have locked it.
+   */
+  readonly ownFile?: boolean;
   /**
    * The rename's retry policy ({@link renameWithRetry}): the platform whose
    * policy applies (the running one by default), and the seams its tests
@@ -531,18 +539,227 @@ export function isViewPageFile(path: string): boolean {
   }
 }
 
-/** The read errors that say no page stands at a path: nothing, a folder, or a link to itself. */
-const NO_PAGE_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EISDIR", "ELOOP"]);
+/**
+ * The read errors that say no page stands at a path: nothing, a folder, a
+ * link to itself, or a name longer than a file can have.
+ */
+const NO_PAGE_CODES: ReadonlySet<string> = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EISDIR",
+  "ELOOP",
+  "ENAMETOOLONG",
+]);
+
+/** The file that makes a folder named `Brain` the brain of a vault. */
+const BRAIN_MARK_FILE = "_brain.yaml";
+
+/** The opening line of a front matter block, and what every closing line starts with. */
+const FRONT_MATTER_OPEN_RE = /^---[^\S\n]*$/;
+const FRONT_MATTER_FENCE = "---";
 
 /**
- * Throw {@link ViewPageWriteError} when the file at `target` is a page of the
- * human view. A Windows sharing violation (a sync client that holds the page
- * for a moment) is waited out as `seams` allow, and stops the write when it
- * lasts, since the rename would wait it out too and replace the page. On
- * POSIX a note without read permission is replaced as before: a writer clears
- * its own note that way.
+ * The line by which the owner locks a page: unindented, so a field nested
+ * below another one and a line of a block text are none. Without the `u`
+ * flag, so that only the ASCII letters of the word match in either case.
  */
-function assertNotViewPage(target: string, seams: RenameRetrySeams = {}): void {
+const LOCK_MARK_RE = /^(["']?)locked\1\s*:\s*(["']?)true\2(?:\s+#.*)?\s*$/i;
+
+/**
+ * Whether the front matter block `text` starts with holds the mark of a
+ * locked page; undefined while the block is not closed in `text`, which for
+ * a whole page means that it has none. The block ends where
+ * `matchFrontmatterBlock` (`paths/frontmatter-block.ts`) ends it, so the
+ * mark is read from the lines the product reads the fields from.
+ */
+function lockMarkIn(text: string): boolean | undefined {
+  const start = text.startsWith("\uFEFF") ? 1 : 0;
+  const opened = text.indexOf("\n", start);
+  const first = text.slice(start, opened === -1 ? undefined : opened);
+  if (!FRONT_MATTER_OPEN_RE.test(first)) return false;
+  if (opened === -1) return undefined;
+  let marked = false;
+  for (let from = opened + 1; ;) {
+    const end = text.indexOf("\n", from);
+    if (from > opened + 1 && text.startsWith(FRONT_MATTER_FENCE, from)) return marked;
+    if (end === -1) return undefined;
+    marked ||= LOCK_MARK_RE.test(text.slice(from, end));
+    from = end + 1;
+  }
+}
+
+/** Bytes read of a page before its front matter block is known to be longer. */
+const HEAD_BYTES = 4096;
+
+/**
+ * Whether the file at `path` holds the mark, read no further than its front
+ * matter block. Each step reads four times as much, so a block that is never
+ * closed is still read in linear time.
+ */
+function fileHoldsLockMark(path: string): boolean {
+  const fd = openSync(path, "r");
+  try {
+    let head = Buffer.alloc(0);
+    for (let size = HEAD_BYTES; ; size *= 4) {
+      const chunk = Buffer.allocUnsafe(size);
+      const read = readSync(fd, chunk, 0, size, null);
+      head = Buffer.concat([head, chunk.subarray(0, read)]);
+      const marked = lockMarkIn(head.toString("utf8"));
+      if (marked !== undefined || read === 0) return marked === true;
+    }
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Whether the page at `path` is one of the product's own: it lies in a
+ * folder `Brain` that holds the file of a brain. The folder is found by the
+ * path as it is written and by the real one, and the page must really lie in
+ * it, so a link inside `Brain` to a note of the owner is no page of the
+ * product. Looked up only for a page that carries the mark or cannot be read.
+ */
+function isBrainPage(path: string): boolean {
+  const real = landingPath(path);
+  const brain = foldSegment(BRAIN_ROOT_REL);
+  for (const place of new Set([resolve(path), real])) {
+    for (let dir = dirname(place); dir !== dirname(dir); dir = dirname(dir)) {
+      if (foldSegment(basename(dir)) !== brain) continue;
+      if (!existsSync(join(dir, BRAIN_MARK_FILE))) continue;
+      if (isPathInside(real, landingPath(dir), process.platform)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * A change refused because the owner locked the page: the front matter of
+ * the file says `locked: true`. The mark counts as it stands in the file and
+ * never as a caller sends it, so only an edit of the file takes it away. The
+ * product's own pages below `Brain/` and the pages of the human view are not
+ * covered.
+ */
+export class LockedPageError extends Error {
+  readonly code = "PAGE_LOCKED" as const;
+  /** Absolute path of the page, or of the folder that holds it. */
+  readonly path: string;
+
+  /** `what` says what is locked, when that is not the page at `path` itself. */
+  constructor(path: string, what = `${basename(path)} is locked by its owner`) {
+    super(
+      `${what} (PAGE_LOCKED), so nothing was changed. To allow the change, take the line \`locked: true\` ` +
+        "out of the front matter of the page in an editor, then try again",
+    );
+    this.name = "LockedPageError";
+    this.path = path;
+  }
+}
+
+/**
+ * A change refused because the page is there and cannot be read: whether its
+ * owner locked it is not known.
+ */
+export class UnreadablePageError extends Error {
+  readonly path: string;
+  /** The code of the failed read (`EACCES`). */
+  readonly code: string;
+
+  constructor(path: string, cause: unknown) {
+    const code = (cause as NodeJS.ErrnoException | null)?.code ?? "unknown error";
+    super(
+      `${basename(path)} cannot be read (${code}), so it is not known whether its owner locked ` +
+        "it, and it was left as it is. Make it readable, then try again",
+      { cause },
+    );
+    this.name = "UnreadablePageError";
+    this.path = path;
+    this.code = code;
+  }
+}
+
+/** Whether `text`, read from the page at `path`, is that of a page its owner locked. */
+export function isLockedPage(path: string, text: string): boolean {
+  return lockMarkIn(text) === true && !isViewPageText(text) && !isBrainPage(path);
+}
+
+/**
+ * {@link isLockedPage} for the page at `path`, of which only the front matter
+ * is read. No page there is none that is locked. A Windows sharing violation
+ * is waited out as `seams` allow.
+ *
+ * @throws {UnreadablePageError} when the page is there and cannot be read.
+ */
+export function isLockedPageFile(path: string, seams: RenameRetrySeams = {}): boolean {
+  if (!path.toLowerCase().endsWith(".md")) return false;
+  let locked = false;
+  try {
+    withWindowsSharingRetry(() => {
+      locked = fileHoldsLockMark(path) && isLockedPage(path, readFileSync(path, "utf8"));
+    }, seams);
+  } catch (err) {
+    if (NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) return false;
+    if (isBrainPage(path)) return false;
+    throw new UnreadablePageError(path, err);
+  }
+  return locked;
+}
+
+/**
+ * Throw {@link LockedPageError} when the owner locked the page at `path`.
+ * For what removes or moves a file, which no writer of this module sees; a
+ * caller that holds the text of the page already hands it over.
+ *
+ * @throws {UnreadablePageError} when the page is there and cannot be read.
+ */
+export function assertPageNotLocked(path: string, text?: string): void {
+  const locked = text === undefined ? isLockedPageFile(path) : isLockedPage(path, text);
+  if (locked) throw new LockedPageError(path);
+}
+
+/**
+ * The pages below `folder` its owner locked, and what there could not be
+ * read, each as the path it has on disk, sorted; none when no folder is
+ * there. For what moves a folder whole; a link inside it is no page of it.
+ */
+export function lockedPagesUnder(folder: string): {
+  readonly locked: ReadonlyArray<string>;
+  readonly unread: ReadonlyArray<string>;
+} {
+  const locked: string[] = [];
+  const unread: string[] = [];
+  const walk = (path: string, isFolder: boolean): void => {
+    try {
+      if (!isFolder) {
+        if (isLockedPageFile(path)) locked.push(path);
+        return;
+      }
+      for (const entry of readdirSync(path, { withFileTypes: true })) {
+        if (entry.isSymbolicLink()) continue;
+        walk(join(path, entry.name), entry.isDirectory());
+      }
+    } catch (err) {
+      if (!NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) unread.push(path);
+    }
+  };
+  walk(folder, true);
+  return { locked: locked.toSorted(), unread: unread.toSorted() };
+}
+
+/**
+ * Throw when the file at `target` is a page no writer here may replace: one
+ * of the human view ({@link ViewPageWriteError}), one its owner locked
+ * ({@link LockedPageError}), or one that cannot be read, of which neither is
+ * known. A Windows sharing violation (a sync client that holds the page for a
+ * moment) is waited out as `seams` allow, and stops the write when it lasts,
+ * since the rename would wait it out too and replace the page. On POSIX a
+ * page of the product, or a file of the program (`ownFile`), is replaced
+ * without read permission: a writer clears its own page that way.
+ */
+function assertReplaceablePage(
+  target: string,
+  seams: RenameRetrySeams = {},
+  ownFile = false,
+): void {
   if (!target.toLowerCase().endsWith(".md")) return;
   let text = "";
   try {
@@ -550,11 +767,13 @@ function assertNotViewPage(target: string, seams: RenameRetrySeams = {}): void {
       text = readFileSync(target, "utf8");
     }, seams);
   } catch (err) {
-    if ((seams.platform ?? process.platform) !== "win32") return;
     if (NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) return;
-    throw err;
+    if ((seams.platform ?? process.platform) === "win32") throw err;
+    if (ownFile || isBrainPage(target)) return;
+    throw new UnreadablePageError(target, err);
   }
   if (isViewPageText(text)) throw new ViewPageWriteError(target);
+  if (isLockedPage(target, text)) throw new LockedPageError(target);
 }
 
 /**
@@ -572,7 +791,7 @@ export function atomicWriteFileSync(
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
-  assertNotViewPage(target, opts.retry);
+  assertReplaceablePage(target, opts.retry, opts.ownFile);
   withTempFile(
     target,
     (fd) => {
@@ -627,6 +846,7 @@ export function atomicCopyFileSync(
 ): string {
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
+  assertPageNotLocked(target);
   const written = createHash("sha256");
   const copy = (out: number): void => {
     const from = openSync(source, "r");
@@ -842,7 +1062,7 @@ export function atomicWriteText(
   const deadline = opts.deadline;
   // The one clock of the deadline: the page read, the rename and the directory flush.
   const clock = deadline?.now ?? Date.now;
-  assertNotViewPage(
+  assertReplaceablePage(
     targetPath,
     deadline === undefined ? {} : { now: clock, budgetMs: Math.max(0, deadline.at - clock()) },
   );
