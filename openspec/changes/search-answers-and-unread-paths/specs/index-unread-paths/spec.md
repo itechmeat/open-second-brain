@@ -26,16 +26,16 @@ A refresh of the index SHALL NOT delete a document whose file, or a folder above
 
 ### Requirement: An unread path without indexed notes is no failure
 
-A path that cannot be read and under which the index holds no document SHALL NOT appear among the errors of a run, and SHALL NOT keep the run from being recorded as complete. A path the scope rules leave out SHALL NOT be reported at all.
+A path that cannot be read and under which the index holds no document SHALL NOT appear among the errors of a run, and SHALL NOT keep the run from being recorded as complete. A rebuild or a forced run that finds no index to ask SHALL treat every unread path as a failure. A path the scope rules leave out SHALL NOT be reported at all.
 
 #### Scenario: A system folder at the root of a disk
 
 - **WHEN** the vault holds an unreadable folder that never held an indexed note
 - **THEN** the run has no error for it, and a forced run is recorded as the last full run
 
-#### Scenario: A rebuild without an index to compare with
+#### Scenario: No index to compare with
 
-- **WHEN** a rebuild runs while no index is there and a folder of the vault cannot be read
+- **WHEN** a rebuild or a forced run starts while no index is there and a folder of the vault cannot be read
 - **THEN** the build is published, names the folder among its errors, and is not recorded as the last full run, because nothing tells which notes the folder holds
 
 ### Requirement: A rebuild does not lose notes it could not look at

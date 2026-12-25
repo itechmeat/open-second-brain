@@ -397,8 +397,8 @@ export interface IndexStats {
    * note under them. A path that concerns an indexed note is among
    * {@link errors} too; one that concerns none (a system folder at the root
    * of a disk) is no failure of the run. A rebuild asks the index it
-   * replaces, and when that one cannot be read every unread path is an
-   * error. Absent when every path was read.
+   * replaces. When that one is missing or cannot be read, every unread path
+   * is an error, and so it is for a forced run without an index. Absent when every path was read.
    */
   readonly unread?: ReadonlyArray<IndexUnreadPath>;
   /**

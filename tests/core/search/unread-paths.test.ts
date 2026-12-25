@@ -456,6 +456,17 @@ test("records of the brain store are neither counted as unread nor in the way of
   }
 });
 
+test("a forced run without an index does not call itself complete over an unread folder", async () => {
+  deny("Projects");
+  const forced = await indexVault(config, { force: true });
+  expect(forced.errors.map((e) => e.path)).toEqual(["Projects"]);
+  expect(await state("last_full_index_at")).toBeNull();
+  // The index is there to be asked now, and it holds no note of the folder.
+  const again = await indexVault(config, { force: true });
+  expect(again.errors).toEqual([]);
+  expect(await state("last_full_index_at")).toBe(await state("last_indexed_at"));
+});
+
 test("over random trees a refresh keeps exactly the notes that exist or may exist", async () => {
   const segment = fc.constantFrom("a", "b", "ab", "c");
   const notePath = fc

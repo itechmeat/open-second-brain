@@ -1030,10 +1030,10 @@ async function indexIntoRun(
     }
     const verdict = judgeUnread?.(unread, store);
     stats.unread = unreadReport(unread, kept, verdict?.leftOut);
-    // An unread path that concerns no indexed note is no failure.
-    const missed = stats.unread.filter(
-      (u) => u.kept > 0 || u.leftOut !== undefined || verdict?.unknown === true,
-    );
+    // An unread path that concerns no indexed note is no failure. Without an
+    // index to ask, a run over the whole vault cannot tell that it does not.
+    const unknown = verdict?.unknown ?? (opts?.force === true && existing.size === 0);
+    const missed = stats.unread.filter((u) => u.kept > 0 || u.leftOut !== undefined || unknown);
     for (const u of missed) {
       stats.errors.push({ path: u.path, message: u.message });
       // A note told its own event when its read failed.
