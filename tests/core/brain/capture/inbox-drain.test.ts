@@ -21,6 +21,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -256,6 +257,29 @@ test.each([
   );
   expect(report.routed).toBe(1);
   expect(readFileSync(note, "utf8")).toContain("The other idea.\n\ntwin idea");
+});
+
+test.skipIf(process.platform === "win32")("a new idea note is open to its owner alone", () => {
+  writeCaptureNote(vault, {
+    ...testMarkerGrammar,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "quiet idea",
+    provenance: prov(1),
+  });
+  drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+    obligations: CAPTURE_DRAIN_OBLIGATIONS,
+    admitIngest,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    apply: true,
+    agent: "tester",
+    now: NOW,
+    platformDirsEnv: processDirsEnv(),
+    configPath: defaultConfigPath(),
+  });
+  const note = join(vault, CAPTURED_NOTES_DIR_REL, "quiet-idea.md");
+  expect(statSync(note).mode & 0o777).toBe(0o600);
 });
 
 test("an obligation marker without a title is unroutable and left in place", () => {

@@ -89,6 +89,9 @@ export const CAPTURED_NOTES_DIR_REL = "captured";
 /** Frontmatter `kind:` marker of a drained idea note. */
 export const CAPTURED_IDEA_KIND = "captured-idea";
 
+/** A captured idea is open to its owner alone until they open it. */
+const IDEA_NOTE_MODE = 0o600;
+
 /** A single line-delimited URL with no interior whitespace. */
 const URL_SHAPED_RE = /^https?:\/\/\S+$/u;
 
@@ -441,7 +444,9 @@ function writeIdeaNote(
     // and this one is added to it below.
     const text = formatFrontmatter(meta, body);
     try {
-      withNoteLock(abs, () => atomicWriteFileSync(abs, text, { expectBefore: null }));
+      withNoteLock(abs, () =>
+        atomicWriteFileSync(abs, text, { expectBefore: null, mode: IDEA_NOTE_MODE }),
+      );
       return;
     } catch (err) {
       if (!isFileDrift(err)) throw err;
