@@ -122,6 +122,28 @@ describe("capture health (WP10 10.4)", () => {
     expect(health.line).not.toContain(MARKER);
   });
 
+  test("the hosts whose sessions make no cards from observed work are named: all but Claude Code with its hooks", () => {
+    const e = setup("o2b-health-observed-hosts-");
+    captureAgo(DAY);
+    seedSessions(e, [
+      { id: "s-claude", hooks: true, ago: DAY, host: "claude" },
+      { id: "s-code", hooks: true, ago: DAY, host: "claude-code" },
+      { id: "s-codex", hooks: true, ago: DAY, host: "codex" },
+      { id: "s-hermes", hooks: false, ago: DAY, host: "hermes" },
+      { id: "s-odd", hooks: true, ago: DAY, host: `${MARKER} host` },
+    ]);
+    const health = captureHealth(e.vault, local());
+    expect(health.hostsWithoutObserved).toEqual(["codex", "hermes"]);
+    expect(health.line).toContain("no cards from observed work on codex, hermes");
+    expect(health.line).not.toContain(MARKER);
+    seedSessions(e, [{ id: "s-bare", hooks: false, ago: DAY, host: "claude" }]);
+    expect(captureHealth(e.vault, local()).hostsWithoutObserved).toEqual([
+      "claude",
+      "codex",
+      "hermes",
+    ]);
+  });
+
   test("captureHealth called alone reads the board once, through readBoardFold with this device's shards only: another device's capture does not count (the reads of one show: capture-health-device.test.ts)", () => {
     const e = setup("o2b-health-device-");
     const last = captureAgo(20 * DAY);
@@ -245,6 +267,7 @@ describe("capture health (WP10 10.4)", () => {
         silent: false,
         hostsWithoutHooks: [],
         otherHostsWithoutHooks: 0,
+        hostsWithoutObserved: [],
         line: null,
       });
     }

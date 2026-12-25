@@ -35,6 +35,7 @@ export const BOARD_GROUP_MEMBERS: Readonly<
     ],
   },
   health: { "./capture-health.ts": ["captureHealth"] },
+  observed: { "./observed-work.ts": ["observeWork"] },
   view: {
     "./constants.ts": [
       "BOARD_COLUMNS",
@@ -105,6 +106,15 @@ export const BOARD_DOOR_TYPES: Readonly<Record<string, ReadonlyArray<string>>> =
   "./fold-types.ts": ["BoardTopicFold"],
   "./intake.ts": ["SessionIntakeSource"],
   "./machine-settings.ts": ["BoardOpenCommand"],
+  "./observed-work.ts": [
+    "ObservedAnswer",
+    "ObservedCommit",
+    "ObservedContext",
+    "ObservedEvent",
+    "ObservedFailure",
+    "ObservedGit",
+    "ObservedHost",
+  ],
   "./projection.ts": [
     "BoardAnswer",
     "BoardCaptureProject",

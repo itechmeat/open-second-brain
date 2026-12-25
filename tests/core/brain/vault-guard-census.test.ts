@@ -219,6 +219,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "the vault identity directory from its caller, and the guarded vault-level " +
     "entry points in `secrets/store.ts` that reach it assert the identity ahead " +
     "of the first copy.",
+  "src/core/brain/sessions/read-lines.ts":
+    "never writes. It opens a session transcript read-only to read it on from a place.",
   "src/core/brain/sync-lockfile.ts":
     "lock primitive over a caller-supplied path; the writers that acquire it " +
     "are guarded at their own entry points.",
@@ -246,6 +248,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the board HTML page, its stamp and its lock mark in the store's device state directory, never in the vault or the store records.",
   "src/core/pages/opener.ts":
     "never writes a file. Its only write call writes a message to standard output in the launcher script it generates.",
+  "src/core/board/observed-record.ts":
+    "writes and removes the records of observed work in the store's device state directory, outside every vault.",
   "src/core/board/project-resolver.ts":
     "never writes. It opens a project manifest read-only with a size bound to resolve the project a board card names.",
   "src/core/board/quiet-notice-day.ts":
@@ -527,6 +531,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/brain/secrets/envelope.ts": "reached only through the guarded `secrets/store.ts`",
   "src/core/brain/secrets/owner-copy.ts":
     "reached only through the guarded `secrets/store.ts` and the store migration's own copy step",
+  "src/core/brain/sessions/read-lines.ts": "never writes; its filesystem open is read-only",
   "src/core/brain/sync-lockfile.ts":
     "lock primitive; the writers that take it are guarded, and the guard asks the gate",
   "src/core/snapshots/tar-extract.ts":
@@ -545,6 +550,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/search/bench/run-store.ts": "writes only benchmark records in the bench runs directory",
   "src/core/pages/html-state.ts": "writes only store device state outside the vault",
   "src/core/pages/opener.ts": "writes nothing on disk",
+  "src/core/board/observed-record.ts": "writes only store device state outside the vault",
   "src/core/board/project-resolver.ts": "never writes; its filesystem open is read-only",
   "src/core/board/quiet-notice-day.ts": "writes only store device state outside the vault",
   "src/core/board/scan-ledger.ts": "writes only store device state outside the vault",

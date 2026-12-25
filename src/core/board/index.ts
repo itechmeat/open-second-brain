@@ -20,6 +20,7 @@ export type {
   BoardSettingsGroup,
   BoardNamesGroup,
   BoardHealthGroup,
+  BoardObservedGroup,
   BoardViewGroup,
   BoardDreamWorkGroup,
   BoardPageGroup,
@@ -78,6 +79,15 @@ export type {
   BoardItemDetail,
 } from "./projection.ts";
 export type { BoardTopicFold } from "./fold-types.ts";
+export type {
+  ObservedAnswer,
+  ObservedCommit,
+  ObservedContext,
+  ObservedEvent,
+  ObservedFailure,
+  ObservedGit,
+  ObservedHost,
+} from "./observed-work.ts";
 export type { SessionTurnsRead } from "./provenance.ts";
 export type { BoardStoreChoice, BoardStoreSource } from "./read.ts";
 export type { TextItem } from "./render-text.ts";
