@@ -23,6 +23,7 @@ import {
   captureSessionLifecycleEvent,
   isBrainFeedbackToolName,
 } from "../../../src/core/brain/session-lifecycle.ts";
+import { capturingPlace, environmentOf } from "../../../src/core/delivery/anticipatory-queue.ts";
 import {
   CAPTURE_ENTRY_VERSION,
   CAPTURE_SETTING_NAMES,
@@ -36,6 +37,7 @@ import {
   readCaptureEntry,
   type RecordedProject,
   recordedPlaceOf,
+  sendingOf,
 } from "../../../src/core/delivery/capture-entry.ts";
 import { DREAM_RUN_ENV, dreamSessionLine } from "../../../src/core/paths/index.ts";
 import { hideCredentials } from "../../../src/core/redactor.ts";
@@ -389,6 +391,81 @@ describe("the settings of an entry", () => {
       SystemRoot: "C:\\Windows",
     });
     expect(captureEnvironment(settings, env, "linux")).toMatchObject({ Path: "C:\\worker" });
+  });
+
+  describe("where a search sends text", () => {
+    const switches = {
+      OPEN_SECOND_BRAIN_SEARCH_SEMANTIC: "false",
+      OPEN_SECOND_BRAIN_SEARCH_RERANK_ENABLED: "false",
+    };
+    const service = {
+      OPEN_SECOND_BRAIN_SEARCH_SEMANTIC: "true",
+      OPEN_SECOND_BRAIN_EMBEDDING_BASE_URL: "https://name:secret-word@example.com/v1",
+      OPEN_SECOND_BRAIN_EMBEDDING_KEY: "the-key-itself",
+    };
+    const under = (env: Record<string, string>, own: Record<string, string>) =>
+      captureEnvironment(captureSettingsOf(own), env, "linux", sendingOf(own));
+
+    test("a child of the same words keeps them, the key included", () => {
+      expect(under(service, { ...service, VAULT_DIR: "/vault/a" })).toEqual({
+        ...service,
+        VAULT_DIR: "/vault/a",
+      });
+      expect(under({}, {})).toEqual({});
+    });
+
+    test.each([
+      ["the session set none", {}],
+      ["the session switched it off", { OPEN_SECOND_BRAIN_SEARCH_SEMANTIC: "false" }],
+      ["another address", { ...service, OPEN_SECOND_BRAIN_EMBEDDING_BASE_URL: "http://localhost" }],
+      ["another model", { ...service, OPEN_SECOND_BRAIN_EMBEDDING_MODEL: "other" }],
+      ["another ranking", { ...service, OPEN_SECOND_BRAIN_SEARCH_RERANK_PROVIDER: "other" }],
+      ["no key", { ...service, OPEN_SECOND_BRAIN_EMBEDDING_KEY: "" }],
+    ])("a child of other words sends nothing: %s", (_case, own) => {
+      expect(under(service, own)).toMatchObject(switches);
+    });
+
+    test("a worker that sets none sends nothing for a session that did", () => {
+      expect(under({}, service)).toEqual(switches);
+    });
+
+    test("the worker compares its own with those of each entry", async () => {
+      const options = { cwd: "/work", now: new Date(0), suppressed: () => false };
+      const entry = await captureEntryOf({ hook_event_name: "Stop" }, { ...options, env: {} });
+      const read = readCaptureEntry(JSON.stringify(entry));
+      if (read.kind !== "entry") throw new Error("the entry cannot be read");
+      expect(await environmentOf(read.entry, service)).toMatchObject(switches);
+      expect(await environmentOf(read.entry, {})).toEqual({});
+      const [own, other] = [
+        await capturingPlace("/work", {}),
+        await capturingPlace("/work", service),
+      ];
+      expect(capturePlaceOf(own)).toBe(capturePlaceOf(read.entry));
+      expect(capturePlaceOf(other)).not.toBe(capturePlaceOf(read.entry));
+    });
+
+    test("on Windows no other spelling of a switch stays", () => {
+      const env = { open_second_brain_search_semantic: "true" };
+      expect(captureEnvironment(captureSettingsOf({}), env, "win32", "other")).toEqual(switches);
+    });
+
+    test("an entry says whether they are the same and holds none of them", async () => {
+      const options = { cwd: "/work", now: new Date(0), suppressed: () => false };
+      const [one, same, none] = await Promise.all(
+        [service, { ...service }, {}].map((env) =>
+          captureEntryOf({ hook_event_name: "Stop" }, { ...options, env }),
+        ),
+      );
+      const text = JSON.stringify(one);
+      expect(text).not.toContain("secret-word");
+      expect(text).not.toContain("the-key-itself");
+      expect(one!.sending).toBe(same!.sending!);
+      expect(none!.sending).toBeUndefined();
+      expect(readCaptureEntry(text)).toEqual({ kind: "entry", entry: one as never });
+      expect(readCaptureEntry(JSON.stringify({ ...one, sending: 1 })).kind).toBe("malformed");
+      expect(capturePlaceOf(one!)).toBe(capturePlaceOf(same!));
+      expect(capturePlaceOf(one!)).not.toBe(capturePlaceOf(none!));
+    });
   });
 
   test("two entries belong together when settings and folder are the same", () => {

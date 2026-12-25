@@ -20,7 +20,7 @@
  * which those paths load anyway, and nothing else.
  */
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
@@ -102,6 +102,32 @@ export const CAPTURE_SETTING_NAMES: ReadonlyArray<CaptureSettingName> = Object.f
   Object.values(SETTING_GROUPS).flat(),
 );
 
+/**
+ * What decides whether and where a search sends text. An entry holds no
+ * value of these, because an address can carry a login, only whether they
+ * are the same ({@link sendingOf}). A capture that runs under others searches
+ * by words alone: what a session holds goes to no service it did not name.
+ */
+const SENDING_NAMES = [
+  "OPEN_SECOND_BRAIN_SEARCH_SEMANTIC",
+  "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER",
+  "OPEN_SECOND_BRAIN_EMBEDDING_BASE_URL",
+  "OPEN_SECOND_BRAIN_EMBEDDING_MODEL",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_ENABLED",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_PROVIDER",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_BASE_URL",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_KIND",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_MODEL",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_ENV_KEY",
+] as const;
+/** The key itself is never looked at, only whether there is one. */
+const SENDING_KEY = "OPEN_SECOND_BRAIN_EMBEDDING_KEY";
+/** The switches of the two searches that send text. */
+const SENDING_SWITCHES = [
+  "OPEN_SECOND_BRAIN_SEARCH_SEMANTIC",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_ENABLED",
+] as const;
+
 /** Variables a capture reads and an entry does not record, with the reason. */
 export interface CaptureSettingsLeftOut {
   readonly reason: string;
@@ -116,7 +142,8 @@ export interface CaptureSettingsLeftOut {
  */
 export const CAPTURE_SETTINGS_LEFT_OUT: ReadonlyArray<CaptureSettingsLeftOut> = Object.freeze([
   {
-    reason: "tunes how embeddings are made and changes nothing a capture writes; one is a key",
+    reason:
+      "tunes how embeddings are made and changes nothing a capture writes; one is a key, and those that say where text goes are compared",
     names: [
       "ALLOW_INSECURE_HTTP",
       "BASE_URL",
@@ -139,7 +166,8 @@ export const CAPTURE_SETTINGS_LEFT_OUT: ReadonlyArray<CaptureSettingsLeftOut> = 
     ].map((name) => `OPEN_SECOND_BRAIN_EMBEDDING_${name}`),
   },
   {
-    reason: "tunes how the brain is searched and changes nothing a capture writes",
+    reason:
+      "tunes how the brain is searched and changes nothing a capture writes; those that say where text goes are compared",
     names: [
       "ACTIVATION",
       "CACHE_ENABLED",
@@ -256,6 +284,8 @@ export interface CaptureEntry extends RecordedPlace {
   /** The working folder of the hook. */
   readonly cwd: string;
   readonly settings: CaptureSettings;
+  /** The stamp of {@link sendingOf}; absent when the session set none of its names. */
+  readonly sending?: string;
   /**
    * What the capture boundary said about the message as it was received.
    * Present only when hiding secrets changed the message; when true, the
@@ -470,6 +500,19 @@ export function captureSettingsOf(env: Environment): CaptureSettings {
 }
 
 /**
+ * One stamp for what the environment `env` says about sending text to a
+ * service, or `undefined` when it says nothing. No value can be read from it.
+ */
+export function sendingOf(env: Environment): string | undefined {
+  const values = SENDING_NAMES.map((name) => env[name] ?? null);
+  const hasKey = Boolean(env[SENDING_KEY]);
+  if (!hasKey && values.every((value) => value === null)) return undefined;
+  return createHash("sha256")
+    .update(JSON.stringify([hasKey, ...values]))
+    .digest("hex");
+}
+
+/**
  * The entry of the event `payload` (already in the internal names,
  * `normalizeHookPayload`), or `null` for a dream session, which records
  * nothing.
@@ -489,6 +532,7 @@ export async function captureEntryOf(
       : await options.suppressed(received.text);
   const end = isSessionEnd(record);
   const bytes = record !== null && end ? transcriptBytesOf(record) : null;
+  const sending = sendingOf(options.env);
   return {
     version: CAPTURE_ENTRY_VERSION,
     id: randomBytes(16).toString("hex"),
@@ -497,6 +541,7 @@ export async function captureEntryOf(
     payload: record === null ? null : projected(record, suppressed === true ? null : kept),
     cwd: options.cwd,
     settings: captureSettingsOf(options.env),
+    ...(sending === undefined ? {} : { sending }),
     ...(suppressed === undefined ? {} : { suppressed }),
     ...(bytes === null ? {} : { transcriptBytes: bytes }),
   };
@@ -544,7 +589,8 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
     return MALFORMED;
   }
   if (!isRecord(stored)) return MALFORMED;
-  const { version, id, at, kind, payload, cwd, settings, suppressed, transcriptBytes } = stored;
+  const { version, id, at, kind, payload, cwd, settings, sending, suppressed, transcriptBytes } =
+    stored;
   if (Number.isInteger(version) && (version as number) > CAPTURE_ENTRY_VERSION) {
     return { kind: "newer" };
   }
@@ -554,6 +600,7 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
   if (typeof id !== "string" || !ID_RE.test(id) || typeof cwd !== "string") return MALFORMED;
   if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return MALFORMED;
   if (kind !== "end" && kind !== "event") return MALFORMED;
+  if (sending !== undefined && typeof sending !== "string") return MALFORMED;
   if (suppressed !== undefined && typeof suppressed !== "boolean") return MALFORMED;
   if (transcriptBytes !== undefined && !isByteCount(transcriptBytes)) return MALFORMED;
   const place = placeIn(stored);
@@ -575,6 +622,7 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
       payload,
       cwd,
       settings: recorded as CaptureSettings,
+      ...(sending === undefined ? {} : { sending }),
       ...place,
       ...(suppressed === undefined ? {} : { suppressed }),
       ...(transcriptBytes === undefined ? {} : { transcriptBytes }),
@@ -590,21 +638,25 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
  */
 export function capturePlaceOf(at: {
   readonly settings: CaptureSettings;
+  readonly sending?: string;
   readonly cwd: string;
   readonly vault?: string;
 }): string {
   const settings = CAPTURE_SETTING_NAMES.map((name) => at.settings[name]);
-  return JSON.stringify([at.cwd, at.vault ?? null, ...settings]);
+  return JSON.stringify([at.cwd, at.vault ?? null, at.sending ?? null, ...settings]);
 }
 
 /**
  * The environment a child process captures an entry in: the one of this
- * worker (`env`) with every recorded name set as recorded or removed.
+ * worker (`env`) with every recorded name set as recorded or removed. When
+ * `sending` of the entry is not the worker's own, both searches that send
+ * text are off.
  */
 export function captureEnvironment(
   settings: CaptureSettings,
   env: Environment,
   platform: string,
+  sending?: string,
 ): Record<string, string> {
   // Names differ only in case on Windows (`Path`), and a copy of the
   // environment is a plain object that would hold both spellings.
@@ -617,6 +669,13 @@ export function captureEnvironment(
   for (const name of CAPTURE_SETTING_NAMES) {
     const value = settings[name];
     if (value !== null) out[name] = value;
+  }
+  if (sending !== sendingOf(env)) {
+    for (const name of SENDING_SWITCHES) {
+      // Another spelling of the name would be read instead on Windows.
+      for (const held of Object.keys(out)) if (spelled(held) === name) delete out[held];
+      out[name] = "false";
+    }
   }
   return out;
 }

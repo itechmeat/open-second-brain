@@ -1,6 +1,6 @@
 --- a/src/core/delivery/anticipatory-queue.ts
 +++ b/src/core/delivery/anticipatory-queue.ts
-@@ -672,6 +672,7 @@
+@@ -679,6 +679,7 @@
      }
      const name = nameAt(listed.key, before + 1);
      renameSync(path, join(run.dir, name));

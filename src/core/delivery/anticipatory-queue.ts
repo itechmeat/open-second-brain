@@ -288,9 +288,15 @@ export async function capturingPlace(
   cwd: string,
   env: CaptureEntryOptions["env"],
 ): Promise<DrainCaptureOutboxOptions["own"]> {
-  const { captureSettingsOf, recordedPlaceOf } = await import("./capture-entry.ts");
+  const { captureSettingsOf, recordedPlaceOf, sendingOf } = await import("./capture-entry.ts");
   const { vault } = recordedPlaceOf(cwd, { ...processDirsEnv(), env });
-  return { settings: captureSettingsOf(env), cwd, ...(vault === undefined ? {} : { vault }) };
+  const sending = sendingOf(env);
+  return {
+    settings: captureSettingsOf(env),
+    ...(sending === undefined ? {} : { sending }),
+    cwd,
+    ...(vault === undefined ? {} : { vault }),
+  };
 }
 
 /**
@@ -305,7 +311,7 @@ export async function environmentOf(
   const { captureEnvironment } = await import("./capture-entry.ts");
   const { settings, vault } = entry;
   const placed = vault === undefined ? settings : { ...settings, VAULT_DIR: vault };
-  return captureEnvironment(placed, env, process.platform);
+  return captureEnvironment(placed, env, process.platform, entry.sending);
 }
 
 /**
@@ -444,6 +450,7 @@ export interface DrainCaptureOutboxOptions extends CaptureSteps {
   /** This process's settings and folder, and the vault that folder is linked to. */
   readonly own: {
     readonly settings: CaptureSettings;
+    readonly sending?: string;
     readonly cwd: string;
     readonly vault?: string;
   };

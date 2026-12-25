@@ -1,6 +1,6 @@
 --- a/src/core/delivery/anticipatory-queue.ts
 +++ b/src/core/delivery/anticipatory-queue.ts
-@@ -602,7 +602,7 @@
+@@ -609,7 +609,7 @@
  function contextOf(tools: Tools, dir: string, slot: Slot, entry: CapturableEntry): CaptureContext {
    const othersAt = (): number[] => {
      if (slot.session === null) return [];
