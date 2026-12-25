@@ -31,13 +31,22 @@ When the stored front matter of a note holds `locked: true`, every tool, command
 - **WHEN** a note lies in a folder named `Brain` that holds no `_brain.yaml`, and it is locked
 - **THEN** the product leaves it as it is
 
+### Requirement: A batch with a locked page writes nothing
+
+A batch of note writes that names a locked page SHALL be refused before any page is written, with the index of that operation.
+
+#### Scenario: The second of two pages is locked
+
+- **WHEN** a batch updates an open page and then a locked one
+- **THEN** it is refused as `PAGE_LOCKED` with the index of the second operation, and both pages stay
+
 ### Requirement: A folder with a locked page stays
 
-A delete, rename or move of a folder that holds a locked page SHALL be refused before any file is touched. The refusal SHALL name only pages the caller may read.
+A rename or move of a folder that holds a locked page SHALL be refused before any file is touched. The refusal SHALL name only pages the caller may read.
 
 #### Scenario: One locked page among five
 
-- **WHEN** a folder with five notes is deleted, renamed or moved and one of them is locked
+- **WHEN** a folder with five notes is renamed or moved and one of them is locked
 - **THEN** all five notes stay, and the refusal names the locked one
 
 ### Requirement: Work on other pages goes on

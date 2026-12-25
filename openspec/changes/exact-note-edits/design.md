@@ -13,21 +13,23 @@
 
 The answer holds `path`, `content` (numbered lines, `[N] text`), `line_start`, `line_end`, `total_lines`, `lines_before`, `lines_after`, `pointer` and `checksum`. The text is cut at 20,000 characters, only between lines and never below one line; `next_line` says where to go on. A start after the last line is refused with the number of lines.
 
-**Headings.** One function gives the headings of a text with level, line, path and the last line of the section. What a heading line is, its level, its text and the path of the headings above it are the rules of the search index, taken out of `src/core/search/chunker.ts` into the text module, so both use one copy. Code fences are told by the exact walk the text module has (`fencedLineMask`). The index reads an indented or a longer fence more loosely. An edit depends on the end of a section, so the exact walk decides here; the index is not changed and no page is indexed again.
+**Headings.** One function gives the headings of a text with level, line, path and the last line of the section. What a heading line is, its level, its text and the path of the headings above it are the rules of the search index, taken out of `src/core/search/chunker.ts` into the text module, so both use one copy. Code fences and comments are told by the exact walk the text module has (`nonProseSpans`): a heading in a comment is none, and a fence that is never closed runs to the end, as a reader shows it. The index reads an indented or a longer fence more loosely and knows no comment. An edit depends on the end of a section, so the exact walk decides here; the index is not changed and no page is indexed again.
 
 The function lies in `src/core/text/fenced-lines.ts`. A new file there would be loaded by every command that loads the text module.
 
-**Which heading is meant.** A request matches when it equals the text of a heading, or the end of its path, joined with ` > ` or with `/`. Leading `#` are ignored. Names are compared whole, so a heading that holds `/` can be named. No match is `section_not_found`, several are `section_ambiguous` with the path and line of at most ten.
+**Which heading is meant.** A request matches when it equals the text of a heading, or the end of its path, joined with ` > ` or with `/`. Leading `#` are ignored. Names are compared whole, so a heading that holds `/` can be named. Only headings of the form `# text` count; an underlined one and one that is indented are text, as for the index. No match is `section_not_found`, several are `section_ambiguous` with the path and line of at most ten.
 
 **What may be read.** The guards of a note write are split into those that say whether a path is a note of this vault that tools may touch, and those that belong to writing. The read asks the first: relative, `.md`, inside the vault, not through a link that leads out, not excluded, not in a folder that holds keys, not in the folder of the human view. It does not ask the write binding, because that limits writes, and it accepts pages below `Brain/`, because hits point there. Where the memories live in the store, the text of such a page comes from the store.
 
-**For a caller on another machine** the order is fixed: is the page readable for the caller, else it is missing; then private regions, stored secrets and the checkout fields are taken out, each leaving its line breaks; then headings are looked up, lines are counted and the checksum is taken; then the lines are numbered and fenced as foreign text. Everything that is counted or compared is computed from the text the caller is shown.
+**For a caller on another machine** the order is fixed: is the page readable for the caller, else it is missing; then private regions, credentials as the redactor knows them, blocks of a private key and the checkout fields are taken out, each leaving its line breaks (no filter of today does that: a new one is added beside them, and it reads a text of any length); then headings are looked up, lines are counted and the checksum is taken; then the lines are numbered and fenced as foreign text. Everything that is counted or compared is computed from the text the caller is shown.
 
 ## 2. The revision a caller names
 
 **Checksum.** The first 16 hexadecimal digits of a SHA-256, for a caller on this machine over the bytes of the file, for a caller on another machine over the text it is shown (the text after the filters above, before the fence). A checksum over the hidden part would let that part be guessed.
 
 **Comparison.** `expected_checksum` on an update, an append or an edit is compared right after the page is read, before a private part, a heading or a count is looked at. The write that follows keeps the bytes it read as the expected ones of the last comparison under the lock, which is there already. So a page that is at the named checksum in the read and at the same bytes in the last comparison is at the named checksum when it is replaced. No second lock and no second comparison is added. When the last comparison fails, a caller that named a checksum gets `checksum_mismatch` with the checksum of the page as it stands then, and one that named none gets `target_changed` as today.
+
+The refusal at the last comparison looks again: the page is gone, `target_missing`; the caller may not read it any more, the same; only a hidden part changed, so that the caller would be told the checksum it sent, `target_changed`. A write whose result stands on the disk already is refused as well when the checksum it names is an old one.
 
 **Batches.** A note stands at most once in a batch, so the checksum means the page before the batch. The kept answer of a batch request is stored without checksums, because a caller on another machine can ask for it again.
 
@@ -46,27 +48,27 @@ The lock and its takeover belong to the storage engine and are covered by the mo
 | `prepend` | | adds text after the front matter |
 | `replace_text` | `find`, `expected_count` | replaces the exact text everywhere in the body |
 
-1. `replace_section` takes what the read returns, without the line numbers and with the heading line. A text that does not start with a heading of the same level is refused as `section_heading_missing`, so a heading is neither lost nor doubled. An empty text removes the section and needs `allow_empty`.
+1. `replace_section` takes what the read returns, without the line numbers and with the heading line. A text that does not start with a heading of the same level is refused as `section_heading_missing`, so a heading is neither lost nor doubled. An empty text removes the section and needs `allow_empty`, as every edit does that leaves the page without text. The blank lines at the end of a section stay, whatever the new text ends with. A text that would leave a code fence or a comment open is refused, because it would swallow what follows.
 2. `replace_text` counts from left to right without overlap, in the body only. Another count is refused as `count_mismatch` with the count found. An empty `find` and a count below one are refused.
 3. An insert puts one blank line between its text and the neighbours where none stands. No other byte outside the edited place changes, blank lines at the end of the page included.
 4. An edit that leaves the page as it was writes nothing and says so.
 5. A missing page is an error and is never made.
 
-The edit is a function from text to text (`section-edit.ts`) without access to files.
+The edit is a function from text to text (`section-edit.ts`) without access to files. It works on the stored text after the front matter block and not on the parsed body, which has lost its outer blank lines and the indentation of its first line.
 
-**Private parts.** Every mode passes the check of a whole update (`privatePartsRefusal`) before a heading is looked up or a match is counted. A caller on another machine can append to a page with a private part and nothing else, as today.
+**What is held back.** A caller on another machine is refused with one fixed answer, before a heading is looked up or a match is counted, when the body it is shown is not the body that is stored. So neither a private part nor a hidden credential can be guessed by a count or a heading. A whole update from there is refused as today for a private part, and also when its text holds the mark of a hidden credential more often than the page does. An append stays possible.
 
 ## 4. One field
 
 1. `null` in `frontmatter` removes the field. A creation refuses `null`.
-2. Not removable: `owner`, `visibility`, the origin stamps, the content class, the privacy marks and `locked`, in any spelling of their case. The refusal is `reserved_frontmatter_key`.
+2. Not removable: `owner`, `visibility`, the origin stamps, the content class, the privacy marks and `locked`, in any spelling of their case. The refusal is `reserved_frontmatter_key`. When the last field goes, the block goes with it, unless the text behind it would then be read as fields; in that case an empty pair stays.
 3. A text that YAML reads as a number, a truth value or null, the words `yes`, `no`, `on` and `off`, and a text that starts like a list item are quoted, in lists too. A number or truth value of the request stays bare. A date stays bare, because JSON has no date type and a quoted date could not be a date property any more.
 4. A field whose value is equal but whose type differs is written again.
 5. This is an option of the editor that the note tools set. The product's own pages and their recorded forms keep today's.
 
 ## 5. Only the changed lines
 
-1. When every line end of the page is CRLF, the text of the caller is turned to CRLF, `find` included. On a page with both kinds it is written as sent.
+1. When the page has a line end and every one is CRLF, the text of the caller is turned to CRLF, `find` included. On a page with both kinds it is written as sent.
 2. A page without front matter stays without. The empty pair is added only when the page would otherwise read differently. Both attempts exist and are tested by reading the result back; their order is turned round. Two tests that expect the empty pair are changed with it.
 3. An append keeps every byte in front of it.
 
@@ -74,14 +76,15 @@ The edit is a function from text to text (`section-edit.ts`) without access to f
 
 A page is locked when the front matter block of the stored file holds an unindented `locked: true`, in any case, quoted or not, with or without a comment.
 
-1. The check stands in `src/core/fs-atomic.ts` beside the one that keeps other writers away from pages of the human view. The file is read there already. It throws `LockedPageError` with the code `PAGE_LOCKED`.
-2. A delete, rename, move, archive and revert do not pass there. They ask before anything is touched. A folder that holds a locked page is refused whole, and the refusal names up to ten of the pages the caller may read. When none of them may be read, it names none and gives no count.
+1. The check stands in `src/core/fs-atomic.ts` beside the one that keeps other writers away from pages of the human view. The file is read there already. It throws `LockedPageError` with the code `PAGE_LOCKED`. A page that is there and cannot be read is not replaced either. A note write asks already when it reads the page, after the answer for a missing page, so a batch with one locked page writes none, and an update that changes nothing is refused too.
+2. What removes or moves a file does not pass there and asks by itself, the preview included, before anything is touched and again under the lock of the note: the delete with the notes it takes along, rename, move and archive of a note, the rename and move of a folder, the revert, the archive of stale pages, the cleanup of a source, the retirement of a document, the removal of a pack, an export onto a note. A folder that holds a locked page is refused whole, and the refusal names up to ten of the pages the caller may read. When none of them may be read, it names none and gives no count.
 3. When another note is renamed, a link in a locked page stays and the page is named in the answer, as a page of the human view is.
 4. A pass over many pages (link repair, relinking, healing, marker write-back, consolidation, restamping, imports, cleanup of a source) skips a locked page, names it and goes on.
 5. `locked` cannot be set through an update or a creation.
 6. The permissions document and the mark are both asked, and one refusal is enough.
 7. The mark has no effect on the product's own pages: those under a `Brain` folder that holds `_brain.yaml`. That is looked up only for a page that carries the mark.
 8. A page the caller may not read is answered as missing before the mark is mentioned.
+9. A mark that the owner sets between the check and the rename is met only by a writer that compares the page again.
 
 ## Units, doors and load points
 
@@ -92,7 +95,7 @@ A page is locked when the front matter block of the stored file holds an uninden
 | Checksum, edits, fields | `core/brain/notes` | the group that holds the batch | `section-edit.ts` for the note write tools only |
 | Fields | `src/core/vault.ts` | the existing exports | nothing |
 | Mark | `src/core/fs-atomic.ts` | the existing exports | nothing |
-| Tools | `src/mcp/brain` | the registration of the notes module | `notes-read-tools.ts` for the tool table, as every tool definition |
+| Tools | `src/mcp/brain` | the registration of the notes module | nothing for the table: the definition stands in `notes-tools.ts`, and the call loads `notes-read-tools.ts` |
 
 `module.json` of the notes module gains no import. The pointer grammar lies in the search module, which the notes module may not import: the tool parses the pointer and hands lines to the read. No load pin is raised.
 
@@ -164,11 +167,11 @@ Each statement names its source, its proof and the fault the proof must catch.
 - Check: the property in `tests/core/brain/write-batch.test.ts`.
 
 **Locked pages** (law; source: requirements of `note-page-lock`).
-1. Whatever writer of notes runs over a page whose stored front matter says `locked: true`, its bytes and its path stay, and a folder that holds it is neither deleted nor moved.
+1. Whatever writer of notes runs over a page whose stored front matter says `locked: true`, its bytes and its path stay, and a folder that holds it is neither renamed nor moved.
 2. The mark is read from the stored file, so an edit that leaves the mark out or sets it false is refused.
 3. After the owner removed the mark in the file, the next edit is applied.
 - Pair: an update of a locked page is refused and the file is unchanged; the same update after the line was removed is applied.
-- Faults: the mark is read from the text of the caller; the check of a folder delete is taken out.
+- Faults: the mark is read from the text of the caller; the check of a folder move is taken out.
 - Check: the table over all writers in `tests/core/brain/notes/locked-page-writers.test.ts`.
 
 ## Rejected

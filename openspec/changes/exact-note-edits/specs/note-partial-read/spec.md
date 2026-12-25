@@ -38,7 +38,7 @@
 
 ### Requirement: One section can be read by its heading
 
-`brain_read_note` SHALL return the section of a heading with its subsections, read from the file at the time of the call. A heading SHALL be named by its text or by the end of its heading path, joined with ` > ` or `/`. A line inside a code fence SHALL be no heading.
+`brain_read_note` SHALL return the section of a heading with its subsections, read from the file at the time of the call. A heading SHALL be named by its text or by the end of its heading path, joined with ` > ` or `/`. A line inside a code fence or a comment SHALL be no heading.
 
 #### Scenario: A section with a subsection
 
@@ -81,7 +81,7 @@ A path outside the vault, an excluded path, a folder that holds keys, the folder
 
 ### Requirement: A read shows no more than the caller may see
 
-A page the caller may not read SHALL be answered exactly as a missing one. For a caller on another machine the text of private regions, stored secrets and the fields that tell the state of a checkout SHALL be left out, line numbers SHALL stay, and headings inside private regions SHALL count as absent.
+A page the caller may not read SHALL be answered exactly as a missing one. For a caller on another machine the text of private regions, credentials and the fields that tell the state of a checkout SHALL be left out, line numbers SHALL stay, and headings inside private regions SHALL count as absent.
 
 #### Scenario: A private region above the asked lines
 
@@ -98,7 +98,7 @@ A page the caller may not read SHALL be answered exactly as a missing one. For a
 - **WHEN** a caller on another machine reads a private page, by path, pointer or section
 - **THEN** the answer is the one for a page that does not exist, and no count and no checksum is given
 
-#### Scenario: A stored secret of several lines
+#### Scenario: A credential of several lines
 
 - **WHEN** a caller on another machine reads a page that holds a key of several lines
 - **THEN** no line of the key is returned, and the lines below it keep their numbers

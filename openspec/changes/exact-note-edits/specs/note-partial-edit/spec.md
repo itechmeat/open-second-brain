@@ -21,6 +21,16 @@ An update SHALL be able to replace a section with its subsections, to insert tex
 - **WHEN** the new text does not start with a heading of the same level
 - **THEN** the edit is refused as `section_heading_missing` and the page stays
 
+#### Scenario: The new text has no line end
+
+- **WHEN** a section is replaced by a text without a line end at its end
+- **THEN** the blank lines before the next heading stay, and the heading begins its own line
+
+#### Scenario: The new text opens a code block
+
+- **WHEN** the new text opens a code fence or a comment and does not close it
+- **THEN** the edit is refused and the page stays
+
 #### Scenario: An empty replacement
 
 - **WHEN** a section is replaced by an empty text without `allow_empty`
@@ -57,11 +67,16 @@ A replacement of text SHALL name the exact text and the number of places. It SHA
 
 ### Requirement: An edit does not touch or reveal a private part
 
-An edit from another machine on a page with a private region SHALL be refused before a heading is looked up or a place is counted. The refusal SHALL be the same whatever the edit names.
+An edit from another machine on a page whose text that caller is not shown in full, be it a private region or a credential, SHALL be refused before a heading is looked up or a place is counted. The refusal SHALL be the same whatever the edit names.
 
 #### Scenario: Trying out a hidden word
 
 - **WHEN** a caller on another machine replaces a word that stands only in the private region, and then a word that stands nowhere
+- **THEN** both answers are equal
+
+#### Scenario: Trying out a hidden credential
+
+- **WHEN** a caller on another machine replaces the beginning of a password that the read hides, and then another text
 - **THEN** both answers are equal
 
 #### Scenario: Trying out a hidden heading

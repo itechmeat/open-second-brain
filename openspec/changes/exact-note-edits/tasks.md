@@ -12,7 +12,7 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 - [ ] 2.1 `tests/core/brain/notes/read-note.test.ts`: the pairs of the design, past the end, the cut between lines, one very long line, not found, ambiguous, CRLF, no index in the vault.
 - [ ] 2.2 `tests/mcp/brain-read-note.test.ts`: every refusal of a path the note writes have; arguments that exclude each other; a caller on another machine with a private region, a private heading, a stored key of several lines, a withheld page; a page below `Brain/` where the memories live in the store; a token that may only read.
 - [ ] 2.3 `src/core/brain/notes/create-note.ts` (guards split), `read-note.ts`, `open.ts`, `index.ts`.
-- [ ] 2.4 `src/mcp/brain/notes-read-tools.ts`, its registration at the end of the table, the register of visible surfaces, the census of private readers, the list of tools that limit themselves.
+- [ ] 2.4 the definition in `src/mcp/brain/notes-tools.ts` and the call in `notes-read-tools.ts`, the filter that keeps the lines, its registration at the end of the table, the register of visible surfaces, the census of private readers, the list of tools that limit themselves.
 - [ ] 2.5 The files the tool loads are measured and pinned in `tests/mcp/notes-caller-routes.test.ts`.
 
 ## 3. The revision a caller names (line B)
@@ -43,8 +43,8 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 ## 7. Locked pages (line C)
 
 - [ ] 7.1 `tests/core/brain/notes/locked-page-writers.test.ts`: every writer of notes over one locked page; the forms of the mark; `locked: false`; a nested `locked`; pages below `Brain/`; a folder named `Brain` that is no brain.
-- [ ] 7.2 `tests/mcp/note-lifecycle.test.ts`: delete, rename, move and archive of a page and of a folder, the preview included; a locked page that links to a renamed note; a withheld page.
-- [ ] 7.3 `src/core/fs-atomic.ts`; the lifecycle, folder and revert operations; the writers that go over many pages; the command line and the error codes of the tools; `locked` among the reserved fields.
+- [ ] 7.2 `tests/mcp/note-lifecycle.test.ts`: delete, rename, move and archive of a page, rename and move of a folder, the preview included; a locked page that links to a renamed note; a withheld page.
+- [ ] 7.3 `src/core/fs-atomic.ts`; the lifecycle, folder and revert operations; the archive of stale pages, the cleanup of a source, the retirement of a document, the removal of a pack, the view's topic folder and the export onto a file; the writers that go over many pages; the command line and the error codes of the tools; `locked` among the reserved fields.
 
 ## 8. Closing
 

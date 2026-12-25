@@ -11,6 +11,11 @@ An update that sends `null` for a front matter field SHALL remove that field and
 - **WHEN** a page holds `status`, a comment line and `tags`, and `status` is removed
 - **THEN** the comment line and `tags` stand as before
 
+#### Scenario: Remove the last field
+
+- **WHEN** the only field of a page is removed whose text starts with `---`
+- **THEN** an empty block stays, and the page can be edited again
+
 #### Scenario: Remove the owner
 
 - **WHEN** an update sends `null` for `owner`, `Visibility` or `access`
