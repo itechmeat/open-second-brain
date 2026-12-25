@@ -36,6 +36,8 @@
  * named for what it measures instead.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 /** The closed vocabulary. See the module docblock for what each proves. */
 export const TRANSPORT_REACH = Object.freeze({
   /** Filesystem-equivalent access, or a request from this host. */
@@ -95,3 +97,32 @@ export function resolvedTransportReach(reach: TransportReach | undefined): Trans
  * a reader can find all of them by finding this constant.
  */
 export const MAINTENANCE_LANE_REACH: TransportReach = TRANSPORT_REACH.local;
+
+/** Set while the request running now may only read (see {@link runAsReader}). */
+const readerRequest = new AsyncLocalStorage<boolean>();
+
+/**
+ * Run `fn` as the work of a request that may only read when `reading`, and
+ * as it is otherwise. What a first use keeps for later (the device id and
+ * the installation secret of the machine's configuration, a page seeded
+ * with its default, the record of a background index run) asks
+ * {@link readerRequestRuns} and keeps nothing for such a request, so no
+ * reader below it needs a parameter of its own. Holds across awaits.
+ */
+export function runAsReader<T>(reading: boolean, fn: () => T): T {
+  return reading ? readerRequest.run(true, fn) : fn();
+}
+
+/**
+ * Run `fn` outside the scope of {@link runAsReader}: for the one record a
+ * request that may only read adds all the same, the ledger of paid model
+ * calls, which a machine without a device id could not write.
+ */
+export function runAsRecorder<T>(fn: () => T): T {
+  return readerRequest.run(false, fn);
+}
+
+/** Whether the work running now belongs to a request that may only read. */
+export function readerRequestRuns(): boolean {
+  return readerRequest.getStore() === true;
+}

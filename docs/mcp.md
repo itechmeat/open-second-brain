@@ -410,6 +410,9 @@ through unchanged:
   `migration_in_progress`, the write-binding refusal
   `write-binding-refused`, the reach refusal `caller-supplied-reach`, and
   the owner-scope refusals `foreign-owner` and `unresolved-identity`;
+- the refusal of a writing call of a token that may only read,
+  `token_read_only`, with the `tool` and, where the call names one, the
+  `operation` in `data` (see [Limited tokens](#limited-tokens));
 - the vault adapter's refusals: `vault_required` (a note feature called
   on a machine with no vault) and `vault_binding_mismatch` (a note write
   to a vault that is not the one bound to this machine's brain store; the
@@ -541,7 +544,7 @@ flags for a narrower per-process full server.
 | `brain_pre_compact_extract` | Extract decision/commitment/outcome/rule/open-question records from bounded text into continuity storage.                                      | `session_id`, `turn_start`, `turn_end`, `text` |
 | `brain_hygiene`             | Memory hygiene: `scan` findings (conflicts, dedup, freshness, usefulness; since v1.64.0 `slug-collisions` is default-on — same-stem allocation residue such as `topic.md` beside `topic-2.md` — and `tags` is opt-in, auditing inline body tags only, never frontmatter tags arrays; since v1.67.0 `capture-scope` is default-on and warns when active knowledge rests only on `url-only` sources; the default is the sweep of every registered detector except the opt-in ones), `apply` selected ids, `refresh` stale pages; since v1.81.0 `archive_get` resolves an ingest summary's `source_archive_hash` to its archived bytes under `Brain/.archives/` (local reach only, and the `capture-scope` scan also names a cited source whose archive entry is missing or mismatched). Resolver command comes from `_brain.yaml` only. When `hygiene_digest_enabled` is on in the machine config, the same default-sweep findings are also pushed at turn end as a one-line digest (Stop hook, once per change), so this pull surface doubles as a push channel. With the optional `dedup` decision-model use in enforce, `scan` dedup findings carry an advisory `decision_model` verdict; `apply` never reads it. | `mode`                                         |
 | `brain_tiers`               | Frontmatter tier guard over identity fields: `operation: "check"` lists the hand-edits of identity fields the index post-pass staged; `"restore"` writes the expected value back into the file named by `path` (optionally one `field`) and needs `apply: true`; `"accept"` adopts the hand-edit as the new snapshot baseline. Nothing resolves by itself. CLI: `o2b brain tiers`. | `operation` |
-| `brain_storage`             | Read-only storage report (since v1.85.0): a per-surface byte census measured or refused by name, the growth forecast against the configured `storage.cap_bytes` with its tier (`ok`/`warn`/`critical`, or `unbounded`/`unmeasurable`/`no_forecast`) and the percent and days figures it rests on, and the `storage_usage` sample this invocation records. Below local reach the census is not taken: the answer carries `measured: false` and the reason, no figures. A report, never a gate: a critical tier still answers successfully. | —                                              |
+| `brain_storage`             | Read-only storage report (since v1.85.0): a per-surface byte census measured or refused by name, the growth forecast against the configured `storage.cap_bytes` with its tier (`ok`/`warn`/`critical`, or `unbounded`/`unmeasurable`/`no_forecast`) and the percent and days figures it rests on, and the `storage_usage` sample this invocation records (none for a token that may only read). Below local reach the census is not taken: the answer carries `measured: false` and the reason, no figures. A report, never a gate: a critical tier still answers successfully. | —                                              |
 | `brain_receipts`            | Receipt compaction over the continuity and metrics ledgers (since v1.85.0): `scan` (the default) inventories both ledgers read-only per shard - records, foldable, protected, unparseable, aggregates, bytes; `compact` folds expired records into per-kind, per-month aggregates inside `family:name` shards named from a scan, preview-bound without `apply`, local reach only. `expect` asserts the fold count and aborts without writing on a mismatch; `strict` refuses a guardless confirmed compact. Never touches decision-change receipts, the source archive, or context compaction. | — (`shards` for `compact`) |
 | `brain_anticipatory_context` | Turn-specific context bundle kept warm by lifecycle hooks, keyed by the session's lineage root; reports `cache_state` warm / stale / miss.   | `session_id`                                   |
 | `brain_session_grep`        | Search imported session recall raw turns and deterministic summary nodes; since v1.82.0 `operation: "coverage"` runs the coverage-first thread selection under a `char_budget` instead of a grep.                              | `query`                                        |
@@ -1144,15 +1147,18 @@ stat, which re-reads the file while that stat is younger than two seconds
 key keeps its launch-time capture. The gate
 `mcp_tokens_required` (device config key or
 `OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED`, default `false`) makes the endpoint
-refuse credential-less requests whenever a non-empty token map exists; with
+refuse credential-less requests whenever the token map holds a token, a
+revoked or an ended one included: a server that requires tokens keeps
+requiring one after the last token is revoked; with
 the key absent every credential-less posture - loopback keyless, non-loopback
 keyed - is unchanged, and one corner tightens everywhere: a presented
 credential that matches neither the token map nor the shared key is refused
 with the same generic `401` instead of degrading to anonymous, so a stale or
 forged bearer can never ride the keyless loopback posture. stdio identity
 stays config-derived (one caller per
-process that already owns the process tree). A token mints identity only,
-never reach: tool profiles and the reach ceiling still bind every caller
+process that already owns the process tree). A token carries identity, and
+a limit when it has one (see [Limited tokens](#limited-tokens)), never
+reach: tool profiles and the reach ceiling still bind every caller
 regardless of credential.
 
 That boundary extends to `o2b bootstrap --token`: the registration bootstrap
@@ -1166,6 +1172,163 @@ server (see "One shared brain server" in
 same beside every mint, and
 `o2b bootstrap --remove <target>` tears a provision down again (adapter
 uninstall, token revoked, receipt entry dropped).
+
+### Limited tokens
+
+A token may carry a limit: what it may do, and until when.
+
+```bash
+o2b mcp token mint --agent reviewer --access read --expires 30d
+o2b mcp token limit --name mcp_token_reviewer --access read --expires never
+o2b mcp token limit --name mcp_token_reviewer --access write --expires never
+```
+
+`--access` is `read` or `write`. `--expires` is a number of days (`30d`) or
+hours (`12h`) from now, an ISO instant with its zone, or `never`. `limit`
+changes a token that exists; the part that is not named stays. `--access write --expires never` takes every limit away. A token
+without a limit has full access and no end, as every token minted by an
+earlier release has. `rotate` keeps the limit, `list` shows it. An ended
+token gets a new end with `limit`; a revoked token stays revoked.
+
+**A limit needs `mcp_tokens_required: true`.** Without that setting a server
+on the loopback address that has no shared key also serves a request without
+a credential, so the holder of a limited token would only have to leave it
+out. `mint` and `limit` refuse to set a limit while the setting is off, and
+`list` says so beside a token that has one. A server on the loopback address
+without a shared key that starts with the setting off warns when a token that
+is not revoked has a limit. The server reads the setting when it starts, so
+restart it after a change.
+
+**An end.** From its end on, a token gets the same `401` as an unknown or a
+revoked one.
+
+**Read access.** Every tool call passes one check before anything else sees
+it:
+
+- A tool that only reads runs, unless the call names an argument that asks it
+  for a record, whatever its value, `false` included (`receipt` and
+  `telemetry` of `brain_context_pack` and `brain_pre_compress_pack`,
+  `telemetry` of `brain_query`). A tool that can also write runs only for the
+  operations that are declared as reading, and not when the call names an
+  argument that writes, again whatever its value (`triggers` of
+  `brain_deep_synthesis` and `brain_idea_discovery`, `reinforce` of
+  `brain_search`, `operations` of `brain_pinned_context`). Everything else is
+  refused, and a tool or an operation the check does not know counts as
+  writing.
+- The refusal carries the code `token_read_only` and names the tool and,
+  where the call names one, the operation. A retry gets the same answer
+  until the limit of the token is changed.
+- A call that runs changes no page, no record and no setting; caches that any
+  reader fills, such as the search index, may still fill. It leaves no usage
+  record either, and it never starts the nightly pass. Resources are answered
+  too, and a digest that has no file yet is rendered without making one. While
+  the configuration of the machine holds no installation secret, `vault_path`
+  says so instead of naming the vault, until a call that may write asks for
+  it. The one exception is the count of paid calls to a decision model,
+  because the daily spending limit rests on it; on a machine without a
+  device id that count makes one.
+- Some calls that mostly read are refused because they may write as well,
+  among them `brain_doctor`, `brain_board`, `brain_dream` and the views
+  `morning`, `daily`, `weekly`, `digest` and `operator` of `brain_brief`.
+
+**A change takes hold at the next request**, also on a connection that is
+already open. A call that already runs is not cut off.
+
+**What a limit does not cover.** It binds the holder of a token over HTTP. It
+is no boundary for a stdio server, for the shared process or for the shared
+key: whoever starts those already acts as the user of this machine. Nor does
+it bind a program with a shell of this user, an agent on this machine
+included: such a program can run `o2b mcp token` itself.
+
+**Older releases.** While any token of the file has a limit, or had one and
+was revoked, the file is written in a new version of its format. A release
+that does not know limits refuses such a file as a whole: it serves none of
+its tokens, and cannot revoke in it, rather than take a limited token for a
+full one. An older release can still widen access in these cases:
+
+- An older release runs the rollback of a store migration itself. It carries
+  revocations over, not limits.
+- A server runs with `mcp_tokens_required` off, on the loopback address.
+- An older copy of the file, from before the limit, is restored or synced
+  over the current one.
+- The limit was written by hand into a file of the old version.
+
+### The HTTP server in the background
+
+`o2b mcp http` runs the HTTP server as a service of your own user, detached
+from the terminal:
+
+```bash
+o2b mcp http start --port 7900
+o2b mcp http status
+o2b mcp http logs --lines 100 --follow
+o2b mcp http restart
+o2b mcp http stop
+```
+
+It works on Linux with a systemd user manager and on macOS with launchd.
+Elsewhere, on Windows among them, every verb exits 2 and names the
+foreground command, `o2b mcp --transport http --port <port>`.
+
+- **`start`** takes `--host`, `--port` (default 7858), `--vault`,
+  `--config`, `--repo`, `--scope`, `--writer-only`, `--tool-profile`,
+  `--allow-tool`, `--disable-tool` and `--max-tools`. It waits until the
+  server listens and prints its process id and address. When the server ends
+  before that, `start` prints the last line it wrote and exits 1. A server
+  that neither listens nor can be stopped is named with its process id, and
+  `o2b mcp http stop` ends it. While one runs, a second `start` starts
+  nothing, names the running server and exits 1.
+- **`stop`** asks the server to end and waits. Requests in flight finish, up
+  to the drain deadline (see [Shutdown and
+  draining](#shutdown-and-draining-since-v1500)); five seconds after it the
+  end is forced. Work the server started in the background, such as a reindex
+  or the nightly pass, goes on, as it does after a server in a terminal. It
+  exits 1 when none ran.
+- **`restart`** stops the server and starts the `o2b` command installed now,
+  with the arguments, folder and variables of the first start. What can be
+  known in advance is checked first: the installed command, the folder, the
+  arguments, the configuration and that its files can be written. When one of
+  them refuses the new start, the running server is left alone. A start that fails later, on a taken port for
+  example, leaves no server; the settings are kept, and the next `restart`
+  uses them.
+- **`status`** shows the process id, the address, the running and the
+  installed version, and `restart needed` when the two differ. A server that
+  runs but has not said that it listens, or whose files are gone, is shown
+  with its process id alone,
+  and `stop` ends it; a start takes up to a minute, so end it only when it
+  stays so. After a crash it says how the server ended. `--json`
+  prints the same as one object. It
+  exits 0 whether or not a server runs, and does not list a server started in
+  a terminal. `o2b doctor` shows the same as `network_mcp`.
+- **`logs`** prints the last 50 lines by default.
+
+**It starts only by this command.** Nothing brings the server up at a login, a boot, after
+a crash or after an update, and no command restarts it for you. On Linux it
+ends with your last login session unless lingering is on
+(`loginctl enable-linger`); `start` says so.
+
+**It holds no secret.** `--api-key` and `OPEN_SECOND_BRAIN_MCP_API_KEY` are
+refused, because the key would lie in the definition of the service. Clients
+use tokens (`o2b mcp token mint`). The environment of your shell is not
+handed on, apart from the variables that say where things lie, `PATH`,
+`O2B_MCP_DRAIN_MS`, `OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED` and
+`OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE`. `start` refuses one of them that holds a
+control character. Of `PATH` the absolute folders are used, after the folder
+of the runtime and before the system's, so the server finds the programs your
+shell finds. Put every other setting into the configuration file. The environment of the service manager itself still
+reaches the server.
+
+**An update.** A server that runs keeps its version until you restart it. The
+service runs the installed `o2b` command, not a versioned folder; a command
+inside a plugin or package runner cache is refused, since an update empties
+it (`o2b install-cli` installs one that stays).
+
+**What it leaves.** `~/.local/state/open-second-brain/mcp-http/` (below
+`XDG_STATE_HOME` when that is set) holds `server.json` and `start.json` (what
+the server was started with) while the server runs, and on macOS the
+definition of the agent and `server.log`. `stop` removes all but the log.
+After a failed `restart`, `start.json` stays for the next one.
+`o2b uninstall --apply-local` stops the server and removes the folder. On Linux the log is in the user journal, which keeps its own time.
 
 ## Shutdown and draining (since v1.50.0)
 
@@ -1449,7 +1612,7 @@ its own.
 `native/forward/bin/<platform>/o2b-forward` (source
 `native/forward/o2b-forward.c`, standard C and POSIX only) in place of a
 Bun server when the switch is on, the verb is a stdio `mcp` server (not
-`token`, `shared`, `--transport http`, `--probe` or `--help`) and the binary
+`token`, `shared`, `http`, `--transport http`, `--probe` or `--help`) and the binary
 for the platform exists. A session that carries
 `OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE` runs as a process of its own at
 once, and starts no shared process. Otherwise the forwarder:
@@ -1494,13 +1657,20 @@ once, and starts no shared process. Otherwise the forwarder:
    one) and each answer the server sends.
    When the shared process goes away while the session's input is open
    (a crash, a kill, a drain), every request still in flight is answered
-   at once with a JSON-RPC error (`-32603`, "the shared MCP server stopped
-   while this request ran; ... send it again"), half a line from the
-   broken server is dropped, and the forwarder connects again (starting a
-   process when needed), replays the session's cached `initialize` and
-   `notifications/initialized`, drops the answer to that `initialize`, and
-   goes on. When no shared process can be reached it starts a server of
-   the session's own as its child and replays the same lines to it;
+   at once with a JSON-RPC error (`-32603`). The error says that the
+   request may have been carried out, in full or in part, and asks to check
+   its effect before it is sent again; the forwarder never sends it a
+   second time. Half a line from the broken server is dropped, and the
+   forwarder connects again (starting a process when needed), replays the
+   session's cached `initialize` and `notifications/initialized`, drops the
+   answer to that `initialize`, and goes on. It does so for the first three
+   losses. At the fourth, when no shared process can be reached, and when
+   one welcomes the session and then does not answer the handshake, it
+   starts a server of the session's own as its child, replays the same
+   lines to it and stays with it, with one line on its standard error
+   (`o2b mcp: <reason>; continuing with a server of this session's own`).
+   That server is the ordinary server of a session and takes over none of
+   the duties of the shared process;
 5. ends when its input ends, after the answers still on their way.
 
 Any failure before the session's first byte is read (no folder, no lock,
@@ -4629,7 +4799,8 @@ format characters), when it contains NUL, or when it exceeds the cap.
   digest without such a preference or retired record: its line, its
   count and its most-applied entry go, and the pack's top-K walk skips
   it. A remote caller always gets that render, stamped with the file's
-  `generated_at`; a local caller with no owner scope still gets the
+  `generated_at`, or with the time of the call when its token may only
+  read; a local caller with no owner scope still gets the
   file's own bytes. `brain_brief` `view="digest"`, the
   `o2b://digest/latest` resource and the `o2b://lessons` resource do the
   same for the activity and lessons digests: such a record, its rows,

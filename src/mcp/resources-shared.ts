@@ -64,6 +64,11 @@ export interface ResourceContext {
   readonly reach?: TransportReach;
   /** The machine config the server runs under (the store, the device). */
   readonly configPath?: string | null;
+  /**
+   * The request came with a token that may only read: a digest is rendered
+   * in memory for it, and its file is neither made nor brought up to date.
+   */
+  readonly readOnly?: boolean;
 }
 
 export interface ResourceDescriptor {

@@ -77,6 +77,41 @@
       "name": "credentialUnreached",
       "maxSteps": 8,
       "guards": "credentialAuthority"
+    },
+    {
+      "id": "credentialAuthority-end",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "tokenEndUnreached",
+      "maxSteps": 8,
+      "guards": "credentialAuthority"
+    },
+    {
+      "id": "credentialScope",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "credentialScope",
+      "maxSteps": 8
+    },
+    {
+      "id": "credentialScope-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "scopeControl",
+      "name": "credentialScope",
+      "maxSteps": 8,
+      "guards": "credentialScope"
+    },
+    {
+      "id": "credentialScope-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "scopeUnreached",
+      "maxSteps": 8,
+      "guards": "credentialScope"
     }
   ]
 }

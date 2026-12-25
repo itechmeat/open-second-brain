@@ -66,6 +66,26 @@ Document: `openspec/changes/secret-custody-door/design.md`, heading "Contract an
 The public types and results the model reads, as declarations only:
 `SecretContext` and `SecretInvocation` from the custody context, `RunWithSecretResult`
 with its `exitCode`, `stdout` and `stderr`, `SecretMetadata` with name, environment
-variable and allowlist, `McpTokenRecord` with status, hash, prefix and rotation fields,
+variable and allowlist, `McpTokenRecord` with status, hash, prefix and rotation fields
+and the optional `access` and `expires_at`, `McpTokenLimitChange` with an access and an end,
 and the errors `SecretStoreLockedError`, `SecretStoreKeyfileMissingError`,
 `SecretExecDeniedError`, `McpTokenStoreError` and `EnvelopeRefusalCode`.
+
+## S9. The access and the end of a token
+
+Document: `openspec/changes/shared-server-lifecycle-scoped-tokens/specs/mcp-token-limits/spec.md`,
+requirement "A token carries its access and its end".
+
+> A token record MAY carry an access (`read` or `write`) and an end. A token without them SHALL behave as before: it may write and has no end. An access value that is not known SHALL allow reading only, and an end that cannot be read SHALL count as passed. A request that presents a token past its end SHALL get the same answer as one that presents an unknown token.
+
+> When a token ends at an instant, and is presented immediately before it and exactly at it ... the first request is answered and the second gets the answer of an unknown token.
+
+The same document, requirement "A request acts inside the access of its token".
+
+> The access SHALL be read from the stored record of the presented token, never from the request or the configuration of the caller.
+
+The same document, requirement "Only the command line changes a limit, for one token, at the next request".
+
+> A change SHALL hold at the next request without a restart, also on a connection that is already open, and SHALL leave every other token as it was.
+
+> When a read token is rotated ... its new material may read and not write.
