@@ -231,6 +231,8 @@ const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
   "target_missing",
   "target_unreadable",
   "target_changed",
+  "checksum_mismatch",
+  "PAGE_LOCKED",
   "note_busy",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",

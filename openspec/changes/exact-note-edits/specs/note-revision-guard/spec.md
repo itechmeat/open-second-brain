@@ -4,7 +4,7 @@
 
 ### Requirement: A write can name the revision it is based on
 
-`brain_read_note` and every note write SHALL return a checksum of the page. An update, an append or an edit that names a checksum SHALL be applied only when the page is still at it at the last comparison before its replacement, and SHALL otherwise be refused as `checksum_mismatch` with the current checksum and without a change. A write that names none SHALL behave as before.
+`brain_read_note` and every creation, update and append of a note SHALL return a checksum of the page. An update, an append or an edit that names a checksum SHALL be applied only when the page is still at it at the last comparison before its replacement, and SHALL otherwise be refused as `checksum_mismatch` with the current checksum and without a change. A write that names none SHALL behave as before.
 
 #### Scenario: Nobody changed the page
 
@@ -33,7 +33,7 @@
 
 ### Requirement: One of two writers with the same revision wins
 
-Of two writers on one machine that name the same checksum of one page, at most one SHALL be applied, unless the page was brought back to that checksum in between, or the first writer was stopped between its last comparison and its replacement for longer than a lock of the machine lasts.
+Of two writers on one machine that name the same checksum of one page, at most one SHALL be applied, unless the page was brought back to that checksum in between, or one of the two lost its lock before its replacement, because it was stopped for longer than a lock of the machine lasts.
 
 #### Scenario: Two processes with one checksum
 

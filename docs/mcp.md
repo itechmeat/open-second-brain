@@ -3954,6 +3954,53 @@ ends are all CRLF gets the text of the caller with CRLF; one that mixes both
 kinds gets it as sent. A note without front matter gets no empty block, unless
 its text would be read as fields without one.
 
+## Writing over the state that was read
+
+`brain_read_note` and every creation, update and append of a note return a
+`checksum`: 16 hexadecimal digits that name the state of the whole page.
+`brain_update_note`, `brain_append_note` and those two operations of
+`brain_write_batch` take it back as `expected_checksum`. The write is then
+made only when the note is still at that state right before it is replaced.
+Otherwise it is refused as `checksum_mismatch` with the current `checksum`,
+and the note stays as it is; read it again before deciding what to write. A
+write that would change nothing is refused for an old checksum too. A call
+that names none works as before.
+
+One checksum that does not match refuses a batch before its first write. A
+note can change while a call runs: the answer is then `checksum_mismatch`,
+`target_missing` or `PAGE_LOCKED`, by what became of it, or `target_changed`
+when all that changed is a part the caller is not shown.
+
+The checksum of a caller on another machine is taken from the text that caller
+is shown. It differs from the one a caller on this machine gets, and it does
+not change with a part that is held back. The kept answer of a repeated
+`request_id` holds no checksum.
+
+Of two writers on one machine that name the same checksum, one is applied and
+the other refused. What stays open is what the section below names as not
+covered: a program that takes no lock, and a writer that was stopped for longer
+than its lock lasts.
+
+## Pages the owner locked
+
+A note whose front matter holds `locked: true` is changed by its owner only,
+in an editor. No tool, command or background pass writes it, moves it,
+renames it or removes it; the refusal is `PAGE_LOCKED`. To allow a change, the
+owner takes the line out. No tool sets or removes the mark.
+
+- A batch with a locked note writes nothing, and `index` names the operation.
+- A rename or a move of a folder that holds a locked note is refused, and
+  nothing in it is moved. A caller on another machine is told only of notes it
+  may read.
+- A rename of another note goes on. A locked note that links to it keeps its
+  link and is named in the answer. A pass over many notes leaves a locked one
+  out, names it and goes on.
+
+The mark is read from the file, in any letter case and with or without
+quotes. `locked: false` and a nested field of that name lock nothing. Pages
+the product keeps below `Brain/` and pages of the human view are not covered,
+and neither are an editor, a sync tool or a process of an older release.
+
 ## Two writers of one note
 
 Sessions, tools and commands on one machine may write the same note outside
@@ -4001,8 +4048,8 @@ between that look and the write is replaced.
 
 What the lock does not cover:
 
-- A delete takes no lock. One that runs at the same moment can take an
-  applied append with it.
+- A delete waits for the lock, and does not compare the note with an earlier
+  state. It can take an append with it that was applied right before.
 - The lock holds for the processes that share one state folder. The locks
   lie there, never in the vault, so they do not reach another machine, a
   session with a state folder of its own, an editor or a process of an older

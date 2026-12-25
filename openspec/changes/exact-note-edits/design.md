@@ -33,7 +33,7 @@ The refusal at the last comparison looks again: the page is gone, `target_missin
 
 **Batches.** A note stands at most once in a batch, so the checksum means the page before the batch. The kept answer of a batch request is stored without checksums, because a caller on another machine can ask for it again.
 
-**What stays open,** stated in the documentation of the tools: an editor takes no lock, so a save between the last comparison and the rename is replaced, as today; a writer stopped for over a minute in that moment can lose its turn; and a change on another machine is seen once the sync tool has brought it.
+**What stays open,** stated in the documentation of the tools: an editor takes no lock, so a save between the last comparison and the rename is replaced, as today; a writer stopped for over a minute before its replacement can lose its lock and its turn; and a change on another machine is seen once the sync tool has brought it.
 
 The lock and its takeover belong to the storage engine and are covered by the model `verification/store-append`. The revision a caller names, held over any time between its read and its write, is a protocol of the notes module. Its tier becomes 2.
 
@@ -138,7 +138,7 @@ Each statement names its source, its proof and the fault the proof must catch.
 
 **The revision a caller names** (protocol; source: requirements "A write can name the revision it is based on" and "One of two writers with the same revision wins").
 1. A write that names a checksum is applied only when the page was at that checksum at the last comparison before the replacement; otherwise it is refused and the page is unchanged by it.
-2. Of two writers that name the same checksum at most one is applied, unless the page came back to it or the first was overtaken between its last comparison and its replacement.
+2. Of two writers that name the same checksum at most one is applied, unless the page came back to it or one of the two lost its lock before its replacement.
 - Pair: read, untouched, update: applied. Read, the owner saves, update: refused with the new checksum.
 - Faults: the named checksum is not compared; the last comparison is left out; the refusal comes after the replacement.
 - Check: the model `verification/note-revision` with `namedRevision`, `oneWinner` and `refusalKeeps`, each with its control and witness; the replay and the property in `tests/verification/note-revision/`; two processes in `tests/core/brain/notes/note-write-race.test.ts`.

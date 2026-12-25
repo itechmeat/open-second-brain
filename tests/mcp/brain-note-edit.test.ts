@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { withStepBeforeLock } from "../helpers/held-note.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 import { callTool } from "./remote-reader-fixture.ts";
 
@@ -137,6 +138,30 @@ describe("an edit of a part", () => {
     });
   }
 
+  for (const [name, send] of WAYS) {
+    test(`${name}: an edit names the checksum of the read`, async () => {
+      const { body } = await call(local, "brain_read_note", { path: NOTE });
+      const edit = { mode: "insert_after", section: "Log", text: "New." };
+      const old = { expected_checksum: body["checksum"] };
+      expect((await send(edit, old)).refused).toBe(false);
+      const changed = page();
+      // The checksum is judged before the heading is looked up.
+      const again = await send({ ...edit, section: "Nowhere" }, old);
+      expect(again.text).toContain("checksum_mismatch");
+      const now = await call(local, "brain_read_note", { path: NOTE });
+      expect(again.text).toContain(String(now.body["checksum"]));
+      expect(page()).toBe(changed);
+    });
+
+    test(`${name}: a value that is no checksum is refused by name`, async () => {
+      for (const value of ["", "0123", "0123456789ABCDEF", "0123456789abcdef0", 7, ["x"]]) {
+        const { text } = await send({ mode: "prepend", text: "x" }, { expected_checksum: value });
+        expect(text).toContain("'expected_checksum' must be the 16 hexadecimal digits");
+        expect(page()).toBe(PAGE);
+      }
+    });
+  }
+
   test("a byte-identical edit is answered as not updated", async () => {
     const { body } = await update({
       mode: "replace_text",
@@ -240,6 +265,60 @@ describe("a caller on another machine", () => {
     });
   }
 
+  test("names the checksum of the text it is shown, and gets no other", async () => {
+    const held = (secret: string): string => PRIVATE.replace("zzkept", secret);
+    const append = (more: Args, reach: TransportReach) =>
+      call(reach, "brain_append_note", { path: NOTE, content: "Added.", ...more });
+    const sum = async (reach: TransportReach): Promise<unknown> =>
+      (await call(reach, "brain_read_note", { path: NOTE })).body["checksum"];
+    put(held("zzfirst"));
+    const [seen, whole] = [await sum(remote), await sum(local)];
+    expect(seen).not.toBe(whole);
+    // The checksum of the whole page is none this caller may name or hears of.
+    const guess = await append({ expected_checksum: whole }, remote);
+    expect(guess.text).toContain("checksum_mismatch");
+    expect(guess.text).toContain(String(seen));
+    // A change of the hidden part alone is nothing this caller is told of.
+    put(held("zzsecond"));
+    expect(await sum(remote)).toBe(seen);
+    expect((await append({ expected_checksum: whole }, local)).text).toContain("checksum_mismatch");
+    const sent = await append({ expected_checksum: seen }, remote);
+    expect(sent.refused, sent.text).toBe(false);
+    expect(page()).toContain("zzsecond");
+    expect(sent.body["checksum"]).toBe(await sum(remote));
+    expect(sent.text).not.toContain(String(await sum(local)));
+  });
+
+  test("a note made private while it writes to it answers as a missing one", async () => {
+    const { body } = await call(remote, "brain_read_note", { path: NOTE });
+    const hidden = PAGE.replace("title: Plan", "visibility: private").replaceAll("Keys", "zzkept");
+    const { text } = await withStepBeforeLock(
+      join(at.vault, NOTE),
+      () => put(hidden),
+      () =>
+        call(remote, "brain_append_note", {
+          path: NOTE,
+          content: "x",
+          expected_checksum: body["checksum"],
+        }),
+    );
+    expect(text).toContain("target_missing");
+    expect(text).not.toContain("checksum");
+    expect(page()).toBe(hidden);
+  });
+
+  test("a repeated request of this machine is answered without a checksum", async () => {
+    put(PRIVATE);
+    const args = {
+      request_id: "request-1",
+      operations: [{ op: "append_note", path: NOTE, content: "Added." }],
+    };
+    expect((await call(local, "brain_write_batch", args)).text).toContain("checksum");
+    const again = await call(remote, "brain_write_batch", args);
+    expect(again.text).toContain("duplicate");
+    expect(again.text).not.toContain("checksum");
+  });
+
   test("a whole text with the mark of a hidden credential does not replace the credential", async () => {
     put(CREDENTIAL);
     const shown = CREDENTIAL.split("---\n\n")[1]!;
@@ -260,5 +339,44 @@ describe("a caller on another machine", () => {
     const { refused, text } = await update({ mode: "prepend", text: "Top." }, {}, remote);
     expect(refused, text).toBe(false);
     expect(page()).toBe(fields.replace("Text.", "Top.\n\nText."));
+  });
+});
+
+describe("a note that is written with its checksum", () => {
+  test("a creation returns the checksum the next write names", async () => {
+    for (const reach of [local, remote]) {
+      const path = `Notes/new-${reach}.md`;
+      const made = await call(reach, "brain_create_note", {
+        path,
+        content: "New.\n\n<private>zz</private>",
+      });
+      const { body, text } = await call(reach, "brain_append_note", {
+        path,
+        content: "More.",
+        expected_checksum: made.body["checksum"],
+      });
+      expect(body["appended"], text).toBe(true);
+    }
+  });
+
+  test("a batch takes a checksum for an update or an append and for nothing else", async () => {
+    const send = (op: Args) => call(local, "brain_write_batch", { operations: [op] });
+    const expected_checksum = "0123456789abcdef";
+    for (const op of [
+      { op: "create_note", path: "Notes/other.md" },
+      { op: "append_log_line", text: "x" },
+      { op: "apply_evidence", pref_id: "pref-x", artifact: "[[x]]", result: "applied" },
+    ]) {
+      const { text } = await send({ ...op, expected_checksum });
+      expect(text).toContain(`${op.op} takes no 'expected_checksum'`);
+    }
+    expect(existsSync(join(at.vault, "Notes/other.md"))).toBe(false);
+    const { text } = await send({
+      op: "append_note",
+      path: NOTE,
+      content: "x",
+      expected_checksum,
+    });
+    expect(text).toContain("checksum_mismatch");
   });
 });

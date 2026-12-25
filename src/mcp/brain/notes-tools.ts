@@ -40,7 +40,7 @@ import { policyGroups } from "../rule-claims-operations.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { advisoryFields, rpcCodeFor } from "./notes-shared.ts";
-import { NOTE_EDIT_SCHEMA } from "./notes-shared.ts";
+import { EXPECTED_CHECKSUM_SCHEMA, NOTE_EDIT_SCHEMA } from "./notes-shared.ts";
 import { deliveryView, shownAtReach } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import {
@@ -52,12 +52,14 @@ import {
 export {
   advisoryFields,
   parseFrontmatterArg,
+  EXPECTED_CHECKSUM_SCHEMA,
   NOTE_EDIT_SCHEMA,
+  parseExpectedChecksumArg,
   parseFrontmatterChangesArg,
   parseNoteEditArg,
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
-export { loadWriteLint, noteWriteResult, partEditorFor } from "./notes-write-tools.ts";
+export { callerView, loadWriteLint, noteWriteResult, partEditorFor } from "./notes-write-tools.ts";
 
 const READ_TOOL = "brain_read_note";
 /** The longest heading, or path of headings, a call may name. */
@@ -247,6 +249,7 @@ export const NOTES_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           description:
             "Allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear.",
         },
+        expected_checksum: EXPECTED_CHECKSUM_SCHEMA,
       },
       required: ["path"],
       additionalProperties: false,
@@ -269,6 +272,7 @@ export const NOTES_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
           type: "string",
           description: "Markdown text appended below the current body, separated by a blank line.",
         },
+        expected_checksum: EXPECTED_CHECKSUM_SCHEMA,
       },
       required: ["path", "content"],
       additionalProperties: false,

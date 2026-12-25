@@ -76,7 +76,7 @@ import {
 } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
-import { formatFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
+import { formatFrontmatter, pageChecksum, writeFrontmatterAtomic } from "../../vault.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
 import { BRAIN_CONFIG_FILE, isUnderBrainRoot } from "../path-constants.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
@@ -144,6 +144,8 @@ export interface CreateNoteInput {
   readonly storePrivate?: PrivacyVerdict;
   /** Hears of a create the review gate staged (`pending/settlement.ts`). */
   readonly onStaged?: StagedWritePort | undefined;
+  /** What the caller is shown of a page, for its checksum; absent where it is shown everything. */
+  readonly shown?: ((page: string) => string) | undefined;
 }
 
 /** What a {@link createNote} call actually did. `staged` means the review gate parked the bytes in the queue. */
@@ -167,6 +169,8 @@ export interface CreatedNoteResult {
   readonly write_id: string | null;
   /** Why {@link write_id} is null. Absent when it is not. */
   readonly audit_reason?: string;
+  /** The checksum of the note as the caller is shown it. */
+  readonly checksum: string;
 }
 
 /**
@@ -1022,16 +1026,18 @@ function createNoteInScope(
   // throwing, and the reason rides out on the result rather than being
   // swallowed here (who-wrote-what, Task A). A create replaces nothing,
   // so there is no before-image to store and `hash_before` is `absent`.
+  const written = formatFrontmatter(frontmatter, body, true);
   const receipt = timeStageSync(ROUTE_STAGE.writeReceipt, () =>
     recordNoteWrite(vault, {
       op: NOTE_WRITE_OP.create,
       target: relPath,
       before: null,
-      after: { bytes: formatFrontmatter(frontmatter, body, true) },
+      after: { bytes: written },
       platformDirsEnv: input.platformDirsEnv,
       ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
       ...(input.storePrivate !== undefined ? { storePrivate: input.storePrivate } : {}),
     }),
   );
-  return { path: relPath, outcome: "created", created: true, ...receipt };
+  const checksum = pageChecksum(input.shown === undefined ? written : input.shown(written));
+  return { path: relPath, outcome: "created", created: true, checksum, ...receipt };
 }

@@ -182,6 +182,26 @@ export function parseFrontmatterChangesArg(
   };
 }
 
+/** The `expected_checksum` argument of a write to an existing note. */
+export const EXPECTED_CHECKSUM_SCHEMA = Object.freeze({
+  type: "string",
+  pattern: "^[0-9a-f]{16}$",
+  description:
+    "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more.",
+});
+
+/** Read an `expected_checksum` argument. */
+export function parseExpectedChecksumArg(value: unknown, tool: string): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || !new RegExp(EXPECTED_CHECKSUM_SCHEMA.pattern).test(value)) {
+    throw new MCPError(
+      INVALID_PARAMS,
+      `${tool}: 'expected_checksum' must be the 16 hexadecimal digits a read of the note returned`,
+    );
+  }
+  return value;
+}
+
 /** What each mode of an edit of a part takes beside `text`. */
 const EDIT_MODES = {
   replace_section: ["section"],

@@ -47,7 +47,13 @@ import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../text/index.ts";
-import { atomicWriteFileSync, FileDriftError, fileMatchesExpected } from "../../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  FileDriftError,
+  fileMatchesExpected,
+  isLockedPage,
+  LockedPageError,
+} from "../../fs-atomic.ts";
 import {
   LOCKED_FIELD,
   NOTE_OWNER_FRONTMATTER_KEY,
@@ -65,6 +71,7 @@ import {
   editNoteText,
   type FrontmatterChanges,
   FrontmatterEditError,
+  pageChecksum,
   parseFrontmatterText,
   parseFrontmatterTextWithNotices,
   readPageForEdit,
@@ -151,6 +158,8 @@ export interface UpdateNoteOperation {
    * accidentally-empty body is byte-identical to a deliberate clear.
    */
   readonly allowEmpty?: boolean;
+  /** As in {@link AppendNoteOperation}. */
+  readonly expectedChecksum?: string;
 }
 
 /** Append `content` to the body of an EXISTING note. */
@@ -158,6 +167,12 @@ export interface AppendNoteOperation {
   readonly kind: "append_note";
   readonly path: string;
   readonly content: string;
+  /**
+   * The checksum the caller read the note at. The write is refused as
+   * `checksum_mismatch` when the note is not at it, up to the last comparison
+   * before its replacement.
+   */
+  readonly expectedChecksum?: string;
 }
 
 /**
@@ -214,6 +229,15 @@ export interface NoteWriteAudit {
 export type NoteWriteAdvisory = WritePathAdvisoryField;
 
 /**
+ * The checksum of the note as the caller is shown it after the write, or as it
+ * stands when there was nothing to write. Absent from the kept answer of a
+ * repeated request, which another caller may ask for.
+ */
+export interface NoteWriteChecksum {
+  readonly checksum?: string;
+}
+
+/**
  * Per-operation outcome, discriminated by `kind`.
  *
  * The update and append arms split on their flag so a caller cannot read
@@ -237,6 +261,7 @@ export type WriteBatchOpResult =
       readonly path: string;
       readonly created: true;
     } & NoteWriteAudit &
+      NoteWriteChecksum &
       NoteWriteAdvisory)
   | ({
       readonly kind: "create_note";
@@ -252,25 +277,29 @@ export type WriteBatchOpResult =
       readonly path: string;
       readonly updated: true;
     } & NoteWriteAudit &
+      NoteWriteChecksum &
       NoteWriteAdvisory)
   | ({
       readonly kind: "update_note";
       readonly path: string;
       /** The target already held these bytes; nothing was written. */
       readonly updated: false;
-    } & NoteWriteAdvisory)
+    } & NoteWriteChecksum &
+      NoteWriteAdvisory)
   | ({
       readonly kind: "append_note";
       readonly path: string;
       readonly appended: true;
     } & NoteWriteAudit &
+      NoteWriteChecksum &
       NoteWriteAdvisory)
   | ({
       readonly kind: "append_note";
       readonly path: string;
       /** The target already held the would-be result; nothing was written. */
       readonly appended: false;
-    } & NoteWriteAdvisory)
+    } & NoteWriteChecksum &
+      NoteWriteAdvisory)
   | { readonly kind: "apply_evidence"; readonly logged_at: string; readonly log_path: string }
   | { readonly kind: "append_log_line"; readonly logged_at: string; readonly log_path: string };
 
@@ -371,9 +400,16 @@ export interface ApplyWriteBatchOptions {
    */
   readonly readable?: (rel: string) => boolean;
   /**
+   * {@link readable} asked anew, of a note that changed while the batch ran: an
+   * answer kept from before may be wrong by then. Without it no checksum of
+   * such a note is given to a caller that has a `readable`.
+   */
+  readonly readableNow?: (rel: string) => boolean;
+  /**
    * What the caller is shown of a page, line by line; absent where it is shown
    * everything. An edit of a part is refused where the body it is shown is not
-   * the one that is stored, so no answer tells what the difference holds.
+   * the one that is stored, so no answer tells what the difference holds, and a
+   * checksum is that of the shown text.
    */
   readonly shown?: ((page: string) => string) | undefined;
   /** What makes an `edit`, from the door's `partEdit` group; a batch without one needs none. */
@@ -511,9 +547,14 @@ const RECEIPT_STATUS_FOR: Readonly<Record<RememberKeyStatus, WriteBatchReceiptSt
  * content that syncs to every device, so a log path is stored
  * vault-relative - the form apply-evidence keeps for its own receipt -
  * and never as this machine's absolute path. Note results already name
- * vault-relative paths.
+ * vault-relative paths; the checksum is left out, because the caller that
+ * repeats the request may be shown less of the note.
  */
 function storedOpResult(vault: string, opResult: WriteBatchOpResult): WriteBatchOpResult {
+  if ("checksum" in opResult) {
+    const { checksum: _forThisCaller, ...kept } = opResult;
+    return kept;
+  }
   if (opResult.kind !== "apply_evidence") return opResult;
   return { ...opResult, log_path: relative(vault, opResult.log_path) };
 }
@@ -682,7 +723,7 @@ function reserveNoteTarget(
   configPath: string,
   policy: NoteTargetPolicy,
   memo?: PolicyReadMemo,
-): { readonly relPath: string; readonly abs: string } {
+): NoteTarget {
   let target;
   try {
     target = resolveNoteTarget(vault, path, platformDirsEnv, configPath, policy, memo);
@@ -767,6 +808,7 @@ function projectCreateNote(
             platformDirsEnv: opts.platformDirsEnv,
             policy: opts.policy,
             storePrivate: privacy,
+            shown: opts.shown,
             warn: opts.warn,
             onStaged: opts.onStaged,
           },
@@ -806,6 +848,7 @@ function projectCreateNote(
           kind: "create_note",
           path: res.path,
           created: true,
+          checksum: res.checksum,
           write_id: res.write_id,
           ...(res.audit_reason !== undefined ? { audit_reason: res.audit_reason } : {}),
           ...writePathAdvisoryField(op.content, res.path),
@@ -994,7 +1037,7 @@ function projectUpdateNote(
       `operation ${index}: update_note at ${target.relPath}: ${ownerGate.reason}`,
     );
   }
-  const state = readExistingNote(target.abs, target.relPath, index, opts.readable);
+  const state = readExistingNote(target, index, op.expectedChecksum, opts);
   const page =
     op.edit === undefined
       ? state.raw
@@ -1085,15 +1128,16 @@ function projectUpdateNote(
   const contents = editing(target.relPath, index, () =>
     editNoteText(page, frontmatter, op.edit === undefined ? newBody : undefined),
   );
+  const rewrite = { before: state.raw, contents, named: op.expectedChecksum };
+  const checksum = checksumShown(contents, opts);
   return {
-    check: unchangedSince(target, index, state.raw, contents),
+    check: unchangedSince(target, index, rewrite, opts),
     commit: () => {
       const audit = commitNoteRewrite(
         vault,
         target,
         index,
-        state.raw,
-        contents,
+        rewrite,
         NOTE_WRITE_OP.update,
         opts,
         privacy,
@@ -1122,6 +1166,7 @@ function projectUpdateNote(
           kind: "update_note",
           path: target.relPath,
           updated: true,
+          checksum,
           write_id,
           ...(audit_reason !== undefined ? { audit_reason } : {}),
           // The caller's authored body, not the note's whole content: a
@@ -1133,6 +1178,7 @@ function projectUpdateNote(
         kind: "update_note",
         path: target.relPath,
         updated: false,
+        checksum,
         ...writePathAdvisoryField(op.body ?? op.edit?.text, target.relPath),
       };
     },
@@ -1182,7 +1228,7 @@ function projectAppendNote(
       warn: opts.warn,
     },
   );
-  const state = readExistingNote(target.abs, target.relPath, index, opts.readable);
+  const state = readExistingNote(target, index, op.expectedChecksum, opts);
   const appended = withLineEndsOf(state.raw, op.content.trim());
   // The appended text is this process's authorship, so the same channel
   // correction the update arm applies holds here ({@link mutationChannelStamp}).
@@ -1192,15 +1238,16 @@ function projectAppendNote(
     if (state.body === "") return editNoteText(stamped, {}, appended);
     return editNoteBody(stamped, (text) => textBelow(state.raw, text, appended));
   });
+  const rewrite = { before: state.raw, contents, named: op.expectedChecksum };
+  const checksum = checksumShown(contents, opts);
   return {
-    check: unchangedSince(target, index, state.raw, contents),
+    check: unchangedSince(target, index, rewrite, opts),
     commit: () => {
       const audit = commitNoteRewrite(
         vault,
         target,
         index,
-        state.raw,
-        contents,
+        rewrite,
         NOTE_WRITE_OP.append,
         opts,
         privacy,
@@ -1215,6 +1262,7 @@ function projectAppendNote(
           kind: "append_note",
           path: target.relPath,
           appended: true,
+          checksum,
           write_id,
           ...(audit_reason !== undefined ? { audit_reason } : {}),
           // The appended text is the call's authorship; the body it
@@ -1226,6 +1274,7 @@ function projectAppendNote(
         kind: "append_note",
         path: target.relPath,
         appended: false,
+        checksum,
         ...writePathAdvisoryField(op.content, target.relPath),
       };
     },
@@ -1267,14 +1316,47 @@ function committing<T>(index: number, total: number, commit: () => T): T {
   }
 }
 
-/** The refusal of a rewrite whose note changed since it was read. */
-function noteChanged(relPath: string, index: number): WriteBatchError {
+/** A rewrite of a note, with the checksum its caller named, if any. */
+interface NoteRewrite {
+  /** The text of the note as the batch read it. */
+  readonly before: string;
+  readonly contents: string;
+  readonly named: string | undefined;
+}
+
+/** The checksum of `text` as the caller is shown it. */
+function checksumShown(text: string, { shown }: Pick<ApplyWriteBatchOptions, "shown">): string {
+  return pageChecksum(shown === undefined ? text : shown(text));
+}
+
+/**
+ * Refuse a rewrite whose note changed since it was read. A caller that named a
+ * checksum is told how the note stands now, which is read again for it: gone,
+ * withheld, locked, or at another checksum. Where it would be told the one it
+ * named, because only a part it is not shown changed, it is told as much as a
+ * caller that named none.
+ */
+function throwNoteChanged(
+  target: NoteTarget,
+  index: number,
+  named: string | undefined,
+  opts: ApplyWriteBatchOptions,
+): never {
+  if (named !== undefined && (opts.readable === undefined || opts.readableNow !== undefined)) {
+    try {
+      readNoteText(target, index, named, { ...opts, readable: opts.readableNow });
+    } catch (err) {
+      if (!(err instanceof WriteBatchError)) throw err;
+      const details = { ...err.details, operations_written: 0 };
+      throw new WriteBatchError(err.code, err.index, err.message, details);
+    }
+  }
   const reason = "the note changed while this write was being prepared";
-  return new WriteBatchError(
+  throw new WriteBatchError(
     "target_changed",
     index,
-    `operation ${index}: note ${relPath} was left as it is: ${reason}`,
-    { path: relPath, reason, operations_written: 0 },
+    `operation ${index}: note ${target.relPath} was left as it is: ${reason}`,
+    { path: target.relPath, reason, operations_written: 0 },
   );
 }
 
@@ -1284,11 +1366,7 @@ function noteChanged(relPath: string, index: number): WriteBatchError {
  * ran. A batch holds one note at a time, so two batches over the same notes
  * never wait for each other.
  */
-function holdingNote<T>(
-  target: { readonly relPath: string; readonly abs: string },
-  index: number,
-  step: () => T,
-): T {
+function holdingNote<T>(target: NoteTarget, index: number, step: () => T): T {
   try {
     return withNoteLock(target.abs, step);
   } catch (err) {
@@ -1305,21 +1383,22 @@ function holdingNote<T>(
 }
 
 /**
- * The {@link PlannedOperation.check} of a rewrite of the note that held
- * `before`. It takes the note's lock, so a batch with a note another
- * writer holds is refused before its first write.
+ * The {@link PlannedOperation.check} of a rewrite. It takes the note's lock,
+ * so a batch with a note another writer holds is refused before its first
+ * write.
  */
 function unchangedSince(
-  target: { readonly relPath: string; readonly abs: string },
+  target: NoteTarget,
   index: number,
-  before: string,
-  contents: string,
+  { before, contents, named }: NoteRewrite,
+  opts: ApplyWriteBatchOptions,
 ): () => void {
   return () => {
     if (before === contents) return;
     holdingNote(target, index, () => {
       if (fileMatchesExpected(target.abs, before)) return;
-      if (!fileMatchesExpected(target.abs, contents)) throw noteChanged(target.relPath, index);
+      if (named === undefined && fileMatchesExpected(target.abs, contents)) return;
+      throwNoteChanged(target, index, named, opts);
     });
   };
 }
@@ -1347,10 +1426,9 @@ function unchangedSince(
  */
 function commitNoteRewrite(
   vault: string,
-  target: { readonly relPath: string; readonly abs: string },
+  target: NoteTarget,
   index: number,
-  before: string,
-  contents: string,
+  { before, contents, named }: NoteRewrite,
   op: NoteWriteOp,
   opts: ApplyWriteBatchOptions,
   privacy: OperationPrivacy,
@@ -1362,10 +1440,12 @@ function commitNoteRewrite(
     try {
       return atomicWriteFileSync(target.abs, contents, { expectBefore: before });
     } catch (err) {
-      if (!(err instanceof FileDriftError)) throw err;
-      // Another writer brought the very same bytes: nothing is left to do.
-      if (fileMatchesExpected(target.abs, contents)) return false;
-      throw noteChanged(target.relPath, index);
+      // Locked by its owner since the batch read it: it changed as well.
+      if (!(err instanceof FileDriftError || err instanceof LockedPageError)) throw err;
+      // Another writer brought the very same bytes: nothing is left to do,
+      // unless the caller named the state it writes over.
+      if (named === undefined && fileMatchesExpected(target.abs, contents)) return false;
+      return throwNoteChanged(target, index, named, opts);
     }
   });
   if (!wrote) return { wrote: false };
@@ -1523,6 +1603,12 @@ function projectAppendLogLine(
   };
 }
 
+/** A note a batch writes: its vault-relative path, and where it is. */
+interface NoteTarget {
+  readonly relPath: string;
+  readonly abs: string;
+}
+
 interface ExistingNote {
   readonly frontmatter: FrontmatterMap;
   readonly body: string;
@@ -1677,11 +1763,43 @@ function editing(relPath: string, index: number, edit: () => string): string {
  * part of the content this write would replace is unknown to it.
  */
 function readExistingNote(
-  abs: string,
-  relPath: string,
+  target: NoteTarget,
   index: number,
-  readable: ((rel: string) => boolean) | undefined,
+  named: string | undefined,
+  opts: ApplyWriteBatchOptions,
 ): ExistingNote {
+  const { abs, relPath } = target;
+  const raw = readNoteText(target, index, named, opts);
+  const [frontmatter, body, notices] = parseFrontmatterTextWithNotices(raw, {
+    site: READ_EXISTING_NOTE_SITE,
+    path: abs,
+  });
+  const dropped = notices.filter((n) => n.code === DEGRADATION_CODE.frontmatterLineDropped);
+  if (dropped.length > 0) {
+    const reason = dropped.map((n) => n.detail).join("; ");
+    throw new WriteBatchError(
+      "target_frontmatter_lossy",
+      index,
+      `operation ${index}: note ${relPath} has frontmatter this build cannot round-trip ` +
+        `(${reason}), and rewriting it would delete those lines`,
+      { path: relPath, reason },
+    );
+  }
+  return { frontmatter: { ...frontmatter }, body, raw };
+}
+
+/**
+ * The text of an existing note, asked in this order: the caller may read it, it
+ * is there and can be read, its owner did not lock it, and it is at the checksum
+ * the caller named, if any.
+ */
+function readNoteText(
+  target: NoteTarget,
+  index: number,
+  named: string | undefined,
+  { readable, shown }: Pick<ApplyWriteBatchOptions, "readable" | "shown">,
+): string {
+  const { abs, relPath } = target;
   // A note the caller may not read is answered as a missing one, asked
   // first so no later check (read-only attribute, parse, reserved key)
   // can tell the two apart.
@@ -1707,20 +1825,19 @@ function readExistingNote(
       { path: relPath, reason: err.message },
     );
   }
-  const [frontmatter, body, notices] = parseFrontmatterTextWithNotices(raw, {
-    site: READ_EXISTING_NOTE_SITE,
-    path: abs,
-  });
-  const dropped = notices.filter((n) => n.code === DEGRADATION_CODE.frontmatterLineDropped);
-  if (dropped.length > 0) {
-    const reason = dropped.map((n) => n.detail).join("; ");
+  if (isLockedPage(abs, raw)) {
+    const { code, message } = new LockedPageError(abs);
+    throw new WriteBatchError(code, index, `operation ${index}: ${message}`, { path: relPath });
+  }
+  const checksum = checksumShown(raw, { shown });
+  if (named !== undefined && named !== checksum) {
     throw new WriteBatchError(
-      "target_frontmatter_lossy",
+      "checksum_mismatch",
       index,
-      `operation ${index}: note ${relPath} has frontmatter this build cannot round-trip ` +
-        `(${reason}), and rewriting it would delete those lines`,
-      { path: relPath, reason },
+      `operation ${index}: note ${relPath} was left as it is: it is at checksum ${checksum}, not at ` +
+        `${named}, so it changed since it was read there; read it again and decide anew`,
+      { path: relPath, checksum },
     );
   }
-  return { frontmatter: { ...frontmatter }, body, raw };
+  return raw;
 }

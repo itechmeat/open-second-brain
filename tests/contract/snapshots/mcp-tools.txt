@@ -4699,6 +4699,11 @@
           "allow_empty": {
             "type": "boolean",
             "description": "Allow empty or whitespace-only content to clear the note, or an edit to remove a section or the last text. Default false: refused as an accidental clear."
+          },
+          "expected_checksum": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
           }
         },
         "required": [
@@ -4725,6 +4730,11 @@
           "content": {
             "type": "string",
             "description": "Markdown text appended below the current body, separated by a blank line."
+          },
+          "expected_checksum": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$",
+            "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
           }
         },
         "required": [
@@ -4825,6 +4835,11 @@
                 "allow_empty": {
                   "type": "boolean",
                   "description": "update_note only: allow empty or whitespace-only content to clear the note. Default false; a blank body over a note that has text is refused."
+                },
+                "expected_checksum": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{16}$",
+                  "description": "The checksum brain_read_note or the last write returned. The write is refused as checksum_mismatch when the note is not at it any more."
                 },
                 "pref_id": {
                   "type": "string",

@@ -18,8 +18,8 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 ## 3. The revision a caller names (line B)
 
 - [ ] 3.1 `verification/note-revision/` with its source packet, invariants, decisions, mapping, model, controls and `checks.json`; every check ends in the expected word.
-- [ ] 3.2 `tests/core/brain/notes/note-revision.test.ts`: match, mismatch with the current checksum, none named, a change while the write runs, a batch with one mismatch, a repeated batch request, the checksum of a caller on another machine before and after a private change. The race of two processes with one checksum joins `note-write-race.test.ts`.
-- [ ] 3.3 `src/core/brain/notes/write-batch.ts`; the tools and their error codes.
+- [x] 3.2 `tests/core/brain/notes/note-revision.test.ts`: match, mismatch with the current checksum, none named, a change while the write runs, a batch with one mismatch, a repeated batch request, the checksum of a caller on another machine before and after a private change. The race of two processes with one checksum joins `note-write-race.test.ts`.
+- [x] 3.3 `src/core/brain/notes/write-batch.ts`; the tools and their error codes.
 - [ ] 3.4 `tests/verification/note-revision/`: replay of the kept traces, the property, the seeded faults as patches.
 - [ ] 3.5 Tier 2 in `module.json`, the module catalogue and the contract page.
 
@@ -37,14 +37,14 @@ Line A (1, 2), line B (3 to 6 in this order) and line C (7) can be built side by
 ## 6. Editing a part (line B, after 1 and 5)
 
 - [x] 6.1 `tests/core/brain/notes/section-edit.test.ts`: every mode, the pairs of the design, the property, the last and an empty section, counts of zero, one and three, overlap.
-- [ ] 6.2 `tests/mcp/brain-note-edit.test.ts`, `note-write-reach.test.ts`: `edit` with `content`, a missing page, a checksum with an edit, equal answers for a caller on another machine.
+- [x] 6.2 `tests/mcp/brain-note-edit.test.ts`, `note-write-reach.test.ts`: `edit` with `content`, a missing page, a checksum with an edit, equal answers for a caller on another machine.
 - [x] 6.3 `src/core/brain/notes/section-edit.ts`, `write-batch.ts`, the tools.
 
 ## 7. Locked pages (line C)
 
-- [ ] 7.1 `tests/core/brain/notes/locked-page-writers.test.ts`: every writer of notes over one locked page; the forms of the mark; `locked: false`; a nested `locked`; pages below `Brain/`; a folder named `Brain` that is no brain.
-- [ ] 7.2 `tests/mcp/note-lifecycle.test.ts`: delete, rename, move and archive of a page, rename and move of a folder, the preview included; a locked page that links to a renamed note; a withheld page.
-- [ ] 7.3 `src/core/fs-atomic.ts`; the lifecycle, folder and revert operations; the archive of stale pages, the cleanup of a source, the retirement of a document, the removal of a pack, the view's topic folder and the export onto a file; the writers that go over many pages; the command line and the error codes of the tools; `locked` among the reserved fields.
+- [x] 7.1 `tests/core/brain/notes/locked-page-writers.test.ts`: every writer of notes over one locked page; the forms of the mark; `locked: false`; a nested `locked`; pages below `Brain/`; a folder named `Brain` that is no brain.
+- [x] 7.2 `tests/mcp/note-lifecycle.test.ts`: delete, rename, move and archive of a page, rename and move of a folder, the preview included; a locked page that links to a renamed note; a withheld page.
+- [x] 7.3 `src/core/fs-atomic.ts`; the lifecycle, folder and revert operations; the archive of stale pages, the cleanup of a source, the retirement of a document, the removal of a pack, the view's topic folder and the export onto a file; the writers that go over many pages; the command line and the error codes of the tools; `locked` among the reserved fields.
 
 ## 8. Closing
 

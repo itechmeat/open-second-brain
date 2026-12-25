@@ -42,18 +42,19 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import {
+  callerView,
   loadWriteLint,
   noteWriteResult,
   partEditorFor,
   parseFrontmatterArg,
+  EXPECTED_CHECKSUM_SCHEMA,
   NOTE_EDIT_SCHEMA,
+  parseExpectedChecksumArg,
   parseFrontmatterChangesArg,
   parseNoteEditArg,
   writeBatchErrorToMcp,
 } from "./notes-tools.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
-import { shownAtReach } from "./reach-events.ts";
-import { readableAtContextReach } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { nextCommandField } from "../../core/answers/next-step.ts";
@@ -109,6 +110,14 @@ function mapOperation(
   }
   const obj = raw as Record<string, unknown>;
   const op = obj["op"];
+  const checksum = parseExpectedChecksumArg(obj["expected_checksum"], "brain_write_batch");
+  if (checksum !== undefined && op !== "update_note" && op !== "append_note") {
+    throw new MCPError(
+      INVALID_PARAMS,
+      `brain_write_batch: operations[${index}] ${String(op)} takes no 'expected_checksum'`,
+    );
+  }
+  const named = checksum !== undefined ? { expectedChecksum: checksum } : {};
   switch (op) {
     case "create_note":
       return {
@@ -139,6 +148,7 @@ function mapOperation(
         ...(content !== undefined ? { body: content } : {}),
         ...(edit !== undefined ? { edit } : {}),
         ...(allowEmpty !== undefined ? { allowEmpty } : {}),
+        ...named,
       };
     }
     case "append_note":
@@ -146,6 +156,7 @@ function mapOperation(
         kind: "append_note",
         path: requireStr(obj, "path", "append_note"),
         content: requireStr(obj, "content", "append_note"),
+        ...named,
       };
     case "apply_evidence": {
       const outcome = optionalStr(obj, "outcome");
@@ -289,8 +300,7 @@ async function toolBrainWriteBatch(
     },
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
-    readable: readableAtContextReach(ctx),
-    ...shownAtReach(ctx),
+    ...callerView(ctx),
     ...(await partEditorFor(operations)),
     origin: contextRecordOrigin(ctx),
     configPath: ctx.configPath ?? defaultConfigPath(),
@@ -390,6 +400,7 @@ export const WRITE_BATCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
                 description:
                   "update_note only: allow empty or whitespace-only content to clear the note. Default false; a blank body over a note that has text is refused.",
               },
+              expected_checksum: EXPECTED_CHECKSUM_SCHEMA,
               pref_id: { type: "string", description: "Preference id for apply_evidence." },
               artifact: { type: "string", description: "Artifact wikilink for apply_evidence." },
               result: {

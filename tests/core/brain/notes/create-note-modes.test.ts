@@ -111,13 +111,15 @@ const GOLDEN_BARE_NOTE = "---\norigin_channel: unset\n---\n\njust a body\n";
  *
  * `write_id` joined it with the note-write record (who-wrote-what,
  * Task A): every created note now names the log event that attributes
- * it, or names why there is none. A skipped result deliberately does NOT
+ * it, or names why there is none. `checksum` joined it so a caller can name
+ * the state it wrote. A skipped result deliberately does NOT
  * grow the field - see {@link GOLDEN_SKIPPED_RESULT_KEYS}.
  */
 const GOLDEN_RESULT_KEYS: ReadonlyArray<string> = Object.freeze([
   "path",
   "outcome",
   "created",
+  "checksum",
   "write_id",
 ]);
 

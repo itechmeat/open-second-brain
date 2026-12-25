@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 
 import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/index.ts";
+import { pageChecksum } from "../../../../src/core/vault.ts";
 import { NOTES_TOOLS } from "../../../../src/mcp/brain/notes-tools.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import type { NoteAppendAnswer, NoteAppendTask } from "../../../helpers/note-append-child.ts";
@@ -58,14 +59,15 @@ function noteText(): string {
   return fs.readFileSync(join(vault, NOTE), "utf8");
 }
 
-test("every append that two processes report as applied stays in the note", async () => {
+const WRITERS = ["first", "second"];
+
+/** Both writers at once, each in its own process; they meet before every replacement. */
+async function together(task: Partial<NoteAppendTask>): Promise<ReadonlyArray<NoteAppendAnswer>> {
   const meeting = join(root, "meeting");
   fs.mkdirSync(meeting);
-  const writers = ["first", "second"];
-  const answers = await Promise.all(
-    writers.map(async (who) => {
-      const task = taskOf({ who, count: APPENDS, tries: 200, meeting });
-      const child = Bun.spawn([process.execPath, CHILD, task], {
+  return await Promise.all(
+    WRITERS.map(async (who) => {
+      const child = Bun.spawn([process.execPath, CHILD, taskOf({ who, meeting, ...task })], {
         env: { ...process.env },
         stdout: "pipe",
         stderr: "pipe",
@@ -78,11 +80,23 @@ test("every append that two processes report as applied stays in the note", asyn
       return JSON.parse(out) as NoteAppendAnswer;
     }),
   );
+}
+
+test("of two processes with one checksum one is applied, the other told of the change", async () => {
+  const answers = await together({ checksum: pageChecksum(noteText()) });
+  expect(answers.map((answer) => answer.applied).toSorted()).toEqual([0, 1]);
+  expect(answers.flatMap((answer) => answer.refused)).toEqual(["checksum_mismatch"]);
+  const applied = answers[0]!.applied === 1 ? "first" : "second";
+  expect(noteText()).toBe(`Start.\n\n${applied}-0.\n`);
+});
+
+test("every append that two processes report as applied stays in the note", async () => {
+  const answers = await together({ count: APPENDS, tries: 200 });
   expect(answers.map((answer) => answer.applied)).toEqual([APPENDS, APPENDS]);
   const text = noteText();
-  const lost = writers
-    .flatMap((who) => Array.from({ length: APPENDS }, (_, i) => `${who}-${i}.`))
-    .filter((line) => !text.includes(line));
+  const lost = WRITERS.flatMap((who) =>
+    Array.from({ length: APPENDS }, (_, i) => `${who}-${i}.`),
+  ).filter((line) => !text.includes(line));
   expect(lost).toEqual([]);
 });
 

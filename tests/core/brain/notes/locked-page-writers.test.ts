@@ -32,7 +32,7 @@ import {
 import { NOTE_LIFECYCLE_ACTION } from "../../../../src/core/paths/index.ts";
 import { planPrivacyMarkerRestamp } from "../../../../src/core/repairs/privacy-marker-restamp.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
-import { restrictToOwner } from "../../../../src/core/runtime/index.ts";
+import { processDirsEnv, restrictToOwner } from "../../../../src/core/runtime/index.ts";
 import { openSearch } from "../../../../src/core/search/index.ts";
 import { retireDocumentCopies } from "../../../../src/core/snapshots/document-retire.ts";
 import { updateManifest } from "../../../../src/core/sources/ingest/content-manifest.ts";
@@ -46,6 +46,7 @@ import {
   SOURCE_CLEANUP_EFFECTS,
 } from "../../../helpers/destructive-effects.ts";
 import { withStepBeforeLock } from "../../../helpers/held-note.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 import { lexSource } from "../../../helpers/source-lexer.ts";
@@ -65,8 +66,8 @@ const { runHealEnrichment } = await openUpkeep().dreamSteps();
 const { lintConsolidate } = await openUpkeep().consolidate();
 const { noteRefreshOperations } = await openSearch().freshness();
 const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
-const { applyMarkerWritebacks, folderLifecycle, noteLifecycle, scanInline } =
-  await openNotes().groups("lifecycle", "markerScan", "markerWriteback");
+const { applyMarkerWritebacks, applyWriteBatch, folderLifecycle, noteLifecycle, scanInline } =
+  await openNotes().groups("batch", "lifecycle", "markerScan", "markerWriteback");
 
 type ParsedOkfBundle = Parameters<typeof importOkfBundle>[1];
 
@@ -124,6 +125,14 @@ const lifecycleInput = () => ({
   protectToOwner: restrictToOwner,
   apply: true,
 });
+
+type Operations = Parameters<typeof applyWriteBatch>[1];
+const inBatch = (...operations: Operations) =>
+  applyWriteBatch(vault, operations, {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+    configPath: join(root, "config.yaml"),
+  });
 
 type NoteAction = Parameters<typeof noteLifecycle>[1]["action"];
 const onNote = (action: NoteAction, path: string, to?: string, deleteLinked?: boolean) =>
@@ -222,6 +231,26 @@ const ROWS: ReadonlyArray<Row> = [
     holds: ["src/core/fs-atomic.ts"],
     seed: PLAIN,
     run: () => atomicCopyFileSync(put("other.md", "New.\n"), join(vault, "Notes/Held.md")),
+  },
+  {
+    writer: "the update of a note",
+    holds: ["src/core/brain/notes/write-batch.ts"],
+    seed: PLAIN,
+    run: () => inBatch({ kind: "update_note", path: "Notes/Held.md", frontmatter: { a: "b" } }),
+  },
+  {
+    writer: "the append to a note, in a batch with an open one",
+    holds: ["src/core/brain/notes/write-batch.ts"],
+    keeps: ["Notes/Open.md"],
+    seed: (form) => {
+      put("Notes/Open.md", "Open.\n");
+      return PLAIN(form);
+    },
+    run: () =>
+      inBatch(
+        { kind: "append_note", path: "Notes/Open.md", content: "New." },
+        { kind: "append_note", path: "Notes/Held.md", content: "New." },
+      ),
   },
   {
     writer: "the deletion of a note",

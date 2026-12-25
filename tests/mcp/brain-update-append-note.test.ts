@@ -643,6 +643,7 @@ describe("the lint attached to the update / append receipts", () => {
     expect(Object.keys(res)).toEqual([
       "updated",
       "path",
+      "checksum",
       "write_id",
       "index_refresh",
       "index_refresh_reason",
@@ -666,6 +667,7 @@ describe("the lint attached to the update / append receipts", () => {
     expect(Object.keys(res)).toEqual([
       "appended",
       "path",
+      "checksum",
       "write_id",
       "index_refresh",
       "index_refresh_reason",
@@ -742,6 +744,7 @@ describe("the undated-quantity lint on update / append receipts", () => {
     expect(Object.keys(res)).toEqual([
       "updated",
       "path",
+      "checksum",
       "write_id",
       "index_refresh",
       "index_refresh_reason",
@@ -776,6 +779,7 @@ describe("the undated-quantity lint on update / append receipts", () => {
     expect(Object.keys(res)).toEqual([
       "appended",
       "path",
+      "checksum",
       "write_id",
       "index_refresh",
       "index_refresh_reason",

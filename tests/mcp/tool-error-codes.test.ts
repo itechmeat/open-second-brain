@@ -149,6 +149,7 @@ const TYPE_ONLY_MEMBERS = [
   "target_missing",
   "target_unreadable",
   "target_changed",
+  "checksum_mismatch",
   "note_busy",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",

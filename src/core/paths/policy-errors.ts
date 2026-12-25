@@ -410,6 +410,12 @@ export type WriteBatchErrorCode =
   // The note holds other bytes than when this batch read it. A retry reads
   // it again. `operations_written` says how many operations stand.
   | "target_changed"
+  // The write names a checksum the note is not at. `checksum` is the one it is
+  // at now; `operations_written` stands beside it when the note changed while
+  // the write ran.
+  | "checksum_mismatch"
+  // The owner locked the page (`locked: true` in its front matter).
+  | "PAGE_LOCKED"
   // Another writer on this machine held the note longer than a write waits
   // for it. `operations_written` as above.
   | "note_busy"
