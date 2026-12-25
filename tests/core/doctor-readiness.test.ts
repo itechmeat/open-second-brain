@@ -45,6 +45,7 @@ import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { platformWord } from "../../src/core/shell-quote.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { instructionFilesAbove } from "../helpers/claude-code-files.ts";
 import { loadInstallBlockSafe } from "../helpers/install-settings.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
@@ -109,7 +110,7 @@ function installedRuntimeOpts() {
     home,
     cwd: tmp,
     env: {},
-    configPath: defaultConfigPath(),
+    configPath,
   };
 }
 
@@ -679,7 +680,7 @@ describe("probeRegisteredCommands", () => {
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain(
-      `fix: o2b install --target generic --out ${platformWord(out)} --apply`,
+      `fix: o2b install --target generic --vault ${platformWord(tmp)} --out ${platformWord(out)} --apply`,
     );
     expect(v.detail).not.toContain("o2b update");
 
@@ -713,6 +714,32 @@ describe("probeRegisteredCommands", () => {
       `fix: o2b install --target cursor --vault ${platformWord(other)} --apply --force`,
     );
     expect(v.detail).not.toContain("o2b update");
+  });
+
+  test("the repair names the checked brain where the machine is configured with another", async () => {
+    // `o2b update` works on the configured brain alone.
+    writeFileSync(configPath, `vault: ${JSON.stringify(join(home, "autre cerveau"))}\n`);
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    clientConfig(cursorConfig, join(tmp, "bin", "gone-o2b"));
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.fail);
+    expect(v.detail).toContain(
+      `fix: o2b install --target cursor --vault ${platformWord(tmp)} --apply --force`,
+    );
+    expect(v.detail).not.toContain("o2b update");
+  });
+
+  test("an entry with a place the host fills in is unknown, and no command overwrites it", async () => {
+    writeConfig("");
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    clientConfig(cursorConfig, join(tmp, "${env:USER}", "o2b"));
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.unknown);
+    expect(v.detail).toContain("a placeholder in its command");
+    expect(v.detail).not.toContain("fix:");
+    expect(v.detail).not.toContain("does not exist");
   });
 
   test("an entry the host has switched off is named and is no fault", async () => {
@@ -1218,6 +1245,12 @@ describe("probeWritebackContract", () => {
       process.platform === "win32" ? "@echo 9.9.9\r\n" : "#!/bin/sh\necho 9.9.9\n",
     );
     chmodSync(claude, 0o755);
+    // The folders above the vault are the machine's own.
+    mkdirSync(join(tmp, ".claude"));
+    writeFileSync(
+      join(tmp, ".claude", "settings.local.json"),
+      JSON.stringify({ claudeMdExcludes: instructionFilesAbove(realpathSync(tmp)) }),
+    );
     let later = 0;
     const now = Date.now;
     const clock = spyOn(Date, "now").mockImplementation(() => now() + later);
@@ -1225,7 +1258,7 @@ describe("probeWritebackContract", () => {
       const { vault, ...rest } = installedRuntimeOpts();
       const v = await probeWritebackContract({
         ...rest,
-        env: { ...process.env, PATH: dirname(claude) },
+        env: { PATH: dirname(claude) },
         // The time passes with the first look at the vault.
         get vault() {
           later = DEFAULT_READINESS_TIMEOUT_MS;

@@ -98,7 +98,12 @@ import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts"
 import { providerProducesVectors } from "../egress/provider-vectors.ts";
 import { delimiter, join, resolve as resolvePath } from "node:path";
 
-import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
+import {
+  defaultConfigPath,
+  discoverConfig,
+  resolveConfiguredSecret,
+  resolveVault,
+} from "../config.ts";
 import { homedir } from "node:os";
 import { openDecisionModel } from "../decision-model/index.ts";
 import { loadAgentPrograms, processDirsEnv } from "../runtime/index.ts";
@@ -115,6 +120,7 @@ import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import { buildPayload, WINDOWS_LAUNCHER_ENV } from "./payload.ts";
 import { defaultRegistry } from "./registry.ts";
 import { registerAllAdapters } from "./adapters/all.ts";
+import { realOrResolved, samePath } from "./launcher-layout.ts";
 import { installOrigin } from "./origin.ts";
 import {
   claudeCodeSkills,
@@ -1090,8 +1096,12 @@ export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<R
   const context: CommandProbeContext = { env: env.env, cwd: env.cwd };
   const { readRegisteredEntries } = await import("./registered-entries.ts");
   registerAllAdapters();
+  // The brain `o2b update` works on.
+  const configured = (): string | null => resolveVault(opts.configPath, { cwd: env.cwd });
   const rows = await Promise.all(
-    installs.map((entry) => registeredCommandRow(entry, env, context, readRegisteredEntries)),
+    installs.map((entry) =>
+      registeredCommandRow(entry, env, context, readRegisteredEntries, configured),
+    ),
   );
   const counts = countByStatus(rows.map((row) => row.status));
   // Worst rows lead the detail; toSorted is stable, so within one bucket
@@ -1142,6 +1152,7 @@ async function registeredCommandRow(
   env: InstallEnv,
   context: CommandProbeContext,
   readEntries: typeof readRegisteredEntries,
+  configured: () => string | null,
 ): Promise<RegisteredCommandRow> {
   const target = entry.target;
   if (entry.config_path === null) {
@@ -1180,7 +1191,7 @@ async function registeredCommandRow(
   let status: ReadinessStatus = READINESS_STATUS.skipped;
   const details: string[] = [];
   if (commands.length > 0) {
-    const repair = () => registrationRepair(target, configPath, adapter, env);
+    const repair = () => registrationRepair(target, configPath, adapter, env, configured());
     const probed = await probeRegisteredEntries(
       target,
       configPath,
@@ -1215,18 +1226,21 @@ async function registeredCommandRow(
 
 /**
  * The command that writes the registration in `configPath` again, also where
- * the user changed it: an update passes over a file made with `--out` and
- * over a host that works with another brain.
+ * the user changed it. An update passes over a file made with `--out` and
+ * over a host that works with another brain, and it knows the `configured`
+ * brain alone: there the command is an install that names the brain.
  */
 async function registrationRepair(
   target: string,
   configPath: string,
   adapter: InstallAdapter | undefined,
   env: InstallEnv,
+  configured: string | null,
 ): Promise<string> {
-  const install = `o2b install --target ${target}`;
+  const installFor = async (vault: string): Promise<string> =>
+    `o2b install --target ${target} --vault ${await printedWord(vault)}`;
   if (target === "generic") {
-    return `${install} --out ${await printedWord(configPath)} --apply`;
+    return `${await installFor(env.vault)} --out ${await printedWord(configPath)} --apply`;
   }
   let other: ReturnType<NonNullable<InstallAdapter["otherBrain"]>>;
   try {
@@ -1235,9 +1249,11 @@ async function registrationRepair(
     // The update names what keeps it from reading the file.
     if (err instanceof MissingOperationError) throw err;
   }
-  return other === undefined
+  const reached =
+    configured !== null && samePath(realOrResolved(configured), realOrResolved(env.vault));
+  return other === undefined && reached
     ? `o2b update --target ${target} --force`
-    : `${install} --vault ${await printedWord(other.vault)} --apply --force`;
+    : `${await installFor(other?.vault ?? env.vault)} --apply --force`;
 }
 
 /** `value` as one word of a printed command; the quoting is loaded when one is printed. */
@@ -1271,6 +1287,11 @@ async function probeRegisteredEntries(
         };
       }
       throw err;
+    }
+    if (outcome.verdict === COMMAND_PROBE_VERDICT.absent && entry.filledIn !== undefined) {
+      // The path in the file is not the one the host starts.
+      const why = `not checked, because the host adds ${entry.filledIn}`;
+      outcome = { verdict: COMMAND_PROBE_VERDICT.unresolved, detail: why };
     }
     const status = statusForProbeOutcome(outcome);
     // The recovery line rides exactly the rows that proved their fault.
