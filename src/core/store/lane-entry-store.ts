@@ -19,7 +19,7 @@ import { canonicalJson } from "../integrity/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import {
-  editFrontmatterText,
+  addFrontmatterValue,
   formatFrontmatter,
   FrontmatterEditError,
   parseFrontmatterText,
@@ -629,21 +629,15 @@ export function textKeepingPrivacy(vault: string, path: string, text: string): s
     }
   }
   if (!held) return text;
-  const [frontmatter, rest] = parseFrontmatterText(text);
-  const { visibility } = frontmatter;
-  const mark =
-    visibility === undefined
-      ? REMOTE_DENY_VISIBILITY_TOKEN
-      : [
-          ...(Array.isArray(visibility) ? visibility.map(String) : [String(visibility)]),
-          REMOTE_DENY_VISIBILITY_TOKEN,
-        ];
   // The writer's other lines stay byte for byte, nested values and comments
   // among them, which the parsed fields do not hold.
   try {
-    return editFrontmatterText(text, { visibility: mark });
+    return addFrontmatterValue(text, "visibility", REMOTE_DENY_VISIBILITY_TOKEN);
   } catch (exc) {
     if (!(exc instanceof FrontmatterEditError)) throw exc;
-    return formatFrontmatter({ ...frontmatter, visibility: mark }, rest);
+    // A fence that never closes: the parser reads no field there, and all of
+    // the text stands below the new head.
+    const [frontmatter, rest] = parseFrontmatterText(text);
+    return formatFrontmatter({ ...frontmatter, visibility: REMOTE_DENY_VISIBILITY_TOKEN }, rest);
   }
 }

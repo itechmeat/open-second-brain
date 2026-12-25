@@ -19,7 +19,11 @@ import {
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/index.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
-import { textKeepingPrivacy } from "../../../src/core/store/lane-entry-store.ts";
+import {
+  isPrivateEntry,
+  laneTextParts,
+  textKeepingPrivacy,
+} from "../../../src/core/store/lane-entry-store.ts";
 import { probeIndexedStore, storeIndexPath } from "../../../src/core/store/index-location.ts";
 import { listIngestedSources } from "../../../src/core/sources/ingest/sources-registry.ts";
 import { openStoreMigration } from "../../../src/core/store-migration/index.ts";
@@ -329,14 +333,139 @@ describe("a page of a write session on a store machine", () => {
     }
   });
 
-  test("a head that cannot be edited line by line is written anew with the mark", () => {
+  test("a text whose head never closes gets a head of its own with the mark", () => {
     const e = env("store");
     const path = leaveFile(e, SOURCE, page("the cove", "visibility: private\n"));
     const kept = (text: string): string => textKeepingPrivacy(e.vault, path, text);
     expect(kept("---\nkind: note\n\nTerns.\n")).toBe(
       "---\nvisibility: private\n---\n\n---\nkind: note\n\nTerns.\n",
     );
-    expect(kept("---\nvisibility: [team, {a: b}]\n---\n\nTerns.\n")).toContain(", private]\n---\n");
+  });
+
+  // Each `visibility` a text may declare, and the lines it has with the mark; `null` where the
+  // field cannot be read, which closes the page as it is.
+  test.each<readonly [string, string, string | null]>([
+    ["one word", "visibility: team", "visibility: [team, private]"],
+    ["nothing", "visibility:", "visibility: private"],
+    [
+      "an inline list with a map",
+      "visibility: [team, {a: b}]",
+      "visibility: [team, {a: b}, private]",
+    ],
+    [
+      "an inline list that ends in a comma",
+      "visibility: [{a: b},]",
+      "visibility: [{a: b}, private]",
+    ],
+    ["words over two lines", "visibility: team\n  ops", "visibility: [team, private]"],
+    [
+      "a word over a deeper field",
+      "visibility: team\n  a: b",
+      "visibility: [team, private]\n  a: b",
+    ],
+    ["a word over a stray item", "visibility: team\n- ops", "visibility: [team, private]\n- ops"],
+    [
+      "a list with a comment inside",
+      "visibility:\n  - team\n  # ours\n  - ops",
+      "visibility:\n  - team\n  # ours\n  - ops\n  - private",
+    ],
+    [
+      "a list with a comment first",
+      "visibility:\n    # ours\n    - team",
+      "visibility:\n    # ours\n    - team\n    - private",
+    ],
+    [
+      "a list at the margin with a comment",
+      "visibility:\n- team\n# ours\n- ops",
+      "visibility:\n- team\n# ours\n- ops\n- private",
+    ],
+    [
+      "a list with a map",
+      "visibility:\n  - who:\n      - team\n      - ops\n  - crew",
+      "visibility:\n  - who:\n      - team\n      - ops\n  - crew\n  - private",
+    ],
+    [
+      "a list with a map last",
+      "visibility:\n  - crew\n  - who:\n      - team",
+      "visibility:\n  - crew\n  - who:\n      - team\n  - private",
+    ],
+    [
+      "a list of lists",
+      "visibility:\n  - - team\n    - ops\n  - [crew, ops]",
+      "visibility:\n  - - team\n    - ops\n  - [crew, ops]\n  - private",
+    ],
+    ["a comment alone", "visibility: # ours", "visibility: private\n  # ours"],
+    [
+      "a list under a comment",
+      "visibility: # ours\n    - team",
+      "visibility:\n    # ours\n    - team\n    - private",
+    ],
+    [
+      "a comment over a deeper field",
+      "visibility: # ours\n  a: b",
+      "visibility: private\n  # ours\n  a: b",
+    ],
+    [
+      "the field twice",
+      "visibility: team\nvisibility:\n  # ours\n  - ops",
+      "visibility: team\nvisibility:\n  # ours\n  - ops\n  - private",
+    ],
+    ["a list with a map of words", "visibility:\n  - a: b\n    c: d\n  - team", null],
+    ["a list with a comment after an item", "visibility:\n  - team # ours", null],
+    ["block text", "visibility: |\n  team", null],
+    ["an inline list over several lines", "visibility: [\n  team,\n  ops,\n]", null],
+    ["an anchor", "visibility: &who\n  - team", null],
+    ["a quoted key", '"visibility":\n  - team', null],
+    ["a deeper map", "visibility:\n  # ours\n  who: team", null],
+  ])("the mark leaves every line outside a visibility of %s as it was", (_, declared, marked) => {
+    const e = env("store");
+    const path = leaveFile(e, SOURCE, page("the cove", "visibility: private\n"));
+    for (const eol of ["\n", "\r\n"]) {
+      const text = (visibility: string): string =>
+        [
+          "---",
+          "# Of the survey.",
+          "place:",
+          "  coast: north # of the river",
+          visibility,
+          "other:",
+          "  - bird: tern # and gull",
+          "# The end.",
+          "---",
+          "",
+          "# Terns",
+          "",
+        ]
+          .join("\n")
+          .replaceAll("\n", eol);
+      const kept = textKeepingPrivacy(e.vault, path, text(declared));
+      expect(kept).toBe(text(marked ?? declared));
+      const { fields, body } = laneTextParts(path, kept);
+      expect(isPrivateEntry(e.vault, fields, body, kept)).toBe(true);
+    }
+  });
+
+  test("a visibility that holds one of its own keeps its lines below a mark at the end", () => {
+    const e = env("store");
+    const path = leaveFile(e, SOURCE, page("the cove", "visibility: private\n"));
+    const head = "---\nplace:\nvisibility: team\n  coast: north\n  visibility: ops\n";
+    expect(textKeepingPrivacy(e.vault, path, `${head}---\n\nTerns.\n`)).toBe(
+      `${head}visibility: [ops, private]\n---\n\nTerns.\n`,
+    );
+  });
+
+  test("a field below that is named visibility too does not take the mark away", () => {
+    const e = env("store");
+    const path = leaveFile(e, SOURCE, page("the cove", "visibility: private\n"));
+    const text = (above: string, below: string): string =>
+      `\uFEFF---\n${above}place:\n  visibility: ops\n  coast: north\n${below}---\n\nTerns.\n`;
+    const moved = [
+      ["visibility: team\n", "visibility: [team, private]\n"],
+      ["visibility:\n  # ours\n  - team\n", "visibility:\n  # ours\n  - team\n  - private\n"],
+    ] as const;
+    for (const [above, below] of moved) {
+      expect(textKeepingPrivacy(e.vault, path, text(above, ""))).toBe(text("", below));
+    }
   });
 
   test.each([
