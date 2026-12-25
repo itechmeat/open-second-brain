@@ -59,6 +59,7 @@ import {
   BOARD_HTML_REL,
   BOARD_HTML_STAGE_REL,
   BOARD_HTML_STAMP_REL,
+  BOARD_OBSERVED_WORK_REL,
   deviceStateDirFor,
 } from "./store-paths.ts";
 import { isPathInsideResolved } from "../fs/index.ts";
@@ -194,7 +195,7 @@ export function purgeLostBoardHtml(
     );
     // So do the records of observed work, which nothing looks at any more.
     try {
-      removeTreeSync(join(stateDir, "board", "observed-work"));
+      removeTreeSync(join(stateDir, BOARD_OBSERVED_WORK_REL));
     } catch {
       // A file another process holds stays for the next pass.
     }

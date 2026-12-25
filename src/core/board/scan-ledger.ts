@@ -28,7 +28,7 @@ import { dirname, join } from "node:path";
 
 import type { DreamWorkItem } from "../dream/index.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
-import { deviceStateDirFor } from "../store/store-paths.ts";
+import { BOARD_OBSERVED_WORK_REL, deviceStateDirFor } from "../store/store-paths.ts";
 import type { SourceTurn } from "./provenance.ts";
 
 /** The one open offer of a log (D8.1). */
@@ -145,7 +145,7 @@ export function scanLedgerPath(storeId: string): string {
  * the board's device files, so that the leave loads no file more to remove it.
  */
 export function workRecordsDir(storeId: string): string {
-  return join(deviceStateDirFor(storeId), "board", "observed-work");
+  return join(deviceStateDirFor(storeId), BOARD_OBSERVED_WORK_REL);
 }
 
 const turn = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
