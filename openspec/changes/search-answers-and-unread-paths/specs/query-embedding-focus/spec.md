@@ -2,7 +2,7 @@
 
 ### Requirement: A long query is embedded by its question
 
-A query of 500 characters or more, or longer than the window of the embedding model, SHALL be embedded by its last question. Without a question it SHALL be embedded by its last sentence of at least two words, and otherwise by its last 500 characters. When the chosen part exceeds the window, its end SHALL be kept. The text search SHALL use the whole query.
+A query of 500 characters or more, or longer than the window of the embedding model, SHALL be embedded by its last question. Without a question it SHALL be embedded by its last sentence of at least two words, and otherwise by its last 500 characters. When the chosen part exceeds the window, its end SHALL be kept. The text search SHALL use the whole query. A passage the caller declared for the meaning search itself SHALL be shortened by the window only.
 
 #### Scenario: Instructions before a question
 
