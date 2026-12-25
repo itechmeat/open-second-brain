@@ -238,6 +238,9 @@ its own as the key:
 o2b mcp token mint --agent <agent-name>
 ```
 
+You run this command yourself, at your own terminal; in a script add
+`--as-owner`.
+
 The token must be minted for the agent name the profile has: the server refuses
 a write that names another agent.
 

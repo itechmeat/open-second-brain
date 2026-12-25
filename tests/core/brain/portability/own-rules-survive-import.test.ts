@@ -200,9 +200,15 @@ describe.each(["files", "store"] as const)("an import into a brain of %s", (kind
   test("keeps it also from a bundle whose revision is older", () => {
     brain(kind);
     confirm("human", { revision: 4 });
-    const result = restore(rowsOf().map((row) => ({ ...row, revision: 2 })));
-    expect(result.kept).toEqual(["pref-tea"]);
+    const rows = rowsOf();
+    const older = rows.map((row) => ({ ...row, revision: 2 }));
+    expect(restore(older)).toMatchObject({ kept: ["pref-tea"], keptAhead: ["pref-tea"] });
     expect(rule()).toMatchObject({ status: "confirmed", revision: 4 });
+
+    // Ahead of the bundle a trusted restore is no way out; at its revision it is.
+    expect(restore(older, true).failed.map((f) => f.reason)).toEqual(["revision_conflict"]);
+    expect(restore(rows)).toMatchObject({ kept: ["pref-tea"], keptAhead: [] });
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
   });
 
   test.each(["confirmed", "quarantine"] as const)(
@@ -608,6 +614,50 @@ describe("what the owner set since the backup and the bundle does not name", () 
     expect(fields().fields).toMatchObject({ status: "confirmed", ...none });
   });
 
+  test("clears the link an earlier merge left on a live rule", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+    moveToRetired(env.vault, preferencePath(env.vault, "tea"), "merged-into", {
+      now: new Date(Date.now() - DAY),
+      retired_by: "[[log]]",
+      superseded_by: "[[pref-coffee]]",
+      authority: "human",
+    });
+    // Live again, with the fields of the merge still on it.
+    const back = iso(Date.now() + 2000);
+    append(ruleSet("human", { status: "confirmed", created_at: back, unconfirmed_until: back }));
+    expect(fields().fields).toMatchObject({
+      status: "confirmed",
+      superseded_by: "[[pref-coffee]]",
+    });
+
+    expect(restore(rows, true).fieldsStanding).toEqual([]);
+    expect(fields().fields["superseded_by"]).toBeNull();
+  });
+
+  test("clears the successor an agent gave a live rule, without naming it", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+    append(ruleSet("agent", { superseded_by: "[[pref-coffee]]" }));
+    expect(fields().fields["superseded_by"]).toBe("[[pref-coffee]]");
+
+    expect(restore(rows, true).fieldsStanding).toEqual([]);
+    expect(fields().fields["superseded_by"]).toBeNull();
+  });
+
+  test("does not keep the scope an agent gave a rule that a pass retired", () => {
+    brain("store");
+    confirm("agent", { scope: "drinks" });
+    const rows = rowsOf().map((row) => ({ ...row, scope: null, tags: [] }));
+    retire("agent", "stale-no-evidence");
+
+    expect(restore(rows, true).fieldsStanding).toEqual([]);
+    expect(rule()?.scope).toBeUndefined();
+    expect(rule()?.content_hash).toBe(computeContentHash(WORDS));
+  });
+
   test("clears what an earlier rejection left on a live rule, so a later pass gives its own reason", () => {
     brain("store");
     confirm("agent");
@@ -779,6 +829,17 @@ describe("in the store, a rule the owner forgot", () => {
   });
 });
 
+/** Tombstone the live rule: a record of `authority` in a store, the status on the page in files. */
+function tombstone(kind: "files" | "store", authority: Authority): void {
+  if (kind === "store") {
+    append(ruleSet(authority, { status: "tombstoned" }));
+    return;
+  }
+  const page = preferencePath(env.vault, "tea");
+  const text = readFileSync(page, "utf8");
+  writeFileSync(page, text.replace("_status: confirmed", "_status: tombstoned"));
+}
+
 describe.each([
   ["files", "human", false],
   ["store", "human", false],
@@ -789,21 +850,48 @@ describe.each([
     brain(kind);
     confirm(authority, { pinned });
     const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
-    if (kind === "store") append(ruleSet(authority, { status: "tombstoned" }));
-    else {
-      const page = preferencePath(env.vault, "tea");
-      const text = readFileSync(page, "utf8");
-      writeFileSync(page, text.replace("_status: confirmed", "_status: tombstoned"));
-    }
+    tombstone(kind, authority);
     const result = restore(rows);
     expect(result.restored).toEqual([]);
     expect(result.failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
-    expect(result.failed[0]!.detail).toContain("or it was tombstoned");
+    expect(result.failed[0]!.detail).toContain("retired by you or tombstoned here");
     expect(rule()).toMatchObject({ status: "tombstoned" });
     expect(restore(rows, true).restored).toEqual(["pref-tea"]);
     expect(rule()).toMatchObject({ status: "confirmed" });
   });
+
+  test("promises no way out where the rule moved on since the backup", () => {
+    brain(kind);
+    confirm(authority, { pinned });
+    const rows = rowsOf();
+    confirm(authority, { pinned, revision: 3 }, Date.now(), true);
+    tombstone(kind, authority);
+    for (const trusted of [false, true]) {
+      const { failed } = restore(rows, trusted);
+      expect(failed.map((f) => f.reason)).toEqual(["revision_conflict"]);
+      expect(failed[0]!.detail).not.toContain("--trusted-restore");
+    }
+    expect(rule()).toMatchObject({ status: "tombstoned" });
+  });
 });
+
+test.each([
+  ["tombstoned", "rule_retired_by_owner"],
+  ["confirmed", "rule_held"],
+] as const)(
+  "a %s rule with a scope the row names none of is the owner's to restore: %s",
+  (state, reason) => {
+    brain("store");
+    confirm("agent", { scope: "drinks" });
+    const rows = rowsOf().map((row) => ({ ...row, scope: null }));
+    if (state === "tombstoned") tombstone("store", "agent");
+    const { failed } = restore(rows);
+    expect(failed.map((f) => f.reason)).toEqual([reason]);
+    expect(failed[0]!.detail).toContain("--trusted-restore");
+    expect(rule()).toMatchObject({ status: state, scope: "drinks" });
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+  },
+);
 
 test.each(["files", "store"] as const)(
   "in a brain of %s, a rule a pass retired and that was tombstoned then stays so",
@@ -837,7 +925,7 @@ describe("in the store, a rule the owner merged into another", () => {
     retire("human", "merged-into");
     const { failed } = restore(rows);
     expect(failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
-    expect(failed[0]!.detail).toContain("you retired this rule here");
+    expect(failed[0]!.detail).toContain("retired by you or tombstoned here");
     expect(failed[0]!.detail).not.toContain("reject");
     expect(restore(rows, true).restored).toEqual(["pref-tea"]);
   });

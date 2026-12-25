@@ -5,6 +5,8 @@
  * module that declares it, a forget through the store engine door), and
  * the observations of every step are compared with the trace state.
  */
+import { setSystemTime } from "bun:test";
+
 import { openRules } from "../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
@@ -631,6 +633,14 @@ function runStateAsOne(trace: Trace): StepCheck[] {
 }
 
 export function replayTrace(trace: Trace): StepCheck[] {
+  try {
+    return replayRow(trace);
+  } finally {
+    setSystemTime();
+  }
+}
+
+function replayRow(trace: Trace): StepCheck[] {
   switch (trace.row) {
     case "retireKeeps":
       return runRetireKeeps(trace);

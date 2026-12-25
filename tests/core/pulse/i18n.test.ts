@@ -42,7 +42,7 @@ describe("the refusal of a silent move into Outside projects (change pulse-proje
     expect(PULSE_STRINGS.adoptionRefused("zz", 2, 1)).toBe(
       "The first write from this folder would move the 2.2.0 items of zz (2 open, 1 answered) " +
         "into Outside projects for good. Nothing was written. Ask the owner to run o2b brain " +
-        "pulse adopt zz <project> to place them, or adopt zz q to allow the move; then write again.",
+        "pulse adopt zz <project> --as-owner to place them, or adopt zz q --as-owner to allow the move; then write again.",
     );
   });
 });

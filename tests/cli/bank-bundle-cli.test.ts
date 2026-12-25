@@ -245,6 +245,14 @@ describe("o2b brain bank-export / bank-import", () => {
     expect(same.returncode).toBe(0);
     expect(same.stdout).toContain("preferences: restored 0 of 1, kept 1, failed 0");
     expect(same.stdout).toContain("pref-carried-rule: kept as this brain holds it");
+    expect(same.stdout).toContain("--trusted-restore --as-owner");
+    const older = await bundle({ revision: 1 });
+    const ahead = await runCli(["brain", "bank-import", older], { env });
+    expect(ahead.returncode).toBe(0);
+    expect(ahead.stdout).toContain("pref-carried-rule: kept as this brain holds it");
+    expect(ahead.stdout).not.toContain("--trusted-restore");
+    const refused = await runCli(["brain", "bank-import", older, "--trusted-restore"], { env });
+    expect(refused.stdout).toContain("pref-carried-rule: revision_conflict");
     expect(readFileSync(page, "utf8")).toBe(before);
 
     const other = await runCli(

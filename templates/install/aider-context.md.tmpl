@@ -56,20 +56,22 @@ When the board needs a change that is the owner's alone (ending a
 notice, moving an item to its project, adopting a group, naming or
 ordering projects), do not stop at saying you cannot: give the owner
 the exact command to type, with the token and the project filled in.
+`--as-owner` is the owner's statement that the owner makes the call:
+only the owner types it, never an agent in a command it runs.
 
 | Change | Owner action or command |
 | --- | --- |
 | Mark a notice seen | Seen check-mark control on the pulse web page |
-| Answer an item | `o2b brain pulse answer <token> <text>` |
-| Close an item or end a notice | `o2b brain pulse done <token>` |
-| Withdraw an item | `o2b brain pulse withdraw <token>` |
-| Reopen a closed item | `o2b brain pulse reopen <token> --reason <text>` |
-| Declare a checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key>` |
-| Rename a project's letters | `o2b brain pulse rename <old> <new>` |
-| Set or clear a display name | `o2b brain pulse name <project> <name>` / `--clear` |
-| Order projects | `o2b brain pulse order <project>...` / `--clear` |
-| Adopt a 2.2.0 group | `o2b brain pulse adopt <key> <project\|q>` |
-| Move one item to a project | `o2b brain pulse move <token> <project\|q>` |
+| Answer an item | `o2b brain pulse answer <token> <text> --as-owner` |
+| Close an item or end a notice | `o2b brain pulse done <token> --as-owner` |
+| Withdraw an item | `o2b brain pulse withdraw <token> --as-owner` |
+| Reopen a closed item | `o2b brain pulse reopen <token> --reason <text> --as-owner` |
+| Declare a checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key> --as-owner` |
+| Rename a project's letters | `o2b brain pulse rename <old> <new> --as-owner` |
+| Set or clear a display name | `o2b brain pulse name <project> --as-owner -- <name>` / `o2b brain pulse name <project> --clear --as-owner` |
+| Order projects | `o2b brain pulse order <project>... --as-owner` / `o2b brain pulse order --clear --as-owner` |
+| Adopt a 2.2.0 group | `o2b brain pulse adopt <key> <project\|q> --as-owner` |
+| Move one item to a project | `o2b brain pulse move <token> <project\|q> --as-owner` |
 
 ## Read access
 
