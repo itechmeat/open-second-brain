@@ -5,7 +5,9 @@
  * alone, so a start costs the same on a small brain and a large one.
  *
  * On a store the last bytes of each shard of the present and the previous
- * month are read. What is shown comes from the shared partition alone. Of
+ * month are read. What is shown comes from the shared partition alone, and
+ * is judged again: a page of the vault or a decision may have been marked
+ * private since the record that names it was written. Of
  * the handoffs and digests of the private one only their session and time
  * are taken, and only when there is something of this project to show: that a
  * session left a private record still counts, and where that cannot be known
@@ -19,12 +21,21 @@
  * handoffs and digests are whole.
  */
 
-import { closeSync, constants, fstatSync, openSync, readdirSync, readSync } from "node:fs";
-import { join } from "node:path";
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
 
 import { continuityLogDir, vaultContentJudge } from "../../src/core/audit/continuity/store.ts";
 import { listLogShardFiles, readLogDay } from "../../src/core/brain/log-jsonl.ts";
 import { readOwnRegularFile } from "../../src/core/fs/index.ts";
+import { pathIsInside } from "../../src/core/path-safety.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
   isTombstoned,
@@ -49,7 +60,11 @@ import {
 } from "../../src/core/store-engine/index.ts";
 import { sessionKey } from "../../src/core/text/index.ts";
 import type { FrontmatterMap } from "../../src/core/text/index.ts";
-import { parseFrontmatterTextWithNotices } from "../../src/core/vault.ts";
+import {
+  extractWikilinks,
+  parseFrontmatterTextWithNotices,
+  vaultNoteNames,
+} from "../../src/core/vault.ts";
 
 const MIB = 1024 * 1024;
 /** The newest part read of one shard of the log and of the stream that holds handoffs. */
@@ -60,7 +75,7 @@ export const RESUME_LEDGER_TAIL_BYTES = 8 * MIB;
 /** How many days of the log a vault without a store is read back. */
 const VAULT_LOG_DAYS = 7;
 /** How many handoff pages of a vault are read at most, the newest first. */
-const VAULT_HANDOFF_PAGES = 40;
+const VAULT_HANDOFF_PAGES = 400;
 const PAGE_MAX_BYTES = 256 * 1024;
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -76,7 +91,9 @@ export interface ResumeReads {
 /** Where to read, and until when. */
 export interface ResumeReadInput {
   /** The brain store, or the vault of a machine that has none in use. */
-  readonly from: { readonly kind: "store" } | { readonly kind: "vault"; readonly vault: string };
+  readonly from:
+    | { readonly kind: "store"; readonly vault: string | null }
+    | { readonly kind: "vault"; readonly vault: string };
   readonly device: string;
   /** The key of the project whose records and events may be shown. */
   readonly project: string;
@@ -98,7 +115,7 @@ interface Part<T> {
 export function readResumeFacts(input: ResumeReadInput): ResumeReads {
   const read =
     input.from.kind === "store"
-      ? storeParts(input, resolveConfiguredStoreRoot().root)
+      ? storeParts(input, resolveConfiguredStoreRoot().root, input.from.vault)
       : vaultParts(input, input.from.vault);
   const handoffs = part(read.handoffs);
   const events = part(read.events);
@@ -156,9 +173,17 @@ function months(now: Date): ReadonlyArray<string> {
 
 const LANE_KINDS: ReadonlySet<string> = new Set(["lane-entry", "lane-entry-remove"]);
 const HANDOFF_LANE = "handoffs";
+const DECISION_LANE = "decisions";
 
-function storeParts(input: ResumeReadInput, root: string): Parts {
+function storeParts(input: ResumeReadInput, root: string, vault: string | null): Parts {
   const { device, now, parse } = input;
+  const marked = privatePagesOf(vault);
+  /** A record of this project with what its pages say of it now. */
+  const judged = (record: ResumeRecord): ResumeRecord => {
+    if (record.private || record.project !== input.project) return record;
+    checkpointOf(input)();
+    return marked.namedBy(record) ? markOf(record) : record;
+  };
   const read = (
     partition: StorePartition,
     ref: StreamRef,
@@ -182,13 +207,19 @@ function storeParts(input: ResumeReadInput, root: string): Parts {
     }
     return { values: found.records, since };
   };
-  const handoffsOf = (partition: StorePartition): Part<ResumeRecord> => {
-    const { values, since } = read(
+  const lanePages = (partition: StorePartition, ...lanes: string[]): Part<StoreRecord> =>
+    read(
       partition,
       { stream: "events" },
       RESUME_EVENTS_TAIL_BYTES,
-      (record) => LANE_KINDS.has(record.kind) && record.body["lane"] === HANDOFF_LANE,
+      (record) => LANE_KINDS.has(record.kind) && lanes.includes(String(record.body["lane"])),
     );
+  let pages: Part<StoreRecord> | undefined;
+  const sharedPages = (lane: string): Part<StoreRecord> => {
+    pages ??= lanePages("shared", HANDOFF_LANE, DECISION_LANE);
+    return { ...pages, values: pages.values.filter((record) => record.body["lane"] === lane) };
+  };
+  const handoffsOf = ({ values, since }: Part<StoreRecord>): Part<ResumeRecord> => {
     // A newer version of a page, or its removal, may stand in what was not
     // read. It is newer than the version found, so one found where every
     // shard is whole is the present one.
@@ -209,7 +240,10 @@ function storeParts(input: ResumeReadInput, root: string): Parts {
     };
   };
   return {
-    handoffs: () => handoffsOf("shared"),
+    handoffs: () => {
+      const { values, since } = handoffsOf(sharedPages(HANDOFF_LANE));
+      return { values: values.map(judged), since };
+    },
     events: () => {
       const events = read(
         "shared",
@@ -219,17 +253,29 @@ function storeParts(input: ResumeReadInput, root: string): Parts {
           record.kind === LOG_EVENT_KIND && SHOWN[String(record.body["event_type"])] !== undefined,
         device,
       );
+      let open: ReadonlySet<string> | undefined;
       return {
         values: events.values.flatMap((record) => {
           const { timestamp, event_type: type, body } = record.body;
-          return eventOf(timestamp, type, body) ?? [];
+          const event = eventOf(timestamp, type, body);
+          if (event === null) return [];
+          if (event.text === null || event.project !== input.project) return [event];
+          const decision = decisionOf(body as Readonly<Record<string, unknown>>);
+          // Its page is written with the event: not among the pages that were
+          // read, it was removed, made private or cannot be judged.
+          if (decision !== null) open ??= openDecisions(sharedPages(DECISION_LANE));
+          if (decision !== null && !open!.has(decision)) return [];
+          return marked.namedIn(event.text) ? [] : [event];
         }),
         since: events.since,
       };
     },
-    digests: () => digestsOf("shared"),
+    digests: () => {
+      const { values, since } = digestsOf("shared");
+      return { values: values.map(judged), since };
+    },
     hidden: () => {
-      const parts = [handoffsOf("private"), digestsOf("private")] as const;
+      const parts = [handoffsOf(lanePages("private", HANDOFF_LANE)), digestsOf("private")] as const;
       const [a, b] = [parts[0].since, parts[1].since];
       return {
         values: parts.flatMap(({ values }) => values).map(markOf),
@@ -260,12 +306,8 @@ function markOf({ kind, at, session, project }: ResumeRecord): ResumeRecord {
   };
 }
 
-/** The present version of each handoff page written since `since`, a removed one left out. */
-function foldHandoffs(
-  records: ReadonlyArray<StoreRecord>,
-  since: string,
-  parse: ResumeReadInput["parse"],
-): ResumeRecord[] {
+/** The present version of each page of a lane, a tombstone for a removed one. */
+function foldPages(records: ReadonlyArray<StoreRecord>): RegisterSet<StoreRecord> {
   const pages = new RegisterSet<StoreRecord>();
   for (const record of prepareRecords(records).records) {
     const authority = recordAuthority(record);
@@ -277,13 +319,103 @@ function foldHandoffs(
       value: record.kind === "lane-entry" ? record : TOMBSTONE,
     });
   }
+  return pages;
+}
+
+/**
+ * The present version of each handoff page written since `since`. A page made
+ * private leaves the shared partition as a removed one does, and a device may
+ * hold no other part: a removed page is told as a private one is.
+ */
+function foldHandoffs(
+  records: ReadonlyArray<StoreRecord>,
+  since: string,
+  parse: ResumeReadInput["parse"],
+): ResumeRecord[] {
+  const pages = foldPages(records);
+  const recordOf = (page: StoreRecord): ResumeRecord | null => {
+    const { fields, text } = page.body;
+    if (typeof fields !== "object" || fields === null || typeof text !== "string") return null;
+    return handoffOf(fields as FrontmatterMap, text, parse);
+  };
   return pages.keys().flatMap((entry) => {
     const page = pages.get(entry)?.value;
-    if (page === null || page === undefined || timeOf(page.hlc) < since) return [];
-    const { fields, text } = page.body;
-    if (typeof fields !== "object" || fields === null || typeof text !== "string") return [];
-    return handoffOf(fields as FrontmatterMap, text, parse) ?? [];
+    if (page === null || page === undefined) {
+      const before = records.findLast(
+        (record) => record.kind === "lane-entry" && record.body["entry"] === entry,
+      );
+      const removed = before === undefined ? null : recordOf(before);
+      return removed === null ? [] : [markOf(removed)];
+    }
+    return timeOf(page.hlc) < since ? [] : (recordOf(page) ?? []);
   });
+}
+
+/** The ids of the decisions whose present page is open. */
+function openDecisions({ values, since }: Part<StoreRecord>): ReadonlySet<string> {
+  const pages = foldPages(values);
+  return new Set(
+    pages.keys().filter((entry) => {
+      const page = pages.get(entry)?.value;
+      if (page === null || page === undefined || since === null) return false;
+      const { fields } = page.body;
+      return typeof fields === "object" && fields !== null && timeOf(page.hlc) >= since
+        ? !isMarkedPrivate(fields as FrontmatterMap)
+        : false;
+    }),
+  );
+}
+
+function isMarkedPrivate(fields: FrontmatterMap): boolean {
+  return remoteDenyVisibilityTokens(fields).includes(REMOTE_DENY_VISIBILITY_TOKEN);
+}
+
+/** The path of a page inside a text, with no blank in it. */
+const PAGE_PATH = /[^\s()[\]<>"'`|]+\.md\b/gi;
+
+/** What of the texts and files of a record is a private page of the vault. */
+interface PrivatePages {
+  readonly namedIn: (text: string) => boolean;
+  readonly namedBy: (record: ResumeRecord) => boolean;
+}
+
+/**
+ * The private pages of `vault` that a text names by path or a link by path,
+ * name or alias, or that a session changed. The vault is walked for the first link alone.
+ */
+function privatePagesOf(vault: string | null): PrivatePages {
+  if (vault === null) return { namedIn: () => false, namedBy: () => false };
+  const names = vaultNoteNames(vault);
+  const known = new Map<string, boolean>();
+  const isPrivate = (path: string): boolean => {
+    let found = known.get(path);
+    if (found === undefined) {
+      const text = readOwnRegularFile(path, PAGE_MAX_BYTES);
+      // One that is there and cannot be read cannot be judged.
+      found =
+        text === null
+          ? existsSync(path)
+          : isMarkedPrivate(parseFrontmatterTextWithNotices(text)[0]);
+      known.set(path, found);
+    }
+    return found;
+  };
+  const inVault = (file: string): boolean => {
+    const path = resolve(vault, file);
+    return pathIsInside(path, vault) && isPrivate(path);
+  };
+  const namedIn = (text: string): boolean =>
+    (text.match(PAGE_PATH) ?? []).some(inVault) ||
+    extractWikilinks(text).some((target) =>
+      names
+        .named(target.replaceAll("\\", "/").replace(/\.md$/i, ""))
+        .some((page) => isPrivate(join(vault, page))),
+    );
+  return {
+    namedIn,
+    namedBy: ({ request, nextSteps, files }) =>
+      files.some(inVault) || [request ?? "", ...nextSteps].some(namedIn),
+  };
 }
 
 /** Text a page marks private inside itself. */
@@ -295,9 +427,7 @@ function handoffOf(
   parse: ResumeReadInput["parse"],
 ): ResumeRecord | null {
   if (isTombstoned(fields)) return null;
-  const hidden =
-    remoteDenyVisibilityTokens(fields).includes(REMOTE_DENY_VISIBILITY_TOKEN) ||
-    PRIVATE_REGION.test(text);
+  const hidden = isMarkedPrivate(fields) || PRIVATE_REGION.test(text);
   return parse.handoffRecord({ fields, text, private: hidden });
 }
 
@@ -345,11 +475,14 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
   // Only what the block may show is judged: a link that is no path walks the
   // vault once for the names of its notes.
   const belongsInPrivate = vaultContentJudge(vault);
+  const marked = privatePagesOf(vault);
   const judged = (record: ResumeRecord | null, content: unknown): ResumeRecord[] => {
     if (record === null) return [];
-    if (record.private || record.project !== input.project) return [record];
+    if (record.private) return [record];
+    // One of another project holds back what its session left in this one.
+    if (record.kind === "digest" && record.project !== input.project) return [record];
     checkpoint();
-    return [{ ...record, private: belongsInPrivate(content) }];
+    return [{ ...record, private: belongsInPrivate(content) || marked.namedBy(record) }];
   };
   return {
     handoffs: () => {
@@ -362,10 +495,18 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
       let whole = true;
       const values = read.flatMap((name) => {
         checkpoint();
-        const text = readOwnRegularFile(join(dir, name), PAGE_MAX_BYTES, { whole: true });
-        // A page that cannot be read may be the one its session left.
+        const path = join(dir, name);
+        const text = readOwnRegularFile(path, PAGE_MAX_BYTES, { whole: true });
+        // A page that cannot be read may be the one its session left. The
+        // head of a long one still names the session.
         whole &&= text !== null;
-        if (text === null) return [];
+        if (text === null) {
+          const head = readOwnRegularFile(path, PAGE_MAX_BYTES);
+          if (head === null) return [];
+          const [fields, body] = parseFrontmatterTextWithNotices(head);
+          const long = handoffOf(fields, body, parse);
+          return long === null ? [] : [markOf(long)];
+        }
         const [fields, body] = parseFrontmatterTextWithNotices(text);
         return judged(handoffOf(fields, body, parse), { fields, body });
       });
@@ -393,7 +534,7 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
           if (event === null) return [];
           if (event.text === null || event.project !== input.project) return [event];
           checkpoint();
-          return belongsInPrivate(body) ? [] : [event];
+          return belongsInPrivate(body) || marked.namedIn(event.text) ? [] : [event];
         });
       });
       return { values, since: from };
@@ -429,15 +570,17 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
 
 /** Whether an event is of a decision whose page is marked private, or not there to tell. */
 function namesPrivateDecision(vault: string, body: Readonly<Record<string, unknown>>): boolean {
-  const link = body["decision"];
-  const id = typeof link === "string" ? /^\[\[([^\]/\\|]+)\]\]$/.exec(link)?.[1] : undefined;
-  if (id === undefined) return false;
+  const id = decisionOf(body);
+  if (id === null) return false;
   const path = join(vault, "Brain", "decisions", `${id}.md`);
   const text = readOwnRegularFile(path, PAGE_MAX_BYTES, { whole: true });
-  if (text === null) return true;
-  return remoteDenyVisibilityTokens(parseFrontmatterTextWithNotices(text)[0]).includes(
-    REMOTE_DENY_VISIBILITY_TOKEN,
-  );
+  return text === null || isMarkedPrivate(parseFrontmatterTextWithNotices(text)[0]);
+}
+
+/** The id of the decision an event is of, `null` for any other event. */
+function decisionOf(body: Readonly<Record<string, unknown>>): string | null {
+  const link = body["decision"];
+  return typeof link === "string" ? (/^\[\[([^\]/\\|]+)\]\]$/.exec(link)?.[1] ?? null) : null;
 }
 
 /** The files of a folder, none when it is not there; any other failure is the caller's. */

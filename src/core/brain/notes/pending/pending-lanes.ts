@@ -412,8 +412,13 @@ export function settledEntryIsPrivate(vault: string, write: SettledWrite): boole
   if (!lanePageExists(vault, path)) return true;
   // The reason is judged as it is told: without its private regions.
   const [{ retired_reason: _, ...fields }, body] = parseLanePage(vault, path);
-  const told = { target, reason: reason.replaceAll(PRIVATE_REGION_PLACEHOLDER, "") };
-  return isPrivateEntry(vault, fields, body) || isPrivateEntry(vault, told, "");
+  const told = {
+    target,
+    reason: reason.replaceAll(PRIVATE_REGION_PLACEHOLDER, ""),
+    // The judge knows a path only as a text of its own.
+    paths: reason.match(/[^\s()[\]<>"'`|]+\.md\b/gi) ?? [],
+  };
+  return isPrivateEntry(vault, { ...fields, told }, body);
 }
 
 /**

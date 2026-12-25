@@ -121,7 +121,7 @@ async function projectBlock(
     { readResumeFacts },
     { sessionKey, sessionStamp },
     { existsSync, realpathSync },
-    { relative, sep },
+    { dirname, join, relative, sep },
     { pathIsInside },
   ] = await Promise.all([
     import("../src/core/project-history/index.ts"),
@@ -164,9 +164,24 @@ async function projectBlock(
       })
     : [];
 
+  /** `path` with the links of its folders followed, as far as they are there. */
+  const followed = (path: string): string => {
+    for (let at = path; ; at = dirname(at)) {
+      try {
+        return join(realpathSync.native(at), relative(at, path));
+      } catch {
+        if (dirname(at) === at) return path;
+      }
+    }
+  };
+  const inVault = (path: string): boolean =>
+    pathIsInside(path, target.vault) || pathIsInside(followed(path), followed(target.vault));
+
   const now = new Date();
   const reads = readResumeFacts({
-    from: isStoreOnly({ vault }) ? { kind: "store" } : { kind: "vault", vault: target.vault },
+    from: isStoreOnly({ vault })
+      ? { kind: "store", vault }
+      : { kind: "vault", vault: target.vault },
     device: device ?? "",
     project: project.key,
     now,
@@ -189,7 +204,7 @@ async function projectBlock(
       branches: () => history.readLocalBranches(cwd, late()),
       holdsCommit: (id) => history.holdsCommit(cwd, id, late()),
       // Whether a page of the vault that is gone was private cannot be told.
-      gone: (path) => !pathIsInside(path, target.vault) && !existsSync(path),
+      gone: (path) => !existsSync(path) && !inVault(path),
     },
     ...reads,
   });

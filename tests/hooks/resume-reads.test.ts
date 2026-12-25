@@ -15,7 +15,8 @@ import { writeHandoffNote } from "../../src/core/delivery/handoff.ts";
 import { openProjectHistory } from "../../src/core/project-history/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { bodyChecksum, partitionDir } from "../../src/core/store-engine/index.ts";
-import { removeLanePage } from "../../src/core/store/lane-pages.ts";
+import { parseLanePage, removeLanePage, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { sessionKey } from "../../src/core/text/index.ts";
 import { newUlid } from "../../src/core/store/ulid.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
@@ -68,7 +69,7 @@ function asDevice(device: string, state: string, write: () => unknown): void {
 
 const read = (over: "store" | "vault", vault: string, now = new Date()) =>
   readResumeFacts({
-    from: over === "store" ? { kind: "store" } : { kind: "vault", vault },
+    from: { kind: over, vault },
     device: DEVICE,
     now,
     deadline: Date.now() + 60_000,
@@ -106,7 +107,8 @@ describe("the reads of a session start", () => {
     const { vault, storeRoot } = machine("store");
     const path = handoff(vault, "session-a", "the removed plan");
     asDevice(OTHER, "state-other", () => removeLanePage(vault, path, SNAPSHOT_GATE));
-    expect(read("store", vault).records).toEqual([]);
+    // That a page was there is still known, and holds back what its session says later.
+    expect(read("store", vault).records).toMatchObject([{ private: true, request: null }]);
     growShard(storeRoot, OTHER);
     const facts = read("store", vault);
     expect(facts.records).toEqual([]);
@@ -145,6 +147,26 @@ describe("the reads of a session start", () => {
     const facts = read("vault", vault);
     expect(facts.records.map((record) => record.request)).toEqual(["the plan"]);
     expect(facts.recordsSince).toBeNull();
+  });
+
+  test("on a vault a long page still tells whose it is, and an old one is among many read", () => {
+    const { vault } = machine("vault");
+    const long = handoff(vault, "session-a", "the plan");
+    appendFileSync(long, "x".repeat(300 * 1024));
+    const old = new Date(Date.now() - 2 * DAY_MS);
+    const [fields, body] = parseLanePage(vault, handoff(vault, "session-b", "old plan", old));
+    writeLanePage(
+      vault,
+      join(dirname(long), `${old.toISOString().slice(0, 10)}-session-b.md`),
+      { ...fields, visibility: "private" },
+      body,
+      { overwrite: true },
+    );
+    for (let i = 0; i < 60; i++) handoff(vault, `session-n${i}`, "later");
+    const held = read("vault", vault).records.filter((record) => record.private);
+    expect(held.map((record) => record.session).toSorted()).toEqual(
+      ["session-a", "session-b"].map(sessionKey).toSorted(),
+    );
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(

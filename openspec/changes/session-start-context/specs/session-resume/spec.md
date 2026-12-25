@@ -72,7 +72,7 @@ A session whose end was not recorded SHALL be shown only after 30 minutes withou
 
 ### Requirement: The block is bounded in time and fails silently
 
-For the block the hook SHALL read only the newest part of the log and of the digests, and SHALL stop adding sections once its time is used up. A failure SHALL leave the start without the block and SHALL cost no report of a settled write, and the hook SHALL end with exit code 0 on any failure. The block SHALL be on by default and SHALL be turned off by `project_resume_enabled: "false"` or its environment variable. The hook SHALL deliver nothing to a child session or an automated run. Handoffs and digests marked private SHALL NOT be shown, and neither SHALL any other handoff or digest of a session that has a handoff marked private, a handoff that was removed, or one whose removal the hook could not have read. On a vault without a store the hook SHALL show no handoff, digest or event that a store would keep in its private partition, and no decision whose page is private or missing. It SHALL NOT name a file of the vault as gone.
+For the block the hook SHALL read only the newest part of the log and of the digests, and SHALL stop adding sections once its time is used up. A failure SHALL leave the start without the block and SHALL cost no report of a settled write, and the hook SHALL end with exit code 0 on any failure. The block SHALL be on by default and SHALL be turned off by `project_resume_enabled: "false"` or its environment variable. The hook SHALL deliver nothing to a child session or an automated run. Handoffs and digests marked private SHALL NOT be shown, and neither SHALL any other handoff or digest of a session that has a handoff marked private, a handoff that was removed, or one whose removal the hook could not have read. The hook SHALL show no handoff, digest or event whose text names by link or path a page of the vault that is marked private when the session starts, and no decision whose page is private or missing then. On a vault without a store it SHALL also show no handoff, digest or event that a store would keep in its private partition. It SHALL NOT name a file of the vault as gone.
 
 #### Scenario: Turned off
 - **WHEN** `project_resume_enabled` is false and settled writes are not reported
@@ -84,8 +84,8 @@ For the block the hook SHALL read only the newest part of the log and of the dig
 
 #### Scenario: A session goes on after its handoff was marked private
 - **WHEN** the owner marks the handoff of a session private and the session leaves another one on the next day
-- **THEN** the block holds neither of them, and no digest of that session
+- **THEN** the block holds neither of them, and no digest of that session, on a device without the private partition too
 
 #### Scenario: A note that names a private page
-- **WHEN** a note, a digest or a handoff names a private page, over a store or over a vault without one
+- **WHEN** a note, a digest or a handoff names a page that is private when the session starts, marked before or after it was written, over a store or over a vault without one
 - **THEN** none of its text is in the block

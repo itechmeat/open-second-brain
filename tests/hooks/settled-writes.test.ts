@@ -338,6 +338,11 @@ for (const over of ["store", "vault"] as const) {
       reject(await stage("Notes/Three.md"), "Daily/clinic.md");
       const said = (await start()) ?? "";
       expect(said.match(/Settled: a private note, staged [\d-]+, was rejected\./g)).toHaveLength(3);
+      reject(await stage("Notes/Four.md"), "repeats Daily/clinic.md on the visit");
+      reject(await stage("Notes/Five.md"), "repeats [the visit](Daily/clinic.md)");
+      const more = (await start()) ?? "";
+      expect(more.match(/Settled: a private note, staged [\d-]+, was rejected\./g)).toHaveLength(2);
+      expect(more).not.toMatch(/clinic|visit|Notes/);
       expect(said).not.toMatch(/clinic|visit|Notes/);
     });
 

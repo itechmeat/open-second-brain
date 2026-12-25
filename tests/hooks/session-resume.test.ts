@@ -10,6 +10,7 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -23,7 +24,7 @@ import { writeHandoffNote } from "../../src/core/delivery/handoff.ts";
 import { openProjectHistory } from "../../src/core/project-history/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
-import { parseLanePage, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { listLaneFiles, parseLanePage, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { sessionKey } from "../../src/core/text/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { checkout, commit, git } from "../helpers/checkout-fixture.ts";
@@ -380,10 +381,12 @@ for (const over of ["store", "vault"] as const) {
       privatePage("clinic");
       await note(90, "asked about [[Daily/clinic]] results");
       await note(89, "rang [[clinic]] again");
+      await note(89, "read Daily/clinic.md on the visit");
+      await note(89, "read [the visit](Daily/clinic.md)");
       await note(88, "a plain step");
       const noted = (await start()) ?? "";
       expect(noted).toContain("a plain step");
-      expect(noted).not.toContain("clinic");
+      expect(noted).not.toMatch(/clinic|visit/);
 
       appendSessionSummary(env.vault, {
         sessionId: "session-digest",
@@ -399,6 +402,43 @@ for (const over of ["store", "vault"] as const) {
 
       await handoff(40, "tidy [[a page nobody wrote]]", { session: "session-open" });
       expect(await start()).toContain("Request: tidy [[a page nobody wrote]]");
+    });
+
+    test("what was marked private after the record that names it was written is not told either", async () => {
+      const page = privatePage("clinic");
+      writeFileSync(page, "open\n");
+      recordDecision(env.vault, {
+        title: "Which ward",
+        chosen: "the north one",
+        assumption: "it is near",
+        agent: "agent-a",
+        now: ago(90),
+        origin: { project: "app-one", writerSession: sessionKey(EARLIER) },
+      });
+      await note(89, "asked about [[Daily/clinic]] results");
+      await note(88, "a plain step");
+      const before = (await start()) ?? "";
+      expect(before).toMatch(/ward[^]*clinic[^]*a plain step/);
+
+      privatePage("clinic");
+      const decisions = join(env.vault, "Brain", "decisions");
+      const [decided] = listLaneFiles(env.vault, decisions);
+      const path = join(decisions, decided!);
+      const [fields, body] = parseLanePage(env.vault, path);
+      writeLanePage(env.vault, path, { ...fields, visibility: "private" }, body, {
+        overwrite: true,
+      });
+      const after = (await start()) ?? "";
+      expect(after).toContain("a plain step");
+      expect(after).not.toMatch(/ward|clinic/);
+
+      writeFileSync(page, "open\n");
+      await handoff(60, "write up [[clinic]]", { session: "session-links" });
+      expect(await start()).toContain("write up");
+      await handoff(50, "the visit", { session: "session-wrote", wrote: page });
+      expect(await start()).toContain("the visit");
+      privatePage("clinic");
+      expect(await start()).not.toMatch(/write up|the visit/);
     });
 
     test("a session whose handoff the owner made private has no later handoff or digest shown", async () => {
@@ -418,8 +458,21 @@ for (const over of ["store", "vault"] as const) {
       const block = (await start()) ?? "";
       expect(block).toContain("Newest commits:");
       expect(block).not.toMatch(/hidden|Last (?:handoff|digest)/);
+      if (over === "store") {
+        // A device that holds no private partition sees only that the page left.
+        renameSync(join(env.storeRoot, "private"), join(env.parent, "elsewhere"));
+        expect(await start()).not.toMatch(/hidden|Last (?:handoff|digest)/);
+        renameSync(join(env.parent, "elsewhere"), join(env.storeRoot, "private"));
+      }
       await handoff(120, "the plan of another", { session: "session-other" });
       expect(await start()).toContain("Request: the plan of another");
+    });
+
+    test("a session that worked on another project from a private page has nothing shown in this one", async () => {
+      privatePage("clinic");
+      await handoff(30 * 60, "the surgery of [[Daily/clinic]]", { project: "app-two" });
+      await handoff(60, "the surgery, part two");
+      expect(await start()).not.toContain("surgery");
     });
 
     test.if(over === "vault")(
@@ -438,7 +491,7 @@ for (const over of ["store", "vault"] as const) {
         expect(await start()).not.toContain("clinic");
         mkdirSync(join(env.vault, "Archive"), { recursive: true });
         const decisions = join(env.vault, "Brain", "decisions");
-        const [page] = readdirSync(decisions).filter((name) => name.endsWith(".md"));
+        const page = readdirSync(decisions).find((name) => name.endsWith(".md"));
         renameSync(join(decisions, page!), join(env.vault, "Archive", "moved.md"));
         const block = await start();
         expect(block).toContain("a plain step");
@@ -461,6 +514,12 @@ for (const over of ["store", "vault"] as const) {
       const block = await start(around, inRepository);
       expect(block).toContain("Request: the tidying");
       expect(block).not.toMatch(/clinic|gone/);
+      if (process.platform === "win32") return;
+      const link = join(temp, "brain");
+      symlinkSync(env.vault, link);
+      const linked = await start(around, { env: { ...inRepository.env, VAULT_DIR: link } });
+      expect(linked).toContain("Request: the tidying");
+      expect(linked).not.toMatch(/clinic|gone/);
     });
 
     test("turned off, with the prompt memory deferred, in a child session and in an automated run it says nothing", async () => {
