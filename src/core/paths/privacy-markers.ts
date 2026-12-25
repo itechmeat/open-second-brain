@@ -265,7 +265,7 @@ export function declaresVisibilityUnclearly(
     // in a list it is a tag or another name of the page.
     if (sign === undefined && !item?.startsWith("?")) continue;
     const key = spelled!.toLowerCase();
-    const value = rest?.trim() ?? "";
+    const value = valueOf(rest);
     // `- Access: from 9` in a list of opening hours: a marker with a value that
     // is all there and plain, and that reserves nothing in any head.
     if (key !== "visibility" && value !== "" && !unclearValue(key, value)) continue;
@@ -340,9 +340,15 @@ function closedHead(lines: ReadonlyArray<string>, from = 0): string[] {
   return head.filter((line, at) => {
     const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());
     if (declared === null || declared[5] === undefined) return false;
-    const [key, value] = [declared[4]!.toLowerCase(), declared[6]!.trim()];
+    const [key, value] = [declared[4]!.toLowerCase(), valueOf(declared[6])];
     return value === "" ? !listsPlainValues(key, at + 1) : unclearValue(key, value);
   });
+}
+
+/** What stands after a key on its line; nothing when a comment does: the value is on the lines below. */
+function valueOf(rest: string | undefined): string {
+  const value = rest?.trim() ?? "";
+  return value.startsWith("#") ? "" : value;
 }
 
 /**
