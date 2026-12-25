@@ -7,13 +7,15 @@
  * private reaches a page.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { isoWeek } from "../../../src/core/view/pages.ts";
+import { isoWeek, isViewInput } from "../../../src/core/view/pages.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import { catchUpWhere } from "../../../src/core/store/catch-up.ts";
+import { LEDGER_ROW_KIND } from "../../../src/core/store/constants.ts";
 import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference, seedSetting } from "./fixtures/seed.ts";
@@ -310,6 +312,46 @@ describe("view pages", () => {
     expect(ruleLine).toBeGreaterThan(-1);
     const dayHeading = lines.slice(0, ruleLine).findLast((l) => l.startsWith("## "));
     expect(dayHeading).toContain("2026-11-05");
+  });
+
+  test("the read of a render keeps no ledger row, and the pages are those of a store without one", () => {
+    seed();
+    render();
+    const paths = (readdirSync(m.view("dev-a"), { recursive: true }) as string[]).filter((path) =>
+      path.endsWith(".md"),
+    );
+    const without = paths.map((path) => [path, page(path)]);
+    for (let i = 0; i < 3; i++) {
+      clock += 1000;
+      appendRecord(
+        a,
+        {
+          partition: "shared",
+          stream: "ledgers",
+          ledger: "continuity",
+          kind: LEDGER_ROW_KIND,
+          agent: "seed",
+          body: { row: { kind: "context_injected", at: i } },
+        },
+        { now },
+      );
+    }
+    const seen: string[] = [];
+    const read = catchUpWhere(
+      a,
+      (record) => {
+        seen.push(record.kind);
+        return isViewInput(record, VIEW_TOPICS);
+      },
+      now,
+    );
+    expect(seen.filter((kind) => kind === LEDGER_ROW_KIND)).toHaveLength(3);
+    const kept = [...read.records.values()].flat().map((record) => record.kind);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept).not.toContain(LEDGER_ROW_KIND);
+    rmSync(m.view("dev-a"), { recursive: true });
+    render();
+    expect(paths.map((path) => [path, page(path)])).toEqual(without);
   });
 
   test("ISO weeks: the year boundary belongs to the week's Thursday", () => {

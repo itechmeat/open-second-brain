@@ -107,6 +107,22 @@ describe("a folder that came with a link to a brain", () => {
     expect(await sessionStart("three", at(own))).not.toContain("systemMessage");
   });
 
+  test.each([
+    ["no rule", null],
+    ["a rule", "Rule: keep the changelog short."],
+  ])("a start with the prompt memory deferred and %s tells the person too", async (_, rule) => {
+    env["OPEN_SECOND_BRAIN_PROMPT_MEMORY"] = "deferred";
+    if (rule !== null) writeFileSync(join(vault, "Brain", "standing-rules.md"), `${rule}\n`);
+    const answer = JSON.parse(await sessionStart("one")) as {
+      systemMessage?: string;
+      hookSpecificOutput?: { additionalContext?: string };
+    };
+    expect(answer.systemMessage).toContain("project link");
+    const context = answer.hookSpecificOutput?.additionalContext ?? "";
+    expect(context.includes(String(rule))).toBe(rule !== null);
+    expect(context).not.toContain("project link");
+  });
+
   test("a command at a terminal says it once beside its answer", async () => {
     const before = Object.getOwnPropertyDescriptor(process.stderr, "isTTY");
     Object.defineProperty(process.stderr, "isTTY", { value: true, configurable: true });

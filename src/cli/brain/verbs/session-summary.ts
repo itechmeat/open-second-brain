@@ -50,7 +50,7 @@ function asStringArray(value: string | boolean | string[] | undefined): Readonly
   return Array.isArray(value) ? value : [];
 }
 
-function writeSummary(argv: string[]): number {
+async function writeSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
     session: { type: "string" },
@@ -65,7 +65,9 @@ function writeSummary(argv: string[]): number {
   const session = typeof flags["session"] === "string" ? flags["session"].trim() : "";
   if (session.length === 0) return usageError("brain session-summary write: --session is required");
 
-  const vault = brainVerbContext(flags).vault;
+  const { config, vault } = brainVerbContext(flags);
+  const { commandCheckout } = await import("../checkout.ts");
+  const { project, workspace } = await commandCheckout(process.cwd(), vault, config);
   try {
     const digest = appendSessionSummary(vault, {
       sessionId: session,
@@ -75,6 +77,8 @@ function writeSummary(argv: string[]): number {
       nextSteps: asStringArray(flags["next-step"]),
       sourceTurnIds: asStringArray(flags["turn"]),
       ...(typeof flags["host"] === "string" ? { host: flags["host"] } : {}),
+      ...(project !== undefined ? { project } : {}),
+      workspace,
     });
     return emit(
       flags,

@@ -28,7 +28,7 @@
  */
 
 import { createHash, type Hash } from "node:crypto";
-import { type BigIntStats, closeSync, lstatSync, readSync } from "node:fs";
+import { type BigIntStats, closeSync, fstatSync, lstatSync, readSync } from "node:fs";
 import { join } from "node:path";
 
 import { sameDevIno } from "../../fs/index.ts";
@@ -47,7 +47,14 @@ import { COMPACTED_KIND } from "../../store-engine/index.ts";
 import { BLOB_REF_KEY, type StorePartition } from "../../store-engine/index.ts";
 import { legacyFloorStore, legacyStoreResources, noteRootClock } from "../clock-floor.ts";
 import type { StoreRecord } from "../../store-engine/index.ts";
-import { fromCaller, replacedShards, rethrowCaller, scanShard, shardScanGap } from "../reader.ts";
+import {
+  fromCaller,
+  replacedShards,
+  rethrowCaller,
+  scanShard,
+  shardScanGap,
+  type PassOver,
+} from "../reader.ts";
 import type {
   Compaction,
   ReadRecord,
@@ -100,6 +107,19 @@ export interface StreamRead {
    * arrival of a blob can fall between the two answers.
    */
   readonly pendingKinds: ReadonlyMap<string, number>;
+  /**
+   * Only for a read with `tailBytes`: the shards of which it read the end
+   * alone. What stands before is unknown to the caller, not absent.
+   */
+  readonly cut?: ReadonlyArray<CutShard>;
+}
+
+/** A shard read from inside it. */
+export interface CutShard {
+  /** Its partition-relative path. */
+  readonly rel: string;
+  /** The clock of the first record read of it, kept or not; `null` when it gave none. */
+  readonly begins: string | null;
 }
 
 export interface StreamReadOptions {
@@ -136,8 +156,24 @@ export interface StreamReadOptions {
    * records up to the shard's end.
    */
   readonly until?: ReadonlyMap<string, number>;
+  /**
+   * Read only the end of each shard: the whole lines that start in its last
+   * `tailBytes` bytes, as large as the shard was when it was opened
+   * ({@link tailStart}). For a reader with a time limit that wants the
+   * newest records and can do without the rest; the shards read in part are
+   * named in `cut`. Such a read says nothing about the stream as a whole,
+   * so it goes round the engine's stream read, records no seen shard and
+   * trusts no verified prefix. Not combined with `tails` or `until`.
+   */
+  readonly tailBytes?: number;
   /** The state folders of the reading machine (default: this process's). */
   readonly dirs?: StateDirs | undefined;
+  /**
+   * The clock of a line `keep` would drop, so the line need not be parsed
+   * (`reader.ts` `PassOver`), or `null`. A reader that names it returns what
+   * it returns without it; a read through `tails` does not ask it.
+   */
+  readonly passOver?: PassOver;
 }
 
 /**
@@ -206,6 +242,10 @@ export interface ShardTail {
  * the caller's fold holds anyway, not a parsed copy of the stream.
  */
 export type ShardTails = Map<string, ShardTail>;
+
+/** Chunk size the start of a tail is looked for in. */
+const TAIL_CHUNK_BYTES = 1 << 16;
+const NEWLINE = 0x0a;
 
 /** Chunk size the checksum reads in. */
 const PREFIX_CHUNK_BYTES = 1 << 20;
@@ -301,6 +341,7 @@ function scanKeeping(
   checkpoint: (() => void) | undefined,
   dirs: StateDirs | undefined,
   until?: number,
+  passOver?: PassOver,
 ): ShardPass {
   const records: ReadRecord[] = [];
   let anyPending = 0;
@@ -309,6 +350,7 @@ function scanKeeping(
     dirs,
     ...(offset > 0 ? { offset } : {}),
     ...(until !== undefined ? { until } : {}),
+    ...(passOver !== undefined ? { passOver } : {}),
   };
   const scan = scanShard(path, options, (r) => {
     if (checkpoint !== undefined) fromCaller(checkpoint);
@@ -439,6 +481,41 @@ function readShardWithTails(
     compactions: pass.compactions,
   });
   return pass;
+}
+
+/** Where a read of the end of a shard begins, and the size it was taken at. */
+interface TailSpan {
+  readonly start: number;
+  readonly size: number;
+}
+
+/**
+ * The first line start in the last `tailBytes` bytes of the shard, or its
+ * size when no line starts there. Found in the bytes: a line start is the
+ * start of the shard or the byte after a newline. The caller reads up to
+ * `size`, so a line appended meanwhile neither moves the bound nor joins
+ * the answer. `null` for a shard the guarded opener refuses.
+ */
+function tailStart(path: string, partitionRoot: string, tailBytes: number): TailSpan | null {
+  const fd = openRegularFileForRead(path, partitionRoot);
+  if (fd === null) return null;
+  try {
+    const size = fstatSync(fd).size;
+    const bound = size - tailBytes;
+    if (bound <= 0) return { start: 0, size };
+    const chunk = Buffer.alloc(TAIL_CHUNK_BYTES);
+    // From the byte before the bound: a newline there makes the bound a line start.
+    for (let position = bound - 1; position < size;) {
+      const n = readSync(fd, chunk, 0, Math.min(chunk.length, size - position), position);
+      if (n === 0) break;
+      const at = chunk.subarray(0, n).indexOf(NEWLINE);
+      if (at >= 0) return { start: position + at + 1, size };
+      position += n;
+    }
+    return { start: size, size };
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** Month of a shard file name, `<YYYY-MM>[.<suffix>].jsonl`. */
@@ -655,7 +732,8 @@ export function readStreamRecords(
   ref: StreamRef,
   options: StreamReadOptions = {},
 ): StreamRead {
-  if (options.tails === undefined) {
+  const { tailBytes } = options;
+  if (options.tails === undefined && tailBytes === undefined) {
     const delegated = readStreamRecordsEngineAdapter(root, partition, ref, options);
     if (delegated !== null) return delegated;
   }
@@ -682,6 +760,7 @@ export function readStreamRecords(
   let skippedPending = false;
   const pendingKinds = new Map<string, number>();
   const seenBlobs = new Set<string>();
+  const cut: CutShard[] = [];
   for (const shard of shards) {
     if (options.device !== undefined && shard.device !== options.device) continue;
     if (options.month !== undefined && !options.month(monthOf(shard.rel))) continue;
@@ -690,16 +769,24 @@ export function readStreamRecords(
     options.checkpoint?.();
     let read: ShardPass;
     try {
+      const span = tailBytes === undefined ? null : tailStart(shard.path, partitionRoot, tailBytes);
+      let begins: string | null = null;
+      const { keep } = options;
+      const noted = (record: StoreRecord): boolean => {
+        begins ??= record.hlc;
+        return keep?.(record) ?? true;
+      };
       read =
         options.tails === undefined || until !== undefined
           ? scanKeeping(
               shard.path,
               partitionRoot,
-              0,
-              options.keep,
+              span?.start ?? 0,
+              span === null ? keep : noted,
               options.checkpoint,
               options.dirs,
-              until,
+              span?.size ?? until,
+              options.passOver,
             )
           : readShardWithTails(
               shard.path,
@@ -710,6 +797,7 @@ export function readStreamRecords(
               options.checkpoint,
               options.dirs,
             );
+      if (span !== null && span.start > 0) cut.push({ rel: shard.rel, begins });
     } catch (err) {
       rethrowCaller(err);
       options.tails?.delete(shard.rel);
@@ -737,6 +825,9 @@ export function readStreamRecords(
         pendingBlobs.push(sha);
       }
     }
+  }
+  if (tailBytes !== undefined) {
+    return { records, unreadable, skippedPending, pendingBlobs, pendingKinds, cut };
   }
   // A shard no longer listed (compacted away, removed) keeps nothing.
   if (

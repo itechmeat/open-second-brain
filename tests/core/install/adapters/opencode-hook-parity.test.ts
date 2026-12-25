@@ -69,6 +69,8 @@ const DECLARED_OPENCODE_DIVERGENCES: Readonly<Record<string, string>> = Object.f
     "opencode exposes no session-start hook to a loaded plugin; the opt-in backlog nudge shim has no carrier outside Claude Code / Codex",
   "SessionStart:log-catchup":
     "opencode exposes no session-start hook to a loaded plugin; the opt-in log catch-up shim has no carrier outside Claude Code / Codex",
+  "SessionStart:session-resume":
+    "opencode exposes no session-start hook to a loaded plugin; the project block of a session start has no carrier outside Claude Code / Codex",
   "SessionStart:view-render":
     "opencode exposes no session-start hook to a loaded plugin; the human view render runs there at the end of every dream pass instead",
   "SessionEnd:gap-promote":

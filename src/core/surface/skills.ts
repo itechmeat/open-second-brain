@@ -14,7 +14,8 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { isAbsolute, join, resolve, sep } from "node:path";
 
 import type { FrontmatterValue } from "../text/index.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { KEY_VALUE_RE, matchFrontmatterBlock } from "../paths/index.ts";
+import { parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { firstLine } from "./descriptor.ts";
 import { defaultSkillsDir } from "./skills-dir.ts";
 
@@ -39,6 +40,12 @@ export interface SkillEntry {
    * Empty string when no triggers are declared.
    */
   readonly triggers: string;
+  /**
+   * Present only on a retired skill: the reason its author gave in the
+   * frontmatter `deprecated` field, or `true` without one. A retired skill
+   * is listed and read, never offered.
+   */
+  readonly deprecated?: true | string;
   /** Absolute path to the skill directory. */
   readonly path: string;
   /** Absolute path to the SKILL.md file. */
@@ -125,6 +132,77 @@ function flattenTriggers(raw: FrontmatterValue): string {
   return "";
 }
 
+/**
+ * Read the frontmatter `deprecated` field: the reason, `true` for a mark
+ * without one, or `undefined` when the skill is not retired (`false` or an
+ * empty value, which YAML also writes as `null` and `~`).
+ *
+ * The parser yields strings and lists of strings only, so `True` and a
+ * number arrive as text. It keeps one line per field: of a block scalar
+ * only the sign (`>`, `|-`) is left, which retires the skill but is no
+ * reason to show.
+ */
+function readDeprecated(raw: FrontmatterValue): true | string | undefined {
+  const parts = Array.isArray(raw) ? raw : [String(raw)];
+  const reason = parts
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .join(", ");
+  if (/^(?:false|null|~)?$/i.test(reason)) return undefined;
+  if (/^(?:true|[>|][-+\d]*)$/i.test(reason)) return true;
+  return reason;
+}
+
+/** A one-line value without the comment behind it. Quotes and a list keep a `#`. */
+function withoutComment(value: string): string {
+  const text = value.trim();
+  const whole =
+    /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|\[(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\]"'])*\])(?=[ \t]+#|$)/.exec(
+      text,
+    );
+  if (whole !== null) return whole[0];
+  const comment = text.search(/(?<![^ \t])#/);
+  return comment === -1 ? text : text.slice(0, comment).trimEnd();
+}
+
+/** An item of a list written one to a line, and its text. */
+const LIST_ITEM_RE = /^\s*-(?:\s+(.*)|)$/;
+
+/** The key and the value of a front matter line, as the parser reads them. */
+const fieldOf = (line: string) => KEY_VALUE_RE.exec(line.trim());
+
+const indentOf = (line: string): number => line.length - line.trimStart().length;
+
+/**
+ * The `deprecated` value of a skill whose front matter holds one. The parser
+ * keeps a comment in the value and drops a text that starts on the next
+ * line, so both are settled here before it reads the field. The line is
+ * found as the parser finds it: the last one, at any depth.
+ */
+function deprecatedValue(skillFile: string): FrontmatterValue {
+  const text = readFileSync(skillFile, "utf8").replace(/^\uFEFF/, "");
+  const lines = (matchFrontmatterBlock(text)?.block ?? "").split(/\r?\n/);
+  const at = lines.findLastIndex((line) => fieldOf(line)?.[1] === "deprecated");
+  if (at !== -1) {
+    let value = withoutComment(fieldOf(lines[at]!)![2]!);
+    if (value === "") {
+      const below = lines.slice(at + 1).filter((line) => !/^\s*(?:#.*)?$/.test(line));
+      const end = below.findIndex((line) => indentOf(line) <= indentOf(lines[at]!));
+      if (LIST_ITEM_RE.test(below[0] ?? "")) {
+        const past = below.findIndex((line) => !LIST_ITEM_RE.test(line));
+        const items = below.slice(0, past === -1 ? below.length : past);
+        const texts = items.map((line) => withoutComment(LIST_ITEM_RE.exec(line)![1] ?? ""));
+        lines.splice(at + 1, lines.length, ...texts.map((text) => `- ${text}`));
+      } else {
+        const wrapped = below.slice(0, end === -1 ? below.length : end);
+        value = withoutComment(wrapped.map((line) => line.trim()).join(" "));
+      }
+    }
+    lines[at] = `deprecated: ${value}`;
+  }
+  return parseFrontmatterText(`---\n${lines.join("\n")}\n---\n`)[0]["deprecated"] ?? "";
+}
+
 function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
   const path = join(root, dir);
   const skillFile = join(path, SKILL_FILE_NAME);
@@ -134,10 +212,13 @@ function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
   const metaDescription = typeof meta["description"] === "string" ? meta["description"].trim() : "";
   const rawTriggers = meta["triggers"];
   const triggers = rawTriggers !== undefined ? flattenTriggers(rawTriggers) : "";
+  const deprecated =
+    meta["deprecated"] === undefined ? undefined : readDeprecated(deprecatedValue(skillFile));
   return Object.freeze({
     name: metaName.length > 0 ? metaName : dir,
     description: metaDescription.length > 0 ? metaDescription : firstBodyLine(body),
     triggers,
+    ...(deprecated !== undefined ? { deprecated } : {}),
     path,
     skillFile,
     shadowed: Object.freeze([] as string[]),

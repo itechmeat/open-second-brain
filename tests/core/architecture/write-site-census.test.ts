@@ -832,6 +832,16 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "The socket lives in the user's runtime folder, never in a vault, and is no content a " +
       "shared writer could author.",
   },
+  "src/core/brain/notes/pending/settlement.ts": {
+    categories: [C.machineArtifact],
+    calls: ["renameSync", "unlinkSync"],
+    reason:
+      "the interests of the agents whose staged writes wait for review, one small file per " +
+      "staging in this device's state folder and never in a vault: a session start claims a " +
+      "settled one by renaming it to a name of its own and deletes that claim once its report " +
+      "is written; an interest without a verdict is deleted after 90 days. The entry itself, " +
+      "its bytes and the row of its verdict are not touched.",
+  },
   "src/core/delivery/anticipatory-queue.ts": {
     categories: [C.machineArtifact, C.lockPrimitive],
     calls: ["renameSync", "unlinkSync", "writeFileSync"],
@@ -1696,8 +1706,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 100 -> 101: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  * 101 -> 100: `src/core/store-migration/transition-watermark.ts` writes the watermark through the shared atomic writer, owner-only.
  * 100 -> 105: the audit ledger, the symlink-safe file layer of the store, two device-local records of the store migration and the page writer of the human view join when the vocabulary is read through a door as well; none of the five is a new write.
+ * 105 -> 106: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`) are claimed by a rename and deleted once told, in device-local state, never in a vault.
  */
-const DIRECT_WRITE_ROWS = 105;
+const DIRECT_WRITE_ROWS = 106;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -2008,8 +2019,9 @@ const DIRECT_WRITE_ROWS = 105;
  * 138 -> 139: `src/core/brain/notes/lifecycle.ts` copies a note that moves
  * to another device through the shared atomic writer instead of
  * `copyFileSync`, so a copy cut short leaves nothing under the new name.
+ * 139 -> 140: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`) are created through the shared exclusive writer.
  */
-const SHARED_HELPER_ROWS = 139;
+const SHARED_HELPER_ROWS = 140;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2154,8 +2166,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 99 -> 100: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  * 100 -> 99: the watermark of the transition import (`src/core/store-migration/transition-watermark.ts`) goes through the shared atomic writer.
  * 99 -> 104: the five modules that join when the vocabulary is read through a door as well; none writes a note a channel is stamped on.
+ * 104 -> 105: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 104;
+const UNSTAMPED_DIRECT_ROWS = 105;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same
@@ -2339,8 +2352,9 @@ const UNSTAMPED_DIRECT_ROWS = 104;
  * 132 -> 134: two device-local records of the store migration, and no note.
  * 134 -> 135: the move of a note to another device, which keeps its bytes
  * and with them the origin channel it was written with.
+ * 135 -> 136: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
  */
-const UNSTAMPED_SHARED_ROWS = 135;
+const UNSTAMPED_SHARED_ROWS = 136;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

@@ -8,7 +8,7 @@
 
 import { openMaintenance } from "../../core/maintenance/index.ts";
 import { processDirsEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
-import { contextRecordOrigin } from "./shared.ts";
+import { contextCheckoutState, contextRecordOrigin } from "./shared.ts";
 import {
   appendSessionSummary,
   getSessionSummaryReport,
@@ -124,7 +124,10 @@ async function toolBrainSessionSummary(
     const nextSteps = stringArrayArg(args, "next_steps");
     const host = args["host"];
     const sourceTurnIds = stringArrayArg(args, "source_turn_ids");
-    const project = coerceStringOptional(args, PROJECT_SCOPE_ARG, PROJECT_SCOPE_MAX_LEN);
+    // The folder's project, as a checkpoint takes it, when the call names none.
+    const here = contextRecordOrigin(ctx).project;
+    const project = coerceStringOptional(args, PROJECT_SCOPE_ARG, PROJECT_SCOPE_MAX_LEN) ?? here;
+    const workspace = await contextCheckoutState(ctx, here);
     try {
       const digest = appendSessionSummary(ctx.vault, {
         sessionId,
@@ -135,6 +138,7 @@ async function toolBrainSessionSummary(
         ...(typeof host === "string" ? { host } : {}),
         ...(sourceTurnIds !== undefined ? { sourceTurnIds } : {}),
         ...(project !== undefined ? { project } : {}),
+        workspace,
       });
       return { written: true, digest: serializeDigest(digest) };
     } catch (error) {
@@ -343,6 +347,8 @@ async function toolBrainSessionCheckpoint(
   // Below local reach the board step does not run and nothing of the board is read (L3).
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
   const boardCapture = await openBoard().capture();
+  const origin = contextRecordOrigin(ctx, sessionIdRaw.trim());
+  const workspace = await contextCheckoutState(ctx, origin.project);
   try {
     const result = saveSessionCheckpoint(
       ctx.vault,
@@ -376,7 +382,8 @@ async function toolBrainSessionCheckpoint(
         ...(sourceTurnIds !== undefined ? { sourceTurnIds } : {}),
         ...(host !== undefined ? { host } : {}),
         ...(diary !== undefined ? { diary } : {}),
-        origin: contextRecordOrigin(ctx, sessionIdRaw.trim()),
+        origin,
+        workspace,
       },
       { warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath) },
     );

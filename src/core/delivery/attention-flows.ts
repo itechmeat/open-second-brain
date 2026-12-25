@@ -106,6 +106,8 @@ export interface AttentionFlowEvaluationOptions {
    * the evidence of a private source.
    */
   readonly withholdsPrivate?: boolean;
+  /** `false`: the default flow is used as its page would say it, and no page is written. */
+  readonly seed?: boolean;
 }
 
 export interface AttentionFlowEvaluation {
@@ -170,13 +172,14 @@ function seedDefaultAttentionFlow(vault: string): void {
 export function listAttentionFlows(
   vault: string,
   readable?: AttentionFlowEvaluationOptions["readable"],
+  seed = true,
 ): ReadonlyArray<AttentionFlowRecipe> {
   const dir = attentionFlowsDir(vault);
   const out: AttentionFlowRecipe[] = [];
-  const reading = readerRequestRuns();
+  const reading = !seed || readerRequestRuns();
   if (reading) {
-    // A request that may only read seeds nothing: it gets the default flow
-    // as the page would say it. `readable` judges pages, and here is none.
+    // A read, or a request that may only read, seeds nothing: it gets the
+    // default flow as the page would say it. `readable` judges pages, and here is none.
     const sourcePath = join(dir, DEFAULT_FLOW.file);
     if (!lanePageExists(vault, sourcePath)) {
       const { id, title, actions } = DEFAULT_FLOW;
@@ -220,7 +223,9 @@ export function evaluateAttentionFlow(
   flowId: string,
   options: AttentionFlowEvaluationOptions = {},
 ): AttentionFlowEvaluation {
-  const flow = listAttentionFlows(vault, options.readable).find((item) => item.id === flowId);
+  const flow = listAttentionFlows(vault, options.readable, options.seed).find(
+    (item) => item.id === flowId,
+  );
   if (!flow) throw new Error(`attention flow not found: ${flowId}`);
 
   const sections: AttentionFlowSection[] = [];
@@ -461,6 +466,7 @@ function listConfirmedPreferencesByScope(
   return { items, facets };
 }
 
+/** The flows as one text for a context pack, which is a read and writes no page. */
 export function buildAttentionContextBlock(
   vault: string,
   flowIds: ReadonlyArray<string>,
@@ -468,7 +474,7 @@ export function buildAttentionContextBlock(
   const chunks: string[] = [];
   for (const id of flowIds) {
     try {
-      chunks.push(renderAttentionFlow(vault, id));
+      chunks.push(renderAttentionFlow(vault, id, { seed: false }));
     } catch {
       continue;
     }

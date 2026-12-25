@@ -57,6 +57,8 @@ export interface ResourceState {
   readonly floors: Map<string, Hlc>;
   /** Persistent memories, by memory file. */
   readonly persistent: Map<string, PrefixMemory>;
+  /** The store whose floor key was computed last: a scan asks for one store record after record. */
+  lastFloor: (FloorStore & { readonly key: string }) | null;
   /** Memories of `once` trust, by store key; never read from or written to disk. */
   readonly once: Map<string, Map<string, PrefixEntry>>;
   readonly stats: MutableStats;
@@ -80,6 +82,7 @@ export type FloorStore = StoreLocation & { readonly storeId: string };
 class Resources {
   #state: ResourceState | null = {
     floors: new Map(),
+    lastFloor: null,
     persistent: new Map(),
     once: new Map(),
     stats: { trustedLines: 0, verifiedLines: 0, prefixHashes: 0, remembered: 0 },
@@ -124,6 +127,23 @@ function floorKey(store: FloorStore): string {
   return `${resolve(store.root)}\n${store.storeId}\n${resolve(store.storesStateDir)}`;
 }
 
+/** {@link floorKey} of `store`, its paths checked and resolved only when it is not the last one asked for. */
+function rememberedFloorKey(state: ResourceState, store: FloorStore): string {
+  const { root, storesStateDir, storeId } = store;
+  const last = state.lastFloor;
+  if (
+    last !== null &&
+    last.root === root &&
+    last.storesStateDir === storesStateDir &&
+    last.storeId === storeId
+  ) {
+    return last.key;
+  }
+  const key = floorKey(store);
+  state.lastFloor = { root, storesStateDir, storeId, key };
+  return key;
+}
+
 function assertClock(clock: unknown): asserts clock is Hlc {
   const c = clock as Hlc | null;
   if (
@@ -162,7 +182,7 @@ export function noteObservedClock(
   clock: Hlc,
 ): void {
   const state = resourceState(resources);
-  const key = floorKey(store);
+  const key = rememberedFloorKey(state, store);
   assertClock(clock);
   raiseFloor(state, key, clock);
 }

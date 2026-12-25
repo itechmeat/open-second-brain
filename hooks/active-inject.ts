@@ -76,7 +76,7 @@ import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/delivery/digest-brief.ts";
 import { boardStoreSource } from "../src/core/maintenance/board-store.ts";
-import { TRANSPORT_REACH } from "../src/core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND, TRANSPORT_REACH } from "../src/core/paths/index.ts";
 import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { loadInjectContextFailOpen } from "../src/core/delivery/inject-failopen.ts";
@@ -158,7 +158,12 @@ import { armHookLockWait } from "./lib/lock-wait.ts";
 import { readRuleSummary, ruleSessionLines } from "../src/core/rules/rule-subject-summary.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
-import { machinePlace, resolveAgentName, unlinkedPointerNotice } from "../src/core/config.ts";
+import {
+  machinePlace,
+  promptMemoryDeferred,
+  resolveAgentName,
+  unlinkedPointerNotice,
+} from "../src/core/config.ts";
 import { restrictToOwner } from "../src/core/runtime/index.ts";
 import { processDirsEnv } from "../src/core/runtime/index.ts";
 
@@ -435,6 +440,23 @@ async function main(): Promise<void> {
     const workspaceDir =
       typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
     const scopedBlock = renderScopedBlock(vault, workspaceDir, scopedSectionCap(limits), meter);
+
+    // Without memory in the prompt (`promptMemoryDeferred`) the operator's
+    // rules go out alone. Nothing else is rendered, and nothing is marked
+    // delivered, so the next ordinary session still shows its notices.
+    if (promptMemoryDeferred()) {
+      unshowDayNote("");
+      await deliverRulesAlone({
+        vault,
+        payload,
+        hookEventName,
+        blocks: [standingBlock, scopedBlock],
+        outdatedLine,
+        forUser,
+        meter,
+      });
+      return;
+    }
     // The topic heads and pinned context of this session (task 4.2): both
     // charged against the injection budget, between the scoped rules and
     // the memory context. Fail-open: without a store, a project, topics
@@ -778,6 +800,62 @@ async function main(): Promise<void> {
     if (receipt !== null) recordInjectionSize(vault, receipt);
   } finally {
     disarm();
+  }
+}
+
+/**
+ * The delivery with the prompt memory deferred: the operator's rules under
+ * the host's ceiling, never split. A session start still begins an
+ * injection epoch, one with no memory in it, because the earlier context is
+ * gone and a queue of the epoch before must not be delivered into this one.
+ */
+async function deliverRulesAlone(rules: {
+  readonly vault: string;
+  readonly payload: HookPayloadBase;
+  readonly hookEventName: string;
+  readonly blocks: ReadonlyArray<string>;
+  readonly outdatedLine: string | null;
+  /** What the host shows its user; it is no part of the prompt. */
+  readonly forUser: { readonly systemMessage?: string };
+  readonly meter: InjectionMeter;
+}): Promise<void> {
+  const { vault, payload, hookEventName, outdatedLine, forUser, meter } = rules;
+  const context = joinBlocks(rules.blocks);
+  const measure = hostMeasureFor(detectHookRuntime(payload));
+  const whole: Delivery = {
+    parts: [context],
+    partsDropped: 0,
+    droppedChars: 0,
+    partCeilingChars: 0,
+    meter: null,
+  };
+  const delivery = context.length === 0 ? whole : fitDelivery(whole, context, measure);
+  if (context.length === 0) {
+    writeOutdatedLineAlone(hookEventName, outdatedLine, forUser);
+  } else {
+    const additionalContext = withOutdatedLine(outdatedLine, delivery.parts[0]!, measure);
+    process.stdout.write(
+      JSON.stringify({ ...forUser, hookSpecificOutput: { hookEventName, additionalContext } }) +
+        "\n",
+    );
+  }
+  if (hookEventName !== "SessionStart") return;
+  const ledgerWritten = recordInjectionEpoch(
+    vault,
+    {
+      sessionId: payload.session_id,
+      quoteCheckReads: await ledgerSettingReads(),
+      startSource: payload.source,
+      loaderSource: "empty",
+      memoryContext: "",
+      fullContext: context,
+      tailAfterMemoryChars: 0,
+      meter,
+    },
+    delivery,
+  );
+  if (ledgerWritten && startSourceOf(payload.source) === "startup") {
+    pruneHookStateFilesSafe(vault);
   }
 }
 
@@ -1259,9 +1337,14 @@ function budgetedSourceCount(meter: InjectionMeter): number {
 
 // The hook trusts what this machine verified of the store before
 // (`verified-prefixes.ts`), and reads the log once: the dream digest
-// notice, the active and the lessons digests share one read of it.
+// notice, the active and the lessons digests share one read of it, which
+// keeps the event types they ask for.
+const START_LOG_EVENTS: ReadonlySet<string> = new Set([
+  BRAIN_LOG_EVENT_KIND.dream,
+  BRAIN_LOG_EVENT_KIND.applyEvidence,
+]);
 trustVerifiedPrefixes();
-withWholeLogReadPass(main).catch(() => {
+withWholeLogReadPass(main, START_LOG_EVENTS).catch(() => {
   // Never crash the runtime; the session start should proceed
   // regardless of any hook misbehaviour.
 });

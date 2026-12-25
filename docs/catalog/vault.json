@@ -56,7 +56,7 @@
     {
       "slug": "write-sessions",
       "name": "Agent write sessions",
-      "summary": "A prompt, validate and approve cycle for model-written artifacts and decision panels, independent of the provider.",
+      "summary": "A prompt, validate and approve cycle for model-written artifacts and decision panels, for any provider.",
       "status": "stable",
       "capabilities": [
         "Opens a session that returns a generation prompt with schema hints and collision data for an occupied target",
@@ -94,7 +94,7 @@
     {
       "slug": "human-view",
       "name": "Human view",
-      "summary": "Renders plain Markdown pages of rules, history, decisions and topics; editing a page records a human correction.",
+      "summary": "Renders Markdown pages of rules, history, decisions and topics; editing a page records a correction.",
       "status": "stable",
       "capabilities": [
         "Renders `about-me.md` (person rules only), `rules.md`, history, decisions, topics, project hubs, reports",
@@ -104,7 +104,7 @@
         "Turns a reworded or deleted rule line of `about-me.md` or `rules.md` into a human change or retirement",
         "Applies a large edit the render refused as truncated, on the owner's command after its counts (`view accept`)",
         "Reads sync-tool conflict copies of a page as edits and removes them",
-        "Re-renders on the view writer at session start at most hourly (`view-render` hook) and after each dream pass",
+        "Re-renders at session start, at most hourly, in a process beside it (`view-render`), and after a dream pass",
         "Keeps replaced page versions as blobs and lists or prints them for 30 days (`view recover <page>`)",
         "Writes generated headings and labels in English; rules, notes and quotes stay as written, in any language"
       ],
@@ -180,7 +180,7 @@
     {
       "slug": "multi-vault",
       "name": "Vault profiles and project links",
-      "summary": "Named vault profiles, project directories linked to their vault, and other vaults read as recall sources.",
+      "summary": "Named vault profiles, project folders linked to a vault, and other vaults as recall sources.",
       "status": "stable",
       "capabilities": [
         "Keeps named vault profiles in `profiles.json` beside the config, one of them active",

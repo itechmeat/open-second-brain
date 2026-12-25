@@ -284,6 +284,16 @@ export function requireViewDreamPorts(ports: Partial<ViewDreamPorts>, entry: str
 }
 
 /**
+ * Thrown by a read of the store in a pass whose time ran out. Where the pass
+ * reads again after it stored an edit, the edit is stored when this is thrown.
+ */
+export class ViewOutOfTimeError extends Error {
+  constructor() {
+    super("the pass ran out of its time while it read the store");
+  }
+}
+
+/**
  * Whether `err` is a caller's missing operation: a defect of the composition,
  * which no catch of the view turns into another answer.
  */

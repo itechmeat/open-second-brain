@@ -16,6 +16,7 @@ export const NOTES_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> 
   ],
   artifacts: ["./write-session/validate.ts"],
   pending: ["./pending/pending-lanes.ts"],
+  settlement: ["./pending/settlement.ts"],
   history: [
     "./log-window.ts",
     "./revert.ts",

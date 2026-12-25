@@ -2046,6 +2046,22 @@ export function resolveHygieneDigestEnabled(configPath?: string): boolean {
   );
 }
 
+/** The switch of the prompt side ({@link promptMemoryDeferred}). */
+export const PROMPT_MEMORY_ENV = "OPEN_SECOND_BRAIN_PROMPT_MEMORY";
+
+/**
+ * Whether the caller asks for no memory in its prompts: the variable
+ * {@link PROMPT_MEMORY_ENV} set to `deferred` (trimmed, any case). No hook
+ * then puts memory into a prompt and the server's handshake carries no
+ * instructions; the tools stay as they are, and the rule files the
+ * operator wrote are still delivered. An absent variable or any other
+ * value changes nothing. A variable and no setting, because it is about
+ * one process and not about the machine.
+ */
+export function promptMemoryDeferred(env: NodeJS.ProcessEnv = callerEnv()): boolean {
+  return env[PROMPT_MEMORY_ENV]?.trim().toLowerCase() === "deferred";
+}
+
 /**
  * Shared body for a default-ON switch: env var (trimmed) wins, falling
  * back to the config key (trimmed); only the literal strings `"false"` and
@@ -2723,4 +2739,29 @@ export function storeMachinePlace<Root>(
     },
     autoLegacyRemoval: () => autoLegacyRemovalSetting(configPath).enabled,
   };
+}
+
+/** The environment variable of {@link resolveProjectResumeEnabled}. */
+export const PROJECT_RESUME_ENV = "OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED";
+
+/**
+ * Whether a session start says where the project of its folder stands (the
+ * `session-resume` hook). On unless `project_resume_enabled` or the
+ * environment says `"false"` or `"0"`; any other value keeps it on.
+ */
+export function resolveProjectResumeEnabled(configPath?: string): boolean {
+  return resolveConfigSwitchDefaultOn(PROJECT_RESUME_ENV, "project_resume_enabled", configPath);
+}
+
+/**
+ * Whether a session start tells an agent what became of the writes it staged
+ * for review (`write_approval.report_settled`). Off unless the setting or
+ * the environment says `"true"`: it is the owner who asks for the reports.
+ */
+export function resolveWriteApprovalReportSettled(configPath?: string): boolean {
+  return resolveConfigFlag(
+    "OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED",
+    "write_approval.report_settled",
+    configPath,
+  );
 }

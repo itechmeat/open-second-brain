@@ -37,6 +37,7 @@ import { createHash } from "node:crypto";
 import { compositeScopeKey } from "../scope-key.ts";
 import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
+import type { CheckoutState } from "../audit/lineage/git-identity.ts";
 import { withConfigFile } from "../paths/index.ts";
 import { stripSignInSecrets } from "../redactor.ts";
 import { sessionIdOf } from "./session-recall.ts";
@@ -67,6 +68,12 @@ export interface SessionSummaryInput {
    * unscoped.
    */
   readonly project?: string;
+  /**
+   * The state of the checkout the digest was written in. Stored beside the
+   * content and part of neither hash, so a retry after a commit is the same
+   * digest; no answer carries it.
+   */
+  readonly workspace?: CheckoutState | null;
   readonly createdAt?: string;
 }
 
@@ -211,6 +218,7 @@ function appendUnderConfig(vault: string, input: SessionSummaryInput): SessionSu
       next_steps: nextSteps,
       ...(host !== undefined && host.length > 0 ? { host } : {}),
       ...(project !== undefined ? { [PROJECT_FIELD]: project } : {}),
+      ...(input.workspace ? { workspace: { ...input.workspace } } : {}),
       content_hash: contentHash,
       dedupe_key: dedupeKey,
     },

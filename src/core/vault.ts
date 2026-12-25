@@ -46,9 +46,16 @@
  * per-call channel at every reader would duplicate that, not add to it.
  */
 
-import { STORE_VAULT_DIR } from "./fs/index.ts";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, posix, relative } from "node:path";
+import { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "./fs/index.ts";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
 import {
@@ -64,7 +71,7 @@ import {
   type DegradationNotice,
   emitDegradationNotice,
 } from "./integrity/index.ts";
-import { vaultRelative } from "./path-safety.ts";
+import { pathIsInside, vaultRelative } from "./path-safety.ts";
 import { TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
 import { isGeneratedListRel } from "./brain/path-constants.ts";
 import {
@@ -1887,6 +1894,143 @@ export function vaultNoteNames(vault: string): NoteNames {
       return held.length > 0 ? held : (aliases().get(key(name)) ?? []);
     },
   };
+}
+
+/**
+ * Where `file` is in `vault`, relative to it, or `null` outside it. The links
+ * on the way are followed as far as they are there, on both sides: a vault
+ * reached through a link holds what it holds by its own path, and a linked
+ * page is the page it leads to. A link that leads out of the vault keeps its
+ * place in it. A path on the share of another machine is not looked at.
+ */
+export function pathInVault(vault: string, file: string): string | null {
+  const path = resolve(vault, file);
+  if (machineOf(path) !== machineOf(resolve(vault))) return null;
+  const [real, root] = [linksFollowed(path), linksFollowed(vault)];
+  if (pathIsInside(real, root)) return vaultRelative(real, root);
+  return pathIsInside(path, vault) ? vaultRelative(path, vault) : null;
+}
+
+function linksFollowed(path: string): string {
+  for (let at = path; ; at = dirname(at)) {
+    try {
+      return join(realpathSync.native(at), relative(at, path));
+    } catch {
+      if (dirname(at) === at) return path;
+    }
+  }
+}
+
+/** The end of the name of a page in a text. */
+const PAGE_NAME_END = /\.md(?![\p{L}\p{N}\p{M}])/giu;
+/** Where a path may begin in a line: not inside a word and not after a separator. */
+const PATH_BEGIN = /(?<=^|[^\p{L}\p{N}\p{M}/\\.%-])(?=\S)/gu;
+/** No path is longer; what stands farther before the end of a name is not read. */
+const PATH_MAX_CHARS = 1024;
+
+/**
+ * A path with no blank in it, whose page may be named without its ending:
+ * with the marks a name may hold, and up to the first of them, which may as
+ * well belong to the sentence.
+ */
+const PLAIN_PATHS = [/[^\s()[\]<>"`|*=:;,]+/gu, /[\p{L}\p{N}\p{M}/\\._%-]+/gu];
+/** What stands around a path and is no part of it. */
+const AROUND_PATH = /^['_]+|(?<![._/'!?-])[._/'!?-]+$/g;
+/** A blank or a mark a shell or Markdown text writes a backslash before. */
+const ESCAPED_MARK = /\\(?=[\s()[\]'"&*_])/g;
+
+/**
+ * Everything in `text` that may be meant as the path of a page: a text says
+ * nowhere where a path with blanks begins, so each beginning in the line is
+ * given, and a backslash is read as a separator and as an escape. A path
+ * without its ending is known when no blank stands in it. Which of them is a
+ * page only a look at its place can tell.
+ */
+function pagePathsIn(text: string): ReadonlyArray<string> {
+  const paths = new Set<string>();
+  for (const { index } of text.matchAll(PAGE_NAME_END)) {
+    const from = Math.max(text.lastIndexOf("\n", index) + 1, index - PATH_MAX_CHARS);
+    for (const line of readings(text.slice(from, index + ".md".length))) {
+      for (const begin of line.matchAll(PATH_BEGIN)) {
+        const path = line.slice(begin.index);
+        paths.add(path);
+        if (path.includes("%")) paths.add(percentDecoded(path));
+      }
+    }
+  }
+  for (const [plain] of PLAIN_PATHS.flatMap((shape) => [...text.matchAll(shape)])) {
+    if (plain.length > PATH_MAX_CHARS) continue;
+    for (const line of readings(percentDecoded(plain))) {
+      const path = line.replace(AROUND_PATH, "");
+      if (path.includes("/") && !/\.md$/i.test(path)) paths.add(`${path}.md`);
+    }
+  }
+  return [...paths];
+}
+
+function readings(text: string): ReadonlySet<string> {
+  return new Set([text, text.replace(ESCAPED_MARK, "")].map((line) => line.replaceAll("\\", "/")));
+}
+
+/**
+ * The paths in `text` below the root of the brain, from there on and each to
+ * the end of the first page it names. A page of the store is no file of the
+ * vault, so only its path can be judged.
+ */
+export function brainPathsIn(text: string): ReadonlyArray<string> {
+  const paths = pagePathsIn(text).flatMap((path) => {
+    const place = posix.normalize(path);
+    // A path from the vault begins with the root. In one from above it the last
+    // counts, for the vault may lie in a folder of the same name.
+    const root = `${BRAIN_ROOT_REL}/`;
+    const fromVault = place.startsWith(root) && !place.startsWith(root + root);
+    const at = fromVault ? 0 : `/${place}`.lastIndexOf(`/${root}`);
+    if (at === -1) return [];
+    const below = place.slice(at);
+    return [below.slice(0, below.search(PAGE_NAME_END) + ".md".length)];
+  });
+  return [...new Set(paths)];
+}
+
+function percentDecoded(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * The targets of the links in `text`, those in code too: what a text says in
+ * code it still says. The bar of a link in a table row carries a backslash.
+ */
+export function linkTargetsIn(text: string): ReadonlyArray<string> {
+  return extractWikilinks(text.replace(/`|~{3,}/g, " ").replaceAll("\\|", "|")).map((target) =>
+    target.replaceAll("\\", "/").replace(/^(?:\.{0,2}\/)+/, ""),
+  );
+}
+
+/** The machine of a path on a share, which a look at the path would ask over the network. */
+function machineOf(path: string): string | undefined {
+  return /^[\\/]{2}([^\\/]+)/.exec(path)?.[1]?.toLowerCase();
+}
+
+/** The pages of `vault`, relative to it, that `text` names by a path. */
+export function vaultPagesNamedIn(vault: string, text: string): ReadonlyArray<string> {
+  const pages = new Set<string>();
+  // A path may also begin above the vault: at the home folder, or beside it.
+  const folder = `/${basename(vault)}/`;
+  const machine = machineOf(resolve(vault));
+  for (const path of pagePathsIn(text)) {
+    const below = `/${path}`.split(folder).at(-1)!;
+    for (const file of new Set([path, below])) {
+      const at = resolve(vault, file);
+      if (machineOf(at) !== machine || !existsSync(at)) continue;
+      const page = pathInVault(vault, file);
+      if (page !== null) pages.add(page);
+    }
+  }
+  return [...pages];
 }
 
 function heldUnder(index: Map<string, string[]>, name: string, rel: string): void {

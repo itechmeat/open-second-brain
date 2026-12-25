@@ -30,6 +30,8 @@ export interface LedgerReadOptions {
    * default such a shard is left out.
    */
   readonly strict?: boolean;
+  /** Read only store shards of this month (`YYYY-MM`) and later ones; the legacy reader bounds itself. */
+  readonly fromMonth?: string;
 }
 
 /** A strict ledger read met a shard it cannot see. */
@@ -85,12 +87,15 @@ export function readLedgerRowsByDevice<Row = unknown>(
   }
   const records: StoreRecord[] = [];
   const seen = new Set<string>();
+  const { fromMonth } = options;
   for (const partition of STORE_PARTITIONS) {
     if (!source.store.partitions.has(partition)) continue;
-    const read = readStreamRecords(source.store.root, partition, {
-      stream: "ledgers",
-      ledger: name,
-    });
+    const read = readStreamRecords(
+      source.store.root,
+      partition,
+      { stream: "ledgers", ledger: name },
+      fromMonth === undefined ? {} : { month: (month) => month >= fromMonth },
+    );
     if (options.strict === true && read.unreadable.length > 0) {
       throw new LedgerUnreadableError(
         name,

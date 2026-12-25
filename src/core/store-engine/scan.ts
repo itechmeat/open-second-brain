@@ -39,6 +39,7 @@ import { prefixTrustFor, type TrustRequest } from "./prefix-trust.ts";
 import { lineSha256AtFd, quarantinedLines, type QuarantineKind } from "./quarantine-read.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
 import { isTornObjectPrefix } from "./torn-line.ts";
+import type { PassOverLine } from "./types.ts";
 
 /** Where a returned record's body came from. */
 export type BodyState = "inline" | "blob" | "pending";
@@ -125,6 +126,8 @@ export interface ScanOptions {
   readonly storesStateDir?: string;
   /** The memory and mode a whole read may trust; none trusts nothing. */
   readonly trust?: Pick<TrustRequest, "state" | "mode" | "keeps">;
+  /** The trusted lines the caller drops unseen; without trust it is never asked. */
+  readonly passOver?: PassOverLine;
 }
 
 function resolveBody(
@@ -410,6 +413,13 @@ export function scanFile(
           const text = Buffer.concat(carry).toString("utf8");
           const trusted = trust !== null && lineEnd <= trust.confirmedUntil();
           trust?.count(trusted);
+          if (trusted && options.passOver?.(text, shardDevice) === true) {
+            carry = [];
+            carried = 0;
+            consumed = lineEnd;
+            cursor = end + 1;
+            continue;
+          }
           const outcome = readLine(
             text,
             consumed,

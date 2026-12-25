@@ -6,7 +6,7 @@
  * idiom (MCP `INVALID_PARAMS` envelope, CLI exit code).
  */
 
-import { originFields, type RecordOrigin } from "../record-origin.ts";
+import { eventOriginFields, type RecordOrigin } from "../record-origin.ts";
 import { resolve } from "node:path";
 
 import { normalizeAgentArgument } from "../../paths/index.ts";
@@ -203,7 +203,7 @@ function appendJudgedNote(
   const entry = {
     timestamp,
     eventType: BRAIN_LOG_EVENT_KIND.note,
-    body: { text: sanitised, agent, ...originFields(input.origin) },
+    body: { text: sanitised, agent, ...eventOriginFields(input.origin) },
   } as const;
   // The routing (store-only or not) and the store root follow the same
   // machine config the agent name came from.

@@ -162,7 +162,6 @@
 {"rule":"D1","file":"tests/e2e/update-from-1x-removal-off.test.ts","target":"src/core/view/constants.ts"}
 {"rule":"D1","file":"tests/e2e/update-two-machines-by-vault-copy.test.ts","target":"src/core/view/constants.ts"}
 {"rule":"D1","file":"tests/helpers/rules-output-fixture.ts","target":"src/core/view/render.ts"}
-{"rule":"D1","file":"tests/hooks/view-render.test.ts","target":"src/core/view/constants.ts"}
 {"rule":"D1","file":"tests/hooks/view-render.test.ts","target":"src/core/view/render.ts"}
 {"rule":"D1","file":"tests/mcp/brain-pulse.test.ts","target":"src/core/view/constants.ts"}
 {"rule":"D1","file":"tests/mcp/brain-rules-clock-config.test.ts","target":"src/core/view/dream-view-step.ts"}

@@ -32,6 +32,7 @@
  * caller-supplied (or defaulted) `createdAt`.
  */
 
+import type { CheckoutState } from "../audit/lineage/git-identity.ts";
 import type { RecordOrigin } from "./record-origin.ts";
 import {
   MissingOperationError,
@@ -117,6 +118,11 @@ export interface SessionCheckpointInput {
    * summary's project.
    */
   readonly origin?: RecordOrigin;
+  /**
+   * The state of the checkout, stored on the summary alone. It is no part of
+   * the payload the idempotency compares: a retry after a commit is a retry.
+   */
+  readonly workspace?: CheckoutState | null;
   /**
    * The board step (change task-board, WP9; design D6.5): turns the next
    * steps into cards and answers what it did. The MCP tool gives it only
@@ -370,6 +376,7 @@ function saveUnderConfig(
         ...(input.sourceTurnIds !== undefined ? { sourceTurnIds: input.sourceTurnIds } : {}),
         ...(input.host !== undefined ? { host: input.host } : {}),
         ...(input.origin?.project !== undefined ? { project: input.origin.project } : {}),
+        ...(input.workspace ? { workspace: input.workspace } : {}),
         createdAt,
       });
       summary = Object.freeze({ id: digest.id });

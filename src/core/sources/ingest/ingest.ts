@@ -129,6 +129,7 @@ import {
 } from "../../store/lane-pages.ts";
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
 import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
+import type { StagedWritePort } from "../../brain/notes/index.ts";
 import {
   assertCreateMatchAtReach,
   assertLaneWriteAtReach,
@@ -193,6 +194,11 @@ export interface IngestSourceOptions {
    * `agent`, then to the config identity.
    */
   readonly subject?: WriteSubject;
+  /**
+   * Hears of a summary page the review gate staged. The entity pages of the
+   * same ingest are staged in bulk and are not told of.
+   */
+  readonly onStaged?: StagedWritePort | undefined;
   /**
    * Reads the mode of the write-time markdown neutralization gate,
    * supplied by the entry code (`runtime/markdown-neutralize-mode.ts`),
@@ -652,8 +658,13 @@ export function ingestSource(
       pendingId:
         open !== undefined
           ? open.id
-          : opts.policy.stageForReview(vault, REVIEW_LANE.ingest, summaryPath, () => nextContents)
-              .pendingId,
+          : opts.policy.stageForReview(
+              vault,
+              REVIEW_LANE.ingest,
+              summaryPath,
+              () => nextContents,
+              opts.onStaged,
+            ).pendingId,
     };
   }
   if (stagedFields === undefined && !withheld && !unchanged) {

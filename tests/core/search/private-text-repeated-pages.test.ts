@@ -211,23 +211,28 @@ test("the detector reads no private region", () => {
   mkdirSync(brainDirs(vault).brain, { recursive: true });
   atomicWriteFileSync(
     join(brainDirs(vault).brain, "_brain.yaml"),
-    `${DEFAULT_BRAIN_CONFIG_YAML}\nnotes:\n  read_paths:\n    - Notes\n`,
+    `${DEFAULT_BRAIN_CONFIG_YAML}\nnotes:\n  read_paths:\n    - notes\n`,
   );
-  writeMd(vault, "Notes/tabs.md", "Always use tabs for indentation in source files.\n");
+  writeMd(vault, "notes/tabs.md", "Always use tabs for indentation in source files.\n");
   const never = "Never use tabs for indentation in source files.";
-  const detect = (): number =>
-    detectTensionsInVault(vault, {
+  // The folder is the one the open note of every test stands in, spelled as on
+  // disk: where names differ by case only, "Notes" would be that same folder
+  // under a name the walk does not meet.
+  const detect = (): { created: number; scannedFiles: number } => {
+    const { created, scannedFiles } = detectTensionsInVault(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       noteWalk: tensionNoteWalk(testRulePolicy),
       resolveAgentName,
       agent: "tester",
       configPath: defaultConfigPath(),
-    }).created;
-  writeMd(vault, "Notes/spaces.md", `Open words.\n\n<private>\n${never}\n</private>\n`);
-  expect(detect()).toBe(0);
-  writeMd(vault, "Notes/spaces.md", `${never}\n\n<private>\nquotemark\n</private>\n`);
-  expect(detect()).toBe(1);
+    });
+    return { created, scannedFiles };
+  };
+  writeMd(vault, "notes/spaces.md", `Open words.\n\n<private>\n${never}\n</private>\n`);
+  expect(detect()).toEqual({ created: 0, scannedFiles: 3 });
+  writeMd(vault, "notes/spaces.md", `${never}\n\n<private>\nquotemark\n</private>\n`);
+  expect(detect()).toEqual({ created: 1, scannedFiles: 3 });
   expect(JSON.stringify(listTensions(vault))).not.toContain("quotemark");
 });
 

@@ -92,6 +92,7 @@ import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
 import { assertStagedTargetsAtReach, stageForReview } from "./pending/pending-lanes.ts";
 import { substrateSubject } from "../../audit/receipts/types.ts";
 import type { WriteSubject } from "../../rules/index.ts";
+import type { StagedWritePort } from "./pending/settlement.ts";
 
 export { CreateNoteError } from "../../paths/index.ts";
 
@@ -140,6 +141,8 @@ export interface CreateNoteInput {
    * (a write batch), which the note-write event's store record inherits.
    */
   readonly storePrivate?: PrivacyVerdict;
+  /** Hears of a create the review gate staged (`pending/settlement.ts`). */
+  readonly onStaged?: StagedWritePort | undefined;
 }
 
 /** What a {@link createNote} call actually did. `staged` means the review gate parked the bytes in the queue. */
@@ -907,7 +910,7 @@ function createNoteInScope(
       throw new CreateNoteError("exists", `note already exists: ${relPath}`);
     }
     const bytes = formatFrontmatter(frontmatter, body);
-    const staged = stageForReview(vault, REVIEW_LANE.notes, relPath, () => bytes);
+    const staged = stageForReview(vault, REVIEW_LANE.notes, relPath, () => bytes, input.onStaged);
     return {
       path: relPath,
       outcome: "staged",

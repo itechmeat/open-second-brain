@@ -1,0 +1,108 @@
+{
+  "checks": [
+    {
+      "id": "after-settled",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "reportAfterSettled",
+      "maxSteps": 10
+    },
+    {
+      "id": "after-settled-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "skipVerdict",
+      "name": "reportAfterSettled",
+      "maxSteps": 10,
+      "guards": "after-settled"
+    },
+    {
+      "id": "after-settled-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverReported",
+      "maxSteps": 10,
+      "guards": "after-settled"
+    },
+    {
+      "id": "once",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "reportOnce",
+      "maxSteps": 10
+    },
+    {
+      "id": "once-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "markAfter",
+      "name": "reportOnce",
+      "maxSteps": 10,
+      "guards": "once"
+    },
+    {
+      "id": "once-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverTwoLooked",
+      "maxSteps": 10,
+      "guards": "once"
+    },
+    {
+      "id": "not-lost",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "reportNotLost",
+      "maxSteps": 10
+    },
+    {
+      "id": "not-lost-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "dropFirst",
+      "name": "reportNotLost",
+      "maxSteps": 10,
+      "guards": "not-lost"
+    },
+    {
+      "id": "not-lost-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverReportedAfterCrash",
+      "maxSteps": 10,
+      "guards": "not-lost"
+    },
+    {
+      "id": "only-asked",
+      "kind": "invariant",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "reportOnlyAsked",
+      "maxSteps": 10
+    },
+    {
+      "id": "only-asked-control",
+      "kind": "control",
+      "file": "controls.qnt",
+      "main": "askNobody",
+      "name": "reportOnlyAsked",
+      "maxSteps": 10,
+      "guards": "only-asked"
+    },
+    {
+      "id": "only-asked-witness",
+      "kind": "witness",
+      "file": "model.qnt",
+      "main": "model",
+      "name": "neverSettledUnasked",
+      "maxSteps": 10,
+      "guards": "only-asked"
+    }
+  ]
+}

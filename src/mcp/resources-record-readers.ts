@@ -94,7 +94,7 @@ export async function readPreference(
   if (!view.refs.row(...recordRefs(normalized))) throw notFound(normalized, { BrainNotFoundError });
   let result;
   try {
-    result = queryByPreference(ctx.vault, normalized, recordReadsOf(ctx));
+    result = queryByPreference(ctx.vault, normalized, recordReadsOf(ctx), view.refs);
   } catch (err) {
     if (err instanceof BrainNotFoundError) {
       throw new MCPError(INTERNAL_ERROR, err.message);
@@ -123,9 +123,14 @@ export async function readPreference(
   // existed and was withheld, against "...for id 'pref-acme'" when it did
   // not - the presence of the prefix a one-bit existence oracle over the
   // whole reserved population.
-  if (!view.refs.visible(resolvedId)) throw notFound(normalized, { BrainNotFoundError });
+  // The path is asked beside the id: an id that ends like a file name can
+  // resolve to another page than the one returned here.
+  const fileRel = vaultRelative(filePath, ctx.vault);
+  if (!view.refs.visible(resolvedId) || !view.refs.visible(fileRel)) {
+    throw notFound(normalized, { BrainNotFoundError });
+  }
   // On a store-only machine the page is the one the fold rebuilds (task 2.10).
-  const stored = storeMemoryPageAt(ctx.vault, vaultRelative(filePath, ctx.vault));
+  const stored = storeMemoryPageAt(ctx.vault, fileRel);
   const file =
     stored === null
       ? readMarkdown(uri, filePath)
@@ -183,7 +188,7 @@ export async function readRuleTopic(
   // already has that shape for a topic that never reached promotion.
   const scoped = Object.freeze({
     ...result,
-    signals: view.refs.keep(result.signals, (s) => [s.id]),
+    signals: view.refs.keep(result.signals, (s) => [s.id, signalDeliveryRel(ctx.vault, s.id)]),
     all_log_events: logEntriesAtReach(view.refs, result.all_log_events),
   });
   // The synthesis is composed from spans shaped at the page each span

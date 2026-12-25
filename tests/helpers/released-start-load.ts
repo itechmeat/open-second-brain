@@ -60,7 +60,7 @@ export const RELEASED_HOOK_LOADS: Readonly<Record<string, ReleasedLoad>> = {
   "gap-agenda": { released: 161 },
   "backlog-nudge": { released: 108 },
   "log-catchup": { released: 167, above: KERNEL_DOORS },
-  "view-render": { released: 430, above: KERNEL_DOORS },
+  "view-render": { released: 430 },
   "stop-log-guardrail": { released: 457 },
   "answer-quote-check": { released: 858 },
   "hygiene-digest": { released: 70, above: KERNEL_DOORS },
@@ -68,6 +68,9 @@ export const RELEASED_HOOK_LOADS: Readonly<Record<string, ReleasedLoad>> = {
   "pulse-session-end": { released: 462 },
   "gap-promote": { released: 490 },
 };
+
+/** The hook entries release 2.6.4 did not have: a pin of its own holds each, and no figure here. */
+export const HOOKS_SINCE_RELEASE: ReadonlyArray<string> = ["session-resume"];
 
 export interface CommandLoad extends ReleasedLoad {
   readonly args: ReadonlyArray<string>;

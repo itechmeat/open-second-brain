@@ -138,6 +138,7 @@ export async function toolBrainCreateNote(
       // the owner gate's resolved identity (write-side-trust, Task 7): a
       // token's create answers for the token's agent.
       ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
+      ...(await (await import("../rule-claims-operations.ts")).stagedWriteInterest(ctx)),
     });
     // `outcome` is the discriminant; `created` is the boolean this tool
     // has always returned and stays in lockstep with it, so a skip can
