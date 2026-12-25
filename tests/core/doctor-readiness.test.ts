@@ -745,7 +745,7 @@ describe("probeRegisteredCommands", () => {
     clientConfig(cursorConfig, join(tmp, "${env:USER}", "o2b"));
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.unknown);
-    expect(v.detail).toContain("the host fills in a part of its path");
+    expect(v.detail).toContain("o2b was not checked, because the host fills in a part of it");
     expect(v.detail).not.toContain("fix:");
     expect(v.detail).not.toContain("does not exist");
   });

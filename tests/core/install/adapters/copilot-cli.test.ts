@@ -209,6 +209,25 @@ describe("copilot-cli adapter — the way the servers were registered", () => {
     expect(readFileSync(fallbackFile(), "utf8")).toBe(text);
   });
 
+  test("through the CLI: a refused registration beside a changed file says what is gone", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    apply();
+    const servers = { mcpServers: { [O2B_KEY_FULL]: { command: "/mine", args: [] } } };
+    hosts.put(fallbackFile(), JSON.stringify(servers));
+    const refusing: typeof host.runner = {
+      ...host.runner,
+      run: (args, on) =>
+        args[1] === "add"
+          ? { exitCode: 1, stdout: "", stderr: "refused" }
+          : host.runner.run(args, on),
+    };
+    setCopilotRunner(refusing);
+    expect(() => apply()).toThrow("so it has none now");
+    stageProbeFrom(host);
+    expect(copilotCliAdapter.verify(env()).fix_hint).toEndWith("--apply --force");
+  });
+
   test("the repair says --force where an install without it refuses", () => {
     const plain = "o2b install --target copilot-cli --apply";
     const host = fakeCopilotHost();

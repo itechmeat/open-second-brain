@@ -176,24 +176,30 @@ interface FenceWalk {
   readonly left: Array<[number, number]>;
   /** Where the run of the fence that is still open at the end starts, else null. */
   readonly openStart: number | null;
+  /** The lines whose fence never closed and which are indented code by the strict reading. */
+  readonly stray: ReadonlyArray<number>;
 }
 
 /**
- * One line walk over `text` pairing fences. Before the offset
- * `indentedUntil`, a fence may start after more than three spaces (a fence
- * continued inside a list item); from there on four or more columns are
- * indented code and open nothing.
+ * One line walk over `text` pairing fences. With `indented`, a fence may
+ * start after more than three spaces (a fence continued inside a list item);
+ * otherwise four or more columns are indented code and open nothing. A line
+ * whose offset is in `plain` opens none either.
  * `inline` is given what each line outside a fence holds, as `[from, to)`,
  * and says where what began there ends: a line before that end opens no fence.
  */
 function walkFences(
   text: string,
-  indentedUntil: number,
+  indented: boolean,
   inline: (from: number, to: number) => number = (from) => from,
+  plain: ReadonlySet<number> = new Set(),
 ): FenceWalk {
   const spans: Array<[number, number]> = [];
   const left: Array<[number, number]> = [];
-  let fence: (OpenFence & { readonly start: number; readonly closeRe: RegExp }) | null = null;
+  const stray: number[] = [];
+  const closeRe = indented ? INDENTED_CLOSE_RE : CONTAINED_CLOSE_RE;
+  let fence: (OpenFence & { readonly start: number; readonly strayAt: number | null }) | null =
+    null;
   let offset = 0;
   let inlineEnd = 0;
   for (const rawLine of text.split("\n")) {
@@ -209,7 +215,7 @@ function walkFences(
             : { rest: "", consumed: expanded.text.length }
           : restInsideContainers(expanded.text, fence.containers);
       if (inside !== null) {
-        const run = fence.closeRe.exec(inside.rest)?.[1];
+        const run = closeRe.exec(inside.rest)?.[1];
         if (run !== undefined && run[0] === fence.marker[0] && run.length >= fence.marker.length) {
           const expandedEnd = inside.consumed + inside.rest.indexOf(run) + run.length;
           spans.push([fence.start, offset + expanded.rawAt[expandedEnd]!]);
@@ -220,22 +226,24 @@ function walkFences(
       }
       // The line left the fence's containers: its opener never closed.
       left.push([fence.start, offset]);
+      if (fence.strayAt !== null) stray.push(fence.strayAt);
       fence = null;
     }
-    const indented = offset < indentedUntil;
-    const opened = offset < inlineEnd ? null : openFence(expanded.text, indented);
+    const opened =
+      offset < inlineEnd || plain.has(offset) ? null : openFence(expanded.text, indented);
     if (opened !== null) {
       fence = {
         ...opened,
         start: offset + expanded.rawAt[opened.markerStart]!,
-        closeRe: indented ? INDENTED_CLOSE_RE : CONTAINED_CLOSE_RE,
+        strayAt: indented && openFence(expanded.text) === null ? offset : null,
       };
     } else {
       inlineEnd = inline(Math.max(offset, inlineEnd), offset + rawLine.length);
     }
     offset += rawLine.length + 1;
   }
-  return { spans, left, openStart: fence === null ? null : fence.start };
+  if (fence !== null && fence.strayAt !== null) stray.push(fence.strayAt);
+  return { spans, left, openStart: fence === null ? null : fence.start, stray };
 }
 
 /**
@@ -246,7 +254,7 @@ function walkFences(
  * at an indentation inside a list item is recognized by its run.
  */
 export function closedFencedSpans(text: string): Array<[number, number]> {
-  return walkFences(text, Number.POSITIVE_INFINITY).spans;
+  return walkFences(text, true).spans;
 }
 
 /**
@@ -260,7 +268,7 @@ export function closedFencedSpans(text: string): Array<[number, number]> {
  * item is read as one outside it.
  */
 function openFenceStart(text: string): number | null {
-  return walkFences(text, 0).openStart;
+  return walkFences(text, false).openStart;
 }
 
 const COMMENT_OPEN = "<!--";
@@ -302,6 +310,9 @@ function codeSpanEnds(text: string): ReadonlyMap<number, number> {
   return ends;
 }
 
+/** How often {@link nonProseSpans} reads a text again; each time finds more stray lines. */
+const MAX_WALKS = 20;
+
 /**
  * The parts of `text` that are no prose, as `[start, end)` spans in order:
  * HTML comments, code spans and fenced blocks. Of these, the one that opens
@@ -312,10 +323,10 @@ function codeSpanEnds(text: string): ReadonlyMap<number, number> {
 export function nonProseSpans(text: string): Array<[number, number]> {
   const codeEnds = codeSpanEnds(text);
   const openers = [...text.matchAll(INLINE_OPENER_RE)];
-  const walk = (indentedUntil: number): FenceWalk & { inline: Array<[number, number]> } => {
+  const walk = (plain: ReadonlySet<number>): FenceWalk & { inline: Array<[number, number]> } => {
     const inline: Array<[number, number]> = [];
     let next = 0;
-    const fences = walkFences(text, indentedUntil, (from, to) => {
+    const pair = (from: number, to: number): number => {
       let at = from;
       for (; next < openers.length && openers[next]!.index < to; next++) {
         const { index, 0: opener } = openers[next]!;
@@ -325,12 +336,15 @@ export function nonProseSpans(text: string): Array<[number, number]> {
         if (end !== undefined) inline.push([index, end]);
       }
       return at;
-    });
-    return { ...fences, inline };
+    };
+    return { ...walkFences(text, true, pair, plain), inline };
   };
-  let found = walk(Number.POSITIVE_INFINITY);
-  // What is open at the end may be an indented line that only looks like a fence.
-  if (found.openStart !== null) found = walk(text.lastIndexOf("\n", found.openStart) + 1);
+  const plain = new Set<number>();
+  let found = walk(plain);
+  for (let walks = 1; found.stray.length > 0 && walks < MAX_WALKS; walks++) {
+    for (const line of found.stray) plain.add(line);
+    found = walk(plain);
+  }
   const spans = [...found.inline, ...found.spans, ...found.left];
   if (found.openStart !== null) spans.push([found.openStart, text.length]);
   return spans.toSorted(([a], [b]) => a - b);

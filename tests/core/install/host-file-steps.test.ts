@@ -550,6 +550,17 @@ describe("the file a record names", () => {
     expect(skipped.map(([path]) => path)).toContain(at(".aider.conf.yml"));
   });
 
+  test("aider: an uninstall leaves the block of a brain that took over the recorded file", () => {
+    const second = { ...place, vault: join(dirname(place.vault), "second") };
+    mkdirSync(join(second.vault, "Brain"), { recursive: true });
+    install("aider", envAt(THEN));
+    install("aider", envOf(second, THEN));
+    const theirs = read(at(".aider.conf.yml"));
+    expect(theirs).toContain(second.vault);
+    uninstall("aider", envAt(THEN));
+    expect(read(at(".aider.conf.yml"))).toBe(theirs);
+  });
+
   test.skipIf(IS_WINDOWS)("pi: an uninstall takes away the recorded link to our skill", () => {
     const env = envAt(THEN);
     install("pi", { ...env, env: { ...env.env, PI_HOME: at("other-pi") } });

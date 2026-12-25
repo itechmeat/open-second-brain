@@ -395,9 +395,10 @@ export const grokAdapter = {
         keep(replaceHostFile(cfg, next === "\n" ? "" : next, write));
       }
       const declared = SERVER_NAMES.filter((name) => declaresServer(currentToml, name));
-      removedKeys.push(...declared);
-      // Only tables below ours were left: the file changed all the same, so it is named.
-      if (declared.length === 0) removedPaths.push(cfg);
+      // Only tables below ours were left: the file changed all the same.
+      removedKeys.push(
+        ...(declared.length > 0 ? declared : ["mcp_servers: the tables below ours"]),
+      );
     }
 
     const hp = hooksPath(env);

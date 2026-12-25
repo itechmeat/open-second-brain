@@ -460,7 +460,12 @@ function argumentCredentials(args: ReadonlyArray<string>): string[] {
     const [option = "", ...value] = arg.split("=");
     // `NAME=value` is what `env` and `-e` take; a word alone names nothing.
     if (!option.startsWith("-") && value.length === 0) return [];
-    if (!isSecretKeyName(option.replace(/^-+/, ""))) return [];
+    if (!isSecretKeyName(option.replace(/^-+/, ""))) {
+      // `--env=NAME=value` holds the assignment behind the option.
+      return option.startsWith("-") && value.length > 1
+        ? argumentCredentials([value.join("=")])
+        : [];
+    }
     const given = value.length > 0 ? value.join("=") : args[at + 1];
     return given === undefined ? [] : [given];
   });

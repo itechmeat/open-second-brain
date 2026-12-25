@@ -229,13 +229,15 @@ describe("grok adapter - lifecycle", () => {
   });
 });
 
-test("grok: a file that keeps only tables below ours is named by the uninstall that changes it", () => {
+test("grok: an uninstall that takes only tables below ours says so", () => {
   apply();
   rmSync(hooksPath());
   writeFileSync(configPath(), "[cli]\na = 1\n\n[mcp_servers.open-second-brain.tools.x]\nb = 2\n");
   const planned = grokAdapter.uninstall(env(), { ...applyOpts(), dryRun: true });
-  expect(planned.removed_paths).toEqual([configPath()]);
-  expect(grokAdapter.uninstall(env(), applyOpts()).removed_paths).toEqual([configPath()]);
+  expect(planned.removed_keys).toHaveLength(1);
+  const { removed_keys, removed_paths } = grokAdapter.uninstall(env(), applyOpts());
+  // The file is still there, so it is not among what was removed.
+  expect([removed_keys, removed_paths]).toEqual([planned.removed_keys, []]);
   expect(readFileSync(configPath(), "utf8")).toBe("[cli]\na = 1\n");
 });
 

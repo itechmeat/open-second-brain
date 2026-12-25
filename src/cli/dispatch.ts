@@ -729,7 +729,9 @@ async function checkHostRegistrations(
     );
     if (faults.length === 0) return { name, ok: true, message };
     const plain = faults.some(({ byHand, brain }) => !byHand && brain === undefined);
-    const fix = plain && updated ? "o2b update" : command(faults[0]!);
+    // One that needs no --force goes first.
+    const first = faults.find(({ byHand, brain }) => !byHand && brain === undefined) ?? faults[0]!;
+    const fix = plain && updated ? "o2b update" : command(first);
     return { name, ok: false, message, fix };
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;

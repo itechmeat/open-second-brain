@@ -1298,7 +1298,7 @@ async function probeRegisteredEntries(
     }
     if (outcome.missing !== undefined && entry.filledWords?.includes(outcome.missing)) {
       // The file does not say which path the host starts, so this one missing is no proof.
-      const why = "not checked, because the host fills in a part of its path";
+      const why = `${outcome.missing} was not checked, because the host fills in a part of it`;
       outcome = { verdict: COMMAND_PROBE_VERDICT.unresolved, detail: why };
     }
     const status = statusForProbeOutcome(outcome);

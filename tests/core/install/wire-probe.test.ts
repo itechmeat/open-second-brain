@@ -329,10 +329,11 @@ describe("a program that is no server", () => {
   });
 
   test("a credential among the arguments is hidden, and no other argument is", async () => {
-    const [first, second, third] = ["wordone", "wordtwo", "assigned"].map((end) =>
+    const words = ["wordone", "wordtwo", "assigned", "nested"].map((end) =>
       fakeCredential("hunter", end),
-    ) as [string, string, string];
-    const line = `error: ${first} and ${second} and ${third} are no words of catalog`;
+    ) as [string, string, string, string];
+    const [first, second, third, fourth] = words;
+    const line = `error: ${words.join(" and ")} are no words of catalog`;
     const outcome = await started({
       command: process.execPath,
       args: [
@@ -341,13 +342,14 @@ describe("a program that is no server", () => {
         first,
         `--auth-token=${second}`,
         `API_KEY=${third}`,
+        `--env=API_KEY=${fourth}`,
         "--profile",
         "catalog",
         JSON.stringify({ exit: 1, errors: [line] }),
       ],
     });
-    expect(reasonOf(outcome)).toMatch(/error: \S+ and \S+ and \S+ are no words of catalog/);
-    for (const word of [first, second, third]) expect(reasonOf(outcome)).not.toContain(word);
+    expect(reasonOf(outcome)).toMatch(/error: \S+ and \S+ and \S+ and \S+ are no words of catalog/);
+    for (const word of words) expect(reasonOf(outcome)).not.toContain(word);
   });
 
   test("the credentials of an address are hidden, whatever its variable is called", async () => {

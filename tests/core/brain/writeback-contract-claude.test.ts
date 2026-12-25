@@ -197,6 +197,8 @@ describe("the imports of a file", () => {
       "A lone ` mark.\n\n`<!--` opens a comment.\n@AGENTS.md",
       "A lone ` mark.\n\n@AGENTS.md\n\nAnother ` mark.",
       "    ```\n\n@AGENTS.md",
+      ">     ```\n> @AGENTS.md\n\nEnd.",
+      "    ```\n\n- item\n\n    ~~~html\n    <!--\n    ~~~\n\n@AGENTS.md",
     ];
     for (const line of spellings.flatMap(bothLineEnds)) {
       put(join(vault, "CLAUDE.md"), line);
@@ -220,6 +222,7 @@ describe("the imports of a file", () => {
       "`<!--` and `-->`\n\n```\n@AGENTS.md\n```",
       "<!--\n\n@AGENTS.md",
       "    ```\n\n<!-- @AGENTS.md -->",
+      "    ```\n\n- item\n\n    ~~~\n    @AGENTS.md\n    ~~~\n",
       "- ```\n  @AGENTS.md\n\nThe item has ended.",
       "@@AGENTS.md",
       "me@AGENTS.md",

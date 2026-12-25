@@ -280,6 +280,15 @@ function applyViaCli(
   return true;
 }
 
+/** Whether the file holds entries of ours that an install without --force refuses. */
+function fileEdited(env: InstallEnv): boolean {
+  const found = serversOnDisk(ENTRY_FORM, fallbackPath(env));
+  if ("problem" in found) return false;
+  const part = entriesPart(ENTRIES, found.servers, expectedPayloadFromEnv(env, TARGET), ENTRY_FORM);
+  const named = vaultNamedBy(Object.values(plainEntries(found.servers, ENTRY_FORM)));
+  return partEdited(env.vault, TARGET, named, part);
+}
+
 /**
  * Merge the servers into the file. Refuses entries that were changed by
  * hand unless forced, and writes nothing over ones that are current.
@@ -474,7 +483,8 @@ export const copilotCliAdapter: InstallAdapter = {
     // compares against the bytes it just registered.
     const payload = payloadForHost(TARGET, rawPayload, env);
     let result: ApplyResult | null = null;
-    if (usesCli(env)) {
+    const viaCli = usesCli(env);
+    if (viaCli) {
       const recorded = readManifest(env.vault).installs[TARGET]?.operation === "subprocess";
       // The CLI names what it has and not what it says: one of the two gone
       // is the only change by hand that can be seen.
@@ -500,7 +510,14 @@ export const copilotCliAdapter: InstallAdapter = {
         };
       }
     }
-    result ??= applyViaFile(env, payload, opts);
+    try {
+      result ??= applyViaFile(env, payload, opts);
+    } catch (exc) {
+      if (!viaCli || !(exc instanceof InstallError)) throw exc;
+      const { message, kind, hint, copies: made } = exc;
+      const lost = "The copilot CLI took our servers out and refused to register them anew";
+      throw new InstallError(`${message} ${lost}, so it has none now.`, TARGET, kind, hint, made);
+    }
     const { manifest, copies = [] } = result;
     if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));
     return result;
@@ -627,8 +644,9 @@ export const copilotCliAdapter: InstallAdapter = {
         target: TARGET,
         status: verdict.status,
         details: [handshakeNote(probe)],
-        // One of the two gone is an edit to `apply`.
-        fix_hint: probe.missing.length === 1 ? `${FIX_HINT} --force` : verdict.fixHint,
+        // One of the two gone is an edit to `apply`; with both gone it goes by the file.
+        fix_hint:
+          probe.missing.length === 1 || fileEdited(env) ? `${FIX_HINT} --force` : verdict.fixHint,
       };
     }
     // file-fallback path
@@ -644,9 +662,7 @@ export const copilotCliAdapter: InstallAdapter = {
     if ("problem" in found) return drift(found.problem);
     const expected = expectedPayloadFromEnv(env, TARGET);
     const part = entriesPart(ENTRIES, found.servers, expected, ENTRY_FORM);
-    const named = vaultNamedBy(Object.values(plainEntries(found.servers, ENTRY_FORM)));
-    // What an install without --force refuses.
-    const edited = partEdited(env.vault, TARGET, named, part);
+    const edited = fileEdited(env);
     if (!SERVER_NAMES.every((name) => Object.hasOwn(found.servers, name))) {
       return drift(`${path}: missing O2B keys`, edited);
     }

@@ -1886,7 +1886,8 @@ export function pulseWatchUninstall(configPath: string): PulseWatchUninstall {
   });
   // A removal starts nothing: the command of a failure names the agent alone, one word of a shell.
   const { detail } = unitResultOf(unit, userId(), String);
-  if ("failure" in unit) {
+  // Its file left behind would start the service again, without its configuration.
+  if ("failure" in unit || unit.action === "failed") {
     serviceStillRuns = true;
     lines.push(`${detail}; the machine-local config folder is kept`);
   } else {

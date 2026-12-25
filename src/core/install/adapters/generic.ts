@@ -17,6 +17,7 @@
  */
 
 import { statSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { readHostFile, replaceHostFile } from "../../fs-atomic.ts";
 import {
@@ -29,10 +30,12 @@ import {
 } from "../json-merge.ts";
 import {
   assertManifestWritable,
-  partEdited,
   readManifest,
   recordEntry,
   removeEntry,
+  editedByHand,
+  writingEntries,
+  writtenHash,
 } from "../manifest.ts";
 import { vaultNamedBy } from "../payload-host.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../paths/index.ts";
@@ -155,7 +158,11 @@ function nextText(
   const servers = yaml ? yamlServers(before) : naming(path, () => serversIn(before));
   const named = vaultNamedBy(Object.values(plainEntries(servers)));
   const part = entriesPart(ENTRIES, servers, payload);
-  if (!opts.force && partEdited(vault, TARGET, named, part)) {
+  // The hash is of the file that was written last, which may be another one.
+  const writers = writingEntries(vault, TARGET, named).filter(
+    (entry) => entry.config_path !== null && resolve(entry.config_path) === resolve(path),
+  );
+  if (!opts.force && part.present !== "" && editedByHand(part, writers)) {
     throw new InstallError(
       `${TARGET}: ${path} appears hand-edited: our entry there is not as an install writes it. ` +
         "Refusing to overwrite.",
@@ -244,7 +251,10 @@ export const genericAdapter: InstallAdapter = {
       applied_at: env.now.toISOString(),
       operation: "print",
       config_path: outPath,
-      ...(outPath ? { owned_paths: [outPath] } : {}),
+      ...(outPath && {
+        owned_paths: [outPath],
+        written: { [ENTRIES]: writtenHash(entriesPart(ENTRIES, null, payload).next) },
+      }),
     };
     const copies = copy === null ? [] : [copy];
     if (!opts.dryRun) namingCopies(TARGET, copies, () => recordEntry(env, manifest));
