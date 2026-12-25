@@ -14,7 +14,7 @@
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { LANE_ENTRY_REMOVE_KIND } from "../../src/core/store/lane-records.ts";
@@ -71,6 +71,9 @@ function frozenAtRemovedTarget(e: LaneEnv, privately: boolean): void {
   expect(removals.length).toBeGreaterThan(0);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, FROZEN, "utf8");
+  // Older than the removal: a file written after it brings the page back.
+  const before = new Date("2026-01-01T00:00:00.000Z");
+  utimesSync(path, before, before);
 }
 
 /** A file left at `TARGET`, a lane path the store has never held a record for. */

@@ -40,7 +40,7 @@ import {
   brainRelOf,
   heldInStore,
   laneTargetRefusal,
-  storeEntryRead,
+  leftFileAt,
 } from "../../../store/lane-entry-store.ts";
 import { readLaneText } from "../../../store/lane-pages.ts";
 import { lanePlaceOf } from "../../../store/lane-paths.ts";
@@ -248,35 +248,53 @@ export function storeTargetRefusal(vault: string, targetPath: string): WriteSess
   );
 }
 
-/**
- * The text at the write-session target `absolute` when it is a lane path
- * whose pages live in the store on this machine: the store entry's text
- * read at the caller's reach (`readLaneText`), `null` when the store
- * holds no entry there. A file left at such a path answers for nothing
- * (change `lane-reach-residuals`, design R3). `undefined` for any other
- * target, whose text is the file at that path.
- */
-export function storeTargetText(vault: string, absolute: string): string | null | undefined {
-  if (!heldInStore(vault, absolute) || lanePlaceOf(brainRelOf(vault, absolute)) === null) {
-    return undefined;
-  }
-  return readLaneText(vault, absolute);
+/** What stands at a write-session target; {@link sessionTargetAt} decides it. */
+export interface SessionTarget {
+  /**
+   * - `free`: nothing. A file left there is history the store decides
+   *   without (design R3 of `lane-reach-residuals`).
+   * - `entry`: the store entry, as the caller's reach shows it.
+   * - `file`: the file, on a machine whose pages are files.
+   * - `waiting`: a file the store has not taken in, the only copy of its
+   *   page. A commit goes into it, so the import brings the page along.
+   * - `unknown`: a file, and a part of the store that could tell which of
+   *   the others it is cannot be read. Nothing may be committed.
+   */
+  readonly kind: "free" | "entry" | "file" | "waiting" | "unknown";
+  /**
+   * Whether a page is there: a `create` is refused, a `merge` takes its text
+   * in. A waiting file older than the removal of its page is none.
+   */
+  readonly occupied: boolean;
+  /** When the page of a waiting file was removed from the store, in milliseconds. */
+  readonly removedAt: number | null;
+  /** The text there, a waiting file's also when it holds no page; `null` when free. */
+  readonly read: () => string | null;
 }
 
-/**
- * Whether the write-session target `absolute` is a lane path held in the
- * store on this machine whose key no record of the store holds, a live
- * entry or a removal, in a fold read whole: a target the store never
- * held. A file left at such a path decides as before (a `create` is
- * refused as existing, a `merge` merges onto it); a removed target is
- * occupied by nothing, whatever file is left (design R3).
- */
-export function storeTargetNeverHeld(vault: string, absolute: string): boolean {
+const FREE_TARGET: SessionTarget = Object.freeze({
+  kind: "free",
+  occupied: false,
+  removedAt: null,
+  read: () => null,
+});
+
+/** The one answer to what a session would create, merge onto or replace at `absolute`. */
+export function sessionTargetAt(vault: string, absolute: string): SessionTarget {
+  const read = (): string => readFileSync(absolute, "utf8");
   if (!heldInStore(vault, absolute) || lanePlaceOf(brainRelOf(vault, absolute)) === null) {
-    return false;
+    return existsSync(absolute)
+      ? { kind: "file", occupied: true, removedAt: null, read }
+      : FREE_TARGET;
   }
-  const read = storeEntryRead(vault, absolute);
-  return read.whole && read.value === null && read.authority === null;
+  const text = readLaneText(vault, absolute);
+  if (text !== null) return { kind: "entry", occupied: true, removedAt: null, read: () => text };
+  const left = leftFileAt(vault, absolute);
+  if (left === null || left.state === "history") return FREE_TARGET;
+  if (left.state === "unknown") return { kind: "unknown", occupied: false, removedAt: null, read };
+  const { removedAt } = left;
+  const occupied = removedAt === null || statSync(absolute).mtimeMs >= removedAt;
+  return { kind: "waiting", occupied, removedAt, read };
 }
 
 /**
@@ -284,7 +302,7 @@ export function storeTargetNeverHeld(vault: string, absolute: string): boolean {
  * path is free; the engine attaches the result to envelopes so the
  * caller can decide on overwrite/merge intent with evidence in hand.
  * A target the store holds is described from its store entry at the
- * caller's reach ({@link storeTargetText}). Below local reach the text is
+ * caller's reach ({@link sessionTargetAt}). Below local reach the text is
  * described without its private regions.
  */
 export function inspectExistingTarget(
@@ -294,16 +312,10 @@ export function inspectExistingTarget(
   const absolute = join(vault, targetPath);
   let content: string;
   try {
-    const read = storeTargetText(vault, absolute);
-    const stored = read === null && storeTargetNeverHeld(vault, absolute) ? undefined : read;
-    if (stored === null) return null;
-    if (stored !== undefined) {
-      content = stored;
-    } else {
-      if (!existsSync(absolute)) return null;
-      if (!statSync(absolute).isFile()) return null;
-      content = readFileSync(absolute, "utf8");
-    }
+    const target = sessionTargetAt(vault, absolute);
+    if (!target.occupied) return null;
+    if (target.kind !== "entry" && !statSync(absolute).isFile()) return null;
+    content = target.read() ?? "";
   } catch {
     return null;
   }

@@ -24,6 +24,7 @@ import {
   FrontmatterEditError,
   parseFrontmatterText,
 } from "../vault.ts";
+import { privateWithheld } from "./caller-reach.ts";
 import { TOMBSTONE } from "./fold.ts";
 import {
   laneFoldIncomplete,
@@ -56,6 +57,7 @@ import { textCarriesPrivateRegion } from "./private-region.ts";
 import { protectionStore } from "./read/protection-store.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
 import { rowNamesPrivatePage } from "./reference-privacy.ts";
+import { ulidTime } from "./ulid.ts";
 import { storeOnlyMode } from "./store-only.ts";
 import type { Authority } from "./constants.ts";
 import { parseHlc, STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
@@ -565,28 +567,44 @@ function filePage(path: string): { fields: Record<string, unknown>; body: string
 }
 
 /**
- * When the entry of the lane path `path` was removed from the store (in
- * milliseconds), where the store holds it only as removed and never took in
- * the file at `path`: no version the store holds of the entry has its text.
- * A machine of an earlier release would bring that file back over the
- * removal and over whatever is written after it; the import of this one
- * takes in what was written after the removal, by the clock of the machine
- * that made it. `null` for a removal a person made, which the import never
- * overrules, and while the store cannot be read whole.
+ * What the file at a lane path is to the store of this machine:
+ *
+ *  - `waiting`: the only copy of its page, because the store never held the
+ *    entry (`removedAt` is `null`), or holds it only as removed and never
+ *    took in this file: no version it holds has its text. `removedAt` is then
+ *    the time (ms) the import compares the file with: the removal stands over
+ *    an older file, and a later one brings the page back.
+ *  - `history`: the store decides without it. It holds the entry, took the
+ *    file in before, or a person removed the page, which no import overrules.
+ *  - `unknown`: a part of the store cannot be read, so the file may be either.
+ *    A record this machine gave up (quarantined) leaves nothing open, as it
+ *    holds back no import.
  */
-export function removalOverWaitingFile(vault: string, path: string): number | null {
-  const { whole, removed, authority } = storeEntryRead(vault, path);
-  if (!whole || !removed || authority === "human" || !existsSync(path)) return null;
+export type LeftFile =
+  | { readonly state: "waiting"; readonly removedAt: number | null }
+  | { readonly state: "history" }
+  | { readonly state: "unknown" };
+
+const HISTORY: LeftFile = { state: "history" };
+const UNKNOWN: LeftFile = { state: "unknown" };
+
+/** The file at the store-held lane path `path` ({@link LeftFile}), or `null` when none is there. */
+export function leftFileAt(vault: string, path: string): LeftFile | null {
+  if (!existsSync(path)) return null;
+  const { value, removed, authority } = storeEntryRead(vault, path);
+  if (value !== null || (removed && authority === "human")) return HISTORY;
+  if (wholeLaneStoreFold().unreadable.length > 0) return UNKNOWN;
+  if (!removed) return { state: "waiting", removedAt: null };
   let file: ReturnType<typeof filePage>;
   try {
     file = filePage(path);
   } catch {
-    return null;
+    return HISTORY;
   }
   const store = protectionStore(undefined, { needShared: true });
-  const { lane, entry } = lanePlaceOf(brainRelOf(vault, path))!;
-  if (store === null) return null;
-  const versions = STORE_PARTITIONS.filter((partition) => store.partitions.has(partition)).flatMap(
+  if (store === null) return UNKNOWN;
+  const { lane, entry } = placeOf(vault, path);
+  const reads = STORE_PARTITIONS.filter((partition) => store.partitions.has(partition)).map(
     (partition) =>
       readStreamRecords(
         store.root,
@@ -598,15 +616,34 @@ export function removalOverWaitingFile(vault: string, path: string): number | nu
             body["lane"] === lane &&
             body["entry"] === entry,
         },
-      ).records,
+      ),
   );
-  const history = foldLaneEntries(versions).entries.get(laneEntryKey(lane, entry))?.history ?? [];
-  const taken = history.some(
-    ({ value }) => value !== TOMBSTONE && sameEntry(value, file.fields, file.body, file.raw),
+  if (reads.some(({ unreadable }) => unreadable.length > 0)) return UNKNOWN;
+  const history =
+    foldLaneEntries(reads.flatMap(({ records }) => records)).entries.get(laneEntryKey(lane, entry))
+      ?.history ?? [];
+  if (
+    history.some(
+      ({ value: held }) => held !== TOMBSTONE && sameEntry(held, file.fields, file.body, file.raw),
+    )
+  ) {
+    return HISTORY;
+  }
+  // As the import dates a record: by the clock of the machine that wrote it,
+  // which the id keeps, and a removal never before what it removed.
+  const times = history.map(({ record }) =>
+    Math.min(parseHlc(record.hlc)?.physical ?? 0, ulidTime(record.id)),
   );
-  if (taken) return null;
-  const removals = history.filter(({ value }) => value === TOMBSTONE);
-  return Math.max(...removals.map(({ record }) => parseHlc(record.hlc)?.physical ?? 0));
+  return { state: "waiting", removedAt: Math.max(0, ...times) };
+}
+
+/**
+ * Whether a caller below local reach may not replace the waiting file at
+ * `path`: it is marked private, or cannot be read. The store holds no record
+ * of its page that the reach guard of a lane write could judge.
+ */
+export function leftFileWithheld(path: string): boolean {
+  return privateWithheld() && isPrivatePageFile(path);
 }
 
 /**

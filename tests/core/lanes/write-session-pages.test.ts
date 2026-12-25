@@ -6,7 +6,7 @@
  * refused before the session exists.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { openNotes, type WriteSessionEnvelope } from "../../../src/core/brain/notes/index.ts";
@@ -19,6 +19,8 @@ import {
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/index.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
+import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import {
   isPrivateEntry,
   laneTextParts,
@@ -28,11 +30,14 @@ import { probeIndexedStore, storeIndexPath } from "../../../src/core/store/index
 import { listIngestedSources } from "../../../src/core/sources/ingest/sources-registry.ts";
 import { openStoreMigration } from "../../../src/core/store-migration/index.ts";
 import {
+  acquireLaneLock,
   laneEntryInPrivate,
   readLaneText,
   removeLanePage,
   writeLanePage,
 } from "../../../src/core/store/lane-pages.ts";
+import { LaneEntryWithheldError } from "../../../src/core/store/lane-reach-guard.ts";
+import { LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
@@ -63,6 +68,9 @@ const SESSION_LANES = ["sources", "reports", "distillations", "notes", "decision
 );
 const NOW = "2026-11-20T10:00:00.000Z";
 const SOURCE = "Brain/sources/terns.md";
+/** A time before every record a test writes. */
+const LONG_AGO = new Date("2026-01-01T00:00:00.000Z");
+const HOUR_MS = 3_600_000;
 
 const savedInterval = process.env[CATCH_UP_INTERVAL_ENV];
 let lane: LaneEnv | null = null;
@@ -117,6 +125,19 @@ function leaveFile(e: LaneEnv, target: string, text: string): string {
   const path = join(e.vault, target);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
+  return path;
+}
+
+/**
+ * An agent's removal of the page at `target`, and a file the store never
+ * took in at its path, last written before the removal (`old`) or after it.
+ */
+function removedOverFile(e: LaneEnv, target: string, text: string, old = true): string {
+  const path = join(e.vault, target);
+  writeLanePage(e.vault, path, { kind: "brain-source" }, "Of another machine.\n");
+  removeLanePage(e.vault, path, SNAPSHOT_GATE);
+  leaveFile(e, target, text);
+  if (old) utimesSync(path, LONG_AGO, LONG_AGO);
   return path;
 }
 
@@ -518,6 +539,7 @@ describe("a page of a write session on a store machine", () => {
         Date.now = real;
       }
       leaveFile(e, SOURCE, page("the north shore"));
+      utimesSync(path, LONG_AGO, LONG_AGO);
       const done = commit(e, SOURCE, page("the pier"));
       expect([done.status, done.prompt]).toEqual([
         "done",
@@ -535,6 +557,166 @@ describe("a page of a write session on a store machine", () => {
       expect(textAt(e, SOURCE)).toBe(page("the dunes"));
     },
   );
+
+  test("a page created in a waiting file is there for the next session, before any import", () => {
+    const e = env("store");
+    const path = removedOverFile(e, SOURCE, page("the north shore"));
+    expect(commit(e, SOURCE, page("the pier")).status).toBe("done");
+    expect(open(e, SOURCE).existing?.first_heading).toBe("Terns");
+    expect(commit(e, SOURCE, page("the dunes")).errors.map((x) => x.code)).toEqual([
+      "target-exists",
+    ]);
+    expect(readFileSync(path, "utf8")).toBe(page("the pier"));
+
+    expect(commit(e, SOURCE, page("the marsh"), "merge").status).toBe("done");
+    importLateWrites(e);
+    expect(textAt(e, SOURCE)).toContain("the pier");
+    expect(textAt(e, SOURCE)).toContain("the marsh");
+  });
+
+  test("a waiting file written after the removal is the page, an older one is not", () => {
+    const e = env("store");
+    const later = removedOverFile(e, SOURCE, page("the north shore"), false);
+    const older = removedOverFile(e, "Brain/reports/terns.md", page("the north shore"));
+    expect(commit(e, SOURCE, page("the pier")).errors.map((x) => x.code)).toEqual([
+      "target-exists",
+    ]);
+    expect(readFileSync(later, "utf8")).toBe(page("the north shore"));
+    for (const target of [SOURCE, "Brain/reports/terns.md"]) {
+      expect(commit(e, target, page("the marsh"), "merge").status).toBe("done");
+    }
+    expect(readFileSync(later, "utf8")).toContain("the north shore");
+    expect(readFileSync(older, "utf8")).toBe(page("the marsh"));
+  });
+
+  test("a file beside a store that cannot be read whole is left alone until it can", () => {
+    const e = env("store");
+    const path = leaveFile(e, SOURCE, page("the north shore"));
+    const shard = appendRecord(openStore({ root: e.env.storeRoot, device: "dev-b" }), {
+      partition: "shared",
+      stream: "events",
+      kind: "note",
+      agent: "tester",
+      body: { text: "Of another machine." },
+    }).path;
+    const whole = readFileSync(shard, "utf8");
+    const before = e.laneRecords().length;
+    writeFileSync(shard, `not json\n${whole}`);
+    for (const intent of ["create", "merge", "overwrite"] as const) {
+      const { session_id } = open(e, SOURCE, { intent });
+      expect(() => submit(e, session_id, page("the pier"))).toThrow("cannot be read in full");
+      expect(readFileSync(path, "utf8")).toBe(page("the north shore"));
+    }
+    const { session_id } = open(e, SOURCE, { intent: "merge" });
+    expect(() => submit(e, session_id, page("the pier"))).toThrow(WriteSessionRequestError);
+    expect(textAt(e, SOURCE)).toBeNull();
+    writeFileSync(shard, whole);
+    // The refused submit left the session open.
+    expect(submit(e, session_id, page("the pier")).status).toBe("done");
+    expect(readFileSync(path, "utf8")).toContain("the north shore");
+    expect(before).toBe(0);
+  });
+
+  test("a caller below local reach neither opens nor commits onto a reserved waiting file", () => {
+    const e = env("store");
+    const kept = page("the cove", "visibility: private\n");
+    const below = <T>(fn: () => T): T => withPrivateWithheld(true, fn);
+    const path = removedOverFile(e, SOURCE, page("the cove"));
+    // Opened while the file was open to all, and reserved since.
+    const { session_id } = below(() => open(e, SOURCE));
+    writeFileSync(path, kept);
+    utimesSync(path, LONG_AGO, LONG_AGO);
+    expect(() =>
+      below(() =>
+        openArtifactSession(e.vault, {
+          readDeviceId,
+          agent: "tester",
+          targetPath: SOURCE,
+          readable: () => false,
+          now: NOW,
+        }),
+      ),
+    ).toThrow(LaneEntryWithheldError);
+    expect(() => below(() => submit(e, session_id, page("the pier")))).toThrow(
+      LaneEntryWithheldError,
+    );
+    expect(readFileSync(path, "utf8")).toBe(kept);
+    // An open file is replaced from there as before.
+    const report = removedOverFile(e, "Brain/reports/terns.md", page("the cove"));
+    expect(below(() => commit(e, "Brain/reports/terns.md", page("the pier"))).status).toBe("done");
+    expect(readFileSync(report, "utf8")).toBe(page("the pier"));
+  });
+
+  test("a waiting file gets the time of now when only another machine's clock is ahead", () => {
+    const e = env("store");
+    appendRecord(
+      openStore({ root: e.env.storeRoot, device: "dev-b" }),
+      {
+        partition: "shared",
+        stream: "events",
+        kind: "note",
+        agent: "tester",
+        body: { text: "Of another machine." },
+      },
+      { now: () => Date.now() + 2 * HOUR_MS },
+    );
+    const path = removedOverFile(e, SOURCE, page("the north shore"));
+    // The removal is stamped after that record, two hours from now.
+    expect(e.laneRecords().at(-1)!.hlc > String(Date.now() + HOUR_MS)).toBe(true);
+    expect(commit(e, SOURCE, page("the pier")).status).toBe("done");
+    expect(statSync(path).mtimeMs).toBeLessThan(Date.now() + HOUR_MS);
+    importLateWrites(e);
+    expect(textAt(e, SOURCE)).toBe(page("the pier"));
+  });
+
+  test("two commits onto one page take turns", () => {
+    const e = env("store");
+    const waiting = leaveFile(e, SOURCE, page("the north shore"));
+    commit(e, "Brain/reports/terns.md", page("the north shore"));
+    for (const target of [SOURCE, "Brain/reports/terns.md"]) {
+      const { session_id } = open(e, target, { intent: "merge" });
+      const other = acquireLaneLock(e.vault, join(e.vault, target));
+      process.env[LOCK_WAIT_BUDGET_ENV] = "40";
+      try {
+        expect(() => submit(e, session_id, page("the pier"))).toThrow();
+      } finally {
+        delete process.env[LOCK_WAIT_BUDGET_ENV];
+        other.release();
+      }
+      expect(submit(e, session_id, page("the pier")).status).toBe("done");
+    }
+    expect(readFileSync(waiting, "utf8")).toContain("the north shore");
+  });
+
+  test("text an editor saves into a waiting file during a commit stays", () => {
+    const e = env("store");
+    const path = leaveFile(e, SOURCE, page("the north shore"));
+    const { session_id } = open(e, SOURCE, { intent: "merge" });
+    const real = Date.now;
+    // The clock is asked last between the read of the file and its write.
+    let saves = 0;
+    Date.now = () => {
+      saves += 1;
+      writeFileSync(path, page(`the reef ${saves}`));
+      return real();
+    };
+    let refusal: unknown;
+    try {
+      submit(e, session_id, page("the pier"));
+    } catch (exc) {
+      refusal = exc;
+    } finally {
+      Date.now = real;
+    }
+    expect(refusal).toBeInstanceOf(WriteSessionRequestError);
+    expect(
+      (refusal as InstanceType<typeof WriteSessionRequestError>).errors.map((x) => x.code),
+    ).toEqual(["target-changed"]);
+    expect((refusal as Error).message).not.toContain(e.vault);
+    expect(readFileSync(path, "utf8")).toContain("the reef");
+    expect(submit(e, session_id, page("the pier")).status).toBe("done");
+    expect(readFileSync(path, "utf8")).toContain("the reef");
+  });
 
   test("a page a person removed is created in the store, whatever file is left", () => {
     const e = env("store");

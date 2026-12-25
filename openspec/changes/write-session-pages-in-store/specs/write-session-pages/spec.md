@@ -23,8 +23,28 @@ A session that answers `done` SHALL have written its page where the lists and th
 
 #### Scenario: Such a file lies where a page was removed
 
-- **WHEN** a session creates the page there and answers `done`
+- **WHEN** an agent removed the page after the file was last written, and a session creates the page there and answers `done`
 - **THEN** after the import the store holds the committed page, not the old text of the file
+
+#### Scenario: A page waits in such a file
+
+- **WHEN** the file was written after the removal, by a session or by a person, and a session creates the page there
+- **THEN** it is refused with `target-exists`, and a merge takes the text of the file in
+
+#### Scenario: Two sessions commit onto one page
+
+- **WHEN** two sessions on a machine whose brain is in the store merge onto one page at the same time
+- **THEN** the page holds the text of both, or one of them is refused with nothing written
+
+#### Scenario: The store cannot be read in full
+
+- **WHEN** a file lies at the target, the store shows no page there, and a part of the store cannot be read
+- **THEN** the commit is refused with `target-unsettled`, the file is unchanged, and the session can be submitted again
+
+#### Scenario: A private file below local reach
+
+- **WHEN** a caller below local reach names a target where a private file waits for the import
+- **THEN** it gets the fixed answer of a withheld page, and the file is unchanged
 
 #### Scenario: Such a file is private
 
@@ -38,7 +58,7 @@ A session that answers `done` SHALL have written its page where the lists and th
 
 #### Scenario: A private page is written again
 
-- **WHEN** a session overwrites a private page with text that carries no mark
+- **WHEN** a session overwrites a private page of the store with text that carries no mark
 - **THEN** the page stays private
 
 ### Requirement: A page that cannot be kept is refused
