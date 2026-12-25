@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { doctor } from "../../src/core/doctor.ts";
+import { checkConfigPermissions, doctor } from "../../src/core/doctor.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 
 pinHome("o2b-doctor-config-home-");
@@ -49,6 +49,36 @@ describe("checkConfigPermissions", () => {
       expect(result?.fix).toBe(`chmod 600 "${path}"`);
     },
   );
+
+  test.skipIf(process.platform === "win32")(
+    "names the owner of another user's file and no command, by its path and through a link",
+    () => {
+      const path = join(work, "config.yaml");
+      const link = join(work, "linked.yaml");
+      writeFileSync(path, "installation_secret: value\n");
+      chmodSync(path, 0o644);
+      symlinkSync(path, link);
+      const owner = statSync(path).uid;
+
+      for (const config of [path, link]) {
+        const result = checkConfigPermissions(config, owner + 1);
+
+        expect(result.ok).toBe(false);
+        expect(result.message).toContain(`user ${owner}`);
+        expect(result.message).not.toContain("o2b update");
+        expect(result.fix).toBeUndefined();
+      }
+    },
+  );
+
+  test("passes when there is no config", () => {
+    const result = doctor({ vault: work, config: join(work, "absent", "config.yaml") }).find(
+      (entry) => entry.name === "config_permissions",
+    );
+
+    // Windows has no such row at all.
+    expect(result?.ok ?? true).toBe(true);
+  });
 
   // POSIX permission bits do not apply when process.platform === "win32".
   for (const mode of [0o400, 0o600]) {

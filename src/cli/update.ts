@@ -55,16 +55,29 @@
  * Last, the machine config's permissions (POSIX only): a regular file that
  * grants group or other users any access keeps only its owner's read and
  * write bits, so the step never widens a mode and never creates the file;
- * a symbolic link, a missing file, a dry run and Windows are reported as
- * `skipped` and left alone. One `machine config permissions:` line of the
- * text and the `machine_config_permissions` field of `--json` (`status`
- * `ok`, `changed`, `skipped` or `error`, `path`, `reason`), never the
- * exit code.
+ * a symbolic link, a missing file and Windows are reported as `skipped`
+ * and left alone, and so is a file a dry run would narrow. A file whose
+ * owner cannot read it is narrowed too, with the command that makes it
+ * readable; a file of another user, and one whose file system kept the old
+ * mode, are an `error`. One `machine config permissions:` line of the text
+ * and the `machine_config_permissions` field of `--json` (`status` `ok`,
+ * `changed`, `skipped` or `error`, `path`, `reason`), never the exit code.
+ * When the config cannot be read, the run ends with that error (exit 1),
+ * and this step still runs, with its line on stderr.
  */
 
 import { MissingOperationError } from "../core/paths/index.ts";
 import { parseFlags } from "./argparse.ts";
-import { constants, closeSync, fchmodSync, fstatSync, lstatSync, openSync } from "node:fs";
+import {
+  chmodSync,
+  constants,
+  closeSync,
+  fchmodSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  type Stats,
+} from "node:fs";
 import {
   cliLinksReportOf,
   describeCliLinks,
@@ -126,13 +139,42 @@ export interface MachineConfigPermissions {
   readonly reason: string;
 }
 
+/** What {@link restrictMachineConfigPermissions} takes besides the file; each has the process's own by default. */
+export interface MachineConfigPermissionOptions {
+  /** Say what a real run would do and change nothing. */
+  readonly dryRun?: boolean;
+  readonly euid?: number | undefined;
+  readonly fchmod?: (fd: number, mode: number) => void;
+  readonly chmod?: (path: string, mode: number) => void;
+}
+
+/** Permission to open the file was refused. */
+const isRefused = (error: unknown): boolean =>
+  ["EACCES", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "");
+
+/** The descriptor of the file at `path`; `null` when it was refused and the caller changes it by its path. */
+function openedConfig(path: string, byPathWhenRefused: boolean): number | null {
+  try {
+    return openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  } catch (error) {
+    if (byPathWhenRefused && isRefused(error)) return null;
+    throw error;
+  }
+}
+
 /**
  * Narrow group and other bits without following a symbolic link: the file
- * keeps only its owner's read and write bits, which never widens it.
+ * keeps only its owner's read and write bits, which never widens it. The
+ * file is changed through its descriptor. One its owner cannot open is
+ * changed by its path, after a second look that it is still the same
+ * file; never by the superuser, for whom a file that was exchanged in
+ * between could be anyone's. The mode is read back: a file system without
+ * modes accepts the change and keeps the old one.
  */
 export function restrictMachineConfigPermissions(
   path: string,
   source: Pick<PlatformDirsEnv, "platform"> = process,
+  options: MachineConfigPermissionOptions = {},
 ): MachineConfigPermissions {
   if (isWindows(source)) {
     return { status: "skipped", path, reason: "POSIX permissions do not apply on Windows" };
@@ -146,16 +188,53 @@ export function restrictMachineConfigPermissions(
     const mode = before.mode & 0o777;
     if ((mode & 0o077) === 0) return { status: "ok", path, reason: "already private" };
 
-    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const { euid = process.geteuid?.(), fchmod = fchmodSync, chmod = chmodSync } = options;
+    if (before.uid !== euid && euid !== 0) {
+      return {
+        status: "error",
+        path,
+        reason: `the file belongs to user ${before.uid}, who alone can narrow it`,
+      };
+    }
+    if (options.dryRun === true) {
+      return {
+        status: "skipped",
+        path,
+        reason: "dry run; a real run would remove group and other permissions",
+      };
+    }
+
+    const same = (now: Stats): boolean =>
+      now.dev === before.dev && now.ino === before.ino && now.isFile();
+    const fd = openedConfig(path, euid !== 0);
     try {
-      const opened = fstatSync(fd);
-      if (opened.dev !== before.dev || opened.ino !== before.ino || !opened.isFile()) {
+      const look = (): Stats => (fd === null ? lstatSync(path) : fstatSync(fd));
+      if (!same(look())) {
         return { status: "skipped", path, reason: "path changed during inspection" };
       }
-      fchmodSync(fd, mode & 0o600);
-      return { status: "changed", path, reason: "removed group and other permissions" };
+      const narrowed = mode & 0o600;
+      if (fd === null) chmod(path, narrowed);
+      else fchmod(fd, narrowed);
+      const after = look();
+      if (!same(after)) return { status: "error", path, reason: "path changed during the change" };
+      if ((after.mode & 0o777) !== narrowed) {
+        return {
+          status: "error",
+          path,
+          reason:
+            `the file still has mode ${(after.mode & 0o777).toString(8)} after the change; its ` +
+            "file system probably keeps no permissions",
+        };
+      }
+      return {
+        status: "changed",
+        path,
+        reason:
+          "removed group and other permissions" +
+          (fd === null ? `; its owner cannot read it: run \`chmod 600 ${shellWord(path)}\`` : ""),
+      };
     } finally {
-      closeSync(fd);
+      if (fd !== null) closeSync(fd);
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -335,7 +414,19 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const env = await buildEnv();
+  let env: InstallEnv;
+  try {
+    env = await buildEnv();
+  } catch (error) {
+    // A config this run cannot read ends it here, and group or others may still read it.
+    const permissions = restrictMachineConfigPermissions(defaultConfigPath(), process, {
+      dryRun: args.dryRun,
+    });
+    if (permissions.status !== "ok") {
+      process.stderr.write(`${describeMachineConfigPermissions(permissions)}\n`);
+    }
+    throw error;
+  }
   if (!env.vault) {
     process.stderr.write("error: vault not configured. Set VAULT_DIR or run `o2b init`.\n");
     return 2;
@@ -409,13 +500,11 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   });
   const watchUnit = watch.unit;
   const watchRestart = watch.restart;
-  const machineConfigPermissions = args.dryRun
-    ? {
-        status: "skipped" as const,
-        path: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
-        reason: "dry run",
-      }
-    : restrictMachineConfigPermissions(env.env["OPEN_SECOND_BRAIN_CONFIG"]!);
+  const machineConfigPermissions = restrictMachineConfigPermissions(
+    env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
+    process,
+    { dryRun: args.dryRun },
+  );
 
   renderResult(
     result,

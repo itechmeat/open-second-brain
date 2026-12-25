@@ -112,8 +112,15 @@ export function checkConfigWriteable(config: string): CheckResult {
   return { name: "config_writeable", ok: true, message: `config writable: ${config}` };
 }
 
-/** Report a config file that grants group or other users access. */
-export function checkConfigPermissions(config: string): CheckResult {
+/**
+ * Report a config file that grants group or other users access. Only its
+ * owner can change that, so a command is named only for a file of the user
+ * `euid`, and for another file its owner.
+ */
+export function checkConfigPermissions(
+  config: string,
+  euid: number | undefined = process.geteuid?.(),
+): CheckResult {
   if (process.platform === "win32") {
     return {
       name: "config_permissions",
@@ -135,6 +142,15 @@ export function checkConfigPermissions(config: string): CheckResult {
         name: "config_permissions",
         ok: true,
         message: `config permissions not checked; not a file: ${config}`,
+      };
+    }
+    if ((stat.mode & 0o077) !== 0 && stat.uid !== euid) {
+      return {
+        name: "config_permissions",
+        ok: false,
+        message:
+          `config is accessible by group or others: ${config}; it belongs to user ${stat.uid}` +
+          `${stat.uid === 0 ? " (root)" : ""}, so it is theirs to narrow`,
       };
     }
     if ((stat.mode & 0o077) !== 0) {
