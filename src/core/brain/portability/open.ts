@@ -83,6 +83,7 @@ export interface PortabilityPointerGroup extends Pick<
   | "listLinkedProjects"
   | "registerLinkedProject"
   | "removeVaultPointer"
+  | "restoreVaultPointer"
   | "unregisterLinkedProject"
   | "writeVaultPointer"
 > {}
@@ -225,6 +226,7 @@ export function openPortability(): PortabilityHandle {
         listLinkedProjects: pointer.listLinkedProjects,
         registerLinkedProject: pointer.registerLinkedProject,
         removeVaultPointer: pointer.removeVaultPointer,
+        restoreVaultPointer: pointer.restoreVaultPointer,
         unregisterLinkedProject: pointer.unregisterLinkedProject,
         writeVaultPointer: pointer.writeVaultPointer,
       };

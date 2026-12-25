@@ -21,7 +21,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -70,6 +72,29 @@ function row(overrides: Partial<DecisionLedgerRow> = {}): DecisionLedgerRow {
 }
 
 describe("appendDecisionLedger", () => {
+  test("a row behind a link into a key folder is not written, and the answer says why", () => {
+    mkdirSync(join(vault, ".ssh"));
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    rmSync(join(vault, "Brain", "logs"), { recursive: true, force: true });
+    symlinkSync(join(vault, ".ssh"), join(vault, "Brain", "logs"), "junction");
+    const result = appendDecisionLedger(vault, row());
+    expect(result).toMatchObject({
+      logged: false,
+      audit_reason: expect.stringContaining("lies in a version control or key folder"),
+    });
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
+  test("a row is not written through a month shard that is a link into a key folder", () => {
+    const key = join(vault, ".ssh", "key");
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(key, "key\n");
+    mkdirSync(decisionLedgerDir(vault), { recursive: true });
+    symlinkSync(key, join(decisionLedgerDir(vault), "2026-10.jsonl"));
+    expect(appendDecisionLedger(vault, row())).toMatchObject({ logged: false });
+    expect(readFileSync(key, "utf8")).toBe("key\n");
+  });
+
   test("a row lands on one line of the month shard of the empty device id", () => {
     const result = appendDecisionLedger(vault, row());
     expect(result).toEqual({ logged: true });

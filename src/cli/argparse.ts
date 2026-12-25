@@ -11,17 +11,56 @@
  *   - Repeatable flags collect into arrays.
  *   - Positional args are returned as `_`.
  *
- * Throws `CliError` on bad input (unknown flag, missing required arg).
+ * Throws `CliError` on bad input (unknown flag, missing required arg), and
+ * `BlankValueError`, a `CliError`, for a flag given an empty value.
  */
 
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 export class CliError extends Error {}
+
+/**
+ * A flag was given an empty value or one of white space only, as an unset
+ * shell variable does. Read as "not given", it would let the command act on
+ * more than was asked for. The message names the flag and no value.
+ */
+export class BlankValueError extends CliError {
+  constructor(flag: string) {
+    super(`--${flag} was given without a value; give it one or leave the flag out`);
+  }
+}
+
+/** Refuse a blank `value` of `flag`; for a command that reads its arguments itself. */
+export function refuseBlankValue(flag: string, value: string): void {
+  if (value.trim() === "") throw new BlankValueError(flag);
+}
+
+/**
+ * The folder `--vault` names. A shell leaves the tilde of `--vault=~/notes`
+ * as it is, and a host that starts `o2b` from a list of arguments runs no
+ * shell, so a leading `~` arrives here. It is the home folder, as it is in
+ * the configuration; read as a name it would be a folder `~` of whatever
+ * directory the command runs in. The rule is the one of `expandTilde` in
+ * `core/paths`, which the parser does not load.
+ */
+export function vaultFolder(given: string): string {
+  if (given === "~") return homedir();
+  const below = given.startsWith("~/") || (process.platform === "win32" && given.startsWith("~\\"));
+  return below ? join(homedir(), given.slice(2)) : given;
+}
 
 export interface FlagSpec {
   readonly type: "string" | "boolean" | "string-array";
   readonly required?: boolean;
   /** Default value for `string` flags. */
   readonly default?: string;
-  /** Number of positional arguments to accept (0 = none). */
+  /**
+   * A blank value of this flag means something of its own (records without a
+   * device, a field that is emptied) and reaches the command. Without the
+   * mark a blank is refused.
+   */
+  readonly blank?: true;
 }
 
 export type FlagsSchema = Record<string, FlagSpec>;
@@ -61,7 +100,8 @@ function refuseAmbiguousConfig(parsed: unknown): void {
 
 /**
  * Parse argv-tail for one subcommand. `argv` should be everything AFTER the
- * subcommand name. Unknown flags raise `CliError`.
+ * subcommand name. Unknown flags raise `CliError`, a blank value of a flag
+ * its schema does not mark `blank` raises `BlankValueError`.
  */
 export function parseFlags(argv: ReadonlyArray<string>, schema: FlagsSchema): ParsedArgs {
   const effectiveSchema: FlagsSchema =
@@ -99,8 +139,9 @@ export function parseFlags(argv: ReadonlyArray<string>, schema: FlagsSchema): Pa
         if (next === undefined) throw new CliError(`flag --${name} requires a value`);
         value = next;
       }
+      if (spec.blank !== true) refuseBlankValue(name, value);
       if (spec.type === "string") {
-        flags[name] = value;
+        flags[name] = name === "vault" ? vaultFolder(value) : value;
       } else {
         const arr = (flags[name] as string[] | undefined) ?? [];
         arr.push(value);

@@ -23,7 +23,15 @@ import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -172,6 +180,21 @@ function seedContaminatedVault(): { signalId: string } {
 }
 
 describe("searchBySourceFile — exact source filter", () => {
+  test("says of a rule what the removal says where the caller may not read its signal", () => {
+    const { signalId } = seedContaminatedVault();
+    const include = (rel: string): boolean => !rel.includes(signalId);
+    const ruleOf = (entries: ReturnType<typeof searchBySourceFile>) =>
+      entries.find((entry) => entry.path === "Brain/preferences/pref-bench-pref.md");
+    const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      include,
+    });
+    expect(ruleOf(plan.mentions)?.deletable).toBe(false);
+    expect(ruleOf(searchBySourceFile(vault, SOURCE, include))?.deletable).toBe(false);
+    expect(ruleOf(searchBySourceFile(vault, SOURCE))?.deletable).toBe(true);
+  });
+
   test("returns only entries derived from the exact source", () => {
     seedContaminatedVault();
     const hits = searchBySourceFile(vault, SOURCE);
@@ -544,4 +567,22 @@ describe("deleteBySource — shared preference via managed _evidenced_by (CR #12
     // And it survives on disk.
     expect(existsSync(sharedPref)).toBe(true);
   });
+});
+
+test("a rule keeps its page while a signal it rests on stays for its second source", () => {
+  const { signalId } = seedContaminatedVault();
+  const signal = join(vault, "Brain", "inbox", `${signalId}.md`);
+  const page = readFileSync(signal, "utf8");
+  writeFileSync(signal, page.replace(`[[${SOURCE}]]`, `[[${SOURCE}]]", "[[${OTHER_SOURCE}]]`));
+  const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+    confirm: true,
+    now: NOW,
+  });
+  expect(plan.mentions.map((entry) => entry.path)).toEqual(
+    expect.arrayContaining([`Brain/inbox/${signalId}.md`, "Brain/preferences/pref-bench-pref.md"]),
+  );
+  expect(existsSync(signal)).toBe(true);
+  expect(existsSync(join(vault, "Brain", "preferences", "pref-bench-pref.md"))).toBe(true);
 });

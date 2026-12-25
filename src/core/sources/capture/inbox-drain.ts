@@ -45,8 +45,9 @@ import { dirname, join } from "node:path";
 import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { ensureInsideVault, realVaultRelative } from "../../path-safety.ts";
 import { privateRegionSpans } from "../../redactor.ts";
+import { isUnderBrainRoot } from "../../brain/path-constants.ts";
 import { laneEntryInPrivate, readLanePageToReplace } from "../../store/lane-pages.ts";
 import { withNoteLock } from "../../store/local-lock.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
@@ -61,7 +62,7 @@ import {
   writeEditedPage,
 } from "../../vault.ts";
 import { ingestSource } from "../ingest/ingest.ts";
-import { isPathInsideResolved } from "../../fs/index.ts";
+import { isPathInsideResolved, inCoreFolder } from "../../fs/index.ts";
 import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/index.ts";
 import type { MarkdownNeutralizeMode } from "../../brain/text/neutralize-markdown.ts";
 import { CAPACITY_GATE_DECISION, type CapacityGateDecisionKind } from "./capacity-remedy.ts";
@@ -366,6 +367,23 @@ function capturedViewRefusal(vault: string, relPath: string, opts: DrainOptions)
     : null;
 }
 
+/**
+ * Why no idea note is written at `relPath`, or `null`: the folder of the
+ * idea notes may be a link into `Brain/`, or into a version control or key
+ * folder, where no note belongs.
+ */
+function capturedPlaceRefusal(vault: string, relPath: string): string | null {
+  let landsAt: string | null;
+  try {
+    landsAt = realVaultRelative(vault, relPath);
+  } catch (err) {
+    return `${relPath} cannot be resolved: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  if (landsAt !== null && !isUnderBrainRoot(landsAt) && !inCoreFolder(landsAt)) return null;
+  const place = landsAt ?? "no place in the vault";
+  return `no note is written where the path leads: ${relPath} resolves to ${place}`;
+}
+
 function planIdea(vault: string, body: string, opts: DrainOptions): RoutePlan | UnroutableCapture {
   // Pack vocabulary gate (t_151a564c), consulted at PLAN time so a dry run is
   // a faithful preview: the idea route stamps `captured-idea`, so a vault
@@ -398,8 +416,8 @@ function planIdea(vault: string, body: string, opts: DrainOptions): RoutePlan | 
   });
   const relPath = `${CAPTURED_NOTES_DIR_REL}/${slug}.md`;
   const abs = ensureInsideVault(join(vault, relPath), vault);
-  const viewRefusal = capturedViewRefusal(vault, relPath, opts);
-  if (viewRefusal !== null) return new UnroutableCapture(viewRefusal);
+  const refusal = capturedPlaceRefusal(vault, relPath) ?? capturedViewRefusal(vault, relPath, opts);
+  if (refusal !== null) return new UnroutableCapture(refusal);
   const merge = existsSync(abs);
   return {
     classification: "idea",

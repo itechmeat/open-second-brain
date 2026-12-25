@@ -27,7 +27,7 @@ import { join } from "node:path";
 
 import { parseFrontmatter } from "../../vault.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { vaultRelative } from "../../path-safety.ts";
+import { assertOutsideCore, refusalOfWriters, vaultRelative } from "../../path-safety.ts";
 import { CLAIMS_GRAMMAR, CLAIMS_STEM, parseShardedName } from "../../brain/ledger-shards.ts";
 import { JSONL_LEDGER_EXT } from "../../brain/path-constants.ts";
 import { shardedFileName } from "../../paths/index.ts";
@@ -391,8 +391,11 @@ export function appendClaimEvent(
     legacy: () => {
       // Vault-identity write guard (context-integrity-gates, Unit J).
       assertVaultIdentityForWrite(vault);
-      mkdirSync(truthDir(vault), { recursive: true });
       const shard = claimShardPath(vault, opts.resolveDeviceId, opts.configPath);
+      assertOutsideCore(vault, shard);
+      // The state is written after the line, and a refusal then would come too late.
+      assertOutsideCore(vault, truthStatePath(vault));
+      mkdirSync(truthDir(vault), { recursive: true });
       appendFileSync(shard, JSON.stringify(event) + "\n");
       return shard;
     },
@@ -658,6 +661,7 @@ export function writeTruthState(vault: string, state: TruthState): void {
   if (isStoreOnly({ vault })) return;
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
+  assertOutsideCore(vault, truthStatePath(vault));
   mkdirSync(truthDir(vault), { recursive: true });
   writeFileSync(truthStatePath(vault), JSON.stringify(state, null, 2) + "\n");
 }
@@ -775,7 +779,8 @@ export interface ClaimSweepOptions {
 
 /**
  * Keep the newest N events across all shards (rewriting each shard
- * with only its surviving lines), then refold the derived state.
+ * with only its surviving lines), then refold the derived state. A shard in
+ * a version control or key folder is left out and named in the answer.
  * Sweeping is an explicit operator action - appends never auto-drop
  * history.
  */
@@ -816,8 +821,15 @@ export function sweepClaimEvents(vault: string, opts: ClaimSweepOptions): ClaimS
   }
   const shards = new Map<string, string[]>();
   const valid: ShardLine[] = [];
+  const refused: Array<{ path: string; reason: string }> = [];
+  const isRefused = (path: string): boolean => {
+    const reason = refusalOfWriters(vault, path);
+    if (reason !== null) refused.push({ path: vaultRelative(path, vault), reason });
+    return reason !== null;
+  };
   for (const name of names) {
     if (parseShardedName(name, CLAIMS_GRAMMAR) === null) continue;
+    if (isRefused(join(dir, name))) continue;
     let text: string;
     try {
       text = readFileSync(join(dir, name), "utf8");
@@ -851,15 +863,20 @@ export function sweepClaimEvents(vault: string, opts: ClaimSweepOptions): ClaimS
   if (removedKeys.size > 0) {
     for (const [name, lines] of shards) {
       const kept = lines.filter((_, index) => !removedKeys.has(`${name}\n${index}`));
+      if (kept.length === lines.length) continue;
       const path = join(dir, name);
-      if (kept.length === 0) {
-        rmSync(path, { force: true });
-      } else if (kept.length !== lines.length) {
-        writeFileSync(path, kept.join("\n") + "\n");
-      }
+      assertOutsideCore(vault, path);
+      if (kept.length === 0) rmSync(path, { force: true });
+      else writeFileSync(path, kept.join("\n") + "\n");
     }
   }
 
-  writeTruthState(vault, computeTruthState(readClaimEvents(vault).events));
-  return Object.freeze({ removed: overflow.length, kept: valid.length - overflow.length });
+  if (!isRefused(truthStatePath(vault))) {
+    writeTruthState(vault, computeTruthState(readClaimEvents(vault).events));
+  }
+  return Object.freeze({
+    removed: overflow.length,
+    kept: valid.length - overflow.length,
+    ...(refused.length > 0 ? { refused: Object.freeze(refused) } : {}),
+  });
 }

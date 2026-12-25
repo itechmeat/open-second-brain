@@ -47,7 +47,7 @@ import {
   readPageForEdit,
   writeEditedPage,
 } from "../../vault.ts";
-import { vaultRelative } from "../../path-safety.ts";
+import { closedToWriters, vaultRelative } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import type { RulesSignalsGroup } from "../../rules/index.ts";
 import {
@@ -223,6 +223,10 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): Orpha
     };
     if (detached >= cap) {
       decisions.push({ ...decision, action: "skip-cap" });
+      continue;
+    }
+    if (finding.id === undefined && closedToWriters(vault, finding.path)) {
+      decisions.push({ ...decision, action: "skip-unsafe" });
       continue;
     }
     const outcome =

@@ -34,6 +34,7 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { clamp01 } from "../math.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { REDACTION_PLACEHOLDER, redactRawOutput } from "../redactor.ts";
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import { BRAIN_LOG_REL } from "../brain/path-constants.ts";
@@ -294,6 +295,7 @@ function appendLegacyDemand(vault: string, record: QueryDemandRecord): void {
   // device writes, and the per-file lock plus the in-place compaction are
   // scoped to that one shard.
   const path = queryDemandLogPath(vault, resolveAppendShardId());
+  assertOutsideCore(vault, path);
   mkdirSync(dirname(path), { recursive: true });
   const handle = acquireLockSync(path);
   try {

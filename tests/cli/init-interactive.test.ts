@@ -263,6 +263,60 @@ describe("init wizard", () => {
     expect(r.exitCode).toBe(1);
   });
 
+  /** The wizard in a process of its own, whose home folder is an Obsidian vault itself. */
+  async function atHomeVault(prepare: (home: string) => void, answers: (home: string) => string[]) {
+    mkdirSync(join(home, ".obsidian"));
+    prepare(home);
+    return await baseRunCli(["init", "--interactive"], {
+      env: { HOME: home, OPEN_SECOND_BRAIN_CONFIG: join(home, "config.yaml") },
+      stdin: answers(home)
+        .map((line) => `${line}\n`)
+        .join(""),
+      subprocess: true,
+    });
+  }
+
+  test("a home folder is neither offered nor taken, and the question is asked again", async () => {
+    const r = await atHomeVault(
+      () => {},
+      (at) => [at, join(at, "notes"), "wiz-agent", "UTC", "en", "none", "no"],
+    );
+    expect(r.stdout).not.toContain("Detected vault candidates");
+    expect(r.stdout.match(/Vault path \(number or path\): /gu)).toHaveLength(2);
+    expect(r.stdout).toContain(`${home} is your home folder and cannot be a vault`);
+    expect(r.stdout).toContain(`o2b init --vault ${join(home, "notes")}`);
+  });
+
+  test("a tilde that is typed is the home folder, and a brain below it is found", async () => {
+    const r = await atHomeVault(
+      (at) => mkdirSync(join(at, "notes", "Brain"), { recursive: true }),
+      () => ["~", "~/notes", "wiz-agent", "UTC", "en", "none", "y", "n", "no"],
+    );
+    expect(r.stdout.match(/Vault path \(number or path\): /gu)).toHaveLength(2);
+    expect(r.stdout).toContain(`${home} is your home folder and cannot be a vault`);
+    expect(r.stdout).toContain(`o2b init --vault ${join(home, "notes")}`);
+    expect(r.stdout).toContain(`o2b brain init --vault ${join(home, "notes")}`);
+  });
+
+  test("a home folder that holds a brain already is offered", async () => {
+    const r = await atHomeVault(
+      (at) => mkdirSync(join(at, ".open-second-brain-store")),
+      () => ["", "wiz-agent", "UTC", "en", "none", "no"],
+    );
+    expect(r.stdout).toContain(`  1. ${home}\n`);
+    expect(r.stdout).toContain(`o2b init --vault ${home}`);
+  });
+
+  test("answers that end at a refused folder end the wizard", async () => {
+    const r = await atHomeVault(
+      () => {},
+      (at) => [at],
+    );
+    expect(r.returncode).toBe(1);
+    expect(r.stdout).toContain("No changes made.");
+    expect(existsSync(join(home, "config.yaml"))).toBe(false);
+  });
+
   test("piped answers run to completion: the queued installs carry --yes (M2)", async () => {
     // M2: the wizard queues ["install", "--target", t, "--apply"] after
     // it has already collected "Run these commands now? yes", so the

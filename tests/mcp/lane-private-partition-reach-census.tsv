@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 255
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 256
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -47,7 +47,7 @@ src/core/brain/link-graph/communities.ts::materializeClusterNotes::removeLanePag
 src/core/brain/link-graph/communities.ts::materializeClusterNotes::rewriteLaneText	a-shown	cluster notes written inside withPrivateShown by brain_clusters run; answer filtered (earlier round)	1
 src/core/brain/notes/lifecycle.ts::linkOneName::atomicCopyFileSync	b-guarded	vault notes outside Brain/ (resolveNoteTarget refuses Brain/) that the caller names, behind its visibility filter (readable); the copy of a move to another device, made only under a free name; the lane store holds none of them	1
 src/core/brain/notes/lifecycle.ts::moveName::unlinkSync	b-guarded	vault notes outside Brain/ (resolveNoteTarget refuses Brain/) that the caller names, behind its visibility filter (readable); the lane store holds none of them	2
-src/core/brain/notes/lifecycle.ts::noteLifecycle::unlinkSync	b-guarded	vault notes outside Brain/ (resolveNoteTarget refuses Brain/) that the caller names, behind its visibility filter (readable); the lane store holds none of them	2
+src/core/brain/notes/lifecycle.ts::noteLifecycle::unlinkSync	b-guarded	vault notes outside Brain/ (resolveNoteTarget refuses Brain/) that the caller names, behind its visibility filter (readable); the lane store holds none of them	1
 src/core/brain/notes/lifecycle.ts::renameInPlace::unlinkSync	b-guarded	vault notes outside Brain/ that the caller names, behind its visibility filter (readable); the lane store holds none of them, and both unlinks drop one of two names of the note a change of letter case moves	2
 src/core/brain/notes/lifecycle.ts::takeBackName::unlinkSync	b-guarded	vault notes outside Brain/ that the caller names, behind its visibility filter (readable); the lane store holds none of them, and the unlink takes back the name a failed move made	1
 src/core/brain/notes/page-meta/page-id.ts::setMergedInto::atomicWriteFileSync	no-lane-decision	-	1
@@ -86,6 +86,7 @@ src/core/brain/policy/protect.ts::writePreviewedHostFile::atomicWriteFileSync	no
 src/core/brain/policy/settings-store-commit.ts::storeCommit::storeWrite	b-guarded	settings rows are not lane entries and src/core/brain/policy/ makes no lane read; the row's partition is judged on the whole fold (operationPrivacy, rowNamesPrivatePage); the chain reads are the callers' own answers	1
 src/core/brain/policy/settings-write.ts::legacyCommitLocked::atomicWriteFileSync	no-lane-decision	-	1
 src/core/brain/portability/pointer.ts::removeVaultPointer::rmSync	no-lane-decision	-	1
+src/core/brain/portability/pointer.ts::restoreVaultPointer::atomicWriteFileSync	no-lane-decision	-	1
 src/core/brain/portability/pointer.ts::saveRegistry::atomicWriteFileSync	no-lane-decision	-	1
 src/core/brain/portability/pointer.ts::writeVaultPointer::atomicWriteFileSync	no-lane-decision	-	1
 src/core/brain/portability/profiles.ts::save::atomicWriteFileSync	no-lane-decision	-	1
@@ -364,9 +365,9 @@ src/core/sources/provenance/source-archive.ts::discardSourceArchive::removeLaneP
 src/core/sources/provenance/source-archive.ts::putSourceArchive::writeLaneText	a-fixed	ruling 3: the archive put of an ingest runs inside withPrivateShown (captureTrustedSourceArchive) (tests/mcp/lane-private-partition-reach-identity-ingest)	2
 src/core/sources/research/research.ts::writeResearchReport::writeLanePage	b-fixed	ruling 1: this title's page on the whole fold refuses when private; ruling 2: a page another title holds in private is not free (write probe twin)	1
 src/core/sources/source-cleanup-reach.ts::removeCleanupLaneMembersAtReach::storeWrite	b-fixed	package 11 of lane-reach-residuals: the member list, memory records included, is read on the whole fold first (assertCleanupMembersAtReach); below local reach the derived lane entries then go in one store write whose builder judges every member from one fold (removalRecordsAtReach), so a member raised to private meanwhile refuses the whole removal	1
-src/core/sources/source-cleanup.ts::removeFile::rmSync	b-fixed	ruling 5: a confirmed cleanup lists its derived entries on the whole fold first; one held in private refuses before the first removal (treeMembersAtReach)	1
-src/core/sources/source-cleanup.ts::removeStorePage::removeLanePage	b-fixed	ruling 5: as removeFile, the member list comes from the whole fold before the first removal	1
-src/core/sources/source-cleanup.ts::removeStorePage::storeWrite	b-fixed	ruling 5: as removeFile, the member list comes from the whole fold before the first removal	1
+src/core/sources/source-cleanup.ts::removeFile::rmSync	b-fixed	ruling 5: a confirmed cleanup lists its derived entries on the whole fold first; one held in private refuses before the first removal (treeMembersAtReach); the cascade of a note delete removes only what planCascade lists: every page its caller may not read is filtered out there (readable), and a rule that rests on such a signal by traceNoteDerivations (include)	1
+src/core/sources/source-cleanup.ts::removeStorePage::removeLanePage	b-fixed	ruling 5: as removeFile, the member list comes from the whole fold before the first removal; for the cascade of a note delete, the filters of planCascade and traceNoteDerivations	1
+src/core/sources/source-cleanup.ts::removeStorePage::storeWrite	b-fixed	ruling 5: as removeFile, the member list comes from the whole fold before the first removal; for the cascade of a note delete, the filters of planCascade and traceNoteDerivations	1
 src/core/state/machine-state.ts::restoreBackupOnce::writeFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/state/state-moves.ts::adoptFolder::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/state/state-moves.ts::restoreFile::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
@@ -507,7 +508,7 @@ src/core/topics/writer-state.ts::claimSettled::writeFileSync	primitive	a helper 
 src/core/upkeep/lint-consolidate.ts::applyDemotion::atomicWriteFileSync	not-reachable	apply is command-line only (cli/brain/verbs/lint.ts); every MCP path (maintenance/collect.ts, actions) passes apply false	1
 src/core/upkeep/lint-consolidate.ts::lintConsolidate::atomicWriteFileSync	not-reachable	apply is command-line only (cli/brain/verbs/lint.ts); every MCP path (maintenance/collect.ts, actions) passes apply false	1
 src/core/upkeep/maintenance/journal.ts::appendJournal::appendFileSync	call-record	a record of what this call itself did or served (telemetry, a receipt, an audit or ledger row, an idempotency key, a resume checkpoint): its target is fixed and its content is the call's own work, narrowed with it; it decides no lane entry	1
-src/core/upkeep/maintenance/journal.ts::sweepJournal::writeFileSync	call-record	a record of what this call itself did or served (telemetry, a receipt, an audit or ledger row, an idempotency key, a resume checkpoint): its target is fixed and its content is the call's own work, narrowed with it; it decides no lane entry	1
+src/core/upkeep/maintenance/journal.ts::sweepJournal::atomicWriteFileSync	call-record	a record of what this call itself did or served (telemetry, a receipt, an audit or ledger row, an idempotency key, a resume checkpoint): its target is fixed and its content is the call's own work, narrowed with it; it decides no lane entry	1
 src/core/upkeep/maintenance/relink-anchors-task.ts::runRelinkAnchors::atomicWriteFileSync	not-reachable	maintenance task: reached through the maintenance run, refused below local reach (MAINTENANCE_RUN_LOCAL_ONLY; earlier sweep row 9)	1
 src/core/upkeep/payload-inventory.ts::collectPayloadGarbage::rmSync	no-lane-decision	-	1
 src/core/upkeep/watchdog.ts::runBrainWatchdog::rmSync	no-lane-decision	-	1

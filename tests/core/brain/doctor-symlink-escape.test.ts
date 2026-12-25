@@ -5,13 +5,14 @@
  * root is an exfiltration/clobber hazard: a reader following it leaves
  * the vault. The doctor reports it as an error-severity `symlink-escape`
  * issue. It is a lint only - never auto-fixed. A symlink that stays
- * inside the vault is legitimate and must NOT flag.
+ * inside the vault is legitimate and must NOT flag, unless it leads into a
+ * version control or key folder, where nothing is written: that is a warning.
  */
 
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -71,6 +72,61 @@ describe("symlink-escape lint", () => {
     expect(escape).toBeDefined();
     expect(escape!.severity).toBe("error");
     expect(escape!.path).toBe("Brain/inbox/escape");
+  });
+
+  test("warns of a Brain/ symlink that leads into a key folder of the vault", () => {
+    mkdirSync(join(vault, ".ssh"));
+    // Folders of records and of this machine's own state: the run goes on past both.
+    for (const name of ["keys", ".state"]) {
+      const link = join(brainDirs(vault).brain, name);
+      rmSync(link, { recursive: true, force: true });
+      symlinkSync(join(vault, ".ssh"), link, "junction");
+    }
+    const result = runDoctor(
+      vault,
+      {
+        searchOperations,
+        policy: testRulePolicy,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
+        configPath,
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      configPath,
+    );
+    const named = result.warnings.filter((i) => i.code === "symlink-escape");
+    expect(named.map((i) => i.path).toSorted()).toEqual(["Brain/.state", "Brain/keys"]);
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
+  test("says nothing of a link that itself lies in a version control folder", () => {
+    const hooks = join(brainDirs(vault).brain, ".git", "hooks");
+    mkdirSync(hooks, { recursive: true });
+    mkdirSync(join(vault, ".git"));
+    writeFileSync(join(vault, ".git", "pre-commit"), "");
+    symlinkSync(join(vault, ".git", "pre-commit"), join(hooks, "pre-commit"));
+    symlinkSync(outside, join(hooks, "outside"), "junction");
+    const result = runDoctor(
+      vault,
+      {
+        searchOperations,
+        policy: testRulePolicy,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
+        configPath,
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      configPath,
+    );
+    const named = [...result.errors, ...result.warnings].filter((i) => i.code === "symlink-escape");
+    // One that leaves the vault is still an error.
+    expect(named.map((i) => i.path)).toEqual(["Brain/.git/hooks/outside"]);
   });
 
   test("does NOT flag a Brain/ symlink that stays inside the vault", () => {

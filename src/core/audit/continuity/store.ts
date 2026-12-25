@@ -23,7 +23,7 @@ import {
 import { withReferenceFold } from "../../brain/artifact-ref-resolve.ts";
 import { runAsRecorder, shardedFileName } from "../../paths/index.ts";
 import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../../path-safety.ts";
 import {
   acquireLockSync,
   acquireLockSyncWithRetry,
@@ -272,6 +272,7 @@ export function appendContinuityRecords(
   for (const { path, records } of shards.values()) {
     routeWrite({
       legacy: () => {
+        assertOutsideCore(vault, path);
         mkdirSync(join(vault, CONTINUITY_REL), { recursive: true });
         const handle = acquireLockSync(path);
         try {
@@ -373,6 +374,7 @@ function appendShardLines(
   path: string,
   records: ReadonlyArray<ContinuityRecord>,
 ): boolean {
+  assertOutsideCore(vault, path);
   const handle = waitForShard(path);
   try {
     try {
@@ -712,6 +714,7 @@ function appendRecord(vault: string | null, record: ContinuityRecord): Continuit
         const root = legacyVaultOf(vault, "appendContinuityRecord");
         assertVaultIdentityForWrite(root);
         const path = continuityLogPath(root, record.createdAt.slice(0, 7));
+        assertOutsideCore(root, path);
         mkdirSync(join(root, CONTINUITY_REL), { recursive: true });
         const handle = acquireLockSync(path);
         try {

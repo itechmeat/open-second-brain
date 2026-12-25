@@ -58,6 +58,7 @@ import {
   parseFrontmatterTextWithNotices,
   parseFrontmatterWithNotices,
   writeEditedPage,
+  assertEditable,
 } from "../vault.ts";
 import { isViewPageText } from "../fs-atomic.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
@@ -437,6 +438,7 @@ export function planPrivacyMarkerRestamp(
       const next = stampedFields(held);
       if (next === null) continue;
       try {
+        assertEditable(vault, absolute);
         writeEditedPage(absolute, raw, formatFrontmatter(next, text), withNoteLock);
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;

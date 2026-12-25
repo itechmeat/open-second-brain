@@ -45,6 +45,7 @@ import { PREF_AUDIT_OP } from "../brain/types.ts";
 import { preferencePathOf, retiredPathOf, validateSlug } from "../brain/paths.ts";
 import { preferenceRecordAuthority } from "../store/fold-preferences.ts";
 import { readStoreEntities } from "../store/read/store-entities.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { parseFrontmatter } from "../vault.ts";
 import {
   isRetiredEntry,
@@ -219,6 +220,8 @@ export function writePreferenceTxn(
   // `Brain/`, and the existing preference is the store's fold.
   const storeOnly = vault === null || preferencesStoreOnly(vault, options.configPath);
 
+  // Before the lock: its file is made beside the page.
+  if (!storeOnly) assertOutsideCore(vault, path);
   let handle: ReturnType<typeof acquireLockSync>;
   try {
     handle = acquireLockSync(preferenceLockTarget(path, slug, storeOnly, options.platformDirsEnv));

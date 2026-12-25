@@ -80,8 +80,8 @@ afterEach(() => {
 });
 
 test("listSearchOrigins enumerates active, profiles, and sources, deduped by path", () => {
-  createProfile(configPath, "work", external);
-  createProfile(configPath, "same-as-active", active);
+  createProfile(configPath, "work", external, processDirsEnv());
+  createProfile(configPath, "same-as-active", active, processDirsEnv());
   addRecallSource(configPath, active, "team", external);
   const origins = listSearchOrigins(configPath, active);
   // active first, then the profile; the source duplicates the profile's

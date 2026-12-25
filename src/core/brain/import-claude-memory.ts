@@ -26,6 +26,7 @@ import { claudeMemoryBackend } from "./agent-backend/claude.ts";
 import type { MemorySourceBackend } from "./agent-backend/types.ts";
 import { BRAIN_PREFERENCES_REL } from "./path-constants.ts";
 import { preferencePath } from "./paths.ts";
+import { refusalOfWriters } from "../path-safety.ts";
 import {
   preferencePresence,
   resolvedOwnerFor,
@@ -399,6 +400,14 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
     mkdirSync(join(opts.vault, BRAIN_PREFERENCES_REL), { recursive: true });
   }
   for (const { plan, body: freshBody, sha256, slug } of filesToWrite) {
+    // A page closed to writers is named and stays; the others are written.
+    const refusal = storeOnly
+      ? null
+      : refusalOfWriters(opts.vault, preferencePath(opts.vault, slug));
+    if (refusal !== null) {
+      skipped.push({ basename: plan.basename, reason: refusal });
+      continue;
+    }
     let finalBody = freshBody;
     if (plan.action === "UPDATE") {
       // Preserve evidence fields by merging frontmatter: the page, or the
@@ -433,9 +442,9 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
     saveManifest(opts.vault, { version: 1, imports: newImports });
 
     const counts = {
-      created: plans.filter((p) => p.action === "CREATE").length,
-      updated: plans.filter((p) => p.action === "UPDATE").length,
-      recreated: plans.filter((p) => p.action === "RECREATE").length,
+      created: applied.filter((p) => p.action === "CREATE").length,
+      updated: applied.filter((p) => p.action === "UPDATE").length,
+      recreated: applied.filter((p) => p.action === "RECREATE").length,
       skipped_unchanged: skippedUnchanged.length,
       skipped_non_feedback: skipped.length,
       conflicts: conflicts.length,

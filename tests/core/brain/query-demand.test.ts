@@ -4,8 +4,10 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -105,6 +107,16 @@ describe("normalizeQueryTerms", () => {
 });
 
 describe("recordQueryDemand", () => {
+  test("writes nothing behind a link into a key folder", () => {
+    mkdirSync(join(vault, ".ssh"));
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    rmSync(join(vault, "Brain", "log"), { recursive: true, force: true });
+    symlinkSync(join(vault, ".ssh"), join(vault, "Brain", "log"), "junction");
+    const record = () => recordQueryDemand(vault, { query: "orphaned notes", resultCount: 0 });
+    expect(record).toThrow("lies in a version control or key folder");
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
   test("appends a normalized record and never stores the raw query", () => {
     const record = recordQueryDemand(vault, {
       query: "deployment rollback procedure",

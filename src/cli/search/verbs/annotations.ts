@@ -21,7 +21,7 @@ import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 export const LIST_FLAGS: FlagsSchema = Object.freeze({
   ...VAULT_FLAGS,
   visibility: { type: "string-array" },
-  "agent-scope": { type: "string" },
+  "agent-scope": { type: "string", blank: true },
   "session-scope": { type: "string" },
   "project-scope": { type: "string" },
   limit: { type: "string" },

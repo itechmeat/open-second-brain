@@ -388,14 +388,6 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "it went. Archiving it would preserve a fact the log already holds.",
     },
 
-    "src/core/upkeep/maintenance/journal.ts": {
-      calls: ["renameSync"],
-      recovery: UNARCHIVED_BRAIN,
-      reason:
-        "the tmp-plus-rename half of the journal cap sweep, which runs only while the " +
-        "maintenance lease is held. The rename is what makes the trim atomic - a reader " +
-        "sees either the full journal or the capped one, never a torn file.",
-    },
     "src/core/brain/secrets/store.ts": {
       calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_BRAIN,
@@ -477,8 +469,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         blastRadius: Object.freeze({ brainTopLevel: true, outsideBrainRoot: true }),
       }),
       reason:
-        "`removeFile` is reached only from `runDeletion`, which `deleteBySource` hands to " +
-        "`withDestructiveSnapshot` BY NAME - so the archive exists before any removal, but the " +
+        "`removeFile` is reached from `runDeletion`, which `deleteBySource` hands to " +
+        "`withDestructiveSnapshot` BY NAME, and from inside the gate calls of three others: the " +
+        "`--delete-linked` cascade of a note delete, the uninstall of a knowledge pack and the " +
+        "retirement of a document copy - so the archive exists before any removal, but the " +
         "census sees a helper rather than a gated block and this entry is that claim written " +
         "down. The one ungated call of `runDeletion` is the no-work branch, where the derived, " +
         "originals and manifest lists are all empty and the loops remove nothing. Recovery is " +
@@ -519,8 +513,8 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "the same inode, read under the note's lock, and a move that failed takes back the name " +
         "it made only while the source still holds the same bytes. A note lives outside `Brain/` by construction, which is why no archive covers " +
         "it and why the DELETE arm of the same module is behind the gate instead - including " +
-        "the `--delete-linked` cascade, whose extra unlinks all sit inside that one gate call " +
-        "and whose Brain-resident half the archive therefore does hold.",
+        "the `--delete-linked` cascade, whose derived pages go through `removeFile` of " +
+        "`core/sources/source-cleanup.ts` inside that one gate call and whose Brain-resident half the archive therefore does hold.",
     },
 
     "src/core/brain/notes/folder-lifecycle.ts": {

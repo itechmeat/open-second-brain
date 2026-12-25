@@ -33,7 +33,7 @@
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import { existsSync } from "node:fs";
 
-import { editPageFrontmatter, parseFrontmatter } from "../vault.ts";
+import { assertEditable, editPageFrontmatter, parseFrontmatter } from "../vault.ts";
 import { authorityFromOrigin } from "../store/dual-write.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
@@ -170,7 +170,7 @@ export function setPinned(
       // The page is read again inside the write: whatever mode the route
       // decides on, the legacy page keeps its own prose and frontmatter.
       legacy: () => {
-        legacyVaultOf(vault, "setPinned");
+        assertEditable(legacyVaultOf(vault, "setPinned"), path);
         return editPageFrontmatter(path, { pinned: value });
       },
       store: () => {

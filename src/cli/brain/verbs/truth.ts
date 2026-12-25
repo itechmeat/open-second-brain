@@ -438,8 +438,13 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
           throw new UsageError("--max-events must be a non-negative integer");
         }
         const outcome = sweepClaimEvents(vault, { maxEvents });
-        if (asJson) okJson({ removed: outcome.removed, kept: outcome.kept });
-        else ok(`truth sweep: removed ${outcome.removed}, kept ${outcome.kept}`);
+        if (asJson) okJson({ ...outcome });
+        else {
+          ok(`truth sweep: removed ${outcome.removed}, kept ${outcome.kept}`);
+          for (const { path, reason } of outcome.refused ?? []) {
+            ok(`  left as it is: ${path} (${reason})`);
+          }
+        }
         return 0;
       }
     }

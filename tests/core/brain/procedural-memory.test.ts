@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import {
   listProceduralMemory,
   markProceduralMemoryUsed,
@@ -64,6 +73,38 @@ describe("procedural memory reconciler", () => {
         entry.sourcePath.includes("proc-release-notes.md"),
       ),
     ).toBe(false);
+  });
+
+  test("a root that holds a folder of the fixed core gives no entry of it, nor does such a root", () => {
+    mkdirSync(join(vault, "Brain"));
+    for (const dir of ["runbooks/.ssh", "runbooks/web", ".Aws"]) {
+      mkdirSync(join(vault, dir), { recursive: true });
+      writeFileSync(join(vault, dir, "runbook.md"), "# Runbook\n", "utf8");
+    }
+    symlinkSync(join(vault, "runbooks", ".ssh"), join(vault, "playbooks"), "junction");
+    reconcileProceduralMemory(vault, {
+      roots: ["runbooks", ".Aws", "playbooks"].map((root) => join(vault, root)),
+    });
+    expect(listProceduralMemory(vault).map((entry) => entry.sourcePath)).toEqual([
+      "runbooks/web/runbook.md",
+    ]);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a root that may not be read costs its own entries alone", () => {
+    mkdirSync(join(vault, "Brain"));
+    for (const dir of ["skills", "runbooks"]) mkdirSync(join(vault, dir));
+    writeFileSync(join(vault, "runbooks", "runbook.md"), "# Runbook\n", "utf8");
+    chmodSync(join(vault, "skills"), 0o000);
+    try {
+      reconcileProceduralMemory(vault, {
+        roots: ["skills", "runbooks"].map((root) => join(vault, root)),
+      });
+    } finally {
+      chmodSync(join(vault, "skills"), 0o755);
+    }
+    expect(listProceduralMemory(vault).map((entry) => entry.sourcePath)).toEqual([
+      "runbooks/runbook.md",
+    ]);
   });
 
   test("usage tracking updates sidecar/index without rewriting source files", () => {

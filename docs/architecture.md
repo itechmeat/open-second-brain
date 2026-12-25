@@ -290,7 +290,9 @@ with backup/sync. It describes:
   an allowlist narrows, it never re-includes an exclusion. An empty
   `include_paths` is refused at parse time (it would be an off switch on
   indexing, not a boundary); an empty `ignore_paths` keeps its meaning of
-  "exclude nothing". Both keys share one grammar: no slash is a bare name
+  "exclude nothing" but a fixed core: the folders of the brain store and of
+  version control, and those that keep keys, such as `.ssh`, are never
+  indexed or listed, also through a link. Both keys share one grammar: no slash is a bare name
   matched at any depth, a slash is a vault-relative path matched exactly;
 - an optional `install:` block with the two settings that parameterise
   GENERATED install output: `tool_profile` (the MCP tool surface a

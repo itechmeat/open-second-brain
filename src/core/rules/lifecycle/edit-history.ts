@@ -19,6 +19,7 @@ import {
   readShardedLines,
   resolveAppendShardId,
 } from "../../brain/ledger-shards.ts";
+import { assertOutsideCore } from "../../path-safety.ts";
 import { preferenceHistoryPath, preferenceHistoryStem } from "../../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -146,6 +147,7 @@ export function appendEditHistory(
   const path = preferenceHistoryPath(vault, slug, resolveAppendShardId());
   const appended = newEntries(readEditHistory(vault, slug), entries);
   if (appended.length === 0) return 0;
+  assertOutsideCore(vault, path);
   mkdirSync(dirname(path), { recursive: true });
   appendFileSync(path, appended.map((e) => JSON.stringify(e)).join("\n") + "\n");
   // Brain store dual write (task 1.11): off by default, never fails this

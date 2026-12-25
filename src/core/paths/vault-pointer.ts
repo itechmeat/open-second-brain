@@ -13,13 +13,32 @@
  * that registry is read here too. The writers stay with the
  * portability module (`brain/portability/pointer.ts` and `profiles.ts`);
  * readers take these names from the paths door. Nothing here writes.
+ *
+ * It also says which folders are never meant as a vault, a source or a
+ * project ({@link broadRootReason}) and refuses one that is chosen anew
+ * ({@link refuseBroadRoot}): what names a vault here tells a folder that
+ * is one already.
  */
 
 import { existsSync, realpathSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, posix, resolve, win32 } from "node:path";
 
-import { configPathFromEnv, type ConfigPathEnv } from "./config-file.ts";
-import { isOwnRegularFile, readOwnRegularFile, readRegularHeadBytes } from "../fs/index.ts";
+import {
+  configPathFromEnv,
+  discoverConfigAt,
+  expandTilde,
+  type ConfigPathEnv,
+} from "./config-file.ts";
+import { stateRootDir, type PlatformDirsEnv } from "./platform-dirs.ts";
+import {
+  BRAIN_ROOT_REL,
+  KEY_FOLDERS,
+  STORE_VAULT_DIR,
+  isOwnRegularFile,
+  landingPath,
+  readOwnRegularFile,
+  readRegularHeadBytes,
+} from "../fs/index.ts";
 
 export const VAULT_POINTER_FILE = ".o2b-vault.json";
 
@@ -351,4 +370,254 @@ export function resolveActiveProfileVault(configPath: string): string | null {
   const data = readProfilesRegistry(configPath, { tolerateParseError: true });
   if (data.active === null) return null;
   return data.profiles[data.active]?.vault ?? null;
+}
+
+// ----- Folders that are no vault ---------------------------------------------
+
+/** Why a folder is too wide, or too secret, for a vault, a source or a project. */
+export type BroadRootReason = "filesystem-root" | "system-folder" | "home-folder" | "key-folder";
+
+/** What {@link broadRootReason} judges a path by; it reads nothing itself. */
+export interface BroadRootPlace {
+  /** `process.platform` value: it decides the path rules, the case and the system folders. */
+  readonly platform: string;
+  /** The user's home folder, or null when it cannot be determined. */
+  readonly home: string | null;
+  /** The real path of the judged path, when it is known. */
+  readonly real?: string | null;
+  /** The real path of the home folder, when it is known. */
+  readonly realHome?: string | null;
+}
+
+/** The top system folders themselves; a folder inside one is not on the list. */
+const SYSTEM_FOLDERS: ReadonlySet<string> = new Set([
+  "/bin",
+  "/boot",
+  "/dev",
+  "/etc",
+  "/home",
+  "/lib",
+  "/lib64",
+  "/proc",
+  "/root",
+  "/run",
+  "/sbin",
+  "/sys",
+  "/usr",
+  "/var",
+]);
+
+/**
+ * The ones macOS has besides, in the lower case they are compared in.
+ * `/private/etc` and `/private/var` are where `/etc` and `/var` lead there;
+ * the temporary folders below the second stay usable.
+ */
+const MACOS_SYSTEM_FOLDERS: ReadonlySet<string> = new Set([
+  "/applications",
+  "/library",
+  "/private",
+  "/private/etc",
+  "/private/var",
+  "/system",
+  "/users",
+  "/volumes",
+]);
+
+/** The ones of Windows, on any drive, in the lower case they are compared in. */
+const WINDOWS_SYSTEM_FOLDER = /^[a-z]:\\(?:windows|program files|program files \(x86\)|users)$/;
+
+/**
+ * Why `path`, an absolute path, is no folder for a vault: it, or the place
+ * it leads to, is the root of a file system, the home folder itself, a
+ * folder that holds keys ({@link KEY_FOLDERS}) or one below it, or a top
+ * system folder. Null for every other folder, so one inside the home
+ * folder passes. Case makes no difference on Windows and macOS.
+ */
+export function broadRootReason(path: string, place: BroadRootPlace): BroadRootReason | null {
+  const windows = place.platform === "win32";
+  const paths = windows ? win32 : posix;
+  const plain = (given: string): string => {
+    // `\\?\C:\x` and `\\?\UNC\server\share` are long spellings of `C:\x` and `\\server\share`.
+    const short = windows
+      ? given.replace(/^\\\\[?.]\\(?=[a-z]:)/i, "").replace(/^\\\\[?.]\\UNC\\/i, "\\\\")
+      : given;
+    const full = paths.resolve(short);
+    return windows || place.platform === "darwin" ? full.toLowerCase() : full;
+  };
+  const known = (given: string | null | undefined): given is string =>
+    typeof given === "string" && paths.isAbsolute(given);
+  const homes = new Set([place.home, place.realHome].filter(known).map(plain));
+  for (const folder of [path, place.real].filter(known).map(plain)) {
+    if (paths.dirname(folder) === folder) return "filesystem-root";
+    if (homes.has(folder)) return "home-folder";
+    if (folder.split(paths.sep).some((name) => KEY_FOLDERS.includes(name))) return "key-folder";
+    const system = windows
+      ? WINDOWS_SYSTEM_FOLDER.test(folder)
+      : SYSTEM_FOLDERS.has(folder) ||
+        (place.platform === "darwin" && MACOS_SYSTEM_FOLDERS.has(folder));
+    if (system) return "system-folder";
+  }
+  return null;
+}
+
+/** A folder that is no vault, in the words of a message about it. */
+export interface BroadRoot {
+  readonly reason: BroadRootReason;
+  /** What the path is, after its name: `is your home folder`. */
+  readonly what: string;
+  /** A folder that would do in its place, or null when none can be named. */
+  readonly example: string | null;
+}
+
+const BROAD_ROOT_NAMES: Readonly<Record<BroadRootReason, string>> = Object.freeze({
+  "filesystem-root": "the root of a file system",
+  "system-folder": "a system folder",
+  "home-folder": "your home folder",
+  "key-folder": "a folder that holds keys, or a folder inside one,",
+});
+
+/** `path` with every link and spelling resolved, as far as it exists. */
+function realPlace(path: string): string {
+  const landing = landingPath(path);
+  return realFolder(landing) ?? landing;
+}
+
+/**
+ * {@link broadRootReason} for a folder of this machine, by its text and by
+ * where it leads; a folder that does not exist yet is judged by the nearest
+ * one above it that does. Null for a folder that may be a vault.
+ */
+export function broadRootOf(
+  path: string,
+  dirs: Pick<PlatformDirsEnv, "platform" | "home">,
+): BroadRoot | null {
+  const home = isAbsolute(dirs.home) ? dirs.home : null;
+  const place: BroadRootPlace = {
+    platform: dirs.platform,
+    home,
+    realHome: home === null ? null : realPlace(home),
+  };
+  const typed = broadRootReason(resolve(path), place);
+  const reason = typed ?? broadRootReason(resolve(path), { ...place, real: realPlace(path) });
+  if (reason === null) return null;
+  const parent = reason === "home-folder" ? path : home;
+  return {
+    reason,
+    what: `${typed === null ? "leads to" : "is"} ${BROAD_ROOT_NAMES[reason]}`,
+    example: parent === null ? null : join(parent, "Brain-vault"),
+  };
+}
+
+/** The machine a folder is chosen on: its platform folders and the config file in force. */
+export interface RootMachine {
+  readonly dirs: PlatformDirsEnv;
+  readonly configPath: string;
+}
+
+/** What a folder is chosen as. */
+export type RootUse = "vault" | "source" | "project";
+
+/**
+ * The vaults the bindings of this machine name: the one each store is used
+ * with and those it was used with before. The file is written by
+ * `core/vault-adapter/vault-binding.ts` (`vaultBindingPath`), which the
+ * kernel cannot import. One that cannot be read names none.
+ */
+function boundVaults(dirs: PlatformDirsEnv): string[] {
+  try {
+    const path = join(stateRootDir(dirs), "stores", "vault-binding.json");
+    const { bindings } = JSON.parse(readRegistryText(path)) as { bindings?: unknown };
+    if (!Array.isArray(bindings)) return [];
+    return bindings.flatMap((binding) =>
+      [binding, ...(Array.isArray(binding?.earlier) ? binding.earlier : [])].flatMap((bound) =>
+        typeof bound?.vault === "string" ? [bound.vault] : [],
+      ),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The vault the config at `path` names. The config in force that cannot be
+ * read is the fault to report; another one of the account names none.
+ */
+function vaultOfConfig(path: string, inForce: boolean): string | undefined {
+  try {
+    return discoverConfigAt(path).data["vault"];
+  } catch (err) {
+    if (inForce) throw err;
+    return undefined;
+  }
+}
+
+/**
+ * Whether `path` is in use already, so that an update never stops a brain
+ * that works: it holds a brain store or a `Brain/` folder, or it is a vault
+ * this machine names (`VAULT_DIR`, the config, a profile, a linked project,
+ * a binding of a store). As a project it is in use when it is linked.
+ */
+function isInUse(path: string, machine: RootMachine, use: RootUse): boolean {
+  if (isDirectory(join(path, STORE_VAULT_DIR)) || isDirectory(join(path, BRAIN_ROOT_REL))) {
+    return true;
+  }
+  const { dirs } = machine;
+  const configPaths = [...new Set([machine.configPath, ...linkConfigPaths(dirs)])];
+  const links = linksOf(configPaths);
+  const named = [
+    dirs.env["VAULT_DIR"],
+    ...configPaths.map((config) => vaultOfConfig(config, config === machine.configPath)),
+    ...configPaths.flatMap((config) =>
+      Object.values(readProfilesRegistry(config, { tolerateParseError: true }).profiles).map(
+        (profile) => profile.vault,
+      ),
+    ),
+    ...links.map(([project, vault]) => (use === "project" ? project : vault)),
+    ...boundVaults(dirs),
+  ];
+  const real = realPlace(path);
+  return named.some(
+    (vault) => vault && realPlace(expandTilde(vault, dirs.platform, dirs.home)) === real,
+  );
+}
+
+/** A folder refused as a vault, a source or a project ({@link refuseBroadRoot}). */
+export class BroadRootError extends Error {
+  constructor(
+    readonly path: string,
+    readonly reason: BroadRootReason,
+    message: string,
+  ) {
+    super(message);
+    this.name = "BroadRootError";
+  }
+}
+
+const CANNOT_BE: Readonly<Record<RootUse, string>> = Object.freeze({
+  vault: "cannot be a vault",
+  source: "cannot be a source",
+  project: "cannot be linked as a project",
+});
+
+/**
+ * Refuse `path` as a new vault, source or project when it is a folder of
+ * {@link broadRootReason}: a brain there would hold the whole system, the
+ * whole home folder, or keys. What is in use already passes, and that is
+ * looked up only for a folder of the list.
+ */
+export function refuseBroadRoot(path: string, machine: RootMachine, use: RootUse = "vault"): void {
+  const broad = broadRootOf(path, machine.dirs);
+  if (broad === null || isInUse(path, machine, use)) return;
+  const other =
+    broad.reason === "home-folder"
+      ? "name a folder inside it"
+      : broad.reason === "key-folder"
+        ? "name another folder, not one inside it"
+        : "name a folder of its own";
+  const example = use === "vault" && broad.example !== null ? `, for example ${broad.example}` : "";
+  throw new BroadRootError(
+    path,
+    broad.reason,
+    `${path} ${broad.what} and ${CANNOT_BE[use]}; ${other}${example}`,
+  );
 }

@@ -4,7 +4,8 @@
  * their owning vault, plus the linked-projects registry.
  */
 
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import {
   defaultConfigPath,
@@ -12,9 +13,13 @@ import {
   resolveVault,
   unlinkedPointerLine,
 } from "../../../core/config.ts";
-import { findVaultPointer, readVaultPointer } from "../../../core/paths/index.ts";
+import {
+  findVaultPointer,
+  readVaultPointer,
+  VAULT_POINTER_FILE,
+} from "../../../core/paths/index.ts";
 import { fail, ok, okJson } from "../../output.ts";
-import { parse, resolveBrainVault } from "../helpers.ts";
+import { parse, refuseBroadVault, resolveBrainVault, rootMachine } from "../helpers.ts";
 
 export async function cmdBrainProject(argv: string[]): Promise<number> {
   const action = argv[0];
@@ -33,6 +38,7 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
     listLinkedProjects,
     registerLinkedProject,
     removeVaultPointer,
+    restoreVaultPointer,
     unregisterLinkedProject,
     writeVaultPointer,
   } = await (
@@ -46,18 +52,21 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
       const target = positional[0];
       if (!target) return fail("brain project link requires a project path");
       const projectDir = resolve(target);
+      refuseBroadVault(flags["vault"], config);
       const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
+      const machine = rootMachine(config);
       const priorPointer = readVaultPointer(projectDir);
-      const pointerPath = writeVaultPointer(projectDir, vault);
+      // Kept as it is written, a file that names no vault included.
+      const priorBytes =
+        priorPointer === null ? null : readFileSync(join(projectDir, VAULT_POINTER_FILE));
+      const pointerPath = writeVaultPointer(projectDir, vault, machine);
       try {
         registerLinkedProject(config, projectDir, vault);
       } catch (registryErr) {
         // Keep the two stores in agreement: roll the pointer back to
         // its prior state before surfacing the registry failure.
-        if (priorPointer === null) removeVaultPointer(projectDir);
-        else if (priorPointer.pointer !== null) {
-          writeVaultPointer(projectDir, priorPointer.pointer.vault);
-        }
+        if (priorBytes === null) removeVaultPointer(projectDir);
+        else restoreVaultPointer(projectDir, priorBytes);
         throw registryErr;
       }
       if (json) okJson({ ok: true, path: projectDir, vault, pointer: pointerPath });

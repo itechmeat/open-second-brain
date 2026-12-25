@@ -17,12 +17,17 @@ import {
 import { isViewPageFile, isViewPageText, ViewPageWriteError } from "../core/fs-atomic.ts";
 import { isPathInside, isPathInsideResolved, landingPath } from "../core/fs/index.ts";
 import {
+  BroadRootError,
+  broadRootOf,
   commandLineConfig,
   configPathFromEnv,
   configuredViewTargetDirWith,
   expandTilde,
   LEGACY_VIEW_DEFAULT_DIR,
+  refuseBroadRoot,
   type PlatformDirsEnv,
+  type RootMachine,
+  type RootUse,
 } from "../core/paths/index.ts";
 import { accountHome } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
@@ -87,6 +92,74 @@ export function normalizeFlagString(raw: unknown): string | null {
   return trimmed.length === 0 ? null : trimmed;
 }
 
+/** This machine as the rule on folders that are no vault asks for it. */
+export function rootMachine(configPath?: string | null): RootMachine {
+  return { dirs: processDirsEnv(), configPath: configPath ?? defaultConfigPath() };
+}
+
+/**
+ * Refuse a folder the command line names as a vault, a source or a project
+ * when it is no place for one: the root of a file system, a system folder,
+ * the home folder or a folder that holds keys. One in use already passes.
+ */
+export function refuseBroadFolder(
+  path: string,
+  configPath: string | null | undefined,
+  use?: RootUse,
+): void {
+  try {
+    refuseBroadRoot(path, rootMachine(configPath), use);
+  } catch (err) {
+    if (err instanceof BroadRootError) throw new CliError(err.message, { cause: err });
+    throw err;
+  }
+}
+
+/**
+ * {@link refuseBroadFolder} for the `--vault` of a command that chooses a
+ * vault and keeps it: one that creates a brain or a profile there,
+ * or writes the path into the configuration of a host. A flag that is
+ * absent or blank names nothing.
+ */
+export function refuseBroadVault(raw: unknown, configPath?: string | null): void {
+  const named = normalizeFlagString(raw);
+  if (named !== null) refuseBroadFolder(named, configPath);
+}
+
+/** The folders {@link warnOfBroadVault} has spoken of: one line for each in a process. */
+const warnedOf = new Set<string>();
+
+/**
+ * Say on stderr that the vault a command works on is a folder of
+ * {@link refuseBroadFolder}, and go on. Such a command is not refused:
+ * where the brain is a store outside the vault, nothing tells that the
+ * folder is in use, and a host or a scheduled job may name it at every
+ * start. What cannot be read for the warning costs the warning alone.
+ */
+function warnOfBroadVault(vault: string, configPath: string | null): void {
+  if (warnedOf.has(vault)) return;
+  const machine = rootMachine(configPath);
+  try {
+    refuseBroadRoot(vault, machine);
+  } catch (err) {
+    const broad = err instanceof BroadRootError ? broadRootOf(vault, machine.dirs) : null;
+    if (broad === null) return;
+    warnedOf.add(vault);
+    const example = broad.example === null ? "" : `, for example ${broad.example}`;
+    process.stderr.write(
+      `warning: ${vault} ${broad.what} and everything in it counts as notes; ` +
+        `a folder of its own is better${example}\n`,
+    );
+  }
+}
+
+/** The vault `--vault` names, or null for none, with the line of {@link warnOfBroadVault}. */
+export function namedVault(flagVal: string | undefined, configPath: string | null): string | null {
+  const named = normalizeFlagString(flagVal);
+  if (named !== null) warnOfBroadVault(named, configPath);
+  return named;
+}
+
 /**
  * The vault a command may use, or `null` when none is configured (design
  * D14: the vault is optional). An explicit `--vault ""` is still a user
@@ -96,7 +169,7 @@ export function resolveOptionalVault(
   flagVal: string | undefined,
   configPath: string | null,
 ): string | null {
-  const explicit = normalizeFlagString(flagVal);
+  const explicit = namedVault(flagVal, configPath);
   if (flagVal !== undefined && explicit === null) {
     throw new NoVaultConfiguredError();
   }
@@ -114,7 +187,7 @@ export function requireVault(flagVal: string | undefined, configPath: string | n
   // fall through to `resolveVault` — treat it the same as the no-vault
   // case so the operator sees a clean error instead of commands
   // operating against an unintended relative path.
-  const explicit = normalizeFlagString(flagVal);
+  const explicit = namedVault(flagVal, configPath);
   if (flagVal !== undefined && explicit === null) {
     throw new NoVaultConfiguredError();
   }

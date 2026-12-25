@@ -2,7 +2,16 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
@@ -91,6 +100,34 @@ describe("importClaudeMemory", () => {
       const log = readFileSync(join(vault, "Brain", "log", res.localDate + ".md"), "utf8");
       expect(log).toContain("import-claude-memory");
       expect(log).toContain("created: 2");
+    } finally {
+      rmSync(vault, { recursive: true });
+      rmSync(mem, { recursive: true });
+    }
+  });
+
+  test("apply names a page that leads into a key folder and writes the others", () => {
+    const vault = setupVault();
+    const mem = setupMemory();
+    try {
+      mkdirSync(join(vault, ".ssh"));
+      symlinkSync(
+        join(vault, ".ssh", "new.md"),
+        join(vault, "Brain", "preferences", "pref-rule-a.md"),
+      );
+      const res = importClaudeMemory({
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        memoryDir: mem,
+        mode: "apply",
+        allowArbitraryMemoryPath: true,
+        configPath: defaultConfigPath(),
+      });
+      expect(res.applied.map((plan) => plan.basename)).toEqual(["feedback_b.md"]);
+      const named = res.skipped.find((entry) => entry.basename === "feedback_a.md");
+      expect(named?.reason).toContain("lies in a version control or key folder");
+      expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
     } finally {
       rmSync(vault, { recursive: true });
       rmSync(mem, { recursive: true });

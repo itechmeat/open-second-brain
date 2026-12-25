@@ -585,8 +585,8 @@ describe("bench sampling flags", () => {
       ],
       {},
     );
-    expect(out.returncode).not.toBe(0);
-    expect(out.stderr).toContain("--sample-seed must be a non-empty string");
+    expect(out.returncode).toBe(2);
+    expect(out.stderr).toContain("--sample-seed was given without a value");
   });
 
   test("both flags without a sampling-capable suite are refused naming the suite", async () => {

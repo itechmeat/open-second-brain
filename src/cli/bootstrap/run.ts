@@ -49,6 +49,7 @@
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
+import { refuseBroadVault } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import "../../core/install/adapters/all.ts";
 import {
@@ -224,6 +225,8 @@ export async function cmdBootstrap(argv: string[]): Promise<number> {
     }
   }
 
+  // What was set up for such a folder is still checked and taken down.
+  if (args.remove === null && !args.check) refuseBroadVault(args.vault, args.config);
   const vault = resolveBootstrapVault(args.vault, args.config);
   if (vault === "") {
     return usageRefusal(`o2b bootstrap: ${VAULT_NOT_CONFIGURED_REASON}`);

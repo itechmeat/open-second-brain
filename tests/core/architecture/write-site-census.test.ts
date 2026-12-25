@@ -612,11 +612,11 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/upkeep/maintenance/journal.ts": {
     categories: [C.appendOnlyLedger],
-    calls: ["appendFileSync", "renameSync", "writeFileSync"],
+    calls: ["appendFileSync"],
     reason:
       "O_APPEND per line so gate-refusal writers - which run BEFORE the lease is " +
-      "held - interleave instead of racing a read-modify-rewrite. The tmp-plus-rename " +
-      "sweep is the one safe rewrite point and runs only while the lease is held.",
+      "held - interleave instead of racing a read-modify-rewrite. The cap sweep is the one " +
+      "safe rewrite point: it goes through `atomicWriteFileSync` while the lease is held.",
   },
   "src/core/audit/metrics.ts": {
     categories: [C.appendOnlyLedger],
@@ -2023,8 +2023,10 @@ const DIRECT_WRITE_ROWS = 106;
  * 140 -> 139: a write session writes its pages through the lane page store
  * alone, so `src/core/brain/notes/write-session/engine.ts` calls the
  * shared writer no more.
+ * 139 -> 140: the cap sweep of the maintenance journal
+ * (`src/core/upkeep/maintenance/journal.ts`) writes through the shared atomic writer.
  */
-const SHARED_HELPER_ROWS = 139;
+const SHARED_HELPER_ROWS = 140;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2357,8 +2359,9 @@ const UNSTAMPED_DIRECT_ROWS = 105;
  * and with them the origin channel it was written with.
  * 135 -> 136: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
  * 136 -> 135: a write session writes its pages through the lane page store alone.
+ * 135 -> 136: the cap sweep of the maintenance journal, a record of runs and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 135;
+const UNSTAMPED_SHARED_ROWS = 136;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

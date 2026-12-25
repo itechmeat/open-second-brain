@@ -82,7 +82,7 @@ describe("o2b mcp token mint with limits", () => {
     for (const [flag, value, says] of [
       ["--access", "admin", '"admin"'],
       ["--access", "Read", '"Read"'],
-      ["--access", "", '""'],
+      ["--access", "", "was given without a value"],
       ["--expires", "soon", '"soon"'],
       ["--expires", "2099-06-01", '"2099-06-01"'],
       ["--expires", "2099-06-01T12:00:00", '"2099-06-01T12:00:00"'],

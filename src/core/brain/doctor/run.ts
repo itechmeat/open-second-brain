@@ -79,7 +79,12 @@ import { inboxArchivableCheck } from "./inbox-archive-check.ts";
 import { privacyMarkerCheck } from "./privacy-marker-check.ts";
 import { deliveryProvenanceCheck } from "./delivery-provenance-check.ts";
 import { plantedRowsCheck } from "./planted-rows-check.ts";
-import { capturePatternCheck, configCheck, vaultIgnoreCheck } from "./config-checks.ts";
+import {
+  broadVaultIssue,
+  capturePatternCheck,
+  configCheck,
+  vaultIgnoreCheck,
+} from "./config-checks.ts";
 import { entityRegistryCheck } from "./entity-checks.ts";
 import { brokenBacklinkCheck } from "./link-checks.ts";
 import { mergeChainDanglingCheck } from "./merge-chain-check.ts";
@@ -512,7 +517,11 @@ export function runDoctor(
   return withConfigFile(opts.configPath, () =>
     withoutSeenRecording(() =>
       withVerifiedOnce(() =>
-        withMissingVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+        withMissingVaultEntry(
+          withBroadVaultEntry(runDoctorPass(vault, opts, configPath), vault, opts),
+          vault,
+          opts,
+        ),
       ),
     ),
   );
@@ -548,7 +557,33 @@ function withMissingVaultEntry(
     code: VAULT_FOLDER_MISSING_CODE,
     message: missing.notice,
   };
-  return Object.freeze({ ...result, warnings: Object.freeze([entry, ...result.warnings]) });
+  return withLeadingWarning(result, entry);
+}
+
+/**
+ * `result` with `entry` in front of its warnings. The pass judged its own
+ * findings alone, and a warning is never `clean`.
+ */
+function withLeadingWarning(result: RunDoctorResult, entry: DoctorIssue): RunDoctorResult {
+  return Object.freeze({
+    ...result,
+    ...(result.trust_verdict === "clean" ? { trust_verdict: "watch" as TrustVerdict } : {}),
+    warnings: Object.freeze([entry, ...result.warnings]),
+  });
+}
+
+/**
+ * The entry for a vault in a folder that is no place for one, in front of
+ * the pass's own warnings and by every pass alike: which of them runs
+ * depends on where the brain is kept, not on what its vault is.
+ */
+function withBroadVaultEntry(
+  result: RunDoctorResult,
+  vault: string | null,
+  opts: RunDoctorOptions,
+): RunDoctorResult {
+  const entry = vault === null ? null : broadVaultIssue(vault, opts);
+  return entry === null ? result : withLeadingWarning(result, entry);
 }
 
 function runDoctorPass(

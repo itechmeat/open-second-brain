@@ -403,8 +403,14 @@ async function appendReceipt(
       import("./lib/detect.ts"),
     ]);
     const actor = `hook:${await detectHookRuntimeOnDemand(payload)}`;
-    const dir = machineStatePath(vault, DERIVED_STORE_DIR, HOOK_AUDIT_DIR);
-    mkdirSync(dir, { recursive: true });
+    // The whole path of the file: the builder judges where its name leads.
+    const path = machineStatePath(
+      vault,
+      DERIVED_STORE_DIR,
+      HOOK_AUDIT_DIR,
+      `${isoWeekLabel(now)}.jsonl`,
+    );
+    mkdirSync(dirname(path), { recursive: true });
     const record = {
       timestamp: now.toISOString(),
       actor,
@@ -418,7 +424,6 @@ async function appendReceipt(
         backup: backup.backupPath,
       },
     };
-    const path = join(dir, `${isoWeekLabel(now)}.jsonl`);
     let fd: number;
     try {
       fd = openSync(path, "wx", 0o600);

@@ -45,8 +45,10 @@ import {
 } from "../transport-contract.ts";
 import { lstatSync, renameSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
+import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 
+import { expandTilde } from "../../paths/index.ts";
 import { writerSessionKey } from "../../text/index.ts";
 import {
   type ConnectionContext,
@@ -332,19 +334,26 @@ export function environmentProblem(
   return null;
 }
 
-/** `argv` with the value of every path flag made absolute against `cwd`. */
+/**
+ * `argv` with the value of every path flag made absolute against `cwd`. The
+ * tilde `--vault` starts with is the home folder, as the flag parser of a
+ * process of its own reads it, and a blank value stays one for the parser
+ * to refuse.
+ */
 export function absolutePathFlags(argv: readonly string[], cwd: string): string[] {
+  const absolute = (flag: string, value: string): string =>
+    value.trim() === ""
+      ? value
+      : resolve(cwd, flag === "--vault" ? expandTilde(value, process.platform, homedir()) : value);
   const out: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
     const word = argv[i] ?? "";
     const eq = word.indexOf("=");
     const flag = eq > 0 ? word.slice(0, eq) : word;
     if (PATH_FLAGS.includes(flag) && eq > 0) {
-      const value = word.slice(eq + 1);
-      out.push(`${flag}=${value === "" ? value : resolve(cwd, value)}`);
+      out.push(`${flag}=${absolute(flag, word.slice(eq + 1))}`);
     } else if (PATH_FLAGS.includes(word) && i + 1 < argv.length) {
-      const value = argv[i + 1] ?? "";
-      out.push(word, value === "" ? value : resolve(cwd, value));
+      out.push(word, absolute(word, argv[i + 1] ?? ""));
       i += 1;
     } else {
       out.push(word);

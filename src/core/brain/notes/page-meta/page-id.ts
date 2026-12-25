@@ -22,6 +22,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../../fs-atomic.ts";
+import { assertOutsideCore } from "../../../path-safety.ts";
 import { matchFrontmatterBlock, parseFrontmatter } from "../../../vault.ts";
 import { authorityFromOrigin, type DualWriteRecord } from "../../../store/dual-write.ts";
 import { isPrivatePageFile, preferenceSetRecord } from "../../../store/dual-write-records.ts";
@@ -393,7 +394,10 @@ export function setMergedInto(
       ? `${head}\nmerged_into: ${canonicalId}`
       : head.replace(EXISTING_POINTER_RE, `merged_into: ${canonicalId}`);
   routeWrite({
-    legacy: () => atomicWriteFileSync(secondaryPath, `${nextHead}\n${closer}${tail}`),
+    legacy: () => {
+      assertOutsideCore(vault, secondaryPath);
+      atomicWriteFileSync(secondaryPath, `${nextHead}\n${closer}${tail}`);
+    },
     // Brain store dual write (task 1.11): the one field this write sets.
     store: () =>
       mergedIntoRecord(secondaryId, canonicalId, isPrivatePageFile(secondaryPath, vault)),

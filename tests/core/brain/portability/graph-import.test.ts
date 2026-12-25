@@ -520,6 +520,39 @@ describe("importVaultGraph", () => {
     expect(readdirSync(vault).toSorted()).toEqual(["Brain", "Brainstorm"]);
   });
 
+  test("a version control or key folder takes no page, by name, in any case or through a link", () => {
+    for (const dir of [".ssh", "deep/.git", "Shown"]) {
+      mkdirSync(join(vault, dir), { recursive: true });
+    }
+    symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+    // The name alone refuses, wherever the folder leads.
+    symlinkSync(join(vault, "Shown"), join(vault, ".AWS"), "junction");
+    const paths = [".ssh/a.md", ".AWS/b.md", "deep/.git/c.md", "keys/d.md"];
+    const res = importVaultGraph(
+      vault,
+      {
+        nodes: ["Notes/Ok.md", ...paths].map((path) => ({
+          id: path,
+          path,
+          title: "x",
+          links: [],
+          relations: {},
+        })),
+      },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "overwrite",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(res.rejected.toSorted()).toEqual(paths.toSorted());
+    expect(res.created).toEqual(["Notes/Ok.md"]);
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+    expect(readdirSync(join(vault, "deep", ".git"))).toEqual([]);
+    expect(readdirSync(join(vault, "Shown"))).toEqual([]);
+  });
+
   test.skipIf(IS_WINDOWS)("a vault folder that is a symlink into Brain/ is refused", () => {
     mkdirSync(join(vault, "Brain"));
     symlinkSync(join(vault, "Brain"), join(vault, "Shortcut"));

@@ -37,7 +37,7 @@ import { appendLogEvent } from "../brain/log.ts";
 import { memoryIdOfStoreRef } from "./lifecycle/memory-target.ts";
 import { routeSignalState, signalsStoreOnly, storeSignal } from "./signal-state.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
-import { ensureInsideVault } from "../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../path-safety.ts";
 import { readPageToReplace, writeFrontmatterAtomic } from "../vault.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
@@ -180,6 +180,7 @@ export function retireSignal(
         );
       }
       const nextMeta = rewriteToRetired(legacyMeta, trimmed, opts, now);
+      assertOutsideCore(vault, srcPath);
       // Write-then-unlink: the retired copy must land before the inbox copy
       // is removed, so a failed write leaves the source untouched. Exclusive
       // create (overwrite: false) never clobbers an existing retired file.

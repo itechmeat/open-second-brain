@@ -111,7 +111,7 @@ import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
   NO_VAULT_ERROR,
   NoVaultConfiguredError,
-  normalizeFlagString,
+  namedVault,
   resolveOptionalVault,
   vaultRequiredMessage,
 } from "../helpers.ts";
@@ -122,7 +122,7 @@ import type { PackStampReads, RecordReads } from "../../core/search/index.ts";
 export function resolveBrainVault(flagVal: string | undefined, configPath: string | null): string {
   // Mirror `requireVault` in `../helpers.ts`: explicit `--vault ""`
   // is a user error, not an excuse to fall through to `resolveVault`.
-  const explicit = normalizeFlagString(flagVal);
+  const explicit = namedVault(flagVal, configPath);
   if (flagVal !== undefined && explicit === null) {
     throw new CliError(NO_VAULT_ERROR);
   }
@@ -298,6 +298,9 @@ export {
   assertDestinationOutsideView,
   NO_VAULT_ERROR,
   normalizeFlagString,
+  refuseBroadFolder,
+  refuseBroadVault,
+  rootMachine,
   resolveOptionalVault,
 } from "../helpers.ts";
 

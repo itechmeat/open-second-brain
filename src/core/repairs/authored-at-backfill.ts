@@ -41,6 +41,7 @@ import {
   parseFrontmatter,
   readPageForEdit,
   writeEditedPage,
+  assertEditable,
 } from "../vault.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { readStoreEntities } from "../store/read/store-entities.ts";
@@ -209,6 +210,7 @@ export function planAuthoredAtBackfill(
     let edit: { readonly raw: string; readonly next: string } | null = null;
     if (!storeOnly) {
       try {
+        assertEditable(vault, signal.path);
         const raw = readPageForEdit(signal.path);
         edit = { raw, next: editFrontmatterText(raw, { authored_at: instant }) };
       } catch (err) {

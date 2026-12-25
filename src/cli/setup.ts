@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline/promises";
-import { searchConfigOperations } from "./helpers.ts";
+import { refuseBroadVault, searchConfigOperations } from "./helpers.ts";
 import { posix, resolve, win32 } from "node:path";
 
 import { configuredVaultKey, defaultConfigPath, discoverConfig } from "../core/config.ts";
@@ -267,6 +267,11 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
   const noVault = flags["no-vault"] === true;
   if (explicitVault !== undefined && noVault)
     return usage("--vault and --no-vault cannot be used together", json, target);
+  try {
+    refuseBroadVault(explicitVault, configPath);
+  } catch (error) {
+    return usage((error as Error).message, json, target);
+  }
 
   let configuredVault: string | null;
   let config: ReturnType<typeof discoverConfig>;
