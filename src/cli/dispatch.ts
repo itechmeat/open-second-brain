@@ -37,7 +37,7 @@ import {
   toolProfileNames,
   type ToolScope,
 } from "../core/serving/index.ts";
-import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type {
@@ -651,6 +651,14 @@ interface RegisteredProgram {
   readonly args: ReadonlyArray<string>;
 }
 
+function realPathOf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
 /**
  * The hosts registered from this vault whose entry is not the one this
  * version writes, or null when there is none: a healthy doctor prints what
@@ -683,10 +691,14 @@ async function checkHostRegistrations(
     if (found.length === 0) return null;
     const absent = await absentPrograms(found, env);
     const { platformWord } = await import("../core/shell-quote.ts");
-    const command = ({ target, brain }: (typeof found)[number]) =>
-      brain === undefined
+    // An update works on the configured brain; for another one the command names it.
+    const configured = resolveVault(configPath);
+    const updated = configured !== null && realPathOf(configured) === realPathOf(vault);
+    const command = ({ target, brain, byHand }: (typeof found)[number]) =>
+      brain === undefined && updated
         ? `o2b update --target ${target} --force`
-        : `o2b install --target ${target} --vault ${platformWord(brain)} --apply`;
+        : `o2b install --target ${target} --vault ${platformWord(brain ?? vault)} --apply` +
+          (brain === undefined && byHand ? " --force" : "");
     const message = found
       .map((host) => {
         const { target, reason, byHand, unprotected, brain, unreadable } = host;
@@ -717,7 +729,7 @@ async function checkHostRegistrations(
     );
     if (faults.length === 0) return { name, ok: true, message };
     const plain = faults.some(({ byHand, brain }) => !byHand && brain === undefined);
-    const fix = plain ? "o2b update" : command(faults[0]!);
+    const fix = plain && updated ? "o2b update" : command(faults[0]!);
     return { name, ok: false, message, fix };
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
@@ -1600,7 +1612,8 @@ async function expectedTools(
   const home = env[machine.platform === "win32" ? "USERPROFILE" : "HOME"] || machine.home;
   const config = resolve(cwd, configPathFromEnv({ ...machine, home, env }));
   const own = args.map((arg, at) => {
-    if (args[at - 1] === CONFIG_FLAG) return resolve(cwd, arg);
+    // An empty value names no file in either form.
+    if (args[at - 1] === CONFIG_FLAG) return arg === "" ? arg : resolve(cwd, arg);
     const inline = arg.startsWith(`${CONFIG_FLAG}=`) ? arg.slice(CONFIG_FLAG.length + 1) : "";
     return inline === "" ? arg : `${CONFIG_FLAG}=${resolve(cwd, inline)}`;
   });

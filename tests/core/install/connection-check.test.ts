@@ -482,6 +482,18 @@ describe("what the file of a host says", () => {
       "arguments",
     ],
     [
+      "the search path behind another folder",
+      "gemini-cli",
+      under(["mcpServers"], { ...PLAIN, env: { PATH: "/opt/bin:$PATH" } }),
+      "PATH",
+    ],
+    [
+      "the search path before another folder",
+      "gemini-cli",
+      under(["mcpServers"], { ...PLAIN, env: { PATH: "$PATH;/opt/bin" } }),
+      "PATH",
+    ],
+    [
       "a folder inside a path",
       "gemini-cli",
       under(["mcpServers"], { ...PLAIN, args: ["mcp", "--config", "/data/$USER/config.yaml"] }),

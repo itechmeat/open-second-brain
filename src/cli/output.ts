@@ -32,6 +32,16 @@ export function tellCopies(copies: ReadonlyArray<string> | undefined): void {
   for (const line of copyLines(copies)) process.stderr.write(`${line}\n`);
 }
 
+/** Run the steps after a changed file; when one fails, `copies` are named before its error. */
+export function afterChange<T>(copies: ReadonlyArray<string> | undefined, steps: () => T): T {
+  try {
+    return steps();
+  } catch (err) {
+    tellCopies(copies);
+    throw err;
+  }
+}
+
 /** Emit an informational line on stdout (no `error:` prefix). */
 export function info(message: string): void {
   process.stdout.write(message + (message.endsWith("\n") ? "" : "\n"));

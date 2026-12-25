@@ -19,9 +19,17 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { freezeVault, unfreezeVault } from "../../src/core/brain/policy/freeze.ts";
@@ -39,6 +47,7 @@ import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -427,6 +436,37 @@ describe("o2b brain lessons refresh-blocks", () => {
     expect(out.stdout).toMatch(/no lessons block under management/i);
     expect(existsSync(join(vault, "AGENTS.md"))).toBe(false);
   });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "an approval and a refresh whose record cannot be written name the copies they made",
+    async () => {
+      seedPreferredLesson("copied-lesson");
+      writeFileSync(join(vault, "AGENTS.md"), "# house rules\n");
+      const folder = dirname(lessonsApprovalsPath(vault));
+      mkdirSync(folder, { recursive: true });
+      const lessons = (...args: string[]) =>
+        runCli(["brain", "lessons", ...args, "--apply", "--yes"], { env: env() });
+      const approve = ["approve", "pref-copied-lesson", "--target", "AGENTS.md"];
+      const locked = async (...args: string[]) => {
+        chmodSync(folder, 0o500);
+        try {
+          return await lessons(...args);
+        } finally {
+          chmodSync(folder, 0o700);
+        }
+      };
+      const approval = await locked(...approve);
+      expect(approval.returncode).not.toBe(0);
+      expect(approval.stderr).toContain("copy of the file as it was: ");
+      expect((await lessons(...approve)).returncode).toBe(0);
+      // Without its block the file is behind, and the refresh writes it again.
+      const rules = join(vault, "AGENTS.md");
+      writeFileSync(rules, readFileSync(rules, "utf8").replace(PRINCIPLE, "an older text"));
+      const refresh = await locked("refresh-blocks", "--force");
+      expect(refresh.returncode).not.toBe(0);
+      expect(refresh.stderr).toContain("copy of the file as it was: ");
+    },
+  );
 
   test("updates an existing block, drops a stale lesson by name, and stamps lastPromotedAt", async () => {
     seedPreferredLesson("stale-lesson");

@@ -132,18 +132,24 @@ test("the names expected of an entry are those of the configuration its server r
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, "mcp_tool_profile: minimal\n");
   }
-  const moved = { ...rest, ...homeEnv(other), XDG_CONFIG_HOME: "", OPEN_SECOND_BRAIN_CONFIG: "" };
-  for (const own of [
-    { ...entry, env: moved },
-    { ...entry, args: [...entry.args, "--config", "own.yaml"] },
-    { ...entry, env: { ...entry.env, OPEN_SECOND_BRAIN_CONFIG: "own.yaml" } },
-  ]) {
+  /** How many tools the server behind `own` lists, every expected one among them. */
+  const listed = async (own: object): Promise<number> => {
     writeFileSync(file, JSON.stringify({ mcpServers: { "open-second-brain": own } }));
     const { stdout } = await run(["install", ...target, "--check", "--json"]);
     const { connections } = JSON.parse(stdout) as {
       connections: ReadonlyArray<{ status: string; detail: string }>;
     };
     expect(connections).toMatchObject([{ status: "passed" }]);
+    return Number(/lists (\d+) tools/.exec(connections[0]!.detail)?.[1]);
+  };
+  const whole = await listed(entry);
+  const moved = { ...rest, ...homeEnv(other), XDG_CONFIG_HOME: "", OPEN_SECOND_BRAIN_CONFIG: "" };
+  for (const own of [
+    { ...entry, env: moved },
+    { ...entry, args: [...entry.args, "--config", "own.yaml"] },
+    { ...entry, env: { ...entry.env, OPEN_SECOND_BRAIN_CONFIG: "own.yaml" } },
+  ]) {
+    expect(await listed(own)).toBeLessThan(whole);
   }
 });
 

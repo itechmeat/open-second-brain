@@ -71,7 +71,7 @@ import {
   McpTokenStoreError,
 } from "../../core/brain/secrets/token-store.ts";
 import { parseFlags } from "../argparse.ts";
-import { copyLines, tellCopies } from "../output.ts";
+import { afterChange, copyLines, tellCopies } from "../output.ts";
 import { HTTP_BOUNDARY_NOTICE, SHOWN_ONCE_NOTICE } from "./token-cli.ts";
 import {
   receiptEntryEqualsExcludingTimestamp,
@@ -105,16 +105,6 @@ export const BOOTSTRAP_EXIT = Object.freeze({
 } as const);
 
 class BootstrapUsageError extends Error {}
-
-/** Run the steps after the change of the host's file; when one fails, `copies` are named first. */
-function afterChange<T>(copies: ReadonlyArray<string> | undefined, steps: () => T): T {
-  try {
-    return steps();
-  } catch (e) {
-    tellCopies(copies);
-    throw e;
-  }
-}
 
 interface ParsedBootstrapArgs {
   readonly target: string | null;
@@ -498,6 +488,23 @@ async function runProvision(input: ProvisionInput): Promise<number> {
     throw e;
   }
 
+  // The rescue print for a mint whose run then exits without its
+  // success report: every failure below - a refused payload build, a
+  // failed apply, a receipt that cannot be read or written - leaves the
+  // material live in the store and unshown by any re-run, so it prints
+  // here, exactly once, before the run returns or rethrows.
+  const rescueMaterial = (failure: string): void => {
+    if (tokenMaterial === null) return;
+    printOrphanedTokenMaterial({
+      target,
+      name,
+      agent,
+      event: tokenEvent ?? "minted",
+      material: tokenMaterial,
+      failure,
+    });
+  };
+
   // ----- registration ---------------------------------------------------
   let manifest: ManifestEntry | null = null;
   let copies: ReadonlyArray<string> | undefined;
@@ -528,23 +535,6 @@ async function runProvision(input: ProvisionInput): Promise<number> {
         return BOOTSTRAP_EXIT.ok;
       }
     }
-
-    // The rescue print for a mint whose run then exits without its
-    // success report: every failure below - a refused payload build, a
-    // failed apply, a throw from either - leaves the material live in
-    // the store and unshown by any re-run, so it prints here, exactly
-    // once, before the run returns or rethrows.
-    const rescueMaterial = (failure: string): void => {
-      if (tokenMaterial === null) return;
-      printOrphanedTokenMaterial({
-        target,
-        name,
-        agent,
-        event: tokenEvent ?? "minted",
-        material: tokenMaterial,
-        failure,
-      });
-    };
 
     let payload;
     let capture;
@@ -595,7 +585,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
 
   // ----- receipt (no-churn: skip when nothing would change) --------------
   const receiptPath = bootstrapReceiptPath(vault);
-  const refreshed = afterChange(copies, () => {
+  const keepReceipt = (): typeof existing => {
     const token =
       listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
       (existing !== null && existing.status === "active" ? existing : null);
@@ -608,7 +598,17 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       }
     }
     return token;
-  });
+  };
+  let refreshed: typeof existing;
+  try {
+    refreshed = afterChange(copies, keepReceipt);
+  } catch (e) {
+    rescueMaterial(
+      "The receipt could not be kept (the error of this run); the token is live in the store. " +
+        "Fix the cause, then take the retry or revoke path below.",
+    );
+    throw e;
+  }
 
   // ----- output ---------------------------------------------------------
   const header = `bootstrap: ${target} (${mode === "print" ? "print-and-paste" : mode === "verify-only" ? "plugin runtime; verify only" : "adapter"})`;

@@ -172,6 +172,8 @@ test("a bootstrap that fails after it changed the file of the host names the cop
   writeFileSync(receipt, "no receipt\n");
   const agent = ["--agent", "reviewer", "--token"];
   const added = await made(() => run("bootstrap", "--target", "opencode", ...agent));
+  // The token is in the store already, and no later run shows it.
+  expect(added.stdout).toContain("shown exactly once");
   rmSync(receipt);
   configure("Europe/Paris");
   await run("bootstrap", "--target", "opencode", "--agent", "reviewer");

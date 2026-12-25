@@ -454,11 +454,13 @@ const PIECE_CHARS = 8;
 /** The shortest value that is also looked for in encoded forms, and inside a word. */
 const SHORT_VALUE_CHARS = 4;
 
-/** The values `args` give to options whose name declares a credential. */
+/** The values `args` give to options and variables whose name declares a credential. */
 function argumentCredentials(args: ReadonlyArray<string>): string[] {
   return args.flatMap((arg, at) => {
     const [option = "", ...value] = arg.split("=");
-    if (!option.startsWith("-") || !isSecretKeyName(option.replace(/^-+/, ""))) return [];
+    // `NAME=value` is what `env` and `-e` take; a word alone names nothing.
+    if (!option.startsWith("-") && value.length === 0) return [];
+    if (!isSecretKeyName(option.replace(/^-+/, ""))) return [];
     const given = value.length > 0 ? value.join("=") : args[at + 1];
     return given === undefined ? [] : [given];
   });

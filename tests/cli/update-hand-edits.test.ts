@@ -187,6 +187,13 @@ test("a host that moved to another brain stays there, and the command the update
   expect(await registrations()).toBeUndefined();
 
   asEarlierVersion(other);
+  // An update would work on the configured brain, so the repair of this one names it.
+  const { checks } = JSON.parse((await cli("doctor", "--vault", other, "--json")).stdout) as {
+    checks: Array<{ name: string; fix?: string }>;
+  };
+  expect(checks.find(({ name }) => name === "host_registrations")!.fix).toMatch(
+    /^o2b install --target grok --vault ['"].*the other['"] --apply$/,
+  );
   const old = read(grokConfig());
   const named = await update("grok");
   expect({ code: named.returncode, out: named.stdout }).toMatchObject({

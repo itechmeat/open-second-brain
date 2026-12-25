@@ -71,10 +71,11 @@ const VARIABLES_FILE_KEY = "envFile";
 
 /**
  * The places a host fills in: `${NAME}` and `${env:NAME}`, `{env:NAME}` and
- * `{file:path}`, and `$NAME` as a whole value, as a part of a path or behind
- * an equals sign.
+ * `{file:path}`, and `$NAME` as a whole value, as a part of a path or of
+ * a list of paths, or behind an equals sign.
  */
-const PLACEHOLDER_RE = /\$\{[^}]*\}|\{(?:env|file):[^}]*\}|(?:^|[\\/=])\$[A-Za-z_]\w*(?=$|[\\/])/;
+const PLACEHOLDER_RE =
+  /\$\{[^}]*\}|\{(?:env|file):[^}]*\}|(?:^|[\\/=:;])\$[A-Za-z_]\w*(?=$|[\\/:;])/;
 
 type Fields = Readonly<Record<string, unknown>>;
 

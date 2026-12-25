@@ -72,7 +72,7 @@ import {
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
-import { copyLines, fail, ok, okJson, tellCopies, writeJson } from "../../output.ts";
+import { afterChange, copyLines, fail, ok, okJson, tellCopies, writeJson } from "../../output.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
 
 /**
@@ -677,16 +677,18 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // lifts nothing, and a denial that was on disk stays on disk.
   const now = new Date();
   const consent = consentVerdict(yes);
-  rules.recordLessonApproval(vault, {
-    prefId,
-    decision: "approved",
-    decidedAt: isoSecond(now),
-    decidedBy: consent,
-    approvedContentHash: liveHash,
-    targets: targets.targets,
-    blockId: RULES_BLOCK_ID.lessons,
-    lastPromotedAt: written.length > 0 ? isoSecond(now) : (previous?.lastPromotedAt ?? null),
-  });
+  afterChange(copies, () =>
+    rules.recordLessonApproval(vault, {
+      prefId,
+      decision: "approved",
+      decidedAt: isoSecond(now),
+      decidedBy: consent,
+      approvedContentHash: liveHash,
+      targets: targets.targets,
+      blockId: RULES_BLOCK_ID.lessons,
+      lastPromotedAt: written.length > 0 ? isoSecond(now) : (previous?.lastPromotedAt ?? null),
+    }),
+  );
   appendLessonsEvent(vault, BRAIN_LOG_EVENT_KIND.lessonsApproved, {
     pref: renderPrefLink({ id: prefId }),
     targets: targets.targets.join(", "),
@@ -705,14 +707,16 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // Name the cap's shortfall: a just-approved lesson that sorts past the
   // `lessons.limit` cut stays approved and recorded, and the result says
   // so by name instead of going quiet while the block omits it.
-  const limit = rules.lessonsBlockLimit(vault, defaultConfigPath(), policy);
   const dropped: string[] = [];
-  for (const target of targets.targets) {
-    const render = canonicalRenderFor(blocks, sim.promotable, simulated, target, vault, policy);
-    for (const id of render?.droppedIds ?? []) {
-      if (!dropped.includes(id)) dropped.push(id);
+  const limit = afterChange(copies, () => {
+    for (const target of targets.targets) {
+      const render = canonicalRenderFor(blocks, sim.promotable, simulated, target, vault, policy);
+      for (const id of render?.droppedIds ?? []) {
+        if (!dropped.includes(id)) dropped.push(id);
+      }
     }
-  }
+    return rules.lessonsBlockLimit(vault, defaultConfigPath(), policy);
+  });
   const droppedLines = dropped.map(
     (id) =>
       `capped: ${id} did not fit the lessons block (lessons.limit ${limit}); it stays ` +
@@ -1048,14 +1052,16 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
   // derived-state maintenance, not a delivery.
   const now = new Date();
   const stamped = new Set<string>();
-  for (const target of real.changed) {
-    for (const candidate of qualifiedForFile(blocks, promotable, ledger, target)) {
-      stamped.add(candidate.prefId);
+  afterChange(copies, () => {
+    for (const target of real.changed) {
+      for (const candidate of qualifiedForFile(blocks, promotable, ledger, target)) {
+        stamped.add(candidate.prefId);
+      }
     }
-  }
-  for (const prefId of stamped) {
-    rules.markLessonPromoted(vault, prefId, now);
-  }
+    for (const prefId of stamped) {
+      rules.markLessonPromoted(vault, prefId, now);
+    }
+  });
   if (real.changed.length > 0) {
     appendLessonsEvent(vault, BRAIN_LOG_EVENT_KIND.lessonsPromoted, {
       targets: real.changed.join(", "),
