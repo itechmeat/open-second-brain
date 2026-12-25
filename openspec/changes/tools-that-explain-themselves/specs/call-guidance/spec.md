@@ -8,7 +8,7 @@ What a refused tool call says about the call that would have been accepted, and 
 
 ### Requirement: A refusal shows a call to send
 
-When a call is refused for an unknown argument, a missing required argument, a value of the wrong type or a value outside its list, the message SHALL hold a call of the same tool that names only declared arguments, holds every required one, keeps the known arguments of the caller and uses the suggested name of a mistyped one. The call SHALL pass the tool's schema once its placeholders are filled.
+When a call is refused for an unknown argument, or for a missing required argument, a value of the wrong type or a value outside its list that the refusal names, the message SHALL hold a call of the same tool that names only declared arguments, holds every required one, keeps the known arguments of the caller and uses the suggested name of a mistyped one. The call SHALL pass the tool's schema once its placeholders are filled.
 
 #### Scenario: A mistyped name
 
@@ -24,6 +24,11 @@ When a call is refused for an unknown argument, a missing required argument, a v
 
 - **WHEN** a client calls `brain_feedback` with `signal` set to `good`
 - **THEN** the message holds a call with `topic`, `signal` as `positive|negative` and `principle`
+
+#### Scenario: A refusal that names no argument of the schema at fault
+
+- **WHEN** a handler refuses a call for a need the schema does not declare
+- **THEN** the message is the handler's own, with nothing added
 
 ### Requirement: Names when no call can be shown
 
