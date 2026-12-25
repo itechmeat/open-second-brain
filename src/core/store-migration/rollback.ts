@@ -179,6 +179,7 @@ import {
   importLateLegacyWrites,
   type TransitionResult,
 } from "./transition.ts";
+import { filesKeptAsEarlier } from "./import-batch.ts";
 import type { GatePlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
 
@@ -244,11 +245,12 @@ export interface RollbackResult {
   readonly device_tokens_aside: string | null;
   /**
    * Where the legacy tree was copied before the restore because the late
-   * import left items it could not read, or because files an interrupted
-   * restore had cut short were taken out, or where a resumed run copied the
-   * pages edited since it was stopped (null when there were none): what
-   * stood there is in neither the store nor the snapshot. A copy a later
-   * run of the same rollback took is beside it, with a number added.
+   * import left items it could not read, or because the store holds a later
+   * text of a file, or because files an interrupted restore had cut short
+   * were taken out, or where a resumed run copied the pages edited since it
+   * was stopped (null when there were none): what stood there is in neither
+   * the snapshot nor the restored tree. A copy a later run of the same
+   * rollback took is beside it, with a number added.
    */
   readonly legacy_tree_kept: string | null;
 }
@@ -1253,6 +1255,11 @@ export function rollbackMigration(
         // The whole tree was copied just now when it held unparseable items.
         if (late.unparseable === 0) {
           for (const path of changedOutsideImport(vault, extracted.brainRoot)) {
+            if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));
+          }
+          // The restore writes the store's later text over these.
+          for (const rel of filesKeptAsEarlier(store)) {
+            const path = join(vault, rel);
             if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));
           }
         }

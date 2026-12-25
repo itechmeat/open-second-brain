@@ -536,10 +536,9 @@ export function commitArtifact(
     return recordFailedAttempt(vault, session, [targetExists(session.targetPath)], now);
   }
   // Such a file is the only copy of its page until the import of late writes
-  // takes it in, and that import puts the file's text over what the store
-  // holds by then, a removal included. The commit goes into the file, so the
-  // import brings it along; an entry written beside the file would be
-  // replaced by the old text.
+  // takes it in. The commit goes into the file, so the import of any machine
+  // brings it along: one of an earlier release puts the file's text over what
+  // the store holds by then, an entry written beside the file included.
   const awaitsImport =
     read === null &&
     (stored === undefined ? existsSync(absolute) : removedEntryFileWaits(vault, absolute));

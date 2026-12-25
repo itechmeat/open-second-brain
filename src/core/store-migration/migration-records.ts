@@ -163,6 +163,25 @@ export function writtenWhileSwitched(store: HeldStore): (record: StoreRecord) =>
 }
 
 /**
+ * A predicate over records: whether the store alone holds what one says: it
+ * was not imported, its machine was switched when it wrote it
+ * ({@link writtenWhileSwitched}), and no machine has rolled back since: a
+ * rollback writes the store into the files again, and from there on the
+ * files say what the pages hold.
+ */
+export function writtenInStoreAlone(store: HeldStore): (record: StoreRecord) => boolean {
+  const native = writtenWhileSwitched(store);
+  const back = sharedSettings(store)
+    .filter((r) => r.kind === DEVICE_UNSWITCHED_KIND && isHuman(r))
+    .toSorted(compareRecords)
+    .at(-1);
+  return (record) =>
+    migratedMark(record) === null &&
+    native(record) &&
+    (back === undefined || compareRecords(record, back) > 0);
+}
+
+/**
  * Each device's newest own switch record this store holds (a human
  * `device-switched`, or the `device-unswitched` of a rollback, written by
  * the device about itself), in fold order. Whether it answers a migration

@@ -377,6 +377,8 @@ export interface MigrationResult {
   readonly device_tokens: DeviceTokenPlacement | null;
   /** What the sync tool's conflict copies and temp files became (`sync-leftovers.ts`). */
   readonly sync_copies: SyncCopyReport;
+  /** As `TransitionResult.older_than_store` (`transition.ts`). */
+  readonly older_than_store?: ReadonlyArray<string>;
   /** The backup folder the kept conflict copies are in; null when none was kept. */
   readonly sync_copies_archive: string | null;
 }
@@ -1118,6 +1120,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // next phase (`gc-hint.ts`).
     gcHint();
     let last = convertPass(ctx);
+    const older = [...last.olderThanStore];
     for (passes = 1; ; passes++) {
       imported += last.imported;
       progress(`importing: pass ${passes}, ${imported} item(s) imported so far`);
@@ -1130,6 +1133,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       stamps = legacyFileStamps(vault);
       gcHint();
       last = convertPass(ctx);
+      older.push(...last.olderThanStore);
     }
     if (options.refuseUnparseable === true && last.unparseable.length > 0) {
       const listed = last.unparseable
@@ -1175,6 +1179,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
         syncArchive === null ? null : new Set(syncArchive.copies.map((c) => c.path)),
       ),
       sync_copies_archive: syncArchive?.dir ?? null,
+      ...(older.length > 0 ? { older_than_store: older.toSorted() } : {}),
     };
     if (gaps.length > 0) {
       save({ phase: "failed", reason: `${gaps.length} legacy item(s) are not in the store` });

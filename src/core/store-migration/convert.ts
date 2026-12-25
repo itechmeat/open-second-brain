@@ -42,8 +42,8 @@
  */
 
 import type { PreferenceBodies } from "./destinations.ts";
-import { lstatSync, readFileSync } from "node:fs";
-import { relative, sep } from "node:path";
+import { lstatSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { PartitionUnavailableError } from "../store-engine/index.ts";
@@ -144,6 +144,8 @@ export interface PassResult {
   readonly devices: ReadonlySet<string>;
   /** Items left out because they belong to a partition this machine does not hold. */
   readonly heldBack: number;
+  /** The items this pass imported below a later text of the store (`import-batch.ts`), by key. */
+  readonly olderThanStore: ReadonlyArray<string>;
   /** The `problems` that are items this pass could not parse (not the held-back ones). */
   readonly unparseable: ReadonlyArray<UnparseableItem>;
   /** What the sync tool's conflict copies and temp files became in this pass. */
@@ -355,6 +357,15 @@ export function fileCopyVerdicts(
   return out;
 }
 
+/** When the file at `path` was last written, in milliseconds; 0 when that cannot be told. */
+function writtenAt(path: string): number {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
 /** One pass over the whole catalogue. */
 export function convertPass(ctx: ConvertContext): PassResult {
   // One operation over every legacy row: the privacy judges share their
@@ -368,6 +379,7 @@ function runPass(ctx: ConvertContext): PassResult {
   const devices = new Set<string>();
   let imported = 0;
   let heldBack = 0;
+  const olderThanStore: string[] = [];
   // The scan records a held-back item as a problem too, under its error.
   const heldReasons = new Set<string>();
   const catalogue = migrationCatalogue(ctx.vault);
@@ -387,6 +399,8 @@ function runPass(ctx: ConvertContext): PassResult {
     scope: ctx.scope,
     matchCopy: (record) => ctx.pool.get(contentKey(record.kind, record.body))?.shift(),
     partitionFor: (records) => partitionFor(ctx.store, records),
+    writtenAt: (key) => writtenAt(join(ctx.vault, key)),
+    onOlderThanStore: (key) => olderThanStore.push(key),
     afterItemAppended: () => {
       imported += 1;
       ctx.hooks?.afterItemAppended?.(imported);
@@ -549,6 +563,7 @@ function runPass(ctx: ConvertContext): PassResult {
     problems,
     devices,
     heldBack,
+    olderThanStore,
     unparseable,
     syncCopies: copies.report(),
   };

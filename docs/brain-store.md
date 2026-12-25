@@ -2446,6 +2446,22 @@ unchanged. Any other change (a line edited in the middle, a file replaced
 by a shorter one) is read whole, as before. The migration leaves the
 first such record, so the first import after the switch is quick too.
 
+A migration or an import never puts a file over what was written in the
+store after it. This holds for a page, a rule and the pinned context:
+
+- A page that was written in the store and never came from a file keeps its
+  text, whatever file lies at its path.
+- For a page the store took from a file before, the later one wins: the text
+  of the store, or the file when it was edited after that text. The time of a
+  file is its modification time, so keep it when you copy a vault.
+- A page a person removed in the store stays removed. One an agent removed
+  comes back only with a file written after the removal.
+
+The text of a file that does not win is in the store as an earlier version
+of the page, and the file itself stays where it is. The report of
+`o2b brain migrate-store` names each such file (`older_than_store` with
+`--json`). To make its text the current one, write it into the page again.
+
 A switched machine never writes into the legacy tree. Doctor on every
 switched machine names the devices still on the legacy layout
 (`legacy-devices-pending`) until each has migrated or been retired, by you

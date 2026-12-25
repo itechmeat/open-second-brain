@@ -98,6 +98,12 @@ export interface TransitionResult {
   readonly unparseable: number;
   /** Of `unparseable`, the items of a partition this machine does not hold (retried later). */
   readonly held_back: number;
+  /**
+   * The files whose page has a later text in the store, or was removed
+   * there: imported as an earlier version, which wins over neither. By
+   * vault-relative path; absent when there are none.
+   */
+  readonly older_than_store?: ReadonlyArray<string>;
   /** Devices still writing the legacy layout. */
   readonly legacy_devices: ReadonlyArray<string>;
 }
@@ -238,6 +244,7 @@ function importUnderLock(
   let passes = 0;
   let unparseable = 0;
   let heldBack = 0;
+  const older: string[] = [];
   let converged = false;
   // Every pass's devices: a shard renamed or removed between passes, or a
   // stop at the cap, must not drop a device from the removal gate.
@@ -253,6 +260,7 @@ function importUnderLock(
     imported += pass.imported;
     unparseable = pass.problems.length;
     heldBack = pass.heldBack;
+    older.push(...pass.olderThanStore);
     for (const device of pass.devices) seen.add(device);
     if (pass.imported === 0) {
       converged = true;
@@ -271,6 +279,7 @@ function importUnderLock(
     converged,
     unparseable,
     held_back: heldBack,
+    ...(older.length > 0 ? { older_than_store: older.toSorted() } : {}),
     legacy_devices: legacy,
   };
 }

@@ -14,20 +14,57 @@
  * a run killed anywhere in a batch leaves records the resumed run reads
  * back from the store (`journalFromStore`) and never imports twice, and
  * journal rows it did not write yet.
+ *
+ * An import gives a file the time of the import, so a file left in the vault
+ * would win over a text written in the store after it. {@link StoreTexts}
+ * finds the items the store holds a later text of (or a later removal), and
+ * their records are written at the weakest authority: the item is in the
+ * store once, as an earlier version, and what stands there stays.
  */
 
+import { canonicalJson } from "../integrity/index.ts";
 import { appendRecords, type AppendInput } from "../store/appender.ts";
-import { PartitionUnavailableError } from "../store-engine/index.ts";
+import { recordAuthority, RegisterSet, TOMBSTONE, type RegisterEntry } from "../store/fold.ts";
+import {
+  LANE_ENTRY_KIND,
+  LANE_ENTRY_REMOVE_KIND,
+  laneEntryKey,
+  migratedMark,
+} from "../store/lane-records.ts";
+import { PREFERENCE_STATE_FIELDS } from "../store/fold-preferences.ts";
+import {
+  AUTHORITY_FIELD,
+  parseHlc,
+  PartitionUnavailableError,
+  prepareRecords,
+  type StoreRecord,
+} from "../store-engine/index.ts";
 import { endPrivacyBatchChunk } from "../store/reference-privacy.ts";
-import { VAULT_ID_FIELD } from "../store/constants.ts";
+import {
+  DERIVED_FIELDS,
+  PINNED_CLEAR_KIND,
+  PINNED_SET_KIND,
+  PREFERENCE_COUNTER_FIELDS,
+  PREFERENCE_REMOVE_KIND,
+  PREFERENCE_SET_KIND,
+  VAULT_ID_FIELD,
+  type Authority,
+} from "../store/constants.ts";
 import type { StorePartition } from "../store-engine/index.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { LegacyItem } from "./destinations.ts";
-import { appendJournalRows, journalSet, type Journal, type JournalRow } from "./journal.ts";
+import {
+  appendJournalRows,
+  forEachHeldRecord,
+  journalSet,
+  type Journal,
+  type JournalRow,
+} from "./journal.ts";
 import type { JournalScope } from "./journal-scope.ts";
 import { LEGACY_DEVICE_FIELD } from "../store/lane-records.ts";
 import { MIGRATED_FIELD } from "../store/constants.ts";
+import { writtenInStoreAlone } from "./migration-records.ts";
 
 /** How many planned items wait before they are written. */
 export const IMPORT_BATCH_ITEMS = 512;
@@ -43,6 +80,10 @@ export interface ImportBatchContext {
   /** Take the dual-written copy that stands in for a record, if any. */
   readonly matchCopy: (record: DualWriteRecord) => { id: string; sum: string } | undefined;
   readonly partitionFor: (records: ReadonlyArray<DualWriteRecord>) => StorePartition;
+  /** When the file of an item was last written, in milliseconds; 0 when that cannot be told. */
+  readonly writtenAt: (key: string) => number;
+  /** Called with the key of an item imported below a later text of the store. */
+  readonly onOlderThanStore?: (key: string) => void;
   readonly afterItemAppended?: () => void;
   readonly afterPartAppended?: (part: number, parts: number) => void;
   /** Called after each shard's lines of a batch are written (fault injection). */
@@ -63,10 +104,196 @@ interface Planned {
   readonly writes: Array<{ readonly part: number; readonly input: AppendInput }>;
 }
 
+/** The weakest authority: a record that carries it wins over no text a person or an agent wrote. */
+const EARLIER_VERSION: Authority = "model";
+
+/** The fields of a rule that hold no words of it: where it stands, its dates and its counts. */
+const WORDLESS_FIELDS: ReadonlySet<string> = new Set<string>([
+  ...PREFERENCE_STATE_FIELDS,
+  ...DERIVED_FIELDS,
+  ...PREFERENCE_COUNTER_FIELDS,
+]);
+
+/** What a record says the text of: a page, a rule or the pinned context; null for any other record. */
+function textKey(kind: string, body: Readonly<Record<string, unknown>>): string | null {
+  switch (kind) {
+    case LANE_ENTRY_KIND:
+    case LANE_ENTRY_REMOVE_KIND: {
+      const { lane, entry } = body;
+      return typeof lane === "string" && typeof entry === "string"
+        ? `page ${laneEntryKey(lane, entry)}`
+        : null;
+    }
+    case PREFERENCE_SET_KIND:
+    case PREFERENCE_REMOVE_KIND:
+      return typeof body["preference"] === "string" ? `rule ${body["preference"]}` : null;
+    case PINNED_SET_KIND:
+    case PINNED_CLEAR_KIND:
+      return "pinned";
+    default:
+      return null;
+  }
+}
+
+/** What a rule says beside its texts: that it exists. A removal takes that and every text away. */
+const EXISTS = "exists";
+
+/** The texts a record proposes, by name; a removal proposes that every one is gone. */
+function textsOf({ kind, body }: Pick<StoreRecord, "kind" | "body">): Map<string, string> | null {
+  switch (kind) {
+    case LANE_ENTRY_KIND:
+      return new Map([["", canonicalJson({ fields: body["fields"], text: body["text"] })]]);
+    case PINNED_SET_KIND:
+      return new Map([["", canonicalJson(body["content"] ?? null)]]);
+    case PREFERENCE_SET_KIND: {
+      const fields = Object.entries((body["fields"] ?? {}) as Record<string, unknown>);
+      return new Map([
+        ...(body["state_only"] === true ? [] : [["", EXISTS] as const]),
+        ...fields
+          .filter(([name]) => !WORDLESS_FIELDS.has(name))
+          .map(([name, value]) => [name, canonicalJson(value ?? null)] as const),
+      ]);
+    }
+    default:
+      return null;
+  }
+}
+
+/** An item of a batch that is about to write records. */
+interface Written {
+  readonly key: string;
+  readonly records: ReadonlyArray<Pick<StoreRecord, "kind" | "body">>;
+}
+
+/**
+ * Which items of an import the store holds a later text of. The store holds
+ * one when what stands there was not imported and
+ *
+ *  - is a text, and the store alone holds this page (it was never taken from
+ *    a file), or the text is not older than the file;
+ *  - is a removal written in the store, by a person, or by an agent after
+ *    the file was written.
+ *
+ * A text counts from the record that brought it, not from a later one that
+ * repeats it. The keys of every text written in the store are read once, at
+ * the first batch that needs them; a batch reads the records of its own keys
+ * only, so an import never holds the store.
+ */
+class StoreTexts {
+  private known: Set<string> | null = null;
+
+  constructor(private readonly ctx: Pick<ImportBatchContext, "store" | "writtenAt">) {}
+
+  olderThanStore(items: ReadonlyArray<Written>): Written[] {
+    const keyed = items.flatMap((item) => {
+      const key = item.records.map((r) => textKey(r.kind, r.body)).find((k) => k !== null);
+      return key === undefined ? [] : [{ item, key: key! }];
+    });
+    const wanted = new Set(
+      keyed.map(({ key }) => key).filter((key) => this.known === null || this.known.has(key)),
+    );
+    if (wanted.size === 0) return [];
+    const held = this.held(wanted);
+    const alone = writtenInStoreAlone(this.ctx.store);
+    return keyed
+      .filter(({ item, key }) => {
+        const records = held.get(key);
+        if (records === undefined || records.every((r) => migratedMark(r) !== null)) return false;
+        return standsAbove(records, alone, this.ctx.writtenAt(item.key));
+      })
+      .map(({ item }) => item);
+  }
+
+  private held(wanted: ReadonlySet<string>): Map<string, StoreRecord[]> {
+    const first = this.known === null ? new Set<string>() : null;
+    const out = new Map<string, StoreRecord[]>();
+    forEachHeldRecord(this.ctx.store, (_partition, record, pending) => {
+      if (pending) return;
+      const key = textKey(record.kind, record.body);
+      if (key === null) return;
+      if (migratedMark(record) === null) first?.add(key);
+      if (!wanted.has(key)) return;
+      const same = out.get(key);
+      if (same === undefined) out.set(key, [record]);
+      else same.push(record);
+    });
+    this.known ??= first;
+    return out;
+  }
+}
+
+/** Whether a text or a removal among `held`, the records of one key, stands above a file of `fileMs`. */
+function standsAbove(
+  held: ReadonlyArray<StoreRecord>,
+  alone: (record: StoreRecord) => boolean,
+  fileMs: number,
+): boolean {
+  const { records } = prepareRecords(held);
+  const names = new Set(["", ...records.flatMap((r) => [...(textsOf(r)?.keys() ?? [])])]);
+  const registers = new RegisterSet<string>();
+  for (const record of records) {
+    const authority = recordAuthority(record);
+    if (authority === null) continue;
+    const texts = textsOf(record);
+    if (texts === null) {
+      for (const name of names) registers.offer(name, { record, authority, value: TOMBSTONE });
+    } else {
+      for (const [name, value] of texts) registers.offer(name, { record, authority, value });
+    }
+  }
+  return registers.keys().some((name) => {
+    const { winner, history } = registers.get(name)!;
+    const { record, value, authority } = broughtBy(winner, history);
+    if (value === EXISTS || migratedMark(record) !== null) return false;
+    const at = parseHlc(record.hlc)?.physical ?? 0;
+    if (value === TOMBSTONE) return alone(record) && (authority === "human" || at > fileMs);
+    const fromFiles = history.some((h) => h.value !== TOMBSTONE && !alone(h.record));
+    return !fromFiles || at >= fileMs;
+  });
+}
+
+/** The entry that brought the value of `winner`: later ones only repeat it. */
+function broughtBy(
+  winner: RegisterEntry<string>,
+  history: ReadonlyArray<RegisterEntry<string>>,
+): RegisterEntry<string> {
+  let brought = winner;
+  for (let i = history.indexOf(winner) - 1; i >= 0; i--) {
+    const earlier = history[i]!;
+    if (earlier.value === winner.value) brought = earlier;
+    else if (earlier.authority === winner.authority) break;
+  }
+  return brought;
+}
+
+/** The field that names an earlier version's own authority. */
+const ACTED_BY = "acted_by";
+
+/** `input` as an earlier version: at the weakest authority, with its own named beside it. */
+function asEarlierVersion(input: AppendInput): AppendInput {
+  const { [AUTHORITY_FIELD]: own } = input.body;
+  if (own === undefined) return input;
+  return { ...input, body: { ...input.body, [AUTHORITY_FIELD]: EARLIER_VERSION, [ACTED_BY]: own } };
+}
+
+/** The files whose imported text the store keeps as an earlier version, by vault-relative path. */
+export function filesKeptAsEarlier(store: StoreHandle): string[] {
+  const keys = new Set<string>();
+  forEachHeldRecord(store, (_partition, record) => {
+    const mark = migratedMark(record);
+    if (mark === null || textKey(record.kind, record.body) === null) return;
+    if (recordAuthority(record) === EARLIER_VERSION && ACTED_BY in record.body) keys.add(mark.key);
+  });
+  return [...keys].toSorted();
+}
+
 export class ImportBatch {
   private planned: Planned[] = [];
+  private readonly texts: StoreTexts;
 
-  constructor(private readonly ctx: ImportBatchContext) {}
+  constructor(private readonly ctx: ImportBatchContext) {
+    this.texts = new StoreTexts(ctx);
+  }
 
   /**
    * Plan one item. Throws {@link PartitionUnavailableError}, before
@@ -128,7 +355,14 @@ export class ImportBatch {
     if (batch.length === 0) return;
     this.planned = [];
     const ctx = this.ctx;
-    const inputs = batch.flatMap((p) => p.writes.map((w) => w.input));
+    const older = new Set(
+      this.texts
+        .olderThanStore(batch.map((p) => ({ key: p.key, records: p.writes.map((w) => w.input) })))
+        .map((item) => item.key),
+    );
+    const inputs = batch.flatMap((p) =>
+      p.writes.map((w) => (older.has(p.key) ? asEarlierVersion(w.input) : w.input)),
+    );
     const written = appendRecords(
       ctx.store,
       inputs,
@@ -143,6 +377,7 @@ export class ImportBatch {
         p.sums[w.part] = record.sum;
         ctx.afterPartAppended?.(w.part, p.ids.length);
       }
+      if (older.has(p.key)) ctx.onOlderThanStore?.(p.key);
       ctx.afterItemAppended?.();
     }
     const rows: JournalRow[] = batch.map((p) => ({

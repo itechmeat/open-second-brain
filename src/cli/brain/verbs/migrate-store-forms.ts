@@ -241,7 +241,8 @@ export async function runRollback(
         ? []
         : [
             "warning: some legacy files could not be read, an interrupted rollback had left " +
-              "them cut short, or they were changed since; what stood there is " +
+              "them cut short, they were changed since, or the brain store held a later text; what " +
+              "stood there is " +
               `kept in ${result.legacy_tree_kept} ` +
               "(a later copy, if one was needed, is beside it with a number added)",
           ]),

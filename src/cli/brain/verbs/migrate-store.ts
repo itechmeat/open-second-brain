@@ -278,6 +278,7 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
         .join(", ") || "none"
     }`,
     ...cohortLines(outcome),
+    ...renderOlder(outcome.older_than_store),
   ];
   if (outcome.settings !== null) {
     lines.push(
@@ -365,6 +366,17 @@ export function renderSyncCopies(report: SyncCopyReport, archive: string | null)
   return out;
 }
 
+/** The files an import put below what the store holds, or nothing. */
+function renderOlder(older: ReadonlyArray<string> = []): string[] {
+  if (older.length === 0) return [];
+  return [
+    `${older.length} file(s) hold an earlier version of a page, a rule or the pinned context than ` +
+      "the store does. What the store holds stays, and the text of the file is kept in the " +
+      "store as an earlier version:",
+    ...older.map((path) => `  ${path}`),
+  ];
+}
+
 /** The migration result as text. */
 export function renderMigration(result: MigrationResult): string {
   const out = [
@@ -386,6 +398,7 @@ export function renderMigration(result: MigrationResult): string {
   out.push(
     `unparseable items kept in the backup: ${result.unparseable} (${result.unparseable_archive})`,
     ...renderSyncCopies(result.sync_copies, result.sync_copies_archive),
+    ...renderOlder(result.older_than_store),
   );
   if (result.vault_files_kept.length > 0) {
     out.push(
