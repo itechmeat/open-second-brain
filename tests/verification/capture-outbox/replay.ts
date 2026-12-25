@@ -46,6 +46,8 @@ export function expectedOf(vars: Vars, seen: Observed): Observed {
       (typeof EVENTS)[number],
       T
     >;
+  const placed = (place: string) => EVENTS.filter((event) => at<string>("place", event) === place);
+  const waiting = placed("waiting");
   return {
     entries: perEvent((event) => {
       const place = at<string>("place", event);
@@ -65,6 +67,14 @@ export function expectedOf(vars: Vars, seen: Observed): Observed {
         return [name, { pc, event, refused, second }];
       }),
     ) as Observed["hands"],
+    listing: {
+      waiting: waiting.length,
+      parked: placed("parked").length,
+      // A start that waits is later than every end but that of its own run.
+      ends: waiting.filter(
+        (event) => event === "end2" || (event !== "resume" && !waiting.includes("resume")),
+      ),
+    },
     // The lock changes hands between a worker and its child in no step of the model.
     holder: seen.holder === null ? null : (HANDS.find((name) => hand(name).locks) ?? "none"),
   };
@@ -97,7 +107,8 @@ export async function replayTrace(trace: Trace, options: SessionOptions = {}): P
         if (state.action !== step.act) return [`${where}: scheduled ${step.act}`];
         try {
           // oxlint-disable-next-line no-await-in-loop -- one step after the other
-          await session.step(step);
+          const other = await session.step(step);
+          if (other !== null) return [`${where}: ${other}`];
         } catch (error) {
           return [`${where}: ${error instanceof Error ? error.message : String(error)}`];
         }

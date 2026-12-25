@@ -37,7 +37,7 @@ export function guidedModule(schedule: Schedule, rule = "NO_RULE"): string {
   return [
     `module guided {`,
     `  import outbox.* from "./model"`,
-    `  import machine(rule = ${rule}, guided = true, INITIAL = ${quoted(schedule.initial)}, SCHEDULE = [${steps}]).* from "./model"`,
+    `  import machine(rule = ${rule}, STARTS = INITIAL_STATES, guided = true, INITIAL = ${quoted(schedule.initial)}, SCHEDULE = [${steps}]).* from "./model"`,
     "}",
     "",
   ].join("\n");

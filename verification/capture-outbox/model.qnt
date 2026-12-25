@@ -21,8 +21,14 @@ module outbox {
   // outbox. "aside": the same, and the start of the resumed session was parked.
   // "echoed": the second firing left the outbox before the first was written.
   // "orphaned": a child is about to capture the first end, and its worker is dead.
+  // "behindParked": as "aside", and the end of the resumed session waits.
+  // "behindLost": the first end left the outbox, the start was lost, and the end
+  // of the resumed session waits. "worn": the start crashed twice and waits, and
+  // the store is closed.
   // A kept trace reaches each of them from "fresh" (`decisions.md`).
-  pure val INITIAL_STATES = Set("fresh", "refused", "ended", "aside", "echoed", "orphaned")
+  pure val INITIAL_STATES = Set(
+    "fresh", "refused", "ended", "aside", "echoed", "orphaned", "behindParked", "behindLost",
+    "worn")
 
   pure val NO_RULE = "none"
   pure val REMOVE_FIRST = "removeFirst"
@@ -73,6 +79,9 @@ module machine {
   import outbox.* from "./model"
 
   const rule: str
+  // Where a history may begin: every initial state for the model, one of them for
+  // a control, whose violation is then one of the same machine with all of them.
+  const STARTS: Set[str]
   const guided: bool
   const INITIAL: str
   const SCHEDULE: List[Step]
@@ -188,9 +197,12 @@ module machine {
   val neverOmitted = not(omitted)
 
   action init = {
-    nondet picked = INITIAL_STATES.filter(c => not(guided) or c == INITIAL).oneOf()
-    val ended = picked == "ended" or picked == "aside"
-    val aside = picked == "aside"
+    nondet picked = STARTS.filter(c => not(guided) or c == INITIAL).oneOf()
+    val behindParked = picked == "behindParked"
+    val behindLost = picked == "behindLost"
+    val aside = picked == "aside" or behindParked
+    val ended = picked == "ended" or aside or behindLost
+    val worn = picked == "worn"
     val echoed = picked == "echoed"
     val orphaned = picked == "orphaned"
     val endStored = ended or picked == "refused"
@@ -198,21 +210,21 @@ module machine {
       place' = Map(
         "end" -> if (ended) "left" else if (picked == "refused" or orphaned) "waiting" else "none",
         "echo" -> if (echoed) "left" else "none",
-        "resume" -> if (aside) "parked" else "none",
-        "end2" -> "none"),
+        "resume" -> if (aside) "parked" else if (behindLost) "lost" else if (worn) "waiting" else "none",
+        "end2" -> if (behindParked or behindLost) "waiting" else "none"),
       attempts' = Map(
         "end" -> if (ended or orphaned) 1 else 0,
         "echo" -> if (echoed) 1 else 0,
-        "resume" -> if (aside) MAX_ATTEMPTS else 0,
+        "resume" -> if (aside) MAX_ATTEMPTS else if (worn) 2 else 0,
         "end2" -> 0),
       crashes' = Map(
         "end" -> if (orphaned) 1 else 0,
         "echo" -> 0,
-        "resume" -> if (aside) MAX_ATTEMPTS else 0,
+        "resume" -> if (aside) MAX_ATTEMPTS else if (worn) 2 else 0,
         "end2" -> 0),
       refusals' = Map(
         "end" -> if (picked == "refused") 1 else 0, "echo" -> 0, "resume" -> 0, "end2" -> 0),
-      open' = true,
+      open' = not(worn),
       facts' = Map("end" -> (endStored or echoed), "echo" -> false, "resume" -> false, "end2" -> false),
       lines' = Map(
         "end" -> if (endStored) 1 else 0, "echo" -> if (echoed) 1 else 0, "resume" -> 0, "end2" -> 0),
@@ -539,5 +551,5 @@ module machine {
 
 module model {
   import outbox.* from "./model"
-  import machine(rule = NO_RULE, guided = false, INITIAL = "", SCHEDULE = []).*
+  import machine(rule = NO_RULE, STARTS = INITIAL_STATES, guided = false, INITIAL = "", SCHEDULE = []).*
 }

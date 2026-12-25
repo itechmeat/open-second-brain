@@ -10,11 +10,14 @@ The events are those of `decisions.md`: `end`, its second firing `echo`, the sta
 
 ## Statuses
 
-Every row is **conformant**, not yet gated. It has a source, a pair, negative
-controls that report `FAIL` and reachable witnesses that report `FAIL`, all at the
-bound of the row, and its kept traces in `traces/` are derived from the model and
-replay against the code (`tests/verification/capture-outbox/replay.test.ts`). A
-generated property with its counted situations and a seeded fault are still owed.
+Every row is **conformant**, not yet gated: the gate is the run of the pull request.
+It has a source, a pair, negative controls that report `FAIL` and reachable witnesses
+that report `FAIL`, all at the bound of the row. Its kept traces in `traces/` are
+derived from the model and replay against the code
+(`tests/verification/capture-outbox/replay.test.ts`). Its generated property holds on
+the code and reaches every counted situation (`properties.test.ts` beside it), and
+each of its seeded faults in `faults/` makes that property report its wrong result
+(`fault-proofs-<invariant>.test.ts`).
 
 ## The rows
 
@@ -28,24 +31,25 @@ generated property with its counted situations and a seeded fault are still owed
 
 ## The controls
 
-Each control is the same machine with one rule weakened.
+Each control is the same machine with one rule weakened. It begins in one initial
+state, the one its violation needs (`decisions.md`, "Initial states").
 
-| Module                 | Rule                       | Breaks                | What the rule does                                                     |
-| ---------------------- | -------------------------- | --------------------- | ---------------------------------------------------------------------- |
-| `removalControl`       | `REMOVE_FIRST`             | `noEventLost`         | The event is removed before its capture                                |
-| `refusedFactControl`   | `LINE_AFTER_REFUSAL`       | `noEventLost`         | The line is written after a refused fact                               |
-| `parkedStartControl`   | `LOG_ALONE`                | `noEventLost`         | A second firing is judged by the log alone, without the outbox         |
-| `sizeControl`          | `NO_SIZE`                  | `noEventLost`         | The size of the transcript is not compared                             |
-| `noLookControl`        | `NO_LOOK`                  | `oneLinePerEvent`     | The log is not asked for the event                                     |
-| `secondAttemptControl` | `LOOK_FROM_SECOND_ATTEMPT` | `oneLinePerEvent`     | The log is asked from the second attempt on                            |
-| `workerLockControl`    | `WORKER_HOLDS_LOCK`        | `oneLinePerEvent`     | The worker holds the lock while its child captures                     |
-| `eventLockControl`     | `LOCK_PER_EVENT`           | `oneLinePerEvent`     | The lock is that of the event, not of its session                      |
-| `lateEndControl`       | `EARLIER_LINE_ONLY`        | `oneLinePerEvent`     | A second firing looks for an earlier end only                          |
-| `refusalControl`       | `REFUSAL_COUNTS`           | `refusalParksNothing` | A refused write counts as an attempt                                   |
-| `foundLineControl`     | `FOUND_ENDS_ALL`           | `endPartsRun`         | A line that is found ends the event without its end parts              |
-| `laterFiringControl`   | `ANY_LATER_EVENT`          | `endPartsRun`         | A later end counts as a resume                                         |
-| `resumeControl`        | `WAITING_ALONE`            | `runningSessionKept`  | Only a start that waits counts as a resume, not a parked one or a line |
-| `earlyResumeControl`   | `RESUMED_AT_LOOK`          | `runningSessionKept`  | The resume is asked for at the first look, not before the pulse part   |
+| Module                 | Rule                       | Begins in      | Breaks                | What the rule does                                                     |
+| ---------------------- | -------------------------- | -------------- | --------------------- | ---------------------------------------------------------------------- |
+| `removalControl`       | `REMOVE_FIRST`             | `fresh`        | `noEventLost`         | The event is removed before its capture                                |
+| `refusedFactControl`   | `LINE_AFTER_REFUSAL`       | `worn`         | `noEventLost`         | The line is written after a refused fact                               |
+| `parkedStartControl`   | `LOG_ALONE`                | `behindParked` | `noEventLost`         | A second firing is judged by the log alone, without the outbox         |
+| `sizeControl`          | `NO_SIZE`                  | `behindLost`   | `noEventLost`         | The size of the transcript is not compared                             |
+| `noLookControl`        | `NO_LOOK`                  | `refused`      | `oneLinePerEvent`     | The log is not asked for the event                                     |
+| `secondAttemptControl` | `LOOK_FROM_SECOND_ATTEMPT` | `refused`      | `oneLinePerEvent`     | The log is asked from the second attempt on                            |
+| `workerLockControl`    | `WORKER_HOLDS_LOCK`        | `orphaned`     | `oneLinePerEvent`     | The worker holds the lock while its child captures                     |
+| `eventLockControl`     | `LOCK_PER_EVENT`           | `orphaned`     | `oneLinePerEvent`     | The lock is that of the event, not of its session                      |
+| `lateEndControl`       | `EARLIER_LINE_ONLY`        | `echoed`       | `oneLinePerEvent`     | A second firing looks for an earlier end only                          |
+| `refusalControl`       | `REFUSAL_COUNTS`           | `worn`         | `refusalParksNothing` | A refused write counts as an attempt                                   |
+| `foundLineControl`     | `FOUND_ENDS_ALL`           | `refused`      | `endPartsRun`         | A line that is found ends the event without its end parts              |
+| `laterFiringControl`   | `ANY_LATER_EVENT`          | `refused`      | `endPartsRun`         | A later end counts as a resume                                         |
+| `resumeControl`        | `WAITING_ALONE`            | `aside`        | `runningSessionKept`  | Only a start that waits counts as a resume, not a parked one or a line |
+| `earlyResumeControl`   | `RESUMED_AT_LOOK`          | `refused`      | `runningSessionKept`  | The resume is asked for at the first look, not before the pulse part   |
 
 ## Pairs worked by hand
 

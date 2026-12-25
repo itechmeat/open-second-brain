@@ -27,9 +27,6 @@ export interface Schedule {
 /** What a step without a process or an event names. */
 export const NONE = "-";
 
-/** The step bound of every check in `checks.json`. */
-export const MAX_STEPS = 10;
-
 /**
  * The longest kept trace. A trace is one run and costs little to check, so it
  * may be longer than the bound the checker explores in full.
@@ -63,6 +60,9 @@ const setAside = (event: EventName): string[] => [
   `park ${event}`,
 ];
 
+/** The first end leaves the outbox and the start of the resumed session is parked. */
+const REACHING_ASIDE = ["write end", ...captured("end"), "write resume", ...setAside("resume")];
+
 const schedule = (name: string, texts: ReadonlyArray<string>, initial = "fresh"): Schedule => ({
   name,
   initial,
@@ -76,6 +76,9 @@ export const REACHES: Readonly<Record<string, string>> = {
   aside: "reach-aside",
   echoed: "reach-echoed",
   orphaned: "reach-orphaned",
+  behindParked: "reach-behind-parked",
+  behindLost: "reach-behind-lost",
+  worn: "reach-worn",
 };
 
 /** A rule of the design that a run of the model refuted. */
@@ -130,9 +133,16 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     "turnStore",
   ]),
   schedule("reach-ended", ["write end", ...captured("end")]),
-  schedule("reach-aside", ["write end", ...captured("end"), "write resume", ...setAside("resume")]),
+  schedule("reach-aside", REACHING_ASIDE),
   schedule("reach-echoed", ["write echo", ...captured("echo")]),
   schedule("reach-orphaned", ["write end", "delegate end", "childTakes", "crash worker"]),
+  schedule("reach-behind-parked", [...REACHING_ASIDE, "write end2"]),
+  schedule("reach-behind-lost", ["write end", ...captured("end"), "lose", "write end2"]),
+  schedule("reach-worn", [
+    "write resume",
+    ...[1, 2].flatMap(() => ["claim resume", "crash worker"]),
+    "turnStore",
+  ]),
   schedule("stored", ["write resume", ...captured("resume")]),
   schedule("refused-at-claim", [
     "write resume",
@@ -236,6 +246,27 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
   ),
   schedule("end-behind-parked-start", ["write end2", ...captured("end2")], "aside"),
   schedule("end-behind-lost-start", ["lose", "write end2", ...captured("end2")], "ended"),
+  schedule(
+    "three-ends-around-a-parked-start",
+    ["write echo", ...captured("echo"), ...captured("end2")],
+    "behindParked",
+  ),
+  schedule(
+    "three-ends-around-a-lost-start",
+    ["write echo", ...captured("echo"), ...captured("end2")],
+    "behindLost",
+  ),
+  schedule(
+    "refusals-between-crashes",
+    [
+      ...[1, 2].flatMap(() => ["claim resume", "settle"]),
+      "turnStore",
+      "claim resume",
+      "crash worker",
+      "park resume",
+    ],
+    "worn",
+  ),
   schedule("resumed-before-its-end", [
     "write end",
     "write resume",

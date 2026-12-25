@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { guidedProblems } from "./guided.ts";
-import { REFUTED, SCHEDULES } from "./schedules.ts";
+import { REACHES, REFUTED, SCHEDULES } from "./schedules.ts";
 import { PROTOCOL_DIR } from "./traces.ts";
 
 const read = (name: string): string =>
@@ -41,23 +41,25 @@ const rowsOf = (name: string, first: RegExp): string[][] =>
     .filter((cells) => first.test(cells[0]!));
 
 describe("the capture outbox model", () => {
-  test("every control is the machine with the one rule its row names", () => {
+  test("every control is the machine with the one rule and the one initial state its row names", () => {
     const rows = rowsOf("invariants.md", /Control$/);
     const controls = checks.filter((check) => check.kind === "control");
     expect(controls.map(({ main, guards }) => [main, guards]).toSorted()).toEqual(
-      rows.map(([main, , breaks]) => [main, breaks]).toSorted(),
+      rows.map(([main, , , breaks]) => [main, breaks]).toSorted(),
     );
-    const modules = rows.map(([main, rule]) =>
+    const starts = ["fresh", ...Object.keys(REACHES)];
+    expect(rows.filter(([, , from]) => !starts.includes(from!))).toEqual([]);
+    const modules = rows.map(([main, rule, from]) =>
       [
         `module ${main} {`,
         '  import outbox.* from "./model"',
-        `  import machine(rule = ${rule}, guided = false, INITIAL = "", SCHEDULE = []).*`,
+        `  import machine(rule = ${rule}, STARTS = Set("${from}"), guided = false, INITIAL = "", SCHEDULE = []).*`,
         "}",
       ].join("\n"),
     );
     expect(read("controls.qnt").trim().split("\n\n").toSorted()).toEqual(modules.toSorted());
     expect(read("model.qnt")).toContain(
-      'import machine(rule = NO_RULE, guided = false, INITIAL = "", SCHEDULE = []).*',
+      'import machine(rule = NO_RULE, STARTS = INITIAL_STATES, guided = false, INITIAL = "", SCHEDULE = []).*',
     );
   });
 

@@ -74,9 +74,12 @@ describe("the kept capture outbox traces", () => {
   }, 300_000);
 
   test("lead from fresh to every other initial state", () => {
-    expect(readFileSync(join(PROTOCOL_DIR, "model.qnt"), "utf8")).toContain(
-      `Set(${["fresh", ...Object.keys(REACHES)].map((name) => `"${name}"`).join(", ")})`,
-    );
+    const model = readFileSync(join(PROTOCOL_DIR, "model.qnt"), "utf8");
+    const states = /INITIAL_STATES = Set\(([^)]*)\)/.exec(model)![1]!;
+    expect([...states.matchAll(/"(\w+)"/g)].map(([, name]) => name)).toEqual([
+      "fresh",
+      ...Object.keys(REACHES),
+    ]);
     for (const [initial, name] of Object.entries(REACHES)) {
       const reaching = kept.get(name)!;
       expect(reaching.initial).toBe("fresh");

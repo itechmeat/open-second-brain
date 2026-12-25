@@ -100,19 +100,33 @@ or behind the other one, with one exception, named in the third assumption below
 
 ## Initial states
 
-A history begins in one of six states: nothing happened (`fresh`); the first end has
-its line and the store refused its two parts (`refused`); the first end has left the
-outbox (`ended`); the same, and the start of the resumed session was parked
-(`aside`); the second firing left the outbox before the first was written (`echoed`);
-a child is about to capture the first end and its worker is dead (`orphaned`). They
-let a short bound reach what else needs up to fifteen steps. For each but `fresh` a
-kept trace leads there from `fresh`, and a test compares its last state with the
+A history begins in one of nine states:
+
+1. `fresh`: nothing happened;
+2. `refused`: the first end has its line and the store refused its two parts;
+3. `ended`: the first end has left the outbox;
+4. `aside`: the same, and the start of the resumed session was parked;
+5. `echoed`: the second firing left the outbox before the first was written;
+6. `orphaned`: a child is about to capture the first end and its worker is dead;
+7. `behindParked`: as `aside`, and the end of the resumed session waits;
+8. `behindLost`: the first end has left the outbox, the start behind it was lost, and
+   the end of the resumed session waits;
+9. `worn`: the start of the resumed session crashed twice and waits, and the store is
+   closed.
+
+They let a short bound reach what else needs up to sixteen steps. For each but `fresh`
+a kept trace leads there from `fresh`, and a test compares its last state with the
 initial state, so no state is assumed that the machine cannot reach.
+
+The model and its witnesses begin in all nine (`STARTS`). A control begins in the one
+its violation needs, which its row in `invariants.md` names. Its histories are a part of
+those of the same machine with all nine, so a violation it shows is one there too. It
+only finds it sooner: the two slowest took 19 seconds this way and 44 to 46 before.
 
 ## Guided export
 
-The machine is parameterized by `rule`, `guided`, `INITIAL` and `SCHEDULE`. The
-ordinary model and the controls take `guided = false` with an empty schedule. The
+The machine is parameterized by `rule`, `STARTS`, `guided`, `INITIAL` and `SCHEDULE`.
+The ordinary model and the controls take `guided = false` with an empty schedule. The
 trace export takes `guided = true` with one named schedule, which narrows each
 choice to the scheduled value and leaves every guard and rule unchanged. Every use
 of `guided` is one of three forms, which
@@ -137,26 +151,102 @@ guard reads them.
 ## Bounds
 
 The table is held to `checks.json` by a test. Every row has the four events, one
-worker with one child, three attempts and the six initial states.
+worker with one child, three attempts and the nine initial states.
 
-| Id                  | maxSteps | The longest control                                                           |
-| ------------------- | -------- | ----------------------------------------------------------------------------- |
-| noEventLost         | 8        | `sizeControl`: a lost start, then the whole capture of the end behind it      |
-| oneLinePerEvent     | 8        | `eventLockControl`: the capture of the second firing beside the child         |
-| refusalParksNothing | 9        | `refusalControl`: three refused attempts and the parking                      |
-| endPartsRun         | 8        | `laterFiringControl`: the rest of a refused end while its second firing waits |
-| runningSessionKept  | 8        | `resumeControl`: the capture of a second firing behind a parked start         |
+| Id                  | maxSteps | The longest control or witness                                                 |
+| ------------------- | -------- | ------------------------------------------------------------------------------ |
+| noEventLost         | 6        | `sizeControl`: the whole capture of the end behind a lost start                |
+| oneLinePerEvent     | 8        | `eventLockControl`: the second firing is written and captured beside the child |
+| refusalParksNothing | 6        | `neverRefusedToTheLimit`: a store that closes and two refused attempts         |
+| endPartsRun         | 6        | `neverEndLeftAfterCrash`: a crash and a whole attempt behind the line          |
+| runningSessionKept  | 8        | `resumeControl`: a second firing is written and captured behind a parked start |
 
-Beyond the bound, a random simulation of 20,000 runs of 25 steps found no violation
-of the five invariants. It is a search, not a proof.
+The first version of the model had six initial states and the bounds 8 and 9. Its checks
+took 1161 seconds, beyond the budget of rule 13. The three states `behindParked`,
+`behindLost` and `worn` were added, so that six steps reach every control and every
+witness. A control or a witness is found at its own depth whatever the bound is; only
+the check of the invariant itself grows with it. So `oneLinePerEvent` and
+`runningSessionKept`, which are cheap, keep their bound of 8. `noEventLost` and
+`endPartsRun` went from 8 to 6 and `refusalParksNothing` from 9 to 6. This lowers the
+bound of an invariant, which rule 7 of the verification rules calls a weakening. Every
+control and every witness of the first version is still there and still reached. What
+the checks of these three no longer cover:
+
+1. a history of seven or more steps from each initial state. A whole capture takes six,
+   so the capture of two events in a row is covered only where the first of them is the
+   history behind an initial state, as in `ended`, `aside`, `echoed`, `behindParked` and
+   `behindLost`;
+2. an event that fails three attempts and is parked, except from `orphaned` and `worn`:
+   from `fresh` that takes eight steps;
+3. three refused attempts, except from `refused` and `worn`;
+4. what the next worker does behind a child that has outlived its own worker and
+   captured to its end, beyond its claim.
+
+Three things look beyond these bounds:
+
+1. once, this model with its nine initial states was checked at the bounds of the first
+   version. No invariant broke. `refusalParksNothing` at 9 steps took 312 seconds,
+   `noEventLost` at 8 took 249 and `endPartsRun` at 8 took 150;
+2. a random simulation of 200,000 runs of 25 steps found no violation of the five
+   invariants. It is a search, not a proof;
+3. the generated properties below run longer histories on the code.
+
+## Properties
+
+`tests/verification/capture-outbox/properties.ts` checks each invariant on the real
+outbox and the real look into the log, through the adapter of the replay. A history is
+the steps that reach an initial state, up to two random steps, the template of a
+situation, and up to six random steps. A random step is one of those that are allowed
+when it is met, so none is passed over. The template itself varies the event, the step
+at which the store closes or a process dies, and whether a child captures. The invariant
+is judged after every step, the reaching ones included. Twenty histories per template
+are drawn with the seed 20261225 plus the index of the template. The counted situations,
+each reached by at least ten histories:
+
+1. `noEventLost`: an event that left after a refusal, one that left after a crash, both
+   firings of an end gone, an end behind a parked start, an end behind a lost start;
+2. `oneLinePerEvent`: a line that was found, one found after a refused end part, a
+   second firing, a first firing behind the second, and a worker that meets another event
+   while a child holds the session;
+3. `refusalParksNothing`: three refusals and still waiting, parked after three crashes,
+   parked with refusals between the crashes;
+4. `endPartsRun`: an end that left after a crash behind its line, one that left after a
+   refused part, an end whose second firing waits, a pulse part that was left out;
+5. `runningSessionKept`: a pulse part left out for a start that waits, for a parked one,
+   for one in the log and for one that came behind the look, and one that ran while only
+   the second firing waited.
+
+A run of 400 histories per template, twenty times as many and 8,000 in all, found no
+violation either.
+
+The capture inside the outbox is the test's own (`mapping.md`, "Conformance"): that the
+real capture writes its facts before its line is not shown here. The test
+`tests/hooks/session-capture-kill.test.ts` kills the worker of the real capture before
+its writes.
+
+## Seeded faults
+
+Each patch under `faults/` takes one guard out of the code and begins with the name of
+the invariant whose property must report it. It is applied to a disposable copy, and the
+unpatched copy passes every property and replays every kept trace.
+
+| Patch                             | What it does                                            | The property reports               |
+| --------------------------------- | ------------------------------------------------------- | ---------------------------------- |
+| `noEventLost.patch`               | The file is removed right after its claim               | `event-left-without-its-record`    |
+| `noEventLost-parkedStart.patch`   | The outbox does not name its parked entries to the look | `event-left-without-its-record`    |
+| `noEventLost-size.patch`          | The look does not compare the size of the transcript    | `event-left-without-its-record`    |
+| `oneLinePerEvent.patch`           | The look never finds the line of the event              | `second-line-of-one-event`         |
+| `oneLinePerEvent-lateFirst.patch` | The look asks for an earlier end only                   | `second-line-of-one-event`         |
+| `oneLinePerEvent-lock.patch`      | The lock is that of the event                           | `second-line-of-one-event`         |
+| `refusalParksNothing.patch`       | A refused attempt is not given back                     | `refused-event-parked`             |
+| `endPartsRun.patch`               | An end is done behind its line                          | `end-left-without-its-parts`       |
+| `runningSessionKept.patch`        | The outbox is not asked again before the end parts      | `pulse-ended-of-a-running-session` |
 
 ## Versions and time
 
-Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts` pins. The
-twenty-five checks of `checks.json` ran serially in 1161 seconds on a development
-machine of 16 cores whose load fell from 62 to 18 meanwhile. The longest were
-`noEventLost` with 288 seconds, `sizeControl` with 167 and `refusalParksNothing`
-with 156. Timed again at a load of 16, the first two took 121 and 149 seconds. The
-sum on a quiet machine is not measured yet. Rule 13 allows a leg of 30 minutes 900
-seconds, so the run of the pull request decides whether an escalation is needed. No
-bound was lowered to fit the time.
+Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts` pins.
+The twenty-five checks of `checks.json` ran one after the other in 366 seconds on a
+development machine of 16 cores at a load between 5 and 14. The longest were
+`oneLinePerEvent` with 42 seconds, `noEventLost` with 38 and `refusalParksNothing` with 30. About 9 seconds of each check are the start of the checker. The sum stays within the
+900 seconds rule 13 allows a leg of 30 minutes. The time on the run of the pull request
+is not measured yet.

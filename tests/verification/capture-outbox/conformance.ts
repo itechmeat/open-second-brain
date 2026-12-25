@@ -15,6 +15,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,6 +23,7 @@ import { join } from "node:path";
 
 import {
   captureSessionKey,
+  inspectCaptureOutbox,
   writeCaptureEntry,
 } from "../../../src/core/delivery/anticipatory-queue.ts";
 import {
@@ -163,6 +165,13 @@ export interface Observed {
       }
     >
   >;
+  /** What the outbox lists for a doctor and the start of a session. */
+  readonly listing: {
+    readonly waiting: number;
+    readonly parked: number;
+    /** The waiting ends no waiting start stands behind. */
+    readonly ends: ReadonlyArray<string>;
+  };
   /** Who holds the lock of the session, `null` while it changes hands between a worker and its child. */
   readonly holder: string | null;
 }
@@ -184,6 +193,8 @@ export class ConformanceSession {
   private readonly killed = new Set<number>();
   private readonly held = new Map<HandName, Held>();
   private readonly treeRoot: string;
+  /** The attempts of each event that ended with a dead or failed capture, or with a refusal. */
+  private readonly failures = new Map<EventName, { crashes: number; refusals: number }>();
   private open = true;
   private lost = false;
 
@@ -208,7 +219,8 @@ export class ConformanceSession {
       }
       for (const step of reach?.steps ?? []) {
         // oxlint-disable-next-line no-await-in-loop -- one step after the other
-        await session.step(step);
+        const other = await session.step(step);
+        if (other !== null) throw new Error(other);
       }
       return session;
     } catch (error) {
@@ -295,8 +307,17 @@ export class ConformanceSession {
       : readdirSync(this.outbox).find((name) => name.includes(id) && name.endsWith(".json"));
   }
 
-  /** Start a run of the worker `name` and hold it to the event it was scheduled for. */
-  private async drain(event: EventName, apart: boolean): Promise<void> {
+  private counted(event: EventName): { crashes: number; refusals: number } {
+    let counted = this.failures.get(event);
+    if (counted === undefined) this.failures.set(event, (counted = { crashes: 0, refusals: 0 }));
+    return counted;
+  }
+
+  /**
+   * One run of the worker, over once it met `event` or another one: the event it
+   * took, or `null` when it took none. `apart`: a child captures for it.
+   */
+  private async drain(event: EventName, apart: boolean): Promise<EventName | null> {
     const file = this.fileOf(event);
     if (file === undefined) throw new Error(`${event} does not wait`);
     const answer = await this.process("worker").ask({
@@ -306,7 +327,7 @@ export class ConformanceSession {
       key: file.replace(/(?:-a\d)?\.json$/, ""),
       own: { settings: captureSettingsOf({}), cwd: apart ? this.marks : this.root },
     });
-    if (answer.next === undefined) return;
+    if (answer.next === undefined) return null;
     const taken = this.eventOf(answer.id);
     this.held.set("worker", {
       event: taken,
@@ -315,12 +336,23 @@ export class ConformanceSession {
       refused: false,
       apart,
     });
-    if (taken !== event) throw new Error(`the worker took ${taken}, scheduled ${event}`);
+    if (apart) {
+      this.held.set("child", {
+        event: taken,
+        next: "started",
+        second: false,
+        refused: false,
+        apart: false,
+      });
+      this.childFile = this.fileOf(taken)!;
+    }
+    return taken;
   }
 
   /** End the run of the worker: its capture answers, and the outbox acts on the answer. */
   private async settle(): Promise<void> {
-    const { refused, apart } = this.heldBy("worker");
+    const { event, refused, next, apart } = this.heldBy("worker");
+    if (refused || next === "fact") this.counted(event).refusals += 1;
     const outcome = refused ? "refused" : "done";
     const said = apart ? { outcome } : {};
     await this.process("worker").ask({ cmd: "settle", open: this.open, ...said });
@@ -337,7 +369,8 @@ export class ConformanceSession {
     this.held.delete(name);
   }
 
-  async step({ act, who, event: named }: ScheduledStep): Promise<void> {
+  /** Take one step; what the code did in its place when it left the schedule, else `null`. */
+  async step({ act, who, event: named }: ScheduledStep): Promise<string | null> {
     const name = who as HandName;
     const event = named as EventName;
     switch (act) {
@@ -346,28 +379,21 @@ export class ConformanceSession {
         const written = writeCaptureEntry(this.outbox, entry);
         if (!written.written) throw new Error(`the outbox refused ${event}: ${written.reason}`);
         this.entries.set(event, entry);
-        return;
+        return null;
       }
       case "lose":
         this.lost = true;
-        return;
+        return null;
       case "turnStore":
         this.open = !this.open;
-        return;
+        return null;
       case "claim":
-        await this.drain(event, false);
-        return;
       case "delegate":
-        await this.drain(event, true);
-        this.held.set("child", {
-          event,
-          next: "started",
-          second: false,
-          refused: false,
-          apart: false,
-        });
-        this.childFile = this.fileOf(event)!;
-        return;
+      case "park": {
+        const taken = await this.drain(event, act === "delegate");
+        const scheduled = act === "park" ? null : event;
+        return taken === scheduled ? null : `the worker took ${taken}, scheduled ${scheduled}`;
+      }
       case "childTakes": {
         const answer = await this.process("child").ask({
           cmd: "take",
@@ -385,7 +411,7 @@ export class ConformanceSession {
             apart: false,
           });
         }
-        return;
+        return null;
       }
       case "fact":
       case "line":
@@ -393,9 +419,12 @@ export class ConformanceSession {
       case "gaps": {
         const held = this.heldBy(name);
         const answer = await this.process(name).ask({ cmd: act, open: this.open });
-        if (answer.next === undefined) throw new Error(`${name} left its capture at ${act}`);
+        if (answer.next === undefined) {
+          this.held.delete(name);
+          return `${name} left its capture at ${act}`;
+        }
         this.held.set(name, { ...held, next: answer.next, refused: answer.refused! });
-        return;
+        return null;
       }
       case "childEnds": {
         const answer = await this.process("child").ask({ cmd: "settle", open: this.open });
@@ -407,21 +436,22 @@ export class ConformanceSession {
             refused: answer.ended === "refused",
           });
         }
-        return;
+        return null;
       }
       case "settle":
         await this.settle();
-        return;
-      case "crash":
+        return null;
+      case "crash": {
+        // A child whose worker died counts nothing more: its attempt has failed already.
+        const awaited = this.nextOf("worker") === "waits";
+        if (name === "worker" || awaited) this.counted(this.heldBy(name).event).crashes += 1;
         await this.kill(name);
-        if (name === "child" && this.nextOf("worker") === "waits") {
+        if (name === "child" && awaited) {
           await this.process("worker").ask({ cmd: "fail" });
           this.held.delete("worker");
         }
-        return;
-      case "park":
-        await this.drain(event, false);
-        return;
+        return null;
+      }
       default:
         throw new Error(`unknown step ${act}`);
     }
@@ -465,6 +495,20 @@ export class ConformanceSession {
     return this.entries.has(event);
   }
 
+  crashesOf(event: EventName): number {
+    return this.counted(event).crashes;
+  }
+
+  refusalsOf(event: EventName): number {
+    return this.counted(event).refusals;
+  }
+
+  /** How often the pulse part ran for an event. */
+  pulseRunsOf(event: EventName): number {
+    const path = join(this.marks, "pulse", this.entries.get(event)?.id ?? NOBODY);
+    return existsSync(path) ? statSync(path).size : 0;
+  }
+
   private placeOf(event: EventName): { readonly place: string; readonly attempts: number | null } {
     const id = this.entries.get(event)?.id;
     if (id === undefined) {
@@ -483,6 +527,21 @@ export class ConformanceSession {
     if (seen.kind !== "record" || this.killed.has(seen.holder.pid)) return NOBODY;
     const name = [...this.processes].find(([, hand]) => hand.pid === seen.holder.pid)?.[0];
     return name ?? `process ${seen.holder.pid}`;
+  }
+
+  private listing(): Observed["listing"] {
+    const { waiting, parked, ends } = inspectCaptureOutbox(this.outbox);
+    return {
+      waiting,
+      parked,
+      ends: ends.map(({ session, at }) => {
+        const event = EVENTS.find((name) => this.startMs + EVENT_OFFSET_MS[name] === at);
+        if (event === undefined || session !== captureSessionKey(SESSION_ID)) {
+          throw new Error(`the outbox lists an end of ${session} at ${at}`);
+        }
+        return event;
+      }),
+    };
   }
 
   private childCaptures(): boolean {
@@ -519,6 +578,7 @@ export class ConformanceSession {
           },
         ]),
       ) as Observed["hands"],
+      listing: this.listing(),
       holder: this.holder(),
     };
   }

@@ -7,7 +7,7 @@
  * file's, one step per command, so that a step can be refused and the process
  * can be killed between any two of them.
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -55,10 +55,10 @@ const PLACE = {
   configPath: process.env["OPEN_SECOND_BRAIN_CONFIG"]!,
 };
 
-/** What stands for the facts and the two end parts: one file for each, written once or twice alike. */
+/** What stands for the facts and the two end parts: one file for each, one byte longer with every run. */
 function mark(dir: string, name: string): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, name), "");
+  appendFileSync(join(dir, name), ".");
 }
 
 const textOf = (entry: CapturableEntry, field: string): string => String(entry.payload[field]);

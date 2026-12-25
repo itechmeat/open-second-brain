@@ -53,12 +53,32 @@ After every step the replay compares:
    `settle`: the model hands the lock over in one step, the code gives it up and
    takes it again (`decisions.md`, third assumption).
 
+5. What `inspectCaptureOutbox` lists: how many events wait, how many are parked, and
+   the waiting ends, each by the short name of its session (`captureSessionKey`). A
+   waiting start behind an end takes that end off the list, because the session runs
+   again. A parked start does not.
+
 The variables `crashes`, `refusals`, `found`, `seconds`, `omitted`, `endedRunning`,
 `idx` and `act` are the model's own. An attempt number and the flags `at`, `awaited`
 and `resumed` of a process are not seen from outside.
 
+A step that the code answers in another way than the schedule says, such as a capture
+the outbox ends early or a worker that takes another event, fails the replay there.
+
 One step differs in the code without a trace that shows it: a capture that throws at
 its third attempt is parked at once, where the model takes the step `park`.
+
+## Properties
+
+The generated properties (`properties.ts` beside the adapter) take the same steps
+through the same adapter, with three differences (`decisions.md`, "Properties"):
+
+1. The worker takes the event the code chooses, the oldest one. The model lets it
+   take any.
+2. A worker may start while a child without a worker holds the lock of the session.
+   The model has no such step, because nothing may be taken then.
+3. The adapter counts the failed attempts and the refusals of each event, and the
+   runs of its pulse part. The invariants are judged by these and by the files.
 
 ## Reproduction
 
