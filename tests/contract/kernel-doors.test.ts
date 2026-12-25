@@ -677,6 +677,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "NoteRevertError",
       "NoteTemplateError",
       "NoteTitleResolutionError",
+      "O2B_KEY_FULL",
+      "O2B_KEY_WRITER",
       "PAGE_STALE_DAYS_DEFAULT",
       "PAGE_TIER_DEFAULT",
       "PENDING_STAGED_DIAGNOSTIC_CODE",
