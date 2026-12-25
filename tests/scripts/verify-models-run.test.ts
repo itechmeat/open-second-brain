@@ -717,6 +717,142 @@ const RULE_LIFECYCLE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["rule-lifecycle", "mergeOnce-limitD", "witness", "limitDUnreached", 4, "FAIL", "FAIL"],
 ];
 
+/** The protocol of the capture outbox model. */
+const CAPTURE_OUTBOX_PROTOCOL = "capture-outbox";
+
+/** The 25 capture outbox checks (`verification/capture-outbox/checks.json`) as the runner reports them. */
+const CAPTURE_OUTBOX_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["capture-outbox", "noEventLost", "invariant", "noEventLost", 8, "PASS", "PASS"],
+  ["capture-outbox", "noEventLost-control-removal", "control", "noEventLost", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "noEventLost-control-refused-fact",
+    "control",
+    "noEventLost",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "noEventLost-control-parked-start",
+    "control",
+    "noEventLost",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "noEventLost-control-lost-start", "control", "noEventLost", 8, "FAIL", "FAIL"],
+  ["capture-outbox", "noEventLost-witness", "witness", "neverLeftAfterRefusal", 8, "FAIL", "FAIL"],
+  ["capture-outbox", "oneLinePerEvent", "invariant", "oneLinePerEvent", 8, "PASS", "PASS"],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-no-look",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-second-attempt",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-worker-lock",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-event-lock",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-control-late-end",
+    "control",
+    "oneLinePerEvent",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "oneLinePerEvent-witness", "witness", "neverFoundLine", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "oneLinePerEvent-witness-second-firing",
+    "witness",
+    "neverSecondFiring",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "refusalParksNothing", "invariant", "refusalParksNothing", 9, "PASS", "PASS"],
+  [
+    "capture-outbox",
+    "refusalParksNothing-control-refusal",
+    "control",
+    "refusalParksNothing",
+    9,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "refusalParksNothing-witness",
+    "witness",
+    "neverRefusedToTheLimit",
+    9,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "endPartsRun", "invariant", "endPartsRun", 8, "PASS", "PASS"],
+  ["capture-outbox", "endPartsRun-control-found-line", "control", "endPartsRun", 8, "FAIL", "FAIL"],
+  [
+    "capture-outbox",
+    "endPartsRun-control-later-firing",
+    "control",
+    "endPartsRun",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "endPartsRun-witness", "witness", "neverEndLeftAfterCrash", 8, "FAIL", "FAIL"],
+  ["capture-outbox", "runningSessionKept", "invariant", "runningSessionKept", 8, "PASS", "PASS"],
+  [
+    "capture-outbox",
+    "runningSessionKept-control-resume",
+    "control",
+    "runningSessionKept",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  [
+    "capture-outbox",
+    "runningSessionKept-control-early-look",
+    "control",
+    "runningSessionKept",
+    8,
+    "FAIL",
+    "FAIL",
+  ],
+  ["capture-outbox", "runningSessionKept-witness", "witness", "neverOmitted", 8, "FAIL", "FAIL"],
+];
+
 /** The protocol of the dream owner model. */
 const DREAM_OWNER_PROTOCOL = "dream-owner";
 
@@ -794,6 +930,31 @@ const DREAM_OWNER_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["dream-owner", "releaseSound-control", "control", "releaseSound", 10, "FAIL", "FAIL"],
   ["dream-owner", "releaseSound-witness", "witness", "releaseNoneUnreached", 10, "FAIL", "FAIL"],
   ["dream-owner", "releaseSound-unread", "witness", "releaseUnreadUnreached", 10, "FAIL", "FAIL"],
+];
+
+/** The protocol of the observed work model. */
+const OBSERVED_WORK_PROTOCOL = "observed-work";
+
+/** The 10 observed work checks (`verification/observed-work/checks.json`) as the runner reports them. */
+const OBSERVED_WORK_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["observed-work", "oneOpenCard", "invariant", "oneOpenCard", 8, "PASS", "PASS"],
+  ["observed-work", "oneOpenCard-control", "control", "oneOpenCard", 8, "FAIL", "FAIL"],
+  ["observed-work", "oneOpenCard-witness", "witness", "neverJoined", 8, "FAIL", "FAIL"],
+  ["observed-work", "doneIsCommitted", "invariant", "doneIsCommitted", 7, "PASS", "PASS"],
+  ["observed-work", "doneIsCommitted-control", "control", "doneIsCommitted", 7, "FAIL", "FAIL"],
+  [
+    "observed-work",
+    "doneIsCommitted-unread-control",
+    "control",
+    "doneIsCommitted",
+    7,
+    "FAIL",
+    "FAIL",
+  ],
+  ["observed-work", "doneIsCommitted-witness", "witness", "neverClosed", 7, "FAIL", "FAIL"],
+  ["observed-work", "handsOff", "invariant", "handsOff", 8, "PASS", "PASS"],
+  ["observed-work", "handsOff-control", "control", "handsOff", 8, "FAIL", "FAIL"],
+  ["observed-work", "handsOff-witness", "witness", "neverHeldBack", 8, "FAIL", "FAIL"],
 ];
 
 /** The protocol of the secret custody model. */
@@ -922,7 +1083,9 @@ function discoveryMismatch(
     only === SAMPLE_PROTOCOL
       ? SAMPLE_ROWS
       : [
+          ...CAPTURE_OUTBOX_ROWS,
           ...DREAM_OWNER_ROWS,
+          ...OBSERVED_WORK_ROWS,
           ...PULSE_MATRIX_ROWS,
           ...RULE_LIFECYCLE_ROWS,
           ...SAMPLE_ROWS,
@@ -944,7 +1107,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give the dream owner, pulse, rule lifecycle, sample, secret custody, settlement report, store append and store migration checks in name order, --only sample the sample alone", async () => {
+  test("all protocols give the capture outbox, dream owner, observed work, pulse, rule lifecycle, sample, secret custody, settlement report, store append and store migration checks in name order, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -965,7 +1128,9 @@ describe("the real sample", () => {
     expect(discoveryMismatch(null, withoutMigration)).toContain("expected");
     for (const protocol of [
       RULE_LIFECYCLE_PROTOCOL,
+      CAPTURE_OUTBOX_PROTOCOL,
       DREAM_OWNER_PROTOCOL,
+      OBSERVED_WORK_PROTOCOL,
       SECRET_CUSTODY_PROTOCOL,
       SETTLEMENT_REPORT_PROTOCOL,
     ]) {
