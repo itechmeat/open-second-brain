@@ -6,7 +6,7 @@ import { bunStartFlags, MissingOperationError } from "../paths/index.ts";
 import type { Registry } from "./registry.ts";
 import { buildPayload } from "./payload.ts";
 import { payloadAsWritten, sortedJson } from "./payload-host.ts";
-import { InstallError } from "./types.ts";
+import { InstallError, namingCopies } from "./types.ts";
 import type {
   ApplyOpts,
   DetectResult,
@@ -105,7 +105,11 @@ function keptByHand(adapter: InstallAdapter, env: InstallEnv): boolean {
   }
 }
 
-/** Keep the hash of a registration that is up to date, where an earlier version kept none. */
+/**
+ * Keep the hash of a registration that is up to date, where an earlier
+ * version kept none. Without it the registration is judged as before, so one
+ * that cannot be kept is no error of the host: the next update tries again.
+ */
 function recordMissingHash(
   adapter: InstallAdapter,
   previous: ManifestEntry,
@@ -113,8 +117,12 @@ function recordMissingHash(
   opts: UpdateOptions,
 ): void {
   if (opts.dryRun || previous.written !== undefined) return;
-  const { written } = dryRunOf(adapter, env);
-  if (written !== undefined) recordEntry(env, { ...previous, written });
+  try {
+    const { written } = dryRunOf(adapter, env);
+    if (written !== undefined) recordEntry(env, { ...previous, written });
+  } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
+  }
 }
 
 /** A registration that is not the one this version writes. */
@@ -217,7 +225,20 @@ export function runUpdate(
   const results: UpdateTargetResult[] = [];
 
   for (const adapter of targetList(registry, opts.target)) {
-    const detect = adapter.detect(env);
+    let detect: DetectResult;
+    let other: ReturnType<NonNullable<InstallAdapter["otherBrain"]>>;
+    try {
+      detect = adapter.detect(env);
+      other = hostAbsent(detect.status) ? undefined : adapter.otherBrain?.(env);
+    } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
+      results.push({
+        target: adapter.target,
+        status: "error",
+        error: `Failed to look at ${adapter.target}: ${(exc as Error).message}`,
+      });
+      continue;
+    }
 
     if (hostAbsent(detect.status)) {
       results.push({
@@ -229,7 +250,6 @@ export function runUpdate(
       continue;
     }
 
-    const other = adapter.otherBrain?.(env);
     if (other !== undefined) {
       const { target } = adapter;
       const left = `works with the brain at ${other.vault}, and this update leaves it there`;
@@ -325,7 +345,9 @@ export function runUpdate(
         stderr: process.stderr,
       };
       const { steps_executed, copies, ...applied } = adapter.apply(plan, payload, env, applyOpts);
-      recordEntry(env, { ...applied.manifest, payload_hash: currentHash });
+      namingCopies(adapter.target, copies ?? [], () =>
+        recordEntry(env, { ...applied.manifest, payload_hash: currentHash }),
+      );
       if (steps_executed === 0) upToDate("nothing to change");
       else {
         const done = { target: adapter.target, status: "applied", postNotes } as const;
