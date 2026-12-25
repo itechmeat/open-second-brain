@@ -158,24 +158,40 @@ function endsInQuestionMark(sentence: string): boolean {
   return false;
 }
 
-/** A line break in the middle of a sentence: the next line goes on in lower case. */
-const WRAPPED_LINE = /(?<=\S)[^\S\r\n]*\r?\n[^\S\r\n]*(?=\p{Ll})/gu;
+/** The end of a sentence, closing quotes, brackets and emphasis included. */
+const SENTENCE_END = /\p{Sentence_Terminal}[\p{Quotation_Mark}\p{Pe}\p{Pf}*_]*$/u;
+
+/** Whether a sentence may go on after `line`: it holds text and does not end one. */
+function endsOpen(line: string): boolean {
+  const text = line.trimEnd();
+  return text !== "" && !SENTENCE_END.test(text);
+}
 
 /**
  * `text` with its wrapped lines joined: `Intl.Segmenter` ends a sentence at
- * every line break. Any other line break stays the end of a sentence, so a
- * list or a heading does not run into the question below it.
+ * every line break. A line goes on in the next one when it ends no sentence
+ * and the next begins in lower case. Any other line break stays the end of a
+ * sentence, so a list or a heading does not run into the question below it.
  */
 function unwrapped(text: string): string {
-  return text.trim().replace(WRAPPED_LINE, " ");
+  const lines: string[] = [];
+  let before = "";
+  for (const line of text.trim().split(/\r?\n/)) {
+    if (endsOpen(before) && /^\s*\p{Ll}/u.test(line)) {
+      lines.push(`${lines.pop()!.trimEnd()} ${line.trimStart()}`);
+    } else lines.push(line);
+    before = line;
+  }
+  return lines.join("\n");
 }
 
 /**
  * The part of a long query that is embedded: of the sentences of
  * {@link MIN_SENTENCE_WORDS} words the last one that ends in a question
- * mark, else the last one, else the last {@link LONG_QUERY_CHARS} characters. Sentences and
- * words are those of `Intl.Segmenter` without a locale, so no language is
- * read by a rule of its own.
+ * mark, else the last one, else the last {@link LONG_QUERY_CHARS} characters.
+ * A shorter question takes in the open line above it, whose last word it may
+ * be. Sentences and words are those of `Intl.Segmenter` without a locale, so
+ * no language is read by a rule of its own.
  */
 function focusOf(query: string): { readonly text: string; readonly part: QueryPart } {
   const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
@@ -188,8 +204,14 @@ function focusOf(query: string): { readonly text: string; readonly part: QueryPa
     return false;
   };
   const sentences = Array.from(segmenter.segment(query), ({ segment }) => segment.trim());
-  const question = sentences.findLast((s) => endsInQuestionMark(s) && saysEnough(s));
-  if (question !== undefined) return { text: question, part: "question" };
+  for (let at = sentences.length - 1; at >= 0; at--) {
+    let question = sentences[at]!;
+    if (!endsInQuestionMark(question)) continue;
+    for (let above = at - 1; !saysEnough(question) && endsOpen(sentences[above] ?? ""); above--) {
+      question = `${sentences[above]} ${question}`;
+    }
+    if (saysEnough(question)) return { text: question, part: "question" };
+  }
   const sentence = sentences.findLast(saysEnough);
   if (sentence !== undefined) return { text: sentence, part: "sentence" };
   return { text: [...query.trim()].slice(-LONG_QUERY_CHARS).join(""), part: "end" };
@@ -220,7 +242,10 @@ interface QueryEmbedReadyBase extends QueryFit {
   readonly quote: PriceQuote;
   /** The model the embed names, null when none is configured. */
   readonly model: string | null;
-  /** Null when the query is sent whole, and when nothing is sent. */
+  /**
+   * Null when the query is sent whole, when nothing is sent, and for a text
+   * the caller declared, which only the window cuts.
+   */
   readonly shortened: QueryShortening | null;
 }
 
@@ -392,10 +417,18 @@ const PART_NAMES: Readonly<Record<QueryPart, string>> = Object.freeze({
 /**
  * The operator-facing sentence for a query that was not embedded whole:
  * the part that was, how much of the query it is, and, when the window cut
- * it, the key that raises the window. Null when the query was sent whole.
+ * it, the key that raises the window. A text the caller declared for the
+ * vector lane is named when the window cut it. Null when all was sent.
  */
 export function queryEmbedShortenedMessage(ready: QueryEmbedReady): string | null {
-  if (ready.shortened === null) return null;
+  if (ready.shortened === null) {
+    if (!ready.truncated || ready.emptyFit) return null;
+    return (
+      `text for the vector search cut to the ${ready.windowTokens}-token embedding input ` +
+      `window: ${[...ready.text].length} code point(s) embedded, its end; ` +
+      `raise ${INPUT_WINDOW_TOKENS_KEY} if the model accepts more`
+    );
+  }
   const { part, queryChars, embeddedChars } = ready.shortened;
   const amount = `${embeddedChars} of ${queryChars} code point(s) embedded`;
   if (!ready.truncated) return `long query embedded by its ${PART_NAMES[part]}: ${amount}`;

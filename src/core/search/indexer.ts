@@ -701,11 +701,27 @@ interface UnreadVerdict {
  */
 type JudgeUnread = (unread: ReadonlyMap<string, UnreadPath>, build: Store) => UnreadVerdict;
 
-/** Keeps the first report of a path in `unread`. */
-function unreadCollector(unread: UnreadPaths): (path: UnreadPath) => void {
-  return (path) => {
+/** The callbacks of a walk that fill `unread`. */
+interface UnreadCollector {
+  /** Keeps the first report of a path. */
+  readonly note: (path: UnreadPath) => void;
+  /** What was unread below `walkedAs` is unread below `relPath` as well. */
+  readonly linked: (relPath: string, walkedAs: string) => void;
+}
+
+function unreadCollector(unread: UnreadPaths): UnreadCollector {
+  const note = (path: UnreadPath): void => {
     if (!unread.has(path.relPath)) unread.set(path.relPath, path);
   };
+  const linked = (relPath: string, walkedAs: string): void => {
+    // A link to a folder above itself: no note was ever stored through it.
+    if (relPath.startsWith(`${walkedAs}/`)) return;
+    for (const u of [...unread.values()]) {
+      if (!u.relPath.startsWith(`${walkedAs}/`)) continue;
+      note({ relPath: relPath + u.relPath.slice(walkedAs.length), message: u.message });
+    }
+  };
+  return { note, linked };
 }
 
 /**
@@ -773,8 +789,8 @@ async function indexIntoRun(
       frontmatter: Record<string, unknown>;
     }> = [];
 
-    const noteUnread = unreadCollector(unread);
-    for (const file of walkVault(config, operations, noteUnread)) {
+    const collector = unreadCollector(unread);
+    for (const file of walkVault(config, operations, collector.note, collector.linked)) {
       // Cooperative deadline: abort between files, never mid-write.
       // Per-file document upserts are transactional, so a tripped
       // guard leaves a consistent (partially refreshed) index.
@@ -815,7 +831,7 @@ async function indexIntoRun(
           // Bytes that were read and are no text are a fault of the note.
           const message = e instanceof SearchError ? null : unreadMessage(e);
           if (message === null) throw e;
-          noteUnread({ relPath: file.relPath, message });
+          collector.note({ relPath: file.relPath, message });
           opts?.onFile?.({ path: file.relPath, kind: "error", message });
           continue;
         }
@@ -2262,6 +2278,8 @@ async function reindexInto(
       recorder.storeEnds();
     }
 
+    // Still true when the build ended in a refusal over its unread paths.
+    let judging = false;
     // `force: false` on resume lets the fastpath skip the files the
     // partial build already committed; a fresh build forces every file.
     // `onProgress` is dropped from the forwarded options: the build
@@ -2273,14 +2291,17 @@ async function reindexInto(
       { ...opts, force: !resume, onProgress: undefined },
       undefined,
       progress,
-      judgeUnread,
+      (unread, build) => {
+        judging = true;
+        const verdict = judgeUnread(unread, build);
+        judging = false;
+        return verdict;
+      },
     ).catch((e: unknown) => {
       // Nothing is lost with a build this run began: it was refused before it
       // embedded. One it resumed may hold embeddings of the run before, and
       // the next run adds the notes it lacks.
-      if (!resume && e instanceof SearchError && e.code === "INDEX_SOURCE_UNREADABLE") {
-        discardStaging(newPath);
-      }
+      if (!resume && judging) discardStaging(newPath);
       throw e;
     });
     if (storeError !== null) stats = { ...stats, errors: [...stats.errors, storeError] };
@@ -2593,13 +2614,13 @@ function listUnread(
   opts: IndexVaultOptions | undefined,
 ): ReadonlyMap<string, UnreadPath> {
   const unread: UnreadPaths = new Map();
-  const noteUnread = unreadCollector(unread);
-  for (const file of walkVault(config, operations, noteUnread)) {
+  const collector = unreadCollector(unread);
+  for (const file of walkVault(config, operations, collector.note, collector.linked)) {
     opts?.safeguard?.checkpoint();
     writerLeaseCheckIn();
     operations.throwIfAborted(opts?.signal, "index");
     const message = deniedNote(file.absPath);
-    if (message !== null) noteUnread({ relPath: file.relPath, message });
+    if (message !== null) collector.note({ relPath: file.relPath, message });
   }
   return unread;
 }
@@ -2630,7 +2651,8 @@ function liveNotePaths(dbPath: string, lossAccepted: boolean): ReadonlyArray<str
     throw new SearchError(
       "INDEX_UNREADABLE",
       "the rebuild could not read some notes, and could not ask the index at " +
-        `${dbPath} whether it holds them: ${e instanceof Error ? e.message : String(e)}. The index stays as it was; try again`,
+        `${dbPath} whether it holds them: ${e instanceof Error ? e.message : String(e)}. The index stays as it was; try again, ` +
+        "or publish an index without them: o2b search reindex --skip-unreadable",
       { cause: e },
     );
   } finally {
@@ -3732,10 +3754,10 @@ export async function indexBehindCount(
     const existing = store.listDocuments();
     const seen = new Set<string>();
     const unread: UnreadPaths = new Map();
-    const noteUnread = unreadCollector(unread);
+    const collector = unreadCollector(unread);
     let unindexed = 0;
     let changed = 0;
-    for (const file of walkVault(config, scope, noteUnread)) {
+    for (const file of walkVault(config, scope, collector.note, collector.linked)) {
       seen.add(file.relPath);
       const prev = existing.get(file.relPath);
       if (prev?.mtime === Math.floor(file.stat.mtimeMs / 1000) && prev.size === file.stat.size) {
@@ -3743,7 +3765,7 @@ export async function indexBehindCount(
       }
       // The next run cannot take up a note it is not allowed to read.
       const message = deniedNote(file.absPath);
-      if (message !== null) noteUnread({ relPath: file.relPath, message });
+      if (message !== null) collector.note({ relPath: file.relPath, message });
       else if (prev === undefined) unindexed++;
       else changed++;
     }

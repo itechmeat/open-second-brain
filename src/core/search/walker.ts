@@ -135,20 +135,26 @@ export function legacyTreeArchived(config: ResolvedSearchConfig): boolean {
  * not told; a root that cannot be listed always is. The caller reads the
  * content of a file, so it finds a file whose content cannot be read by
  * itself ({@link unreadMessage}).
+ *
+ * `onLinked` is told every folder that is left out because the walk has been
+ * in it under another path, and that path: notes may be stored under the one
+ * left out, so what could not be read there counts for both.
  */
 export function walkVault(
   config: ResolvedSearchConfig,
   scope: WalkScope,
   onUnread?: (path: UnreadPath) => void,
+  onLinked?: (relPath: string, walkedAs: string) => void,
 ): Generator<WalkedFile> {
   requirePolicyOperations(scope, WALK_SCOPE_MEMBERS, "walkVault");
-  return walkedFiles(config, scope, onUnread);
+  return walkedFiles(config, scope, onUnread, onLinked);
 }
 
 function* walkedFiles(
   config: ResolvedSearchConfig,
   scope: WalkScope,
   onUnread: ((path: UnreadPath) => void) | undefined,
+  onLinked: ((relPath: string, walkedAs: string) => void) | undefined,
 ): Generator<WalkedFile> {
   // No vault (design D14): there are no notes to walk; the index holds the
   // brain store's records only.
@@ -161,11 +167,12 @@ function* walkedFiles(
       return vault;
     }
   })();
+  const volume = volumeOf(vaultReal);
   // Track real (canonical) paths of visited directories so a symlink
   // pointing back at an ancestor (or sibling) cannot send the walker
   // into an infinite loop. `isInsideVault` covers escape outside the
   // vault but is not acyclic on its own.
-  const seenDirs = new Set<string>([vaultReal]);
+  const seenDirs = new Map<string, string>([[vaultReal, ""]]);
   const rules = config.scopeRules;
   // The legacy tree of a switched machine, by its canonical path: the
   // vault's top-level `Brain/` folder.
@@ -257,8 +264,12 @@ function* walkedFiles(
         }
         if (dirReal !== vaultReal && !dirReal.startsWith(vaultReal + sep)) continue;
         if (inArchive(dirReal)) continue;
-        if (seenDirs.has(dirReal)) continue;
-        seenDirs.add(dirReal);
+        const walkedAs = seenDirs.get(dirReal);
+        if (walkedAs !== undefined) {
+          onLinked?.(relPath, walkedAs);
+          continue;
+        }
+        seenDirs.set(dirReal, relPath);
         // Notes may be stored under another path to this folder, which has
         // to be told as well.
         if (!(yield* walk(absPath, relPath))) seenDirs.delete(dirReal);
@@ -292,10 +303,23 @@ function* walkedFiles(
 
   if (!(yield* walk(vaultReal, "")) || onUnread === undefined) return;
   // A disk that went away during the walk made every entry after that look
-  // deleted. Its root is gone as well then, or cannot be listed.
+  // deleted. Its root is gone as well then, cannot be listed, or is the empty
+  // folder the disk was mounted at, which lies on another volume.
   try {
     readdirSync(vaultReal);
+    if (volumeOf(vaultReal) !== volume) {
+      onUnread({ relPath: "", message: "the disk of the vault went away during the walk" });
+    }
   } catch (e) {
     onUnread({ relPath: "", message: errorText(e) });
+  }
+}
+
+/** The number of the volume `dir` lies on; null when the system does not tell. */
+function volumeOf(dir: string): number | null {
+  try {
+    return statSync(dir).dev;
+  } catch {
+    return null;
   }
 }

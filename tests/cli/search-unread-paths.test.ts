@@ -114,7 +114,9 @@ test("a refusal names twenty paths and says how many more there are", async () =
   const run = await search("reindex");
   expect(run.returncode).toBe(1);
   expect(run.stderr.match(/^could not be read: Many\//gm)).toHaveLength(20);
-  expect(run.stderr).toContain("could not be read: 2 more path(s) (o2b search status --json");
+  expect(run.stderr).toContain("could not be read: 2 more path(s) (--json names all)");
+  const all = await search("reindex", "--json");
+  expect(all.stderr.match(/^could not be read: Many\//gm)).toHaveLength(22);
 });
 
 test("--skip-unreadable publishes the index without them and says how many are left out", async () => {

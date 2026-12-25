@@ -32,11 +32,6 @@ import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 export type SearchVerbFlags = Record<string, string | boolean | string[] | undefined>;
 
 /**
- * The vault-addressing triple every search verb accepts. Spread first in
- * each verb's schema so the declaration order — and therefore the parse —
- * stays what it was when each verb spelled the three out itself.
- */
-/**
  * `text` of a note or a file name for one line of a terminal: its white space
  * as single spaces, and none of the characters a terminal obeys or that turn
  * the direction of a text.
@@ -48,6 +43,11 @@ export function terminalLine(text: string): string {
 /** How many unread paths a text report names; `--json` names all. */
 export const UNREAD_PATH_CAP = 20;
 
+/**
+ * The vault-addressing triple every search verb accepts. Spread first in
+ * each verb's schema so the declaration order — and therefore the parse —
+ * stays what it was when each verb spelled the three out itself.
+ */
 export const VAULT_FLAGS: FlagsSchema = Object.freeze({
   vault: { type: "string" },
   config: { type: "string" },

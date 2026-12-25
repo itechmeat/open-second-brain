@@ -30,7 +30,12 @@ import { recordEmbeddingRequests } from "../../helpers/embedding-recorder.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
-import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import {
+  createTempVault,
+  makeConfig,
+  writeMd,
+  writeSymlink,
+} from "../../helpers/search-fixtures.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { LOCAL_DEVICE, makeStoreIndexFixture } from "./fixtures/brain-store-index.ts";
 
@@ -220,6 +225,19 @@ describe("a refresh", () => {
     expect(await state("last_indexed_at")).not.toBe(full);
     // Notes cut by older rules are still in the index.
     expect(await state("chunker_version")).toBe("1");
+  });
+
+  test("keeps the notes of a folder a link now leads to first, for what cannot be read in it", async () => {
+    // "A" comes before "Projects" in the walk, which then leaves "Projects" out.
+    writeSymlink(vault, "A", join(vault, "Projects"));
+    restore = denyReads(["deep", "one.md"].map((rel) => join(vault, "A", rel)));
+    const stats = await indexVault(config);
+    expect(unreadOf(stats)?.filter((u) => u.kept > 0)).toEqual([
+      { path: "Projects/deep", kept: 1, leftOut: undefined },
+      { path: "Projects/one.md", kept: 1, leftOut: undefined },
+    ]);
+    const kept = (await indexed()).filter((path) => path.startsWith("Projects/"));
+    expect(kept).toEqual(["Projects/deep/five.md", "Projects/one.md"]);
   });
 
   test("a note that cannot be read is kept and named once", async () => {
@@ -424,11 +442,27 @@ describe("a rebuild", () => {
     );
     expect(failure).toMatchObject({ code: "INDEX_UNREADABLE" });
     expect(existsSync(`${dbPath}.new`)).toBe(false);
+    // Found by the build itself, the note whose content cannot be read.
+    readable();
+    restore = denyReads([join(vault, "Notes/six.md")], "EIO", ["readFileSync"]);
+    await expect(reindexVault(config)).rejects.toMatchObject({ code: "INDEX_UNREADABLE" });
+    expect(existsSync(`${dbPath}.new`)).toBe(false);
     rmSync(dbPath, { recursive: true });
     renameSync(aside, dbPath);
     readable();
     expect(await indexed()).toEqual(sorted(FOLDER_NOTES, OTHER_NOTES));
   });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "replaces a live index it may not open when the loss is accepted",
+    async () => {
+      chmodSync(dbPath, 0o000);
+      deny("Projects");
+      await expect(reindexVault(config)).rejects.toMatchObject({ code: "INDEX_UNREADABLE" });
+      await reindexVault(config, { skipUnreadable: true });
+      expect(await indexed()).toEqual(OTHER_NOTES.toSorted());
+    },
+  );
 
   test("protects an index a stopped swap left parked", async () => {
     renameSync(dbPath, `${dbPath}.bak`);

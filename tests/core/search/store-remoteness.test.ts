@@ -319,7 +319,9 @@ test("a damaged index is no passing failure, one the system does not open now is
     // A folder is refused at the open, as a file without permission is.
     expect(failure(vault)).toMatchObject({ code: "INDEX_UNREADABLE" });
     expect(mayPass(failure(vault))).toBe(true);
-    expect(mayPass(Object.assign(new Error("locked"), { code: "SQLITE_BUSY" }))).toBe(true);
+    for (const code of ["SQLITE_BUSY", "SQLITE_READONLY_DIRECTORY"]) {
+      expect(mayPass(Object.assign(new Error(code), { code }))).toBe(true);
+    }
   } finally {
     cleanup();
   }

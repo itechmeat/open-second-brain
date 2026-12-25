@@ -60,7 +60,7 @@ export async function cmdSearchProperties(argv: ReadonlyArray<string>): Promise<
     });
   }
   const lines = listing.properties.flatMap((p) => [
-    `${terminalLine(p.key)} (${p.types.join(", ")}), pages: ${p.pages}`,
+    `${terminalLine(p.key)}${p.types.length === 0 ? "" : ` (${p.types.join(", ")})`}, pages: ${p.pages}`,
     ...p.values.map((v) => `  ${v.count}  ${terminalLine(v.value)}`),
     ...(key === undefined && p.moreValues > 0
       ? [

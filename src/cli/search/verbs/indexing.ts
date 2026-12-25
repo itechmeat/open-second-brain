@@ -556,16 +556,16 @@ async function runSearchReindex(
     // console (`SearchErrorOptions.unread`).
     if (err instanceof SearchError) {
       const unread = err.unread ?? [];
-      for (const u of unread.slice(0, UNREAD_PATH_CAP)) {
+      const named = flagBoolean(flags, "json") ? unread.length : UNREAD_PATH_CAP;
+      for (const u of unread.slice(0, named)) {
         process.stderr.write(
           `could not be read: ${terminalLine(u.path)} (${u.notes} indexed note(s)): ` +
             `${terminalLine(u.message)}\n`,
         );
       }
-      if (unread.length > UNREAD_PATH_CAP) {
+      if (unread.length > named) {
         process.stderr.write(
-          `could not be read: ${unread.length - UNREAD_PATH_CAP} more path(s) ` +
-            "(o2b search status --json names all)\n",
+          `could not be read: ${unread.length - named} more path(s) (--json names all)\n`,
         );
       }
     }
@@ -826,12 +826,17 @@ function renderStatsHuman(stats: IndexStats, cfg: ResolvedSearchConfig): string 
     lines.push(`  chunk window: ${describeChunkWindow(stats.chunkWindow)}`);
   }
   if (stats.unread !== undefined) lines.push(...renderUnread(stats.unread));
-  // An unread path stands in its own block, with what the system said.
-  const unread = new Set(stats.unread?.map((u) => u.path));
+  // An unread path whose notes were kept or left out stands in its own block,
+  // with what the system said. Any other of the errors only shows here.
+  const unread = new Set(
+    stats.unread?.filter((u) => u.kept > 0 || u.leftOut !== undefined).map((u) => u.path),
+  );
   const errors = stats.errors.filter((e) => !unread.has(e.path));
   if (errors.length > 0) {
     lines.push(`  errors:`);
-    for (const e of errors) lines.push(`    - ${e.path}: ${e.message}`);
+    for (const e of errors) {
+      lines.push(`    - ${terminalLine(e.path)}: ${terminalLine(e.message)}`);
+    }
   }
   // Unit F. Below the errors block and only when non-empty: these files
   // indexed successfully, they just lost a frontmatter field.

@@ -83,7 +83,7 @@ The self-repair SHALL publish a build with unread paths only when this program c
 
 ### Requirement: The status tells kept notes from deleted ones
 
-The number of files the index is behind SHALL NOT count a document kept for an unread path, nor a new note that cannot be read. `o2b search status` SHALL name such paths when there are any, and SHALL be unchanged when there are none. No answer of a tool SHALL name them.
+The number of files the index is behind SHALL NOT count a document kept for an unread path, nor a new note that cannot be read. `o2b search status` SHALL name the unread paths whose documents are kept when there are any, and SHALL be unchanged when there are none. No answer of a tool SHALL name them.
 
 #### Scenario: A folder cannot be read
 
@@ -92,7 +92,7 @@ The number of files the index is behind SHALL NOT count a document kept for an u
 
 ### Requirement: An unread path is named to the operator only
 
-A refresh SHALL name each unread path and the number of documents it kept for it. A refused rebuild SHALL name at most five paths and the number of documents on the command line. The message of its error SHALL hold counts only, so that no answer of a tool and no page names a path.
+A refresh SHALL name each unread path and the number of documents it kept for it. A refused rebuild SHALL name at most twenty paths and the number of the others on the command line, and every path with `--json`. The message of its error SHALL hold counts only, so that no answer of a tool and no page names a path.
 
 #### Scenario: A search meets a refused repair
 

@@ -320,8 +320,14 @@ describe.skipIf(!sqliteVecLoadable())("sentences are read by Unicode property", 
       ["Where does the lantern  \r\n  stand?", "Where does the lantern stand?"],
       ["- the harbour\n- the orchard\nWhere is the lantern?", "Where is the lantern?"],
       ["the harbour\n\nwhere is the lantern?", "where is the lantern?"],
+      ["Answer in one line.\nwhere is the lantern?", "where is the lantern?"],
+      ['Say "yes."\nwhere is the lantern?', "where is the lantern?"],
+      ["Where is the lantern of\nHamburg?", "Where is the lantern of Hamburg?"],
+      ["Where is the lantern?\n\nHamburg?", "Where is the lantern?"],
     ] as const) {
       sent.length = 0;
+      // One search after the other: the record is read between them.
+      // eslint-disable-next-line no-await-in-loop
       await ask(config, `${start}\n${end}`);
       expect(sent).toEqual([part]);
     }
@@ -402,6 +408,9 @@ describe.skipIf(!sqliteVecLoadable())(
       // More than the last sentence: as much of the end as the window holds.
       expect(sent[0]!.split("lantern").length).toBeGreaterThan(2);
       expect(lengths(outcome).map(({ code }) => code)).toEqual([TRUNCATED]);
+      expect(outcome.warnings.join("\n")).toContain(
+        `cut to the 40-token embedding input window: ${count(sent[0]!)} code point(s) embedded`,
+      );
     });
   },
 );

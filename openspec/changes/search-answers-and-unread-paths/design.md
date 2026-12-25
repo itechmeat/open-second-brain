@@ -46,7 +46,7 @@ No new file: the load figures of the search commands and tools are pinned, and a
 
 Joined with ` > ` as the chunker writes it. For a caller on another machine a heading that lies inside a `<private>` region is left out of the path, and no section can be asked for by it. At most 240 characters, cut at the front so that the nearest heading stays. Rows carry `headingPath`, cards and CLI JSON `heading_path`.
 
-**Expand.** `brain_search_expand` and `o2b search expand` take `section` with the heading path of the card. The answer then holds the text of that section with its subsections instead of the note, and only the chunks that touch it. The path is needed because one chunk can hold several sections. If the note has two sections of that path, the one that touches the chunk is meant. No such section: a named refusal, never the whole note. Without `section` the answer is byte-identical to today's.
+**Expand.** `brain_search_expand` and `o2b search expand` take `section` with the heading path of the card. The answer then holds the text of that section with its subsections instead of the note, and only the chunks that touch it. The path is needed because one chunk can hold several sections. If the note has the path more than once, the sections that touch the chunk are meant, all of them. No such section: a named refusal, never the whole note. Without `section` the answer is byte-identical to today's.
 
 **Dates.** Each row and card carries `dates`, flat fields each beside its source (`filed` and `filed_source`, and so on):
 

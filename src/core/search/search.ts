@@ -72,7 +72,7 @@ import { precomputedAnswerAdmitted } from "./brain-store/entity-filter.ts";
 import { describeIndexBuild } from "./build-progress.ts";
 import { catchUpBrainStore, type CatchUpResult } from "./brain-store/catch-up.ts";
 import { resolveEffectiveWeights } from "./pipeline/weights.ts";
-import { withHitDetails, withOpenInstants } from "./cards.ts";
+import { storedInstantsOpen, withHitDetails, withOpenInstants } from "./cards.ts";
 import { detectHybridDegrade } from "./enrich.ts";
 import { isAbortError } from "./embeddings/http-util.ts";
 import type { CacheProbe } from "./pipeline/cache-slot.ts";
@@ -653,7 +653,18 @@ export async function runSearch(
           store,
           frontmatterCache,
           snapshot: operations,
-        });
+        }) &&
+        // A score tells the instant it was computed from.
+        storedInstantsOpen(
+          (cache.hit.cards ?? cache.hit.results).map((row) => row.chunkId),
+          {
+            store,
+            config: effectiveConfig,
+            frontmatterCache,
+            transportReach: opts.transportReach,
+            nowMs,
+          },
+        );
       if (
         callerAdmitted &&
         (cachedToken === undefined ||

@@ -269,9 +269,9 @@ interface LineSpan {
 /**
  * The section a heading path of {@link hitHeadingPath} names, its
  * subsections included; empty when the note has none. Of several sections
- * with that path the ones that touch the chunk at `index` are meant, first by
- * the text that chunk adds and then by what it repeats. All of these are
- * given, because the path does not tell in which of them the match stands.
+ * with that path the ones that touch the chunk at `index` are meant, the text
+ * it repeats included. All of these are given, because the path does not tell
+ * in which of them the match stands.
  */
 export function sectionsOfHit(
   note: StoredNote,
@@ -287,12 +287,8 @@ export function sectionsOfHit(
     if (heading.line < (named.at(-1)?.to ?? 0) || hidden.has(heading)) continue;
     if (headingPathOf(path, hidden) === section) named.push({ from: heading.line, to });
   }
-  const touching = (from: number) => named.filter((s) => s.from < chunk.to && s.to > from);
-  return (
-    [touching(chunk.bodyFrom), touching(chunk.from), named.slice(0, 1)].find(
-      (spans) => spans.length > 0,
-    ) ?? []
-  );
+  const touching = named.filter((s) => s.from < chunk.to && s.to > chunk.from);
+  return touching.length > 0 ? touching : named.slice(0, 1);
 }
 
 /** The whole lines a private region of `text` touches, trimmed and without the tags. */
@@ -571,6 +567,20 @@ export function withOpenInstants(
     rows.set(id, { ...row, authoredAt: instantOf(row.path) });
   }
   return rows;
+}
+
+/**
+ * Whether an answer computed earlier over these chunks may still show the
+ * authoring instants the index holds for them: below local reach a page that
+ * no longer states its instant openly takes the answer out of use.
+ */
+export function storedInstantsOpen(
+  chunkIds: ReadonlyArray<number>,
+  ctx: Pick<HitDetailsContext, "store"> & Parameters<typeof withOpenInstants>[1],
+): boolean {
+  const stored = ctx.store.hydrateChunkRefs(chunkIds);
+  const open = withOpenInstants(stored, ctx);
+  return [...stored].every(([id, row]) => open.get(id)?.authoredAt === row.authoredAt);
 }
 
 /**

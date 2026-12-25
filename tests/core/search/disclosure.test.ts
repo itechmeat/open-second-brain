@@ -377,6 +377,27 @@ test("a private authoring instant does not show in a score on another machine", 
   expect((await scored(hidden, "local")).score).not.toBe((await scored("", "local")).score);
 });
 
+test("nor in a cached one, once a page keeps its instant to itself", async () => {
+  setSystemTime(new Date("2026-05-20T00:00:00Z"));
+  const line = "authored_at: 2026-04-19T10:00:00Z";
+  writeGuide(`${line}\n`);
+  await indexVault(config(), {});
+  const cached = cachingConfig();
+  const score = async () => {
+    const out = await search(cached, {
+      query: "zeppelin",
+      transportReach: "remote",
+      selfHeal: false,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    return out.results.find((r) => r.path === GUIDE)!.score;
+  };
+  const open = await score();
+  expect(await score()).toBe(open);
+  writeGuide(`<private>\n${line}\n</private>\n`);
+  expect(await score()).not.toBe(open);
+});
+
 test("a date made private since the last run is kept back", async () => {
   const dates = "valid_until: 2027-01-01\nauthored_at: 2026-03-19T10:00:00Z\n";
   writeGuide(dates);

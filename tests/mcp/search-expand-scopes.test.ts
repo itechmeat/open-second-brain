@@ -136,7 +136,7 @@ async function guide(reach: TransportReach) {
   return { card, texts };
 }
 
-test("a card names its section, and an expand with it returns the first of that name", async () => {
+test("a card names its section, and an expand with it returns the sections of that name in its chunk", async () => {
   const { card, texts } = await guide(TRANSPORT_REACH.local);
   expect(card.heading_path).toBe("Guide > Install");
   expect(card.dates).toMatchObject({ filed_source: "file_time", authored: "unknown" });
@@ -148,7 +148,8 @@ test("a card names its section, and an expand with it returns the first of that 
   const text = await texts(card.heading_path);
   expect(text).toContain(`Run the ${GUIDE_WORD} once.`);
   expect(text).toContain("under the mat");
-  expect(text).not.toMatch(/Hidden|second of its name/);
+  expect(text).toContain("second of its name");
+  expect(text).not.toContain("Hidden");
   expect(await texts("Guide > Hidden")).toContain("back door");
   await expect(texts("Guide > Removal")).rejects.toThrow("has no section: Guide > Removal");
 });

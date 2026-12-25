@@ -2257,7 +2257,10 @@ async function toolBrainSearchExpand(
 
 const AS_IN_SEARCH = "As in brain_search.";
 
-/** Longest `key` or `text` a listing takes, and longest value it gives, in code points. */
+/**
+ * Longest value a listing gives, in code points, and longest `key` or `text`
+ * it takes, where a character outside the basic plane counts twice.
+ */
 const FIELDS_TEXT_MAX = 512;
 
 const SEARCH_FIELDS_INPUT_SCHEMA: Record<string, unknown> = {
@@ -2540,7 +2543,7 @@ export const SEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     name: "brain_search_fields",
     kind: "read",
     description:
-      "List the frontmatter keys brain_search can filter by, with types, values and page counts, or the HTML comments of notes with path and line. Notes only, no store records.",
+      "List the frontmatter keys brain_search can filter by, with types, values and page counts, or the HTML comments of notes with path and line. A value marked `cut` is only its beginning. Notes only, no store records.",
     inputSchema: SEARCH_FIELDS_INPUT_SCHEMA,
     outputSchema: SEARCH_FIELDS_OUTPUT_SCHEMA,
     previewBudget: MCP_PREVIEW_BUDGET,

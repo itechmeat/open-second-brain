@@ -5314,10 +5314,12 @@ format characters), when it contains NUL, or when it exceeds the cap.
 - A query of 500 characters or more, or one longer than the effective
   embedding input window, is embedded by its last question of two words or
   more, else by its last such sentence, else by its end, while the keyword
-  lane uses the whole query.
-  The answer carries a warning, and the retrieval trail records
+  lane uses the whole query. One single sentence is shortened by the window
+  only, and embedded whole it carries no warning. For a shortened query the
+  answer carries a warning, and the retrieval trail records
   `semantic-query-shortened` with `queryChars` and `embeddedChars`. Declared
-  `vec` and `hyde` passages are shortened by the window only.
+  `vec` and `hyde` passages are shortened by the window only, which a warning
+  says too.
 - A `skipped` entry of `brain_context_pack` carries `id`, `path`, `tokens`
   and `reason`. `truncated` is true exactly when an entry was skipped as
   `over-budget`, and `minimum_budget` then is a `max_tokens` that

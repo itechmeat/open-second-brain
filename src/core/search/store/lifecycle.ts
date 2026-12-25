@@ -367,7 +367,9 @@ function assertSchemaIsCurrent(db: Database, dbPath: string): void {
   } catch (e) {
     if (e instanceof SearchError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
-    throw new SearchError("INDEX_UNREADABLE", `cannot read schema_version from ${dbPath}: ${msg}`);
+    throw new SearchError("INDEX_UNREADABLE", `cannot read schema_version from ${dbPath}: ${msg}`, {
+      cause: e,
+    });
   }
   if (version !== LATEST_SCHEMA_VERSION) {
     throw new SearchError(
@@ -381,7 +383,9 @@ function assertSchemaIsCurrent(db: Database, dbPath: string): void {
   } catch (e) {
     if (e instanceof SearchError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
-    throw new SearchError("INDEX_UNREADABLE", `cannot read the schema of ${dbPath}: ${msg}`);
+    throw new SearchError("INDEX_UNREADABLE", `cannot read the schema of ${dbPath}: ${msg}`, {
+      cause: e,
+    });
   }
   if (gaps.length > 0) {
     throw new SearchError(
@@ -450,13 +454,14 @@ function isStructuralScanError(e: unknown): boolean {
 
 /**
  * SQLite result codes of a failure that says nothing about the file: a lock,
- * a read or an open the system refused at this moment, a lack of memory.
+ * a read, a write or an open the system refused, a lack of memory.
  */
 const PASSING_ERROR_CODES: ReadonlyArray<string> = Object.freeze([
   "SQLITE_BUSY",
   "SQLITE_LOCKED",
   "SQLITE_IOERR",
   "SQLITE_CANTOPEN",
+  "SQLITE_READONLY",
   "SQLITE_NOMEM",
 ]);
 
@@ -816,7 +821,9 @@ export async function openWriteDatabase(
     await release();
     if (e instanceof SearchError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
-    throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`);
+    throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`, {
+      cause: e,
+    });
   }
 
   try {

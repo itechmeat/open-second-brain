@@ -8174,7 +8174,7 @@
     },
     {
       "name": "brain_search_fields",
-      "description": "List the frontmatter keys brain_search can filter by, with types, values and page counts, or the HTML comments of notes with path and line. Notes only, no store records.",
+      "description": "List the frontmatter keys brain_search can filter by, with types, values and page counts, or the HTML comments of notes with path and line. A value marked `cut` is only its beginning. Notes only, no store records.",
       "inputSchema": {
         "type": "object",
         "properties": {

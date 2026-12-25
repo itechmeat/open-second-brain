@@ -1,4 +1,5 @@
-import { test, expect, beforeEach, afterEach } from "bun:test";
+import { test, expect, beforeEach, afterEach, spyOn } from "bun:test";
+import * as fs from "node:fs";
 import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -316,6 +317,23 @@ test("a root that is gone in the middle of a run is unread, not empty", () => {
     } finally {
       restore();
     }
+  }
+});
+
+test("a root on another volume after the walk is unread, as when its disk went away", () => {
+  writeMd(vault, "a.md", "x");
+  const cfg = makeConfig({ vault, dbPath: join(vault, "x.sqlite") });
+  const statOf = fs.statSync;
+  let looks = 0;
+  const spy = spyOn(fs, "statSync").mockImplementation(((path: string, ...rest: []) => {
+    const stat = statOf(path, ...rest);
+    if (path === fs.realpathSync(vault) && ++looks > 1) stat.dev += 1;
+    return stat;
+  }) as typeof fs.statSync);
+  try {
+    expect(collectBoth(cfg)).toEqual({ files: ["a.md"], unread: [""] });
+  } finally {
+    spy.mockRestore();
   }
 });
 

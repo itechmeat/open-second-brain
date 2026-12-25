@@ -403,7 +403,7 @@ describe("the listing of the comments", () => {
   test("a page of many comments and many regions is read once", async () => {
     writeMd(vault, "a.md", "<!-- m -->\n");
     await indexVault(config);
-    writeMd(vault, "a.md", "<!--a-->\n".repeat(120_000) + "<private>x</private>\n".repeat(120_000));
+    writeMd(vault, "a.md", "<private>x</private>\n<!--a-->\n".repeat(120_000));
     const { total } = await listComments(config, { ...remote, limit: 1 });
     expect(total).toBe(120_000);
   }, 10_000);

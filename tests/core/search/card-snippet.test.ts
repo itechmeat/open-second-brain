@@ -115,13 +115,16 @@ describe("the section of a hit", () => {
     expect(atLimit(237)).toBe(`...${"a".repeat(233)} > b`);
   });
 
-  test("of two sections with one path, the one that touches the chunk is meant", () => {
+  test("of two sections with one path, those that touch the chunk are meant", () => {
     const note = stored(["# Log\n## Notes\nfirst", "first\n# Log\n## Notes\nsecond"], 1);
     const text = (chunk: number, section = "Log > Notes") =>
       sectionsOfHit(note, chunk, section).map((s) => note.replay.lines.slice(s.from, s.to));
     expect(text(0)).toEqual([["## Notes", "first"]]);
-    // The first of the two only stands in what the second chunk repeats.
-    expect(text(1)).toEqual([["## Notes", "second"]]);
+    // The second chunk repeats a line of the first section, where a match may stand.
+    expect(text(1)).toEqual([
+      ["## Notes", "first"],
+      ["## Notes", "second"],
+    ]);
     expect(text(1, "Notes")).toEqual([]);
     expect(text(1, "")).toEqual([]);
   });

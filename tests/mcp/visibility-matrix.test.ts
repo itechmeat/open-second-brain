@@ -530,10 +530,12 @@ const RECIPES_REACHING_RESERVED_CONTENT: ReadonlyArray<{
   { name: "brain_query", args: { since: "2026-05-01" } },
   { name: "brain_backlinks", args: { id: SHARED_ID } },
   { name: "second_brain_query", args: {} },
+  { name: "brain_search_fields", args: { list: "properties", key: "topic" } },
+  { name: "brain_search_fields", args: { list: "comments" } },
 ];
 
 for (const probe of RECIPES_REACHING_RESERVED_CONTENT) {
-  test(`${probe.name}: the fixture reaches the reserved page at local reach`, async () => {
+  test(`${probe.name} ${JSON.stringify(probe.args)}: the fixture reaches the reserved page at local reach`, async () => {
     expect(await drive(TRANSPORT_REACH.local, probe.name, probe.args)).toContain(RESERVED_MARKER);
   });
 }
