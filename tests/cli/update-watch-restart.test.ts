@@ -16,7 +16,8 @@
  * store's state file with their start identity, and a restart the script
  * performs ends the old process and starts a new one that writes its own
  * state, as a real unit would. Every folder is the test's own; no real
- * service manager is asked.
+ * service manager is asked. launchd is the fake of the unit's own tests,
+ * whose waits take no real time.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -45,6 +46,12 @@ import {
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
+import { shellWord } from "../../src/core/shell-quote.ts";
+import {
+  FakeLaunchd,
+  SteppedClock,
+  type LaunchdScript,
+} from "../core/install/fixtures/pulse-watch-unit.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { enterMachine, TestClock, watchedMachine } from "../core/pulse/fixtures/watch.ts";
@@ -171,8 +178,8 @@ async function ends(pid: number): Promise<boolean> {
 /** What the scripted manager answers and does. */
 interface ManagerScript {
   /** The unit's state: active with a main process, or not (`state`: systemd's word, when another than these two). */
-  unit: { active: boolean; pid: number | null; loaded?: boolean; state?: string };
-  /** What a restart (systemd `restart`, launchd `bootstrap`) does when it goes through. */
+  unit: { active: boolean; pid: number | null; state?: string };
+  /** What a restart does when it goes through. */
   onStart?: () => void;
   /** Exit codes of the commands, in order of their call, by their verb; 0 when none is left. */
   exits?: Record<string, number[]>;
@@ -203,17 +210,7 @@ function scriptedManager(
         if (verb === "restart") script.onStart?.();
         return ok();
       }
-      const verb = rest[0] ?? "";
-      if (verb === "print") {
-        const { active, pid, loaded = true } = script.unit;
-        if (!loaded) return { exitCode: 113, stdout: "", stderr: "Could not find service" };
-        return ok(`\tstate = ${active ? "running" : "not running"}\n\tpid = ${pid ?? 0}\n`);
-      }
-      const exit = exitOf(verb);
-      if (exit !== 0) return { exitCode: exit, stdout: "", stderr: `${verb} refused` };
-      if (verb === "bootout") script.unit = { active: false, pid: null, loaded: false };
-      if (verb === "bootstrap") script.onStart?.();
-      return ok();
+      throw new Error(`the script answers systemd alone, not ${argv.join(" ")}`);
     },
   };
 }
@@ -232,8 +229,25 @@ function inputOf(
     running: "2.3.1",
     dryRun: false,
     answerWaitMs: 5000,
+    shellWord,
     ...over,
   };
+}
+
+/**
+ * A Mac whose installed agent runs this store's service of 2.3.0, and the
+ * restart of it by launchd as `script` says.
+ */
+function macMachine() {
+  const machine = machineOf("darwin");
+  const plist = installUnit(machine.dirs);
+  const old = runningService(machine.store, "2.3.0");
+  const restart = (script: LaunchdScript) => {
+    const clock = new SteppedClock();
+    const launchd = new FakeLaunchd(clock, { runs: old, ...script });
+    return { launchd, result: restartOlderPulseWatch(inputOf(machine, launchd, { clock })) };
+  };
+  return { machine, plist, old, restart };
 }
 
 /** A restart that ends `old` and starts a service of `version`, as the unit would. */
@@ -246,7 +260,7 @@ function replaces(
   return () => {
     process.kill(old, "SIGKILL");
     const next = runningService(machine.store, version);
-    script.unit = { active: true, pid: next, loaded: true };
+    script.unit = { active: true, pid: next };
   };
 }
 
@@ -300,25 +314,58 @@ describe.skipIf(!POSIX)("o2b update restarts an older service its unit runs", ()
     );
   });
 
-  test("macOS: the agent is booted out, enabled and bootstrapped again, and the new one names 2.3.1", async () => {
-    const machine = machineOf("darwin");
-    const plist = installUnit(machine.dirs);
-    const old = runningService(machine.store, "2.3.0");
-    const script: ManagerScript = { unit: { active: true, pid: old } };
-    script.onStart = replaces(machine, script, old, "2.3.1");
-    const runner = scriptedManager(script);
-    const result = restartOlderPulseWatch(inputOf(machine, runner));
-    expect(runner.calls).toEqual([
-      ["launchctl", "print", LAUNCHD_SERVICE],
-      ["launchctl", "bootout", LAUNCHD_SERVICE],
-      ["launchctl", "enable", LAUNCHD_SERVICE],
-      ["launchctl", "bootstrap", "gui/501", plist],
-    ]);
-    expect(result.action).toBe("restarted");
-    expect(await ends(old)).toBe(true);
-    expect(result.detail).toStartWith(
-      `restarted the launchd agent ${plist}; its service ran 2.3.0 and now runs 2.3.1`,
-    );
+  test("macOS: the agent is stopped and loaded again, also after a failed load, and the new one names 2.3.1", async () => {
+    for (const failedLoads of [0, 1]) {
+      const { machine, plist, old, restart } = macMachine();
+      const { result, launchd } = restart({
+        failedLoads,
+        start: () => {
+          process.kill(old, "SIGKILL");
+          return runningService(machine.store, "2.3.1");
+        },
+      });
+      expect(launchd.loads).toHaveLength(failedLoads + 1);
+      expect(result.action).toBe("restarted");
+      // oxlint-disable-next-line no-await-in-loop -- one machine after the other
+      expect(await ends(old)).toBe(true);
+      expect(result.detail).toStartWith(
+        `restarted the launchd agent ${plist}; its service ran 2.3.0 and now runs 2.3.1`,
+      );
+    }
+  });
+
+  test("macOS: an agent that was not loaded again is named with what starts it, never with a restart", () => {
+    const cases: ReadonlyArray<readonly [LaunchdScript, string]> = [
+      [{ failedLoads: 99 }, "the service is not running: start it with `LOAD`"],
+      [
+        { lingersMs: Infinity },
+        `the service is not running: once \`launchctl print ${LAUNCHD_SERVICE}\` no longer finds ` +
+          "it, start it with `LOAD`",
+      ],
+      // The stop was refused, so the older service goes on.
+      [{ bootoutRefused: true }, "the service is running"],
+      // The load went through and the service ended.
+      [
+        { start: () => null },
+        `stop it with \`launchctl bootout ${LAUNCHD_SERVICE}\`, then start it with \`LOAD\`, ` +
+          "then `o2b brain pulse watch status`",
+      ],
+    ];
+    for (const [script, end] of cases) {
+      const { plist, old, restart } = macMachine();
+      const { result } = restart({
+        ...script,
+        start: () => {
+          process.kill(old, "SIGKILL");
+          return null;
+        },
+      });
+      expect(result.action).toBe(script.start === undefined ? "failed" : "did-not-take");
+      expect(result.detail).not.toContain("kickstart");
+      expect(result.detail).toEndWith(
+        end.replace("LOAD", `launchctl bootstrap gui/501 ${shellWord(plist)}`),
+      );
+    }
   });
 
   test("a restart that leaves the old process running did not take, and says what to run", () => {
@@ -373,49 +420,6 @@ describe.skipIf(!POSIX)("o2b update restarts an older service its unit runs", ()
         `\`systemctl --user restart ${SYSTEMD_SERVICE}\` failed: restart refused; the service ` +
         `is not running: start it with \`systemctl --user restart ${SYSTEMD_SERVICE}\``,
     );
-  });
-
-  test("macOS: a failure after the stop is followed by one more load, and the line says whether it runs", async () => {
-    const machine = machineOf("darwin");
-    const plist = installUnit(machine.dirs);
-    // The second load goes through: the service runs again.
-    const first = runningService(machine.store, "2.3.0");
-    const again: ManagerScript = { unit: { active: true, pid: first }, exits: { bootstrap: [5] } };
-    again.onStart = replaces(machine, again, first, "2.3.1");
-    const runner = scriptedManager(again);
-    const recovered = restartOlderPulseWatch(inputOf(machine, runner));
-    expect(runner.calls.map((c) => c[1])).toEqual([
-      "print",
-      "bootout",
-      "enable",
-      "bootstrap",
-      "enable",
-      "bootstrap",
-      "print",
-    ]);
-    expect(recovered.action).toBe("failed");
-    expect(recovered.detail).toEndWith(
-      "failed: bootstrap refused; a second load went through; the service is running",
-    );
-    expect(await ends(first)).toBe(true);
-
-    // Both loads fail: the line says it is not running and how to load it.
-    const machine2 = machineOf("darwin");
-    const plist2 = installUnit(machine2.dirs);
-    const second = runningService(machine2.store, "2.3.0");
-    const down: ManagerScript = {
-      unit: { active: true, pid: second },
-      exits: { bootstrap: [5, 5] },
-    };
-    const stopped = restartOlderPulseWatch(inputOf(machine2, scriptedManager(down)));
-    expect(stopped.action).toBe("failed");
-    expect(describePulseWatchRestart(stopped)).toBe(
-      `pulse watch service: the launchd agent ${plist2} ran the service of 2.3.0, but ` +
-        `\`launchctl bootstrap gui/501 ${plist2}\` failed: bootstrap refused; a second load ` +
-        `failed too (\`launchctl bootstrap gui/501 ${plist2}\`); the service is not running: ` +
-        `start it with \`launchctl bootstrap gui/501 ${plist2}\``,
-    );
-    expect(plist).not.toBe(plist2);
   });
 });
 
@@ -506,7 +510,7 @@ describe.skipIf(!POSIX)("o2b update leaves every other service as it is", () => 
     const machine = machineOf("darwin");
     const plist = installUnit(machine.dirs);
     const pid = runningService(machine.store, "2.3.0");
-    const runner = scriptedManager({ unit: { active: false, pid: null, loaded: false } });
+    const runner = new FakeLaunchd(new SteppedClock());
     const result = restartOlderPulseWatch(inputOf(machine, runner));
     expect(runner.calls.map((c) => c[1])).toEqual(["print"]);
     expect(processAlive(pid)).toBe(true);

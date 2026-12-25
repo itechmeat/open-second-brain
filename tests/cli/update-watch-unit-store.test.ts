@@ -20,7 +20,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -50,6 +50,12 @@ import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { vaultStoreRoot } from "../../src/core/store/store-paths.ts";
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
+import { shellWord } from "../../src/core/shell-quote.ts";
+import {
+  FakeLaunchd,
+  SteppedClock,
+  type LaunchdScript,
+} from "../core/install/fixtures/pulse-watch-unit.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
@@ -148,7 +154,7 @@ const ok = (stdout = ""): UnitCommandResult => ({ exitCode: 0, stdout, stderr: "
 
 /**
  * A service manager that records every command and answers for one unit,
- * active or not; with `lookupFails` its systemd lookup of the unit fails.
+ * active or not; with `lookupFails` its lookup of the unit fails.
  */
 function scriptedManager(unit: {
   active: boolean;
@@ -158,6 +164,8 @@ function scriptedManager(unit: {
   readonly calls: string[][];
 } {
   const calls: string[][] = [];
+  /** launchd was told to stop the agent and not yet to load it again. */
+  let unloaded = false;
   return {
     calls,
     run(argv) {
@@ -176,6 +184,13 @@ function scriptedManager(unit: {
         return ok();
       }
       const verb = rest[0] ?? "";
+      if (verb === "bootout" || verb === "bootstrap") unloaded = verb === "bootout";
+      if (verb === "print" && unit.lookupFails === true && rest[1]?.split("/").length === 3) {
+        return { exitCode: 1, stdout: "", stderr: "launchd is busy" };
+      }
+      if (verb === "print" && unloaded && rest[1]?.split("/").length === 3) {
+        return { exitCode: 113, stdout: "", stderr: "Could not find service" };
+      }
       if (verb === "print") {
         return ok(
           `\tstate = ${unit.active ? "running" : "not running"}\n\tpid = ${unit.pid ?? 0}\n`,
@@ -256,6 +271,8 @@ const FACTS = (platform: string) =>
     runtimeDir: null,
     serviceAnswers: () => false,
     answerWaitMs: 300,
+    shellWord,
+    clock: new SteppedClock(),
   }) as const;
 
 /** A unit the manager is asked about and cannot say whether it runs. */
@@ -269,6 +286,150 @@ const lookupFails = (): { active: boolean; pid: number | null; lookupFails: bool
 const unknownLine = (label: string, path: string, why: string): string =>
   `the ${label} ${path} is left as it is: ${why}; to run a store's service under a unit on ` +
   "purpose, run `o2b install --target <host> --apply` with that store's machine config";
+
+/** A machine whose unit runs this store's service of 2.3.0; `edited` is a unit this version writes anew. */
+function runningMachine(platform: string, edited: boolean) {
+  const machine = machineOnVaultStore(platform);
+  const place = installUnitOf(machine.dirs, machine.config, edited ? "/opt/older/o2b" : COMMAND);
+  const old = liveProcess();
+  writeServiceState(machine.store, old, "2.3.0");
+  return { machine, place, old };
+}
+
+/*
+ * Whether a service that ran under its unit before the update runs after
+ * both steps, the change of the unit and the restart: `lost` holds the
+ * sentence the update ends with 1 for, or `null`.
+ */
+describe.skipIf(!POSIX)("a service that ran before the update", () => {
+  const LAUNCHD_SERVICE = "gui/501/open-second-brain.pulse-watch";
+  const NOT_NEEDED = { need: "no", reason: "pulse_web is off" } as const;
+
+  const macCases: ReadonlyArray<{
+    readonly what: string;
+    readonly script: LaunchdScript;
+    readonly edited?: boolean;
+    readonly unneeded?: boolean;
+    readonly started?: false;
+    /** The end of the sentence, `LOAD` for the load command; `null` for a service that is not lost. */
+    readonly lost: string | null;
+  }> = [
+    { what: "runs again after a restart", script: {}, lost: null },
+    { what: "runs again after its unit changed", script: {}, edited: true, lost: null },
+    {
+      what: "is not loaded by the restart",
+      script: { failedLoads: 99 },
+      lost: "does not run after it: start it with `LOAD`",
+    },
+    {
+      what: "is not loaded after its unit changed",
+      script: { failedLoads: 99 },
+      edited: true,
+      lost: "does not run after it: start it with `LOAD`",
+    },
+    {
+      what: "is still ending when the wait is over",
+      script: { lingersMs: Infinity },
+      edited: true,
+      lost: `once \`launchctl print ${LAUNCHD_SERVICE}\` no longer finds it, start it with \`LOAD\``,
+    },
+    {
+      what: "is loaded and ends at once",
+      script: {},
+      started: false,
+      lost: `stop it with \`launchctl bootout ${LAUNCHD_SERVICE}\`, then start it with \`LOAD\``,
+    },
+    { what: "goes on because its stop was refused", script: { bootoutRefused: true }, lost: null },
+    { what: "is needed no more", script: {}, unneeded: true, lost: null },
+  ];
+  for (const { what, script, edited = false, unneeded = false, started: runs, lost } of macCases) {
+    test(`macOS: ${what}`, () => {
+      const { machine, place, old } = runningMachine("darwin", edited);
+      const facts = FACTS("darwin");
+      const launchd = new FakeLaunchd(facts.clock, {
+        ...script,
+        runs: old,
+        start: () => {
+          process.kill(old, "SIGKILL");
+          if (runs === false) return null;
+          const next = liveProcess();
+          writeServiceState(machine.store, next, "2.3.1");
+          return next;
+        },
+      });
+      const result = pulseWatchUpkeep({
+        store: machine.store,
+        configPath: machine.config,
+        dirs: machine.dirs,
+        runner: launchd,
+        dryRun: false,
+        ...facts,
+        ...(unneeded ? { need: NOT_NEEDED } : {}),
+      });
+      if (unneeded) expect(result.unit.action).toBe("removed");
+      if (lost === null) expect(result.lost).toBeNull();
+      else {
+        expect(result.lost).toEndWith(
+          lost.replace("LOAD", `launchctl bootstrap gui/501 ${shellWord(place.path)}`),
+        );
+      }
+      // Whatever failed, the agent is stopped once and its wait is not repeated.
+      expect(launchd.calls.filter((argv) => argv[1] === "bootout").length).toBeLessThanOrEqual(1);
+      expect(launchd.loadsWhileKnown).toEqual([]);
+    });
+  }
+
+  test("macOS: with no login session, a unit needed no more still goes", () => {
+    const machine = machineOnVaultStore("darwin");
+    const place = installUnitOf(machine.dirs, machine.config);
+    const result = pulseWatchUpkeep({
+      store: machine.store,
+      configPath: machine.config,
+      dirs: machine.dirs,
+      runner: { run: () => ({ exitCode: 112, stdout: "", stderr: "Could not find domain" }) },
+      dryRun: false,
+      ...FACTS("darwin"),
+      need: NOT_NEEDED,
+    });
+    expect([result.unit.action, existsSync(place.path)]).toEqual(["removed", false]);
+  });
+
+  test("Linux: lost only when systemd says that the unit is down", () => {
+    for (const [word, lost] of [
+      ["inactive", true],
+      ["failed", true],
+      ["activating", false],
+      ["active", false],
+    ] as const) {
+      const { machine, place, old } = runningMachine("linux", false);
+      let state = "active";
+      const runner: UnitCommandRunner = {
+        run(argv) {
+          if (argv[2] === "restart") {
+            process.kill(old, "SIGKILL");
+            state = word;
+          }
+          return ok(argv[2] === "show" ? `ActiveState=${state}\nMainPID=${old}\n` : "");
+        },
+      };
+      const result = pulseWatchUpkeep({
+        store: machine.store,
+        configPath: machine.config,
+        dirs: machine.dirs,
+        runner,
+        dryRun: false,
+        ...FACTS("linux"),
+      });
+      expect([word, result.lost]).toEqual([
+        word,
+        lost
+          ? "the service ran before this update and does not run after it: start it with " +
+            `\`systemctl --user restart ${place.name}\``
+          : null,
+      ]);
+    }
+  });
+});
 
 describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () => {
   for (const [platform, label] of [
@@ -299,6 +460,7 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
           runtimeDir: null,
           serviceAnswers: () => false,
           answerWaitMs: 300,
+          shellWord,
         });
         expect(result.unit).toEqual({
           action: "other-store",
@@ -542,6 +704,7 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
         runtimeDir: null,
         serviceAnswers: () => false,
         answerWaitMs: 300,
+        shellWord,
       });
       expect(result.unit).toEqual({
         action: "left",
@@ -635,11 +798,10 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
      */
     describe(`${platform}: the decision table`, () => {
       const OLD_COMMAND = "/opt/older/o2b";
-      /** The step for `machine` with `runner`; a failed lookup on launchd is a missing user id. */
+      /** The step for `machine` with `runner`. */
       const upkeep = (
         machine: Machine,
         runner: UnitCommandRunner,
-        failedLookup = false,
         configPath: string = machine.config,
       ) =>
         pulseWatchUpkeep({
@@ -649,7 +811,6 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
           runner,
           dryRun: false,
           ...FACTS(platform),
-          ...(failedLookup && platform === "darwin" ? { uid: null } : {}),
         });
       const loadCommand = platform === "linux" ? "restart" : "bootstrap";
 
@@ -731,7 +892,7 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
         const unitText = readFileSync(place.path, "utf8");
         writeServiceState(a.store, liveProcess(), "2.3.0");
         const runner = scriptedManager(lookupFails());
-        const result = upkeep(a, runner, true);
+        const result = upkeep(a, runner);
         expect(result.unit).toEqual({
           action: "left",
           kind: place.kind,
@@ -741,7 +902,9 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
             "whether it runs",
         });
         expect(result.restart.action).toBe("none");
-        expect(runner.calls.every((argv) => argv.includes("show"))).toBe(true);
+        expect(runner.calls.every((argv) => argv.includes("show") || argv.includes("print"))).toBe(
+          true,
+        );
         expect(readFileSync(place.path, "utf8")).toBe(unitText);
       });
 
@@ -776,7 +939,6 @@ describe.skipIf(!POSIX)("o2b update and a unit that serves another store", () =>
             runner,
             dryRun: false,
             ...FACTS(platform),
-            ...(state === "lookup fails" && platform === "darwin" ? { uid: null } : {}),
           });
           expect([state, result.unit.action]).toEqual([state, "other-store"]);
           expect(runner.calls).toEqual([]);

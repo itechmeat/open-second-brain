@@ -171,11 +171,14 @@ export function cliLinksReportOf(outcome: LauncherOutcome): CliLinksReport {
   };
 }
 
-/** The one line of `o2b update`'s text: `cli links: pointer <state> (<root>); <name> <outcome>, ...`. */
+/**
+ * The one line of `o2b update`'s text: `cli links: pointer <state> (<root>); <name> <outcome>, ...`,
+ * without the part of the entries when the step had none.
+ */
 export function describeCliLinks(report: CliLinksReport): string {
   const pointer = `pointer ${report.pointer}${report.root ? ` (${report.root})` : ""}`;
   const entries = report.entries.map((entry) => `${entry.name} ${entry.outcome}`).join(", ");
-  const line = `cli links: ${pointer}; ${entries}`;
+  const line = `cli links: ${pointer}${entries === "" ? "" : `; ${entries}`}`;
   return report.reason === null ? line : `${line} — ${report.reason}`;
 }
 

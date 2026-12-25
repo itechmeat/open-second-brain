@@ -3,7 +3,8 @@
  *
  * Exit codes:
  *   0  all targets updated or up-to-date
- *   1  runtime error
+ *   1  runtime error, or the pulse watch service ran under its unit before
+ *      the update and does not run after it
  *   2  usage error
  *   3  drift detected after update
  *   4  a registration changed by hand was kept (use `--force` to override);
@@ -36,7 +37,7 @@
  * left as it is with one line; then the upkeep of the unit (design
  * D10.1): installed while the machine needs the service, removed when it
  * does not; one line of the text and the `pulse_watch_unit` field of
- * `--json`, never the exit code.
+ * `--json`.
  *
  * Then an older watch service its unit runs (design D7.6): restarted only
  * when the unit is this product's, active, runs the process the store's
@@ -44,7 +45,12 @@
  * update's (none counts as older); `restarted` only once the new state
  * names this update's version. Every other case is left as it is with one
  * line saying what was found and what the owner can run; the line and
- * the `pulse_watch_restart` field of `--json`, never the exit code.
+ * the `pulse_watch_restart` field of `--json`.
+ *
+ * The two steps change the exit code in one case: the service ran under
+ * its unit before both and does not run after them. Then a line on
+ * stderr names the command that starts it and the run ends with 1. A
+ * service stopped because the machine needs it no more is no such case.
  *
  * Last, the machine config's permissions (POSIX only): a regular file that
  * grants group or other users any access keeps only its owner's read and
@@ -103,7 +109,7 @@ import {
   type SharedUpdateReport,
 } from "./shared-update.ts";
 import { isWindows } from "../core/runtime/index.ts";
-import { platformWord } from "../core/shell-quote.ts";
+import { platformWord, shellWord } from "../core/shell-quote.ts";
 import type { PlatformDirsEnv } from "../core/paths/index.ts";
 
 interface ParsedUpdateArgs {
@@ -399,6 +405,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
     dryRun: args.dryRun,
     running: OPEN_SECOND_BRAIN_VERSION,
+    shellWord,
   });
   const watchUnit = watch.unit;
   const watchRestart = watch.restart;
@@ -421,6 +428,8 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     sharedMcp,
     args.json,
   );
+
+  if (watch.lost !== null) process.stderr.write(`error: pulse watch service: ${watch.lost}\n`);
 
   if (result.targets.some((t) => t.kind === "user-modified-block")) return 4;
 
@@ -445,5 +454,5 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     }
   }
 
-  return result.targets.some((t) => t.status === "error") ? 1 : 0;
+  return watch.lost !== null || result.targets.some((t) => t.status === "error") ? 1 : 0;
 }

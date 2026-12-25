@@ -68,7 +68,9 @@ function fakePrograms(): { readonly bin: string; readonly log: string } {
   symlinkSync(process.execPath, join(bin, "bun"));
   for (const name of ["systemctl", "launchctl", "o2b"]) {
     const script = join(bin, name);
-    writeFileSync(script, `#!/bin/sh\nprintf '%s %s\\n' '${name}' "$*" >> '${log}'\n`);
+    // launchd loads nothing here, so it knows no service of a domain (`print gui/<uid>/<label>`).
+    const unknown = name === "launchctl" ? 'case "$*" in "print gui/"*/*) exit 113;; esac\n' : "";
+    writeFileSync(script, `#!/bin/sh\nprintf '%s %s\\n' '${name}' "$*" >> '${log}'\n${unknown}`);
     chmodSync(script, 0o755);
   }
   return { bin, log };
