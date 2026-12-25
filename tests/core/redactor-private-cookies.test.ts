@@ -50,6 +50,16 @@ describe.each([...ORDERS])("%s", (_, hide) => {
     `password: ${LOGIN} <private>\n${WORDS}\n</private>`,
     `password: ${REGION}${LOGIN}`,
     `password=${REGION}${LOGIN}`,
+    `requestCookie: <private>${WORDS}=</private>${LOGIN}; b=c`,
+    `cookie_header=sid=${LOGIN}; <private>${WORDS}=</private>${LOGIN}`,
+    `SESSION_COOKIE=<private>${WORDS}</private>=${LOGIN}; b=c`,
+    `{"requestCookie":"<private>${WORDS}=</private>${LOGIN}"}`,
+    `curl -HCookie:<private>${WORDS}=</private>${LOGIN} u`,
+    `**Cookie:** <private>${WORDS}=</private>${LOGIN}`,
+    `**Cookie:** sid=${LOGIN}; <private>${WORDS}=</private>${LOGIN}`,
+    `| Cookie | <private>${WORDS}=</private>${LOGIN} |`,
+    `Cookie: sid=${LOGIN};\n  <private>${WORDS}=</private>${LOGIN}`,
+    `SECRET_KEY=Cookie: <private>${WORDS}=</private>${LOGIN}; b=${LOGIN}`,
   ])("%s", (text) => {
     const out = hide(text);
     expect(out).not.toContain(WORDS);
@@ -99,6 +109,23 @@ test("an object's cookie is one with its region or without it", () => {
   }
 });
 
+test("a member named as a cookie by a longer word is hidden with a private name", () => {
+  const cookie = `<private>${WORDS}=</private>${LOGIN}`;
+  for (const key of [
+    "requestCookie",
+    "cookie_header",
+    "SESSION_COOKIE",
+    `${"a-".repeat(80)}Cookie`,
+  ]) {
+    expect(redactStructured({ [key]: cookie }).value).toEqual({ [key]: "***REDACTED***" });
+  }
+});
+
+test("a header glued to a flag leaves the next cookie its name", () => {
+  const next = `Cookie: <private>${WORDS}=</private>${LOGIN}`;
+  expect(redactRawOutput(`curl -HCookie:sid=${LOGIN}"${next}\n`)).not.toContain(LOGIN);
+});
+
 test("a private name does not take the start of the cookie behind it", () => {
   for (const cookie of [`Cookie: sid=${LOGIN}`, `-b sid=${LOGIN}`, `{"Cookie":"sid=${LOGIN}"}`]) {
     expect(redactRawOutput(`curl -b sid=a; <private>n</private>/${cookie}`)).not.toContain(LOGIN);
@@ -127,7 +154,14 @@ describe("a header whose names are all private ends with the word of its value",
 });
 
 test("a private part beside a cookie word is no cookie", () => {
-  for (const text of [`Cookie: ${REGION}`, `Cookie: ${REGION}, sugar`, `curl -b ${REGION} u`]) {
+  for (const text of [
+    `**Cookie:** ${REGION} is fine`,
+    `| Cookie | ${REGION} |`,
+    `requestCookie: ${REGION}, sugar`,
+    `Cookie: ${REGION}`,
+    `Cookie: ${REGION}, sugar`,
+    `curl -b ${REGION} u`,
+  ]) {
     expect(redactRawOutput(text)).toBe(stripPrivateRegions(text));
   }
 });

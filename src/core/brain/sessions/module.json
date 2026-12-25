@@ -81,6 +81,10 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
+      "imports": "core/redactor.ts",
+      "until": "core/egress claims this file and the import uses its door"
+    },
+    {
       "imports": "core/sources/ingest/content-manifest.ts",
       "until": "core/sources claims this file and the import uses its door"
     },
