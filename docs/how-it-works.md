@@ -855,9 +855,12 @@ The project is the one every record is filed under: the project link of
 the folder, else the repository. A folder that has neither gets no block,
 and records that name no project are left out, as are handoffs and digests
 known to be of another repository of the same name; notes and decisions
-are told apart by the project's name alone. Handoffs and digests marked private, and everything in the
-private partition, are never shown; a session that left only such a record
-is not shown by its notes either. Notes and decisions join a session by
+are told apart by the project's name alone. Handoffs and digests marked
+private, and everything in the private partition, are never shown; a
+session that left only such a record is not shown by its notes either, and
+once you mark a handoff private, no other handoff or digest of its session
+is shown. A vault without a store has no partitions: what names a private
+page is left out there by the same rule. Notes and decisions join a session by
 the stamp of the session that wrote them, so those of a host that names no
 session to its MCP server are not shown (`OPEN_SECOND_BRAIN_SESSION_ID`
 gives them one).
@@ -891,8 +894,9 @@ Staging then leaves one small file in this device's state folder
 it once the line is written. Of two sessions that start together one
 reports. A start that is stopped in between leaves the report to a later
 one, a minute later at the earliest, so a report can come twice and none is
-lost. A write that is private is
-reported without its path and its reason. Pages staged in bulk while a
+lost. A write that is private, or became private while it waited, is
+reported without its path and its reason; so is one whose page is no
+longer in its place or whose rejection names a private page. Pages staged in bulk while a
 source is taken apart are not reported, and an entry nobody settles in 90
 days is forgotten at the agent's next start. While the reports are off, or
 when that agent starts here no more, its files stay until you delete the

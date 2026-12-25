@@ -7,7 +7,12 @@
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { openNotes, type SettledRow, type StagedWrite } from "../../src/core/brain/notes/index.ts";
+import {
+  openNotes,
+  type SettledRow,
+  type SettledWrite,
+  type StagedWrite,
+} from "../../src/core/brain/notes/index.ts";
 
 export const settlement = await openNotes().settlement();
 
@@ -65,12 +70,14 @@ export function wholeStart(
   folder: string,
   rows: ReadonlyArray<SettledRow>,
   now: number,
+  isPrivate: (write: SettledWrite) => boolean = () => false,
 ): string | null {
   let text: string | null = null;
   for (const step of settlement.settledWriteReport({
     folder,
     rows: () => rows,
     now: () => new Date(now),
+    private: isPrivate,
   })) {
     if (step.step === "print") text = step.text;
   }

@@ -7,10 +7,12 @@
  * On a store the last bytes of each shard of the present and the previous
  * month are read. What is shown comes from the shared partition alone. Of
  * the handoffs and digests of the private one only their session and time
- * are taken, and only when there are events a snapshot could show: that a
- * session left a private record still counts. On a vault without a store,
- * the pages and ledger files the store replaces are read, bounded the same
- * way; a page marked private is handed on as such.
+ * are taken, and only when there is something of this project to show: that a
+ * session left a private record still counts, and where that cannot be known
+ * no handoff and no digest is shown. On a vault without a store, the pages
+ * and ledger files the store replaces are read, bounded the same way. What a
+ * store would keep in its private partition is judged by the same rule: a
+ * handoff or a digest is handed on as private, an event is left out.
  *
  * Every part may be cut short by the deadline or an unreadable file. What
  * was not read is then unknown, and `recordsSince` says from when on the
@@ -20,9 +22,9 @@
 import { closeSync, constants, fstatSync, openSync, readdirSync, readSync } from "node:fs";
 import { join } from "node:path";
 
-import { continuityLogDir } from "../../src/core/audit/continuity/store.ts";
+import { continuityLogDir, vaultContentJudge } from "../../src/core/audit/continuity/store.ts";
 import { listLogShardFiles, readLogDay } from "../../src/core/brain/log-jsonl.ts";
-import { isOwnRegularFile, readOwnRegularFile } from "../../src/core/fs/index.ts";
+import { readOwnRegularFile } from "../../src/core/fs/index.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
   isTombstoned,
@@ -76,6 +78,8 @@ export interface ResumeReadInput {
   /** The brain store, or the vault of a machine that has none in use. */
   readonly from: { readonly kind: "store" } | { readonly kind: "vault"; readonly vault: string };
   readonly device: string;
+  /** The key of the project whose records and events may be shown. */
+  readonly project: string;
   readonly now: Date;
   /** Epoch milliseconds after which no read is started or continued. */
   readonly deadline: number;
@@ -101,10 +105,13 @@ export function readResumeFacts(input: ResumeReadInput): ResumeReads {
   const digests = part(read.digests);
   // Without the whole tail a session's end may be missing from it.
   const told = events.since === null ? [] : events.values;
-  // Last, so that it takes no time from what is shown.
-  const hidden = told.length === 0 ? NOTHING_HIDDEN : part(read.hidden);
+  const shown = [...handoffs.values, ...digests.values];
+  const ofProject = shown.some((record) => record.project === input.project);
+  const hidden = told.length === 0 && !ofProject ? NOTHING_HIDDEN : part(read.hidden);
   return {
-    records: [...handoffs.values, ...digests.values, ...hidden.values],
+    // A handoff its owner made private holds back what its session wrote
+    // later: not known, none may be shown.
+    records: hidden.since === null ? [] : [...shown, ...hidden.values],
     recordsSince: [handoffs.since, digests.since, hidden.since].reduce((a, b) =>
       a === null || b === null ? null : later(a, b),
     ),
@@ -335,6 +342,15 @@ function eventOf(timestamp: unknown, type: unknown, body: unknown): ResumeEvent 
 function vaultParts(input: ResumeReadInput, vault: string): Parts {
   const { device, now, parse } = input;
   const checkpoint = checkpointOf(input);
+  // Only what the block may show is judged: a link that is no path walks the
+  // vault once for the names of its notes.
+  const belongsInPrivate = vaultContentJudge(vault);
+  const judged = (record: ResumeRecord | null, content: unknown): ResumeRecord[] => {
+    if (record === null) return [];
+    if (record.private || record.project !== input.project) return [record];
+    checkpoint();
+    return [{ ...record, private: belongsInPrivate(content) }];
+  };
   return {
     handoffs: () => {
       const dir = join(vault, "Brain", HANDOFF_LANE);
@@ -351,7 +367,7 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
         whole &&= text !== null;
         if (text === null) return [];
         const [fields, body] = parseFrontmatterTextWithNotices(text);
-        return handoffOf(fields, body, parse) ?? [];
+        return judged(handoffOf(fields, body, parse), { fields, body });
       });
       // A page is named by its day: those of the last day read may be cut.
       const last = names.length > read.length ? read.at(-1)!.slice(0, 10) : null;
@@ -372,9 +388,12 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
         if (unread !== undefined) throw new Error(unread.message);
         return day.entries.flatMap((entry) => {
           if (namesPrivateDecision(vault, entry.body)) return [];
-          return (
-            eventOf(entry.timestamp, entry.eventType, { agent: entry.agent, ...entry.body }) ?? []
-          );
+          const body = { agent: entry.agent, ...entry.body };
+          const event = eventOf(entry.timestamp, entry.eventType, body);
+          if (event === null) return [];
+          if (event.text === null || event.project !== input.project) return [event];
+          checkpoint();
+          return belongsInPrivate(body) ? [] : [event];
         });
       });
       return { values, since: from };
@@ -393,8 +412,8 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
         for (const line of tail.lines) {
           first ??= /"createdAt":"([^"]+)"/.exec(line)?.[1] ?? null;
           if (!line.includes(DIGEST_KIND)) continue;
-          const record = parse.digestRecord(parsed(line));
-          if (record !== null) values.push(record);
+          const row = parsed(line);
+          values.push(...judged(parse.digestRecord(row), row));
         }
         if (tail.cut) {
           if (first === null) throw new Error(`${name} has no line in its newest part`);
@@ -408,14 +427,14 @@ function vaultParts(input: ResumeReadInput, vault: string): Parts {
   };
 }
 
-/** Whether an event is of a decision whose page is marked private. */
+/** Whether an event is of a decision whose page is marked private, or not there to tell. */
 function namesPrivateDecision(vault: string, body: Readonly<Record<string, unknown>>): boolean {
   const link = body["decision"];
   const id = typeof link === "string" ? /^\[\[([^\]/\\|]+)\]\]$/.exec(link)?.[1] : undefined;
   if (id === undefined) return false;
   const path = join(vault, "Brain", "decisions", `${id}.md`);
   const text = readOwnRegularFile(path, PAGE_MAX_BYTES, { whole: true });
-  if (text === null) return isOwnRegularFile(path);
+  if (text === null) return true;
   return remoteDenyVisibilityTokens(parseFrontmatterTextWithNotices(text)[0]).includes(
     REMOTE_DENY_VISIBILITY_TOKEN,
   );

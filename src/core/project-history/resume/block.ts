@@ -29,10 +29,24 @@ interface Section {
   readonly lines: ReadonlyArray<string>;
 }
 
-/** The block, or `null` when nothing is known beyond the project's name. */
+/**
+ * The block, or `null` when nothing is known beyond the project's name. A
+ * session one of whose handoffs is private has none of its records shown: a
+ * later one says again what its owner has hidden.
+ */
 export function resumeBlock(facts: ResumeFacts): string | null {
   const { checkout } = facts;
-  const shown = facts.records.filter((record) => mayShow(record, facts));
+  const withheld = new Set(
+    facts.records.flatMap((record) =>
+      record.private && record.kind === "handoff" && record.session !== null
+        ? [record.session]
+        : [],
+    ),
+  );
+  const shown = facts.records.filter(
+    (record) =>
+      mayShow(record, facts) && (record.session === null || !withheld.has(record.session)),
+  );
   const newest = latest(shown);
   const snapshot = sessionSnapshot(facts, newest?.at ?? null);
   const sections: Section[] = [];

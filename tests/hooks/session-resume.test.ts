@@ -4,11 +4,20 @@
  * told of its project, and when it is told nothing.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 
 import { appendSessionSummary } from "../../src/core/brain/session-summary.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
+import { recordDecision } from "../../src/core/commitments/decisions/record.ts";
 import { readDeviceId } from "../../src/core/config.ts";
 import { writeHandoffNote } from "../../src/core/delivery/handoff.ts";
 import { openProjectHistory } from "../../src/core/project-history/index.ts";
@@ -357,6 +366,101 @@ for (const over of ["store", "vault"] as const) {
       const block = await start();
       expect(block).toContain("Newest commits:");
       expect(block).not.toContain("secret");
+    });
+
+    /** A page of the vault, held back by its own mark. */
+    function privatePage(name: string): string {
+      const path = join(env.vault, "Daily", `${name}.md`);
+      mkdirSync(join(env.vault, "Daily"), { recursive: true });
+      writeFileSync(path, "---\nvisibility: private\n---\nbody\n");
+      return path;
+    }
+
+    test("a note, a digest and a handoff that name a private page say nothing of it", async () => {
+      privatePage("clinic");
+      await note(90, "asked about [[Daily/clinic]] results");
+      await note(89, "rang [[clinic]] again");
+      await note(88, "a plain step");
+      const noted = (await start()) ?? "";
+      expect(noted).toContain("a plain step");
+      expect(noted).not.toContain("clinic");
+
+      appendSessionSummary(env.vault, {
+        sessionId: "session-digest",
+        request: "write up [[Daily/clinic]]",
+        nextSteps: ["finish [[clinic]]"],
+        project: "app-one",
+        createdAt: ago(60).toISOString(),
+      });
+      await handoff(50, "write up [[clinic]]", { session: "session-handoff" });
+      const recorded = (await start()) ?? "";
+      expect(recorded).toContain("Newest commits:");
+      expect(recorded).not.toMatch(/clinic|write up/);
+
+      await handoff(40, "tidy [[a page nobody wrote]]", { session: "session-open" });
+      expect(await start()).toContain("Request: tidy [[a page nobody wrote]]");
+    });
+
+    test("a session whose handoff the owner made private has no later handoff or digest shown", async () => {
+      const path = await handoff(30 * 60, "a hidden plan");
+      const [fields, body] = parseLanePage(env.vault, path);
+      writeLanePage(env.vault, path, { ...fields, visibility: "private" }, body, {
+        overwrite: true,
+      });
+      const later = await handoff(60, "a hidden plan");
+      expect(later).not.toBe(path);
+      appendSessionSummary(env.vault, {
+        sessionId: EARLIER,
+        request: "a hidden plan",
+        project: "app-one",
+        createdAt: ago(50).toISOString(),
+      });
+      const block = (await start()) ?? "";
+      expect(block).toContain("Newest commits:");
+      expect(block).not.toMatch(/hidden|Last (?:handoff|digest)/);
+      await handoff(120, "the plan of another", { session: "session-other" });
+      expect(await start()).toContain("Request: the plan of another");
+    });
+
+    test.if(over === "vault")(
+      "a private decision stays unsaid once its page is gone from its place",
+      async () => {
+        recordDecision(env.vault, {
+          title: "Which clinic",
+          chosen: "north ward",
+          assumption: "it is near",
+          agent: "agent-a",
+          now: ago(60),
+          visibility: ["private"],
+          origin: { project: "app-one", writerSession: sessionKey(EARLIER) },
+        });
+        await note(59, "a plain step");
+        expect(await start()).not.toContain("clinic");
+        mkdirSync(join(env.vault, "Archive"), { recursive: true });
+        const decisions = join(env.vault, "Brain", "decisions");
+        const [page] = readdirSync(decisions).filter((name) => name.endsWith(".md"));
+        renameSync(join(decisions, page!), join(env.vault, "Archive", "moved.md"));
+        const block = await start();
+        expect(block).toContain("a plain step");
+        expect(block).not.toMatch(/clinic|ward/);
+      },
+    );
+
+    test("a file of the vault that is gone is not named, a file of the code beside it is", async () => {
+      const around = checkout(env.parent, remote("around"), "main");
+      const project = "around";
+      const gone = privatePage("clinic");
+      unlinkSync(gone);
+      const code = join(around, "tool.ts");
+      await handoff(60, "the tidying", { project, dir: around, wrote: code });
+      // The folder of the fixture is no longer the temp root, which is no project.
+      const temp = join(env.parent, "home");
+      const inRepository = { env: { TMPDIR: temp, TEMP: temp, TMP: temp } };
+      expect(await start(around, inRepository)).toContain("Files it names that are gone: tool.ts.");
+      await handoff(50, "the tidying", { project, dir: around, wrote: gone, session: "second" });
+      const block = await start(around, inRepository);
+      expect(block).toContain("Request: the tidying");
+      expect(block).not.toMatch(/clinic|gone/);
     });
 
     test("turned off, with the prompt memory deferred, in a child session and in an automated run it says nothing", async () => {

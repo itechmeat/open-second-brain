@@ -73,6 +73,7 @@ const read = (over: "store" | "vault", vault: string, now = new Date()) =>
     now,
     deadline: Date.now() + 60_000,
     parse,
+    project: "app-one",
   });
 
 /** More than a start reads of one shard, appended to that of `device` for this month. */
@@ -118,6 +119,18 @@ describe("the reads of a session start", () => {
     expect(read("store", vault).records.map((record) => record.request)).toEqual(["the plan"]);
     const month = new Date().toISOString().slice(0, 7);
     const shard = join(partitionDir(storeRoot, "shared"), "events", OTHER, `${month}.jsonl`);
+    mkdirSync(dirname(shard), { recursive: true });
+    writeFileSync(shard, 'not json\n{"v":1}\n');
+    const facts = read("store", vault);
+    expect(facts.records).toEqual([]);
+    expect(facts.recordsSince).toBeNull();
+  });
+
+  test("with the private records unread no handoff is shown, for its owner may have hidden an earlier one", () => {
+    const { vault, storeRoot } = machine("store");
+    handoff(vault, "session-a", "the plan");
+    const month = new Date().toISOString().slice(0, 7);
+    const shard = join(partitionDir(storeRoot, "private"), "events", OTHER, `${month}.jsonl`);
     mkdirSync(dirname(shard), { recursive: true });
     writeFileSync(shard, 'not json\n{"v":1}\n');
     const facts = read("store", vault);

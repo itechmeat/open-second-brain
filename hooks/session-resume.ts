@@ -122,6 +122,7 @@ async function projectBlock(
     { sessionKey, sessionStamp },
     { existsSync, realpathSync },
     { relative, sep },
+    { pathIsInside },
   ] = await Promise.all([
     import("../src/core/project-history/index.ts"),
     import("../src/core/store/store-only.ts"),
@@ -129,6 +130,7 @@ async function projectBlock(
     import("../src/core/text/index.ts"),
     import("node:fs"),
     import("node:path"),
+    import("../src/core/path-safety.ts"),
   ]);
   const history = await openProjectHistory().groups("repository", "resume");
   const project = place.identity;
@@ -166,6 +168,7 @@ async function projectBlock(
   const reads = readResumeFacts({
     from: isStoreOnly({ vault }) ? { kind: "store" } : { kind: "vault", vault: target.vault },
     device: device ?? "",
+    project: project.key,
     now,
     deadline,
     parse: history,
@@ -185,7 +188,8 @@ async function projectBlock(
       root: inRepository ? checkout : null,
       branches: () => history.readLocalBranches(cwd, late()),
       holdsCommit: (id) => history.holdsCommit(cwd, id, late()),
-      gone: (path) => !existsSync(path),
+      // Whether a page of the vault that is gone was private cannot be told.
+      gone: (path) => !pathIsInside(path, target.vault) && !existsSync(path),
     },
     ...reads,
   });

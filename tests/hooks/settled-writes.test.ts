@@ -6,7 +6,14 @@
  * Over a store and over a vault; off by default.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { openNotes } from "../../src/core/brain/notes/index.ts";
@@ -15,6 +22,7 @@ import {
   REVIEW_LANE,
   TRANSPORT_REACH,
 } from "../../src/core/paths/index.ts";
+import { parseLanePage, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { storesStateDir } from "../../src/core/store/store-paths.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -33,7 +41,7 @@ const AGENT = "agent-one";
 const APPROVAL = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_ENABLED";
 const AGENT_NAME = "VAULT_AGENT_NAME";
 
-const { applyPendingLane, rejectPendingLane } = await openNotes().pending();
+const { applyPendingLane, listPendingPages, rejectPendingLane } = await openNotes().pending();
 
 const savedApproval = process.env[APPROVAL];
 const savedName = process.env[AGENT_NAME];
@@ -291,6 +299,46 @@ for (const over of ["store", "vault"] as const) {
       const said = (await start()) ?? "";
       expect(said.match(/Settled: a private note, staged [\d-]+, was rejected\./g)).toHaveLength(2);
       expect(said).not.toMatch(/clinic/i);
+    });
+
+    test("what became private after it was staged is reported without its path and its reason", async () => {
+      askForReports();
+      const pages = ["Marked", "Published", "Moved"];
+      const [marked, published, moved] = await Promise.all(
+        pages.map((name) => stage(`Notes/${name}.md`)),
+      );
+      const { entries } = listPendingPages(env.vault, REVIEW_LANE.notes);
+      const { path } = entries.find(({ id }) => id === marked)!;
+      const [fields, body] = parseLanePage(env.vault, path);
+      writeLanePage(env.vault, path, { ...fields, visibility: "private" }, body, {
+        overwrite: true,
+      });
+      reject(marked!, "about the illness");
+      apply(published!);
+      writeFileSync(
+        join(env.vault, "Notes", "Published.md"),
+        "---\nvisibility: private\n---\nbody\n",
+      );
+      apply(moved!);
+      renameSync(join(env.vault, "Notes", "Moved.md"), join(env.vault, "elsewhere.md"));
+      const said = (await start()) ?? "";
+      expect(
+        said.match(/Settled: a private note, staged [\d-]+, was (?:rejected|applied)\./g),
+      ).toEqual(expect.arrayContaining([expect.stringContaining("rejected")]));
+      expect(said.match(/a private note/g)).toHaveLength(3);
+      expect(said).not.toMatch(/Marked|Published|Moved|illness/);
+    });
+
+    test("a rejection whose reason names a private page is reported without the reason and the path", async () => {
+      askForReports();
+      mkdirSync(join(env.vault, "Daily"), { recursive: true });
+      writeFileSync(join(env.vault, "Daily", "clinic.md"), "---\nvisibility: private\n---\nx\n");
+      reject(await stage("Notes/One.md"), "repeats [[Daily/clinic]] on the visit");
+      reject(await stage("Notes/Two.md"), "repeats [[clinic]]");
+      reject(await stage("Notes/Three.md"), "Daily/clinic.md");
+      const said = (await start()) ?? "";
+      expect(said.match(/Settled: a private note, staged [\d-]+, was rejected\./g)).toHaveLength(3);
+      expect(said).not.toMatch(/clinic|visit|Notes/);
     });
 
     test("a batch, a stub and a source page register, the entity pages of an extraction do not", async () => {

@@ -79,6 +79,7 @@ export interface NotesPendingGroup extends Pick<
   | "listPendingLane"
   | "listPendingPages"
   | "rejectPendingLane"
+  | "settledEntryIsPrivate"
   | "stageForReview"
 > {}
 
@@ -304,6 +305,7 @@ export function openNotes(): NotesHandle {
         listPendingLane: pendingLanes.listPendingLane,
         listPendingPages: pendingLanes.listPendingPages,
         rejectPendingLane: pendingLanes.rejectPendingLane,
+        settledEntryIsPrivate: pendingLanes.settledEntryIsPrivate,
         stageForReview: pendingLanes.stageForReview,
       };
     },

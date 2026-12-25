@@ -41,7 +41,7 @@ The selection and the rendering are pure functions of a new group `resume` behin
 In this order, each only when known:
 
 1. `Project <name>, branch <branch>.`
-2. The newest record of earlier work: the handoff or digest of this project with the latest time, never one marked private and never one of another repository of the same name (both have a remote, and the two differ; a value without a remote may be of the time before the repository had one). One line with its kind, its time and its agent, one line on the checkout (D4), its request in one line, up to three next steps.
+2. The newest record of earlier work: the handoff or digest of this project with the latest time, never one marked private, never one of a session that has a private handoff (a later one repeats what its owner has hidden), and never one of another repository of the same name (both have a remote, and the two differ; a value without a remote may be of the time before the repository had one). One line with its kind, its time and its agent, one line on the checkout (D4), its request in one line, up to three next steps.
 3. Instead of 2, when the newest session of this project left neither: the snapshot of that session (D5). No older record follows it.
 4. The newest commit subjects of the checkout, at most five, each `<short id> <date> <subject>` with the subject cut at 72 characters.
 
@@ -70,7 +70,7 @@ The comparison is one pure function over the record and the checkout. It states 
 - `Recorded at the same commit.`
 - `Recorded at <old>; this checkout is at <new>.`, with `, a commit this checkout does not hold` where that is so.
 - `Recorded on branch <a>; this checkout is on <b>.` The recorded name is found by hashing the local branch names, with the repository value the record holds, which is done only when the two differ; when none fits, the line says `on another branch`.
-- `Files it names that are gone: ...`, at most five of the files a handoff names, only for a record of this device and this branch, and only for absolute paths below the checkout: the folder a relative path belongs to is not recorded.
+- `Files it names that are gone: ...`, at most five of the files a handoff names, only for a record of this device and this branch, and only for absolute paths below the checkout and outside the vault: the folder a relative path belongs to is not recorded, and whether a page of the vault that is gone was private cannot be told.
 - `Written on another device.`
 
 A record without `workspace` leads to no such line.
@@ -86,7 +86,8 @@ The hook reads a bounded tail of this device's log. Eligibility comes first and 
 - A handoff or digest of that session replaces the snapshot, a private one too, of which the block then says nothing.
 - With a recorded end, the snapshot is shown at once. Without one, only when the session has been silent for `RESUME_SILENCE_MS` = 30 minutes, and it says `last seen <time>, no end recorded; it may still be running`, with the name of the agent. It never says that a session crashed.
 - It shows the newest five events that have a text, oldest first, each one line of at most 160 characters with its time and kind.
-- Events of the private partition are never read. Of its handoffs and digests the hook takes the session and the time alone, after everything it may show is read and only when there are events a snapshot could show; what it could not read of them leaves no snapshot and costs nothing else. Events without a stamp belong to no session and are not shown.
+- Events of the private partition are never read. Of its handoffs and digests the hook takes the session and the time alone, after everything it may show is read and only when there is an event, a handoff or a digest of this project; what it could not read of them leaves no snapshot, handoff or digest and costs nothing else.
+- On a vault without a store nothing has been put apart yet: what a store would keep in its private partition is judged by the rule its writers use. A handoff, digest or event of this project that names a private page or carries a private region is not shown, and neither is a decision whose page is private or not in its place. Events without a stamp belong to no session and are not shown.
 - Where the reads cannot tell whether the session left a record (the tail of the digests or handoffs begins after the session's first known event, a shard cannot be read, the time ran out), there is no snapshot.
 
 Sessions of a host that does not name its session to the tool server leave no stamp and so no snapshot; `OPEN_SECOND_BRAIN_SESSION_ID` gives them one.
@@ -117,7 +118,7 @@ The resolution row of the decision ledger, which a settling writes last, carries
 4. prints `Settled: note "<target>", staged <date>, was rejected: <reason>`, at most three lines and a count of the rest, which stay registered;
 5. deletes the claim once the text is written to standard output.
 
-Two sessions that start together report once. A crash between 3 and 5 repeats the report, never loses it. A private entry is reported as `a private note`, without path or reason.
+Two sessions that start together report once. A crash between 3 and 5 repeats the report, never loses it. A private entry is reported as `a private note`, without path or reason. Whether it is private is asked twice: at the staging, so that the path is not written down, and again when the report is made, for the page may have been marked since. The second time a page that is not there any more counts as private, and so does an entry whose reason names a private page.
 
 The interest lies under the name the tool server or the command staged with, so the hook has to look under the same one. Claude Code resolves one name on both sides, and the Grok adapter installs its hooks with the name of its servers. The Codex adapter gives only the servers a name, made from `agent_name`; the hook makes the same name from the same value when the start is Codex's. Codex gives its transcript as null for a session it does not keep; such a start cannot be told from another host's and takes nothing. Two cases are not followed. Codex servers registered by hand under another name: their reports are never given. A write the `o2b` command stages inside Codex: it lies under the plain name, so a start of Claude Code reports it, and one of Codex only when `agent_name` already is Codex's own. An interest is deleted only by a start of its own agent with the reports on, so the files of a name no start looks under stay until they are deleted by hand; the data inventory of `o2b install` names the folder.
 
@@ -169,7 +170,7 @@ The hourly pass of `view-render` reads the whole store before its limit applies 
 | D8, D9 | `core/audit/log-days.ts`, store readers | none | no new import |
 | D10 | `core/view` | none for the pass; the start loads half of what it did | the pin of the hook |
 
-New writes to disk, each with its census line: the interest file and its claim (D7), the detached start (D10). New reader of private pages: the hook's own reads take the session and the time of a private handoff or digest, never its text, so that the notes of that session are not shown in its place; everything shown comes from the shared partition.
+New writes to disk, each with its census line: the interest file and its claim (D7), the detached start (D10). New reader of private pages: the hook's own reads take the session and the time of a private handoff or digest, never its text, so that the notes of that session are not shown in its place; everything shown comes from the shared partition, or from a vault without a store by the rule that fills it. The report of a settled write reads the page it was published as, or the retired copy, to tell whether its path may be said.
 
 Rebuilt: the Codex mirrors, the feature catalogue, the plugin surface snapshot, the package list, the boundary records, the OpenClaw bundle where a bundled file changed, the vendored Hermes schemas if a tool text changed. The store golden changes only where its scenario writes a handoff, a digest or a note from a repository.
 

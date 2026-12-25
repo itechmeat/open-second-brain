@@ -102,6 +102,23 @@ describe("the report of settled writes", () => {
     expect(wholeStart(settled, rows, STAGED_AT + 200 * DAY)).toContain("was applied");
   });
 
+  test("a write that is private by now, or cannot be judged, is told without its path and its reason", () => {
+    const judges = [
+      () => true,
+      () => {
+        throw new Error("no answer");
+      },
+    ];
+    for (const judge of judges) {
+      const here = folder();
+      settlement.recordPendingInterest(here, stagedWrite());
+      const rows = [settledRow(stagedWrite().id, 60, "rejected", "too long")];
+      expect(lines(wholeStart(here, rows, STAGED_AT + DAY, judge))).toEqual([
+        "Settled: a private note, staged 2026-06-10, was rejected.",
+      ]);
+    }
+  });
+
   test("the ledger is asked only with an open interest, from the oldest staging on", () => {
     const here = folder();
     const asked: Date[] = [];
@@ -113,6 +130,7 @@ describe("the report of settled writes", () => {
           return [];
         },
         now: () => new Date(STAGED_AT + DAY),
+        private: () => false,
       })) {
         throw new Error("nothing is settled");
       }

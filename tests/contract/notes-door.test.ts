@@ -100,13 +100,14 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "listPendingLane",
       "listPendingPages",
       "rejectPendingLane",
+      "settledEntryIsPrivate",
       "stageForReview",
     ],
     types: ["PendingViewGuard"],
   },
   "./pending/settlement.ts": {
     values: ["interestFolder", "recordPendingInterest", "settledWriteReport"],
-    types: ["SettledRow", "StagedWrite", "StagedWritePort"],
+    types: ["SettledRow", "SettledWrite", "StagedWrite", "StagedWritePort"],
   },
   "./prompt-prefix.ts": {
     values: [
@@ -236,8 +237,8 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 79;
-const TYPE_COUNT = 60;
+const MEMBER_COUNT = 80;
+const TYPE_COUNT = 61;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;
 /** The compiler codes of an import of a name a module does not export. */

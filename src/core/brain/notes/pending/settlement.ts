@@ -55,6 +55,22 @@ export interface SettledReportInput {
   /** The rows of the decision ledger from `since` on, oldest first; asked only with an open interest. */
   readonly rows: (since: Date) => ReadonlyArray<SettledRow>;
   readonly now: () => Date;
+  /**
+   * Whether a settled write is to be reported without its path and reason:
+   * it was open when it was staged, and may not be any more. Asked after the
+   * `claimed` step, and a failure of it counts as yes.
+   */
+  readonly private: (write: SettledWrite) => boolean;
+}
+
+/** A settled write as it would be reported. */
+export interface SettledWrite {
+  readonly id: string;
+  /** The vault-relative path it was staged for. */
+  readonly target: string;
+  readonly rejected: boolean;
+  /** Why it was rejected, empty when nothing was said. */
+  readonly reason: string;
 }
 
 /**
@@ -153,7 +169,7 @@ export function* settledWriteReport(
   if (taken.length === 0) return;
   yield { step: "claimed" };
 
-  const lines = taken.map(settledLine);
+  const lines = taken.map((one) => settledLine(one, input.private));
   if (left > 0) lines.push(`${left} more settled; the next session start reports them.`);
   yield { step: "print", text: fenceUntrustedContent(lines.join("\n"), "settled-writes") };
   for (const claim of taken) finishSettledInterest(claim);
@@ -230,23 +246,39 @@ function finishSettledInterest(claim: SettledInterest): void {
   removed(claim.path);
 }
 
-function settledLine({ interest, row }: SettledInterest): string {
+function settledLine(
+  { interest, row }: SettledInterest,
+  isPrivate: SettledReportInput["private"],
+): string {
   const kind = interest.lane === REVIEW_LANE.ingest ? "source page" : "note";
-  const verdict = row.verdict === "rejected" ? "rejected" : "applied";
+  const rejected = row.verdict === "rejected";
+  const verdict = rejected ? "rejected" : "applied";
   const date = interest.at.slice(0, 10);
-  if (interest.target === undefined) {
+  const { target } = interest;
+  const reason = rejected ? rejectionReason(row) : "";
+  // The rows that settle an interest carry its id.
+  const id = row.correlation_id!;
+  if (target === undefined || holds(() => isPrivate({ id, target, rejected, reason }))) {
     return `Settled: a private ${kind}, staged ${date}, was ${verdict}.`;
   }
-  const reason = verdict === "rejected" ? rejectionReason(row) : "";
-  const target = JSON.stringify(oneLine(interest.target, TARGET_MAX_CHARS));
-  const said = reason === "" ? "." : `: ${reason}`;
-  return `Settled: ${kind} ${target}, staged ${date}, was ${verdict}${said}`;
+  const said = reason === "" ? "." : `: ${oneLine(reason, REASON_MAX_CHARS)}`;
+  const named = JSON.stringify(oneLine(target, TARGET_MAX_CHARS));
+  return `Settled: ${kind} ${named}, staged ${date}, was ${verdict}${said}`;
+}
+
+/** The answer of a judge, yes where it has none. */
+function holds(judge: () => boolean): boolean {
+  try {
+    return judge();
+  } catch {
+    return true;
+  }
 }
 
 /** The reason the operator gave, without the head the review door writes before it. */
 function rejectionReason(row: SettledRow): string {
   const given = `${row.reason ?? ""}`.replace(/^pending "(?:[^"\\]|\\.)*" rejected: /, "");
-  return oneLine(stripPrivateRegions(given), REASON_MAX_CHARS);
+  return stripPrivateRegions(given).trim();
 }
 
 /** `value` on one line of at most `max` characters, never cut inside one. */

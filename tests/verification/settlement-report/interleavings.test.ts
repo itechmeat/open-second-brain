@@ -77,7 +77,12 @@ function run(schedule: ReadonlyArray<Action>, consent: boolean, fault?: Fault): 
   const rows = (): ReadonlyArray<SettledRow> =>
     settled || fault === "skip-verdict" ? verdict : [];
   function begin(): ReturnType<typeof settlement.settledWriteReport> {
-    return settlement.settledWriteReport({ folder, rows, now: () => new Date(now) });
+    return settlement.settledWriteReport({
+      folder,
+      rows,
+      now: () => new Date(now),
+      private: () => false,
+    });
   }
   const holder = (who: "a" | "b"): boolean =>
     ["claimed", "print"].includes(starts.get(who)?.at ?? "");

@@ -8,7 +8,7 @@
 
 import { readdirSync } from "node:fs";
 
-import { openNotes, type SettledRow } from "../../src/core/brain/notes/index.ts";
+import { openNotes, type SettledRow, type SettledWrite } from "../../src/core/brain/notes/index.ts";
 import { discoverConfig, resolveAgentName } from "../../src/core/config.ts";
 import { deriveRuntimeAgentName, INSTALL_TARGET_ID } from "../../src/core/paths/index.ts";
 import { storesStateDir } from "../../src/core/store/store-paths.ts";
@@ -35,14 +35,21 @@ export async function takeSettledWrites(payload: HookPayloadBase): Promise<Settl
   const { openPolicy } = await import("../../src/core/brain/policy/index.ts");
   const vault = target.hasVault ? target.vault : null;
   const ledger = await openPolicy({ vault, configPath: "unused" }).ledger();
+  let isPrivate = (_: SettledWrite): boolean => true;
   const report = settledWriteReport({
     folder,
     rows: (since): ReadonlyArray<SettledRow> =>
       ledger.queryDecisionLedger({ action: "resolution", since: since.toISOString() }),
     now: () => new Date(),
+    private: (write) => isPrivate(write),
   });
   for (let at = report.next(); at.done !== true; at = report.next()) {
     if (at.value.step === "print") return { text: at.value.text, told: () => void report.next() };
+    if (at.value.step === "looked") {
+      // Something settled: only then is there a page to judge.
+      const { settledEntryIsPrivate } = await openNotes().pending();
+      isPrivate = (write) => settledEntryIsPrivate(target.vault, write);
+    }
   }
   return null;
 }
