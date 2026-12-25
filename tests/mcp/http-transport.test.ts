@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { request } from "node:http";
+import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -233,6 +235,65 @@ describe("Streamable HTTP MCP transport", () => {
         body: JSON.stringify(rpc("ping", 1)),
       });
       expect(res.status).toBe(200);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  test("a refusal reaches a client that is still sending: the connection stays until the body is in", async () => {
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
+    try {
+      const order: string[] = [];
+      handle.server.on("connection", (socket: Socket) => {
+        socket.on("close", () => order.push("server closed"));
+      });
+      const body = JSON.stringify(rpc("ping", 1));
+      const client = connect(handle.port, handle.host);
+      client.write(
+        `POST /mcp HTTP/1.1\r\nHost: ${handle.host}:${handle.port}\r\nConnection: close\r\n` +
+          `Authorization: Bearer wrong\r\nContent-Length: ${body.length}\r\n\r\n`,
+      );
+      let seen = "";
+      await new Promise<void>((resolve, reject) => {
+        client.on("error", reject);
+        client.on("close", () => {
+          order.push("client closed");
+          resolve();
+        });
+        client.on("data", (chunk) => {
+          seen += String(chunk);
+          if (!seen.endsWith("Unauthorized\n")) return;
+          order.push("answered");
+          client.write(body, () => order.push("body sent"));
+        });
+      });
+      expect(seen).toStartWith("HTTP/1.1 401 ");
+      expect(order.slice(0, 2)).toEqual(["answered", "body sent"]);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  test("a refused client that never sends its body does not keep the connection", async () => {
+    const handle = await startHttp(
+      MCP_ASSEMBLY,
+      { vault },
+      { apiKey: "secret", host: "127.0.0.1", port: 0 },
+    );
+    try {
+      const client = connect(handle.port, handle.host);
+      client.write(
+        `POST /mcp HTTP/1.1\r\nHost: ${handle.host}:${handle.port}\r\nConnection: close\r\n` +
+          "Content-Length: 40\r\n\r\n",
+      );
+      let seen = "";
+      client.on("data", (chunk) => (seen += String(chunk)));
+      await once(client, "close");
+      expect(seen).toEndWith("Unauthorized\n");
     } finally {
       await handle.close();
     }

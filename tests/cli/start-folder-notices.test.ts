@@ -42,7 +42,8 @@ beforeEach(() => {
   );
   const config = join(home, "config", "config.yaml");
   mkdirSync(join(home, "config"));
-  writeFileSync(config, `vault: "${vault.replaceAll("\\", "\\\\")}"\n`);
+  // The file holds a value as it is: a backslash of a Windows path is no escape.
+  writeFileSync(config, `vault: "${vault}"\n`);
   writeFileSync(join(project, VAULT_POINTER_FILE), '{"vault":"./notes"}\n');
   env = {
     ...homeEnv(home),

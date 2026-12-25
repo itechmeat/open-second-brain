@@ -12,7 +12,7 @@ import { MCPServer } from "../../../src/mcp/index.ts";
 import { RUNNING_PROCESS } from "../../../src/core/runtime/process-alive.ts";
 import { runTopicPlanning } from "../../helpers/topic-operations.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -65,6 +65,7 @@ const LATER = new Date("2026-05-15T20:00:00Z");
 let brains: TwoBrains | null = null;
 
 afterEach(() => {
+  setSystemTime();
   brains?.cleanup();
   brains = null;
 });
@@ -167,10 +168,13 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
     return dream(b.vault, passOptions(b, LATER));
   },
   "the command that runs a pass": async (b) => {
+    // The command reads the machine's clock and passes over every day since
+    // the brain's signals, so on the real clock it costs more each day.
+    setSystemTime(NOW);
     const ran = await runCli(["dream", "run", "--config", b.configPath, "--json"], {
       env: { OPEN_SECOND_BRAIN_CONFIG: process.env["OPEN_SECOND_BRAIN_CONFIG"]! },
     });
-    // The run names its day by the wall clock, so only what it learned is compared.
+    // The answer holds the run's own times, so only what it learned is compared.
     expect(JSON.parse(ran.stdout)).toMatchObject({ ok: true, changed: true });
     const learned = readStoreEntities(b.configPath)!;
     expect([...learned.preferences.keys()]).toEqual(["pref-topic-given"]);
