@@ -107,7 +107,7 @@ import {
   type ClaudeCodeInstructionFiles,
   type HostInstructionName,
 } from "../../paths/index.ts";
-import { closedFencedSpans, endsInsideOpenFence } from "../../text/index.ts";
+import { openFenceStart } from "../../text/index.ts";
 import { MARKER_WRITEBACK_GUARDRAIL } from "./marker-writeback.ts";
 import { maskCodeRegions } from "../wikilink.ts";
 
@@ -513,7 +513,9 @@ const BLOCK_BEARING_FINDINGS: ReadonlySet<WritebackContractFinding> = new Set([
  * A host is shadowed when its preferred candidate - the first entry of its
  * {@link HOST_INSTRUCTION_PRECEDENCE} list that exists - is a file WITHOUT
  * the managed block while another candidate carries the block in any state.
- * Claude Code is left out ({@link auditClaudeCodeInstructions}). A host whose preferred file is absent reads nothing and is not shadowed;
+ * With the contract in `AGENTS.md`, Claude Code is left out: what keeps that
+ * file from it is {@link auditClaudeCodeInstructions}. A host whose preferred
+ * file is absent reads nothing and is not shadowed;
  * a host whose preferred file carries the block is not shadowed even when
  * a peer carries a better-formed one; a symlink or unreadable preferred
  * file is refused evidence, so no shadow is claimed from it (whether a
@@ -540,7 +542,7 @@ export function resolveShadowedInstructionContracts(
   for (const audit of audits) byName.set(basename(audit.path), audit);
   const shadows: WritebackContractShadow[] = [];
   for (const [host, files] of Object.entries(HOST_INSTRUCTION_PRECEDENCE)) {
-    if (host === CLAUDE_CODE_HOST) continue;
+    if (host === CLAUDE_CODE_HOST && basename(contract.path) === AGENTS_FILE) continue;
     const preferred = files
       .map((name) => byName.get(name))
       .find((audit) => audit !== undefined && audit.finding !== WRITEBACK_CONTRACT_FINDING.absent);
@@ -590,7 +592,7 @@ const CLAUDE_CODE_FOLDER = ".claude";
 /** The largest settings file read. */
 const CLAUDE_CODE_SETTINGS_MAX_BYTES = 1024 * 1024;
 
-/** How many paths one audit looks at, and how much text it reads, over every file and import. */
+/** How many imports one audit looks for, and how much text it reads, over every file and import. */
 const CLAUDE_CODE_AUDIT_MAX_PATHS = 1000;
 const CLAUDE_CODE_AUDIT_MAX_TEXT = 8 * 1024 * 1024;
 
@@ -636,8 +638,9 @@ interface ClaudeCodeMemoryFile {
  * present, in every folder above it but the root of the file system; the
  * user's own `CLAUDE.md` of the settings folder never counts. One of them that
  * carries the block, or imports a file that does, shows Claude Code the
- * contract, and then no other file hides it. Managed settings and the
- * settings file of one session are not read.
+ * contract, and then no other file hides it. A broken block counts only in a
+ * file of `audits`, which has a row of its own that says so. Managed settings
+ * and the settings file of one session are not read.
  *
  * The file system answers whether two spellings name one file, so names in
  * another case count exactly where it ignores case, as they do for Claude
@@ -650,7 +653,15 @@ export function auditClaudeCodeInstructions(
   const agents = audits.find((audit) => basename(audit.path) === AGENTS_FILE);
   if (agents === undefined || !BLOCK_BEARING_FINDINGS.has(agents.finding)) return null;
   const setting = readInstructionSetting(scope.settingsFolder);
-  const files = claudeCodeMemoryFiles(scope);
+  const broken = audits
+    .filter((audit) => audit.finding === WRITEBACK_CONTRACT_FINDING.malformedBlock)
+    .map((audit) => pathIdentity(audit.path));
+  const files = claudeCodeMemoryFiles(scope, ({ path, text }) => {
+    if (hasManagedBlock(text)) return true;
+    if (!carriesMarkerLine(text)) return false;
+    const identity = pathIdentity(path);
+    return broken.some((other) => sameIdentity(other, identity));
+  });
 
   const none = setting.files === CLAUDE_CODE_INSTRUCTION_FILES.managedOnly;
   const off = setting.pluginOff !== null;
@@ -798,6 +809,7 @@ function claudeCodeFileRow(
 /** Every instruction file of Claude Code in the vault and, where it counts, above it. */
 function claudeCodeMemoryFiles(
   scope: ClaudeCodeInstructionScope,
+  carries: (file: InstructionText) => boolean,
 ): ReadonlyArray<ClaudeCodeMemoryFile> {
   const read = limitedInstructionReader();
   const excluded = claudeCodeExcludes(scope);
@@ -820,7 +832,7 @@ function claudeCodeMemoryFiles(
         const identity = pathIdentity(dirname(path));
         if (ownFolders.some((own) => sameIdentity(own, identity))) continue;
       }
-      const state = claudeCodeFileState(path, scope.home, read, excluded);
+      const state = claudeCodeFileState(path, { home: scope.home, read, excluded, carries });
       if (state !== null) files.push({ path, inVault: level === 0, state });
     }
   }
@@ -830,11 +842,15 @@ function claudeCodeMemoryFiles(
 /** What the file at `path` does with the contract, or `null` when there is none. */
 function claudeCodeFileState(
   path: string,
-  home: string,
-  read: (path: string) => InstructionRead,
-  excluded: (path: string) => boolean,
+  context: {
+    readonly home: string;
+    readonly read: InstructionReader;
+    readonly excluded: (path: string) => boolean;
+    readonly carries: (file: InstructionText) => boolean;
+  },
 ): ClaudeCodeMemoryFile["state"] | null {
-  const found = read(path);
+  const { home, read, excluded, carries } = context;
+  const found = read.file(path);
   if (found.kind === "absent") return null;
   if (excluded(path)) return "excluded";
   if (found.kind === "link") return "link";
@@ -843,9 +859,9 @@ function claudeCodeFileState(
   // Level by level, so that each file is met by its shortest way and a circle ends.
   let unread = false;
   const met = new Set([path]);
-  let level = [{ path, text: found.text }];
+  let level: InstructionText[] = [{ path, text: found.text }];
   for (let hops = 0; level.length > 0; hops += 1) {
-    if (level.some((file) => carriesMarkerLine(file.text))) return "carries";
+    if (level.some(carries)) return "carries";
     if (hops === CLAUDE_CODE_IMPORT_MAX_HOPS) break;
     const next: typeof level = [];
     for (const file of level) {
@@ -853,7 +869,7 @@ function claudeCodeFileState(
       for (const target of claudeCodeImportPaths(proseOf(file.text), base)) {
         if (met.has(target)) continue;
         met.add(target);
-        const imported = read(target);
+        const imported = read.imported(target);
         if (imported.kind === "text") next.push({ path: target, text: imported.text });
         else if (imported.kind === "link" || imported.kind === "unreadable") unread = true;
       }
@@ -863,19 +879,40 @@ function claudeCodeFileState(
   return unread ? "import-unread" : "lacks";
 }
 
-/** {@link readInstructionFile} that reads nothing more once one audit has read its fill. */
-function limitedInstructionReader(): (path: string) => InstructionRead {
+/** The text of one file the audit has read. */
+interface InstructionText {
+  readonly path: string;
+  readonly text: string;
+}
+
+/** How one audit reads: the instruction files themselves, and the files they import. */
+interface InstructionReader {
+  readonly file: (path: string) => InstructionRead;
+  readonly imported: (path: string) => InstructionRead;
+}
+
+/**
+ * {@link readInstructionFile} that hands out no more text once one audit has
+ * read its fill. The number of imports is limited too; the instruction files
+ * are few, and one that is absent is always said to be so.
+ */
+function limitedInstructionReader(): InstructionReader {
+  const full = { kind: "unreadable", reason: "the audit has read as much as it may" } as const;
   let paths = 0;
   let text = 0;
-  return (path) => {
-    if (paths >= CLAUDE_CODE_AUDIT_MAX_PATHS || text >= CLAUDE_CODE_AUDIT_MAX_TEXT) {
-      return { kind: "unreadable", reason: "the audit has read as much as it may" };
-    }
-    paths += 1;
+  const file = (path: string): InstructionRead => {
     const read = readInstructionFile(path);
-    if (read.kind === "text") text += read.text.length;
+    if (read.kind !== "text") return read;
+    if (text >= CLAUDE_CODE_AUDIT_MAX_TEXT) return full;
+    text += read.text.length;
     return read;
   };
+  const imported = (path: string): InstructionRead => {
+    if (paths >= CLAUDE_CODE_AUDIT_MAX_PATHS || text >= CLAUDE_CODE_AUDIT_MAX_TEXT) return full;
+    paths += 1;
+    return file(path);
+  };
+  return { file, imported };
 }
 
 /** What stands for the text of code and comments, so that no `@` beside it starts a word. */
@@ -892,12 +929,7 @@ const HTML_COMMENT_RE = /<!--[\s\S]*?(?:-->|$)/g;
 function proseOf(text: string): string {
   // A text without the sign holds no import, and the walks below read every character.
   if (!text.includes("@")) return "";
-  let prose = text;
-  if (endsInsideOpenFence(text)) {
-    const closed = closedFencedSpans(text).at(-1)?.[1] ?? 0;
-    const open = text.slice(closed).search(/`{3,}|~{3,}/);
-    if (open >= 0) prose = text.slice(0, closed + open);
-  }
+  const prose = text.slice(0, openFenceStart(text) ?? text.length);
   return maskCodeRegions(prose, mask).replace(HTML_COMMENT_RE, mask);
 }
 
@@ -941,8 +973,9 @@ function readInstructionSetting(settingsFolder: string): {
   const settings = readClaudeCodeSettings(path);
   if (settings === null) return { path, files: null, pluginOff: null };
   const enabled = recordOf(settings["enabledPlugins"]);
-  const pluginOff =
-    CLAUDE_CODE_INSTRUCTION_PLUGINS.find((plugin) => enabled?.[plugin] === false) ?? null;
+  // The names stand newest first, and an entry under an older one may be left over.
+  const named = CLAUDE_CODE_INSTRUCTION_PLUGINS.find((plugin) => enabled?.[plugin] !== undefined);
+  const pluginOff = named !== undefined && enabled?.[named] === false ? named : null;
   const plugins = recordOf(settings["pluginConfigs"]);
   const value = CLAUDE_CODE_INSTRUCTION_PLUGINS.map(
     (plugin) => recordOf(recordOf(plugins?.[plugin])?.["options"])?.["instructionFiles"],

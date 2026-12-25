@@ -172,8 +172,8 @@ function restInsideContainers(
 interface FenceWalk {
   /** Closed fences, from the opening run to the end of the closing run. */
   readonly spans: Array<[number, number]>;
-  /** Whether an unclosed fence is still open at the end. */
-  readonly endsInsideOpen: boolean;
+  /** Where the run of the fence that is still open at the end starts, else null. */
+  readonly openStart: number | null;
 }
 
 /**
@@ -220,7 +220,7 @@ function walkFences(text: string, indented: boolean): FenceWalk {
     }
     offset += rawLine.length + 1;
   }
-  return { spans, endsInsideOpen: fence !== null };
+  return { spans, openStart: fence === null ? null : fence.start };
 }
 
 /**
@@ -235,7 +235,8 @@ export function closedFencedSpans(text: string): Array<[number, number]> {
 }
 
 /**
- * Whether `text` ends inside an unclosed fenced code block. Unlike
+ * Where the unclosed fenced code block that `text` ends in starts, at its
+ * opening run, or null when it ends in none. Unlike
  * {@link fencedLineMask}, an unclosed fence runs to the end, a fence opens
  * behind blockquote or list markers and closes inside the same containers,
  * and it ends with a line that leaves one of them. Indented code (four or
@@ -243,6 +244,11 @@ export function closedFencedSpans(text: string): Array<[number, number]> {
  * opening line count as containers: a fence opened on a later line of a list
  * item is read as one outside it.
  */
+export function openFenceStart(text: string): number | null {
+  return walkFences(text, false).openStart;
+}
+
+/** Whether `text` ends inside an unclosed fenced code block, by the rules of {@link openFenceStart}. */
 export function endsInsideOpenFence(text: string): boolean {
-  return walkFences(text, false).endsInsideOpen;
+  return openFenceStart(text) !== null;
 }

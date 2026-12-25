@@ -8,7 +8,7 @@ What keeps the instructions and skills of Open Second Brain from Claude Code, an
 
 ### Requirement: Every file that hides AGENTS.md from Claude Code is found
 
-When `AGENTS.md` in the vault carries the managed block, the readiness report SHALL fail for each `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the vault or a folder above it that makes Claude Code skip `AGENTS.md`, unless one of the files it reads carries the block or imports a file that does. The report SHALL name paths and SHALL NOT print the text of a file.
+When `AGENTS.md` in the vault carries the managed block, the readiness report SHALL fail for each `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the vault or a folder above it, the root of the file system excepted, that makes Claude Code skip `AGENTS.md`, unless one of the files it reads carries the block or imports a file that does. The report SHALL name paths and SHALL NOT print the text of a file.
 
 #### Scenario: A file in one of the three places
 
@@ -19,6 +19,21 @@ When `AGENTS.md` in the vault carries the managed block, the readiness report SH
 
 - **WHEN** that file holds an import whose path leads to the vault's `AGENTS.md`
 - **THEN** the report does not fail for it
+
+#### Scenario: A marker without its pair
+
+- **WHEN** `CLAUDE.local.md` holds one marker of the block and `CLAUDE.md` holds no block
+- **THEN** the report fails and names both files
+
+#### Scenario: A file that is not read
+
+- **WHEN** one of these files, or an import, is a link or cannot be read, and no other carries the block
+- **THEN** the result is unknown instead of failed
+
+#### Scenario: The contract stands in GEMINI.md alone
+
+- **WHEN** `AGENTS.md` carries no managed block, `GEMINI.md` does, and `CLAUDE.md` of the vault holds neither the block nor an import of it
+- **THEN** the report names `CLAUDE.md` for Claude Code
 
 #### Scenario: The printed line is followed
 

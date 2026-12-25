@@ -17,6 +17,7 @@ import {
   DEFAULT_END_MARKER,
   claudeCodeImportPaths,
 } from "../../../src/core/paths/index.ts";
+import { instructionFilesAbove } from "../../helpers/claude-code-files.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -38,7 +39,16 @@ beforeEach(() => {
   agents = join(vault, "AGENTS.md");
   put(agents, BLOCK);
   put(join(settingsFolder, "settings.json"), "{}");
+  // Both folders a test takes for the vault keep the files of the machine out.
+  for (const folder of [vault, home]) {
+    put(join(folder, ".claude", "settings.local.json"), excluding());
+  }
 });
+
+/** Settings that exclude `patterns` and every instruction file above the test's own home. */
+function excluding(...patterns: ReadonlyArray<unknown>): string {
+  return JSON.stringify({ claudeMdExcludes: [...instructionFilesAbove(home), ...patterns] });
+}
 
 function put(path: string, text: string): string {
   mkdirSync(dirname(path), { recursive: true });
@@ -46,14 +56,21 @@ function put(path: string, text: string): string {
   return path;
 }
 
+/** The audit, without the rows of excluded files above the test's own home. */
 function audit(options: { readonly vault?: string; readonly present?: boolean } = {}) {
   const at = options.vault ?? vault;
-  return auditClaudeCodeInstructions(auditWorkspaceWritebackContract(at), {
+  const found = auditClaudeCodeInstructions(auditWorkspaceWritebackContract(at), {
     vault: at,
     home,
     settingsFolder,
     present: options.present ?? true,
   });
+  if (found === null) return null;
+  const foreign = new Set(instructionFilesAbove(home));
+  return {
+    ...found,
+    rows: found.rows.filter((row) => !foreign.has(row.path.replaceAll(sep, "/"))),
+  };
 }
 
 /** The rows as `[outcome, path]`, in the order of the audit. */
@@ -116,6 +133,32 @@ describe("the files that hide AGENTS.md", () => {
     expect(outcomes({ vault: linked })).toEqual([["hidden", hiding]]);
   });
 
+  test("a marker without its pair shows nothing where no other row names the file", () => {
+    const file = put(join(vault, "CLAUDE.md"), FREE_TEXT);
+    const strays = ["CLAUDE.local.md", join(".claude", "CLAUDE.md"), join("..", "CLAUDE.md")];
+    for (const marker of [DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER]) {
+      for (const name of strays) {
+        const stray = put(join(vault, name), `Notes\n${marker}\n`);
+        expect([name, outcomes()]).toEqual([
+          name,
+          expect.arrayContaining([
+            ["hidden", file],
+            ["hidden", stray],
+          ]),
+        ]);
+        rmSync(stray);
+      }
+      // A broken block in CLAUDE.md or AGENTS.md of the vault has a row that names it.
+      put(file, `Notes\n${marker}\n`);
+      expect(outcomes()).toEqual([]);
+      put(file, "@AGENTS.md\n");
+      put(agents, `Notes\n${marker}\n`);
+      expect(outcomes()).toEqual([]);
+      put(agents, BLOCK);
+      put(file, FREE_TEXT);
+    }
+  });
+
   test("one file that carries the block shows it, whatever the others hold", () => {
     put(join(vault, "CLAUDE.md"), FREE_TEXT);
     put(join(dirname(vault), "CLAUDE.md"), BLOCK);
@@ -133,11 +176,17 @@ describe("the imports of a file", () => {
       `@~/${spelled(join("Mes idées", "vault", "AGENTS.md"))}`,
       `@${spelled(agents)}`,
       "```\n@other.md\n```\n\n@AGENTS.md",
+      "Use ```x``` here.\n@AGENTS.md\n```\nnever closed",
+      "~~~~\n~~~\n~~~~\n@AGENTS.md\n\n- ```\n  never closed",
     ];
     for (const line of spellings) {
       put(join(vault, "CLAUDE.md"), `# Notes\n\n${line}\n`);
       expect([line, outcomes()]).toEqual([line, []]);
     }
+    // A file above the vault imports from its own folder.
+    rmSync(join(vault, "CLAUDE.md"));
+    put(join(dirname(vault), "CLAUDE.md"), "@vault/AGENTS.md\n");
+    expect(outcomes()).toEqual([]);
   });
 
   test("what Claude Code does not import leaves the file hiding AGENTS.md", () => {
@@ -170,6 +219,14 @@ describe("the imports of a file", () => {
     put(join(vault, "docs", "3.md"), "@4.md\n");
     put(join(vault, "docs", "4.md"), "@../AGENTS.md\n");
     expect(outcomes()).toEqual([["hidden", file]]);
+  });
+
+  test("a file with more imports than one audit follows leaves only itself open", () => {
+    const words = Array.from({ length: 1100 }, (_, at) => `@word${at}`).join(" ");
+    const file = put(join(vault, "CLAUDE.md"), `${words}\n`);
+    expect(outcomes()).toEqual([["undecided", file]]);
+    put(join(dirname(vault), "CLAUDE.md"), BLOCK);
+    expect(outcomes()).toEqual([]);
   });
 
   test("files that import each other end the search", () => {
@@ -254,6 +311,17 @@ describe("the setting of Claude Code", () => {
     expect(outcomes()).toEqual([]);
   });
 
+  test("with both names of the reader in the settings, the current name decides", () => {
+    for (const current of [true, false]) {
+      const plugins = {
+        "agents-md@builtin": !current,
+        "cc-plugin-agents-md@builtin": current,
+      };
+      put(settings(), JSON.stringify({ enabledPlugins: plugins }));
+      expect([current, outcomes()]).toEqual([current, current ? [] : [["hidden", settings()]]]);
+    }
+  });
+
   test("settings that cannot be read are said to be so, and the default judges the files", () => {
     const file = put(join(vault, "CLAUDE.md"), FREE_TEXT);
     for (const text of ["{ not json", "[]", setting("another value"), setting(1)]) {
@@ -278,10 +346,10 @@ describe("the setting of Claude Code", () => {
     ];
     for (const place of places) {
       for (const pattern of patterns) {
-        put(place, JSON.stringify({ claudeMdExcludes: [pattern, 7] }));
+        put(place, excluding(pattern, 7));
         expect([place, pattern, outcomes()]).toEqual([place, pattern, [["noted", file]]]);
       }
-      put(place, JSON.stringify({ claudeMdExcludes: ["**/other/CLAUDE.md"] }));
+      put(place, excluding("**/other/CLAUDE.md"));
       expect(outcomes()).toEqual([["hidden", file]]);
     }
   });
@@ -301,7 +369,7 @@ describe("files the audit does not read", () => {
   test("a link and an unreadable file leave the answer open for every other file", () => {
     const other = put(join(vault, "CLAUDE.local.md"), FREE_TEXT);
     const unread = join(vault, ".claude", "CLAUDE.md");
-    mkdirSync(dirname(unread));
+    mkdirSync(dirname(unread), { recursive: true });
     const makers = [
       () => symlinkSync(agents, unread),
       () => mkdirSync(unread),

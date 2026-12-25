@@ -26,6 +26,7 @@ import {
   DEFAULT_END_MARKER,
 } from "../../src/core/paths/index.ts";
 import { processDirsEnv, restrictToOwner } from "../../src/core/runtime/index.ts";
+import { instructionFilesAbove } from "../helpers/claude-code-files.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
@@ -49,6 +50,10 @@ beforeEach(() => {
   home = realpathSync(mkTemp("o2b-claude-report-"));
   vault = join(home, "Mes idées", "vault");
   agents = put(join(vault, "AGENTS.md"), `${PRIVATE_TEXT}\n${BLOCK}`);
+  put(
+    join(vault, ".claude", "settings.local.json"),
+    JSON.stringify({ claudeMdExcludes: instructionFilesAbove(home) }),
+  );
   bin = join(home, "bin");
   chmodSync(put(join(bin, "claude"), ""), 0o755);
   asked = [];

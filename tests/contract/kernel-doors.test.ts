@@ -148,6 +148,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "describe",
       "fencedLineMask",
       "endsInsideOpenFence",
+      "openFenceStart",
       "closedFencedSpans",
       "nearestName",
       "normalizeCitationName",

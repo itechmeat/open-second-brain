@@ -332,6 +332,20 @@ describe("resolveShadowedInstructionContracts", () => {
     ]);
   });
 
+  test("a contract in GEMINI.md alone is shadowed for claude-code by a bare CLAUDE.md", () => {
+    const claude = join(tmp, "CLAUDE.md");
+    writeFileSync(claude, "# Claude\n\nplain instructions, no managed block\n");
+    const gemini = join(tmp, "GEMINI.md");
+    writeFileSync(gemini, `# W\n\n${CONFORMING_BLOCK}\n`);
+    const shadows = () => resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
+    expect(shadows().map((s) => [s.host, s.readsPath, s.contractPath])).toEqual([
+      ["claude-code", claude, gemini],
+    ]);
+    // With the contract in AGENTS.md the audit of Claude Code's own files answers instead.
+    writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
+    expect(shadows()).toEqual([]);
+  });
+
   test("the shadow triple carries the contract side's finding", () => {
     // The row's advice depends on the contract side's condition: a block
     // that was installed and then broken must not be worded as a contract
