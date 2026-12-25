@@ -21,7 +21,10 @@
  * it, each id of a memory record and each path to a page. A record is judged
  * by the page that has its id: under the other spelling of a retirement when
  * only that page is there, by the declared id when no page has that name
- * ({@link recordShown}). A name that no page answers to names nothing.
+ * ({@link recordShown}). A name inside a text that no page answers to names
+ * nothing. A string that is the path of a page and nothing else is withheld
+ * when no page is there: the page may have been withheld before it was moved or
+ * deleted, and nothing says so any more ({@link movedRecordShown}).
  *
  * The rule is asked through an {@link ArtifactRefView}, so the per-path
  * decision stays with the reach predicate and the ownership predicate;
@@ -351,6 +354,22 @@ function addPath(names: TextNames, path: string): void {
   else names.inPaths.set(path, ids);
 }
 
+/**
+ * May the reader see the memory record that was at `path` and has left it? A
+ * record keeps its id when it moves, so its page answers for the old path. For
+ * any other page that is gone nobody can tell, and the answer is no.
+ */
+function movedRecordShown(refs: ArtifactRefView, path: string, at?: string): boolean {
+  const { pages } = refs;
+  if (pages === undefined || !pages.inMemory(path) || !isGone(pages, path)) return false;
+  const id = path.slice(path.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, "");
+  if (!isRecordId(id)) return false;
+  const isThere = id.startsWith(SIGNAL_ID_PREFIX)
+    ? pages.hasPage(id)
+    : pages.lives(stripBrainIdPrefix(id)).length > 0;
+  return isThere && recordShown(refs, id, at);
+}
+
 /** May the reader see the page a text names? One that is not there is nothing to hide. */
 function pageShown(refs: ArtifactRefView, page: string): boolean {
   if (!refs.visible(page)) {
@@ -381,13 +400,10 @@ function isRuleRef(text: string): boolean {
 export function textShown(refs: ArtifactRefView, text: string, at?: string): boolean {
   if (refs.filtersNothing) return true;
   const { values, ids, pages, spaced, inPaths } = namesFor(refs, text);
-  // Judged below: the id of a rule, by the page that had it at `at`, and a path
-  // in the vault, since a page can have left it. No page left a path outside.
-  const isJudgedBelow = (value: string): boolean =>
-    pages.has(value) && refs.pages?.inVault(value) === true;
-  if (!isRuleRef(text) && ![...values].every((it) => isJudgedBelow(it) || refs.visible(it))) {
-    return false;
-  }
+  // The id of a rule is judged below, by the page that had it at `at`.
+  const valueShown = (value: string): boolean =>
+    refs.visible(value) || movedRecordShown(refs, value, at);
+  if (!isRuleRef(text) && ![...values].every(valueShown)) return false;
   const idShown = (id: string): boolean => recordShown(refs, id, at);
   return (
     [...ids].every(idShown) &&

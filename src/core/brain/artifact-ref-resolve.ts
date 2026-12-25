@@ -866,8 +866,8 @@ export interface NamedPages {
   readonly notes: (name: string) => ReadonlyArray<string>;
   /** Whether a file, a memory record or a lane entry is at `path`, vault-relative or absolute. */
   readonly hasPath: (path: string) => boolean;
-  /** Whether `path` lies in the vault, whatever is there. */
-  readonly inVault: (path: string) => boolean;
+  /** Whether `path`, vault-relative, is a place of memory pages, whatever is there. */
+  readonly inMemory: (path: string) => boolean;
 }
 
 /** Where the names come from: the page files, or the records of the store. */
@@ -1025,7 +1025,7 @@ export function namedPagesOf({
       if (held === undefined) paths.set(path, (held = isThere(path)));
       return held;
     },
-    inVault: (path: string) => pathIsInside(resolve(root, path), root),
+    inMemory: (path: string) => MEMORY_FOLDERS.includes(posix.dirname(path)),
   });
 }
 

@@ -12,6 +12,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -24,12 +25,15 @@ import {
 import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
+  NOTE_WRITE_OP,
   REMOTE_DENY_VISIBILITY_TOKEN,
   TRANSPORT_REACH,
   type TransportReach,
 } from "../../src/core/paths/index.ts";
 import { logEntriesAtReach, textShown } from "../../src/core/brain/log-events-at-reach.ts";
 import { readLogDay } from "../../src/core/brain/log-jsonl.ts";
+import { openNotes } from "../../src/core/brain/notes/index.ts";
+import { sha256Hex } from "../../src/core/integrity/index.ts";
 import { DEFAULT_RELATION_TYPES } from "../../src/core/graph/relation-vocab.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
@@ -41,6 +45,7 @@ import { openStore } from "../../src/core/store/store-open.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { request } from "./remote-reader-fixture.ts";
 
@@ -49,6 +54,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const { appendApplyEvidence, writeSignal, writePreference, moveToRetired } =
   await openRules().groups("signals", "preferences", "evidence");
 const { mergePreferences } = await openRules().lifecycle();
+const { applyNoteRevert, planNoteRevert } = await openNotes().history();
 
 const { local: LOCAL, remote: REMOTE } = TRANSPORT_REACH;
 const MODES = ["files", "store"] as const;
@@ -217,6 +223,43 @@ function pageAt(at: StoreEnv, rel: string, hidden: boolean): void {
   mkdirSync(dirname(path), { recursive: true });
   const mark = hidden ? `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n` : "";
   writeFileSync(path, `---\ntitle: Page\n${mark}---\nWords\n`);
+}
+
+/** A note that says itself that it is withheld. */
+const MARKED = `---\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n---\nWords\n`;
+
+/** Write a note and log the write as the tools do. */
+function writeNote(at: StoreEnv, minute: number, target: string, bytes: string): void {
+  const path = join(at.vault, target);
+  const before = existsSync(path) ? readFileSync(path, "utf8") : null;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, bytes);
+  log(at, minute, BRAIN_LOG_EVENT_KIND.noteWrite, {
+    write_id: `write-${minute}`,
+    op: before === null ? NOTE_WRITE_OP.create : NOTE_WRITE_OP.update,
+    target,
+    hash_before: before === null ? "absent" : sha256Hex(before),
+    hash_after: sha256Hex(bytes),
+    bytes_before: String(before?.length ?? 0),
+    bytes_after: String(bytes.length),
+    agent: "tester",
+  });
+}
+
+function moveNote(at: StoreEnv, from: string, to: string): void {
+  mkdirSync(dirname(join(at.vault, to)), { recursive: true });
+  renameSync(join(at.vault, from), join(at.vault, to));
+}
+
+function revertNote(at: StoreEnv, path: string): void {
+  const { digest } = planNoteRevert(at.vault, { path });
+  applyNoteRevert(at.vault, { path }, digest, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+    now: new Date(`${DAY}T01:00:00Z`),
+    agent: "tester",
+    configPath: defaultConfigPath(),
+  });
 }
 
 /** Everything that serves a record, its fields or a row of the log. */
@@ -425,12 +468,12 @@ describe.each(MODES)("a brain in %s", (mode) => {
     expect(await notesAt(at, LOCAL)).toHaveLength(withheld.length + open.length);
   });
 
-  test("a value that is a path outside the vault is withheld", async () => {
+  test("a value that is a path outside the vault or to a page that is gone is withheld", async () => {
     const at = brain(mode);
+    rule(at, "open");
     const open = [
-      "notes/lost.md",
-      "notes/lost.md:3",
       "100% done",
+      "moved notes/lost.md away",
       // Inside a sentence it cannot be told from a path of the vault that is gone.
       "see /srv/elsewhere/plan.md today",
     ];
@@ -439,10 +482,65 @@ describe.each(MODES)("a brain in %s", (mode) => {
       "/srv/elsewhere/plan.md:3",
       "../elsewhere/plan.md",
       "[[../elsewhere/plan.md|the plan]]",
+      "notes/lost.md",
+      "notes/lost.md:3",
+      "[[notes/lost.md|a page]] was edited",
+      join(at.vault, "notes", "lost.md"),
+      // An open rule has the name, but this was a page of another kind.
+      "Brain/entities/pref-open.md",
       ...open,
     ]);
     expect(await notesAt(at, REMOTE)).toEqual(open);
   });
+
+  const LEAVES: Readonly<Record<string, (at: StoreEnv, rel: string) => void>> = {
+    moved: (at, rel) => moveNote(at, rel, `elsewhere/${basename(rel)}`),
+    archived: (at, rel) => moveNote(at, rel, `archive/${basename(rel)}`),
+    renamed: (at, rel) => moveNote(at, rel, `notes/new-${basename(rel)}`),
+    deleted: (at, rel) => rmSync(join(at.vault, rel)),
+    "removed by a revert": revertNote,
+  };
+
+  test.each(
+    Object.keys(LEAVES).flatMap((left) =>
+      [true, false].map((isMarkedFirst) => [left, isMarkedFirst] as const),
+    ),
+  )(
+    "the writes of a withheld note that was %s stay withheld (marked from the first: %p)",
+    async (left, isMarkedFirst) => {
+      const at = brain(mode);
+      const [hidden, open] = [`notes/${HIDDEN}.md`, "notes/open.md"];
+      writeNote(at, 1, open, "Words\n");
+      writeNote(at, 2, hidden, isMarkedFirst ? MARKED : "Words\n");
+      if (!isMarkedFirst) writeNote(at, 3, hidden, MARKED);
+      const answers = async (reach: TransportReach) => ({
+        query: (await query(at, reach, { since: "2026-05-01" }))["events"].map(
+          (row: { readonly body: { readonly target: string } }) => row.body.target,
+        ),
+        writes: JSON.parse(await tool(at, reach, "brain_writes", {})).structuredContent.writes.map(
+          (write: { readonly target: string }) => write.target,
+        ),
+        day: await answer(at, reach, "resources/read", { uri: `o2b://log/${DAY}` }),
+      });
+      const isShown = async (): Promise<void> => {
+        const { query: rows, writes, day } = await answers(REMOTE);
+        expect({ rows, writes }).toEqual({ rows: [open], writes: [open] });
+        expect(day).toContain(open);
+        expect(day).not.toContain(HIDDEN);
+      };
+      await isShown();
+      LEAVES[left]!(at, hidden);
+      expect(existsSync(join(at.vault, hidden))).toBe(false);
+      await isShown();
+      for (const [asked, text] of Object.entries(await everyAnswer(at, REMOTE))) {
+        if (!asked.includes(HIDDEN)) expect([asked, text.includes(HIDDEN)]).toEqual([asked, false]);
+      }
+      const here = await answers(LOCAL);
+      expect(here.query).toContain(hidden);
+      expect(here.writes).toContain(hidden);
+      expect(here.day).toContain(hidden);
+    },
+  );
 
   test("a signal named by the place it was moved from is judged by its record", async () => {
     const at = brain(mode);

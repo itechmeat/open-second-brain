@@ -16719,7 +16719,7 @@ var init_memory_ids = __esm(() => {
 });
 
 // src/core/brain/artifact-ref-resolve.ts
-import { isAbsolute as isAbsolute13, join as join42, posix as posix15, resolve as resolve27 } from "node:path";
+import { isAbsolute as isAbsolute13, join as join42, posix as posix15 } from "node:path";
 import { existsSync as existsSync10, readdirSync as readdirSync7, readFileSync as readFileSync29, statSync as statSync29 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
