@@ -46,13 +46,15 @@
  * per-call channel at every reader would duplicate that, not add to it.
  */
 
-import { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "./fs/index.ts";
+import { BRAIN_ROOT_REL, STORE_VAULT_DIR, inCoreFolder, CORE_FOLDERS } from "./fs/index.ts";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
@@ -71,9 +73,20 @@ import {
   type DegradationNotice,
   emitDegradationNotice,
 } from "./integrity/index.ts";
-import { pathIsInside, vaultRelative } from "./path-safety.ts";
-import { TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
-import { isGeneratedListRel } from "./brain/path-constants.ts";
+import {
+  assertOutsideCore,
+  CoreFolderError,
+  corePlaceOf,
+  pathIsInside,
+  vaultRelative,
+} from "./path-safety.ts";
+import { resolveNotePath, TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
+import {
+  BRAIN_SKILLS_REL,
+  isGeneratedListRel,
+  SKILL_FILE_NAME,
+  SWITCHED_SKILLS_DIR,
+} from "./brain/path-constants.ts";
 import {
   judgedFrontmatter,
   pageVisibility,
@@ -138,6 +151,57 @@ const MEDIA_EXTENSIONS = new Set([
 // enters it.
 const DEFAULT_SKIP_DIRS = [".git", ".obsidian", ".trash", ".stversions", STORE_VAULT_DIR] as const;
 const DEFAULT_SKIP_FILES = ["index.md", "log.md"] as const;
+
+/**
+ * Whether the page the note resolver opens for `rel`, a path relative to the
+ * vault or an absolute one inside it, lies in a folder of the fixed core, by
+ * its name or by the place a link leads to. No writer changes a page there.
+ * Throws where the path cannot be resolved on disk.
+ */
+export function leadsIntoCore(vault: string, rel: string): boolean {
+  return corePlaceOf(vault, resolve(vault, rel)) !== null;
+}
+
+/**
+ * {@link assertOutsideCore} for a pass that edits pages: the refusal is the
+ * one of a page left as it was, which such a pass names and goes on from.
+ */
+export function assertEditable(vault: string, path: string): void {
+  try {
+    assertOutsideCore(vault, path);
+  } catch (err) {
+    if (!(err instanceof CoreFolderError)) throw err;
+    throw new FrontmatterEditError(err.message, { cause: err });
+  }
+}
+
+/**
+ * The real path of the page of `vault` at the vault-relative `relPath`, for
+ * a repair that writes to a path it did not find itself.
+ *
+ * @throws {FrontmatterEditError} when it is no page inside the vault, or
+ * lies in the fixed core of the vault.
+ */
+export function editablePage(vault: string, relPath: string): string {
+  let path: string;
+  try {
+    path = resolveNotePath(vault, relPath);
+  } catch (err) {
+    throw new FrontmatterEditError((err as Error).message, { cause: err });
+  }
+  assertEditable(vault, resolve(vault, relPath));
+  return path;
+}
+
+/**
+ * Whether a walk goes into the folder `name`. A walk that judges what a text
+ * names still reads the core, but for the two folders no walk ever entered:
+ * a private note there stays a private note when a text names it.
+ */
+function entersFolder(name: string, skipDirs: ReadonlySet<string>, judging: boolean): boolean {
+  if (!inCoreFolder(name)) return !skipDirs.has(name);
+  return judging && !(DEFAULT_SKIP_DIRS as ReadonlyArray<string>).includes(name);
+}
 
 /**
  * Parse YAML-like frontmatter from a Markdown file. Returns `[metadata, body]`.
@@ -591,7 +655,11 @@ export interface WriteFrontmatterAtomicOptions {
    * {@link FileAlreadyExistsError} with the same `EEXIST` code.
    */
   readonly existsErrorKind?: string;
-  /** Vault root used to render the relative path in the EEXIST message. */
+  /**
+   * The vault the page belongs to: a place in its fixed core is refused
+   * ({@link assertOutsideCore}), and the EEXIST message names the page
+   * relative to it.
+   */
   readonly vaultForRelativePath?: string;
 }
 
@@ -637,6 +705,7 @@ export function writeFrontmatterAtomic(
   body: string,
   opts: WriteFrontmatterAtomicOptions = {},
 ): boolean {
+  if (opts.vaultForRelativePath !== undefined) assertOutsideCore(opts.vaultForRelativePath, path);
   const contents = formatFrontmatter(metadata, body);
   if (opts.overwrite) {
     return atomicWriteFileSync(path, contents, { skipIfUnchanged: true });
@@ -1448,6 +1517,12 @@ export interface VaultWalkOptions {
   readonly notices?: DegradationNotice[];
   /** Site recorded on the notices; defaults to `vault.listVaultPages`. */
   readonly site?: string;
+  /**
+   * The walk serves a judge of privacy, which has to know that a note a text
+   * names is private: it reads the folders of the fixed core too. Never set
+   * for a list anyone is shown.
+   */
+  readonly judging?: boolean;
 }
 
 /** The notes of a vault, asked for by what a link calls them. */
@@ -1578,6 +1653,162 @@ export function quotesReadable(
   });
 }
 
+/** What a page says of itself to a reader on another machine. */
+export type PageMark = "open" | "withheld";
+
+/** {@link pageMark} of the skill in `folder`; `null` when it holds no `SKILL.md`. */
+export function skillFolderMark(folder: string): PageMark | null {
+  return pageMark(join(folder, SKILL_FILE_NAME));
+}
+
+/**
+ * Whether the page at the absolute path `file` is open to a reader on another
+ * machine by its own head; `null` when no file is there. One that is there and
+ * cannot be read is withheld.
+ */
+export function pageMark(file: string): PageMark | null {
+  let text: string;
+  try {
+    // Most folders asked about hold none, and a failed read costs more.
+    if (statSync(file, { throwIfNoEntry: false }) === undefined) return null;
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    return code === "ENOENT" || code === "ENOTDIR" ? null : "withheld";
+  }
+  const tokens = remoteDenyVisibilityTokens(parseFrontmatterText(text)[0]);
+  return isRemotelyReadable(tokens, TRANSPORT_REACH.remote) ? "open" : "withheld";
+}
+
+/**
+ * Whether the file at an absolute path lies in a skill that is withheld from a
+ * reader on another machine, at any depth and in any folder: the files beside a
+ * `SKILL.md` carry no mark of their own. The root of the vault is no skill. The
+ * folders of the path as given are asked, and those of the place it really is,
+ * so a link to such a file is judged as the file, and a file that is still to be
+ * made by the folders that are there; a caller that knows its paths hold no link
+ * passes `throughLinks` false. Each folder is asked once for the
+ * life of the returned function. `markOf` says what the skill in a folder says
+ * of itself, for a caller that keeps skills elsewhere than in files; `top` is
+ * the vault as that folder spells it.
+ */
+export function insideWithheldSkill(
+  vaultDir: string,
+  throughLinks = true,
+  markOf: (folder: string, top: string) => PageMark | null = skillFolderMark,
+): (file: string) => boolean {
+  const root = resolve(vaultDir);
+  const asked = new Map<string, boolean>();
+  const withheld = (folder: string, top: string): boolean => {
+    if (folder === top || dirname(folder) === folder) return false;
+    let answer = asked.get(folder);
+    if (answer === undefined) {
+      answer = withheld(dirname(folder), top) || markOf(folder, top) === "withheld";
+      asked.set(folder, answer);
+    }
+    return answer;
+  };
+  const real = new Map<string, string | null>();
+  const realPath = (path: string): string | null => {
+    let found = real.get(path);
+    if (found === undefined) {
+      found = realPathOf(path);
+      real.set(path, found);
+    }
+    return found;
+  };
+  const realPlace = (folder: string): string => {
+    const found = realPath(folder);
+    if (found !== null || dirname(folder) === folder) return found ?? folder;
+    return join(realPlace(dirname(folder)), basename(folder));
+  };
+  const reallyWithheld = (file: string): boolean => {
+    const folder = realPlace(dirname(file));
+    const named = join(folder, basename(file));
+    const target = unlessAbsent(() => lstatSync(named))?.isSymbolicLink()
+      ? realPathOf(named)
+      : named;
+    // Where the path holds no link, its folders have been asked already.
+    if (target === null || target === file) return false;
+    const top = realPath(root);
+    return top !== null && withheld(dirname(target), top);
+  };
+  return (path) => {
+    const file = resolve(path);
+    if (withheld(dirname(file), root)) return true;
+    try {
+      return throughLinks && reallyWithheld(file);
+    } catch {
+      // It cannot be told where the file is.
+      return true;
+    }
+  };
+}
+
+/** The place `path` leads to; `null` when nothing is there. */
+function realPathOf(path: string): string | null {
+  return unlessAbsent(() => realpathSync.native(path));
+}
+
+/** What `look` finds; `null` when nothing is at the place, a file on the way to it included. */
+function unlessAbsent<T>(look: () => T): T | null {
+  try {
+    return look();
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT" || code === "ENOTDIR") return null;
+    throw error;
+  }
+}
+
+/** The key by which a staged rewrite names the skill whose text it replaces. */
+export const REWRITES_SKILL_KEY = "rewrites_skill";
+
+/** The kind of a page that proposes a skill, a staged rewrite of one included. */
+export const SKILL_PROPOSAL_KIND = "brain-skill-proposal";
+
+/**
+ * May a reader on another machine see a page with this frontmatter, for the
+ * skill it rewrites? A staged rewrite repeats that skill, so it is shown only
+ * beside an open one: not when the skill is withheld, and not when it is gone
+ * and can no longer say. Any other page rewrites none. `alsoIn` are folders of
+ * skills beside those of the vault.
+ */
+export function rewrittenSkillOpen(
+  vaultDir: string | null,
+  meta: FrontmatterMap,
+  alsoIn: () => ReadonlyArray<string> = () => [],
+): boolean {
+  const name = meta[REWRITES_SKILL_KEY];
+  if (meta["kind"] !== SKILL_PROPOSAL_KIND || name === undefined) return true;
+  const marks = marksOfSkill(vaultDir, name, alsoIn);
+  return marks !== null && marks.includes("open") && !marks.includes("withheld");
+}
+
+/**
+ * Whether a page with this frontmatter rewrites a skill of the vault that is
+ * withheld: what is written from it is private too. A skill that is gone, or
+ * kept outside the vault, is no sign of a private one; a name that cannot be
+ * judged is.
+ */
+export function rewritesWithheldSkill(vaultDir: string, meta: FrontmatterMap): boolean {
+  if (meta["kind"] !== SKILL_PROPOSAL_KIND || meta[REWRITES_SKILL_KEY] === undefined) return false;
+  return marksOfSkill(vaultDir, meta[REWRITES_SKILL_KEY])?.includes("withheld") ?? true;
+}
+
+/** The marks of the skills called `name`, by folder of skills; `null` for what is no name of one. */
+function marksOfSkill(
+  vaultDir: string | null,
+  name: unknown,
+  alsoIn: () => ReadonlyArray<string> = () => [],
+): ReadonlyArray<PageMark | null> | null {
+  if (typeof name !== "string" || !/^[^./\\][^/\\]*$/u.test(name)) return null;
+  const own = [BRAIN_SKILLS_REL, SWITCHED_SKILLS_DIR].map((rel) => join(vaultDir ?? "", rel));
+  return [...(vaultDir === null ? [] : own), ...alsoIn()].map((root) =>
+    skillFolderMark(join(root, name)),
+  );
+}
+
 /** Notes by the `id:` they declare. */
 export function declaredNoteIds(
   notes: Iterable<{ readonly rel: string; readonly meta: FrontmatterMap }>,
@@ -1631,22 +1862,33 @@ export function declaredNoteIds(
  * A page is dropped with any note it quotes or restates
  * ({@link quotesReadable}), over the same walk. Below local reach a page that
  * lists the notes of the vault ({@link isGeneratedListRel}) is dropped too: its
- * frontmatter alone may name a private one.
+ * frontmatter alone may name a private one. So is a file of a skill that is
+ * withheld ({@link insideWithheldSkill}) and a rewrite of one
+ * ({@link rewrittenSkillOpen}).
  */
 export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): VaultPage[] {
   const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
   const skipFiles = new Set((opts.skipFiles ?? DEFAULT_SKIP_FILES).map((f) => f.toLowerCase()));
 
   const walked: WalkedPage[] = [];
+  // Below local reach a page is dropped with a private note it quotes, so the
+  // walk has to know the notes of the core folders too; it lists none of them.
+  const judging = opts.reach !== TRANSPORT_REACH.local;
   walk(vaultDir, vaultDir, skipDirs, skipFiles, walked, {
     sink: opts.notices,
     site: opts.site ?? LIST_VAULT_PAGES_SITE,
+    judging,
   });
-  const readable = walked.filter((w) =>
-    isRemotelyReadable(
-      w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata),
-      opts.reach,
-    ),
+  // The walk follows no link.
+  const inWithheldSkill = insideWithheldSkill(vaultDir, false);
+  const readable = walked.filter(
+    (w) =>
+      isRemotelyReadable(
+        w.unreadable ? UNMEASURABLE_PAGE_VISIBILITY : remoteDenyVisibilityTokens(w.page.metadata),
+        opts.reach,
+      ) &&
+      (opts.reach === TRANSPORT_REACH.local ||
+        (!inWithheldSkill(w.page.path) && rewrittenSkillOpen(vaultDir, w.page.metadata))),
   );
   const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach)
     .filter(
@@ -1654,6 +1896,7 @@ export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): V
         opts.reach === TRANSPORT_REACH.local ||
         !isGeneratedListRel(vaultRelative(w.page.path, vaultDir)),
     )
+    .filter((w) => !judging || !inCoreFolder(relative(vaultDir, w.page.path)))
     .map((w) => w.page);
   pages.sort((a, b) => COLLATOR.compare(a.title.toLowerCase(), b.title.toLowerCase()));
   return pages;
@@ -1692,6 +1935,8 @@ function withQuotesReadable(
 interface WalkNoticeSink {
   readonly sink: DegradationNotice[] | undefined;
   readonly site: string;
+  /** See {@link VaultWalkOptions.judging}. */
+  readonly judging: boolean;
 }
 
 /**
@@ -1733,6 +1978,7 @@ export function listVaultNotePaths(vaultDir: string, opts: VaultWalkOptions = {}
   walkBasenames(vaultDir, vaultDir, skipDirs, skipFiles, out, {
     sink: opts.notices,
     site: opts.site ?? LIST_VAULT_NOTE_PATHS_SITE,
+    judging: opts.judging === true,
   });
   return out;
 }
@@ -1755,7 +2001,7 @@ export function vaultNoteNames(vault: string): NoteNames {
   let byAlias: Map<string, string[]> | undefined;
   const pathKey = new Map<string, string>();
   const paths = (): ReadonlyArray<string> =>
-    (listed ??= listVaultNotePaths(vault, { skipFiles: [] }));
+    (listed ??= listVaultNotePaths(vault, { skipFiles: [], judging: true }));
   const stems = (): Map<string, string[]> => {
     if (byStem !== undefined) return byStem;
     byStem = new Map();
@@ -1950,12 +2196,16 @@ function noteAliases(path: string): ReadonlyArray<string> {
   );
 }
 
-/** Every file of the vault, notes included, by its vault-relative path with `/` separators. */
+/**
+ * Every file of the vault, notes included, by its vault-relative path with `/`
+ * separators, for a judge of what a text names (see {@link VaultWalkOptions.judging}).
+ */
 export function listVaultFilePaths(vaultDir: string): Array<string> {
   const out: string[] = [];
   walkBasenames(vaultDir, vaultDir, new Set(DEFAULT_SKIP_DIRS), new Set(), out, {
     sink: undefined,
     site: LIST_VAULT_NOTE_PATHS_SITE,
+    judging: true,
     anyFile: true,
   });
   return out;
@@ -1993,17 +2243,17 @@ function walkBasenames(
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name)) continue;
+      if (!entersFolder(entry.name, skipDirs, notices.judging)) continue;
       walkBasenames(root, full, skipDirs, skipFiles, out, notices);
       continue;
     }
     if (!entry.isFile()) continue;
     if (notices.anyFile !== true && !entry.name.toLowerCase().endsWith(".md")) continue;
     if (skipFiles.has(entry.name.toLowerCase())) continue;
-    const rel = relative(root, full);
-    const parts = rel.split(/[\\/]/);
-    if (parts.some((p) => skipDirs.has(p))) continue;
-    out.push(parts.join("/"));
+    // A folder of these names was passed over above; a file may carry one too
+    // (the `.git` file of a linked checkout).
+    if (skipDirs.has(entry.name)) continue;
+    out.push(relative(root, full).split(/[\\/]/).join("/"));
   }
 }
 
@@ -2052,16 +2302,14 @@ function walk(
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name)) continue;
+      if (!entersFolder(entry.name, skipDirs, notices.judging)) continue;
       walk(root, full, skipDirs, skipFiles, out, notices);
       continue;
     }
     if (!entry.isFile()) continue;
     if (!entry.name.toLowerCase().endsWith(".md")) continue;
     if (skipFiles.has(entry.name.toLowerCase())) continue;
-    const rel = relative(root, full);
-    const parts = rel.split(/[\\/]/);
-    if (parts.some((p) => skipDirs.has(p))) continue;
+    if (skipDirs.has(entry.name)) continue;
     // The former `catch { continue }` here was unreachable: the parser
     // is a line scanner over a string it read inside its own try, so it
     // cannot throw. What it CAN do is drop a line or fail the read, and
@@ -2186,7 +2434,9 @@ function formatYamlValue(value: FrontmatterValue): string {
 }
 
 /** Re-exported for callers that want the same exclusion lists in JS plugins. */
-export const EXCLUDED_DIRS = DEFAULT_SKIP_DIRS;
+export const EXCLUDED_DIRS: ReadonlyArray<string> = Object.freeze([
+  ...new Set([...DEFAULT_SKIP_DIRS, ...CORE_FOLDERS]),
+]);
 export const EXCLUDED_FILES = DEFAULT_SKIP_FILES;
 
 export { isDir } from "./fs-utils.ts";

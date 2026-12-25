@@ -23,7 +23,8 @@ in one pass:
 3. **Legacy cleanup** - releases before v1.4.0 wrote
    `~/.config/opencode/mcp.json`, a file opencode never reads. Apply
    removes the two Open Second Brain keys from it (and deletes the file
-   when nothing else remains).
+   when nothing else remains), and so does an uninstall. A copy of the
+   file stays beside it.
 
 ## Install
 
@@ -80,10 +81,11 @@ fresh install never reports drift against itself.
   merges the two files or still reads the legacy top-level `mcp` key,
   so the install resolves the shape from the `.json` file alone and
   assumes that file is the one the host reads.
-- **Legacy is never shadowed.** An existing healthy top-level
-  registration is not migrated when `mcp.servers` appears: V2 hosts
-  keep reading a legacy declaration, so migration would churn every
-  install for zero benefit.
+- **The entries follow the shape of the file.** A registration under the
+  top-level `mcp` key stays there while the file has no `mcp.servers`
+  object. Once it has one, the next apply or update moves our two entries
+  into it, with what you set in them (`enabled`, `timeout`, `cwd` and the
+  like) in the form V2 reads.
 - **Uninstall is shape-aware.** The install manifest records the key
   each write actually used (`mcp.<name>` or `mcp.servers.<name>`), and
   uninstall removes exactly those keys - never user-authored entries -
@@ -91,10 +93,10 @@ fresh install never reports drift against itself.
 - **One-time drift on a shape change.** When an `mcp.servers` object
   appears in a config the adapter previously owned at the top level
   (typically the host writing its own object during an upgrade), the
-  first `o2b install --check --target opencode` reports drift once, and
-  the first re-apply is refused through the hand-edited-file guard.
-  **Fix:** `o2b install --target opencode --apply --force --yes` (or
-  `o2b update --force`). That re-apply registers the servers at the
+  first `o2b install --check --target opencode` reports drift once.
+  **Fix:** `o2b install --target opencode --apply --yes` (or
+  `o2b update`); `--force` is needed only for entries you changed by
+  hand. That re-apply registers the servers at the
   native path and cleans the shadowed legacy copies of its own two keys
   from the top-level block; user keys are never touched.
 

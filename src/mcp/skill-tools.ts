@@ -34,6 +34,7 @@ import {
   discoverSkills,
   readSkillFile,
   skillRoots,
+  withheldSkillNames,
   SkillError,
   type SkillErrorCode,
 } from "../core/surface/skills.ts";
@@ -189,7 +190,8 @@ async function toolSkillsAttach(
     return { enabled: false, block: "", skills: [], [SKILL_OFFER_ID_KEY]: null };
   }
   const includeTriggers = resolveSkillsAttachTriggers(ctx.configPath ?? undefined);
-  const skills = discoverSkills(rootsFor(ctx));
+  const roots = rootsFor(ctx);
+  const skills = discoverSkills(roots);
   // Usage-ordered offers (t_5d1ec8a8), default off: with the ordering knob
   // on, the whole continuity store is read exactly once per attach call and
   // the same weight map feeds both build paths, so the deterministic and
@@ -202,20 +204,25 @@ async function toolSkillsAttach(
   // With no vault there is no continuity store to read: the offers keep
   // the deterministic order. The recorded use of a retired skill is left
   // out: it is never offered, and its count would shrink the weight of the
-  // others.
+  // others. So is that of a skill the caller may not know of.
   const nowMs = Date.now();
   const usageVault = contextVault(ctx);
-  const usageWeight =
-    usageVault !== null && resolveSkillsAttachUsageOrdering(ctx.configPath ?? undefined)
-      ? skillUsageRankingWeights(
-          deriveSkillUsage(usageVault, { nowMs }),
-          new Set(skills.map((s) => s.name)),
-          {
-            nowMs,
-            leftOut: new Set(skills.filter((s) => s.deprecated !== undefined).map((s) => s.name)),
-          },
-        )
-      : undefined;
+  const usageOrdered =
+    usageVault !== null && resolveSkillsAttachUsageOrdering(ctx.configPath ?? undefined);
+  const withheld = usageOrdered ? withheldSkillNames(roots, skills) : [];
+  const usageWeight = usageOrdered
+    ? skillUsageRankingWeights(
+        deriveSkillUsage(usageVault, { nowMs }),
+        new Set([...skills.map((s) => s.name), ...withheld]),
+        {
+          nowMs,
+          leftOut: new Set([
+            ...skills.filter((s) => s.deprecated !== undefined).map((s) => s.name),
+            ...withheld,
+          ]),
+        },
+      )
+    : undefined;
   const attachmentOpts = {
     protectToOwner: ctx.protectToOwner,
     query,

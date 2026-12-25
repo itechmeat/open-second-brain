@@ -242,6 +242,26 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     sources: ["src/core/install/adapters/", "src/core/install/grok-asset.ts", "src/cli/aider.ts"],
   },
   {
+    id: "host_file_copies",
+    label: "copies of an agent's changed config files",
+    location:
+      "<file>.bak.<milliseconds> beside each config or instruction file, and beside the file a " +
+      "link of that name leads to; the same name for a plugin entry of opencode that was moved " +
+      "aside, and beside the skill folder of Pi for a folder that stood where our link goes",
+    carries_memory: false,
+    created_by:
+      "`o2b install --apply`, `o2b setup --apply`, `o2b update`, `o2b uninstall --apply`, " +
+      "`o2b bootstrap`, `o2b brain lessons approve --apply` and `o2b brain lessons " +
+      "refresh-blocks --apply`, each time one of them changes such a file",
+    removed_by: "deleting the copies yourself - nothing in this tool prunes them",
+    note:
+      "A copy is the file as it was before the change, with everything in it, a key of another " +
+      "server included, so only its owner can read it (mode 0600). Copying it back undoes the " +
+      "change. What was moved aside is the entry or the folder itself and keeps its own " +
+      "permissions.",
+    sources: ["src/core/install/adapters/", "src/core/install/rules-block.ts"],
+  },
+  {
     id: "cli_symlinks",
     label: "CLI entries and the launcher",
     location: WINDOWS
@@ -623,6 +643,21 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "folder is gone; the outbox it writes to is built in src/core/delivery/anticipatory-queue.ts",
   ],
   [
+    "src/cli/install/install.ts",
+    "it hands the home folder to the check of a connection, for `o2b setup` too, which starts " +
+      "the registered server there as the host would; it builds no path from it and writes nothing there",
+  ],
+  [
+    "src/core/fs/repository-root.ts",
+    "it names the temp folders only as places whose folders are no project of the owner; " +
+      "it builds no path from it and writes nothing",
+  ],
+  [
+    "src/core/paths/host-memory-facts.ts",
+    "it resolves the `~` of an import in a CLAUDE.md only to learn which file Claude Code reads " +
+      "there; that file is read and compared, and nothing outside the vault is written",
+  ],
+  [
     "src/core/serving/shared/protocol.ts",
     "it names the XDG variables only in the lists of environment a shared session carries or " +
       "keeps private, and builds no path; the shared process's socket folder is built in " +
@@ -633,6 +668,18 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
     "it names the home folder and the temp roots only to compare a repository's folder with " +
       "them, so a dotfiles home or a scratch folder names no project; it reads a repository's " +
       "git config to learn its remote and writes nothing, inside the vault or outside it",
+  ],
+  [
+    "src/cli/argparse.ts",
+    "it names the home folder only to read the tilde at the start of the `--vault` a caller " +
+      "gives, so the flag means the folder the user meant; the path it returns is the vault the " +
+      "command works on, and it reads and writes nothing itself",
+  ],
+  [
+    "src/core/serving/shared/server.ts",
+    "it names the home folder only to read the tilde at the start of a session's `--vault` as a " +
+      "process of its own would; the path is that session's vault, and the server's own socket " +
+      "folder is built in src/core/serving/shared-socket.ts, the source of the shared socket row",
   ],
   [
     "src/cli/helpers.ts",
@@ -1007,6 +1054,11 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
     "src/core/install/launcher-layout.ts",
     "the launcher folder is `join(dataBaseDir(dirs), ...)` of core/runtime/platform-dirs.ts, which IS swept " +
       "and holds the XDG tokens; this module only appends the product's folder names to that root",
+  ],
+  [
+    "src/core/install/rules-block.ts",
+    "the copy is made beside the instruction file its caller hands it, in the folder of that file; " +
+      "the folder's root arrives from the caller, so there is no home or XDG token in this file's own source",
   ],
   [
     "src/core/pages/render-html.ts",

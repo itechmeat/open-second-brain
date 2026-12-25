@@ -196,6 +196,14 @@ function* walkedFiles(
   const inArchive = (real: string): boolean =>
     brainReal !== null && (real === brainReal || real.startsWith(brainReal + sep));
 
+  // Whether the index takes what lies at the real place `real`: inside the
+  // vault, outside the archive, and in no folder that is held back or never
+  // indexed. A link is judged by this, not by its own name.
+  const admitsPlace = (real: string): boolean =>
+    (real === vaultReal || real.startsWith(vaultReal + sep)) &&
+    !inArchive(real) &&
+    scope.admitToIndex(canonicalNotePath(relative(vaultReal, real))).admit;
+
   const tellUnread = (relPath: string, error: unknown): void => {
     const message = onUnread === undefined ? null : unreadMessage(error);
     if (message !== null) onUnread?.({ relPath, message });
@@ -267,8 +275,7 @@ function* walkedFiles(
           tellUnread(relPath, e);
           continue;
         }
-        if (dirReal !== vaultReal && !dirReal.startsWith(vaultReal + sep)) continue;
-        if (inArchive(dirReal)) continue;
+        if (!admitsPlace(dirReal)) continue;
         const walkedAs = seenDirs.get(dirReal);
         if (walkedAs !== undefined) {
           onLinked?.(relPath, walkedAs);
@@ -297,8 +304,7 @@ function* walkedFiles(
           tellUnread(relPath, e);
           continue;
         }
-        if (fileReal !== vaultReal && !fileReal.startsWith(vaultReal + sep)) continue;
-        if (inArchive(fileReal)) continue;
+        if (!admitsPlace(fileReal)) continue;
       }
 
       yield { absPath, relPath, stat, observedAtMs };

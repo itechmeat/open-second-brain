@@ -45,6 +45,7 @@ import {
   type MarkerGrammarPort,
 } from "../../brain/text/neutralize-markdown.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
+import { assertOutsideCore } from "../../path-safety.ts";
 
 /** Telegram MarkdownV2 characters that must be escaped in capture replies. */
 const TELEGRAM_MARKDOWN_V2_RESERVED = /([_*[\]()~`>#+\-=|{}.!\\])/g;
@@ -222,6 +223,7 @@ function appendDecision(vault: string, decision: CaptureDecision): void {
     return;
   }
   const path = captureDecisionLogPath(vault, resolveAppendShardId());
+  assertOutsideCore(vault, path);
   mkdirSync(dirname(path), { recursive: true });
   appendFileSync(path, `${JSON.stringify(decision)}\n`, { encoding: "utf8" });
 }

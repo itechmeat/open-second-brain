@@ -51,4 +51,6 @@ export interface ActivationState {
 export interface ActivationSweepOutcome {
   readonly removed: number;
   readonly kept: number;
+  /** Events due for removal that stay, with the reason. Absent when there are none. */
+  readonly skipped?: ReadonlyArray<{ readonly name: string; readonly reason: string }>;
 }

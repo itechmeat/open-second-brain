@@ -38,8 +38,11 @@ import {
   projectsRegistryPath,
   readProjectsRegistry,
   readVaultPointer,
+  refuseBroadRoot,
+  requirePlatformDirsEnv,
   VAULT_POINTER_FILE,
   type ProjectsRegistry,
+  type RootMachine,
 } from "../../paths/index.ts";
 
 function assertNotInsideVault(projectDir: string, vault: string): void {
@@ -53,12 +56,18 @@ function assertNotInsideVault(projectDir: string, vault: string): void {
   }
 }
 
-/** Write (or overwrite) the pointer file linking a project to a vault. */
+/**
+ * Write (or overwrite) the pointer file linking a project to a vault. A
+ * folder that is no vault (`refuseBroadRoot`) is refused as either, unless
+ * it is in use as that already.
+ */
 export function writeVaultPointer(
   projectDir: string,
   vault: string,
+  machine: RootMachine,
   opts: { now?: Date } = {},
 ): string {
+  requirePlatformDirsEnv(machine?.dirs, "writeVaultPointer");
   if (!isDirectory(projectDir)) {
     throw new Error(`project directory does not exist: ${projectDir}`);
   }
@@ -66,6 +75,8 @@ export function writeVaultPointer(
     throw new Error(`vault directory does not exist: ${vault}`);
   }
   assertNotInsideVault(projectDir, vault);
+  refuseBroadRoot(vault, machine);
+  refuseBroadRoot(projectDir, machine, "project");
   const path = join(resolve(projectDir), VAULT_POINTER_FILE);
   const linkedAt = (opts.now ?? new Date()).toISOString();
   // A project name the operator wrote into the pointer stays across a re-link.
@@ -79,6 +90,14 @@ export function writeVaultPointer(
     ) + "\n",
   );
   return path;
+}
+
+/**
+ * Put `bytes` back as the pointer file of this directory, as they stood
+ * before a link that failed. They are not chosen anew, so nothing is judged.
+ */
+export function restoreVaultPointer(projectDir: string, bytes: Uint8Array): void {
+  atomicWriteFileSync(join(resolve(projectDir), VAULT_POINTER_FILE), bytes);
 }
 
 /** Delete the pointer file in this directory. Returns false when absent. */

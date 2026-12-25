@@ -31,7 +31,8 @@ import {
   probeRuntimeAdapterWiring,
   probeWritebackContract,
   runReadinessProbes,
-  spawnClientVersion,
+  askClient,
+  clientEnvironment,
   withReadinessTimeout,
 } from "../../src/core/install/doctor-readiness.ts";
 import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/dispatch.ts";
@@ -42,8 +43,11 @@ import { manifestPath } from "../../src/core/install/manifest.ts";
 import { WRITEBACK_CONTRACT_RECOVERY } from "../../src/core/brain/notes/writeback-contract.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { platformWord } from "../../src/core/shell-quote.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { instructionFilesAbove } from "../helpers/claude-code-files.ts";
 import { loadInstallBlockSafe } from "../helpers/install-settings.ts";
+import { runCli } from "../helpers/run-cli.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
 // The probes read the embedding config through `resolveSearchConfig`, which
@@ -90,6 +94,11 @@ function writeConfig(body: string): void {
   writeFileSync(configPath, `vault: "${tmp}"\n${body}`);
 }
 
+/** No client program is on this machine, whatever the developer has installed. */
+const noClients = async (): Promise<never> => {
+  throw Object.assign(new Error("not here"), { code: "ENOENT" });
+};
+
 /** The install-state probe's fixed inputs: this vault, this fake HOME. */
 function installedRuntimeOpts() {
   return {
@@ -101,7 +110,7 @@ function installedRuntimeOpts() {
     home,
     cwd: tmp,
     env: {},
-    configPath: defaultConfigPath(),
+    configPath,
   };
 }
 
@@ -353,7 +362,10 @@ describe("probeInstalledRuntimes", () => {
     const v = await probeInstalledRuntimes(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain("cursor");
-    expect(v.detail).toContain("o2b install --target cursor --apply");
+    // An entry the user changed is written again only with --force.
+    expect(v.detail).toContain(
+      "fix: o2b install --target cursor --apply, with --force also what was changed by hand",
+    );
   });
 
   test("a genuinely installed target passes, so the mapping is not stuck", async () => {
@@ -417,6 +429,7 @@ describe("runReadinessProbes", () => {
       config: configPath,
       home,
       cwd: tmp,
+      clientVersionRunner: noClients,
       configPath: defaultConfigPath(),
     });
     expect(report.probes.length).toBe(Object.keys(READINESS_PROBE).length);
@@ -643,7 +656,7 @@ describe("probeRegisteredCommands", () => {
     expect(v.detail).toContain(launcher);
   });
 
-  test("a proved-absent command path fails with the o2b install recovery line", async () => {
+  test("a proved-absent command path fails with the command that writes the entry again", async () => {
     writeConfig("");
     const stale = join(tmp, "bin", "gone-o2b");
     const cursorConfig = join(home, ".cursor", "mcp.json");
@@ -653,10 +666,153 @@ describe("probeRegisteredCommands", () => {
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain("cursor");
     expect(v.detail).toContain("does not exist");
-    expect(v.detail).toContain("o2b install cursor --apply");
+    expect(v.detail).toContain("fix: o2b update --target cursor --force");
   });
 
-  test("a missing registry launcher names stale registration and setup repair", async () => {
+  test("the repair of a file made with --out writes that file, its path as one word", async () => {
+    writeConfig("");
+    const out = join(home, "un dossier", "servers.json");
+    // As an earlier version wrote it, whose program is gone.
+    const gone = (...flags: string[]) => ({
+      command: join(tmp, "gone", "bun"),
+      args: ["run", join(tmp, "gone", "src", "cli", "main.ts"), "mcp", ...flags, "--vault", tmp],
+    });
+    const team = { command: "x" };
+    const ours = {
+      "open-second-brain": gone(),
+      "open-second-brain-writer": gone("--writer-only"),
+    };
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, JSON.stringify({ mcpServers: { team, ...ours } }));
+    writeManifestEntries({ generic: manifestEntry("generic", out, "print") });
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.fail);
+    expect(v.detail).toContain(
+      `fix: o2b install --target generic --vault ${platformWord(tmp)} --out ${platformWord(out)} --apply --force`,
+    );
+    expect(v.detail).not.toContain("o2b update");
+
+    const ran = await runCli(["install", "--target", "generic", "--out", out, "--apply", "--yes"], {
+      env: { HOME: home, VAULT_DIR: tmp, OPEN_SECOND_BRAIN_CONFIG: configPath },
+    });
+    expect(ran.returncode).toBe(0);
+    expect(JSON.parse(readFileSync(out, "utf8")).mcpServers.team).toEqual(team);
+    const repaired = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(repaired.detail).not.toContain(join(tmp, "gone"));
+    expect(repaired.status).not.toBe(READINESS_STATUS.fail);
+  });
+
+  test("the repair of a host of another brain names that brain", async () => {
+    writeConfig("");
+    const other = join(home, "autre cerveau");
+    mkdirSync(join(other, "Brain"), { recursive: true });
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    clientConfig(cursorConfig, join(tmp, "bin", "gone-o2b"));
+    writeFileSync(
+      cursorConfig,
+      readFileSync(cursorConfig, "utf8").replaceAll(JSON.stringify(tmp), JSON.stringify(other)),
+    );
+    const installs = { cursor: manifestEntry("cursor", cursorConfig) };
+    writeManifestEntries(installs);
+    mkdirSync(dirname(manifestPath(other)), { recursive: true });
+    writeFileSync(manifestPath(other), JSON.stringify({ schema_version: 1, installs }));
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.fail);
+    expect(v.detail).toContain(
+      `fix: o2b install --target cursor --vault ${platformWord(other)} --apply --force`,
+    );
+    expect(v.detail).not.toContain("o2b update");
+  });
+
+  test("the repair names the checked brain where the machine is configured with another", async () => {
+    // `o2b update` works on the configured brain alone.
+    writeFileSync(configPath, `vault: ${JSON.stringify(join(home, "autre cerveau"))}\n`);
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    clientConfig(cursorConfig, join(tmp, "bin", "gone-o2b"));
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.fail);
+    expect(v.detail).toContain(
+      `fix: o2b install --target cursor --vault ${platformWord(tmp)} --apply --force`,
+    );
+    expect(v.detail).not.toContain("o2b update");
+  });
+
+  test("an entry with a place the host fills in is unknown, and no command overwrites it", async () => {
+    writeConfig("");
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    clientConfig(cursorConfig, join(tmp, "${env:USER}", "o2b"));
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.unknown);
+    expect(v.detail).toContain("o2b was not checked, because the host fills in a part of it");
+    expect(v.detail).not.toContain("fix:");
+    expect(v.detail).not.toContain("does not exist");
+  });
+
+  test("a missing program is a fault although the host fills in a variable of the entry", async () => {
+    writeConfig("");
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    const filled = { env: { OWNER: "${env:USER}" } };
+    clientConfig(cursorConfig, join(tmp, "bin", "gone-o2b"), "mcpServers", filled);
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.fail);
+    expect(v.detail).toContain("fix: ");
+  });
+
+  test("a configuration that cannot be read hides no fault, and the repair names the brain", async () => {
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    clientConfig(cursorConfig, join(tmp, "bin", "gone-o2b"));
+    const v = await probeRegisteredCommands({ ...installedRuntimeOpts(), configPath: tmp });
+    expect(v.status).toBe(READINESS_STATUS.fail);
+    expect(v.detail).toContain(
+      `fix: o2b install --target cursor --vault ${platformWord(tmp)} --apply --force`,
+    );
+  });
+
+  test("an entry the host has switched off is named and is no fault", async () => {
+    writeConfig("");
+    const kiroConfig = join(home, ".kiro", "settings", "mcp.json");
+    const installs = { kiro: manifestEntry("kiro", kiroConfig) };
+    writeManifestEntries(installs);
+    clientConfig(kiroConfig, join(tmp, "bin", "gone-o2b"), "mcpServers", { disabled: true });
+    const off = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(off.status).toBe(READINESS_STATUS.skipped);
+    expect(off.detail).toContain("switched off (disabled = true)");
+
+    // Beside one that is on, the other decides.
+    const launcher = join(tmp, "bin", "o2b");
+    mkdirSync(dirname(launcher), { recursive: true });
+    writeFileSync(launcher, "");
+    clientConfig(kiroConfig, launcher);
+    const servers = JSON.parse(readFileSync(kiroConfig, "utf8"));
+    servers.mcpServers["open-second-brain-writer"].disabled = true;
+    writeFileSync(kiroConfig, JSON.stringify(servers));
+    const one = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(one.status).toBe(READINESS_STATUS.pass);
+    expect(one.detail).toContain("switched off (disabled = true)");
+  });
+
+  test("an entry that cannot be read is named beside one that resolves", async () => {
+    writeConfig("");
+    const launcher = join(tmp, "bin", "o2b");
+    mkdirSync(dirname(launcher), { recursive: true });
+    writeFileSync(launcher, "");
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    clientConfig(cursorConfig, launcher);
+    const servers = JSON.parse(readFileSync(cursorConfig, "utf8"));
+    servers.mcpServers["open-second-brain-writer"].command = 7;
+    writeFileSync(cursorConfig, JSON.stringify(servers));
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.unknown);
+    expect(v.detail).toContain(launcher);
+    expect(v.detail).toContain("mcpServers.open-second-brain-writer: its command is no text");
+  });
+
+  test("a missing registry launcher names stale registration and its repair", async () => {
     writeConfig("");
     const bun = join(tmp, "bin", "bun");
     const launcher = join(tmp, "global", "node_modules", "open-second-brain", "bin", "o2b.js");
@@ -685,7 +841,7 @@ describe("probeRegisteredCommands", () => {
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain("stale_registration");
-    expect(v.detail).toContain("o2b setup --target cursor --apply --yes");
+    expect(v.detail).toContain("stale_registration: fix: o2b update --target cursor --force");
   });
 
   test("an older registry origin version is informational and names setup repair", async () => {
@@ -768,6 +924,7 @@ describe("probeRegisteredCommands", () => {
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.unknown);
     expect(v.detail).toContain(missing);
+    expect(v.detail).toContain("o2b install --target cursor --check");
   });
 
   test("a config without an Open Second Brain command entry is skipped per-entry, naming the file", async () => {
@@ -964,7 +1121,7 @@ describe("probeRegisteredCommands", () => {
     writeFileSync(
       toml,
       // Serialize through the product's own TOML writer - byte for byte
-      // what `o2b install grok --apply` records. A template that inlines
+      // what `o2b install --target grok --apply` records. A template that inlines
       // the raw platform paths is NOT valid TOML on Windows: a basic
       // string's backslash is an escape sequence, so `C:\Users\...` fails
       // the value parse and the probe can only answer "malformed"
@@ -983,7 +1140,7 @@ describe("probeRegisteredCommands", () => {
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain("grok");
     expect(v.detail).toContain(script);
-    expect(v.detail).toContain("o2b install grok --apply");
+    expect(v.detail).toContain("fix: o2b update --target grok --force");
   });
 
   test("the aggregate is worst-of fail over unknown, skipped and pass", async () => {
@@ -1039,6 +1196,7 @@ describe("probeRegisteredCommands", () => {
       vault: tmp,
       config: configPath,
       home,
+      clientVersionRunner: noClients,
       configPath: defaultConfigPath(),
     });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.registeredCommands);
@@ -1103,6 +1261,47 @@ describe("probeWritebackContract", () => {
     const v = await probeWritebackContract(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.pass);
     expect(v.detail).toContain("AGENTS.md");
+  });
+
+  test("the reading of the files comes off the time of the version ask, and their rows stay", async () => {
+    writeConfig("");
+    const agents = join(tmp, "AGENTS.md");
+    writeFileSync(agents, `# W\n\n${CONFORMING_BLOCK}\n`);
+    // A program that would answer at once: it must not be asked any more.
+    const claude = join(home, "bin", process.platform === "win32" ? "claude.cmd" : "claude");
+    mkdirSync(dirname(claude));
+    writeFileSync(
+      claude,
+      process.platform === "win32" ? "@echo 9.9.9\r\n" : "#!/bin/sh\necho 9.9.9\n",
+    );
+    chmodSync(claude, 0o755);
+    // The folders above the vault are the machine's own.
+    mkdirSync(join(tmp, ".claude"));
+    writeFileSync(
+      join(tmp, ".claude", "settings.local.json"),
+      JSON.stringify({ claudeMdExcludes: instructionFilesAbove(realpathSync(tmp)) }),
+    );
+    let later = 0;
+    const now = Date.now;
+    const clock = spyOn(Date, "now").mockImplementation(() => now() + later);
+    try {
+      const { vault, ...rest } = installedRuntimeOpts();
+      const v = await probeWritebackContract({
+        ...rest,
+        env: { PATH: dirname(claude) },
+        // The time passes with the first look at the vault.
+        get vault() {
+          later = DEFAULT_READINESS_TIMEOUT_MS;
+          return vault;
+        },
+      });
+      expect(v.status).toBe(READINESS_STATUS.unknown);
+      expect(v.detail).toContain("could not measure 1 agent-instruction finding(s)");
+      expect(v.detail).toContain("timed out after 0ms");
+      expect(v.detail).toContain(`${agents}: `);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   test("a symlinked instruction file is unknown, never a fail", async () => {
@@ -1232,6 +1431,8 @@ describe("probeWritebackContract", () => {
     writeFileSync(join(tmp, "CLAUDE.md"), "plain\n");
     const report = await runReadinessProbes({
       searchOperations,
+      // No path, so the installed `claude` of the machine is never asked.
+      env: {},
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault: tmp,
@@ -1306,11 +1507,21 @@ describe("probeWritebackContract", () => {
       config: configPath,
       home,
       cwd: tmp,
+      clientVersionRunner: noClients,
       configPath: defaultConfigPath(),
     });
     const probe = report.probes.find((p) => p.name === READINESS_PROBE.writebackContract);
     expect(probe).toBeDefined();
     expect(probe!.status).toBe(READINESS_STATUS.skipped);
+  });
+});
+
+describe("clientEnvironment", () => {
+  test("on Windows a launcher looks for its programs on the path alone", () => {
+    const env = { PATH: "C:\\bin", EMPTY: undefined };
+    const guard = { NoDefaultCurrentDirectoryInExePath: "1" };
+    expect(clientEnvironment(env, "win32")).toEqual({ ...env, ...guard });
+    expect(clientEnvironment(env, "linux")).toEqual(env);
   });
 });
 
@@ -1468,7 +1679,9 @@ describe("probeClientVersions", () => {
         `setTimeout(() => {}, ${hangMs});`,
       ].join("\n");
       const v = await probeClientVersions(
-        versionsOpts(() => spawnClientVersion([process.execPath, "-e", source], budgetMs)),
+        versionsOpts(() =>
+          askClient([process.execPath, "-e", source], budgetMs, { env: process.env }),
+        ),
       );
       expect(v.rows![0]!.status).toBe(READINESS_STATUS.unknown);
       expect(v.rows![0]!.detail).toContain("timed out");
@@ -1505,7 +1718,9 @@ describe("probeClientVersions", () => {
     // what stdout buffered, not on the pipe closing.
     const v = await probeClientVersions(
       versionsOpts(() =>
-        spawnClientVersion(["sh", "-c", "printf 'codex-cli 9.9.9\\n'; sleep 5 &"], 1000),
+        askClient(["sh", "-c", "printf 'codex-cli 9.9.9\\n'; sleep 5 &"], 1000, {
+          env: process.env,
+        }),
       ),
     );
     expect(v.status).toBe(READINESS_STATUS.pass);

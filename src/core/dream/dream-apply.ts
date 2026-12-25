@@ -34,6 +34,7 @@ import type { Authority } from "../store/constants.ts";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import { renderPrefLink } from "../brain/wikilink.ts";
 import { preferenceSlug, type PlanState } from "./dream-plan.ts";
 import {
   SafeguardAbortError,
@@ -53,10 +54,13 @@ import { WORKRUN_PHASE, type WorkrunHandle } from "./dream-workrun.ts";
 import { CHAIN_DECAY_STALE_DAYS } from "./decay.ts";
 import { appendLogEvent } from "../brain/log.ts";
 import {
+  assertOutsideCore,
+  closedToWriters,
   archivedSignalPath,
   brainDirs,
   preferencePathOf,
   processedSignalPath,
+  refusalOfWriters,
 } from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
@@ -197,6 +201,7 @@ function applyUnderConfig(input: DreamApplyInput, operations: DreamOperations): 
   // With no vault the store writes check the store identity (D14 item 13).
   if (vault !== null) assertVaultIdentityForWrite(vault);
 
+  leaveClosedRules(input);
   settleSignalNames(input);
 
   // Each rewrite's confidence receipt is written right after it, so a pass
@@ -232,6 +237,44 @@ function applyUnderConfig(input: DreamApplyInput, operations: DreamOperations): 
   workrun?.checkpoint(WORKRUN_PHASE.healComplete);
 
   return { moved, archived, ...retires, healEnriched };
+}
+
+/**
+ * Take the rules whose page is closed to writers out of the plan, each named
+ * in a warning line, so that the others are written and the pass reports what
+ * it did. The signals of a new one stay in the inbox, and the rule it was to
+ * replace stays active. Pages on disk only: a preference the store holds has
+ * no place there.
+ */
+function leaveClosedRules(input: DreamApplyInput): void {
+  const { operations, vault, plan, refresh, host } = input;
+  if (vault === null || operations.preferencesStoreOnly(vault, input.configPath)) return;
+  const isClosed = (slug: string): boolean => {
+    const refusal = refusalOfWriters(vault, preferencePathOf(vault, slug));
+    if (refusal !== null) host.writeWarning(`warning: pref-${slug} was not written: ${refusal}\n`);
+    return refusal !== null;
+  };
+  const leaveOut = <T extends { readonly slug: string }>(rules: T[]): T[] => {
+    const left = rules.filter((rule) => isClosed(rule.slug));
+    rules.splice(0, rules.length, ...rules.filter((rule) => !left.includes(rule)));
+    return left;
+  };
+  for (const { evidencedBy, supersedes } of leaveOut(plan.newUnconfirmed)) {
+    for (const link of evidencedBy) plan.signalsToMove.delete(link.slice(2, -2));
+    const kept = plan.retires.filter(
+      ({ slug, principle, reason }) =>
+        reason !== BRAIN_RETIRED_REASON.rebutted ||
+        supersedes !== renderPrefLink({ id: `pref-${slug}`, principle }),
+    );
+    plan.retires.splice(0, plan.retires.length, ...kept);
+  }
+  leaveOut(plan.crossTopicRules);
+  for (const { slug } of leaveOut([...refresh.updated.values()])) {
+    refresh.updated.delete(slug);
+    refresh.confirmed.delete(slug);
+    const kept = refresh.bandDrops.filter((drop) => drop.id !== `pref-${slug}`);
+    refresh.bandDrops.splice(0, refresh.bandDrops.length, ...kept);
+  }
 }
 
 /**
@@ -693,6 +736,7 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
 ): T {
   if (basename(sig.path) === `${sig.id}.md`) return sig;
   try {
+    assertOutsideCore(vault, sig.path);
     const text = readFileSync(sig.path, "utf8");
     // A page renamed by hand carries the planned id already.
     if (parseFrontmatterText(text)[0]["id"] === sig.id) return sig;
@@ -816,6 +860,8 @@ function moveConsumedSignals(input: DreamApplyInput): string[] {
         authority: DREAM_AUTHORITY,
         legacyFrontmatter: meta,
         legacy: () => {
+          assertOutsideCore(legacyVaultOf(vault, "moveConsumedSignals"), sig.path);
+          assertOutsideCore(legacyVaultOf(vault, "moveConsumedSignals"), dest());
           // Another device's page that arrived since the scan: the next
           // pass finds a free name; this one replaces nothing.
           if (existsSync(dest()) && !sameFile(sig.path, dest())) {
@@ -874,9 +920,10 @@ function archiveStaleSignals(input: DreamApplyInput): string[] {
   const archivedPath = (path: string): string =>
     archivedSignalPath(legacyVaultOf(vault, "archiveStaleSignals"), basename(path));
   if (!storeOnly) {
-    mkdirSync(brainDirs(legacyVaultOf(vault, "archiveStaleSignals")).archived, {
-      recursive: true,
-    });
+    const root = legacyVaultOf(vault, "archiveStaleSignals");
+    const { archived: folder } = brainDirs(root);
+    // Without it every move below is refused and reported by itself.
+    if (!closedToWriters(root, folder)) mkdirSync(folder, { recursive: true });
   }
   for (const sig of plan.signalsToArchive.values()) {
     try {
@@ -894,7 +941,12 @@ function archiveStaleSignals(input: DreamApplyInput): string[] {
         state: "archived",
         authority: DREAM_AUTHORITY,
         legacyFrontmatter: storeOnly ? undefined : readFrontmatterOf(sig.path),
-        legacy: () => renameWithRetry(sig.path, archivedPath(sig.path)),
+        legacy: () => {
+          const root = legacyVaultOf(vault, "archiveStaleSignals");
+          assertOutsideCore(root, sig.path);
+          assertOutsideCore(root, dest);
+          renameWithRetry(sig.path, dest);
+        },
       });
       archived.push(sig.id);
     } catch (err) {

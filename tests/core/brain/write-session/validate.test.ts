@@ -61,6 +61,17 @@ test("reserved namespaces are denied with coded errors", () => {
   }
 });
 
+test("a version control or key folder below a lane takes no page", () => {
+  for (const target of [
+    "Brain/notes/.ssh/y.md",
+    "Brain/notes/deep/.SSH./y.md",
+    "Brain/sources/.git/q.md",
+  ]) {
+    expect(validateTargetPath(target).map((e) => e.code)).toEqual(["target-reserved"]);
+  }
+  expect(validateTargetPath("Brain/notes/ssh/y.md")).toEqual([]);
+});
+
 test("only the write-session lanes are writable under Brain/, however the path is spelled", () => {
   for (const target of [
     "Brain/sources/s.md",

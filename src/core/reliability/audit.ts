@@ -21,6 +21,7 @@ import { isRecordLabel } from "../store-engine/index.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { isPathInsideResolved } from "../fs/index.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { resolveVault } from "../config.ts";
 // The one value this module reads at module-evaluation time is declared in
@@ -124,7 +125,7 @@ export function appendAuditRecord(
     !trailInsideVault(auditRoot, effectiveVault) &&
     isStoreOnly(effectiveVault !== undefined ? { vault: effectiveVault } : {})
   ) {
-    return appendLegacyAuditLine(auditRoot, timestamp, line);
+    return appendLegacyAuditLine(auditRoot, timestamp, line, effectiveVault);
   }
   // The redacted row, exactly as written, with the trail it belongs to.
   // Every audit trail (hygiene, secret custody, hook audit, watchdog,
@@ -134,7 +135,7 @@ export function appendAuditRecord(
   // details name a private page goes to `private` only, judged by the rule
   // the Brain log events use.
   const routed = routeWrite({
-    legacy: () => appendLegacyAuditLine(auditRoot, timestamp, line),
+    legacy: () => appendLegacyAuditLine(auditRoot, timestamp, line, effectiveVault),
     store: () => {
       const written = JSON.parse(line) as AuditRecord;
       const row = { audit_dir: basename(auditRoot), record: written };
@@ -591,8 +592,12 @@ function trailInsideVault(auditRoot: string, vault: string | undefined): boolean
 }
 
 /** The legacy week-shard append; returns the shard path. */
-function appendLegacyAuditLine(auditRoot: string, timestamp: Date, line: string): string {
-  mkdirSync(auditRoot, { recursive: true });
+function appendLegacyAuditLine(
+  auditRoot: string,
+  timestamp: Date,
+  line: string,
+  vault: string | undefined,
+): string {
   // Per-device week shard (t_774dea61): two synced machines appending to
   // one `<week>.jsonl` produce `*.sync-conflict-*` copies no reader
   // merges. Each device now appends to its own `<week>[.<deviceId>].jsonl`
@@ -602,6 +607,8 @@ function appendLegacyAuditLine(auditRoot: string, timestamp: Date, line: string)
     auditRoot,
     shardedFileName(isoWeekLabel(timestamp), resolveAppendShardId(), JSONL_LEDGER_EXT),
   );
+  if (vault !== undefined && vault.trim() !== "") assertOutsideCore(vault, path);
+  mkdirSync(auditRoot, { recursive: true });
   const fileDescriptor = openSync(path, "a", 0o600);
   try {
     writeFileSync(fileDescriptor, line + "\n", "utf8");

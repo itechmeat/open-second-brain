@@ -14,7 +14,7 @@
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { deleteBySource } from "../../../core/sources/source-cleanup.ts";
+import { deleteBySource, type SourceCleanupPlan } from "../../../core/sources/source-cleanup.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/answers/count-guard.ts";
 import { brainVerbContext, parse, openRulePolicy } from "../helpers.ts";
 import { fail, info, ok, okJson } from "../../output.ts";
@@ -119,6 +119,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
         })),
         mentions: plan.mentions.map((e) => ({ path: e.path, kind: e.kind, match: e.match })),
         originals: [...plan.originals],
+        ...(plan.keptOriginals !== undefined ? { kept_originals: [...plan.keptOriginals] } : {}),
         deleted: [...plan.deleted],
         // The per-entry removal failures ride the JSON (review M8): a
         // confirmed removal that could not delete a file must never read
@@ -170,6 +171,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
         info(`  ${plan.originals.length} original(s) preserved (pass --include-originals):`);
         for (const p of plan.originals) info(`    - ${p}`);
       }
+      reportKept(plan.keptOriginals);
       if (plan.auditRecordId) ok(`  audit: ${plan.auditRecordId}`);
       if (plan.snapshotRunId) {
         ok(`  recovery point: snapshot ${plan.snapshotRunId}`);
@@ -203,6 +205,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
       info(`  ${plan.originals.length} original(s) (removed only with --include-originals):`);
       for (const p of plan.originals) info(`    - ${p}`);
     }
+    reportKept(plan.keptOriginals);
     info("  re-run with --confirm to delete");
     return 0;
   } catch (err) {
@@ -215,6 +218,13 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
     }
     return fail(message);
   }
+}
+
+/** Name the originals no cleanup removes, with the reason of each. */
+function reportKept(kept: SourceCleanupPlan["keptOriginals"]): void {
+  if (kept === undefined) return;
+  info(`  ${kept.length} original(s) stay, with --include-originals too:`);
+  for (const original of kept) info(`    - ${original.reason}`);
 }
 
 /**

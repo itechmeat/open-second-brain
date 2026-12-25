@@ -11,11 +11,13 @@
       "capabilities": [
         "`brain_ingest_source` turns an agent's summary and entities into one `Brain/sources/src-<slug>.md` page",
         "Creates or updates entity pages through the shared intake; its connections list names only existing entities",
-        "Re-ingest rewrites the same page; a content-sha256 manifest with contract fingerprint skips unchanged sources",
+        "Every spelling of a vault path leads to one page; a content-sha256 manifest skips unchanged sources",
+        "Refuses an ingest whose `lines_read` is below the length of the file; nothing is stored",
+        "Keeps the date a source was written (`event_time`); search shows it and finds the page by it",
         "Archives the redacted bytes of a trusted local source at `Brain/.archives/<sha256>.txt`",
         "`brain batch-plan` packs new or modified files into batches (default 1 MiB, 25 files), honouring `.gitignore`",
         "`brain extract` previews HTML and CSV/TSV extraction and the appended byte range since the recorded watermark",
-        "Lists every page derived from one exact source file or URL (`brain_search_by_source`)",
+        "Lists every page derived from one source, whichever way its path is spelled (`brain_search_by_source`)",
         "On confirm, snapshots and deletes pages tracing only to one source (`forget-source`, `brain_delete_by_source`)"
       ],
       "limits": [
@@ -60,6 +62,7 @@
       "capabilities": [
         "Takes 1 to 1000 agent-written atomic claims, each optionally citing a source block id `^abc`; runs no model",
         "Checks each quoted span against the cited block, or against the whole source when no block is cited",
+        "Reports the share of the marked source blocks the claims cite and names the uncited ones",
         "Strips the quotation marks from an unverified quote and names it in the report",
         "Writes one page per source at `Brain/distillations/dist-<slug>.md`, claims cited as `[[source#^block]]`",
         "Re-distilling rewrites the same page; a byte-identical re-run changes nothing",

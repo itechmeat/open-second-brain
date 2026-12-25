@@ -121,6 +121,27 @@ export const SYSTEM_UNIT_RUNNER: UnitCommandRunner = Object.freeze({
   },
 });
 
+/** The clock the waits for the service manager and the service read. */
+export interface PulseWatchClock {
+  /** Milliseconds from a fixed point that never goes back. */
+  now(): number;
+  /** Block for `ms` milliseconds. */
+  sleep(ms: number): void;
+}
+
+/** This process's clock. */
+const SYSTEM_CLOCK: PulseWatchClock = Object.freeze({
+  now: () => performance.now(),
+  sleep: (ms: number) => Bun.sleepSync(ms),
+});
+
+/**
+ * One word of a command as the owner's shell reads it (`shellWord` of
+ * `core/shell-quote.ts`). Handed in, so that a run that prints no command
+ * loads no file for it.
+ */
+export type ShellWord = (word: string) => string;
+
 /** Whether the machine needs the service, and why. */
 export interface PulseWatchNeed {
   readonly need: "yes" | "no" | "unknown";
@@ -148,6 +169,9 @@ export interface PulseWatchUnitInput {
    * process); asked only after the manager was told to start it.
    */
   readonly serviceAnswers: () => boolean;
+  readonly shellWord: ShellWord;
+  /** The clock of the waits (by default this process's). */
+  readonly clock?: PulseWatchClock;
 }
 
 /** What the step did. */
@@ -341,11 +365,11 @@ interface Manager {
   /** Whether the manager answers for this user. */
   available(): boolean;
   /** After the unit's file was written: start it at login and run it now. */
-  load(): UnitCommandResult | null;
+  load(): UnitFailure | null;
   /** The file is unchanged: make sure it is enabled and runs. */
-  keep(): UnitCommandResult | null;
-  /** Before the file goes: stop it and stop starting it. */
-  unload(): void;
+  keep(): UnitFailure | null;
+  /** Before the file goes: stop it and stop starting it; the failure when it may still be loaded. */
+  unload(): UnitFailure | null;
   /** After the file went. */
   forget(): void;
   /** Why the service does not run, as the manager tells it; `null` when it tells nothing. */
@@ -363,34 +387,198 @@ function exitReason(code: number, journal: string): string | null {
   return code === 0 ? null : `it exited with code ${code}${journal}`;
 }
 
+/**
+ * Where a failed load left the agent in launchd: unknown to it, still
+ * ending after an accepted stop, or known to it.
+ */
+type AgentLeft = "gone" | "ending" | "loaded";
+
+/** A command of the service manager that failed. */
+interface UnitFailure {
+  readonly argv: ReadonlyArray<string>;
+  readonly error: string;
+  /** Where the agent was left; `null` for a systemd unit. */
+  readonly left: AgentLeft | null;
+}
+
 /** The first failed command of `argvs`, run in order until one fails; `null` when all succeeded. */
 function runAll(
   runner: UnitCommandRunner,
   argvs: ReadonlyArray<ReadonlyArray<string>>,
-): UnitCommandResult | null {
+): (UnitCommandResult & { readonly argv: ReadonlyArray<string> }) | null {
   for (const argv of argvs) {
     const result = runner.run(argv);
-    if (result.exitCode !== 0) return { ...result, stdout: argv.join(" ") };
+    if (result.exitCode !== 0) return { ...result, argv };
   }
   return null;
 }
 
+/** `argv` as a command the owner can paste into a shell. */
+const commandLine = (argv: ReadonlyArray<string>, word: ShellWord): string =>
+  argv.map(word).join(" ");
+
 /** One command of the user's systemd service manager. */
 const sc = (...args: string[]): string[] => ["systemctl", "--user", ...args];
 
+/** Run commands of systemd in order; the first that failed. */
+function runSystemd(
+  runner: UnitCommandRunner,
+  argvs: ReadonlyArray<ReadonlyArray<string>>,
+): UnitFailure | null {
+  const failed = runAll(runner, argvs);
+  return failed === null ? null : { argv: failed.argv, error: errorOf(failed), left: null };
+}
+
+/** What `launchctl bootout` answers while the end is under way. */
+export const LAUNCHD_IN_PROGRESS = 36;
+/** What `launchctl print` answers for an agent launchd does not know. */
+export const LAUNCHD_NO_SERVICE = 113;
+/**
+ * What `launchctl print` answers, with the words "Could not find domain",
+ * when launchd has no domain for the user. Its manual names no code but 0,
+ * so every other one says nothing of the domain: a call that ran out of
+ * time or could not be started ends with a code too.
+ */
+const LAUNCHD_NO_DOMAIN = 112;
+
+/** How long launchd may take to forget a stopped agent; it gives the service itself 20 s to end. */
+const LAUNCHD_GONE_WAIT_MS = 30_000;
+/** How often launchd is asked during that wait. */
+const LAUNCHD_GONE_POLL_MS = 100;
+/** How often an agent is loaded before the load counts as failed, and the pause between two loads. */
+const LAUNCHD_LOAD_ATTEMPTS = 5;
+const LAUNCHD_LOAD_PAUSE_MS = 1000;
+
+/** The commands of launchd for the agent at `place`. */
+function launchdCommands(place: PulseWatchUnitPlace, uid: number | null) {
+  const domain = `gui/${uid ?? "<uid>"}`;
+  const service = `${domain}/${place.name}`;
+  return {
+    printDomain: ["launchctl", "print", domain],
+    print: ["launchctl", "print", service],
+    bootout: ["launchctl", "bootout", service],
+    enable: ["launchctl", "enable", service],
+    bootstrap: ["launchctl", "bootstrap", domain, place.path],
+    kickstart: ["launchctl", "kickstart", "-k", service],
+  } as const;
+}
+
+/** Whether what `launchctl print` said of an agent shows it running. */
+const agentRuns = (printed: UnitCommandResult): boolean =>
+  /^\s*state = running$/m.test(printed.stdout);
+
+/** What a failed command said, or its exit code when it said nothing. */
+const errorOf = (result: UnitCommandResult): string =>
+  firstLine(result.stderr) || `exit ${result.exitCode}`;
+
+/**
+ * Load the agent, with `stop` after stopping a copy launchd already knows.
+ * launchd forgets a stopped agent only once its process ended, and refuses
+ * a load until then, so no load is tried before `print` says that the
+ * service is unknown. A failed load is tried again after a pause, unless
+ * the agent runs all the same: the copy before it is gone by then, so what
+ * runs is the one this load brought.
+ */
+function loadAgent(
+  place: PulseWatchUnitPlace,
+  input: Pick<PulseWatchUnitInput, "runner" | "uid" | "clock">,
+  stop: boolean,
+): UnitFailure | null {
+  const { runner, clock = SYSTEM_CLOCK } = input;
+  const commands = launchdCommands(place, input.uid);
+  const stopped = stop ? runner.run(commands.bootout) : null;
+  // The answer to an agent that is not loaded is a failure too: only `print` tells the two apart.
+  const refused =
+    stopped !== null && stopped.exitCode !== 0 && stopped.exitCode !== LAUNCHD_IN_PROGRESS
+      ? stopped
+      : null;
+
+  /**
+   * Wait until launchd does not know the service ("gone") or knows it in a
+   * way that ends the wait ("known"). An answer that proves neither is
+   * asked for again.
+   */
+  const waitGone = (
+    endsWhenKnown: (printed: UnitCommandResult) => boolean,
+  ): "gone" | "known" | "no-answer" => {
+    const end = clock.now() + LAUNCHD_GONE_WAIT_MS;
+    for (;;) {
+      const printed = runner.run(commands.print);
+      if (printed.exitCode === LAUNCHD_NO_SERVICE) return "gone";
+      if (printed.exitCode === 0 && endsWhenKnown(printed)) return "known";
+      if (clock.now() >= end) return "no-answer";
+      clock.sleep(LAUNCHD_GONE_POLL_MS);
+    }
+  };
+
+  // Only a stop that went through is waited for while launchd still knows the service.
+  const before = waitGone(() => stopped === null || refused !== null);
+  if (before !== "gone") {
+    if (refused !== null)
+      return { argv: commands.bootout, error: errorOf(refused), left: "loaded" };
+    if (before === "known") return null;
+    const seconds = LAUNCHD_GONE_WAIT_MS / 1000;
+    return stopped === null
+      ? {
+          argv: commands.print,
+          error: `launchd did not say within ${seconds} s that it does not know the service`,
+          left: "loaded",
+        }
+      : {
+          argv: commands.bootout,
+          error: `launchd still knows the service after ${seconds} s`,
+          left: "ending",
+        };
+  }
+  for (let attempt = 1; ; attempt++) {
+    const failed = runAll(runner, [commands.enable, commands.bootstrap]);
+    if (failed === null) return null;
+    const failure = { argv: failed.argv, error: `${errorOf(failed)} (attempt ${attempt})` };
+    clock.sleep(LAUNCHD_LOAD_PAUSE_MS);
+    const after = waitGone(agentRuns);
+    if (after === "known") return null;
+    if (after === "no-answer") return { ...failure, left: "loaded" };
+    if (attempt === LAUNCHD_LOAD_ATTEMPTS) return { ...failure, left: "gone" };
+  }
+}
+
+/**
+ * What the owner runs to start the agent, by where it was left. An agent
+ * launchd knows is stopped first: launchd refuses to load it a second time
+ * and reads a changed definition only when it loads.
+ */
+function agentStartAdvice(
+  place: PulseWatchUnitPlace,
+  uid: number | null,
+  left: AgentLeft,
+  word: ShellWord,
+): string {
+  const commands = launchdCommands(place, uid);
+  const load = `start it with \`${commandLine(commands.bootstrap, word)}\``;
+  if (left === "gone") return load;
+  return left === "ending"
+    ? `once \`${commandLine(commands.print, word)}\` no longer finds it, ${load}`
+    : `stop it with \`${commandLine(commands.bootout, word)}\`, then ${load}`;
+}
+
 function managerOf(
   place: PulseWatchUnitPlace,
-  input: Pick<PulseWatchUnitInput, "runner" | "uid">,
+  input: Pick<PulseWatchUnitInput, "runner" | "uid" | "clock">,
 ): Manager {
   const { runner } = input;
   if (place.kind === "systemd") {
     return {
       available: () => runner.run(sc("show-environment")).exitCode === 0,
       load: () =>
-        runAll(runner, [sc("daemon-reload"), sc("enable", place.name), sc("restart", place.name)]),
-      keep: () => runAll(runner, [sc("enable", "--now", place.name)]),
+        runSystemd(runner, [
+          sc("daemon-reload"),
+          sc("enable", place.name),
+          sc("restart", place.name),
+        ]),
+      keep: () => runSystemd(runner, [sc("enable", "--now", place.name)]),
       unload: () => {
         runner.run(sc("disable", "--now", place.name));
+        return null;
       },
       forget: () => {
         runner.run(sc("daemon-reload"));
@@ -408,36 +596,25 @@ function managerOf(
       },
     };
   }
-  const domain = `gui/${input.uid ?? ""}`;
-  const service = `${domain}/${place.name}`;
-  const load = (): UnitCommandResult | null => {
-    // An earlier copy is unloaded first: a loaded agent is not read again.
-    runner.run(["launchctl", "bootout", service]);
-    return runAll(runner, [
-      ["launchctl", "enable", service],
-      ["launchctl", "bootstrap", domain, place.path],
-    ]);
-  };
+  const commands = launchdCommands(place, input.uid);
   return {
-    available: () =>
-      input.uid !== null && runner.run(["launchctl", "print", domain]).exitCode === 0,
-    load,
-    keep: () => {
-      if (runner.run(["launchctl", "print", service]).exitCode === 0) return null;
-      return runAll(runner, [
-        ["launchctl", "enable", service],
-        ["launchctl", "bootstrap", domain, place.path],
-      ]);
-    },
+    available: () => input.uid !== null && runner.run(commands.printDomain).exitCode === 0,
+    load: () => loadAgent(place, input, true),
+    keep: () => (runner.run(commands.print).exitCode === 0 ? null : loadAgent(place, input, false)),
     unload: () => {
-      runner.run(["launchctl", "bootout", service]);
+      const stopped = runner.run(commands.bootout);
+      if (stopped.exitCode === 0 || stopped.exitCode === LAUNCHD_IN_PROGRESS) return null;
+      // An agent that is not loaded fails too.
+      return unitMainOf(place, input)?.loaded === false
+        ? null
+        : { argv: commands.bootout, error: errorOf(stopped), left: "loaded" };
     },
     forget: () => undefined,
     whyNotRunning: () => {
-      const shown = runner.run(["launchctl", "print", service]);
+      const shown = runner.run(commands.print);
       if (shown.exitCode !== 0) return null;
       const code = Number(/last exit code = (\d+)/.exec(shown.stdout)?.[1] ?? "0");
-      return exitReason(code, `; see \`launchctl print ${service}\``);
+      return exitReason(code, `; see \`${commands.print.join(" ")}\``);
     },
   };
 }
@@ -447,9 +624,53 @@ const NO_MANAGER: Readonly<Record<PulseWatchUnitPlace["kind"], string>> = Object
     "no unit: this machine's systemd user service manager does not answer; run " +
     "`o2b brain pulse watch` yourself, or let a session start it",
   launchd:
-    "no agent: launchd has no domain for this user here (no login session); run " +
+    "no agent: launchd answers for no domain of this user here (is there a login session?); run " +
     "`o2b brain pulse watch` yourself, or let a session start it",
 });
+
+/** A unit whose file is in place and which its manager did not start, or did not stop. */
+interface UnitNotStarted {
+  readonly place: PulseWatchUnitPlace;
+  /** The file, as the line of the run names it; "kept" is one that goes once its agent is stopped. */
+  readonly file: "in place" | "written" | "kept";
+  readonly failure: UnitFailure;
+}
+
+/** The outcome of {@link keepUnit}, with the commands of a failure written by `word`. */
+function unitResultOf(
+  kept: PulseWatchUnitResult | UnitNotStarted,
+  uid: number | null,
+  word: ShellWord,
+): PulseWatchUnitResult {
+  if (!("failure" in kept)) return kept;
+  const { place, failure } = kept;
+  const command = `\`${commandLine(failure.argv, word)}\` failed: ${failure.error}`;
+  if (kept.file === "kept") {
+    return {
+      action: "failed",
+      kind: place.kind,
+      path: place.path,
+      detail:
+        `the ${kindLabel(place)} ${place.path} is kept, because it may still be loaded: ` +
+        `${command}; run that command, then run this again`,
+    };
+  }
+  const advice =
+    failure.left === null ? "" : `; ${agentStartAdvice(place, uid, failure.left, word)}`;
+  return {
+    action: "failed",
+    kind: place.kind,
+    path: place.path,
+    detail: `the ${kindLabel(place)} ${place.path} is ${kept.file}, but ${command}${advice}`,
+  };
+}
+
+/** What the machine needs, once its switch had its say. */
+function pulseWatchNeedHere(dirs: PlatformDirsEnv, need: PulseWatchNeed): PulseWatchNeed {
+  return pulseWatchAutoOff(dirs.env)
+    ? { need: "no", reason: `${PULSE_WATCH_AUTO_ENV} is false on this machine` }
+    : need;
+}
 
 /**
  * Keep the unit of the watch service on the machine `input.dirs` names
@@ -458,6 +679,13 @@ const NO_MANAGER: Readonly<Record<PulseWatchUnitPlace["kind"], string>> = Object
  * failure is the outcome `failed`.
  */
 export function keepPulseWatchUnit(input: PulseWatchUnitInput): PulseWatchUnitResult {
+  return unitResultOf(keepUnit(input), input.uid, input.shellWord);
+}
+
+/** {@link keepPulseWatchUnit}, with a unit its manager did not start as the failure itself. */
+function keepUnit(
+  input: Omit<PulseWatchUnitInput, "shellWord">,
+): PulseWatchUnitResult | UnitNotStarted {
   const place = pulseWatchUnitPlace(input.dirs);
   if (place === null) {
     return {
@@ -476,9 +704,7 @@ export function keepPulseWatchUnit(input: PulseWatchUnitInput): PulseWatchUnitRe
     path: place.path,
     detail,
   });
-  const need: PulseWatchNeed = pulseWatchAutoOff(input.dirs.env)
-    ? { need: "no", reason: `${PULSE_WATCH_AUTO_ENV} is false on this machine` }
-    : input.need;
+  const need = pulseWatchNeedHere(input.dirs, input.need);
   const present = isFile(place.path);
   const manager = managerOf(place, input);
 
@@ -492,7 +718,10 @@ export function keepPulseWatchUnit(input: PulseWatchUnitInput): PulseWatchUnitRe
     if (!present) return at("none", `no unit (${need.reason})`);
     if (input.dryRun) return at("would-remove", `would remove the ${label} ${place.path}`);
     const answers = manager.available();
-    if (answers) manager.unload();
+    // launchd may run the agent and only not have answered for the domain.
+    const failed = answers || place.kind === "launchd" ? manager.unload() : null;
+    // A later run finds the agent by its file alone, so the file stays until the agent is gone.
+    if (failed !== null) return { place, file: "kept", failure: failed };
     try {
       rmSync(place.path, { force: true });
       // With no manager to ask, its enable link goes by its path: no dangling link stays.
@@ -564,13 +793,7 @@ export function keepPulseWatchUnit(input: PulseWatchUnitInput): PulseWatchUnitRe
 
   if (!changed) {
     const failed = manager.keep();
-    if (failed !== null) {
-      return at(
-        "failed",
-        `the ${label} ${place.path} is in place, but \`${failed.stdout}\` failed: ` +
-          firstLine(failed.stderr),
-      );
-    }
+    if (failed !== null) return { place, file: "in place", failure: failed };
     return input.serviceAnswers()
       ? at("kept", `the ${label} ${place.path} is kept and runs (${need.reason})`)
       : at("kept", `the ${label} ${place.path} is kept (${need.reason}); ${notYet()}`);
@@ -585,13 +808,7 @@ export function keepPulseWatchUnit(input: PulseWatchUnitInput): PulseWatchUnitRe
     );
   }
   const failed = manager.load();
-  if (failed !== null) {
-    return at(
-      "failed",
-      `the ${label} ${place.path} is written, but \`${failed.stdout}\` failed: ` +
-        firstLine(failed.stderr),
-    );
-  }
+  if (failed !== null) return { place, file: "written", failure: failed };
   // "Runs" only once the service answered: a manager returns as soon as it spawned it.
   const answered = input.serviceAnswers();
   if (current === null) {
@@ -616,7 +833,7 @@ export function keepPulseWatchUnit(input: PulseWatchUnitInput): PulseWatchUnitRe
 
 /** What `o2b update` did with the running watch service. */
 export type PulseWatchRestartAction =
-  /** No service runs for the store. */
+  /** No service runs for the store, or none was looked at: the unit was left, or its own step failed. */
   | "none"
   /** The service runs this update's version: left. */
   | "current"
@@ -657,12 +874,17 @@ export interface PulseWatchRestartInput {
   readonly dryRun: boolean;
   /** How long to wait, after a restart, for the new service's state to name a new process. */
   readonly answerWaitMs: number;
+  readonly shellWord: ShellWord;
+  /** The clock of the waits (by default this process's). */
+  readonly clock?: PulseWatchClock;
 }
 
 /** What the service manager says of the unit: whether it is loaded and active, and its main process. */
 interface UnitMain {
   readonly loaded: boolean;
   readonly active: boolean;
+  /** It is down for certain: not on its way up or down, or ended and waiting for its next start. */
+  readonly down: boolean;
   readonly pid: number | null;
 }
 
@@ -672,37 +894,67 @@ function unitMainOf(
   input: Pick<PulseWatchRestartInput, "runner" | "uid">,
 ): UnitMain | null {
   if (place.kind === "systemd") {
-    const shown = input.runner.run(sc("show", "-p", "ActiveState", "-p", "MainPID", place.name));
+    const shown = input.runner.run(
+      sc("show", "-p", "ActiveState", "-p", "SubState", "-p", "MainPID", place.name),
+    );
     if (shown.exitCode !== 0) return null;
     const pid = Number(/^MainPID=(\d+)$/m.exec(shown.stdout)?.[1] ?? "0");
     return {
       loaded: true,
       active: /^ActiveState=active$/m.test(shown.stdout),
+      down: /^(?:ActiveState=(?:inactive|failed)|SubState=auto-restart(?:-queued)?)$/m.test(
+        shown.stdout,
+      ),
       pid: Number.isInteger(pid) && pid > 0 ? pid : null,
     };
   }
   if (input.uid === null) return null;
-  const shown = input.runner.run(["launchctl", "print", `gui/${input.uid}/${place.name}`]);
-  // Not loaded: launchd knows no such service.
-  if (shown.exitCode !== 0) return { loaded: false, active: false, pid: null };
+  const commands = launchdCommands(place, input.uid);
+  const shown = input.runner.run(commands.print);
+  if (shown.exitCode !== 0) {
+    // Not loaded: launchd knows no such service, or has no domain for this user that could hold it.
+    // Any other answer says nothing of the service.
+    const unknown =
+      shown.exitCode === LAUNCHD_NO_SERVICE ||
+      input.runner.run(commands.printDomain).exitCode === LAUNCHD_NO_DOMAIN;
+    return unknown ? { loaded: false, active: false, down: true, pid: null } : null;
+  }
   const pid = Number(/^\s*pid = (\d+)$/m.exec(shown.stdout)?.[1] ?? "0");
+  const active = agentRuns(shown);
   return {
     loaded: true,
-    active: /^\s*state = running$/m.test(shown.stdout),
+    active,
+    down: !active,
     pid: Number.isInteger(pid) && pid > 0 ? pid : null,
   };
 }
 
 /**
- * The command that starts the unit again, as the owner types it: on macOS
- * an agent that is not loaded is bootstrapped, a loaded one kickstarted.
+ * The command that starts a unit this run did not touch, as the owner
+ * types it: on macOS an agent that is not loaded is bootstrapped, a loaded
+ * one kickstarted.
  */
-function restartCommandOf(place: PulseWatchUnitPlace, uid: number | null, loaded: boolean): string {
+function restartCommandOf(
+  place: PulseWatchUnitPlace,
+  uid: number | null,
+  loaded: boolean,
+  word: ShellWord,
+): string {
   if (place.kind === "systemd") return `systemctl --user restart ${place.name}`;
-  const domain = `gui/${uid ?? "<uid>"}`;
-  return loaded
-    ? `launchctl kickstart -k ${domain}/${place.name}`
-    : `launchctl bootstrap ${domain} ${place.path}`;
+  const commands = launchdCommands(place, uid);
+  return commandLine(loaded ? commands.kickstart : commands.bootstrap, word);
+}
+
+/** What the owner runs to start a unit this run could not start, by where an agent was left. */
+function startAdviceOf(
+  place: PulseWatchUnitPlace,
+  uid: number | null,
+  left: AgentLeft,
+  word: ShellWord,
+): string {
+  return place.kind === "systemd"
+    ? `start it with \`${restartCommandOf(place, uid, true, word)}\``
+    : agentStartAdvice(place, uid, left, word);
 }
 
 /** The command that stops a process by its id, as the owner types it on `platform`. */
@@ -710,64 +962,19 @@ function stopCommandOf(platform: string, pid: number): string {
   return platform === "win32" ? `Stop-Process -Id ${pid}` : `kill ${pid}`;
 }
 
-/**
- * Restart the unit through its manager: on Linux `systemctl --user
- * restart`; on macOS the agent booted out, enabled and bootstrapped again,
- * and, when a step after the stop fails, loaded once more. `null` when it
- * went through, else the failed command with its error and, on macOS, what
- * the second load did.
- */
-function restartUnit(
-  place: PulseWatchUnitPlace,
-  input: Pick<PulseWatchRestartInput, "runner" | "uid">,
-): { readonly command: string; readonly error: string; readonly again: string | null } | null {
-  const { runner } = input;
-  if (place.kind === "systemd") {
-    const failed = runAll(runner, [sc("restart", place.name)]);
-    return failed === null
-      ? null
-      : { command: failed.stdout, error: firstLine(failed.stderr), again: null };
-  }
-  const domain = `gui/${input.uid ?? ""}`;
-  const service = `${domain}/${place.name}`;
-  const loadSteps = [
-    ["launchctl", "enable", service],
-    ["launchctl", "bootstrap", domain, place.path],
-  ];
-  const stopped = runner.run(["launchctl", "bootout", service]);
-  if (stopped.exitCode !== 0) {
-    return {
-      command: `launchctl bootout ${service}`,
-      error: firstLine(stopped.stderr),
-      again: null,
-    };
-  }
-  const failed = runAll(runner, loadSteps);
-  if (failed === null) return null;
-  // The service is stopped now: one more load, so it does not stay stopped.
-  const again = runAll(runner, loadSteps);
-  return {
-    command: failed.stdout,
-    error: firstLine(failed.stderr),
-    again:
-      again === null
-        ? "a second load went through"
-        : `a second load failed too (\`${again.stdout}\`)`,
-  };
-}
-
 /** The service's state once it names another process than `pid`, or the last one read when the wait ends. */
 function stateAfterRestart(
   store: Pick<StoreHandle, "deviceStateDir">,
   pid: number,
   waitMs: number,
+  clock: PulseWatchClock,
 ): PulseWatchState | null {
-  const end = Date.now() + waitMs;
+  const end = clock.now() + waitMs;
   for (;;) {
     const state = runningPulseWatch(store);
     if (state !== null && state.pid !== pid) return state;
-    if (Date.now() >= end) return state;
-    Bun.sleepSync(100);
+    if (clock.now() >= end) return state;
+    clock.sleep(100);
   }
 }
 
@@ -779,8 +986,8 @@ function stateAfterRestart(
  * names; and the state's version is older than this update's (a state
  * with no version, of 2.3.0 or earlier, counts as older; an equal or newer
  * version, or one that is no version, is never touched). It then restarts
- * the unit (on macOS a failure after the stop is followed by one more
- * load) and reads the state again: `restarted` only when a new process
+ * the unit (on macOS by {@link loadAgent}, which stops and loads it) and
+ * reads the state again: `restarted` only when a new process
  * answers naming this update's version, else `did-not-take` with the
  * command to run. In every other case it runs nothing but the manager's
  * read of the unit and says what it found and what the owner can run. A
@@ -788,6 +995,19 @@ function stateAfterRestart(
  * failure is the outcome `failed`.
  */
 export function restartOlderPulseWatch(input: PulseWatchRestartInput): PulseWatchRestart {
+  return restartOlder(input).restart;
+}
+
+/** An older service of this store that an active unit of this product runs. */
+interface OlderUnitService {
+  readonly place: PulseWatchUnitPlace;
+  readonly pid: number;
+  /** The version its state names, `null` when it names none. */
+  readonly version: string | null;
+}
+
+/** The older service {@link restartOlderPulseWatch} restarts, or why it restarts none. */
+function olderServiceOf(input: PulseWatchRestartInput): OlderUnitService | PulseWatchRestart {
   const state = runningPulseWatch(input.store);
   if (state === null) return { action: "none", version: null, detail: "no service runs" };
   const version = typeof state.version === "string" ? state.version : null;
@@ -808,7 +1028,7 @@ export function restartOlderPulseWatch(input: PulseWatchRestartInput): PulseWatc
         "left as it is, nothing to run",
     };
   }
-  const ran = version ?? `a version before ${input.running}`;
+  const ran = ranVersion(version, input.running);
   const stop = stopCommandOf(input.dirs.platform, state.pid);
   const place = pulseWatchUnitPlace(input.dirs);
   if (place === null || !isFile(place.path)) {
@@ -832,8 +1052,19 @@ export function restartOlderPulseWatch(input: PulseWatchRestartInput): PulseWatc
     };
   }
   const main = unitMainOf(place, input);
-  const restart = restartCommandOf(place, input.uid, main?.loaded ?? true);
-  if (main === null || !main.active || main.pid === null) {
+  if (main === null) {
+    return {
+      action: "not-the-unit",
+      version,
+      detail:
+        `a service of ${ran} runs (pid ${state.pid}), and the service manager does not say ` +
+        `whether the ${label} ${place.path} runs it; left as it is: stop that process with ` +
+        `\`${stop}\`; for the unit, ` +
+        startAdviceOf(place, input.uid, leftBy(main), input.shellWord),
+    };
+  }
+  const restart = restartCommandOf(place, input.uid, main.loaded, input.shellWord);
+  if (!main.active || main.pid === null) {
     return {
       action: "not-the-unit",
       version,
@@ -852,43 +1083,97 @@ export function restartOlderPulseWatch(input: PulseWatchRestartInput): PulseWatc
         `this store, restart it with \`${restart}\``,
     };
   }
-  const failed = restartUnit(place, input);
+  return { place, pid: state.pid, version };
+}
+
+/** The version a service ran, in the words of the run. */
+const ranVersion = (version: string | null, running: string): string =>
+  version ?? `a version before ${running}`;
+
+/** {@link restartOlderPulseWatch}, with where a restart that failed left the agent. */
+function restartOlder(input: PulseWatchRestartInput): {
+  readonly restart: PulseWatchRestart;
+  readonly left: AgentLeft | null;
+} {
+  const older = olderServiceOf(input);
+  if ("action" in older) return { restart: older, left: null };
+  const { place, pid, version } = older;
+  const word = input.shellWord;
+  const label = kindLabel(place);
+  const ran = ranVersion(version, input.running);
+  const failed =
+    place.kind === "systemd"
+      ? runSystemd(input.runner, [sc("restart", place.name)])
+      : loadAgent(place, input, true);
   if (failed !== null) {
     const after = unitMainOf(place, input);
-    const runs = after !== null && after.active && after.pid !== null;
-    const start = restartCommandOf(place, input.uid, after?.loaded ?? true);
+    const runs = failed.left !== "ending" && after !== null && after.active && after.pid !== null;
+    // What the failed load itself learned stands without a further answer.
+    const unsaid = after === null && (failed.left === null || failed.left === "loaded");
+    const down = unsaid
+      ? "the service manager does not say whether the service runs"
+      : "the service is not running";
     return {
-      action: "failed",
-      version,
-      detail:
-        `the ${label} ${place.path} ran the service of ${ran}, but \`${failed.command}\` ` +
-        `failed: ${failed.error}${failed.again === null ? "" : `; ${failed.again}`}; the service ` +
-        (runs ? "is running" : `is not running: start it with \`${start}\``),
+      left: failed.left,
+      restart: {
+        action: "failed",
+        version,
+        detail:
+          `the ${label} ${place.path} ran the service of ${ran}, but ` +
+          `\`${commandLine(failed.argv, word)}\` failed: ${failed.error}; ` +
+          (runs
+            ? "the service is running"
+            : `${down}: ${startAdviceOf(place, input.uid, failed.left ?? "gone", word)}`),
+      },
     };
   }
-  const now = stateAfterRestart(input.store, state.pid, input.answerWaitMs);
-  if (now !== null && now.pid !== state.pid && now.version === input.running) {
+  const now = stateAfterRestart(input.store, pid, input.answerWaitMs, input.clock ?? SYSTEM_CLOCK);
+  if (now !== null && now.pid !== pid && now.version === input.running) {
     return {
-      action: "restarted",
-      version,
-      detail:
-        `restarted the ${label} ${place.path}; its service ran ${ran} and now runs ` +
-        `${input.running} (pid ${now.pid})`,
+      left: null,
+      restart: {
+        action: "restarted",
+        version,
+        detail:
+          `restarted the ${label} ${place.path}; its service ran ${ran} and now runs ` +
+          `${input.running} (pid ${now.pid})`,
+      },
     };
   }
   const found =
     now === null
       ? "no service answers"
-      : now.pid === state.pid
+      : now.pid === pid
         ? `the service of ${ran} (pid ${now.pid}) still runs`
         : `the service runs ${now.version ?? "a version before 2.3.1"} (pid ${now.pid})`;
+  const next =
+    place.kind === "systemd"
+      ? `run \`${restartCommandOf(place, input.uid, true, word)}\``
+      : agentStartAdvice(place, input.uid, agentLeftNow(place, input), word);
   return {
-    action: "did-not-take",
-    version,
-    detail:
-      `restarted the ${label} ${place.path}, but the restart did not take: ${found}; run ` +
-      `\`${restart}\`, then \`o2b brain pulse watch status\``,
+    left: null,
+    restart: {
+      action: "did-not-take",
+      version,
+      detail:
+        `restarted the ${label} ${place.path}, but the restart did not take: ${found}; ${next}, ` +
+        "then `o2b brain pulse watch status`",
+    },
   };
+}
+
+/**
+ * Where the agent is after this run, for the advice. With no answer it
+ * counts as loaded: that advice stops it first, and so holds in both cases.
+ */
+const leftBy = (main: UnitMain | null): AgentLeft => (main?.loaded === false ? "gone" : "loaded");
+
+/** {@link leftBy} what launchd says of the agent now. */
+function agentLeftNow(
+  place: PulseWatchUnitPlace,
+  input: Pick<PulseWatchRestartInput, "runner" | "uid">,
+): AgentLeft {
+  return leftBy(unitMainOf(place, input));
 }
 
 /** The line a run prints for the outcome of {@link restartOlderPulseWatch}. */
@@ -1235,12 +1520,22 @@ export interface PulseWatchUpkeepInput {
   readonly serviceAnswers?: () => boolean;
   /** How long to wait for a restarted service to answer (default 10 s). */
   readonly answerWaitMs?: number;
+  readonly shellWord: ShellWord;
+  /** The clock of the waits (by default this process's). */
+  readonly clock?: PulseWatchClock;
 }
 
 /** What the two steps did: one line each. */
 export interface PulseWatchUpkeep {
   readonly unit: PulseWatchUnitResult;
   readonly restart: PulseWatchRestart;
+  /**
+   * The sentence of a service that ran under its unit before both steps
+   * and does not after them, with the command that starts it; `null` when
+   * it runs, did not run before, or was stopped because the machine needs
+   * it no more.
+   */
+  readonly lost: string | null;
 }
 
 /**
@@ -1284,7 +1579,11 @@ export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep
     running: input.running,
     dryRun,
     answerWaitMs: input.answerWaitMs ?? RESTART_ANSWER_WAIT_MS,
+    shellWord: input.shellWord,
+    ...(input.clock === undefined ? {} : { clock: input.clock }),
   });
+  /** The process the unit ran before both steps, `null` when it ran none. */
+  let ranBefore: number | null = null;
   if (place !== null && isFile(place.path)) {
     const label = kindLabel(place);
     const leave = (
@@ -1298,6 +1597,7 @@ export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep
     ): PulseWatchUpkeep => ({
       unit: { action, kind: place.kind, path: place.path, detail },
       restart,
+      lost: null,
     });
     // Ownership not established either way: nothing changes, and the line says why.
     const unknown = (why: string): PulseWatchUpkeep =>
@@ -1369,10 +1669,11 @@ export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep
             restartOlderPulseWatch(restartInput(false)),
           );
         }
+        ranBefore = main.pid;
       }
     }
   }
-  const unit = keepPulseWatchUnit({
+  const kept = keepUnit({
     dirs: input.dirs,
     need: input.need,
     command: input.command === undefined ? null : input.command,
@@ -1382,10 +1683,69 @@ export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep
     runner: input.runner,
     dryRun: input.dryRun,
     serviceAnswers: input.serviceAnswers ?? (() => false),
+    ...(input.clock === undefined ? {} : { clock: input.clock }),
   });
-  if (store === null)
-    return { unit, restart: { action: "none", version: null, detail: "no service runs" } };
-  return { unit, restart: restartOlderPulseWatch(restartInput(input.dryRun)) };
+  const unit = unitResultOf(kept, input.uid, input.shellWord);
+  if (store === null || place === null) {
+    const restart =
+      store === null
+        ? ({ action: "none", version: null, detail: "no service runs" } as const)
+        : restartOlderPulseWatch(restartInput(input.dryRun));
+    return { unit, restart, lost: null };
+  }
+  const unitLeft = "failure" in kept ? kept.failure.left : null;
+  // An agent the first step could not load is not stopped and loaded a second time.
+  const { restart, left } =
+    unitLeft === null
+      ? restartOlder(restartInput(input.dryRun))
+      : {
+          restart: { action: "none", version: null, detail: NOT_RESTARTED } as const,
+          left: unitLeft,
+        };
+  const wanted = pulseWatchNeedHere(input.dirs, input.need).need !== "no";
+  return {
+    unit,
+    restart,
+    lost: ranBefore !== null && wanted ? lostService(place, input, store, ranBefore, left) : null,
+  };
+}
+
+/** Why the restart of an older service was left out after a step of the unit that failed. */
+const NOT_RESTARTED = "no restart was tried, because the step of the unit failed";
+
+/**
+ * The sentence of a service that ran as `before` under the unit at `place`
+ * and is not found running after the update's steps, else `null`. A
+ * systemd unit counts only when systemd says that it is down, or that it
+ * ended and waits for its next start; an agent, when launchd does not
+ * report it as running. Where the manager gives no answer, the service
+ * counts only when it does not answer either.
+ */
+function lostService(
+  place: PulseWatchUnitPlace,
+  input: PulseWatchUpkeepInput,
+  store: Pick<StoreHandle, "deviceStateDir">,
+  before: number,
+  left: AgentLeft | null,
+): string | null {
+  const lost = (at: AgentLeft, what = "does not run after it"): string =>
+    `the service ran before this update and ${what}: ` +
+    startAdviceOf(place, input.uid, at, input.shellWord);
+  // An agent on its way out may still be reported, and its process may still answer.
+  if (left === "ending") return lost(left);
+  const now = runningPulseWatch(store);
+  if (now !== null && now.pid !== before) return null;
+  const main = unitMainOf(place, input);
+  if (main === null) {
+    return now === null
+      ? lost(
+          leftBy(main),
+          "does not answer after it, and the service manager does not say whether it runs",
+        )
+      : null;
+  }
+  if (main.active || (place.kind === "systemd" && !main.down)) return null;
+  return lost(leftBy(main));
 }
 
 /**
@@ -1397,16 +1757,16 @@ export async function pulseWatchUpkeepOnMachine(options: {
   readonly configPath: string;
   readonly dryRun: boolean;
   readonly running: string;
+  readonly shellWord: ShellWord;
 }): Promise<PulseWatchUpkeep> {
   try {
     const configPath = resolve(options.configPath);
     const dirs = processDirsEnv();
-    const uid = typeof process.getuid === "function" ? process.getuid() : null;
     return pulseWatchUpkeep({
       store: openPulseStore(configPath, { deviceId: readDeviceId }).store,
       configPath,
       dirs,
-      uid,
+      uid: userId(),
       runner: SYSTEM_UNIT_RUNNER,
       running: options.running,
       dryRun: options.dryRun,
@@ -1414,6 +1774,7 @@ export async function pulseWatchUpkeepOnMachine(options: {
       command: installedO2bCommand(dirs),
       runtimeDir: runtimeDirOf(),
       serviceAnswers: () => serviceAnswersWithin(configPath, UNIT_ANSWER_WAIT_MS),
+      shellWord: options.shellWord,
     });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -1429,6 +1790,7 @@ export async function pulseWatchUpkeepOnMachine(options: {
         version: null,
         detail: `the running service could not be looked at: ${detail}`,
       },
+      lost: null,
     };
   }
 }
@@ -1440,23 +1802,30 @@ export async function pulseWatchUnitUpkeep(options: {
   readonly need?: PulseWatchNeed;
 }): Promise<PulseWatchUnitResult> {
   const need = options.need ?? (await pulseWatchNeedOf(options.configPath));
-  return pulseWatchUnitStep({ ...options, need });
+  const kept = pulseWatchUnitStep({ ...options, need });
+  if (!("failure" in kept)) return kept;
+  const { shellWord } = await import("../../core/shell-quote.ts");
+  return unitResultOf(kept, userId(), shellWord);
 }
+
+/** The user's id, `null` where there is none. */
+const userId = (): number | null =>
+  typeof process.getuid === "function" ? process.getuid() : null;
 
 /** The step on this machine with a need already known. */
 function pulseWatchUnitStep(options: {
   readonly configPath: string;
   readonly dryRun: boolean;
   readonly need: PulseWatchNeed;
-}): PulseWatchUnitResult {
+}): PulseWatchUnitResult | UnitNotStarted {
   const dirs = processDirsEnv();
-  return keepPulseWatchUnit({
+  return keepUnit({
     dirs,
     need: options.need,
     command: installedO2bCommand(dirs),
     configPath: resolve(options.configPath),
     runtimeDir: runtimeDirOf(),
-    uid: typeof process.getuid === "function" ? process.getuid() : null,
+    uid: userId(),
     runner: SYSTEM_UNIT_RUNNER,
     dryRun: options.dryRun,
     serviceAnswers: () => serviceAnswersWithin(options.configPath, UNIT_ANSWER_WAIT_MS),
@@ -1488,7 +1857,8 @@ export interface PulseWatchUninstall {
   readonly lines: ReadonlyArray<string>;
   /**
    * The store's service still runs after the request to stop and the kill,
-   * or a process that may be it runs and cannot be confirmed: the uninstall
+   * a process that may be it runs and cannot be confirmed, or its agent may
+   * still be loaded and start it again: the uninstall
    * keeps the machine-local config folder and exits non-zero, so the owner
    * can see and stop it.
    */
@@ -1514,7 +1884,15 @@ export function pulseWatchUninstall(configPath: string): PulseWatchUninstall {
     dryRun: false,
     need: { need: "no", reason: "o2b uninstall --apply-local" },
   });
-  lines.push(unit.detail);
+  // A removal starts nothing: the command of a failure names the agent alone, one word of a shell.
+  const { detail } = unitResultOf(unit, userId(), String);
+  // Its file left behind would start the service again, without its configuration.
+  if ("failure" in unit || unit.action === "failed") {
+    serviceStillRuns = true;
+    lines.push(`${detail}; the machine-local config folder is kept`);
+  } else {
+    lines.push(detail);
+  }
   const opened = openPulseStore(configPath, { deviceId: readDeviceId });
   if (opened.store === null) {
     lines.push(

@@ -17,7 +17,7 @@ import type {
   ApplyResult,
   VerifyResult,
 } from "../../../src/core/install/types.ts";
-import type { InstallTargetId } from "../../../src/core/paths/index.ts";
+import { MissingOperationError, type InstallTargetId } from "../../../src/core/paths/index.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 let vault: string;
@@ -108,6 +108,66 @@ describe("runUpdate", () => {
     reg.register(fakeAdapter("cursor"));
     const result = runUpdate(reg, makeEnv(), { dryRun: true, force: false, target: null });
     expect(result.targets[0]!.status).toBe("would-apply");
+  });
+
+  test("an operation the caller left out is no error of the host", () => {
+    const reg = createRegistry();
+    const apply = () => {
+      throw new MissingOperationError("the caller left out `read`");
+    };
+    reg.register({ ...fakeAdapter("cursor"), apply });
+    const run = () => runUpdate(reg, makeEnv(), { dryRun: false, force: false, target: null });
+    expect(run).toThrow(MissingOperationError);
+  });
+
+  test("a host that cannot be looked at is an error of its own, and the others are updated", () => {
+    const fail = (): never => {
+      throw new Error("the settings of this host cannot be read");
+    };
+    const reg = createRegistry();
+    reg.register({ ...fakeAdapter("cursor"), detect: fail });
+    reg.register({ ...fakeAdapter("kiro"), otherBrain: fail });
+    reg.register(fakeAdapter("grok"));
+    const { targets } = runUpdate(reg, makeEnv(), { dryRun: false, force: false, target: null });
+    const told = Object.fromEntries(targets.map(({ target, status }) => [target, status]));
+    expect(told).toEqual({ cursor: "error", kiro: "error", grok: "applied" });
+    for (const { status, error } of targets) {
+      if (status === "error") expect(error).toContain("the settings of this host cannot be read");
+    }
+  });
+
+  test("the copies are named when the update cannot be recorded", () => {
+    const reg = createRegistry();
+    const copies = [join(home, "mcp.json.bak.1")];
+    const cursor = fakeAdapter("cursor");
+    const apply: InstallAdapter["apply"] = (...given) => {
+      // The host's file is changed, and from here on the record cannot be written.
+      rmSync(join(vault, ".open-second-brain"), { recursive: true });
+      writeFileSync(join(vault, ".open-second-brain"), "");
+      return { ...cursor.apply(...given), copies };
+    };
+    reg.register({ ...cursor, apply });
+    const { targets } = runUpdate(reg, makeEnv(), { dryRun: false, force: false, target: null });
+    expect(targets[0]).toMatchObject({ status: "error", copies });
+  });
+
+  test("a host that is up to date stays so when its missing hash cannot be kept", () => {
+    const reg = createRegistry();
+    const cursor = fakeAdapter("cursor");
+    let recorded = false;
+    const apply: InstallAdapter["apply"] = (...given) => {
+      const done = cursor.apply(...given);
+      if (!recorded) return done;
+      rmSync(join(vault, ".open-second-brain"), { recursive: true });
+      writeFileSync(join(vault, ".open-second-brain"), "");
+      return { ...done, manifest: { ...done.manifest, written: { "our entry": "0".repeat(64) } } };
+    };
+    reg.register({ ...cursor, apply });
+    const again = () =>
+      runUpdate(reg, makeEnv(), { dryRun: false, force: false, target: null }).targets[0]!;
+    expect(again().status).toBe("applied");
+    recorded = true;
+    expect(again()).toMatchObject({ status: "up-to-date", reason: "payload unchanged" });
   });
 
   test("skips when payload hash is unchanged", () => {
@@ -234,7 +294,7 @@ describe("a registration an earlier version wrote", () => {
     const env = makeEnv();
     const options = { dryRun: false, force: false, target: null };
     writeFileSync(join(home, ".grok", "config.toml"), "[mcp_servers.open-second-brain]\n");
-    expect(runUpdate(reg, env, options).targets[0]!.status).toBe("applied");
+    expect(runUpdate(reg, env, { ...options, force: true }).targets[0]!.status).toBe("applied");
     for (const file of files()) {
       const text = readFileSync(file, "utf8");
       expect(text).toMatch(FLAGS);

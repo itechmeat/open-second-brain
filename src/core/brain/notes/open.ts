@@ -44,8 +44,10 @@ export interface NotesSessionGroup
       | "WriteSessionRequestError"
       | "abandonSession"
       | "approveSession"
+      | "noSourcePageNamed"
       | "openArtifactSession"
       | "sessionEnvelope"
+      | "sessionNamesSourcePage"
       | "sessionTargetWithheld"
     >,
     Pick<
@@ -130,6 +132,7 @@ export interface NotesWritebackContractGroup extends Pick<
   typeof import("./writeback-contract.ts"),
   | "WRITEBACK_CONTRACT_FINDING"
   | "WRITEBACK_CONTRACT_RECOVERY"
+  | "auditClaudeCodeInstructions"
   | "auditWorkspaceWritebackContract"
   | "resolveShadowedInstructionContracts"
 > {}
@@ -273,8 +276,10 @@ export function openNotes(): NotesHandle {
         WriteSessionRequestError: engine.WriteSessionRequestError,
         abandonSession: engine.abandonSession,
         approveSession: engine.approveSession,
+        noSourcePageNamed: engine.noSourcePageNamed,
         openArtifactSession: engine.openArtifactSession,
         sessionEnvelope: engine.sessionEnvelope,
+        sessionNamesSourcePage: engine.sessionNamesSourcePage,
         sessionTargetWithheld: engine.sessionTargetWithheld,
         dispatchSubmit: panel.dispatchSubmit,
         openPanelSession: panel.openPanelSession,
@@ -373,6 +378,7 @@ export function openNotes(): NotesHandle {
       return {
         WRITEBACK_CONTRACT_FINDING: writebackContract.WRITEBACK_CONTRACT_FINDING,
         WRITEBACK_CONTRACT_RECOVERY: writebackContract.WRITEBACK_CONTRACT_RECOVERY,
+        auditClaudeCodeInstructions: writebackContract.auditClaudeCodeInstructions,
         auditWorkspaceWritebackContract: writebackContract.auditWorkspaceWritebackContract,
         resolveShadowedInstructionContracts: writebackContract.resolveShadowedInstructionContracts,
       };

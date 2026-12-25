@@ -33,6 +33,7 @@ import {
   editFrontmatterText,
   formatFrontmatter,
   FrontmatterEditError,
+  leadsIntoCore,
   listVaultPages,
   parseFrontmatter,
   parseFrontmatterText,
@@ -383,7 +384,8 @@ function assertBridgeAcceptPort(port: BridgeAcceptPort): void {
  * note's frontmatter. Idempotent (normalised target comparison);
  * validates both endpoints exist inside the vault; honors a schema
  * pack's `related` link constraints when one is supplied. Refused when the
- * target is private and the source is not. When the
+ * target is private and the source is not, and when the source lies in the
+ * fixed core of the vault scope. When the
  * target's basename is ambiguous across the vault, the wikilink keeps
  * the full vault-relative path so the edge cannot point at the wrong
  * note.
@@ -407,6 +409,12 @@ export function acceptBridge(
   };
   const sourceAbs = resolveNotePathIn(notes, source, reached);
   const targetAbs = resolveNotePathIn(notes, target, reached);
+  if (leadsIntoCore(vault, source)) {
+    throw new Error(
+      `nothing was linked, because ${source} lies in a version control or key folder: ` +
+        "no note is changed there",
+    );
+  }
 
   // The error names no page; the one it is about is the source.
   const ofSource = <T>(run: () => T): T => {
@@ -441,7 +449,7 @@ export function acceptBridge(
     return Object.freeze({ changed: false, related: Object.freeze([...items]) });
   }
 
-  if (isPrivatePageFile(targetAbs) && !isPrivatePageFile(sourceAbs)) {
+  if (isPrivatePageFile(targetAbs, vault) && !isPrivatePageFile(sourceAbs, vault)) {
     throw new Error(
       `nothing was linked, because ${target} is private and ${source} is not: ` +
         `mark ${source} \`visibility: private\` as well, or write the link yourself`,

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join, relative } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
+import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { homeEnv } from "../helpers/platform.ts";
 
 setDefaultTimeout(60_000);
@@ -42,7 +43,7 @@ describe("no-Hermes journey", () => {
     const vault = join(root, "vault");
     env = {
       ...process.env,
-      PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}`,
+      PATH: [bin, pathWithLauncher()].join(delimiter),
       ...homeEnv(join(root, "home")),
       XDG_CONFIG_HOME: join(root, "xdg-config"),
       XDG_DATA_HOME: join(root, "xdg-data"),

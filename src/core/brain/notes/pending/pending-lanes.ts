@@ -40,8 +40,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync 
 import { basename, dirname, join } from "node:path";
 
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../fs-atomic.ts";
-import { BRAIN_ROOT_REL } from "../../../fs/index.ts";
-import { ensureInsideVault } from "../../../path-safety.ts";
+import { BRAIN_ROOT_REL, inCoreFolder } from "../../../fs/index.ts";
+import { assertOutsideCore, ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
 import {
   brainPathsIn,
   linkTargetsIn,
@@ -54,7 +54,7 @@ import type { FrontmatterMap } from "../../../text/index.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
 import { BRAIN_INBOX_REL, BRAIN_SOURCES_REL } from "../../path-constants.ts";
-import { brainDirs } from "../../paths.ts";
+import { brainDirs, isUnderBrainRoot } from "../../paths.ts";
 import type {
   PendingPageResolutionPolicy,
   PendingResolutionPolicy,
@@ -844,17 +844,37 @@ export function applyPendingLane(
   if (!lanePageExists(vault, src)) throw new PendingSignalNotFoundError(id);
   const target = publishTargetForId(vault, id);
   let dest: string;
+  let landsAt: string | null;
   try {
     dest = ensureInsideVault(join(vault, target), vault);
+    landsAt = realVaultRelative(vault, target);
   } catch (err) {
     throw new PendingTargetPathError(
-      `pending id ${JSON.stringify(id)} decodes to ${JSON.stringify(target)}, which resolves ` +
-        `outside the vault: ${err instanceof Error ? err.message : String(err)}`,
+      `pending id ${JSON.stringify(id)} decodes to ${JSON.stringify(target)}, which is no ` +
+        `place in the vault: ${err instanceof Error ? err.message : String(err)}`,
       target,
     );
   }
   // Only a note names its target: the other lanes publish under `Brain/`.
-  if (laneOfId(id) === REVIEW_LANE.notes) assertTargetOutsideView(vault, target, opts.viewGuard);
+  if (laneOfId(id) === REVIEW_LANE.notes) {
+    // A release without the fixed core may have staged such a note.
+    if (inCoreFolder(target) || inCoreFolder(landsAt ?? "")) {
+      throw new PendingTargetPathError(
+        `pending id ${JSON.stringify(id)} decodes to ${JSON.stringify(target)}, which lies in a ` +
+          `version control or key folder: no note is written there`,
+        target,
+      );
+    }
+    // An intake stages its entity pages here, and they name their place in `Brain/`.
+    if (!isUnderBrainRoot(target) && isUnderBrainRoot(landsAt ?? "")) {
+      throw new PendingTargetPathError(
+        `pending id ${JSON.stringify(id)} decodes to ${JSON.stringify(target)}, which leads ` +
+          `into the Brain machinery root through a link: no note is written there`,
+        target,
+      );
+    }
+    assertTargetOutsideView(vault, target, opts.viewGuard);
+  }
   if (lanePageExists(vault, dest)) throw new PendingApplyConflictError(id, dest);
   if (dryRun) return { id, path: dest, dryRun: true };
 
@@ -908,6 +928,8 @@ function applyPendingSignal(
     state: "approved",
     ...(storeOnly ? {} : { legacyFrontmatter: () => parseFrontmatter(dest)[0] }),
     legacy: () => {
+      assertOutsideCore(vault, src);
+      assertOutsideCore(vault, dest);
       const contents = readFileSync(src, "utf8");
       mkdirSync(dirname(dest), { recursive: true });
       // Exclusive create: never clobber an existing target with the same
@@ -1018,6 +1040,7 @@ export function rejectPendingLane(
   if (dryRun) return { id, path: dest, dryRun: true };
 
   const move = (): void => {
+    assertOutsideCore(vault, src);
     writeFrontmatterAtomic(dest, nextMeta, body, {
       overwrite: false,
       vaultForRelativePath: vault,

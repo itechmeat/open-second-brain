@@ -182,7 +182,7 @@ describe("brain init", () => {
     expect(yaml).toMatch(/^primary_agent: "hermes-vps"$/m);
   });
 
-  test("--primary-agent empty value exits 1", async () => {
+  test("--primary-agent empty value exits 2", async () => {
     const init = await runCli(["init", "--vault", vault, "--name", "Test"], {
       env: { OPEN_SECOND_BRAIN_CONFIG: config },
     });
@@ -190,8 +190,8 @@ describe("brain init", () => {
     const r = await runCli(["brain", "init", "--vault", vault, "--primary-agent", "   "], {
       env: { OPEN_SECOND_BRAIN_CONFIG: config },
     });
-    expect(r.returncode).toBe(1);
-    expect(r.stderr.toLowerCase()).toContain("primary-agent");
+    expect(r.returncode).toBe(2);
+    expect(r.stderr).toContain("--primary-agent was given without a value");
   });
 });
 
@@ -482,13 +482,13 @@ describe("brain dream", () => {
     expect(r.stderr).toContain("--now");
   });
 
-  test("blank --agent exits 1 instead of falling back to the resolved default", async () => {
+  test("blank --agent exits 2 instead of falling back to the resolved default", async () => {
     await bootstrap();
     const r = await runCli(["brain", "dream", "--vault", vault, "--agent", "   "], {
       env: { OPEN_SECOND_BRAIN_CONFIG: config },
     });
-    expect(r.returncode).toBe(1);
-    expect(r.stderr).toContain("--agent");
+    expect(r.returncode).toBe(2);
+    expect(r.stderr).toContain("--agent was given without a value");
   });
 });
 

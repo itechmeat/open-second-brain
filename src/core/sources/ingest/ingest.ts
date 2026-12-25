@@ -21,9 +21,12 @@
 
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 import {
+  boundaryToMs,
   isoSecondAt,
   retiredPageKeys,
   requirePlatformDirsEnv,
+  VALID_FROM_KEY,
+  VALID_UNTIL_KEY,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
 import { createHash, type Hash } from "node:crypto";
@@ -33,10 +36,11 @@ import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { normToken, REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
-import { stripSignInSecrets } from "../../redactor.ts";
+import { privateRegionTexts, stripPrivateRegions, stripSignInSecrets } from "../../redactor.ts";
 import { assertCheckpointId } from "../../brain/checkpoint-store.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
 import { sourcePagePath } from "../../brain/paths.ts";
+import { BRAIN_SOURCE_KIND } from "../../brain/path-constants.ts";
 import { originChannelStamp } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD, contentClassCreationStamp } from "../provenance/content-class.ts";
 import {
@@ -50,13 +54,18 @@ import {
   SourceTrustError,
   errnoCode,
   isSourceHidden,
-  normalizeSourceIdentity,
+  locateSourcePage,
   readSourceOrigin,
+  SOURCE_HASH_MAX_BYTES,
+  classifySourceTrust,
+  sourceIdentity,
+  sourcePageNames,
 } from "../intake/source-trust.ts";
 import {
   INTAKE_TRUST,
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
+  sourceContentHashFrontmatter,
   untrustedSourceFrontmatter,
   type IntakeTrust,
 } from "../../text/index.ts";
@@ -84,8 +93,10 @@ import { PLAN_ID_LABEL, recordCompleted } from "./checkpoint.ts";
 import {
   extractedBytesOf,
   extractedDigestOf,
+  hashBytes,
   readManifest,
   updateManifest,
+  type ManifestEntry,
 } from "./content-manifest.ts";
 import { computeExtractionContractFingerprint } from "./contract.ts";
 import { cutAppendedDelta } from "./tail-read.ts";
@@ -93,7 +104,9 @@ import {
   PRE_EXTRACT_MAX_SOURCE_BYTES,
   SOURCE_OPEN_FLAGS,
   SOURCE_UNREAD,
+  lineCountOf,
   readSourceBounded,
+  textWithLines,
 } from "./source-read.ts";
 import {
   SOURCE_FORMAT_FRONTMATTER_KEY,
@@ -122,6 +135,8 @@ import {
   assertLaneKeepsPrivateParts,
   assertLaneWrite,
   lanePageExists,
+  listLaneDirs,
+  listLaneFiles,
   parseLanePage,
   readLaneText,
   withHeldFields,
@@ -129,15 +144,49 @@ import {
 } from "../../store/lane-pages.ts";
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
 import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
-import type { StagedWritePort } from "../../brain/notes/index.ts";
+import type { SourcePageClaim, StagedWritePort } from "../../brain/notes/index.ts";
 import {
   assertCreateMatchAtReach,
   assertLaneWriteAtReach,
   takenOnWholeFold,
 } from "../../store/lane-reach-guard.ts";
 
-/** Frontmatter `kind:` marker of an ingested source summary page. */
-export const BRAIN_SOURCE_KIND = "brain-source";
+/** Why an ingest that states a count of lines is refused. */
+export const SOURCE_READ_COUNT_CODE = Object.freeze({
+  /** Fewer lines were read than the source has. */
+  short: "source_read_short",
+  /** The source has no lines the product can count for this caller. */
+  notCountable: "source_not_countable",
+} as const);
+
+export type SourceReadCountCode =
+  (typeof SOURCE_READ_COUNT_CODE)[keyof typeof SOURCE_READ_COUNT_CODE];
+
+/** A count of lines was refused; nothing was written. */
+export class SourceReadCountError extends Error {
+  readonly code: SourceReadCountCode;
+  readonly linesRead: number;
+  /** The length of the source, on a read that was too short. */
+  readonly lines?: number;
+
+  constructor(message: string, code: SourceReadCountCode, linesRead: number, lines?: number) {
+    super(message);
+    this.name = "SourceReadCountError";
+    this.code = code;
+    this.linesRead = linesRead;
+    if (lines !== undefined) this.lines = lines;
+  }
+}
+
+/** The date given for a source cannot stand on its page; nothing was written. */
+export class SourceEventTimeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SourceEventTimeError";
+  }
+}
+
+export { BRAIN_SOURCE_KIND };
 
 export interface IngestSourceInput {
   /** Source identity - a vault-relative path or a URL. Canonicalized on write. */
@@ -146,6 +195,19 @@ export interface IngestSourceInput {
   readonly summary: string;
   /** The entities + relations the agent extracted from the source. */
   readonly extraction: ExtractionIntake;
+  /**
+   * How many lines of the source were read. A count below the number of lines
+   * the source has for this caller refuses the ingest before any write
+   * ({@link SourceReadCountError}); a complete one is stated on the page.
+   */
+  readonly linesRead?: number;
+  /**
+   * When the source was written: a day as `YYYY-MM-DD` or a time in UTC. The
+   * page keeps it beside the time of the ingest, and a later ingest without
+   * one leaves it. A date the page's own `valid_until` ends before refuses the
+   * ingest before any write ({@link SourceEventTimeError}).
+   */
+  readonly eventTime?: string;
 }
 
 export interface IngestSourceOptions {
@@ -228,6 +290,13 @@ export interface IngestSourceResult {
   readonly entitiesUpdated: readonly string[];
   /** Pre-existing entity ids this source connected to (its connections). */
   readonly connections: readonly string[];
+  /**
+   * The count of lines that was accepted, only when the ingest gave one. The
+   * page states it as well, unless it counts the lines of a private part. `null`
+   * when the source changed after it was counted: the page then states none,
+   * the source is not recorded as done, and the next batch plan offers it.
+   */
+  readonly sourceLinesRead?: number | null;
   /**
    * How much of the source this page's knowledge was captured from: the
    * intake's lane for the cited source, as a capture scope. `full-local` for
@@ -372,13 +441,11 @@ export function ingestSource(
   if (opts.planId !== undefined && opts.planId.length > 0) {
     assertCheckpointId(PLAN_ID_LABEL, opts.planId);
   }
-  // The SAME normaliser the trust classifier uses. This used to be a bare
-  // `canonicalNotePath`, which left a caller-supplied `[[Articles/x.md]]`
-  // wrapped: the summary page then wrote `[[[[Articles/x.md]]]]` and keyed on
-  // a different identity hash than the bare spelling of the same source,
-  // producing two summary pages for one source against this pipeline's
-  // documented idempotency.
-  const canonicalSource = normalizeSourceIdentity(input.sourcePath);
+  // One identity per document, whichever spelling the caller sent: the page,
+  // its links, the manifest row and the checkpoint are all kept under it.
+  const pageNames = sourcePageNames(vault, input.sourcePath);
+  const canonicalSource = pageNames[0]!;
+  const olderNames = pageNames.slice(1);
   // The page filename keys on the source-identity hash, not just the slug:
   // two distinct non-ASCII / symbol-only source paths can slugify to the same
   // fallback, which would silently clobber one summary with another. A hash
@@ -398,13 +465,20 @@ export function ingestSource(
   // would otherwise tell the caller the page exists. The reach is asked of
   // the page selected, under either slug; one withheld is answered under
   // the path an absent page gets (the new slug), so the path itself does
-  // not tell which page exists either.
+  // not tell which page exists either. The same holds for a page an earlier
+  // version wrote under another spelling of the source.
+  const pageAt = (stem: string): boolean => lanePageExists(vault, sourcePagePath(vault, stem));
   const locate = (readable: ((rel: string) => boolean) | undefined) =>
-    locateSuffixedTitleStem(
-      canonicalSource,
-      sourceHash.slice(0, 12),
-      (candidate) => lanePageExists(vault, sourcePagePath(vault, candidate)),
-      readable !== undefined ? (candidate) => readable(relOf(candidate)) : undefined,
+    locateSourcePage(
+      pageNames,
+      (name) =>
+        locateSuffixedTitleStem(
+          name,
+          sourceIdentityHash([name]).slice(0, 12),
+          pageAt,
+          readable !== undefined ? (stem) => readable(relOf(stem)) : undefined,
+        ),
+      pageAt,
     );
   // The summary page a re-ingest rewrites is found on the fold of every
   // partition below local reach (the write rule): one held in `private`
@@ -464,8 +538,17 @@ export function ingestSource(
     assertLaneWriteAtReach(vault, [absPath]);
     if (opts.readable?.(summaryPath) !== false) {
       assertLaneKeepsPrivateParts(vault, absPath, input.summary);
+      if (input.eventTime !== undefined) {
+        assertDateFitsPage(vault, absPath, input.eventTime, opts.now);
+      }
     }
   }
+  // Before the intake is judged: that reads the source as well and names a
+  // file it cannot read, which a caller below local reach is not told here.
+  const counted =
+    input.linesRead !== undefined
+      ? countedRead(vault, input.sourcePath, input.linesRead, opts.readable)
+      : undefined;
   assertIntakeAtReach(vault, input.extraction, {
     policy: opts.policy,
     agent: opts.agent,
@@ -513,6 +596,17 @@ export function ingestSource(
   // the frontmatter below can only land on a page whose evidence is already
   // on disk.
   const archive = captureTrustedSourceArchive(vault, canonicalSource, trust);
+  // The count stands only for the bytes it was taken on.
+  const linesRead =
+    counted !== undefined &&
+    (archive.sourceDigest ?? digestNow(vault, canonicalSource)) === counted.digest &&
+    (derivation?.frontmatter[SOURCE_CONTENT_HASH_FRONTMATTER_KEY] ?? counted.digest) ===
+      counted.digest
+      ? input.linesRead
+      : undefined;
+  // The page of a source with a private part keeps a count only when it is that
+  // of the text without the part: the whole length would tell how long it is.
+  const linesOnPage = counted?.withPrivatePart === true ? undefined : linesRead;
 
   const pageExists = lanePageExists(vault, absPath);
   const withheld = target.withheld || (pageExists && opts.readable?.(summaryPath) === false);
@@ -577,8 +671,15 @@ export function ingestSource(
     ...captureScopeFrontmatter(captureScope),
     // An HTML, CSV or TSV source read in the trusted lane names its format,
     // the digest of the bytes the section was derived from, and its own
-    // keys. Every other source adds nothing.
+    // keys. Every other source adds nothing here.
     ...derivation?.frontmatter,
+    // The digest of the whole source, so a later change of it can be seen;
+    // one the section was derived from stands. None for a source that holds
+    // a private part: it would confirm a guess about that part.
+    ...(derivation?.frontmatter[SOURCE_CONTENT_HASH_FRONTMATTER_KEY] === undefined &&
+    archive.partlyPrivate !== true
+      ? sourceContentHashFrontmatter(archive.sourceDigest)
+      : {}),
     // Durable evidence: the digest of the archived (redacted) source bytes
     // and their count, ON SUCCESS ONLY. A page whose source was not archived
     // adds nothing, so an unstamped page still reads as exactly "not
@@ -588,6 +689,13 @@ export function ingestSource(
           [SOURCE_ARCHIVE_HASH_KEY]: archive.hash,
           [SOURCE_ARCHIVE_BYTES_KEY]: archive.bytes,
         }
+      : {}),
+    ...(linesOnPage !== undefined ? { [SOURCE_LINES_READ_KEY]: linesOnPage } : {}),
+    // When the source was written, for the two readers of it: a hit shows and
+    // ranks by the first, a time window asks the second. Not among the
+    // conditional keys, so an ingest that gives no date keeps the one there.
+    ...(input.eventTime !== undefined
+      ? { [AUTHORED_AT_KEY]: input.eventTime, [VALID_FROM_KEY]: input.eventTime }
       : {}),
     created_at: kept.createdAt,
     updated_at: stamp,
@@ -691,9 +799,12 @@ export function ingestSource(
   // stays unrecorded until a publish arm actually writes; a re-ingest then
   // re-classifies the source as new and re-runs, which is the fail-safe
   // direction.
+  // Nor when the source changed after its lines were counted: what was read is
+  // not what is there now.
   let extractionDelta: IngestSourceResult["extractionDelta"];
   if (
     !withheld &&
+    (counted === undefined || linesRead !== undefined) &&
     disposition.verdict !== "stage" &&
     trust === INTAKE_TRUST.trusted &&
     resolvesInsideVault(vault, canonicalSource) &&
@@ -704,7 +815,7 @@ export function ingestSource(
     // The manifest read sits OUTSIDE the fs-race catch below: a corrupted or
     // unsupported manifest is its own named hard error (`readManifest`'s
     // contract), never a silently skipped stamp.
-    const entry = readManifest(vault).entries[canonicalSource];
+    const entry = recordedEntry(vault, pageNames);
     const watermark = entry === undefined ? 0 : extractedBytesOf(entry);
     // Record the source's state under the live contract, WITH the extraction
     // watermark. The append proof and the tail read run off ONE descriptor
@@ -739,7 +850,10 @@ export function ingestSource(
         watermark,
         entry === undefined ? "" : extractedDigestOf(entry),
       );
-      const delta = appendedDeltaFromSnapshot(watermark, snapshot);
+      // A page that states a count vouches for the counted bytes and no
+      // later ones, so its row records exactly those.
+      const moved = counted !== undefined && snapshot.wholeDigest !== counted.digest;
+      const delta = moved ? undefined : appendedDeltaFromSnapshot(watermark, snapshot);
       if (delta !== undefined) extractionDelta = delta;
       if (delta?.kind === "appended") {
         // The decision above already extended the through-watermark hash
@@ -749,6 +863,12 @@ export function ingestSource(
           digest: snapshot.hashThroughWatermark.digest("hex"),
           wholeDigest: snapshot.wholeDigest,
           bytes: delta.toByte,
+        };
+      } else if (counted !== undefined) {
+        manifestStamp = {
+          digest: counted.digest,
+          wholeDigest: counted.digest,
+          bytes: counted.bytes,
         };
       } else {
         // An over-cap append is a reprocess-scale change (review L3): the
@@ -772,17 +892,22 @@ export function ingestSource(
       // The whole-file digest stays what classification compares, so an
       // unterminated fragment does not re-queue the source on every batch
       // plan; the prefix digest rides beside it for the next append proof.
-      updateManifest(vault, [canonicalSource], {
-        [canonicalSource]: {
-          sha256: manifestStamp.wholeDigest,
-          ...(manifestStamp.digest !== manifestStamp.wholeDigest
-            ? { extracted_sha256: manifestStamp.digest }
-            : {}),
-          fingerprint: computeExtractionContractFingerprint(vault),
-          extracted_bytes: manifestStamp.bytes,
-          extracted_at: isoSecondAt({ nowMs: opts.now.getTime() }),
+      updateManifest(
+        vault,
+        [canonicalSource],
+        {
+          [canonicalSource]: {
+            sha256: manifestStamp.wholeDigest,
+            ...(manifestStamp.digest !== manifestStamp.wholeDigest
+              ? { extracted_sha256: manifestStamp.digest }
+              : {}),
+            fingerprint: computeExtractionContractFingerprint(vault),
+            extracted_bytes: manifestStamp.bytes,
+            extracted_at: isoSecondAt({ nowMs: opts.now.getTime() }),
+          },
         },
-      });
+        { drop: olderNames },
+      );
     } else if (stampFullSize) {
       // The full-size stamp through the IN-LOCK watermark request (review
       // L1): updateManifest stats and hashes the source itself, under the
@@ -796,6 +921,7 @@ export function ingestSource(
         {},
         {
           watermarks: { [canonicalSource]: { at: isoSecondAt({ nowMs: opts.now.getTime() }) } },
+          drop: olderNames,
         },
       );
     }
@@ -823,6 +949,7 @@ export function ingestSource(
     entitiesUpdated: intake.entitiesUpdated,
     connections,
     captureScope,
+    ...(counted !== undefined ? { sourceLinesRead: linesRead ?? null } : {}),
     ...(archive.hash !== undefined
       ? { sourceArchiveHash: archive.hash, sourceArchiveBytes: archive.bytes }
       : {}),
@@ -851,8 +978,104 @@ export {
   type SourceUnread,
 } from "./source-read.ts";
 
+/** Frontmatter key of the count of lines an ingest read, on a complete read only. */
+const SOURCE_LINES_READ_KEY = "source_lines_read";
+
+/** The bytes a count of lines was held to. */
+interface CountedRead {
+  readonly digest: string;
+  readonly bytes: number;
+  /** Whether the count took in the lines of a private part. */
+  readonly withPrivatePart: boolean;
+}
+
+/**
+ * Hold a count of lines to the source as this caller is given it: the file at
+ * local reach, the file without its private parts below it. Runs before the
+ * first write, so a refused ingest leaves nothing behind.
+ *
+ * An address, an absent file and one out of reach are refused in the same
+ * words. The other reasons are told at local reach only: they are facts about
+ * the whole file, private parts included.
+ */
+function countedRead(
+  vault: string,
+  sourcePath: string,
+  linesRead: number,
+  readable: ((rel: string) => boolean) | undefined,
+): CountedRead {
+  if (!Number.isSafeInteger(linesRead) || linesRead < 0) {
+    throw new RangeError(`linesRead must be a whole number that is not negative: ${linesRead}`);
+  }
+  const notCountable = (reason?: string): SourceReadCountError =>
+    new SourceReadCountError(
+      `the lines of ${sourcePath} cannot be counted: ` +
+        `${reason !== undefined && !privateWithheld() ? reason : NO_COUNTABLE_SOURCE}. ` +
+        "Nothing was stored; leave the count out to ingest it without one",
+      SOURCE_READ_COUNT_CODE.notCountable,
+      linesRead,
+    );
+  if (isSourceHidden(vault, sourcePath, readable)) throw notCountable();
+  let read: ReturnType<typeof readSourceBounded> | undefined;
+  try {
+    if (classifySourceTrust(vault, sourcePath) === INTAKE_TRUST.trusted) {
+      read = readSourceBounded(
+        join(vault, sourceIdentity(vault, sourcePath)),
+        SOURCE_HASH_MAX_BYTES,
+      );
+    }
+  } catch (error) {
+    throw notCountable(
+      error instanceof SourceTrustError ? error.message : `it cannot be read (${errnoCode(error)})`,
+    );
+  }
+  if (read === undefined) throw notCountable();
+  if (read.text === null) {
+    throw notCountable(
+      read.unread === SOURCE_UNREAD.tooLarge
+        ? `it is larger than ${SOURCE_HASH_MAX_BYTES} bytes`
+        : undefined,
+    );
+  }
+  const text = textWithLines(read.bytes);
+  if (text === null) throw notCountable("it is not UTF-8 text");
+  const lines = lineCountOf(privateWithheld() ? stripPrivateRegions(text) : text);
+  if (linesRead < lines) {
+    throw new SourceReadCountError(
+      `${linesRead} lines of ${sourcePath} were read and it has ${lines}. ` +
+        "Nothing was stored; read the rest and ingest it with the full count",
+      SOURCE_READ_COUNT_CODE.short,
+      linesRead,
+      lines,
+    );
+  }
+  return {
+    digest: hashBytes(read.bytes),
+    bytes: read.bytes.length,
+    withPrivatePart: !privateWithheld() && privateRegionTexts(text).length > 0,
+  };
+}
+
+/** What a caller is told of every source that is no file it can read. */
+const NO_COUNTABLE_SOURCE = "it is an address, or no text file is there for you to read";
+
+/** The digest of the source as it is now, `undefined` when it cannot be read. */
+function digestNow(vault: string, canonicalSource: string): string | undefined {
+  try {
+    const read = readSourceBounded(join(vault, canonicalSource), SOURCE_HASH_MAX_BYTES);
+    return read.text === null ? undefined : hashBytes(read.bytes);
+  } catch {
+    // Gone or closed since it was counted: the count then stands for nothing.
+    return undefined;
+  }
+}
+
 /** What the trusted-local branch's archive attempt concluded. */
 interface ArchiveCapture {
+  /** Digest of the whole source as the step read it. */
+  readonly sourceDigest?: string;
+  /** Does the source hold a private part? Its digest then stays off the page. */
+  readonly partlyPrivate?: boolean;
   /** Digest of the persisted (redacted) entry, on success only. */
   readonly hash?: string;
   /** Its UTF-8 byte count, beside the digest. */
@@ -908,21 +1131,28 @@ function captureTrustedSourceArchive(
   if (trust !== INTAKE_TRUST.trusted) return {};
   if (!resolvesInsideVault(vault, canonicalSource)) return {};
   if (isSourceHidden(vault, canonicalSource, remotelyReadable(vault))) return {};
+  let read: Pick<ArchiveCapture, "sourceDigest" | "partlyPrivate"> = {};
   try {
     const origin = readSourceOrigin(vault, canonicalSource);
     // The silent arm: a vanished source is no longer trusted-local, not a
     // failed capture - so neither stamp nor refusal (absence stays
     // absence; see `sourceArchiveRefusal`'s contract).
     if (origin.bytes === undefined) return {};
+    // Kept whatever becomes of the copy: a source too large for the archive
+    // was read as well.
+    read = {
+      sourceDigest: origin.contentHash,
+      partlyPrivate: privateRegionTexts(new TextDecoder().decode(origin.bytes)).length > 0,
+    };
     // The archive is the machine's own content-addressed store: its dedup
     // and repair read the fold of every partition, whatever the caller's
     // reach, as a local ingest does (the write rule).
     const put = withPrivateShown(() =>
       putSourceArchive(vault, archivableSourceText(canonicalSource, origin.bytes!)),
     );
-    return { hash: put.hash, bytes: put.bytes };
+    return { ...read, hash: put.hash, bytes: put.bytes };
   } catch (error) {
-    return { refusal: archiveRefusalMessage(error) };
+    return { ...read, refusal: archiveRefusalMessage(error) };
   }
 }
 
@@ -952,6 +1182,13 @@ export const EXTRACTION_DELTA_MAX_BYTES = PRE_EXTRACT_MAX_SOURCE_BYTES;
 /** Bytes hashed per positioned read while verifying an append's prefix. */
 const PREFIX_HASH_CHUNK_BYTES = 65_536;
 
+/** The manifest row of a source, kept under the first of its names that has one. */
+function recordedEntry(vault: string, names: readonly string[]): ManifestEntry | undefined {
+  const { entries } = readManifest(vault);
+  const recorded = names.find((name) => entries[name] !== undefined);
+  return recorded === undefined ? undefined : entries[recorded];
+}
+
 /**
  * The appended delta `sourceAbs` grew by since its recorded extraction
  * watermark, when it grew by a PROVABLE pure append: the recorded digest
@@ -971,7 +1208,7 @@ export function appendedExtractionDelta(
   sourceAbs: string,
   canonicalSource: string,
 ): { readonly fromByte: number; readonly toByte: number } | undefined {
-  const entry = readManifest(vault).entries[canonicalSource];
+  const entry = recordedEntry(vault, sourcePageNames(vault, canonicalSource));
   if (entry === undefined) return undefined;
   const watermark = extractedBytesOf(entry);
   if (watermark <= 0) return undefined;
@@ -1198,6 +1435,38 @@ function resolvesInsideVault(vault: string, canonicalSource: string): boolean {
   }
 }
 
+/** The date a page's source was written on (`search/authored-at.ts` reads it). */
+const AUTHORED_AT_KEY = "authored_at";
+/** A date as a page holds it: a day, or a time in UTC. */
+const PAGE_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}Z)?$/u;
+
+/**
+ * Refuse a date the page cannot carry: one that is none, or one that is not
+ * before the end of validity the page keeps. A claim that cites a page whose
+ * window ends before it begins is refused, long after this call. An end that
+ * has passed goes with this ingest, which brings the page back, so it bounds
+ * no date.
+ */
+function assertDateFitsPage(vault: string, absPath: string, eventTime: string, now: Date): void {
+  const from = PAGE_DATE_RE.test(eventTime) ? boundaryToMs(eventTime) : null;
+  if (from === null) {
+    throw new SourceEventTimeError(
+      `${JSON.stringify(eventTime)} is no day as YYYY-MM-DD and no time as YYYY-MM-DDTHH:MM:SSZ`,
+    );
+  }
+  if (!lanePageExists(vault, absPath)) return;
+  const [held] = parseLanePage(vault, absPath);
+  if (retiredPageKeys(held, now).includes(VALID_UNTIL_KEY)) return;
+  const end = held[VALID_UNTIL_KEY];
+  const until = boundaryToMs(end);
+  if (until !== null && from >= until) {
+    throw new SourceEventTimeError(
+      `${eventTime} is not before ${String(end)}, where the page of this source ends its ` +
+        "validity (valid_until); correct the date, or the page first",
+    );
+  }
+}
+
 /** The keys a summary page carries only for some sources or outcomes. */
 const SUMMARY_CONDITIONAL_KEYS: ReadonlyArray<string> = Object.freeze([
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
@@ -1208,6 +1477,7 @@ const SUMMARY_CONDITIONAL_KEYS: ReadonlyArray<string> = Object.freeze([
   ...TABLE_NOTE_KEYS,
   SOURCE_ARCHIVE_HASH_KEY,
   SOURCE_ARCHIVE_BYTES_KEY,
+  SOURCE_LINES_READ_KEY,
 ]);
 
 /** The frontmatter a rewrite keeps from the page it replaces. */
@@ -1278,4 +1548,68 @@ function visibilityFrontmatter(
     merged.push(REMOTE_DENY_VISIBILITY_TOKEN);
   }
   return { [VISIBILITY_FRONTMATTER_KEY]: merged };
+}
+
+/** Every page below the lane folder `rel`, vault-relative, in path order within a folder. */
+function* lanePagesBelow(vault: string, rel: string): Generator<string> {
+  const dir = join(vault, rel);
+  for (const name of listLaneFiles(vault, dir)) yield `${rel}/${name}`;
+  for (const name of listLaneDirs(vault, dir)) yield* lanePagesBelow(vault, `${rel}/${name}`);
+}
+
+/**
+ * The page a source already has when a write session is about to add another
+ * one: the first page of the lanes a session writes to that calls itself a
+ * source page of the document `claim` names, however either spells its path.
+ * Null when there is none, and when the target is such a page itself, so a
+ * double that exists can be repaired.
+ *
+ * A page `readable` refuses counts as absent. When the caller sees no page and
+ * the store holds one in its private partition, the call is refused with the
+ * fixed answer an ingest gives there. A page whose frontmatter cannot be read
+ * is no source page to any reader; the doctor reports it.
+ */
+export function primarySourcePage(
+  vault: string,
+  claim: SourcePageClaim,
+  readable?: (rel: string) => boolean,
+): string | null {
+  const identity = sourceIdentity(vault, claim.sourcePath);
+  if (identity.length === 0) return null;
+  type Readable = typeof readable;
+  const isPageOfSource = (rel: string, mayRead: Readable): boolean => {
+    let meta: FrontmatterMap;
+    try {
+      [meta] = parseLanePage(vault, join(vault, rel));
+    } catch {
+      return false;
+    }
+    const source = meta["source_path"];
+    return (
+      meta["kind"] === BRAIN_SOURCE_KIND &&
+      typeof source === "string" &&
+      sourceIdentity(vault, source) === identity &&
+      mayRead?.(rel) !== false
+    );
+  };
+  const find = (mayRead: Readable): string | null => {
+    for (const lane of claim.lanes) {
+      for (const rel of lanePagesBelow(vault, lane)) if (isPageOfSource(rel, mayRead)) return rel;
+    }
+    return null;
+  };
+  // Asked of the target itself, not of its name in a listing: on a file
+  // system that ignores case, the name there may be spelled in another way.
+  if (isPageOfSource(claim.targetPath, readable)) return null;
+  const held = find(readable);
+  if (held !== null) return held;
+  assertCreateMatchAtReach(
+    vault,
+    (mayRead) => {
+      const match = find(mayRead);
+      return match === null ? [] : [join(vault, match)];
+    },
+    readable,
+  );
+  return null;
 }

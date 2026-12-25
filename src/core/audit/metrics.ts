@@ -32,6 +32,7 @@ import {
   resolveAppendShardId,
   type LedgerShardGrammar,
 } from "../brain/ledger-shards.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { readerRequestRuns, shardedFileName } from "../paths/index.ts";
 import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
@@ -178,6 +179,7 @@ function appendLegacyMetric(vault: string, record: MetricRecord): void {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const path = surfacePath(vault, record.surface);
+  assertOutsideCore(vault, path);
   mkdirSync(dirname(path), { recursive: true });
   // The same per-file lock the continuity appender holds: a bare O_APPEND
   // write interleaves with other APPENDS, but a shard REWRITE (the receipt

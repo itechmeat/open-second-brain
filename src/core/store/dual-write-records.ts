@@ -41,7 +41,12 @@ import { PREFERENCE_FIELD_RE } from "./fold-preferences.ts";
 import { isPrivatePageFile } from "./private-page.ts";
 import { judgesFromStore, storePreferenceIdIsPrivate } from "./store-privacy.ts";
 
-export { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
+export {
+  fieldsReserve,
+  isInPrivateSkill,
+  isPrivateFrontmatter,
+  isPrivatePageFile,
+} from "./private-page.ts";
 
 const COUNTERS = new Set<string>(PREFERENCE_COUNTER_FIELDS);
 
@@ -68,7 +73,7 @@ function textOf(value: unknown): string | null {
 export function isPrivatePreference(vault: string | null, slug: string): boolean {
   if (vault === null || judgesFromStore(vault)) return storePreferenceIdIsPrivate(`pref-${slug}`);
   for (const path of [preferencePath(vault, slug), retiredPath(vault, slug)]) {
-    if (existsSync(path) && isPrivatePageFile(path)) return true;
+    if (existsSync(path) && isPrivatePageFile(path, vault)) return true;
   }
   return false;
 }

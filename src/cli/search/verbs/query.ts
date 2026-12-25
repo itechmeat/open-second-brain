@@ -42,6 +42,7 @@ const VERB_LOCAL_FLAGS: Readonly<Record<string, QueryFlagSpec>> = Object.freeze(
 interface QueryFlagSpec {
   readonly type: "string" | "boolean" | "string-array";
   readonly default?: string;
+  readonly blank?: true;
 }
 
 /**
@@ -70,9 +71,12 @@ export function searchQueryFlags({
     if (!row.surfaces.includes("cli") || row.cliFlag === null) continue;
     // A pure-integer documented default is a parse default; prose ("absent:
     // ...", "false", "all") stays absent, exactly as the literal table did.
-    derived[row.cliFlag] = /^\d+$/.test(row.default)
-      ? { type: row.cliKind, default: row.default }
-      : { type: row.cliKind };
+    derived[row.cliFlag] = {
+      type: row.cliKind,
+      ...(/^\d+$/.test(row.default) ? { default: row.default } : {}),
+      // A blank scope is "no scope requested": nothing is filtered by agent.
+      ...(row.option === "agentScope" ? { blank: true as const } : {}),
+    };
   }
   return Object.freeze({ ...VAULT_FLAGS, ...derived, ...VERB_LOCAL_FLAGS });
 }

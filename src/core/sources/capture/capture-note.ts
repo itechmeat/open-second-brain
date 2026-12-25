@@ -68,7 +68,7 @@ import {
   capturesProcessedDir,
   captureStagingPath,
 } from "../../brain/paths.ts";
-import { vaultRelative } from "../../path-safety.ts";
+import { assertOutsideCore, vaultRelative } from "../../path-safety.ts";
 import { stripSignInSecrets } from "../../redactor.ts";
 import { captureWatermarkPath } from "../../state/machine-state-paths.ts";
 import { declaredPageTypes } from "../../claims/schema-pack.ts";
@@ -529,6 +529,8 @@ export function archiveCapture(
   if (lanePagesInStore(vault)) {
     moveLanePage(vault, staging, archive, snapshotGate);
   } else {
+    assertOutsideCore(vault, staging);
+    assertOutsideCore(vault, archive);
     mkdirSync(capturesProcessedDir(vault), { recursive: true });
     try {
       renameWithRetry(staging, archive);

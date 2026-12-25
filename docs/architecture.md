@@ -238,12 +238,20 @@ Two gaps remain, and each has a step that closes it:
 Host registrations written by `o2b install` carry the flags from the start.
 One of an earlier release, written for Grok Build or by an install from
 the npm registry, gets them with `o2b update`, and `o2b doctor` names it
-until then (`host_registrations`). A file the user changed by hand is kept;
-while its commands lack the flags, `o2b doctor` counts it as a fault and
-names the `--force` command that writes it again. Grok Build or Codex that
-was registered for another brain since, one with a record of its own, stays
-with that brain: `o2b update` names it and the `o2b install` command that
-updates it there, and so does `o2b doctor` while its commands lack the flags.
+until then (`host_registrations`). For every host our server entries are told
+from an edit by their content and not by the time of the file, and a switch
+the host keeps in an entry stays. The exception is a registration that Copilot
+CLI holds itself: its command line does not say what an entry holds, so an
+update registers both servers anew for the brain it runs for, and leaves them
+alone only where one of the two, or both, were taken out there. The hooks of Grok Build
+are told from an edit by the time of their file where an earlier release
+recorded none of their text. An entry the user changed by hand is kept;
+while its commands lack the flags, or while it names a program that is gone,
+`o2b doctor` counts it as a fault and names the `--force` command that writes
+it again. A host that was registered for another brain since, one with a
+record of its own, stays with that brain, except in such a registration of
+Copilot CLI: `o2b update` names the brain and the `o2b install` command that
+updates the host there, and so does `o2b doctor` while its commands lack the flags.
 
 On Linux and macOS, Bun 1.2.19 to 1.4.2 prints one line on standard error
 at every start with these flags, `Internal error: directory mismatch for
@@ -282,7 +290,9 @@ with backup/sync. It describes:
   an allowlist narrows, it never re-includes an exclusion. An empty
   `include_paths` is refused at parse time (it would be an off switch on
   indexing, not a boundary); an empty `ignore_paths` keeps its meaning of
-  "exclude nothing". Both keys share one grammar: no slash is a bare name
+  "exclude nothing" but a fixed core: the folders of the brain store and of
+  version control, and those that keep keys, such as `.ssh`, are never
+  indexed or listed, also through a link. Both keys share one grammar: no slash is a bare name
   matched at any depth, a slash is a vault-relative path matched exactly;
 - an optional `install:` block with the two settings that parameterise
   GENERATED install output: `tool_profile` (the MCP tool surface a

@@ -46,6 +46,7 @@ import {
   type McpTokenRecord,
 } from "../../core/brain/secrets/token-store.ts";
 import { CliError, parseFlags } from "../argparse.ts";
+import { namedVault } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { loadHttpTransport } from "../../core/serving/index.ts";
 import { isoSecondAt } from "../../core/paths/index.ts";
@@ -257,6 +258,8 @@ async function tokenMint(argv: string[]): Promise<number> {
       ...LIMIT_FLAGS,
     });
     limits = parseLimits(flags);
+    // Said, not refused: a server that runs on such a folder takes only tokens.
+    namedVault(flags.get("vault") as string | undefined, configFlag(flags) ?? null);
   } catch (e) {
     if (e instanceof CliError) return usage(e.message);
     throw e;

@@ -61,7 +61,7 @@ import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { withDestructiveSnapshot } from "../../core/snapshots/snapshot-gate.ts";
-import { traceNoteDerivations } from "../../core/sources/source-cleanup.ts";
+import { removeDerivedPage, traceNoteDerivations } from "../../core/sources/source-cleanup.ts";
 
 const TOOL = "brain_note_lifecycle";
 
@@ -287,6 +287,7 @@ async function toolBrainNoteLifecycle(
             configPath: ctx.configPath ?? defaultConfigPath(),
           }),
         traceNoteDerivations,
+        removeDerived: removeDerivedPage,
       },
     );
     return renderResult(res);

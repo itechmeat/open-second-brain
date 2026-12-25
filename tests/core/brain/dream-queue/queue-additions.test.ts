@@ -34,7 +34,11 @@ import {
   type DreamQueue,
   type ProduceSpec,
 } from "../../../../src/core/dream/queue/queue.ts";
-import { registerDreamWorkOperation } from "../../../../src/core/dream/queue/operations.ts";
+import {
+  dreamWorkOperation,
+  registerDreamWorkOperation,
+  type DreamWorkOperation,
+} from "../../../../src/core/dream/queue/operations.ts";
 import * as streamRead from "../../../../src/core/store/read/stream-read.ts";
 import * as appender from "../../../../src/core/store/appender.ts";
 import * as processLock from "../../../../src/core/store/process-lock.ts";
@@ -43,6 +47,7 @@ import { join } from "node:path";
 import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import {
   FIXTURE_CLOSED,
+  foldsDuring,
   registerFixtureOperations,
   type FixtureOperations,
 } from "../../../helpers/dream-queue-fixtures.ts";
@@ -471,5 +476,135 @@ describe("what an operation is handed", () => {
     expect([...readDreamWork(a, { now: clock }).items.values()].map((i) => i.state)).toEqual([
       "waiting",
     ]);
+  });
+});
+
+describe("applyAccepted reads the input of an item again", () => {
+  let count = 0;
+  function accepted(subject: string, extra: Partial<ProduceSpec> = {}): string {
+    count += 1;
+    const occurrence = `2026-11-20/${String(count).padStart(4, "0")}`;
+    const { id } = produceWork(q, spec(subject, { occurrence, ...extra }));
+    const taken = takeWork(q, { run: "r", filter: (item) => item.id === id }).item!;
+    const { generation, lease_token } = taken;
+    const answer = { item: id, generation, lease_token, value: "yes", agent: "t", model: "m" };
+    expect(answerWork(q, answer).status).toBe("accepted");
+    return id;
+  }
+
+  test("each item right before its own apply: one that goes while an earlier one is applied is not applied", () => {
+    const first = accepted("first");
+    const second = accepted("second");
+    const seen: string[] = [];
+    const apply = fixture().apply;
+    fixture().apply = (item, answer, context) => {
+      seen.push(item.id);
+      ops.inputs.set("second", null);
+      return apply(item, answer, context);
+    };
+    try {
+      expect(applyAccepted(q)).toEqual({
+        applied: [first],
+        failed: [],
+        skipped: [{ item: second, status: "cancelled" }],
+      });
+    } finally {
+      fixture().apply = apply;
+    }
+    expect(seen).toEqual([first]);
+  });
+
+  const fixture = () =>
+    dreamWorkOperation(FIXTURE_CLOSED)! as { apply: DreamWorkOperation["apply"] };
+
+  test("a changed input is asked again, and the new item waits for a later pass", () => {
+    const id = accepted("s1");
+    ops.inputs.set("s1", "other words");
+    expect(applyAccepted(q)).toEqual({
+      applied: [],
+      failed: [],
+      skipped: [{ item: id, status: "superseded" }],
+    });
+    expect(ops.calls.apply).toBe(0);
+    expect(stateOf(stateOf(id).closed!.successor!).state).toBe("waiting");
+    expect(applyAccepted(q)).toEqual({ applied: [], failed: [] });
+  });
+
+  test("an input that cannot be read in full leaves the item for a later pass, and is no answer left out", () => {
+    const id = accepted("s1");
+    ops.unavailable.add("s1");
+    expect(applyAccepted(q)).toEqual({ applied: [], failed: [] });
+    expect(stateOf(id).state).toBe("accepted");
+    ops.unavailable.clear();
+    expect(applyAccepted(q)).toEqual({ applied: [id], failed: [] });
+  });
+
+  test("a reread that throws is the failure of its item; a missing operation stops the pass", () => {
+    const ids = [accepted("s1"), accepted("s2")] as const;
+    const operation = dreamWorkOperation(FIXTURE_CLOSED)! as {
+      currentInput: DreamWorkOperation["currentInput"];
+    };
+    const read = operation.currentInput;
+    let thrown: Error = new Error("the reread failed");
+    operation.currentInput = (item, context) => {
+      if (item.body.subject === "s1") throw thrown;
+      return read(item, context);
+    };
+    try {
+      expect(applyAccepted(q)).toEqual({
+        applied: [ids[1]],
+        failed: [{ item: ids[0], reason: "the reread failed" }],
+      });
+      expect(stateOf(ids[0]).state).toBe("accepted");
+      thrown = new MissingOperationError("no reader");
+      expect(() => applyAccepted(q)).toThrow(MissingOperationError);
+    } finally {
+      operation.currentInput = read;
+    }
+  });
+
+  test("an item that waited for a closed one is judged on the queue as it is then", () => {
+    const occurrence = (n: number) => `2026-11-19/${n}`;
+    const behind = accepted("behind", { occurrence: occurrence(2), resources: ["page"] });
+    // An earlier item that needs the same page: the answer over it goes first.
+    const holder = accepted("holder", { occurrence: occurrence(1), resources: ["page"] });
+    expect(stateOf(behind).blocked_by).toEqual([holder]);
+    ops.inputs.set("holder", null);
+    expect(applyAccepted(q)).toEqual({
+      applied: [behind],
+      failed: [],
+      skipped: [{ item: holder, status: "cancelled" }],
+    });
+  });
+
+  test("the queue is folded again for each item that was closed, and for no other", () => {
+    const folds = () => foldsDuring(() => applyAccepted(q));
+    accepted("a1");
+    const one = folds();
+    for (const subject of ["b1", "b2", "b3", "b4"]) accepted(subject);
+    expect(folds()).toBe(one);
+    for (const subject of ["c1", "c2", "c3"]) accepted(subject);
+    for (const subject of ["c1", "c2"]) ops.inputs.set(subject, "other words");
+    expect(folds()).toBe(one + 2);
+  });
+
+  test("an operation that checks its input itself is applied whatever the input is now", () => {
+    const remove = registerDreamWorkOperation({
+      name: "fixture-self",
+      closedPredecessor: "release",
+      checksInputItself: true,
+      validate: () => null,
+      currentInput: (item) =>
+        ops.inputs.get("self") === null ? null : { input_hash: item.body.input_hash },
+      apply: () => ["rejected:stale"],
+    });
+    try {
+      const id = accepted("self", { operation: "fixture-self" });
+      ops.inputs.set("self", null);
+      expect(applyAccepted(q)).toEqual({ applied: [id], failed: [] });
+      expect(stateOf(id).applied?.effects).toEqual(["rejected:stale"]);
+    } finally {
+      remove();
+    }
   });
 });

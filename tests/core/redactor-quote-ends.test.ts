@@ -532,6 +532,40 @@ describe("the label check and the absent word stay linear", () => {
     );
   }
 
+  /**
+   * `value` as a text that counts the characters read from it. Only the reads
+   * listed here are known; any other fails, so none goes uncounted.
+   */
+  const countedText = (value: string): { text: string; reads: () => number } => {
+    let count = 0;
+    const found = (sought: string, from: number): number => {
+      const at = value.indexOf(sought, from);
+      count += (at === -1 ? value.length : at + sought.length) - from;
+      return at;
+    };
+    const known: Readonly<Record<string | symbol, unknown>> = {
+      length: value.length,
+      indexOf: (sought: string, from = 0) => found(sought, from),
+      includes: (sought: string, from = 0) => found(sought, from) !== -1,
+      charCodeAt: (at: number) => {
+        count += 1;
+        return value.charCodeAt(at);
+      },
+      slice: (from: number, to: number) => {
+        const part = value.slice(from, to);
+        count += part.length;
+        return part;
+      },
+    };
+    const text = new Proxy(known, {
+      get(target, name) {
+        if (!Object.hasOwn(target, name)) throw new Error(`a read not counted: ${String(name)}`);
+        return target[name];
+      },
+    }) as unknown as string;
+    return { text, reads: () => count };
+  };
+
   /** The stem, then `count` numbered copies of it. */
   const heldCopies = (count: number): string =>
     Array.from({ length: count }, (_, k) => (k === 0 ? "q7held" : `q7held${k - 1}`)).join(" ");
@@ -541,7 +575,21 @@ describe("the label check and the absent word stay linear", () => {
     () => {
       const text = heldCopies(24_000);
       expect(text.includes(wordAbsentFrom(text, "q7held"))).toBe(false);
-      expectLinear(heldCopies, (copies) => wordAbsentFrom(copies, "q7held"), 6_000);
+      // The characters read are counted, not timed: load cannot change them.
+      const reads = (copies: number): number => {
+        const counted = countedText(heldCopies(copies));
+        wordAbsentFrom(counted.text, "q7held");
+        return counted.reads();
+      };
+      expect(reads(24_000) / reads(1_500)).toBeLessThan(32);
+      // Work on what was read is no read of the text. It is timed over a
+      // factor of 16, where load and the caches leave linear work (up to about
+      // 45) and quadratic work (from about 250) far on either side of the bound.
+      expectLinear(heldCopies, (copies) => wordAbsentFrom(copies, "q7held"), 1_500, {
+        factor: 16,
+        maxSize: 1_500,
+        maxRatio: 110,
+      });
     },
     LINEAR_TEST_TIMEOUT_MS,
   );

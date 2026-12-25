@@ -18,10 +18,14 @@
  * QUOTES. A span in quotation marks is a claim that the source says exactly
  * that. It is compared with the block the claim cites (or, without a block,
  * the whole source) in the SAME bytes the content digest is computed over -
- * one read feeds both. A span that does not verify loses its two marks on
- * the page (its words stay) and is named in the result's `quotes` report, so
- * the page never shows an unverified quote. `strictQuotes` refuses the whole
- * write instead, with {@link QuoteCheckError}, before anything is written.
+ * one read feeds both - as the caller is shown their text. A span that does
+ * not verify loses its two marks on the page (its words stay) and is named in
+ * the result's `quotes` report, so the page never shows an unverified quote.
+ * `strictQuotes` refuses the whole write instead, with
+ * {@link QuoteCheckError}, before anything is written.
+ *
+ * COVERAGE. The result of a source with marked blocks also says which of them
+ * the claims cite, read from the same text. Nothing of it is on the page.
  *
  * CAPTURE SCOPE. Every result says how much of the source the vault holds
  * (`captureScope`): a local file is `full-local` and adds nothing to the page;
@@ -66,8 +70,9 @@ import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
 import {
   UNTRUSTED_ORIGIN,
   isSourceHidden,
-  normalizeSourceIdentity,
+  locateSourcePage,
   readSourceOrigin,
+  sourcePageNames,
 } from "../intake/source-trust.ts";
 import { distillationPagePath } from "../../brain/paths.ts";
 import {
@@ -110,7 +115,7 @@ import {
   renderExcerptSection,
   type CaptureScope,
 } from "../provenance/capture-scope.ts";
-import { BLOCK_ID_RE } from "./block-resolve.ts";
+import { BLOCK_ID_RE, indexBlocks } from "./block-resolve.ts";
 import { BRAIN_DISTILLATION_KIND } from "./claim.ts";
 import type { DistillClaim } from "./claim.ts";
 import { checkClaimQuotes, type QuoteEvidence } from "./quote-check.ts";
@@ -132,7 +137,7 @@ import {
 } from "../../store/lane-pages.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
 import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
-import { assertCreateMatchAtReach } from "../../store/lane-reach-guard.ts";
+import { assertCreateMatchAtReach, textAtReach } from "../../store/lane-reach-guard.ts";
 
 /** Frontmatter `kind:` marker of a distillation page (defined in the claim leaf). */
 export { BRAIN_DISTILLATION_KIND };
@@ -144,6 +149,9 @@ export type { DistillClaim } from "./claim.ts";
  * source, so the cap bounds the work one request can ask for.
  */
 export const DISTILL_CLAIMS_MAX = 1000;
+
+/** The most uncited block ids one answer lists; their full number stands beside. */
+export const COVERAGE_UNCITED_MAX = 50;
 
 /** Line breaks a claim may not hold: a claim is one bullet line on the page. */
 const CLAIM_LINE_BREAK_RE = /[\r\n]/;
@@ -213,6 +221,30 @@ export interface DistillSourceOptions extends MarkerGrammarPort {
   readonly readMarkdownNeutralizeMode: () => MarkdownNeutralizeMode;
 }
 
+/** Which marked blocks of a source the claims of one distillation cite. */
+export interface DistillCoverage {
+  /** Distinct block ids marked in the source. */
+  readonly blocks: number;
+  /** How many of them a claim cites. */
+  readonly cited: number;
+  /** `cited` of `blocks` in whole percent, rounded down. */
+  readonly percent: number;
+  /** The first {@link COVERAGE_UNCITED_MAX} ids no claim cites, in source order. */
+  readonly uncited: ReadonlyArray<string>;
+  readonly uncitedTotal: number;
+  /**
+   * Cited ids the source does not mark, each once, in the order of the claims.
+   * Never cut: a call names at most {@link DISTILL_CLAIMS_MAX} of them itself.
+   */
+  readonly unknown: ReadonlyArray<string>;
+}
+
+/** A coverage as the tool and `--json` print it, so the two cannot differ. */
+export function coverageFields(coverage: DistillCoverage): Record<string, unknown> {
+  const { uncitedTotal, unknown, ...counted } = coverage;
+  return { ...counted, uncited_total: uncitedTotal, unknown };
+}
+
 export interface DistillSourceResult {
   /** Vault-relative path of the distillation page. */
   readonly distillationPath: string;
@@ -243,16 +275,27 @@ export interface DistillSourceResult {
    * a quoted span. Every finding is a span that was unquoted on the page.
    */
   readonly quotes?: QuoteCheckReport;
+  /**
+   * What the claims cite of the source as the caller is shown it. ABSENT when
+   * that text marks no block, when there were no bytes to read, and for an
+   * excerpt: none of these is a source of which nothing was cited.
+   */
+  readonly coverage?: DistillCoverage;
 }
 
 /** Strict UTF-8: a source that is not text verifies no quote. */
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
 
-/** The evidence a quote is checked against: the bytes the digest covers. */
+/**
+ * The evidence a quote is checked against: the text of the bytes the digest
+ * covers, as the caller is shown it. Below local reach a part marked private
+ * is left out, so what stands in it is answered like what stands nowhere.
+ */
 function quoteEvidence(bytes: Uint8Array | undefined): QuoteEvidence {
   if (bytes === undefined) return { kind: QUOTE_CHECK_OUTCOME.urlOnly };
+  let text: string;
   try {
-    return { kind: "text", text: UTF8_STRICT.decode(bytes) };
+    text = UTF8_STRICT.decode(bytes);
   } catch (cause) {
     // A decode failure IS the verdict: these bytes are not text, so no span
     // can be said to occur in them. It is reported per span, by name. The
@@ -260,12 +303,13 @@ function quoteEvidence(bytes: Uint8Array | undefined): QuoteEvidence {
     if (!(cause instanceof TypeError)) throw cause;
     return { kind: "not-text" };
   }
+  return { kind: "text", text: textAtReach(text) };
 }
 
 /**
  * The capture scope of this write and the evidence its quotes are checked
  * against. An excerpt is admitted only for a `url-only` source, and then IS
- * the evidence; otherwise the evidence is the bytes the digest covers.
+ * the evidence; otherwise {@link quoteEvidence} reads the source's bytes.
  */
 function captureOf(
   trust: IntakeTrust,
@@ -276,6 +320,31 @@ function captureOf(
   if (excerpt === undefined) return { scope, evidence: quoteEvidence(bytes) };
   assertExcerptAdmissible(scope, excerpt);
   return { scope: CAPTURE_SCOPE.boundedLocal, evidence: { kind: "text", text: excerpt } };
+}
+
+/**
+ * What the claims cite of the marked blocks of `evidence`, or nothing when it
+ * holds no text or marks none. A block marked twice is one block, and so is
+ * one that several claims cite.
+ */
+function coverageOf(
+  claims: ReadonlyArray<DistillClaim>,
+  evidence: QuoteEvidence,
+): DistillCoverage | undefined {
+  if (evidence.kind !== "text") return undefined;
+  const marked = indexBlocks(evidence.text);
+  if (marked.size === 0) return undefined;
+  const named = new Set(claims.flatMap(({ block }) => (block === undefined ? [] : [block])));
+  const uncited = [...marked.keys()].filter((id) => !named.has(id));
+  const cited = marked.size - uncited.length;
+  return {
+    blocks: marked.size,
+    cited,
+    percent: Math.floor((cited * 100) / marked.size),
+    uncited: uncited.slice(0, COVERAGE_UNCITED_MAX),
+    uncitedTotal: uncited.length,
+    unknown: [...named].filter((id) => !marked.has(id)),
+  };
 }
 
 /** The page's quote counters; nothing when no claim held a span. */
@@ -357,13 +426,10 @@ export function distillSource(
   const gate = opts.readMarkdownNeutralizeMode();
   validate(input);
 
-  // The SAME normaliser the trust classifier uses, so the identity this page
-  // records and the identity that was classified cannot be two different
-  // strings. A bare `canonicalNotePath` left a caller's `[[Articles/x.md]]`
-  // wrapped, which cited `[[[[Articles/x.md]]]]` in the body and keyed a
-  // second page off a second identity hash for one source - the same defect
-  // `ingestSource` was moved off in v1.46.0.
-  const canonicalSource = normalizeSourceIdentity(input.sourcePath);
+  // One identity per document, whichever spelling the caller sent, so a source
+  // has one distillation and every claim cites it by one name.
+  const pageNames = sourcePageNames(vault, input.sourcePath);
+  const canonicalSource = pageNames[0]!;
   const sourceLink = `[[${canonicalSource}]]`;
   const provenance: Provenance = { level: "stated", sources: [sourceLink], premises: [] };
 
@@ -396,8 +462,10 @@ export function distillSource(
   if (opts.strictQuotes === true && quotes !== null && quotes.unquoted > 0) {
     throw new QuoteCheckError(quotes.findings);
   }
+  // An excerpt is the part the caller chose, so a share of it says nothing
+  // about the source.
+  const coverage = excerpt === undefined ? coverageOf(input.claims, capture.evidence) : undefined;
 
-  const idHash = sourceIdentityHash([canonicalSource]);
   // The slug keeps letters of any script (`titleKeySlug`); a distillation
   // an older release wrote under the Latin-only slug with the same hash is
   // this source's page and is rewritten in place, never doubled. The
@@ -407,12 +475,19 @@ export function distillSource(
   // gets, under the new slug's path.
   const relOf = (stem: string): string =>
     canonicalNotePath(relative(vault, distillationPagePath(vault, stem)));
+  const pageAt = (stem: string): boolean =>
+    lanePageExists(vault, distillationPagePath(vault, stem));
   const locate = (readable: ((rel: string) => boolean) | undefined) =>
-    locateSuffixedTitleStem(
-      canonicalSource,
-      idHash.slice(0, 12),
-      (stem) => lanePageExists(vault, distillationPagePath(vault, stem)),
-      readable !== undefined ? (stem) => readable(relOf(stem)) : undefined,
+    locateSourcePage(
+      pageNames,
+      (name) =>
+        locateSuffixedTitleStem(
+          name,
+          sourceIdentityHash([name]).slice(0, 12),
+          pageAt,
+          readable !== undefined ? (stem) => readable(relOf(stem)) : undefined,
+        ),
+      pageAt,
     );
   // The page this source's distillation updates is found on the fold of
   // every partition below local reach (the write rule): one held in
@@ -541,6 +616,7 @@ export function distillSource(
     trust: origin.trust,
     captureScope: capture.scope,
     ...(quotes !== null ? { quotes } : {}),
+    ...(coverage !== undefined ? { coverage } : {}),
   };
 }
 

@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  declaresServer,
   serializeMcpServerTable,
   upsertMcpServers,
   removeMcpServers,
@@ -110,6 +111,49 @@ describe("removeMcpServers", () => {
     expect(removed).toContain("[[marketplace.sources]]");
     expect(hasMcpServers(removed, ENTRIES)).toBe(false);
   });
+
+  test.each([
+    ['"""', "a text"],
+    ["'''", "a literal text"],
+  ])(
+    "a table named inside %s is %s of the user and stays, and so does the switch in it",
+    (quote) => {
+      const users = [
+        `instructions = ${quote}`,
+        "Ask before each search:",
+        "[mcp_servers.open-second-brain]",
+        "enabled = false",
+        "# not a comment",
+        "[mcp_servers.open-second-brain.tools.brain_search]",
+        'approval_mode = "prompt"',
+        quote,
+        "[cli]",
+        'greeting = "\\"\\"\\" is no quote of a text"',
+        "",
+      ].join("\n");
+      const names = Object.keys(ENTRIES);
+      expect(removeMcpServers(users, names)).toBe(users);
+      expect(declaresServer(users, names[0]!)).toBe(false);
+      const withOurs = upsertMcpServers(users, ENTRIES);
+      expect(withOurs).toContain(users.trimEnd());
+      expect(hasMcpServers(withOurs, ENTRIES)).toBe(true);
+      expect(removeMcpServers(withOurs, names).trimEnd()).toBe(users.trimEnd());
+    },
+  );
+
+  test.each(['"', "'"])(
+    "a text that ends in quotes of its own hides no table behind it: %s",
+    (q) => {
+      const text = q.repeat(3);
+      const before = `first = ${text}x${text}${q} # ${q} ${text}\n`;
+      const after = `[cli]\nnote = ${text}y${text}${q}${q}\n`;
+      const names = Object.keys(ENTRIES);
+      const table = `[mcp_servers.open-second-brain]\ncommand = "o2b"\nargs = ["mcp"]\n`;
+      const users = `${before}${table}${after}`;
+      expect(removeMcpServers(users, names)).toBe(`${before}${after}`);
+      expect(upsertMcpServers(users, ENTRIES)).not.toContain(table);
+    },
+  );
 });
 
 describe("hasMcpServers (drift check)", () => {

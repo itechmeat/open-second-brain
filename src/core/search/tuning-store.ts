@@ -54,10 +54,8 @@ export function tuningPath(vault: string | null): string {
  * value reads as null (search falls back to configured defaults).
  */
 export function loadTunedParameters(vault: string | null): TunedParameters | null {
-  const path = tuningPath(vault);
-  if (!existsSync(path)) return null;
   try {
-    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+    const parsed: unknown = JSON.parse(readFileSync(tuningPath(vault), "utf8"));
     const chosen = (parsed as { chosen?: unknown }).chosen;
     if (chosen === null || typeof chosen !== "object") return null;
     const c = chosen as Record<string, unknown>;

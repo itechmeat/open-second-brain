@@ -20,7 +20,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   PULSE_WATCH_AUTO_ENV,
@@ -29,6 +29,7 @@ import {
   pulseWatchUnitPlace,
 } from "../../src/core/pages/pulse/watch-unit.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
@@ -45,6 +46,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
+const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
 const SERVICE_LOG_ENV = "O2B_TEST_SERVICE_LOG";
 const SERVICE_STOP_MARKER = "service SIGTERM";
 const SERVICE_STOP_SCRIPT = [
@@ -68,7 +70,9 @@ function fakePrograms(): { readonly bin: string; readonly log: string } {
   symlinkSync(process.execPath, join(bin, "bun"));
   for (const name of ["systemctl", "launchctl", "o2b"]) {
     const script = join(bin, name);
-    writeFileSync(script, `#!/bin/sh\nprintf '%s %s\\n' '${name}' "$*" >> '${log}'\n`);
+    // launchd loads nothing here, so it knows no service of a domain (`print gui/<uid>/<label>`).
+    const unknown = name === "launchctl" ? 'case "$*" in "print gui/"*/*) exit 113;; esac\n' : "";
+    writeFileSync(script, `#!/bin/sh\nprintf '%s %s\\n' '${name}' "$*" >> '${log}'\n${unknown}`);
     chmodSync(script, 0o755);
   }
   return { bin, log };
@@ -203,6 +207,47 @@ describe.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
       const uninstall = await run(u, ["uninstall", "--apply-local"]);
       expect(uninstall.stdout).toContain("pulse watch service: removed the");
       expect(existsSync(u.unit)).toBe(false);
+    });
+
+    test.skipIf(CHMOD_CANNOT_DENY)(
+      "uninstall --apply-local keeps the configuration when the file of the unit stays",
+      async () => {
+        const u = unitMachine();
+        await run(u, ["install", "--target", "cursor", "--apply", "--yes"]);
+        chmodSync(dirname(u.unit), 0o500);
+        const uninstall = await run(u, ["uninstall", "--apply-local"]);
+        chmodSync(dirname(u.unit), 0o700);
+        expect(uninstall.stdout).toContain("the machine-local config folder is kept");
+        expect([uninstall.returncode, existsSync(u.unit), existsSync(u.m.config)]).toEqual([
+          1,
+          true,
+          true,
+        ]);
+      },
+    );
+
+    test("macOS: uninstall --apply-local keeps the configuration while launchd may still hold the agent", async () => {
+      const u = unitMachine();
+      const home = u.env["HOME"]!;
+      const agent = pulseWatchUnitPlace({ platform: "darwin", home, env: u.env })!;
+      mkdirSync(dirname(agent.path), { recursive: true });
+      writeFileSync(agent.path, "an agent\n");
+      // This run takes any system for a Mac, whose launchd refuses every command.
+      const mac = join(home, "mac.ts");
+      writeFileSync(mac, 'Object.defineProperty(process, "platform", { value: "darwin" });\n');
+      writeFileSync(join(u.log, "..", "launchctl"), "#!/bin/sh\nexit 1\n");
+      const child = Bun.spawnSync(
+        [process.execPath, "--preload", mac, CLI_ENTRY, "uninstall", "--apply-local"],
+        { env: u.env, cwd: home },
+      );
+      const said = child.stdout.toString();
+      expect(said).toContain(`pulse watch service: the launchd agent ${agent.path} is kept`);
+      expect(said).toContain("the machine-local config folder is kept");
+      expect([child.exitCode, existsSync(agent.path), existsSync(u.m.config)]).toEqual([
+        1,
+        true,
+        true,
+      ]);
     });
 
     test("uninstall --apply-local stops the store's service that runs, then removes the unit", async () => {

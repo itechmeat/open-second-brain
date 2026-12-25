@@ -6,7 +6,7 @@
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { rmSync, writeFileSync } from "node:fs";
+import { realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
@@ -164,6 +164,31 @@ describe("doctor without a legacy tree", () => {
         ),
       ),
     ).toEqual([]);
+  });
+
+  test("a bound vault whose folder is gone is to be watched, not clean", () => {
+    env = makeStoreEnv("o2b-doctor-gone-store-", { legacyTree: false });
+    bindVaultToStore(env.vault, { configPath: env.configPath });
+    // The binding holds the real path, and nothing resolves it once the folder is gone.
+    const vault = realpathSync(env.vault);
+    rmSync(vault, { recursive: true });
+    const result = runDoctor(
+      vault,
+      {
+        searchOperations,
+        policy: testRulePolicy,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      },
+      defaultConfigPath(),
+    );
+    expect(codes(result)).toEqual(["vault-folder-missing"]);
+    expect(result.trust_verdict).toBe("watch");
   });
 
   test("an unbound vault with no Brain/ is warned about beside a store, and not sent to brain init", () => {

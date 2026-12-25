@@ -615,19 +615,22 @@ describe("promise 7: vaults do not affect each other", () => {
     const bundle = exportBank(source);
 
     install(a, pack);
-    portability.createProfile(a.configPath, "work", a.vault);
+    portability.createProfile(a.configPath, "work", a.vault, processDirsEnv());
     portability.addRecallSource(a.configPath, a.vault, "shared", source.vault);
     const afterA = digestVaultTree(a.root);
     importBank(b, bundle);
-    portability.createProfile(b.configPath, "home", b.vault);
+    portability.createProfile(b.configPath, "home", b.vault, processDirsEnv());
     const project = join(b.root, "project");
     mkdirSync(project);
-    portability.writeVaultPointer(project, b.vault);
+    portability.writeVaultPointer(project, b.vault, {
+      dirs: processDirsEnv(),
+      configPath: b.configPath,
+    });
     portability.registerLinkedProject(b.configPath, project, b.vault);
     expect(digestVaultTree(a.root)).toBe(afterA);
     const afterB = digestVaultTree(b.root);
     importGraph(a, { nodes: [{ path: "Notes/late.md", title: "Late" }] });
-    portability.createProfile(a.configPath, "late", a.vault);
+    portability.createProfile(a.configPath, "late", a.vault, processDirsEnv());
     expect(digestVaultTree(b.root)).toBe(afterB);
 
     const profiles = (p: Place) =>
@@ -671,7 +674,7 @@ describe("promise 7: vaults do not affect each other", () => {
     const p = place();
     const other = join(p.root, "other.yaml");
     writeFileSync(other, `vault: ${p.vault}\n`, "utf8");
-    portability.createProfile(p.configPath, "work", p.vault);
+    portability.createProfile(p.configPath, "work", p.vault, processDirsEnv());
     expect(portability.listProfiles(other).profiles.map((profile) => profile.name)).toEqual([
       "work",
     ]);

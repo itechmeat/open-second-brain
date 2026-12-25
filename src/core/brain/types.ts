@@ -163,6 +163,15 @@ export const BRAIN_APPLY_RESULT = {
 export type BrainApplyResult = (typeof BRAIN_APPLY_RESULT)[keyof typeof BRAIN_APPLY_RESULT];
 
 /**
+ * Outcome regression (t_d478df53): minimum applied-with-failure events
+ * before a preference is flagged, and the multiplicative confidence
+ * penalty a flagged preference receives. The penalty is part of the
+ * deterministic confidence derivation, so reruns stay no-ops.
+ */
+export const OUTCOME_REGRESSION_MIN_FAILURES = 2;
+export const OUTCOME_REGRESSION_PENALTY = 0.8;
+
+/**
  * Optional downstream outcome riding on an apply-evidence event
  * (t_d478df53): did the artifact the rule was applied to actually
  * succeed? `unknown` is the explicit "cannot tell" spelling and is
@@ -993,6 +1002,8 @@ export interface BrainMergeLogEvent extends BrainLogEventBase {
   readonly keep: string;
   readonly drop: string;
   readonly agent: string;
+  /** Numbers, dates and names of the dropped rule the caller accepted to lose. */
+  readonly dropped_details?: string;
 }
 
 /**

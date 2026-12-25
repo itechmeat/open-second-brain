@@ -29,6 +29,7 @@ import { canonicalJson } from "../integrity/index.ts";
 import { join, posix } from "node:path";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../brain/path-constants.ts";
 import type { FrontmatterMap } from "../text/index.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { preferencePath } from "../brain/paths.ts";
@@ -139,7 +140,9 @@ export function writePreferencePageText(
     frontmatter: () => parseFrontmatterText(text)[0],
     body: () => parseFrontmatterText(text)[1],
     legacy: () => {
-      atomicWriteFileSync(preferencePath(vault, slug), text);
+      const path = preferencePath(vault, slug);
+      assertOutsideCore(vault, path);
+      atomicWriteFileSync(path, text);
     },
     ...options,
   });

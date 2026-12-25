@@ -49,6 +49,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { closedToWriters } from "../path-safety.ts";
 import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { formatFrontmatter, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
@@ -437,11 +438,14 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
         } catch {
           continue;
         }
-        if (info.isDirectory()) {
+        const isDir = info.isDirectory();
+        if (!isDir && !name.endsWith(".md")) continue;
+        // Nothing in a version control or key folder is a page to repair.
+        if (closedToWriters(vault, full)) continue;
+        if (isDir) {
           stack.push(full);
           continue;
         }
-        if (!name.endsWith(".md")) continue;
         scanned += 1;
         let raw: string;
         try {
@@ -480,7 +484,7 @@ export function lintConsolidate(vault: string, opts: LintOptions): LintReport {
       const done =
         byPath !== null
           ? applyStoreDemotion(vault, byPath.get(d.path), opts.policy)
-          : applyDemotion(d.path);
+          : !closedToWriters(vault, d.path) && applyDemotion(d.path);
       if (done) filesWritten += 1;
     }
   }

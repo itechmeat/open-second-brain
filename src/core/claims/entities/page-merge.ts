@@ -38,7 +38,16 @@ import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { normalizeEntityName, quoteVariantCollisionTail } from "./canonical.ts";
-import { buildEntityIndex, type EntityIndex } from "./index-builder.ts";
+import {
+  buildEntityIndex,
+  heldApart,
+  heldApartFrom,
+  isPrivateEntity,
+  notSameEntries,
+  notSameId,
+  type EntityIndex,
+} from "./index-builder.ts";
+import type { recordNotSame as RecordNotSameFn } from "./not-same.ts";
 import { guardEntityMerge } from "../truth/merge-guard.ts";
 import { BRAIN_ENTITY_STATUS, type BrainEntity, type EntityDestructiveSnapshot } from "./types.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
@@ -56,13 +65,18 @@ import {
   removeLanePage,
   writeLanePage,
 } from "../../store/lane-pages.ts";
+import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
 import { lanePagesInStore } from "../../store/lane-entry-store.ts";
+import { LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import {
   isoSecondAt,
   remoteDenyVisibilityTokens,
   strictestVisibilityOf,
 } from "../../paths/index.ts";
+
+/** The recorder of a pair held apart, as `./not-same.ts` declares it. */
+type RecordNotSame = typeof RecordNotSameFn;
 
 /** Why an entity merge refused, as a stable code an operator scripts on. */
 export type EntityMergeErrorCode =
@@ -75,6 +89,7 @@ export type EntityMergeErrorCode =
   | "quarantine-record"
   | "inactive-record"
   | "alias-claimed"
+  | "held-apart"
   | "entity-guard"
   | "hash-required"
   | "hash-mismatch";
@@ -143,6 +158,11 @@ export interface EntityMergePlan {
   /** Survivor edges pointing at the dropped id, removed as self-relations. */
   readonly cyclic_edges_removed: number;
   /**
+   * Ids of the entities the dropped page is held apart from (`not_same_as`,
+   * on either page), which the apply records as held apart from the survivor.
+   */
+  readonly pairs_held_apart: ReadonlyArray<string>;
+  /**
    * Whether this plan overrode a refusal from the text-level merge guard.
    * Stamped only when the guard WOULD have refused and the caller opted
    * out (`--force`): a pair the guard passes stamps false and hashes
@@ -182,6 +202,11 @@ export interface ApplyEntityMergeOptions {
   readonly bypassEntityGuard?: boolean;
   /** The destructive-snapshot gate (required; see `EntityDestructiveSnapshot`). */
   readonly withDestructiveSnapshot: EntityDestructiveSnapshot;
+  /**
+   * `recordNotSame` of `./not-same.ts`, required when the plan names pairs
+   * held apart: a preview needs none of the files behind it.
+   */
+  readonly recordNotSame?: RecordNotSame;
 }
 
 export interface PlanEntityMergeOptions {
@@ -323,6 +348,14 @@ function relationEdges(meta: FrontmatterMap): Array<{ key: string; target: strin
 }
 
 /**
+ * The ids `entity` is held apart from that name no page here: one that has not
+ * arrived on this machine yet, or one an earlier merge took away.
+ */
+function idsOfNoEntity(index: EntityIndex, entity: BrainEntity): ReadonlyArray<string> {
+  return (entity.not_same_as ?? []).filter((id) => !index.entities.some((e) => e.id === id));
+}
+
+/**
  * Build the merge plan for two canonical entity pages. Reads only - the
  * plan is a frozen value and building it writes nothing, which is what
  * makes the preview a byte-no-op and the hash a seal over vault state.
@@ -344,6 +377,15 @@ export function planEntityMerge(
       "category-mismatch",
       `keep is '${keep.category}' but drop is '${drop.category}'; one canonical entity per ` +
         "(category, name) means a merge only makes sense inside one category",
+    );
+  }
+
+  // A person said the two are not the same; `--force` answers for the texts, not for that.
+  if (heldApart(keep, drop)) {
+    throw new EntityMergeError(
+      "held-apart",
+      `${keep.id} and ${drop.id} are recorded as not the same; take the record back first ` +
+        `(o2b brain entity distinct ${keep.id} ${drop.id} --undo)`,
     );
   }
 
@@ -449,6 +491,12 @@ export function planEntityMerge(
       entity.relations.some((edge) => edge.target === drop.id),
   ).length;
 
+  // A caller below local reach learns no private id; the apply refuses instead.
+  const whole = privateWithheld() ? withPrivateShown(() => buildEntityIndex(vault)) : index;
+  const partners = heldApartFrom(index, drop).filter(
+    (entity) => !privateWithheld() || !isPrivateEntity(vault, entity),
+  );
+
   return Object.freeze({
     keep_id: keep.id,
     drop_id: drop.id,
@@ -465,6 +513,9 @@ export function planEntityMerge(
     relations_absorbed: relationsAbsorbed,
     inbound_edges_retargeted: inboundRetargeted,
     cyclic_edges_removed: cyclicRemoved,
+    pairs_held_apart: Object.freeze([
+      ...new Set([...partners.map((entity) => entity.id), ...idsOfNoEntity(whole, drop)]),
+    ]),
     guard_bypassed: guardBypassed,
   });
 }
@@ -514,6 +565,11 @@ export function applyEntityMerge(
   const drop = index.entities.find((e) => e.id === plan.drop_id)!;
   const stamp = isoSecondDate(opts.now ?? new Date());
 
+  // Read past the caller's reach: a pair with a page the caller may not see
+  // refuses the merge with the fixed answer, it is not lost in silence.
+  const whole = withPrivateShown(() => buildEntityIndex(vault));
+  const partners = heldApartFrom(whole, drop);
+
   // The other entities whose relation edges name the dropped page: the
   // merge rewrites each of them to point at the survivor.
   const inbound = index.entities.filter(
@@ -523,16 +579,68 @@ export function applyEntityMerge(
       entity.relations.some((edge) => edge.target === drop.id),
   );
 
+  // A record on an open page that names a page made private since would make
+  // every page of the merge private with it, so each such record moves to the
+  // page it belongs on before the pages are written.
+  const outdated = withPrivateShown(() =>
+    [keep, ...inbound].flatMap((entity) =>
+      isPrivateEntity(vault, entity)
+        ? []
+        : whole.entities
+            .filter((e) => entity.not_same_as?.includes(e.id) && isPrivateEntity(vault, e))
+            .map((partner) => ({ entity, partner })),
+    ),
+  );
+  if (
+    privateWithheld() &&
+    (outdated.length > 0 || withPrivateShown(() => partners.some((e) => isPrivateEntity(vault, e))))
+  ) {
+    throw new LaneEntryWithheldError();
+  }
+  const { recordNotSame } = opts;
+  const recordsMove = partners.length > 0 || outdated.length > 0;
+  if (recordsMove && recordNotSame === undefined) {
+    throw new TypeError(
+      "applyEntityMerge: recordNotSame is required to carry the pairs held apart",
+    );
+  }
+
   // One privacy verdict for the whole merge (design D14, phase 1 rule):
   // the survivor, every retargeted page, the tombstone, the audit row and
   // the log event land in one partition, private when either side of the
   // pair or any retargeted page is private or names a private page.
-  // Judged before any write, from the pages as the plan read them.
-  const verdict = entityPagesPrivate(vault, [
-    keep.path,
-    drop.path,
-    ...inbound.map((entity) => entity.path),
-  ]);
+  // Judged before any write, from the pages as the plan read them; the
+  // records of the pairs held apart move first and count for none of them. An
+  // entry that names no entity stays on its page and is judged with it.
+  const known = new Set(whole.entities.map((entity) => entity.id));
+  const verdict = entityPagesPrivate(
+    vault,
+    [keep.path, drop.path, ...inbound.map((entity) => entity.path)],
+    (meta) => ({
+      ...meta,
+      not_same_as: notSameEntries(meta).filter((entry) => !known.has(notSameId(entry))),
+    }),
+  );
+  if (recordNotSame !== undefined && recordsMove) {
+    // The recovery point comes first: without it nothing is written, and a
+    // rollback takes the records back with the merge.
+    withOperationPrivacy(verdict, () =>
+      opts.withDestructiveSnapshot(
+        vault,
+        BRAIN_SNAPSHOT_REASON.entityMerge,
+        () => undefined,
+        opts.now !== undefined ? { now: opts.now } : {},
+      ),
+    );
+    // Before the dropped page goes, so a stop in between loses no pair; each
+    // under the privacy of its own page, outside the verdict of the merge.
+    const now = opts.now ?? new Date();
+    for (const { entity, partner } of outdated) recordNotSame(vault, entity, partner, { now });
+    for (const partner of partners) recordNotSame(vault, drop, partner, { now });
+    for (const partner of partners) {
+      recordNotSame(vault, keep, partner, { now, ...(verdict ? { turnsPrivate: keep } : {}) });
+    }
+  }
   return withOperationPrivacy(verdict, () => {
     const gated = opts.withDestructiveSnapshot(
       vault,
@@ -595,6 +703,14 @@ export function applyEntityMerge(
           nextMeta["visibility"] = [
             ...strictestVisibilityOf([remoteDenyVisibilityTokens(keepMeta), dropped]),
           ];
+        }
+        // The page of such an id is not here to take the record, so the id moves
+        // as it stands.
+        const absent = idsOfNoEntity(whole, drop);
+        if (absent.length > 0) {
+          const held = notSameEntries(nextMeta);
+          const ids = new Set(held.map(notSameId));
+          nextMeta["not_same_as"] = [...held, ...new Set(absent.filter((id) => !ids.has(id)))];
         }
         nextMeta["updated_at"] = stamp;
         const foldedBody =

@@ -110,10 +110,14 @@ describe("o2b brain settings on a store-only machine", () => {
 });
 
 describe("o2b brain set-primary --agent", () => {
-  test("a blank --agent falls back to the configured agent, never a blank attribution", async () => {
+  test("--agent names the author, the configured agent is it without the flag, and a blank one is refused", async () => {
     env = makeStoreEnv("o2b-setcli-primary-agent-");
     switchDevice(env.storeRoot);
-    const res = await cli(["brain", "set-primary", "claude", "--agent", "  "]);
+    const blank = await cli(["brain", "set-primary", "claude", "--agent", "  "]);
+    expect(blank.returncode).toBe(2);
+    expect(blank.stderr).toContain("--agent was given without a value");
+    expect(settingSets(env)).toHaveLength(0);
+    const res = await cli(["brain", "set-primary", "claude"]);
     expect(res.returncode).toBe(0);
     const agent = settingSets(env)[0]!.agent;
     expect(agent.trim()).not.toBe("");

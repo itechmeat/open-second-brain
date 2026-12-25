@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, statSyn
 import { join } from "node:path";
 
 import { restrictMachineConfigPermissions } from "../../src/cli/update.ts";
+import { shellWord } from "../../src/core/shell-quote.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
@@ -45,6 +46,80 @@ describe("o2b update machine config permissions", () => {
       },
     );
   }
+
+  // Root opens a file whatever its mode says, so nothing is refused to it.
+  for (const [before, after] of [
+    [0o040, 0o000],
+    [0o020, 0o000],
+    [0o244, 0o200],
+  ] as const) {
+    test.skipIf(CHMOD_CANNOT_DENY)(
+      `narrows a ${before.toString(8)} config its owner cannot read, and says how to read it`,
+      () => {
+        const config = configOf("o2b-update-config-unreadable-", before);
+
+        const result = restrictMachineConfigPermissions(config);
+
+        expect(result.status).toBe("changed");
+        expect(statSync(config).mode & 0o777).toBe(after);
+        expect(result.reason).toContain("owner cannot read it");
+        expect(result.reason).toEndWith(`\`chmod 600 ${shellWord(config)}\``);
+      },
+    );
+  }
+
+  test.skipIf(CHMOD_CANNOT_DENY)("the superuser changes no file it was refused to open", () => {
+    const config = configOf("o2b-update-config-superuser-", 0o040);
+
+    const result = restrictMachineConfigPermissions(config, process, { euid: 0 });
+
+    expect(result.status).toBe("error");
+    expect(result.reason).toContain("EACCES");
+    expect(statSync(config).mode & 0o777).toBe(0o040);
+  });
+
+  // The calls are accepted and change nothing, as on a file system that stores no modes.
+  for (const mode of CHMOD_CANNOT_DENY ? [0o644] : [0o644, 0o040]) {
+    test.skipIf(process.platform === "win32")(
+      `an unchanged ${mode.toString(8)} after the change is an error that names the file system`,
+      () => {
+        const config = configOf("o2b-update-config-kept-", mode);
+
+        const result = restrictMachineConfigPermissions(config, process, {
+          fchmod: () => {},
+          chmod: () => {},
+        });
+
+        expect(result.status).toBe("error");
+        expect(result.reason).toContain("file system");
+        expect(statSync(config).mode & 0o777).toBe(mode);
+      },
+    );
+  }
+
+  test.skipIf(process.platform === "win32")("leaves a config of another user as it is", () => {
+    const config = configOf("o2b-update-config-other-", 0o644);
+    const owner = statSync(config).uid;
+
+    const result = restrictMachineConfigPermissions(config, process, { euid: owner + 1 });
+
+    expect(result.status).toBe("error");
+    expect(result.reason).toContain(`user ${owner}`);
+    expect(statSync(config).mode & 0o777).toBe(0o644);
+  });
+
+  test.skipIf(process.platform === "win32")("a dry run says what a real run would do", () => {
+    const wide = configOf("o2b-update-config-dry-", 0o644);
+    const result = restrictMachineConfigPermissions(wide, process, { dryRun: true });
+    expect(result.status).toBe("skipped");
+    expect(result.reason).toContain("a real run would remove");
+    expect(statSync(wide).mode & 0o777).toBe(0o644);
+
+    const narrow = configOf("o2b-update-config-dry-private-", 0o600);
+    expect(restrictMachineConfigPermissions(narrow, process, { dryRun: true })).toEqual(
+      restrictMachineConfigPermissions(narrow),
+    );
+  });
 
   test.skipIf(process.platform === "win32")("does not create a missing config", () => {
     const home = mkTemp("o2b-update-config-missing-home-");

@@ -2,9 +2,9 @@
  * Index-admission predicate (seam 2, t_b0c9d0a3).
  *
  * The single decision point for what enters the search index, consulted at
- * the walker/indexer touch point. It DEFAULTS TO ADMIT: only artifacts the
- * lane explicitly owns are excluded, so no existing non-lane content ever
- * leaves the index (regression-tested).
+ * the walker/indexer touch point. It DEFAULTS TO ADMIT: only artifacts a
+ * lane explicitly owns and the folders of the fixed core are excluded, so no
+ * other content ever leaves the index (regression-tested).
  *
  * Owned by the exact-state lane (t_b0c9d0a3): the overwrite-only lane at
  * `Brain/state/` is operational state read directly, never surfaced through
@@ -13,6 +13,8 @@
  *
  * `relPath` must be a vault-relative POSIX path (the form the walker already
  * canonicalises). The predicate is pure and does no I/O.
+ * A walk that follows links asks it a second time with the place a link
+ * leads to: the name of a link says nothing about what lies behind it.
  */
 
 import {
@@ -22,7 +24,7 @@ import {
   BRAIN_STATE_REL,
 } from "../../paths.ts";
 import { STORE_VAULT_DIR } from "../../../fs/index.ts";
-import { pathCovers } from "./defaults.ts";
+import { inVaultCore, pathCovers } from "./defaults.ts";
 
 export interface AdmissionVerdict {
   /** True when the path may enter the search index. */
@@ -47,6 +49,10 @@ export function admitToIndex(relPath: string): AdmissionVerdict {
   // with the vault; they are read through the store, never as notes.
   if (pathCovers(STORE_VAULT_DIR, relPath)) {
     return Object.freeze({ admit: false, reason: "brain-store" });
+  }
+  // Version control and keys, at every depth and whatever the settings say.
+  if (inVaultCore(relPath)) {
+    return Object.freeze({ admit: false, reason: "fixed-core" });
   }
   if (pathCovers(BRAIN_STATE_REL, relPath)) {
     return Object.freeze({ admit: false, reason: "exact-state-lane" });

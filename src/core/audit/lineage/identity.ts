@@ -89,7 +89,7 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import type { LedgerShardGrammar } from "../../brain/ledger-shards.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { brainStateDirPath } from "./ledger.ts";
 
@@ -258,10 +258,12 @@ export function resolveWorkIdentity(input: ResolveWorkIdentityInput): DeclaredWo
   });
 }
 
-/** Path of the marker file for one worktree. */
+/** Path of the marker file for one worktree; refused where a link leads it into the fixed core. */
 export function workIdentityMarkerPath(vault: string, worktree: string): string {
   const file = `${createHash("sha256").update(worktree, "utf8").digest("hex")}${MARKER_FILE_SUFFIX}`;
-  return ensureInsideVault(join(brainStateDirPath(vault), MARKER_DIR, file), vault);
+  const path = ensureInsideVault(join(brainStateDirPath(vault), MARKER_DIR, file), vault);
+  assertOutsideCore(vault, path);
+  return path;
 }
 
 /**

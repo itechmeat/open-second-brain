@@ -77,6 +77,7 @@ import re
 import secrets
 import stat
 import threading
+import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
@@ -738,6 +739,35 @@ def _assert_writable_value(key: str, value: str) -> None:
             raise ConfigValueError(key, char)
 
 
+#: The age from which a temporary file of the config writer has no writer any more.
+_TEMPORARY_ABANDONED_S = 3600
+
+
+def _remove_abandoned_temporaries(destination: Path) -> None:
+    """Remove what a killed write of ``destination`` left beside it.
+
+    Only a regular file with the exact name :func:`set_config_values` gives
+    its temporary file goes, and only when it is older than an hour: a
+    younger one may belong to a write that is under way. A file that cannot
+    be removed is left for the next write.
+    """
+    name = re.compile(rf"\.{re.escape(destination.name)}\.[0-9a-f]{{16}}\.tmp")
+    oldest = time.time() - _TEMPORARY_ABANDONED_S
+    try:
+        with os.scandir(destination.parent) as entries:
+            left = [entry for entry in entries if name.fullmatch(entry.name)]
+    except OSError as exc:
+        logger.debug("cannot look for old temporary files of %s: %s", destination, exc)
+        return
+    for entry in left:
+        try:
+            info = entry.stat(follow_symlinks=False)
+            if stat.S_ISREG(info.st_mode) and info.st_mtime < oldest:
+                os.unlink(entry.path)
+        except OSError as exc:
+            logger.debug("cannot remove the old temporary file %s: %s", entry.path, exc)
+
+
 def set_config_values(values: Mapping[str, str | None], path: Path | None = None) -> Path:
     """Write ``key: value`` pairs into the config file, preserving the rest.
 
@@ -801,6 +831,7 @@ def set_config_values(values: Mapping[str, str | None], path: Path | None = None
             mode = (destination.stat().st_mode & 0o600) or 0o600
         except FileNotFoundError:
             mode = 0o600
+        _remove_abandoned_temporaries(destination)
         temporary = destination.parent / f".{destination.name}.{secrets.token_hex(8)}.tmp"
         fd: int | None = None
         try:

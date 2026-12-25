@@ -44,7 +44,12 @@ import {
   machineStatePathIn,
   machineStateRoot,
 } from "../state/machine-state.ts";
-import { dreamRunsDir, dreamWorkrunPath, validateRunId } from "../brain/paths.ts";
+import {
+  assertOutsideCore,
+  dreamRunsDir,
+  dreamWorkrunPath,
+  validateRunId,
+} from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 
 /**
@@ -132,6 +137,7 @@ export function openWorkrun(
     assertVaultIdentityForWrite(vault);
   }
   const path = workrunPath(vault, runId, configPath);
+  if (vault !== null) assertOutsideCore(vault, path);
   mkdirSync(dirname(path), { recursive: true });
   let closed = false;
   const append = (phase: WorkrunPhase, extra: Record<string, unknown> = {}): void => {

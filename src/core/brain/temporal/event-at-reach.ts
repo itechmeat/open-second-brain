@@ -8,7 +8,12 @@
  */
 
 import type { ArtifactRefView } from "../artifact-ref-view.ts";
-import { DREAM_SUMMARY_SLOTS, recordRefs, trimTransitions } from "../log-events-at-reach.ts";
+import {
+  DREAM_SUMMARY_SLOTS,
+  recordShown,
+  textShown,
+  trimTransitions,
+} from "../log-events-at-reach.ts";
 import { isBrainLogRel } from "../path-constants.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import type { DreamSummarySlots, TemporalEvent } from "./types.ts";
@@ -27,17 +32,19 @@ export function eventAtReach(refs: ArtifactRefView, ev: TemporalEvent): Temporal
   if (refs.withholdsPrivate === true && ev.fromPrivatePartition === true) return null;
   if (refs.filtersNothing) return ev;
   if (!isBrainLogRel(ev.source.path) && !refs.visible(ev.source.path)) return null;
-  if (ev.kind === BRAIN_LOG_EVENT_KIND.applyEvidence) {
-    return refs.row(ev.artifact, ...recordRefs(ev.prefId)) ? ev : null;
-  }
   if (ev.kind !== BRAIN_LOG_EVENT_KIND.dream) {
-    return refs.row(...recordRefs(ev.prefId)) ? ev : null;
+    const { at, prefId, artifact, text, reason } = ev;
+    const shown =
+      (prefId === undefined || recordShown(refs, prefId, at)) &&
+      [artifact, text, reason].every((each) => each === undefined || textShown(refs, each, at));
+    return shown ? ev : null;
   }
   const summary = ev.dreamSummary;
   if (summary === undefined) return ev;
   const trimmed = trimTransitions(
     refs,
     DREAM_SUMMARY_SLOTS.map((slot) => [slot, summary[slot]] as const),
+    ev.at,
   );
   if (trimmed === "unchanged") return ev;
   if (trimmed === null) return null;

@@ -25,7 +25,12 @@ import { requiredStringArg } from "./shared.ts";
 import { rpcCodeFor } from "./notes-shared.ts";
 import { refusedByBusyLock, withNoteLock } from "../../core/store/local-lock.ts";
 import { isFileDrift } from "../../core/fs-atomic.ts";
-import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
+import {
+  editablePage,
+  FrontmatterEditError,
+  editPageFrontmatter,
+  parseFrontmatter,
+} from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/text/index.ts";
 import { readLabels } from "../../core/text/index.ts";
@@ -274,13 +279,12 @@ export async function toolBrainTiers(
       throw new MCPError(INVALID_PARAMS, `brain_tiers ${op}: no open drift for ${path}`);
     }
     if (op === "restore") {
-      const absolute = vaultContainedPath(ctx.vault, path, "brain_tiers restore");
       const next: Record<string, ReturnType<typeof frontmatterValueFromSnapshot>> = {};
       for (const r of rows) {
         next[r.field] = frontmatterValueFromSnapshot(r.expected, r.field);
       }
       try {
-        editPageFrontmatter(absolute, next, undefined, withNoteLock);
+        editPageFrontmatter(editablePage(ctx.vault, path), next, undefined, withNoteLock);
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
         const message = `brain_tiers restore: ${path} was left as it is: ${err.message}`;

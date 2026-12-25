@@ -1108,6 +1108,9 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
   // The operator's change command the dispatcher runs, in a process group of
   // its own so its time limit stops what it started (design D7).
   "pulse change command (the operator's own)": { kind: "outside", reason: "pulseCommand" },
+  // The check of a connection starts the command a host's file holds, with
+  // the mark on which this server answers and does nothing else.
+  "registered server of a host, for the time of its check": { kind: "same-as", entry: "cli:mcp" },
   // The pulse board's watch service `brain pulse open` and a session start
   // start when none runs (design D10.2): the same code as the watch verb in
   // the foreground.
@@ -1206,6 +1209,11 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   "src/core/pulse/trigger.ts": {
     calls: 1,
     starts: ["pulse change command dispatcher (brain pulse trigger run)"],
+  },
+  // The check of a registered connection starts it, and ends it with all it started.
+  "src/core/install/wire-probe.ts": {
+    calls: 1,
+    starts: ["registered server of a host, for the time of its check"],
   },
   // Runs the operator's change command in a process group of its own,
   // awaited and stopped with what it started at its time limit (design D7).

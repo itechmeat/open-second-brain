@@ -19,6 +19,7 @@ import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { annotateEntityAliasIssues } from "../../../src/core/brain/doctor/entity-alias-verdicts.ts";
 import { personPage } from "../../helpers/private-entry-pair.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { openClaims } from "../../../src/core/claims/index.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import {
@@ -459,6 +460,54 @@ describe("entity alias candidates in the doctor output", () => {
       );
       expect(annotated?.[0]?.verdict).not.toBeNull();
       expect(annotated).toHaveLength(1);
+    });
+  });
+
+  test("a pair held apart is never put to the model", async () => {
+    for (const name of ["Acme LLC", "Acme Inc", "Globex LLC", "Globex Inc"]) entity(name);
+    const { setEntitiesApart } = await openClaims().entityPairs();
+    setEntitiesApart(vault, { a: "Acme LLC", b: "Acme Inc", now: NOW });
+    await withEntityDedup(async () => {
+      const warnings = runDoctor(
+        vault,
+        {
+          searchOperations,
+          policy: testRulePolicy,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).warnings;
+      const asked: string[] = [];
+      const provider = new FakeChoiceProvider((id, _o, req) => {
+        const { pairs } = req!.state as { pairs: Record<string, string> };
+        const k = id.slice("pair_".length);
+        asked.push([pairs[`A${k}`]!, pairs[`B${k}`]!].toSorted().join(" / "));
+        return { choice: "same", p: 0.9 };
+      });
+      await annotateEntityAliasIssues(
+        vault,
+        warnings,
+        {
+          configPath: defaultConfigPath(),
+          markSource: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          config: cfgWith("enforce"),
+          provider,
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+        },
+        defaultConfigPath(),
+        aliasVerdictPort,
+      );
+      expect(asked.some((names) => /Globex.*Globex/.test(names))).toBe(true);
+      expect(asked.filter((names) => /Acme.*Acme/.test(names))).toEqual([]);
     });
   });
 

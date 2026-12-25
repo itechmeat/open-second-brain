@@ -4,6 +4,7 @@
  * the config file. A pointer without the record names nothing.
  */
 import { configPathFromEnv } from "../../src/core/paths/index.ts";
+import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { homeEnv } from "./platform.ts";
 
@@ -26,6 +27,6 @@ export function recordLink(dir: string, vault: string, configPath = processConfi
 }
 
 export function linkProject(dir: string, vault: string, configPath = processConfig()): void {
-  writeVaultPointer(dir, vault);
+  writeVaultPointer(dir, vault, { dirs: processDirsEnv(), configPath });
   recordLink(dir, vault, configPath);
 }

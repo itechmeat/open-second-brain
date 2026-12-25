@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline/promises";
-import { searchConfigOperations } from "./helpers.ts";
+import { refuseBroadVault, searchConfigOperations } from "./helpers.ts";
 import { posix, resolve, win32 } from "node:path";
 
 import { configuredVaultKey, defaultConfigPath, discoverConfig } from "../core/config.ts";
@@ -20,13 +20,17 @@ import { hasLegacyTree } from "../core/store/store-only.ts";
 import { InstallError } from "../core/install/types.ts";
 import type {
   ApplyResult,
+  ConnectionResult,
+  ExpectedTools,
   InstallAdapter,
   InstallEnv,
   McpPayload,
   VerifyResult,
 } from "../core/install/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { INSTALL_EXIT } from "./install/install.ts";
+import { INSTALL_EXIT, triedNow } from "./install/install.ts";
+import { connectionFailed, connectionWord } from "./install/render.ts";
+import { copyLines } from "./output.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import { processDirsEnv } from "../core/runtime/index.ts";
@@ -48,6 +52,8 @@ export interface SetupHive {
     capabilityWindow: import("../core/serving/index.ts").RuntimeCapabilityWindow | undefined;
     hostTarget: import("../core/paths/index.ts").InstallTargetId | undefined;
   }) => Promise<number>;
+  /** The tools a server of this version lists for given arguments. */
+  readonly expectedTools: ExpectedTools;
   readonly runMain: (command: string[]) => Promise<number>;
 }
 
@@ -61,6 +67,8 @@ interface SetupReport {
   readonly target: string;
   readonly steps: ReadonlyArray<SetupStep>;
   readonly writtenPaths: ReadonlyArray<string>;
+  /** The copies of the files of the host as they were before; absent when none was changed. */
+  readonly copies?: ReadonlyArray<string>;
   readonly registeredCommand: {
     readonly command: string;
     readonly args: ReadonlyArray<string>;
@@ -197,6 +205,7 @@ function textReport(report: SetupReport): string {
     lines.push(`verified ${verification.name}: ${verification.status}`);
   }
   for (const path of report.writtenPaths) lines.push(`wrote: ${path}`);
+  lines.push(...copyLines(report.copies));
   for (const action of report.remainingActions) lines.push(`remaining: ${action}`);
   return lines.join("\n") + "\n";
 }
@@ -258,6 +267,11 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
   const noVault = flags["no-vault"] === true;
   if (explicitVault !== undefined && noVault)
     return usage("--vault and --no-vault cannot be used together", json, target);
+  try {
+    refuseBroadVault(explicitVault, configPath);
+  } catch (error) {
+    return usage((error as Error).message, json, target);
+  }
 
   let configuredVault: string | null;
   let config: ReturnType<typeof discoverConfig>;
@@ -394,6 +408,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     : undefined;
   const steps: SetupStep[] = [];
   const writtenPaths: string[] = [];
+  let copies: ReadonlyArray<string> | undefined;
   const verification: Array<{ name: string; status: string; details?: ReadonlyArray<string> }> = [];
   const remainingActions: string[] = [];
   let wrote = false;
@@ -495,6 +510,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
           }),
         );
         writtenPaths.push(...pathsFromApply(applied.value, env));
+        copies = applied.value.copies;
         steps.push({
           name: "host",
           outcome: "connected",
@@ -502,6 +518,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
         });
       } catch (error) {
         if (error instanceof MissingOperationError) throw error;
+        if (error instanceof InstallError) copies = error.copies;
         steps.push({ name: "host", outcome: "failed", output: (error as Error).message });
         exitCode =
           error instanceof InstallError && error.kind === "user-modified-block"
@@ -525,7 +542,19 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     exitCode = 7;
   }
 
-  if (exitCode !== INSTALL_EXIT.runtimeError) {
+  /** Add the outcome of a connection to the report; one that failed decides the exit code. */
+  const tell = (connection: ConnectionResult) => {
+    const { entry, detail } = connection;
+    const name = entry === null ? "connection" : `connection ${entry}`;
+    const word = connectionWord(connection);
+    verification.push({ name, status: word === "passed" ? "ok" : word, details: [detail] });
+    steps.push({ name, outcome: word, output: detail });
+    if (connectionFailed(connection) && exitCode === INSTALL_EXIT.ok) {
+      exitCode = INSTALL_EXIT.mcpUnreachable;
+    }
+  };
+  /** Ask a server inside this process for its tools, where no start of a host tells it. */
+  const askHere = async () => {
     const probe = await captureStdout(() =>
       hive.runMcpProbe({
         vault: undefined,
@@ -544,6 +573,16 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
       ...(probe.output ? { output: probe.output } : {}),
     });
     if (probe.value !== 0 && exitCode === INSTALL_EXIT.ok) exitCode = INSTALL_EXIT.runtimeError;
+  };
+  if (exitCode !== INSTALL_EXIT.runtimeError && adapter !== undefined && kind.kind === "adapter") {
+    const connections = await triedNow(env, [target], hive.expectedTools);
+    connections.forEach(tell);
+    if (connections.every(({ status }) => status === "not-checked")) await askHere();
+  } else if (exitCode !== INSTALL_EXIT.runtimeError) {
+    await askHere();
+    // The server was asked inside this process; what the host starts was not.
+    const detail = "the host keeps its registration in no file Open Second Brain writes";
+    tell({ target, entry: null, status: "not-checked", detail });
   }
 
   if (wrote) {
@@ -588,6 +627,7 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
     target,
     steps,
     writtenPaths: [...new Set(writtenPaths)],
+    ...(copies && copies.length > 0 && { copies }),
     registeredCommand,
     verification,
     remainingActions,

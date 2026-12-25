@@ -14,7 +14,16 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -42,6 +51,15 @@ function parseJsonl(path: string): Array<Record<string, unknown>> {
     .filter((l) => l.trim().length > 0)
     .map((l) => JSON.parse(l) as Record<string, unknown>);
 }
+
+test("no workrun is opened behind a link into a key folder", () => {
+  const log = join(vault, "Brain", "log");
+  mkdirSync(join(vault, ".ssh"));
+  rmSync(log, { recursive: true });
+  symlinkSync(join(vault, ".ssh"), log, "junction");
+  expect(() => openWorkrun(vault, "run-a")).toThrow("lies in a version control or key folder");
+  expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+});
 
 describe("WORKRUN_PHASE", () => {
   test("exposes the five canonical phase strings + interrupted", () => {

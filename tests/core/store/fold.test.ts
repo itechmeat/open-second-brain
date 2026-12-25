@@ -427,7 +427,7 @@ describe("settings fold", () => {
       rec({
         physical: T + 2,
         kind: "setting-set",
-        body: authored("agent", { key: "topics.new_min_records", value: 0 }),
+        body: authored("human", { key: "topics.new_min_records", value: 0 }),
       }),
       rec({
         physical: T + 3,

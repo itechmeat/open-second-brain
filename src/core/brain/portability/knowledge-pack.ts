@@ -85,7 +85,7 @@ import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import { classifyRecoverability } from "../../paths/index.ts";
 import { BRAIN_PREFERENCES_REL, preferencePath, retiredPath } from "../paths.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { closedToWriters, ensureInsideVault } from "../../path-safety.ts";
 import type { ViewFolderGuardPort } from "./graph.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
@@ -1530,6 +1530,12 @@ export function uninstallKnowledgePack(
     BRAIN_SNAPSHOT_REASON.knowledgePackUninstall,
     () => {
       for (const entry of remove) {
+        // A rule of the store is no file, so its place on disk is not asked.
+        const stored = entry.kind === "preference" && fold !== null;
+        if (!stored && closedToWriters(vault, join(vault, entry.path))) {
+          refused.push(entry.path);
+          continue;
+        }
         if (entry.kind === "preference") {
           if (foldStale) {
             refused.push(entry.path);

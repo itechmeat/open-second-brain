@@ -36,6 +36,7 @@ import { appendLogEvent } from "../../brain/log.ts";
 import { decodeOffsetCursor, encodeOffsetCursor } from "../../answers/offset-cursor.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
+import { assertOutsideCore } from "../../path-safety.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { routeWrite } from "../../store/store-write.ts";
@@ -383,8 +384,9 @@ function appendReceiptAgainst(
     legacy: () => {
       // Vault-identity write guard (context-integrity-gates, Unit J).
       assertVaultIdentityForWrite(vault);
-      mkdirSync(receiptsDir(vault), { recursive: true });
       const shard = receiptShardPath(vault, input.configPath);
+      assertOutsideCore(vault, shard);
+      mkdirSync(receiptsDir(vault), { recursive: true });
       appendFileSync(shard, JSON.stringify(receipt) + "\n");
       return shard;
     },

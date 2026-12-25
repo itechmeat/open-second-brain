@@ -17,3 +17,32 @@ export const BRAIN_ROOT_REL = "Brain";
  * the walkers, the search index and the view writer skip it.
  */
 export const STORE_VAULT_DIR = ".open-second-brain-store";
+
+/**
+ * The folders that hold keys, by name: no vault, nor part of one. The
+ * fixed core below takes them from here.
+ */
+export const KEY_FOLDERS: ReadonlyArray<string> = Object.freeze([
+  ".ssh",
+  ".aws",
+  ".azure",
+  ".gnupg",
+  ".kube",
+  ".docker",
+  ".password-store",
+]);
+
+/**
+ * The fixed core of the vault scope, by name: version control and keys. No
+ * page list shows a page of these folders, whatever folders its caller
+ * skips, and nothing writes there. The vault scope takes this list too
+ * (`VAULT_CORE_IGNORE`).
+ */
+export const CORE_FOLDERS: ReadonlyArray<string> = Object.freeze([
+  STORE_VAULT_DIR,
+  ".git",
+  ".hg",
+  ".svn",
+  ".jj",
+  ...KEY_FOLDERS,
+]);

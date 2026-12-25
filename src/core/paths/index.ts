@@ -43,6 +43,8 @@ export type { HarnessId } from "./harness.ts";
 export {
   INSTALL_TARGET_ID,
   INSTALL_TARGET_IDS,
+  O2B_KEY_FULL,
+  O2B_KEY_WRITER,
   PLUGIN_HOST_ID,
   PLUGIN_HOST_IDS,
   SETUP_HOST_ID,
@@ -232,8 +234,11 @@ export {
 } from "./transport-reach.ts";
 export type { TransportReach } from "./transport-reach.ts";
 export {
+  BroadRootError,
   VAULT_POINTER_FILE,
   VAULT_POINTER_MAX_BYTES,
+  broadRootOf,
+  broadRootReason,
   findVaultPointer,
   linkConfigPaths,
   linkedPointersAbove,
@@ -242,14 +247,20 @@ export {
   readProfilesRegistry,
   readProjectsRegistry,
   readVaultPointer,
+  refuseBroadRoot,
   resolveActiveProfileVault,
   resolvePointerVault,
 } from "./vault-pointer.ts";
 export type {
+  BroadRoot,
+  BroadRootPlace,
+  BroadRootReason,
   PointerProbe,
   PointerResolution,
   ProfilesRegistry,
   ProjectsRegistry,
+  RootMachine,
+  RootUse,
   VaultPointer,
 } from "./vault-pointer.ts";
 export { DEVICE_HOOK_AUDIT_DIR, DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./device-state.ts";
@@ -609,7 +620,14 @@ export {
 export {
   AGENT_INSTRUCTION_FILES,
   CANONICAL_WRITEBACK_BLOCK_BODY,
+  CLAUDE_CODE_AGENTS_MIN_VERSION,
+  CLAUDE_CODE_IMPORT_MAX_HOPS,
+  CLAUDE_CODE_INSTRUCTION_FILES,
+  CLAUDE_CODE_INSTRUCTION_PLUGINS,
+  CLAUDE_CODE_MEMORY_FILES,
+  CLAUDE_CODE_MEMORY_MAX_BYTES,
   HOST_INSTRUCTION_PRECEDENCE,
+  claudeCodeImportPaths,
   extractManagedBlock,
   findBlockMarkers,
   hasManagedBlock,
@@ -618,6 +636,8 @@ export {
 } from "./host-memory-facts.ts";
 export type {
   BlockOpts,
+  ClaudeCodeImportBase,
+  ClaudeCodeInstructionFiles,
   HostInstructionName,
   LineMatches,
   ResolvedOpts,

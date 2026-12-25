@@ -6,10 +6,20 @@
  */
 import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { readDeviceId } from "../../src/core/config.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openDoctor } from "../../src/core/brain/doctor/index.ts";
@@ -34,7 +44,7 @@ import {
   loadDreamScanOperations,
 } from "../../src/core/dream/pass-operations.ts";
 import { openInstall } from "../../src/core/install/index.ts";
-import { MissingOperationError } from "../../src/core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND, MissingOperationError } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -89,18 +99,22 @@ function options(operations: DreamOperations, now = NOW) {
 }
 
 /** Three signals on one topic, enough for one new rule. */
-function seedSignals(): void {
+function seedSignals(
+  topic = "short-answers",
+  signal: "positive" | "negative" = "positive",
+  date = "2026-05-14",
+): void {
   for (const n of [1, 2, 3]) {
     rules.writeSignal(
       vault,
       {
-        topic: "short-answers",
-        signal: "positive",
+        topic,
+        signal,
         agent: `agent-${n}`,
         principle: "Keep answers short.",
-        created_at: `2026-05-14T0${n}:00:00Z`,
-        date: "2026-05-14",
-        slug: `short-answers-${n}`,
+        created_at: `${date}T0${n}:00:00Z`,
+        date,
+        slug: `${topic}-${n}`,
       },
       { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
@@ -381,5 +395,79 @@ describe("a refusal raised inside the pass is never a result of the pass", () =>
       "warning: retire stale pref short-answers failed: the folder is read-only\n",
     ]);
     expect(active()).toHaveLength(1);
+  });
+});
+
+describe("a rule whose page leads into a key folder", () => {
+  const pages = (rel: string) => join(vault, "Brain", rel);
+  const lead = (to: string, slug: string): void => {
+    symlinkSync(join(vault, ".ssh", to), pages(`preferences/pref-${slug}.md`));
+  };
+
+  /** One pass, with the lines it reported. */
+  function pass(now: Date): { run: ReturnType<typeof dream>; lines: string[] } {
+    const lines: string[] = [];
+    const host = testDreamHost({ writeWarning: (line) => void lines.push(line) });
+    return { run: dream(vault, options(testDreamOperations, now), host), lines };
+  }
+
+  test("is left out of a pass by name, with its signals, and the other rules are written", () => {
+    seedSignals();
+    seedSignals("long-walks");
+    mkdirSync(join(vault, ".ssh"));
+    lead("new.md", "long-walks");
+    const { run, lines } = pass(NOW);
+    expect(run.new_unconfirmed).toEqual(["pref-short-answers"]);
+    expect(run.moved_to_processed.toSorted()).toEqual(
+      [1, 2, 3].map((n) => `sig-2026-05-14-short-answers-${n}`),
+    );
+    expect(readdirSync(pages("inbox")).filter((n) => n.includes("long-walks"))).toHaveLength(3);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("pref-long-walks.md lies in a version control or key folder");
+    expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+  });
+
+  test("is not refreshed, and the other rules are", () => {
+    seedSignals();
+    seedSignals("long-walks");
+    pass(NOW);
+    const page = pages("preferences/pref-long-walks.md");
+    mkdirSync(join(vault, ".ssh"));
+    renameSync(page, join(vault, ".ssh", "walks.md"));
+    lead("walks.md", "long-walks");
+    const before = readFileSync(join(vault, ".ssh", "walks.md"), "utf8");
+    for (const slug of ["short-answers", "long-walks"]) {
+      for (const hour of [1, 2, 3]) {
+        appendLogEvent(vault, {
+          timestamp: `2026-05-15T0${hour}:00:00Z`,
+          eventType: BRAIN_LOG_EVENT_KIND.applyEvidence,
+          body: { preference: `[[pref-${slug}]]`, artifact: `[[n-${hour}]]`, result: "applied" },
+        });
+      }
+    }
+    const { run, lines } = pass(new Date("2026-05-15T20:00:00Z"));
+    expect(run.confirmed).toEqual(["pref-short-answers"]);
+    expect(readFileSync(pages("preferences/pref-short-answers.md"), "utf8")).toContain(
+      "_applied_count: 3",
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("pref-long-walks.md lies in a version control or key folder");
+    expect(readFileSync(join(vault, ".ssh", "walks.md"), "utf8")).toBe(before);
+  });
+
+  test("does not retire the rule it was to replace", () => {
+    seedSignals();
+    pass(NOW);
+    seedSignals("short-answers", "negative", "2026-05-15");
+    mkdirSync(join(vault, ".ssh"));
+    lead("new.md", "short-answers-rebut");
+    const { run, lines } = pass(new Date("2026-05-15T20:00:00Z"));
+    expect(lines).toHaveLength(1);
+    expect(run.new_unconfirmed).toEqual([]);
+    expect(run.retired).toEqual([]);
+    expect(existsSync(pages("preferences/pref-short-answers.md"))).toBe(true);
+    expect(readdirSync(pages("inbox")).filter((n) => n.startsWith("sig-2026-05-15"))).toHaveLength(
+      3,
+    );
   });
 });

@@ -164,7 +164,7 @@ import {
   isFileDrift,
   renameWithRetry,
 } from "../../fs-atomic.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../../path-safety.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import { assertExpectedCount } from "../../answers/count-guard.ts";
 import {
@@ -198,6 +198,7 @@ import {
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { noteLockTarget, refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
+import { isStoreOnly } from "../../store/store-only.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import {
   NOTE_TARGET_POLICY_MEMBERS,
@@ -1040,10 +1041,12 @@ export async function noteLifecycle(
   requireNoteRefreshOperations(input.refresh, "noteLifecycle");
   if (
     typeof effects?.snapshotGate !== "function" ||
-    typeof effects?.traceNoteDerivations !== "function"
+    typeof effects?.traceNoteDerivations !== "function" ||
+    typeof effects?.removeDerived !== "function"
   ) {
     throw new TypeError(
-      "noteLifecycle requires its effects (snapshotGate, traceNoteDerivations) from the entry",
+      "noteLifecycle requires its effects (snapshotGate, traceNoteDerivations, removeDerived) " +
+        "from the entry",
     );
   }
 
@@ -1179,9 +1182,9 @@ export async function noteLifecycle(
   );
   if (apply) assertReferencesRead(unreadFiles);
 
-  const cascade = deleteLinked
+  const { cascade, evidence } = deleteLinked
     ? planCascade(vault, source.relPath, inboundFiles, reported, effects.traceNoteDerivations)
-    : null;
+    : { cascade: null, evidence: null };
 
   // The guard asserts what the operation will REMOVE. Without a cascade
   // that is one file and the number worth guarding is the collateral -
@@ -1235,9 +1238,39 @@ export async function noteLifecycle(
           // The reverse - derivations removed while the note they restate
           // survives - destroys the only copies of material nothing will
           // regenerate.
+          //
+          // Each derived file is judged by the place it really has: all of
+          // them before the note goes, and each again right before its own
+          // removal, since the disk may change in between. A page the brain
+          // store holds has no place on disk.
+          if (!isStoreOnly({ vault })) {
+            for (const rel of derivedFiles) {
+              assertOutsideCore(vault, ensureInsideVault(join(vault, rel), vault));
+            }
+          }
+          assertOutsideCore(vault, source.abs);
           unlinkSync(source.abs);
+          // By path, with the reason. The paths are sorted, so the signals of
+          // the inbox go before the rules that rest on them.
+          const stayed = new Map<string, string>();
           for (const rel of derivedFiles) {
-            unlinkSync(ensureInsideVault(join(vault, rel), vault));
+            const ground = evidence?.get(rel)?.find((signal) => stayed.has(signal));
+            if (ground !== undefined) {
+              stayed.set(rel, `it rests on ${ground}, which was not removed`);
+              continue;
+            }
+            try {
+              // Gone already is what the operation wants.
+              effects.removeDerived(vault, rel, effects.snapshotGate);
+            } catch (err) {
+              stayed.set(rel, (err as Error).message);
+            }
+          }
+          if (stayed.size > 0) {
+            throw new Error(
+              `${source.relPath} was removed, but ${stayed.size} page(s) derived from it stayed: ` +
+                [...stayed].map(([rel, reason]) => `${rel}: ${reason}`).join("; "),
+            );
           }
         },
         {
@@ -1285,6 +1318,8 @@ export async function noteLifecycle(
         cascade,
       );
     }
+    assertOutsideCore(vault, source.abs);
+    assertOutsideCore(vault, destination!.abs);
     relocateBytes(source, destination!, sameEntry);
     // The rewrite pass reports its write failures instead of throwing,
     // and this arm keeps going rather than rolling the move back. The
@@ -1462,10 +1497,16 @@ function planCascade(
   inboundFiles: ReadonlyArray<string>,
   readable: (rel: string) => boolean,
   traceNoteDerivations: TraceNoteDerivations,
-): NoteDeleteCascade {
+): {
+  readonly cascade: NoteDeleteCascade;
+  /** The signals each rule rests on, by path. */
+  readonly evidence: ReadonlyMap<string, ReadonlyArray<string>>;
+} {
   // A page the caller may not read is neither deleted nor reported, as in
   // a vault without it.
-  const traced = traceNoteDerivations(vault, sourceRel).filter((entry) => readable(entry.path));
+  const traced = traceNoteDerivations(vault, sourceRel, readable).filter((entry) =>
+    readable(entry.path),
+  );
   const derived = traced
     .filter((entry) => entry.deletable && entry.structuredProvenance)
     .map((entry) => entry.path)
@@ -1478,11 +1519,14 @@ function planCascade(
   const reported = new Set<string>();
   for (const rel of inboundFiles) if (!deleting.has(rel)) reported.add(rel);
   for (const entry of traced) if (!deleting.has(entry.path)) reported.add(entry.path);
-  return Object.freeze({
-    deletionSet,
-    reportedFiles: Object.freeze([...reported].toSorted()),
-    scannedScope: DERIVED_SET_SCOPE,
-  });
+  return {
+    cascade: Object.freeze({
+      deletionSet,
+      reportedFiles: Object.freeze([...reported].toSorted()),
+      scannedScope: DERIVED_SET_SCOPE,
+    }),
+    evidence: new Map(traced.map((entry) => [entry.path, entry.evidence])),
+  };
 }
 
 /**

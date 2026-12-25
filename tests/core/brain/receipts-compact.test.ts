@@ -26,6 +26,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -134,6 +135,27 @@ afterEach(() => {
 });
 
 describe("compactReceiptLedgers", () => {
+  test("a shard behind a link into a key folder is reported and stays", () => {
+    const keys = join(vault, ".ssh");
+    mkdirSync(keys);
+    writeShard(keys, "2026-08.jsonl", MIXED_SHARD);
+    rmSync(continuityLogDir(vault), { recursive: true });
+    symlinkSync(keys, continuityLogDir(vault), "junction");
+    const result = compactReceiptLedgers(vault, {
+      platformDirsEnv: processDirsEnv(),
+      resolveAgent: () => resolveAgentName(),
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
+      withDestructiveSnapshot,
+      shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
+      now: NOW,
+      dryRun: false,
+      expect: 2,
+    });
+    expect(result.failures).toHaveLength(1);
+    expect(readdirSync(keys)).toEqual(["2026-08.jsonl"]);
+    expect(readShard(keys, "2026-08.jsonl")).toBe(MIXED_SHARD);
+  });
+
   test("folds old records into one aggregate line per (kind, month), preserving the totals", () => {
     writeShard(continuityLogDir(vault), "2026-08.jsonl", MIXED_SHARD);
     const result = compactReceiptLedgers(vault, {

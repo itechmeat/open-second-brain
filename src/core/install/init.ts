@@ -48,7 +48,7 @@ import {
 } from "../brain/gitignore-guard.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { brainConfigPath, brainDirs, brainManualPath } from "../brain/paths.ts";
-import { vaultRelative } from "../path-safety.ts";
+import { assertOutsideCore, refusalOfWriters, vaultRelative } from "../path-safety.ts";
 import {
   readVaultIdentity,
   vaultIdentityPath,
@@ -232,6 +232,7 @@ export function copyStarterBundle(
   }
   for (const sub of STARTER_TARGETS) {
     const dir = join(vault, BRAIN_ROOT_REL, sub);
+    assertOutsideCore(vault, dir);
     let entries;
     try {
       // `withFileTypes` returns Dirent objects so we avoid a `statSync`
@@ -513,6 +514,8 @@ function idOfUnmarked(
 
 /** Write the identity marker a vault lacks, with the id `found` for it, and return its path in the vault. */
 function writeMarker(vault: string, found: MarkerIdFound | null): string {
+  // A marker that is there is only read, wherever a link keeps it.
+  if (readVaultIdentity(vault) === null) assertOutsideCore(vault, vaultIdentityPath(vault));
   writeVaultIdentity(vault, { id: found?.id ?? null, seed: legacyLogSeed(vault) });
   return vaultRelative(vaultIdentityPath(vault), vault);
 }
@@ -622,6 +625,7 @@ export function bootstrapBrain(
     };
   }
   refuseTreeBesideStore(vault, configPath);
+  assertOutsideCore(vault, brainDirs(vault).brain);
   const found = idOfUnmarked(vault, configPath, opts);
 
   // 1. Directories. mkdirSync({ recursive: true }) is idempotent and
@@ -634,9 +638,12 @@ export function bootstrapBrain(
   //    them lazily, so a freshly-bootstrapped vault was missing two of
   //    the ten directories it advertises). Iterating the struct makes
   //    "declared but not created" unrepresentable.
+  //    A folder a link leads into the fixed core is not made there, and named.
   const dirs = brainDirs(vault);
   for (const dir of Object.values(dirs)) {
-    mkdirSync(dir, { recursive: true });
+    const refusal = refusalOfWriters(vault, dir);
+    if (refusal === null) mkdirSync(dir, { recursive: true });
+    else process.stderr.write(`warning: brain init did not make a folder: ${refusal}\n`);
   }
 
   // 1b. `Brain/vault-id.json` — the vault identity marker (Unit J). The

@@ -208,6 +208,34 @@ describe("acceptBridge", () => {
     expect(acceptBridge(vault, "src.md", "tgt.md", accept).changed).toBe(true);
   });
 
+  test("changes no page in a key folder, named or reached through a link", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+    mkdirSync(join(vault, ".ssh"));
+    mkdirSync(join(vault, "notes"));
+    symlinkSync(join(vault, ".ssh"), join(vault, "notes", "keys"), "junction");
+    writeFileSync(join(vault, ".ssh", "a.md"), "# A\n");
+    writeFileSync(join(vault, "tgt.md"), "# Tgt\n");
+    for (const source of [".ssh/a.md", "notes/keys/a.md"]) {
+      expect(() => acceptBridge(vault, source, "tgt.md", accept)).toThrow(
+        `${source} lies in a version control or key folder`,
+      );
+    }
+    const named = join(vault, "notes", "keys", "a.md");
+    expect(() => acceptBridge(vault, named, "tgt.md", accept)).toThrow(
+      "nothing was linked, because",
+    );
+    expect(readFileSync(join(vault, ".ssh", "a.md"), "utf8")).toBe("# A\n");
+  });
+
+  test("links a page named absolutely in a vault that lies below a key folder", async () => {
+    const inner = join(vault, ".docker", "inner");
+    mkdirSync(join(inner, "Brain"), { recursive: true });
+    const accept = await bridgeAcceptContext(inner, defaultConfigPath());
+    writeFileSync(join(inner, "src.md"), "# Src\n");
+    writeFileSync(join(inner, "tgt.md"), "# Tgt\n");
+    expect(acceptBridge(inner, join(inner, "src.md"), "tgt.md", accept).changed).toBe(true);
+  });
+
   test("a page the caller may not read is answered as one that is not there", async () => {
     const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     writeFileSync(join(vault, "src.md"), "# Src\n");

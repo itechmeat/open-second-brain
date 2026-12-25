@@ -111,6 +111,7 @@ import {
   CreateNoteError,
   NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
+import { heldBackRefusal } from "./create-note.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import {
   VIEW_PAGE_LINKS_KEPT,
@@ -490,6 +491,8 @@ function resolveFolderTarget(
   if (inspected.excluded) {
     throw new CreateNoteError("excluded", `${scopeRefusal(scope, inspected)}: ${relPath}`);
   }
+  const heldBack = heldBackRefusal(inspected, landsAt);
+  if (heldBack !== null) throw new CreateNoteError("excluded", heldBack);
   const refusal = withConfigFault(() => policy.checkWriteBinding(vault, relPath, configPath));
   if (refusal !== null) {
     throw new CreateNoteError("write_binding", refusal.message);

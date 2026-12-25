@@ -11,7 +11,8 @@ import { pathsBeside } from "../../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { connect } from "node:net";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { resolveMcpLaunch } from "../../../src/cli/dispatch.ts";
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
@@ -21,6 +22,7 @@ import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import {
+  absolutePathFlags,
   environmentProblem,
   startSharedServer,
   type ServedLaunch,
@@ -213,6 +215,35 @@ async function connectAs(
   fixture.clients.push(client);
   return client;
 }
+
+describe("the path flags of a connection", () => {
+  const cwd = resolve("/started/here");
+  test.each([
+    [
+      ["--vault", "~/notes"],
+      ["--vault", join(homedir(), "notes")],
+    ],
+    [["--vault=~"], [`--vault=${homedir()}`]],
+    [
+      ["--vault", "notes"],
+      ["--vault", join(cwd, "notes")],
+    ],
+    // The parser reads the tilde of no other flag.
+    [["--config=~/c.yaml"], [`--config=${join(cwd, "~", "c.yaml")}`]],
+    // A blank reaches the parser, which refuses it.
+    [
+      ["--vault", " "],
+      ["--vault", " "],
+    ],
+    [["--repo="], ["--repo="]],
+    [
+      ["--scope", "~"],
+      ["--scope", "~"],
+    ],
+  ])("%j is what a process of its own would read", (given, read) => {
+    expect(absolutePathFlags(given, cwd)).toEqual(read);
+  });
+});
 
 describe("shared server: one connection's context is never another's", () => {
   test.each([

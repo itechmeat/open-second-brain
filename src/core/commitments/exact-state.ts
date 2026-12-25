@@ -41,6 +41,7 @@ import { routeWrite } from "../store/store-write.ts";
 import { keepHeldFieldsInText, parseFrontmatterText, readPageToReplace } from "../vault.ts";
 import { brainStateDir, exactStatePath, validateSlug } from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 
 /** Frontmatter `kind` marking a page as an exact-state lane artifact. */
 export const EXACT_STATE_KIND = "exact-state";
@@ -134,6 +135,7 @@ export function writeExactState(
   const routed = routeWrite({
     legacy: () => {
       const path = exactStatePath(vault, slug);
+      assertOutsideCore(vault, path);
       const [held, text] = readPageToReplace(path);
       assertKeepsPrivateParts(text, normalised);
       atomicWriteFileSync(
@@ -196,7 +198,7 @@ function replacesPrivateAspect(vault: string, slug: string): boolean {
   }
   const page = exactStatePath(vault, slug);
   if (!existsSync(page)) return false;
-  if (isPrivatePageFile(page)) return true;
+  if (isPrivatePageFile(page, vault)) return true;
   try {
     const current = readExactState(vault, slug);
     return rowNamesPrivatePage(vault, { aspect: slug, value: current?.value ?? "" });
@@ -348,7 +350,10 @@ export function clearExactState(vault: string, aspect: string): boolean {
   // The dual write records the tombstone, so the store's fold forgets the
   // aspect too and a later switch cannot bring the cleared value back.
   routeWrite({
-    legacy: () => rmSync(path, { force: true }),
+    legacy: () => {
+      assertOutsideCore(vault, path);
+      rmSync(path, { force: true });
+    },
     store: () =>
       laneEntryRemoveRecord({
         lane: EXACT_STATE_LANE,

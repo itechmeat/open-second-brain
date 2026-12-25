@@ -58,6 +58,7 @@ import {
   EXCLUDED_DIRS,
   extractWikilinks,
   formatFrontmatter,
+  insideWithheldSkill,
   parseFrontmatterText,
 } from "../../vault.ts";
 import type { FrontmatterMap, FrontmatterValue } from "../../text/index.ts";
@@ -66,9 +67,9 @@ import {
   normalizeRelationTarget,
 } from "../../graph/frontmatter-relations.ts";
 import { listLogShardFiles } from "../log-jsonl.ts";
-import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { BRAIN_ROOT_REL, inCoreFolder } from "../../fs/index.ts";
 import { BRAIN_SOURCES_REL, BRAIN_REPORTS_REL, isInBrainLane, isUnderBrainRoot } from "../paths.ts";
-import { ensureInsideVault } from "../../path-safety.ts";
+import { ensureInsideVault, realVaultRelative } from "../../path-safety.ts";
 import {
   isoSecondAt,
   requirePlatformDirsEnv,
@@ -454,6 +455,7 @@ export function collectOkfPages(
 ): ReadonlyArray<OkfPage> {
   const seenBundlePaths = new Set<string>();
   const out: OkfPage[] = [];
+  const ofPrivateSkill = insideWithheldSkill(vault);
 
   const consider = (abs: string, forceClass?: OkfPageClass): void => {
     let raw: string;
@@ -465,7 +467,7 @@ export function collectOkfPages(
     const viewPage = isViewPageText(raw);
     if (viewPage && onViewPage === undefined) return;
     const [parsed, body] = parseFrontmatterText(raw);
-    const meta = privateStamped(vault, abs, parsed);
+    const meta = privateStamped(vault, abs, parsed, ofPrivateSkill);
     const kind = stringField(meta, "kind") ?? DEFAULT_KIND;
     const cls = forceClass ?? classifyKind(kind);
     const path = vaultRel(vault, abs);
@@ -518,13 +520,21 @@ export function collectOkfPages(
  * would otherwise land in another vault as an ordinary shared page. So does
  * a page whose own mark cannot be read ({@link visibilityIsUnclear}): the
  * export writes the fields it could read, so the copy would hold no mark at
- * all. The token is added to the tokens the page already declares, never in
- * place of them.
+ * all; and a file of a private skill, whose copy stands beside no skill. The
+ * token is added to the tokens the page already declares, never in place of
+ * them.
  */
-function privateStamped(vault: string, abs: string, meta: FrontmatterMap): FrontmatterMap {
-  if (!laneEntryInPrivate(vault, abs) && !visibilityIsUnclear(meta)) return meta;
+function privateStamped(
+  vault: string,
+  abs: string,
+  meta: FrontmatterMap,
+  ofPrivateSkill: (file: string) => boolean,
+): FrontmatterMap {
   const tokens = pageVisibility(meta);
   if (tokens.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return meta;
+  if (!laneEntryInPrivate(vault, abs) && !visibilityIsUnclear(meta) && !ofPrivateSkill(abs)) {
+    return meta;
+  }
   return { ...meta, visibility: [...tokens, REMOTE_DENY_VISIBILITY_TOKEN] };
 }
 
@@ -1548,9 +1558,19 @@ const OKF_BRAIN_PAGE_LANES: ReadonlyArray<string> = Object.freeze([
   BRAIN_REPORTS_REL,
 ]);
 
+/** Whether `rel` lies in `Brain/` outside the lanes that hold pages. */
+function isBrainMachinery(rel: string): boolean {
+  return isUnderBrainRoot(rel) && !isInBrainLane(rel, OKF_BRAIN_PAGE_LANES);
+}
+
+/** Why a page is not imported into a version control or key folder. */
+function coreRefusal(path: string): string {
+  return `an import writes no page into a version control or key folder: ${path}`;
+}
+
 /**
  * The refusal reason for a recorded page path, or `null` when the path may
- * proceed into its lane. Two walls:
+ * proceed into its lane. Three walls:
  *
  * 1. A recorded path is a vault-relative POSIX path: absolute, empty,
  *    backslash, `.`, and `..` segments are refused before any join.
@@ -1568,6 +1588,11 @@ const OKF_BRAIN_PAGE_LANES: ReadonlyArray<string> = Object.freeze([
  *    case-insensitively (`brain/` opens `Brain/` on macOS and Windows).
  *    Review mode needs no such wall - wall 1 already guarantees staging
  *    stays under `OKF Review/`, where a Brain-shaped subpath is inert.
+ * 3. A folder of the fixed core (version control, keys) takes no page in
+ *    either mode.
+ *
+ * {@link importOkfBundle} asks walls 2 and 3 again of the place the page
+ * lands in, in either mode: a folder of the vault may be a link into one.
  */
 function okfTargetRefusal(entryPath: string, trusted: boolean): string | null {
   if (
@@ -1578,7 +1603,8 @@ function okfTargetRefusal(entryPath: string, trusted: boolean): string | null {
   ) {
     return `recorded path must be a relative POSIX path with no empty, '.', '..', or backslash segments: ${entryPath}`;
   }
-  if (trusted && isUnderBrainRoot(entryPath) && !isInBrainLane(entryPath, OKF_BRAIN_PAGE_LANES)) {
+  if (inCoreFolder(entryPath)) return coreRefusal(entryPath);
+  if (trusted && isBrainMachinery(entryPath)) {
     return (
       `trusted import refuses Brain machinery paths except the ` +
       `${BRAIN_SOURCES_REL}/ and ${BRAIN_REPORTS_REL}/ page lanes: ${entryPath}`
@@ -1746,6 +1772,13 @@ export function importOkfBundle(
     let abs: string;
     try {
       abs = ensureInsideVault(join(vault, targetRel), vault);
+      const landsAt = realVaultRelative(vault, targetRel);
+      if (landsAt !== null && inCoreFolder(landsAt)) throw new Error(coreRefusal(targetRel));
+      // The page lanes of `Brain/` are open to a trusted import alone.
+      const closed = trusted ? isBrainMachinery : isUnderBrainRoot;
+      if (landsAt !== null && closed(landsAt)) {
+        throw new Error(`the path leads into Brain machinery through a link: ${targetRel}`);
+      }
     } catch (exc) {
       errors.push({ path: targetRel, message: (exc as Error).message ?? String(exc) });
       continue;

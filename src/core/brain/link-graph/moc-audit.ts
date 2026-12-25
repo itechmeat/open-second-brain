@@ -27,6 +27,7 @@ import { join } from "node:path";
 
 import { textAtReach } from "../../store/lane-reach-guard.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
+import type { ArtifactRefView } from "../artifact-ref-view.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { matchFrontmatterBlock } from "../../vault.ts";
 import { buildBacklinkIndex } from "./backlinks.ts";
@@ -156,11 +157,11 @@ export interface AuditMocOptions {
    */
   readonly readable?: (rel: string) => boolean;
   /**
-   * The caller is below local reach: log events of the store's `private`
-   * partition count toward no member's `backlinkCount` (passed to the
-   * backlink index).
+   * The view of a caller below local reach: a page it hides counts toward no
+   * member's `backlinkCount`, and neither does a log event that names one
+   * (passed to the backlink index).
    */
-  readonly withholdsPrivate?: boolean;
+  readonly refs?: ArtifactRefView;
 }
 
 /** The structural hub thresholds (from `link_graph` config unless overridden). */
@@ -308,7 +309,7 @@ export function auditMoc(
   // Backlink index + cluster member metadata.
   const index = buildBacklinkIndex(vault, view.scope, {
     policy,
-    withholdsPrivate: opts.withholdsPrivate === true,
+    ...(opts.refs === undefined ? {} : { refs: opts.refs }),
   });
   const wellCovered: MocClusterMember[] = [];
   const fragile: MocClusterMember[] = [];

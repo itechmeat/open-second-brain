@@ -31,7 +31,7 @@ import { put } from "../core/delivery/fixtures/outbox.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { checkout, commit, git } from "../helpers/checkout-fixture.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { fakeCredential, vendorTokens } from "../helpers/fake-credentials.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { linkProject } from "../helpers/link-project.ts";
 import { homeEnv } from "../helpers/platform.ts";
@@ -404,7 +404,11 @@ for (const over of ["store", "vault"] as const) {
       const token = fakeCredential("Zk3vQ8", "xT5mW2nR7pL4");
       const link = `https://app.example/magic-link/${token}`;
       const login = fakeCredential("hunter2", "-pass-value");
+      const address = `postgres://app:${fakeCredential("Hq7", "wR2kZ")}@db.example.com/gate`;
       commit(app, `try it, ${code} password=${login}`);
+      commit(app, `open ${address} first`);
+      const { github, gitlab, slack, aws, openai } = vendorTokens();
+      commit(app, `turn off ${github} and ${gitlab} now`);
       // An invisible character does not carry a code past the hiding.
       await note(91, "read out: your sign-in code is 482\u200b913 at noon");
       await note(90, `mail said ${code}, open ${link} then`);
@@ -412,6 +416,8 @@ for (const over of ["store", "vault"] as const) {
       expect(noted).toMatch(/note: mail said .*then/);
       expect(noted).toMatch(/note: read out: .* at noon/);
       expect(noted).toContain("try it, ");
+      expect(noted).toMatch(/turn off .* and .* now/);
+      expect(noted).toMatch(/open postgres:.*@db\.example\.com\/gate first/);
 
       await handoff(70, `log in with password=${login} now`);
       const fresh = (await start()) ?? "";
@@ -421,15 +427,19 @@ for (const over of ["store", "vault"] as const) {
       const path = await handoff(60, "the gate");
       const [fields, body] = parseLanePage(env.vault, path);
       const older = body
-        .replace("the gate", `the gate, ${code}`)
-        .replace("Next step: test the gate", `Next step: open ${link} for the gate`);
+        .replace("the gate", `the gate, ${code}, ${address}, password=${login}`)
+        .replace(
+          "Next step: test the gate",
+          `Next step: open ${link} for the gate, ${slack}, ${aws}, ${openai}`,
+        );
       expect(older).toContain(link);
       writeLanePage(env.vault, path, fields, older, { overwrite: true });
       const recorded = (await start()) ?? "";
       expect(recorded).toContain("Request: the gate, ");
       expect(recorded).toMatch(/- Next step: open .*for the gate/);
       for (const block of [noted, fresh, recorded]) {
-        for (const held of ["482913", token, login]) expect(block).not.toContain(held);
+        for (const held of ["482913", token, login, "Hq7wR2kZ", github, gitlab, slack, aws, openai])
+          expect(block).not.toContain(held);
       }
     });
 

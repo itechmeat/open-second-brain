@@ -20,6 +20,7 @@ import { brainDirs } from "./../paths.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { memoryRecordReads, signalPageRaw } from "../../rules/memory-pages.ts";
+import type { RuleShown } from "../../rules/index.ts";
 import { parsePreference, parsePreferenceMeta } from "../../rules/preference.ts";
 import { parseSignal, parseStoreSignal } from "../../rules/signal.ts";
 import { fileAgeMs, msToWholeDays } from "../../paths/index.ts";
@@ -29,6 +30,8 @@ import type { TimelineIndex } from "./types.ts";
 export interface FindStaleEntriesOptions {
   /** Wall clock; defaults to `new Date()`. */
   readonly now?: Date;
+  /** Gives a rule the figures the reader may see: one of them tells when it was last used. */
+  readonly ruleShown?: RuleShown;
 }
 
 export interface StalePreferenceRow {
@@ -73,7 +76,9 @@ export function findStaleEntries(
   const generatedAt = now.toISOString();
   const nowMs = now.getTime();
   return Object.freeze({
-    stalePreferences: Object.freeze(scanPreferences(index, vault, cfg.stale_pref_days, nowMs)),
+    stalePreferences: Object.freeze(
+      scanPreferences(index, vault, cfg.stale_pref_days, nowMs, opts.ruleShown),
+    ),
     staleSignals: Object.freeze(scanSignals(vault, cfg.stale_signal_days, nowMs)),
     staleLogFiles: Object.freeze(scanLogFiles(vault, cfg.stale_log_days, nowMs)),
     thresholds: cfg,
@@ -86,6 +91,7 @@ function scanPreferences(
   vault: string,
   thresholdDays: number,
   nowMs: number,
+  ruleShown: RuleShown = (rule) => rule,
 ): StalePreferenceRow[] {
   const out: StalePreferenceRow[] = [];
   const dirs = brainDirs(vault);
@@ -99,12 +105,13 @@ function scanPreferences(
     parsePreference,
     (page) => parsePreferenceMeta(page.meta, page.path),
   )) {
-    let pref;
+    let stored;
     try {
-      pref = read();
+      stored = read();
     } catch {
       continue;
     }
+    const pref = ruleShown(stored);
     const lastSeenAt =
       mostRecentEventAt(index, pref.id) ?? pref.last_evidence_at ?? pref.created_at;
     const ageDays = computeAgeDays(lastSeenAt, nowMs);

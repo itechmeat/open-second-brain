@@ -12,12 +12,11 @@ import { searchConfigOperations } from "../../helpers.ts";
  * errors.
  */
 
-import { join } from "node:path";
 import { existsSync } from "node:fs";
 
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { withNoteLock } from "../../../core/store/local-lock.ts";
-import { FrontmatterEditError, editPageFrontmatter } from "../../../core/vault.ts";
+import { editablePage, FrontmatterEditError, editPageFrontmatter } from "../../../core/vault.ts";
 import type { FrontmatterMap } from "../../../core/text/index.ts";
 import { emitNextSteps } from "../../advisory-rail.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
@@ -122,6 +121,20 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
       }
 
       if (op === "restore") {
+        const leftAsItWas = (err: unknown): number => {
+          if (!(err instanceof FrontmatterEditError)) throw err;
+          const message = `tiers restore: ${relPath} was left as it is: ${err.message}`;
+          if (!asJson) return fail(message);
+          okJson({ ok: false, message });
+          return 1;
+        };
+        // Asked before the preview, which announces only what an apply can do.
+        let path: string;
+        try {
+          path = editablePage(vault, relPath!);
+        } catch (err) {
+          return leftAsItWas(err);
+        }
         if (flags["apply"] !== true) {
           if (asJson) okJson({ would_restore: rows, applied: false });
           else {
@@ -134,7 +147,6 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
           }
           return 0;
         }
-        const path = join(vault, relPath!);
         const next: FrontmatterMap = {};
         for (const r of rows) {
           next[r.field] = asFrontmatterValue(r.expected, r.field);
@@ -143,11 +155,7 @@ export async function cmdBrainTiers(argv: string[]): Promise<number> {
         try {
           editPageFrontmatter(path, next, undefined, withNoteLock);
         } catch (err) {
-          if (!(err instanceof FrontmatterEditError)) throw err;
-          const message = `tiers restore: ${relPath} was left as it is: ${err.message}`;
-          if (!asJson) return fail(message);
-          okJson({ ok: false, message });
-          return 1;
+          return leftAsItWas(err);
         }
         for (const r of rows) store.clearTierDrift(docId, r.field);
         if (asJson) okJson({ restored: rows.map((r) => r.field), path: relPath });

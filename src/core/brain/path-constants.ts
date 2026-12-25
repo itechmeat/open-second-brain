@@ -20,7 +20,7 @@
 
 import { posix } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { BRAIN_ROOT_REL, foldSegment } from "../fs/index.ts";
 
 /** Vault-relative root of the Brain layer, named in the kernel file module. */
 export { BRAIN_ROOT_REL } from "../fs/index.ts";
@@ -78,6 +78,10 @@ export const BRAIN_TRUTH_REL = posix.join(BRAIN_ROOT_REL, "truth");
  * of a switched machine, in the device state of a machine with no vault.
  */
 export const SWITCHED_SKILLS_DIR = "skills";
+/** Vault-relative folder of the skills on a machine whose brain is kept as files. */
+export const BRAIN_SKILLS_REL = posix.join(BRAIN_ROOT_REL, "skills");
+/** The file that makes a folder a skill. */
+export const SKILL_FILE_NAME = "SKILL.md";
 /**
  * Knowledge-gap task notes: `Brain/gap-tasks/gap-<hash>.md` (A3 /
  * t_67d38036). Plain durable note files - never on the Hermes kanban board.
@@ -135,6 +139,8 @@ export const BRAIN_ANTICIPATORY_REL = posix.join(BRAIN_INTERNAL_STATE_REL, BRAIN
 export const BRAIN_BASES_REL = posix.join(BRAIN_ROOT_REL, "bases");
 /** Ingested source summary pages: `Brain/sources/src-<slug>.md` (v1.7.0). */
 export const BRAIN_SOURCES_REL = posix.join(BRAIN_ROOT_REL, "sources");
+/** Frontmatter `kind:` marker of a source page, the summary an ingest keeps of one source. */
+export const BRAIN_SOURCE_KIND = "brain-source";
 /** Cited research report pages: `Brain/reports/<date>-<slug>.md` (v1.7.0). */
 export const BRAIN_REPORTS_REL = posix.join(BRAIN_ROOT_REL, "reports");
 /** Source-distillation pages: `Brain/distillations/dist-<slug>.md` (t_2e2e959f). */
@@ -402,22 +408,6 @@ export const BRAIN_PAGE_LANES_REL: ReadonlyArray<string> = Object.freeze([
   BRAIN_REPORTS_REL,
   BRAIN_DISTILLATIONS_REL,
 ]);
-
-/**
- * One path segment folded the way a case-insensitive filesystem reads it
- * (macOS APFS/HFS+ by default, NTFS): case-folded, with the trailing dots
- * and spaces Windows drops from a name removed. A wall that compares
- * segments must compare the folded forms, or `brain/`, `BRAIN/`, and
- * `Brain./` walk past a check that only knew `Brain/` while the
- * filesystem opens the same directory. Folding is conservative on a
- * case-sensitive filesystem - a user folder that differs from a Brain
- * directory only by case is refused too - which is the right side of the
- * trade for a machinery wall.
- */
-function foldSegment(segment: string): string {
-  // Not from inside a run: a long one would be scanned once from each of its characters.
-  return segment.replace(/(?<![. ])[. ]+$/u, "").toLowerCase();
-}
 
 /**
  * The segments of a vault-relative path under the Brain root, or `null`

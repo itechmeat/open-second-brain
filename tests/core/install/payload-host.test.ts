@@ -41,6 +41,7 @@ import {
   payloadAsWritten,
   payloadForHost,
   writtenToolProfile,
+  ownCommand,
 } from "../../../src/core/install/payload-host.ts";
 import { buildPayload } from "../../../src/core/install/payload.ts";
 import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/paths/index.ts";
@@ -216,5 +217,17 @@ describe("the profile question distinguishes its two nulls", () => {
     expect(resolved).not.toBeNull();
     expect(resolved!.value).toBeNull();
     expect(resolved!.origin).toBe("default");
+  });
+});
+
+describe("a command is ours by the program and what stands behind it", () => {
+  const ARGS = ["run", "/opt/open-second-brain/bin/o2b.js", "mcp", "--vault", "/srv/brain"];
+  test.each([
+    ["/usr/local/bin/bun", true],
+    ["C:\\Users\\u\\bun.exe", true],
+    ["/home/u/bin/bun-with-proxy", false],
+    ["/home/u/bin/bunny", false],
+  ])("%s", (command, ours) => {
+    expect(ownCommand(command, ARGS)).toBe(ours);
   });
 });

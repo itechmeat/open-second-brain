@@ -7,7 +7,12 @@
 
 import { posix } from "node:path";
 import { everyArtifactRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
-import { logEntriesAtReach, logEntryAtReach } from "../brain/log-events-at-reach.ts";
+import {
+  logEntriesAtReach,
+  logEntryAtReach,
+  textShown,
+  withoutPrivateEntries,
+} from "../brain/log-events-at-reach.ts";
 import { computeAgentSummary } from "./digest-agent-summary.ts";
 import { findMergeCandidates } from "../rules/merge-candidates.ts";
 import { computeMostApplied } from "../rules/most-applied.ts";
@@ -20,7 +25,7 @@ import {
   loadActiveMostAppliedSafe,
   loadIntegrityConfigSafe,
 } from "../brain/policy/config-exports.ts";
-import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
+import { brainArtifactSlug, normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import { parseRetiredMeta } from "../rules/preference.ts";
 import {
   collectPreferences,
@@ -40,7 +45,7 @@ import {
   BRAIN_RETIRED_REASON,
 } from "../brain/types.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
-import type { BrainRetired } from "../brain/types.ts";
+import type { BrainPreference, BrainRetired } from "../brain/types.ts";
 import type {
   DigestReplay,
   DigestData,
@@ -70,6 +75,7 @@ export function collectDigestData(
   storePagesIn: import("../rules/index.ts").RulesPagesGroup["storePagesIn"],
   configPath: string,
   policy: import("./digest-types.ts").RenderDigestOptions["policy"],
+  ruleShown?: import("./digest-types.ts").RenderDigestOptions["ruleShown"],
 ): DigestData {
   requirePolicyOperations(
     policy,
@@ -95,7 +101,20 @@ export function collectDigestData(
 
   // 1. Iterate preferences/ for unconfirmed (created_at in window) and
   //    confirmed (confirmed_at in window).
-  const preferences = readAllPreferences(vault, agentScope, refs, configPath, settings);
+  const stored = readAllPreferences(vault, agentScope, refs, configPath, settings);
+  // The rules with a use this reader may not see: their figures differ from the stored ones.
+  const recounted = new Set<string>();
+  const shownRule = <T extends BrainPreference | BrainRetired>(rule: T): T => {
+    if (ruleShown === undefined) return rule;
+    const shown = ruleShown(rule);
+    const isSame =
+      shown.applied_count === rule.applied_count &&
+      shown.violated_count === rule.violated_count &&
+      shown.last_evidence_at === rule.last_evidence_at;
+    if (!isSame) recounted.add(brainArtifactSlug(rule.id));
+    return shown;
+  };
+  const preferences = stored.map(({ pref, path }) => ({ pref: shownRule(pref), path }));
   const new_unconfirmed: DigestJsonNewUnconfirmed[] = [];
   const confirmed: DigestJsonConfirmed[] = [];
 
@@ -125,7 +144,9 @@ export function collectDigestData(
 
   // 2. Iterate retired/ for entries retired in window.
   const retiredEntries: DigestJsonRetired[] = [];
-  const retiredAll = readAllRetired(vault, agentScope, refs, configPath, settings);
+  const retiredAll = readAllRetired(vault, agentScope, refs, configPath, settings).map(
+    ({ ret, path }) => ({ ret: shownRule(ret), path }),
+  );
   for (const { ret, path } of retiredAll) {
     void path;
     if (inWindow(ret.retired_at)) {
@@ -150,7 +171,8 @@ export function collectDigestData(
   const idToPrinciple = new Map<string, string>();
   for (const { pref } of preferences) idToPrinciple.set(pref.id, pref.principle);
   for (const { ret } of retiredAll) idToPrinciple.set(ret.id, ret.principle);
-  const logEntries = logEntriesAtReach(refs, readLogsInWindow(vault, since, until));
+  const logged = readLogsInWindow(vault, since, until);
+  const logEntries = logEntriesAtReach(refs, logged);
   // A shift or contradiction line is one string naming its preference
   // inside other text, so the event-level filter above cannot resolve it;
   // the parsed id is asked on its own. The id resolves through the Brain
@@ -162,9 +184,17 @@ export function collectDigestData(
     gatedOwnerScopeView(vault, agentScope, configPath, settings),
     refs,
   );
-  const confidenceShifts = extractConfidenceShifts(logEntries, idToPrinciple).filter((row) =>
-    scopedRefs.visible(row.id),
-  );
+  // Both bands of a shift were worked out from every use of the rule, so a row
+  // of the log tells them to no reader from afar. Here they are told of a rule
+  // that has no use withheld from the reader, without the counts of that time.
+  const isAfar = refs.withholdsPrivate === true;
+  const confidenceShifts = extractConfidenceShifts(
+    withoutPrivateEntries(logged, isAfar),
+    idToPrinciple,
+    (text, at) => textShown(refs, text, at),
+  )
+    .filter((row) => scopedRefs.visible(row.id) && !recounted.has(brainArtifactSlug(row.id)))
+    .map((row) => (isAfar ? { ...row, applied_count: null, violated_count: null } : row));
   const contradictions = extractContradictions(logEntries, idToPrinciple).filter((row) =>
     scopedRefs.visible(row.id),
   );
@@ -182,6 +212,7 @@ export function collectDigestData(
   const backlinkIndex = policy.buildBacklinkIndex(vault, undefined, {
     policy: { storePagesIn },
     withholdsPrivate: refs.withholdsPrivate === true,
+    refs,
   });
   const inbound = (id: string): number => visibleBacklinkCount(backlinkIndex, id, refs);
   const top_referenced = pickTopReferenced(inbound, preferences);
@@ -240,6 +271,7 @@ export function collectDigestData(
     windowDays: mostAppliedWindowDays,
     limit: mostAppliedLimit,
     withholdsPrivate: refs.withholdsPrivate === true,
+    refs,
   }).map((e) => ({
     id: e.preference.id,
     principle: e.preference.principle,
@@ -475,6 +507,7 @@ export function daysStaleFor(ret: BrainRetired): number | null {
 export function extractConfidenceShifts(
   entries: ReadonlyArray<BrainLogEntry>,
   idToPrinciple: ReadonlyMap<string, string>,
+  isShown: (text: string, at: string) => boolean = () => true,
 ): ReadonlyArray<DigestJsonConfidenceShift> {
   const out: DigestJsonConfidenceShift[] = [];
   for (const e of entries) {
@@ -484,6 +517,7 @@ export function extractConfidenceShifts(
     const shifts = e.body["confidence_shifts"];
     if (Array.isArray(shifts)) {
       for (const raw of shifts) {
+        if (!isShown(raw, e.timestamp)) continue;
         const parsed = parseShiftLine(raw, idToPrinciple);
         if (parsed) out.push(parsed);
       }

@@ -39,7 +39,8 @@ export async function cmdBrainWrites(argv: string[]): Promise<number> {
   const { flags } = parse(rest, {
     vault: { type: "string" },
     agent: { type: "string" },
-    device: { type: "string" },
+    // A blank device is a value: the records without one. Pruning reads none.
+    device: { type: "string", ...(sub === "prune-images" ? {} : { blank: true as const }) },
     path: { type: "string" },
     since: { type: "string" },
     until: { type: "string" },

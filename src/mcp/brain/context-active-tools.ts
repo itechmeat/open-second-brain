@@ -39,6 +39,7 @@ import type { BrainConfig } from "../../core/brain/types.ts";
 import { openRules } from "../../core/rules/index.ts";
 import type { RegenerateActiveResult } from "../../core/rules/index.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
+import { GATE_MODE } from "../../core/integrity/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { parseFrontmatter, parseFrontmatterText } from "../../core/vault.ts";
 import { withoutPrivateParts } from "../../core/redactor.ts";
@@ -57,8 +58,9 @@ import {
   openRulePolicy,
 } from "../tool-contract.ts";
 import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
+import type { ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { deliveryView } from "./reach-events.ts";
+import { deliveryView, requestRefView, rulesShown } from "./reach-events.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import {
@@ -195,10 +197,9 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // is the always-loaded path, so the full `maintenance_debt` derivation
   // on `computeBrainStatus` never runs here.
   const reach = contextReach(ctx);
-  const maintenanceOverdue = computeMaintenanceOverdueFlag(
-    vault,
-    reach === TRANSPORT_REACH.local ? {} : { refs: reachView(vault, reach) },
-  );
+  const atReach: { readonly refs?: ArtifactRefView } =
+    reach === TRANSPORT_REACH.local ? {} : { refs: reachView(vault, reach) };
+  const maintenanceOverdue = computeMaintenanceOverdueFlag(vault, atReach);
 
   // The operator's standing rules, resolved before anything else this
   // surface assembles - INCLUDING the no-Brain return below. `brain_context`
@@ -291,31 +292,46 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // and stamped with the generation already on disk. A token that may only
   // read always gets the render: nothing above brought the file up to date.
   if (!error) {
-    const readable = readableAtContextReachOrUndefined(ctx);
-    const reader = {
-      policy,
-      ...(readable !== undefined ? { readable } : {}),
-      restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
-      ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),
-    };
-    if (readOnly) {
-      try {
-        const render = renderActiveForReader(
-          vault,
-          { ...reader, unrefreshed: true },
-          ctx.configPath ?? defaultConfigPath(),
-        );
+    let isNarrowed = true;
+    try {
+      const configPath = ctx.configPath ?? defaultConfigPath();
+      // The name of the caller may be what cannot be read below: with an
+      // enforced owner scope it could be anyone.
+      const gate = policy.loadIntegrityConfigSafe(vault, configPath).owner_scope_delivery;
+      isNarrowed = contextReach(ctx) !== TRANSPORT_REACH.local || gate === GATE_MODE.fail;
+      const readable = readableAtContextReachOrUndefined(ctx);
+      // With a vault the uses are judged by the owner gate too, as in
+      // `brain_query`; with none every page is a store record.
+      const judge = atReach.refs !== undefined && vault !== null ? requestRefView(ctx) : null;
+      const refs = judge ?? atReach.refs;
+      const reader = {
+        policy,
+        ...(readable !== undefined ? { readable } : {}),
+        restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
+        ...(refs === undefined ? {} : { refs, ...(await rulesShown(false, refs, vault)) }),
+        ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),
+      };
+      isNarrowed = readerNarrowsActive(vault, reader, configPath);
+      if (readOnly) {
+        const render = renderActiveForReader(vault, { ...reader, unrefreshed: true }, configPath);
         content = render.document;
         counts = render.counts;
         const stamp = parseFrontmatterText(content)[0]["generated_at"];
         if (typeof stamp === "string" && stamp.trim().length > 0) generatedAt = stamp;
-      } catch (err) {
-        error = (err as Error)?.message ?? String(err);
+      } else if (isNarrowed) {
+        const narrowed = renderActiveForReader(vault, reader, configPath);
+        content = narrowed.document;
+        counts = narrowed.counts;
       }
-    } else if (readerNarrowsActive(vault, reader, ctx.configPath ?? defaultConfigPath())) {
-      const narrowed = renderActiveForReader(vault, reader, ctx.configPath ?? defaultConfigPath());
-      content = narrowed.document;
-      counts = narrowed.counts;
+    } catch (err) {
+      error = (err as Error)?.message ?? String(err);
+      // What was read above is the file of every reader, which one with a digest
+      // of its own may not see. Any other keeps it beside the error.
+      if (isNarrowed) {
+        content = "";
+        counts = EMPTY_CONTEXT_COUNTS;
+        generatedAt = null;
+      }
     }
   }
 

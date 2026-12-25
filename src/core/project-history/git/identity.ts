@@ -64,5 +64,5 @@ export function gitDigestPath(vault: string, key: string): string {
  */
 export function gitDigestIsPrivate(vault: string, key: string): boolean {
   const digest = gitDigestPath(vault, key);
-  return existsSync(digest) && isPrivatePageFile(digest);
+  return existsSync(digest) && isPrivatePageFile(digest, vault);
 }

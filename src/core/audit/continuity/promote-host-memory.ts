@@ -49,7 +49,7 @@ import { DEFAULT_BRAIN_CONFIG } from "../../brain/policy/defaults.ts";
 import { appendLogEvent } from "../../brain/log.ts";
 import { BRAIN_PREFERENCES_REL } from "../../brain/path-constants.ts";
 import { preferencePath, retiredPath } from "../../brain/paths.ts";
-import { vaultRelative } from "../../path-safety.ts";
+import { refusalOfWriters, vaultRelative } from "../../path-safety.ts";
 import { TagSyntaxError } from "../../text/index.ts";
 import { isoSecond } from "../../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
@@ -619,6 +619,14 @@ export function promoteHostMemory(
     mkdirSync(join(opts.vault, BRAIN_PREFERENCES_REL), { recursive: true });
   }
   for (const { plan, body: freshBody, sha256, slug } of filesToWrite) {
+    // A page closed to writers is named and stays; the others are written.
+    const refusal = storeOnly
+      ? null
+      : refusalOfWriters(opts.vault, preferencePath(opts.vault, slug));
+    if (refusal !== null) {
+      skipped.push({ id: plan.basename, reason: refusal });
+      continue;
+    }
     let finalBody = freshBody;
     if (plan.action === "UPDATE") {
       // Preserve evidence fields by merging frontmatter: the page, or the
@@ -655,9 +663,9 @@ export function promoteHostMemory(
   const didSomething = applied.length > 0 || conflicts.length > 0;
   if (didSomething) {
     const counts = {
-      created: plans.filter((p) => p.action === "CREATE").length,
-      updated: plans.filter((p) => p.action === "UPDATE").length,
-      recreated: plans.filter((p) => p.action === "RECREATE").length,
+      created: applied.filter((p) => p.action === "CREATE").length,
+      updated: applied.filter((p) => p.action === "UPDATE").length,
+      recreated: applied.filter((p) => p.action === "RECREATE").length,
       skipped_unchanged: skippedUnchanged.length,
       skipped: skipped.length,
       conflicts: conflicts.length,

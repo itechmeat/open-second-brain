@@ -49,7 +49,7 @@ import {
 import { shardedFileName } from "../paths/index.ts";
 import { withConfigFile } from "../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
-import { ensureInsideVault } from "../path-safety.ts";
+import { assertOutsideCore, ensureInsideVault } from "../path-safety.ts";
 import { acquireLockSync } from "./sync-lockfile.ts";
 import { isoSecondAt } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
@@ -342,8 +342,9 @@ function rememberUnderConfig(vault: string | null, input: RememberKeyInput): Rem
 
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
-  mkdirSync(join(vault, IDEMPOTENCY_REL), { recursive: true });
   const shardPath = idempotencyLogPath(vault, month);
+  assertOutsideCore(vault, shardPath);
+  mkdirSync(join(vault, IDEMPOTENCY_REL), { recursive: true });
   const handle = acquireLockSync(shardPath);
   let inserted: IdempotencyRecord | undefined;
   try {

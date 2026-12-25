@@ -20,7 +20,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -206,6 +206,8 @@ function normalise(f: Fixture, text: string): string {
 interface ContextPayload {
   readonly content: string;
   readonly counts: { readonly confirmed: number; readonly most_applied_30d: number };
+  readonly error?: string;
+  readonly pinned?: unknown;
 }
 
 /** The tool's JSON payload, unwrapped from the MCP text envelope. */
@@ -327,4 +329,52 @@ describe("the active digest treats a withheld preference as absent at remote rea
       expect(text).toContain(visible ? "## Confirmed (2)" : "## Confirmed (1)");
     });
   }
+
+  test("the figures of a rule leave out a use beside another owner's page", async () => {
+    const f = fixture(false);
+    confirmed(f.vault, "foreign", "A rule of another owner.", OTHER_AGENT);
+    writeFileSync(
+      brainConfigPath(f.vault),
+      `schema_version: 1\nintegrity:\n  owner_scope_delivery: ${GATE_MODE.fail}\n`,
+    );
+    for (const [timestamp, note] of [
+      ["2026-05-02T00:00:00Z", "beside [[pref-foreign]]"],
+      [FIXTURE_EVENT_AT, "beside [[pref-foreign]]"],
+    ] as const) {
+      const body = { preference: "[[pref-shared]]", result: "applied", artifact: "[[a]]", note };
+      const eventType = BRAIN_LOG_EVENT_KIND.applyEvidence;
+      appendLogEvent(f.vault, { timestamp, eventType, body }, { deviceId: "" });
+    }
+    const { content, counts } = await contextPayload(f, TRANSPORT_REACH.remote);
+    expect(content).toContain("confidence: low (0.00)");
+    expect(counts.most_applied_30d).toBe(0);
+    expect(await resource(f, TRANSPORT_REACH.remote)).toContain("confidence: low (0.00)");
+  });
+
+  test("unreadable settings cost a remote caller the digest but not the answer, and the owner neither", async () => {
+    const f = fixture(true);
+    await context(f, TRANSPORT_REACH.local);
+    // The digest is read by then; who may see what of it stands in the settings.
+    rmSync(f.configPath);
+    mkdirSync(f.configPath);
+    const error = expect.stringContaining("failed to read plugin config");
+    const remote = await contextPayload(f, TRANSPORT_REACH.remote);
+    // The file it was made from holds the withheld rule, so nothing of it is served.
+    expect(remote).toMatchObject({ error, counts: { confirmed: 0 } });
+    expect(remote.content).not.toContain("Prefer short sentences.");
+    expect(remote.content).not.toContain(MARKER);
+    expect(remote.pinned).toBeDefined();
+    // The owner may see all of it, and keeps it beside the error.
+    const local = await contextPayload(f, TRANSPORT_REACH.local);
+    expect(local).toMatchObject({ error, counts: { confirmed: 2 } });
+    expect(local.content).toContain(MARKER);
+    // With an enforced owner scope a caller nobody can name may be any of them.
+    writeFileSync(
+      brainConfigPath(f.vault),
+      `schema_version: 1\nintegrity:\n  owner_scope_delivery: ${GATE_MODE.fail}\n`,
+    );
+    const unnamed = await contextPayload(f, TRANSPORT_REACH.local);
+    expect(unnamed).toMatchObject({ error, counts: { confirmed: 0 } });
+    expect(unnamed.content).not.toContain(MARKER);
+  });
 });

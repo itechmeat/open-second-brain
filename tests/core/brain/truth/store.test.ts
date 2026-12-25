@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -59,6 +59,19 @@ function append(
 }
 
 describe("appendClaimEvent", () => {
+  test("adds no line where the state file is a link into a key folder", () => {
+    const shard = append().path;
+    const before = readFileSync(shard, "utf8");
+    const state = truthStatePath(vault);
+    rmSync(state, { force: true });
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(join(vault, ".ssh", "state.json"), "{}\n");
+    symlinkSync(join(vault, ".ssh", "state.json"), state);
+    expect(() => append({ value: "Acme" })).toThrow("lies in a version control or key folder");
+    expect(readFileSync(shard, "utf8")).toBe(before);
+    expect(readFileSync(join(vault, ".ssh", "state.json"), "utf8")).toBe("{}\n");
+  });
+
   test("appends one JSONL line to the device shard and normalizes identity", () => {
     const written = append({ entity: "  Alice   Mason ", aspect: " Employer " });
     expect(written.path).toBe(claimShardPath(vault, resolveDeviceId));
@@ -201,6 +214,52 @@ describe("sweepClaimEvents", () => {
     const { events } = readClaimEvents(vault);
     expect(events.map((e) => e.value)).toEqual(["v3", "v4"]);
     expect(readTruthState(vault)!.events).toBe(2);
+  });
+
+  test("a shard in a key folder is left out and named, and the pass goes on", () => {
+    for (let i = 0; i < 3; i++) append({ ts: `2026-06-0${i + 1}T10:00:00Z`, value: `v${i}` });
+    const own = claimShardPath(vault, resolveDeviceId);
+    const key = join(vault, ".ssh", "keep.jsonl");
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(key, readFileSync(own, "utf8"));
+    symlinkSync(key, join(truthDir(vault), "claims.other-device.jsonl"));
+    const before = readFileSync(key, "utf8");
+    rmSync(truthStatePath(vault), { force: true });
+    expect(sweepClaimEvents(vault, { maxEvents: 1 })).toEqual({
+      removed: 2,
+      kept: 1,
+      refused: [
+        {
+          path: "Brain/truth/claims.other-device.jsonl",
+          reason: expect.stringContaining("lies in a version control or key folder"),
+        },
+      ],
+    });
+    expect(readFileSync(key, "utf8")).toBe(before);
+    expect(readFileSync(own, "utf8").trimEnd().split("\n")).toHaveLength(1);
+    expect(existsSync(truthStatePath(vault))).toBe(true);
+  });
+
+  test("a derived state in a key folder is left and named", () => {
+    append();
+    mkdirSync(join(vault, ".ssh"));
+    writeFileSync(join(vault, ".ssh", "state"), "key\n");
+    rmSync(truthStatePath(vault), { force: true });
+    symlinkSync(join(vault, ".ssh", "state"), truthStatePath(vault));
+    const outcome = sweepClaimEvents(vault, {});
+    expect(outcome.refused).toHaveLength(1);
+    expect(readFileSync(join(vault, ".ssh", "state"), "utf8")).toBe("key\n");
+  });
+
+  test("a derived state that cannot be resolved is named with that reason", () => {
+    append();
+    const state = truthStatePath(vault);
+    rmSync(state, { force: true });
+    symlinkSync(join(truthDir(vault), "loop"), state);
+    symlinkSync(state, join(truthDir(vault), "loop"));
+    const [refused] = sweepClaimEvents(vault, {}).refused ?? [];
+    expect(refused?.reason).toContain("cannot be resolved on disk (ELOOP)");
+    expect(refused?.reason).not.toContain("key folder");
   });
 
   test("default cap is generous", () => {

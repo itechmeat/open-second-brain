@@ -70,6 +70,8 @@ const {
 const {
   holdsControlCharacter,
   installedO2bCommand,
+  LAUNCHD_IN_PROGRESS,
+  LAUNCHD_NO_SERVICE,
   PULSE_WATCH_AUTO_ENV,
   pulseWatchUnitEnvironment,
   runtimeDirOf,
@@ -378,12 +380,6 @@ export function renderNetworkServerAgent(
     "",
   ].join("\n");
 }
-
-/** What `launchctl bootout` answers while the end is under way. */
-const LAUNCHD_IN_PROGRESS = 36;
-
-/** What `launchctl print` answers for an agent launchd does not know. */
-const LAUNCHD_NO_SERVICE = 113;
 
 function launchdManager(host: McpHttpHost): Manager {
   const { runner } = host;

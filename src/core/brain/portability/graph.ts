@@ -41,7 +41,7 @@ import {
 } from "../../graph/frontmatter-relations.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
-import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { BRAIN_ROOT_REL, inCoreFolder } from "../../fs/index.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { isUnderBrainRoot } from "../paths.ts";
 import { atomicWriteFileSync, isFileDrift, isViewPageFile } from "../../fs-atomic.ts";
@@ -468,7 +468,9 @@ export function importVaultGraph(
     // Windows). A second read after containment checks where the bytes
     // actually land, so a vault folder that is a symlink into `Brain/`
     // does not carry the write past the lexical check.
-    if (isUnderBrainRoot(relPath)) {
+    // A folder of the fixed core (version control, keys) takes no page
+    // either, by name or through such a link.
+    if (isUnderBrainRoot(relPath) || inCoreFolder(relPath)) {
       result.rejected.push(node.path);
       continue;
     }
@@ -488,7 +490,7 @@ export function importVaultGraph(
     } catch {
       landsAt = null;
     }
-    if (landsAt === null || isUnderBrainRoot(landsAt)) {
+    if (landsAt === null || isUnderBrainRoot(landsAt) || inCoreFolder(landsAt)) {
       result.rejected.push(node.path);
       continue;
     }
@@ -542,7 +544,17 @@ export function importVaultGraph(
       }
       continue;
     }
-    mkdirSync(dirname(path), { recursive: true });
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code ?? "unknown error";
+      result.rejected.push(node.path);
+      result.unreadablePages.push({
+        path: node.path,
+        reason: `the folder of the page could not be made (${code})`,
+      });
+      continue;
+    }
     // A note another writer made since the look above is not the import's to
     // replace; it is named, and the import goes on.
     const text = formatFrontmatter(...relationsAsLinks(stub, body, () => true));

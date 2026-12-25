@@ -7,9 +7,9 @@ import { lanePlaceOf } from "../store/lane-paths.ts";
 import { opaqueFields } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
-import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { BRAIN_ROOT_REL, inCoreFolder } from "../fs/index.ts";
 
-import { ensureInsideVault } from "../path-safety.ts";
+import { ensureInsideVault, realVaultRelative } from "../path-safety.ts";
 import { rebuildProceduralHints } from "./procedural-hints.ts";
 import {
   readProceduralState,
@@ -397,6 +397,15 @@ function collectEntries(vault: string, roots: ReadonlyArray<string>): Procedural
   for (const root of roots) {
     const safeRoot = ensureInsideVault(root, vault);
     if (!lanePageExists(vault, safeRoot)) continue;
+    // The walk follows no link, but its root may be one into the fixed core.
+    let landsAt: string | null;
+    try {
+      landsAt = realVaultRelative(vault, relative(vault, safeRoot));
+    } catch {
+      // macOS resolves no folder it may not read; the walk skips such a one too.
+      continue;
+    }
+    if (inCoreFolder(landsAt ?? "")) continue;
 
     for (const filePath of walkMarkdown(vault, safeRoot)) {
       const rel = toVaultRelative(vault, filePath);
@@ -484,6 +493,7 @@ function walkMarkdown(vault: string, root: string): string[] {
 
   while (stack.length > 0) {
     const dir = stack.pop()!;
+    if (inCoreFolder(relative(vault, dir))) continue;
     let names: string[];
     try {
       names = readdirSync(dir);

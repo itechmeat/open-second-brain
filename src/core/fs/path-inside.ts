@@ -19,6 +19,8 @@ import {
   win32,
 } from "node:path";
 
+import { CORE_FOLDERS } from "./vault-layout.ts";
+
 function pathsFor(platform: string): typeof posix {
   return platform === "win32" ? win32 : posix;
 }
@@ -45,6 +47,36 @@ export function resolveLinks(path: string, platform: string): string {
   }
 }
 
+/**
+ * One path segment folded the way a case-insensitive filesystem reads it
+ * (macOS APFS/HFS+ by default, NTFS): case-folded, with the trailing dots
+ * and spaces Windows drops from a name removed. A wall that compares
+ * segments must compare the folded forms, or `brain/`, `BRAIN/`, and
+ * `Brain./` walk past a check that only knew `Brain/` while the
+ * filesystem opens the same directory. Folding is conservative on a
+ * case-sensitive filesystem - a user folder that differs from a Brain
+ * directory only by case is refused too - which is the right side of the
+ * trade for a machinery wall.
+ */
+export function foldSegment(segment: string): string {
+  // Not from inside a run: a long one would be scanned once from each of its characters.
+  // Over the capitals: two small letters may share one, and such a file system reads them as one.
+  return segment
+    .replace(/(?<![. ])[. ]+$/u, "")
+    .toUpperCase()
+    .toLowerCase();
+}
+
+/**
+ * Whether a vault-relative path, with either separator, is a folder of the
+ * fixed core or lies in one, in any case and with trailing dots or spaces:
+ * where the file system ignores them, `.SSH` is another spelling of the same
+ * folder.
+ */
+export function inCoreFolder(rel: string): boolean {
+  return rel.split(/[\\/]/).some((segment) => CORE_FOLDERS.includes(foldSegment(segment)));
+}
+
 /** Platforms whose default filesystems compare names without case (NTFS, APFS, HFS+). */
 const CASE_INSENSITIVE_PLATFORMS: ReadonlySet<string> = new Set(["win32", "darwin"]);
 
@@ -55,13 +87,22 @@ const CASE_INSENSITIVE_PLATFORMS: ReadonlySet<string> = new Set(["win32", "darwi
  * case-sensitive macOS volume that only errs towards "inside".
  */
 export function isPathInside(child: string, parent: string, platform: string): boolean {
+  return relativeInside(child, parent, platform) !== null;
+}
+
+/**
+ * `child` relative to `parent` where {@link isPathInside} holds, else `null`:
+ * empty for `parent` itself, and in folded case where the platform ignores
+ * it, so it answers for names and is not a path to open.
+ */
+export function relativeInside(child: string, parent: string, platform: string): string | null {
   const paths = pathsFor(platform);
   const fold = (p: string): string =>
     CASE_INSENSITIVE_PLATFORMS.has(platform) ? p.toLowerCase() : p;
   const rel = paths.relative(fold(paths.resolve(parent)), fold(paths.resolve(child)));
   // `..` only as a whole segment: `..store` is a child named "..store".
   const escapes = rel === ".." || rel.startsWith(`..${paths.sep}`);
-  return rel === "" || (!escapes && !paths.isAbsolute(rel));
+  return escapes || paths.isAbsolute(rel) ? null : rel;
 }
 
 /**
@@ -113,7 +154,7 @@ export function landingPath(path: string): string {
  * link. A link inside the target is followed before a `..` after it, as the
  * operating system does.
  */
-function linkTargetOf(path: string): string | null {
+export function linkTargetOf(path: string): string | null {
   try {
     const target = readlinkSync(path);
     const { root } = parse(target);

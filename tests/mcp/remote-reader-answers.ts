@@ -19,7 +19,7 @@
  * `never` is asked as well as read.
  */
 
-import { WORDS, type RemoteReaderVault } from "./remote-reader-fixture.ts";
+import { MARKS, WORDS, type RemoteReaderVault } from "./remote-reader-fixture.ts";
 
 type Args = Record<string, unknown>;
 
@@ -142,7 +142,13 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_design_note: { lists: [{ topic: WORDS }] },
   brain_diarize: { pages: [(name) => ({ entity: name })] },
   brain_distill_source: {
-    pages: [(name) => ({ source_path: note(name), claims: [{ text: WORDS }] })],
+    pages: [
+      // Asked once: what the first call files from a marked page is held like the page.
+      (name) => ({
+        source_path: note(name),
+        claims: [{ text: WORDS }, { text: `"${WORDS}"`, block: "^seen" }],
+      }),
+    ],
   },
   brain_doctor: { lists: [{}] },
   brain_dream: { lists: [{ action: "run", dry_run: true }] },
@@ -159,7 +165,7 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_health: { lists: [{}] },
   brain_hygiene: {
     test: "hygiene-members-reach.test.ts",
-    asks: [{ mode: "scan", detectors: ["tags", "frontmatter-tags", "capture-scope"] }],
+    asks: [{ mode: "scan", detectors: ["tags", "frontmatter-tags", "capture-scope", "freshness"] }],
   },
   brain_idea_discovery: { lists: [{}] },
   brain_idea_lineage: { pages: [(name) => ({ id: rule(name) })] },
@@ -177,6 +183,13 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
         source_path: note(name),
         summary: "A summary",
         entities: [{ category: "people", name: `Somebody ${name}` }],
+      }),
+      // A count is refused for a page that is nowhere, so for these in the same words.
+      (name) => ({
+        source_path: note(name),
+        summary: "A summary",
+        entities: [{ category: "people", name: `Nobody ${name}` }],
+        lines_read: 1,
       }),
     ],
   },
@@ -289,7 +302,7 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_session_summary: { never: SESSIONS },
   brain_settings: { never: MACHINE },
   brain_skill_proposals: { lists: [{ operation: "page_candidates" }] },
-  brain_skill_rewrite_status: { never: COUNTS },
+  brain_skill_rewrite_status: { test: "private-skills-ways-around.test.ts" },
   brain_sources: { never: COUNTS },
   brain_stale_scan: { lists: [{}] },
   brain_status: { test: "brain-status-reach.test.ts" },
@@ -315,17 +328,16 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_write_session: { test: "brain-write-session.test.ts" },
   brain_writes: { lists: [{}], pages: [(name) => ({ path: note(name) })] },
   get_skill: {
-    never: MACHINE,
-    silent: "answers a file of an installed skill, and the machine of the test has none",
+    pages: [(name) => ({ name }), (name) => ({ name, file_path: "guide.md" })],
   },
-  list_skills: { never: MACHINE },
+  list_skills: { lists: [{}] },
   schema_apply_mutations: { never: MACHINE },
   schema_inspect: { test: "schema-counts-reach.test.ts" },
   second_brain_capabilities: { never: MACHINE },
   second_brain_query: { lists: [{}] },
   second_brain_status: { never: COUNTS },
   second_brain_wiring: { never: MACHINE },
-  skills_attach: { never: MACHINE },
+  skills_attach: { lists: [{ query: Object.values(MARKS).join(" "), max_skills: 10 }] },
   tool_hydrate: { never: MACHINE },
   vault_health: { never: COUNTS },
 };

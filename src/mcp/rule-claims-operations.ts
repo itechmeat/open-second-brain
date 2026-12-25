@@ -25,7 +25,9 @@ import type {
   NoteTargetPolicy,
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
+  SessionBindingPolicy,
   SessionSubmitPolicy,
+  SourcePageLookup,
   NotesLogGroup,
   NotesMarkersGroup,
   NotesPageIdsGroup,
@@ -123,11 +125,33 @@ export async function loadTransitionImport(): Promise<DreamPassMigration> {
   return { importLateWrites, repairLaneEntryIds };
 }
 
-/** The schema pack read and the write binding check the submit of a write session reads. */
-export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
+/**
+ * The lookup of the page a source already has, bound to what the caller may
+ * read. It loads the ingest, so only a session whose text calls itself a source
+ * page asks for it (`sessionNamesSourcePage`).
+ */
+export async function sourcePageLookup(
+  readable: ((rel: string) => boolean) | undefined,
+): Promise<SourcePageLookup> {
+  const { primarySourcePage } = await import("../core/sources/ingest/ingest.ts");
+  return (vault, claim) => primarySourcePage(vault, claim, readable);
+}
+
+/** The write binding check and the source page lookup the approval of a write session reads. */
+export async function sessionBindingOperations(
+  primarySourcePage: SourcePageLookup,
+): Promise<SessionBindingPolicy> {
   const { checkWriteBinding } = await policyGroups("binding");
+  return { checkWriteBinding, primarySourcePage };
+}
+
+/** What the submit of a write session reads: the operations of its commit and the schema pack read. */
+export async function sessionSubmitOperations(
+  primarySourcePage: SourcePageLookup,
+): Promise<SessionSubmitPolicy> {
+  const binding = await sessionBindingOperations(primarySourcePage);
   const claims = await (await import("../core/claims/index.ts")).openClaims().groups("schemaPack");
-  return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
+  return { ...binding, loadSchemaPack: claims.loadSchemaPack };
 }
 
 /** The view folder guard, the owner gate and the review disposition of a note write. */
@@ -457,6 +481,7 @@ export async function doctorReadOperations(): Promise<
     buildEntityIndex: claims.buildEntityIndex,
     conflictClaimants: claims.conflictClaimants,
     entityIndexOver: claims.entityIndexOver,
+    heldApart: claims.heldApart,
     ENTITY_CONFLICT_KIND: claims.ENTITY_CONFLICT_KIND,
     ENTITY_QUOTE_VARIANT_CAUSE: claims.ENTITY_QUOTE_VARIANT_CAUSE,
     ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
@@ -753,9 +778,11 @@ export async function hygieneScanOperations(): Promise<HygieneScanPort> {
   };
 }
 
-/** The hygiene scan of an operator snapshot, bound to its operations. */
-export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
-  const operations = await hygieneScanOperations();
+/** The hygiene scan of an operator snapshot, bound to its operations as `forReader` gives them. */
+export async function snapshotHygieneScan(
+  forReader: (operations: HygieneScanPort) => Promise<HygieneScanPort>,
+): Promise<SnapshotHygieneScan> {
+  const operations = await forReader(await hygieneScanOperations());
   const { runHygieneScan } = await (
     await import("../core/upkeep/index.ts")
   )

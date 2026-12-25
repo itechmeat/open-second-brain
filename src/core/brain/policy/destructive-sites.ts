@@ -388,14 +388,6 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "it went. Archiving it would preserve a fact the log already holds.",
     },
 
-    "src/core/upkeep/maintenance/journal.ts": {
-      calls: ["renameSync"],
-      recovery: UNARCHIVED_BRAIN,
-      reason:
-        "the tmp-plus-rename half of the journal cap sweep, which runs only while the " +
-        "maintenance lease is held. The rename is what makes the trim atomic - a reader " +
-        "sees either the full journal or the capped one, never a torn file.",
-    },
     "src/core/brain/secrets/store.ts": {
       calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_BRAIN,
@@ -477,8 +469,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         blastRadius: Object.freeze({ brainTopLevel: true, outsideBrainRoot: true }),
       }),
       reason:
-        "`removeFile` is reached only from `runDeletion`, which `deleteBySource` hands to " +
-        "`withDestructiveSnapshot` BY NAME - so the archive exists before any removal, but the " +
+        "`removeFile` is reached from `runDeletion`, which `deleteBySource` hands to " +
+        "`withDestructiveSnapshot` BY NAME, and from inside the gate calls of three others: the " +
+        "`--delete-linked` cascade of a note delete, the uninstall of a knowledge pack and the " +
+        "retirement of a document copy - so the archive exists before any removal, but the " +
         "census sees a helper rather than a gated block and this entry is that claim written " +
         "down. The one ungated call of `runDeletion` is the no-work branch, where the derived, " +
         "originals and manifest lists are all empty and the loops remove nothing. Recovery is " +
@@ -519,8 +513,8 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "the same inode, read under the note's lock, and a move that failed takes back the name " +
         "it made only while the source still holds the same bytes. A note lives outside `Brain/` by construction, which is why no archive covers " +
         "it and why the DELETE arm of the same module is behind the gate instead - including " +
-        "the `--delete-linked` cascade, whose extra unlinks all sit inside that one gate call " +
-        "and whose Brain-resident half the archive therefore does hold.",
+        "the `--delete-linked` cascade, whose derived pages go through `removeFile` of " +
+        "`core/sources/source-cleanup.ts` inside that one gate call and whose Brain-resident half the archive therefore does hold.",
     },
 
     "src/core/brain/notes/folder-lifecycle.ts": {
@@ -615,7 +609,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["renameSync", "rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write, and `removeTreeSync` repeats the recursive removal its caller declares for itself; callers pass guarded targets and no vault path is built here.",
+        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write, and `removeTreeSync` repeats the recursive removal its caller declares for itself; `replaceHostFile` writes or removes a settings or instruction file of an agent host, an instruction file in the vault included, only after a copy of it stands beside it, and removes a copy nothing needed; `moveAside` gives an entry another name and deletes nothing; callers pass guarded targets and no vault path is built here.",
     },
     "src/core/fs-lock.ts": {
       calls: ["rmdirSync", "unlinkSync"],
@@ -629,23 +623,11 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "uninstall removes the generated aider context sidecar and drops the host configuration block it owns; the sidecar is a rendered template at `<vault>/.open-second-brain/aider-context.md`, outside Brain, and holds no Brain page or user record.",
     },
-    "src/core/install/adapters/grok.ts": {
-      calls: ["rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
-      reason:
-        "uninstall removes the host hooks file that the adapter itself created in the Grok configuration directory; the file lives outside the vault and its removal follows the recorded install.",
-    },
-    "src/core/install/adapters/opencode.ts": {
-      calls: ["rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
-      reason:
-        "removes the host MCP configuration file once the adapter's block was the only content, and the plugin file it owns, on uninstall or when a stray directory or special file sits at the plugin path during install; all three live under the host configuration directory outside the vault.",
-    },
     "src/core/install/adapters/pi.ts": {
-      calls: ["rmSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "uninstall removes the recorded skill links that are still symbolic links, and install with `--force` removes a non-link entry at the link path after the same install refused it without `--force`; the paths are under the host skill directory outside the vault.",
+        "uninstall removes the recorded skill links that are still symbolic links, and install removes an old link once the new one is in its place; an entry that is no link is moved aside, only with `--force`, and moved back when no link can be made; the paths are under the host skill directory outside the vault.",
     },
     "src/core/maintenance/dependency-tree.ts": {
       calls: ["renameSync", "rmSync"],

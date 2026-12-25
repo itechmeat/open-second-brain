@@ -127,8 +127,8 @@ describe("auditWritebackContractFile", () => {
   });
 
   test("a read file records the basenames its @import lines reference", () => {
-    // Claude Code's memory-import syntax: a line starting with `@` followed
-    // by a path. The audit only records what it matched - the referenced
+    // The memory-import syntax: a line starting with `@` followed by a
+    // path. The audit only records what it matched - the referenced
     // basenames - and the shadow resolver compares those against the
     // contract file's basename.
     const path = join(tmp, "CLAUDE.md");
@@ -316,28 +316,42 @@ describe("resolveShadowedInstructionContracts", () => {
    * nowhere on disk.
    */
 
-  test("a bare CLAUDE.md beside a conforming AGENTS.md shadows claude-code, naming both paths", () => {
-    const claude = join(tmp, "CLAUDE.md");
-    writeFileSync(claude, "# Claude\n\nplain instructions, no managed block\n");
+  test("a bare GEMINI.md beside a conforming AGENTS.md shadows gemini-cli, naming both paths", () => {
+    const gemini = join(tmp, "GEMINI.md");
+    writeFileSync(gemini, "# Gemini\n\nplain instructions, no managed block\n");
     const agents = join(tmp, "AGENTS.md");
     writeFileSync(agents, `# W\n\n${CONFORMING_BLOCK}\n`);
     const shadows = resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
     expect(shadows).toEqual([
       {
-        host: "claude-code",
-        readsPath: claude,
+        host: "gemini-cli",
+        readsPath: gemini,
         contractPath: agents,
         contractFinding: WRITEBACK_CONTRACT_FINDING.conforming,
       },
     ]);
   });
 
+  test("a contract in GEMINI.md alone is shadowed for claude-code by a bare CLAUDE.md", () => {
+    const claude = join(tmp, "CLAUDE.md");
+    writeFileSync(claude, "# Claude\n\nplain instructions, no managed block\n");
+    const gemini = join(tmp, "GEMINI.md");
+    writeFileSync(gemini, `# W\n\n${CONFORMING_BLOCK}\n`);
+    const shadows = () => resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
+    expect(shadows().map((s) => [s.host, s.readsPath, s.contractPath])).toEqual([
+      ["claude-code", claude, gemini],
+    ]);
+    // With the contract in AGENTS.md the audit of Claude Code's own files answers instead.
+    writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
+    expect(shadows()).toEqual([]);
+  });
+
   test("the shadow triple carries the contract side's finding", () => {
     // The row's advice depends on the contract side's condition: a block
     // that was installed and then broken must not be worded as a contract
     // worth copying.
-    const claude = join(tmp, "CLAUDE.md");
-    writeFileSync(claude, "plain\n");
+    const gemini = join(tmp, "GEMINI.md");
+    writeFileSync(gemini, "plain\n");
     const agents = join(tmp, "AGENTS.md");
     writeFileSync(agents, `${DEFAULT_BEGIN_MARKER}\nhalf a block\n`);
     const malformed = resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
@@ -347,8 +361,8 @@ describe("resolveShadowedInstructionContracts", () => {
   });
 
   test("a block in any carried state shadows: conforming, malformed and clause-incomplete", () => {
-    const claude = join(tmp, "CLAUDE.md");
-    writeFileSync(claude, "plain\n");
+    const gemini = join(tmp, "GEMINI.md");
+    writeFileSync(gemini, "plain\n");
     const agents = join(tmp, "AGENTS.md");
     writeFileSync(
       agents,
@@ -361,17 +375,17 @@ describe("resolveShadowedInstructionContracts", () => {
     const clauseIncomplete = resolveShadowedInstructionContracts(
       auditWorkspaceWritebackContract(tmp),
     );
-    expect(clauseIncomplete.map((s) => s.host)).toEqual(["claude-code"]);
+    expect(clauseIncomplete.map((s) => s.host)).toEqual(["gemini-cli"]);
     expect(clauseIncomplete[0]).toEqual({
-      host: "claude-code",
-      readsPath: claude,
+      host: "gemini-cli",
+      readsPath: gemini,
       contractPath: agents,
       contractFinding: WRITEBACK_CONTRACT_FINDING.missingClauses,
     });
 
     writeFileSync(agents, `${DEFAULT_BEGIN_MARKER}\nhalf a block\n`);
     const malformed = resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
-    expect(malformed.map((s) => s.host)).toEqual(["claude-code"]);
+    expect(malformed.map((s) => s.host)).toEqual(["gemini-cli"]);
     expect(malformed[0]!.contractPath).toBe(agents);
   });
 
@@ -403,24 +417,14 @@ describe("resolveShadowedInstructionContracts", () => {
     expect(shadows.every((s) => s.contractPath === join(tmp, "CLAUDE.md"))).toBe(true);
   });
 
-  test("several hosts can be shadowed at once, in table order", () => {
+  test("a bare CLAUDE.md gives no row: Claude Code reads AGENTS.md by rules of its own", () => {
+    // `auditClaudeCodeInstructions` judges it, with the folders above the
+    // vault and the user's setting; two rows for one file would disagree.
     writeFileSync(join(tmp, "CLAUDE.md"), "plain\n");
     writeFileSync(join(tmp, "GEMINI.md"), "plain\n");
     writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
     const shadows = resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
-    expect(shadows.map((s) => s.host)).toEqual(["claude-code", "gemini-cli"]);
-    expect(shadows[0]).toEqual({
-      host: "claude-code",
-      readsPath: join(tmp, "CLAUDE.md"),
-      contractPath: join(tmp, "AGENTS.md"),
-      contractFinding: WRITEBACK_CONTRACT_FINDING.conforming,
-    });
-    expect(shadows[1]).toEqual({
-      host: "gemini-cli",
-      readsPath: join(tmp, "GEMINI.md"),
-      contractPath: join(tmp, "AGENTS.md"),
-      contractFinding: WRITEBACK_CONTRACT_FINDING.conforming,
-    });
+    expect(shadows.map((s) => s.host)).toEqual(["gemini-cli"]);
   });
 
   test("absent-only workspaces yield nothing", () => {
@@ -431,7 +435,7 @@ describe("resolveShadowedInstructionContracts", () => {
     const real = join(tmp, "real-agents.md");
     writeFileSync(real, `# W\n\n${CONFORMING_BLOCK}\n`);
     symlinkSync(real, join(tmp, "AGENTS.md"));
-    writeFileSync(join(tmp, "CLAUDE.md"), "plain\n");
+    writeFileSync(join(tmp, "GEMINI.md"), "plain\n");
     const shadows = resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
     expect(shadows).toEqual([]);
   });
@@ -446,14 +450,14 @@ describe("resolveShadowedInstructionContracts", () => {
         imports: [],
       },
       {
-        path: "/nowhere/o2b-purity/CLAUDE.md",
+        path: "/nowhere/o2b-purity/GEMINI.md",
         finding: WRITEBACK_CONTRACT_FINDING.missingBlock,
         detail: "synthetic",
         missing: [],
         imports: [],
       },
       {
-        path: "/nowhere/o2b-purity/GEMINI.md",
+        path: "/nowhere/o2b-purity/CLAUDE.md",
         finding: WRITEBACK_CONTRACT_FINDING.absent,
         detail: "synthetic",
         missing: [],
@@ -463,8 +467,8 @@ describe("resolveShadowedInstructionContracts", () => {
     const shadows = resolveShadowedInstructionContracts(synthetic);
     expect(shadows).toEqual([
       {
-        host: "claude-code",
-        readsPath: "/nowhere/o2b-purity/CLAUDE.md",
+        host: "gemini-cli",
+        readsPath: "/nowhere/o2b-purity/GEMINI.md",
         contractPath: "/nowhere/o2b-purity/AGENTS.md",
         contractFinding: WRITEBACK_CONTRACT_FINDING.conforming,
       },
@@ -474,36 +478,12 @@ describe("resolveShadowedInstructionContracts", () => {
     expect(existsSync("/nowhere")).toBe(false);
   });
 
-  test("a CLAUDE.md that only imports the conforming AGENTS.md is not shadowed", () => {
-    // The common real setup: Claude Code's import syntax renders the
-    // imported file - managed block included - into the surface the host
-    // reads, so the contract is NOT shadowed away and the readiness gate
-    // must stay green.
-    const claude = join(tmp, "CLAUDE.md");
-    writeFileSync(claude, "# Claude\n\n@AGENTS.md\n");
-    const agents = join(tmp, "AGENTS.md");
-    writeFileSync(agents, `# W\n\n${CONFORMING_BLOCK}\n`);
-    expect(resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp))).toEqual([]);
-  });
-
-  test("an import only excuses the file it names: a bare CLAUDE.md is still shadowed", () => {
-    // The same workspace as above minus the import line: the shadow is
-    // exactly what the gate exists to report.
-    const claude = join(tmp, "CLAUDE.md");
-    writeFileSync(claude, "# Claude\n\nplain instructions, no managed block\n");
-    const agents = join(tmp, "AGENTS.md");
-    writeFileSync(agents, `# W\n\n${CONFORMING_BLOCK}\n`);
-    expect(
-      resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp)).map((s) => s.host),
-    ).toEqual(["claude-code"]);
-  });
-
   test("the documented import spellings all excuse the shadow", () => {
-    // Claude Code accepts mid-line and list-item imports and Gemini CLI
-    // documents the `@./file` spelling: every one of these renders the
-    // contract file into the surface the host reads, so none may false-
-    // fail readiness.
+    // Gemini CLI documents the `@./file` spelling: every one of these
+    // renders the contract file into the surface the host reads, so none may
+    // false-fail readiness.
     const spellings = [
+      "# Gemini\n\n@AGENTS.md\n", // the common setup
       "@./AGENTS.md\n", // Gemini CLI's relative spelling
       "Read @AGENTS.md first\n", // mid-line
       "- @AGENTS.md\n", // list item
@@ -511,20 +491,11 @@ describe("resolveShadowedInstructionContracts", () => {
       "  @AGENTS.md\n", // indented
     ];
     for (const body of spellings) {
-      writeFileSync(join(tmp, "CLAUDE.md"), body);
+      writeFileSync(join(tmp, "GEMINI.md"), body);
       writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
       const shadows = resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
       expect(shadows, body).toEqual([]);
     }
-  });
-
-  test("a GEMINI.md importing @./AGENTS.md is not shadowed either", () => {
-    // gemini-cli's preferred file misses the block but renders the
-    // contract through its documented relative-import spelling; CLAUDE.md
-    // is absent, so only the gemini-cli row is at stake.
-    writeFileSync(join(tmp, "GEMINI.md"), "@./AGENTS.md\n");
-    writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
-    expect(resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp))).toEqual([]);
   });
 
   test("malformed import lookalikes do not suppress the shadow", () => {
@@ -539,24 +510,24 @@ describe("resolveShadowedInstructionContracts", () => {
       "the import is `@AGENTS.md` in code\n", // a code span is not an import
     ];
     for (const body of lookalikes) {
-      writeFileSync(join(tmp, "CLAUDE.md"), body);
+      writeFileSync(join(tmp, "GEMINI.md"), body);
       writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
       const shadows = resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp));
       expect(
         shadows.map((s) => s.host),
         body,
-      ).toEqual(["claude-code"]);
+      ).toEqual(["gemini-cli"]);
     }
   });
 
   test("an import excuses only the named contract file, not every candidate", () => {
-    // CLAUDE.md imports GEMINI.md, but the contract lives in AGENTS.md:
+    // GEMINI.md imports CLAUDE.md, but the contract lives in AGENTS.md:
     // the host still never sees the block, so the shadow stands.
-    writeFileSync(join(tmp, "CLAUDE.md"), "@GEMINI.md\n");
+    writeFileSync(join(tmp, "GEMINI.md"), "@CLAUDE.md\n");
     writeFileSync(join(tmp, "AGENTS.md"), `# W\n\n${CONFORMING_BLOCK}\n`);
     expect(
       resolveShadowedInstructionContracts(auditWorkspaceWritebackContract(tmp)).map((s) => s.host),
-    ).toEqual(["claude-code"]);
+    ).toEqual(["gemini-cli"]);
   });
 });
 

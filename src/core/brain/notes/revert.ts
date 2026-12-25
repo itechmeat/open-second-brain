@@ -62,10 +62,12 @@ import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import type { BrainLogParseWarning } from "../log.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
+import { leadsIntoCore } from "../../vault.ts";
 import { writeImagePath } from "../../state/machine-state-paths.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
 import type { NoteViewGuardPolicy } from "./note-walk.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
+import { isPrivatePageFile } from "../../store/dual-write-records.ts";
 import { withNoteLock } from "../../store/local-lock.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { listNoteWrites, type NoteWriteRecord } from "./write-log.ts";
@@ -133,8 +135,10 @@ export const NOTE_REVERT_REFUSAL = Object.freeze({
    */
   alreadyReverted: "already-reverted",
   /**
-   * The recorded target is not a path inside this vault: a corrupt log
-   * line, a hand-appended one, a crafted one. Distinct from
+   * The recorded target is not a path inside this vault, or it lies in a
+   * version control or key folder, where no note is written: a corrupt log
+   * line, a hand-appended one, a crafted one, or a folder that became a
+   * link after the write. Distinct from
    * `unrecorded`, which is a fact about BYTES that could not be read at
    * a path this vault owns; this is a fact about the log, and no revert
    * of such a target could ever be safe.
@@ -325,7 +329,12 @@ function readCurrent(abs: string): CurrentBytes {
 
 /** What the apply did to one target: the bytes before and after it, or why it left it. */
 type RevertOutcome =
-  | { readonly before: string | null; readonly after: string | null }
+  | {
+      readonly before: string | null;
+      readonly after: string | null;
+      /** Whether the note was private before the revert: nothing tells it once the note is gone. */
+      readonly wasPrivate: boolean;
+    }
   | { readonly refusal: NoteRevertRefusal };
 
 /** The digest of what is on disk now, in the entry's vocabulary. */
@@ -454,6 +463,17 @@ function interleaves(
   });
 }
 
+/** The file a revert of `target` would touch; throws where no note may be written. */
+function revertTargetPath(vault: string, target: string): string {
+  const abs = ensureInsideVault(join(vault, target), vault);
+  // The path opened, not the text of the log: a leading slash names a file
+  // of the vault here.
+  if (leadsIntoCore(vault, abs)) {
+    throw new Error(`${target} lies in a version control or key folder: no note is written there`);
+  }
+  return abs;
+}
+
 /**
  * Resolve one target, applying the design's rules in the order they are
  * stated: what cannot be judged, then what would destroy unrecorded
@@ -475,7 +495,7 @@ function planTarget(
   // every other note with it.
   let abs: string;
   try {
-    abs = ensureInsideVault(join(vault, target), vault);
+    abs = revertTargetPath(vault, target);
   } catch {
     return refuse(
       target,
@@ -675,7 +695,10 @@ export function applyNoteRevert(
     (e) => e.action === NOTE_REVERT_ACTION.refuse,
   );
   const recorded: NoteRevertRecorded[] = [];
-  const record = (entry: NoteRevertEntry, before: string | null, after: string | null): void => {
+  const record = (
+    entry: NoteRevertEntry,
+    { before, after, wasPrivate }: Exclude<RevertOutcome, { readonly refusal: unknown }>,
+  ): void => {
     applied.push(entry);
     recorded.push(
       recordedRow(
@@ -686,6 +709,7 @@ export function applyNoteRevert(
           before: before === null ? null : { bytes: before },
           after: after === null ? null : { bytes: after },
           timestamp,
+          storePrivate: wasPrivate,
           platformDirsEnv: opts.platformDirsEnv,
           ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
           ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
@@ -711,7 +735,7 @@ export function applyNoteRevert(
         // below has to stay lexically inside this gate's argument list,
         // which is what the destructive-site census reads.
         try {
-          const abs = ensureInsideVault(join(vault, entry.target), vault);
+          const abs = revertTargetPath(vault, entry.target);
           // Read, judge and write under the note's lock: a write that lands
           // after the plan read the note is drift, never overwritten.
           const outcome = withNoteLock(abs, (): RevertOutcome => {
@@ -721,13 +745,14 @@ export function applyNoteRevert(
             }
             if (hashOf(current) !== entry.hash_now) return { refusal: NOTE_REVERT_REFUSAL.drift };
             const before = current.kind === "bytes" ? current.bytes : null;
+            const wasPrivate = before !== null && isPrivatePageFile(abs, vault);
             if (entry.action === NOTE_REVERT_ACTION.delete) {
               // The plan proved the bytes are the ones the newest selected
               // write left, so `current` is those bytes; keeping an image
               // of them is what makes this delete itself revertible.
               if (before !== null) storeBeforeImage(vault, before);
               unlinkSync(abs);
-              return { before, after: null };
+              return { before, after: null, wasPrivate };
             }
             // A restore verifies the image against the digest the plan
             // sealed BEFORE it writes: restoring bytes that are not the
@@ -744,13 +769,13 @@ export function applyNoteRevert(
               if (!isFileDrift(err)) throw err;
               return { refusal: NOTE_REVERT_REFUSAL.drift };
             }
-            return { before, after: bytes };
+            return { before, after: bytes, wasPrivate };
           });
           if ("refusal" in outcome) {
             const { refusal: reason } = outcome;
             refused.push({ ...entry, action: NOTE_REVERT_ACTION.refuse, reason });
           } else {
-            record(entry, outcome.before, outcome.after);
+            record(entry, outcome);
           }
         } catch (err) {
           failed.push({

@@ -163,7 +163,9 @@ async function noteIds(
     if (ids !== undefined) return ids;
     const roots = noteWalk.roots(vault, configPath, processDirsEnv(), policy);
     const unlisted: DegradationNotice[] = [];
-    const notes = new Set(listVaultNotePaths(vault, { skipFiles: [], notices: unlisted }));
+    const notes = new Set(
+      listVaultNotePaths(vault, { skipFiles: [], notices: unlisted, judging: true }),
+    );
     if (roots.length > 0) {
       for (const file of noteWalk.files(vault, configPath, roots, policy)) notes.add(file.relPath);
     }

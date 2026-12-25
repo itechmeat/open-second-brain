@@ -23,7 +23,7 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
     "raw-limit": { type: "string" },
     cursor: { type: "string" },
     section: { type: "string" },
-    "agent-scope": { type: "string" },
+    "agent-scope": { type: "string", blank: true },
     visibility: { type: "string-array" },
     "session-scope": { type: "string" },
     "project-scope": { type: "string" },

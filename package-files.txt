@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9865996 bytes
-# Maximum unpacked size: 34082977 bytes
+# Maximum packed size: 10027486 bytes
+# Maximum unpacked size: 34622615 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -956,6 +956,7 @@ src/core/claims/entities/index-builder.ts
 src/core/claims/entities/label-hygiene.ts
 src/core/claims/entities/lexicon.ts
 src/core/claims/entities/locked-write.ts
+src/core/claims/entities/not-same.ts
 src/core/claims/entities/page-merge.ts
 src/core/claims/entities/page-privacy.ts
 src/core/claims/entities/page-scope.ts
@@ -1249,6 +1250,7 @@ src/core/install/adapters/pi.ts
 src/core/install/adapters/recorded.ts
 src/core/install/board-host.ts
 src/core/install/command-probe.ts
+src/core/install/connection-check.ts
 src/core/install/doctor-hermes-parity.ts
 src/core/install/doctor-readiness.ts
 src/core/install/doctor-selftest.ts
@@ -1283,12 +1285,15 @@ src/core/install/payload-host.ts
 src/core/install/payload.ts
 src/core/install/pretool-host-backup.ts
 src/core/install/pretool-orient.ts
+src/core/install/registered-entries.ts
 src/core/install/registry.ts
 src/core/install/rules-block.ts
 src/core/install/session-paths.ts
 src/core/install/settings.ts
+src/core/install/skill-visibility.ts
 src/core/install/types.ts
 src/core/install/update.ts
+src/core/install/wire-probe.ts
 src/core/integrity/content-hash.ts
 src/core/integrity/degradation.ts
 src/core/integrity/digest.ts
@@ -2373,6 +2378,7 @@ src/mcp/brain/recall-outcome-tools.ts
 src/mcp/brain/recall-session-tools.ts
 src/mcp/brain/recall-tools.ts
 src/mcp/brain/receipt-tools.ts
+src/mcp/brain/record-at-reach.ts
 src/mcp/brain/research-tools.ts
 src/mcp/brain/retrieval-plan-pack.ts
 src/mcp/brain/review-tools.ts

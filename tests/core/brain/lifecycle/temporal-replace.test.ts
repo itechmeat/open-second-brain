@@ -6,6 +6,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,6 +55,30 @@ function writeFact(slug: string, meta: Record<string, string> = {}): string {
 }
 
 const AT = "2026-07-18T12:00:00Z";
+
+test("temporalReplace changes no page in a key folder, named or reached through a link", () => {
+  const succ = writeFact("new");
+  const before = readFileSync(join(vault, succ), "utf8");
+  mkdirSync(join(vault, ".ssh"));
+  mkdirSync(join(vault, "notes"));
+  symlinkSync(join(vault, ".ssh"), join(vault, "notes", "keys"), "junction");
+  writeFileSync(join(vault, ".ssh", "a.md"), "# A\n");
+
+  for (const predecessor of [".ssh/a.md", "notes/keys/a.md"]) {
+    expect(() =>
+      temporalReplace({
+        host: LIFECYCLE_HOST,
+        vault,
+        predecessor,
+        successor: succ,
+        at: AT,
+        agent: "t",
+      }),
+    ).toThrow(`${predecessor} lies in a version control or key folder`);
+  }
+  expect(readFileSync(join(vault, ".ssh", "a.md"), "utf8")).toBe("# A\n");
+  expect(readFileSync(join(vault, succ), "utf8")).toBe(before);
+});
 
 test("temporalReplace closes the predecessor and opens the successor at one shared instant", () => {
   const pred = writeFact("old");

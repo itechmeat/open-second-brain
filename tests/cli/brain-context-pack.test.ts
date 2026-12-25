@@ -230,7 +230,7 @@ test("brain context-pack refuses an unrecognised model by name", async () => {
   expect(out.stderr).toContain("context.window_tokens");
 });
 
-test("brain context-pack treats a blank --model as absent", async () => {
+test("brain context-pack refuses a blank --model by name", async () => {
   writePref("core", "core principle", "tier: core");
 
   const out = await runCli(
@@ -238,10 +238,10 @@ test("brain context-pack treats a blank --model as absent", async () => {
     {},
   );
 
-  // A blank name is no name: the same nothing-resolvable refusal a call
-  // without --model gets, never a derived default budget.
-  expect(out.returncode).toBe(1);
-  expect(out.stderr).toContain("--max-tokens <n> is required");
+  // A blank name is no name: it is refused, never a derived default budget.
+  expect(out.returncode).toBe(2);
+  expect(out.stdout).toBe("");
+  expect(out.stderr).toContain("--model was given without a value");
 });
 
 test("brain context-pack derives from the vault context block without --model", async () => {

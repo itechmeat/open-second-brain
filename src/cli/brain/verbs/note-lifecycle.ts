@@ -54,7 +54,7 @@ import { parse, resolveBrainVault, noteLifecycleOperations } from "../helpers.ts
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
-import { traceNoteDerivations } from "../../../core/sources/source-cleanup.ts";
+import { removeDerivedPage, traceNoteDerivations } from "../../../core/sources/source-cleanup.ts";
 
 const USAGE_ERROR_EXIT = 2;
 
@@ -411,6 +411,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
         snapshotGate: (vault, reason, op, opts) =>
           withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: config }),
         traceNoteDerivations,
+        removeDerived: removeDerivedPage,
       },
     );
     if (flags["json"] === true) okJson(renderJson(res));

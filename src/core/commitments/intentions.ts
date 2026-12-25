@@ -31,6 +31,7 @@ import { readLaneBase } from "../store/lane-standing.ts";
 import { takenOnWholeFold } from "../store/lane-reach-guard.ts";
 import { alreadyRecorded } from "../answers/repeat-call.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
+import { assertOutsideCore } from "../path-safety.ts";
 
 export interface IntentionChain {
   readonly scope: string;
@@ -231,6 +232,8 @@ export function moveIntentionToHistory(
     // A store-only machine: one move record pair, no file in the vault.
     moveLanePage(vault, activePath, archivePath, snapshotGate);
   } else {
+    assertOutsideCore(vault, activePath);
+    assertOutsideCore(vault, archivePath);
     mkdirSync(historyDir, { recursive: true });
     try {
       renameWithRetry(activePath, archivePath);

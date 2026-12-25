@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -74,6 +75,16 @@ afterEach(() => {
 
 test("gitStoreDir nests under Brain/projects/git/<repo-key>", () => {
   expect(gitStoreDir(vault, KEY)).toBe(join(vault, "Brain", "projects", "git", KEY));
+});
+
+test("appendGitRecords makes no folder and no lock behind a link into a key folder", () => {
+  mkdirSync(join(vault, ".ssh"));
+  mkdirSync(join(vault, "Brain", "projects"));
+  symlinkSync(join(vault, ".ssh"), join(vault, "Brain", "projects", "git"), "junction");
+  expect(() => appendGitRecords(vault, KEY, [commit("a".repeat(40))])).toThrow(
+    "lies in a version control or key folder",
+  );
+  expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
 });
 
 test("gitStoreRootDir is Brain/projects/git and the parent of every repo store", () => {

@@ -112,8 +112,16 @@ export function checkConfigWriteable(config: string): CheckResult {
   return { name: "config_writeable", ok: true, message: `config writable: ${config}` };
 }
 
-/** Report a config file that grants group or other users access. */
-export function checkConfigPermissions(config: string): CheckResult {
+/**
+ * Report a config file that grants group or other users access. Only its
+ * owner and the superuser can change that, so a command is named only for a
+ * file of the user `euid`, and for another file its owner. To the superuser
+ * it says too that `o2b update` narrows that file, which it does.
+ */
+export function checkConfigPermissions(
+  config: string,
+  euid: number | undefined = process.geteuid?.(),
+): CheckResult {
   if (process.platform === "win32") {
     return {
       name: "config_permissions",
@@ -137,10 +145,22 @@ export function checkConfigPermissions(config: string): CheckResult {
         message: `config permissions not checked; not a file: ${config}`,
       };
     }
+    // `o2b update` narrows a regular file only and leaves a symbolic link
+    // alone, so it is named only where it would repair the file.
+    const updateRepairs = lstatSync(config).isFile();
+    if ((stat.mode & 0o077) !== 0 && stat.uid !== euid) {
+      return {
+        name: "config_permissions",
+        ok: false,
+        message:
+          `config is accessible by group or others: ${config}; it belongs to user ${stat.uid}` +
+          `${stat.uid === 0 ? " (root)" : ""}` +
+          (euid === 0 && updateRepairs
+            ? "; `o2b update` run as the superuser narrows it too"
+            : ", so it is theirs to narrow"),
+      };
+    }
     if ((stat.mode & 0o077) !== 0) {
-      // `o2b update` narrows a regular file only and leaves a symbolic
-      // link alone, so it is named only where it would repair the file.
-      const updateRepairs = lstatSync(config).isFile();
       return {
         name: "config_permissions",
         ok: false,

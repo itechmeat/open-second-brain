@@ -162,6 +162,10 @@ export const TOOL_ERROR_CODE = Object.freeze({
   argumentForbidden: "argument_forbidden",
   /** A strict distillation refused a quoted span it could not verify. */
   quoteUnverified: "quote_unverified",
+  /** An ingest says it read fewer lines than the source has. */
+  sourceReadShort: "source_read_short",
+  /** An ingest gives a count for a source whose lines cannot be counted. */
+  sourceNotCountable: "source_not_countable",
   /**
    * A store-only write did not land (`StoreWriteError`, design D14 item
    * 1); the payload names its reason and remedy ({@link ToolErrorDetail}).

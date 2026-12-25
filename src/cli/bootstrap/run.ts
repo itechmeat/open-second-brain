@@ -49,6 +49,7 @@
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
+import { refuseBroadVault } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import "../../core/install/adapters/all.ts";
 import {
@@ -71,6 +72,7 @@ import {
   McpTokenStoreError,
 } from "../../core/brain/secrets/token-store.ts";
 import { parseFlags } from "../argparse.ts";
+import { afterChange, copyLines, tellCopies } from "../output.ts";
 import { HTTP_BOUNDARY_NOTICE, SHOWN_ONCE_NOTICE } from "./token-cli.ts";
 import {
   receiptEntryEqualsExcludingTimestamp,
@@ -223,6 +225,8 @@ export async function cmdBootstrap(argv: string[]): Promise<number> {
     }
   }
 
+  // What was set up for such a folder is still checked and taken down.
+  if (args.remove === null && !args.check) refuseBroadVault(args.vault, args.config);
   const vault = resolveBootstrapVault(args.vault, args.config);
   if (vault === "") {
     return usageRefusal(`o2b bootstrap: ${VAULT_NOT_CONFIGURED_REASON}`);
@@ -487,8 +491,26 @@ async function runProvision(input: ProvisionInput): Promise<number> {
     throw e;
   }
 
+  // The rescue print for a mint whose run then exits without its
+  // success report: every failure below - a refused payload build, a
+  // failed apply, a receipt that cannot be read or written - leaves the
+  // material live in the store and unshown by any re-run, so it prints
+  // here, exactly once, before the run returns or rethrows.
+  const rescueMaterial = (failure: string): void => {
+    if (tokenMaterial === null) return;
+    printOrphanedTokenMaterial({
+      target,
+      name,
+      agent,
+      event: tokenEvent ?? "minted",
+      material: tokenMaterial,
+      failure,
+    });
+  };
+
   // ----- registration ---------------------------------------------------
   let manifest: ManifestEntry | null = null;
+  let copies: ReadonlyArray<string> | undefined;
   let printedPayload = "";
   if (mode !== "verify-only") {
     const adapter = defaultRegistry.get(target);
@@ -517,23 +539,6 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       }
     }
 
-    // The rescue print for a mint whose run then exits without its
-    // success report: every failure below - a refused payload build, a
-    // failed apply, a throw from either - leaves the material live in
-    // the store and unshown by any re-run, so it prints here, exactly
-    // once, before the run returns or rethrows.
-    const rescueMaterial = (failure: string): void => {
-      if (tokenMaterial === null) return;
-      printOrphanedTokenMaterial({
-        target,
-        name,
-        agent,
-        event: tokenEvent ?? "minted",
-        material: tokenMaterial,
-        failure,
-      });
-    };
-
     let payload;
     let capture;
     let result;
@@ -549,6 +554,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       result = adapter.apply(adapter.plan(payload, env), payload, env, opts);
     } catch (e) {
       if (e instanceof InstallError) {
+        tellCopies(e.copies);
         process.stderr.write(`error: ${e.message}\n`);
         if (e.hint !== undefined) process.stderr.write(`hint: ${e.hint}\n`);
         // The mint already happened: the material is live in the store
@@ -576,20 +582,35 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       throw e;
     }
     manifest = result.manifest;
+    copies = result.copies;
     printedPayload = capture.text();
   }
 
   // ----- receipt (no-churn: skip when nothing would change) --------------
-  const refreshed =
-    listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
-    (existing !== null && existing.status === "active" ? existing : null);
   const receiptPath = bootstrapReceiptPath(vault);
-  if (mode !== "verify-only" || refreshed !== null) {
-    const current = readBootstrapReceipt(vault).entries[target];
-    const next = composeEntry({ target, mode, agent, name, manifest, current, refreshed, now });
-    if (current === undefined || !receiptEntryEqualsExcludingTimestamp(current, next)) {
-      upsertBootstrapReceiptEntry(vault, next);
+  const keepReceipt = (): typeof existing => {
+    const token =
+      listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
+      (existing !== null && existing.status === "active" ? existing : null);
+    if (mode !== "verify-only" || token !== null) {
+      const current = readBootstrapReceipt(vault).entries[target];
+      const entry = { target, mode, agent, name, manifest, current, refreshed: token, now };
+      const next = composeEntry(entry);
+      if (current === undefined || !receiptEntryEqualsExcludingTimestamp(current, next)) {
+        upsertBootstrapReceiptEntry(vault, next);
+      }
     }
+    return token;
+  };
+  let refreshed: typeof existing;
+  try {
+    refreshed = afterChange(copies, keepReceipt);
+  } catch (e) {
+    rescueMaterial(
+      "The receipt could not be kept (the error of this run); the token is live in the store. " +
+        "Fix the cause, then take the retry or revoke path below.",
+    );
+    throw e;
   }
 
   // ----- output ---------------------------------------------------------
@@ -601,6 +622,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       `  registration: ${manifest.config_path ?? "(no config file)"}` +
         (owned.length > 0 ? ` (owned: ${owned.join(", ")})` : ""),
     );
+    for (const line of copyLines(copies)) out.push(`  ${line}`);
   }
   if (mode === "print") {
     if (printedPayload.length > 0) out.push(printedPayload.trimEnd());
@@ -701,6 +723,7 @@ async function runRemove(input: RemoveInput): Promise<number> {
     return BOOTSTRAP_EXIT.ok;
   }
   const out: string[] = [`bootstrap remove: ${target}`];
+  let copies: ReadonlyArray<string> | undefined;
 
   if (entry.mode === "adapter") {
     const adapter = defaultRegistry.get(target);
@@ -724,6 +747,7 @@ async function runRemove(input: RemoveInput): Promise<number> {
       });
     } catch (e) {
       if (e instanceof InstallError) {
+        tellCopies(e.copies);
         process.stderr.write(`error: ${e.message}\n`);
         if (e.hint !== undefined) process.stderr.write(`hint: ${e.hint}\n`);
         // The receipt entry survives so a retry can find what is left.
@@ -731,12 +755,14 @@ async function runRemove(input: RemoveInput): Promise<number> {
       }
       throw e;
     }
+    copies = result.copies;
     const removed = [...result.removed_keys, ...result.removed_paths];
     out.push(
       removed.length > 0
         ? `  registration: removed ${removed.join(", ")}`
         : "  registration: nothing left to remove",
     );
+    for (const line of copyLines(copies)) out.push(`  ${line}`);
     for (const [what, why] of result.skipped) out.push(`  skipped: ${what} (${why})`);
   } else if (entry.mode === "print") {
     out.push("  registration: print-and-paste wrote no harness config; nothing to remove");
@@ -744,13 +770,14 @@ async function runRemove(input: RemoveInput): Promise<number> {
     out.push("  registration: plugin-managed; bootstrap wrote no harness config to remove");
   }
 
-  if (entry.token !== undefined) {
-    const revoked = revokeAgentToken(vault, entry.token.name, defaultConfigPath(), restrictToOwner);
-    out.push(
-      `  token: ${entry.token.name} ${revoked ? "revoked" : "was already revoked or absent"}`,
-    );
-  }
-  removeBootstrapReceiptEntry(vault, target);
+  const { token } = entry;
+  afterChange(copies, () => {
+    if (token !== undefined) {
+      const revoked = revokeAgentToken(vault, token.name, defaultConfigPath(), restrictToOwner);
+      out.push(`  token: ${token.name} ${revoked ? "revoked" : "was already revoked or absent"}`);
+    }
+    removeBootstrapReceiptEntry(vault, target);
+  });
   out.push(`  receipt: entry removed from ${bootstrapReceiptPath(vault)}`);
   process.stdout.write(out.join("\n") + "\n");
   return BOOTSTRAP_EXIT.ok;

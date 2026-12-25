@@ -59,6 +59,7 @@ import {
   type IgnoreWarning,
 } from "../../fs/index.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
+import { leadsIntoCore } from "../../vault.ts";
 import { computeExtractionContractFingerprint } from "./contract.ts";
 import { computePlanId, readCheckpoint } from "./checkpoint.ts";
 import { classifyPaths, readManifest } from "./content-manifest.ts";
@@ -325,6 +326,13 @@ export function planBatches(vault: string, sourceDir: string, opts: BatchPlanOpt
     if (!existsSync(walkRoot) || !statSync(walkRoot).isDirectory()) {
       throw new Error(`planBatches: src subpath is not an existing directory: ${srcSubpath}`);
     }
+  }
+  // The walk skips every folder whose name starts with a dot, but not the one
+  // it starts from: a folder of the fixed core is refused by name and by the
+  // place a link leads to.
+  const named = toPosixRel(vault, walkRoot);
+  if (leadsIntoCore(vault, named)) {
+    throw new Error(`planBatches: a version control or key folder holds no sources: ${named}`);
   }
 
   const extensions = normalizeExtensions(opts.extensions ?? DEFAULT_INGESTIBLE_EXTENSIONS);

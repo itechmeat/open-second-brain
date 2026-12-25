@@ -108,6 +108,8 @@ const NEW_TOKENS = [
   "brain_artifact_unparseable",
   "argument_forbidden",
   "quote_unverified",
+  "source_read_short",
+  "source_not_countable",
   "store_write_failed",
   "vault_unreadable",
 ] as const;
@@ -221,7 +223,7 @@ describe("TOOL_ERROR_CODES", () => {
     expect(new Set(TOOL_ERROR_CODES).size).toBe(TOOL_ERROR_CODES.length);
   });
 
-  test("is exactly the imported vocabularies plus the 25 new tokens", () => {
+  test("is exactly the imported vocabularies plus the 27 new tokens", () => {
     const expected = new Set<string>([
       ...NEW_TOKENS,
       ...SEARCH_ERROR_CODES,

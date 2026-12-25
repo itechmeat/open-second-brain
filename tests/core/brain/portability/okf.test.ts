@@ -13,7 +13,16 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -1636,6 +1645,70 @@ describe("import path lanes (t_sec_okf_lane)", () => {
       // Neither the live machinery file nor a staging-prefixed copy exists.
       expect(existsSync(join(vault, "Brain/standing-rules.md"))).toBe(false);
       expect(existsSync(join(vault, OKF_REVIEW_REL, "Brain/standing-rules.md"))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test.each([
+    [".ssh/planted.md", true],
+    ["deep/.AWS/planted.md", true],
+    ["keys/planted.md", true],
+    [".git/planted.md", false],
+  ])("%s, trusted %p: an import writes no page into a key folder", (path, trusted) => {
+    const dir = mkdtempSync(join(tmpdir(), "o2b-okf-lane-"));
+    try {
+      mkdirSync(join(vault, ".ssh"));
+      symlinkSync(join(vault, ".ssh"), join(vault, "keys"), "junction");
+      singlePageBundle(dir, OKF_PRODUCER, path, "title: S\n");
+      const result = importOkfBundle(vault, readOkfBundle(dir), { trusted });
+      expect(result.written).toEqual([]);
+      expect(result.errors.map((error) => error.message)).toEqual([
+        `an import writes no page into a version control or key folder: ${path}`,
+      ]);
+      expect(readdirSync(join(vault, ".ssh"))).toEqual([]);
+      for (const rel of [path, `${OKF_REVIEW_REL}/${path}`]) {
+        expect(existsSync(join(vault, rel))).toBe(false);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a folder that is a link into Brain opens its two page lanes and nothing else", () => {
+    const dir = mkdtempSync(join(tmpdir(), "o2b-okf-lane-"));
+    try {
+      mkdirSync(join(vault, "Brain", "sources"), { recursive: true });
+      writeFileSync(join(vault, "Brain", "standing-rules.md"), "kept\n");
+      symlinkSync(join(vault, "Brain"), join(vault, "Shortcut"), "junction");
+      const imported = (path: string) => {
+        singlePageBundle(dir, OKF_PRODUCER, path, "title: S\n");
+        return importOkfBundle(vault, readOkfBundle(dir), { trusted: true });
+      };
+      for (const path of ["Shortcut/standing-rules.md", "Shortcut/preferences/pref-x.md"]) {
+        const refused = imported(path);
+        expect(refused.written).toEqual([]);
+        expect(refused.errors.map((error) => error.message)).toEqual([
+          `the path leads into Brain machinery through a link: ${path}`,
+        ]);
+      }
+      expect(readFileSync(join(vault, "Brain", "standing-rules.md"), "utf8")).toBe("kept\n");
+      expect(existsSync(join(vault, "Brain", "preferences", "pref-x.md"))).toBe(false);
+      expect(imported("Shortcut/sources/src-paper.md").written).toEqual([
+        "Shortcut/sources/src-paper.md",
+      ]);
+      // The review lane has no page of Brain, so a link there opens none either.
+      for (const lane of ["Brain", "Brain/sources"]) {
+        rmSync(join(vault, OKF_REVIEW_REL), { force: true });
+        symlinkSync(join(vault, lane), join(vault, OKF_REVIEW_REL), "junction");
+        singlePageBundle(dir, OKF_PRODUCER, "planted.md", "title: S\n");
+        const staged = importOkfBundle(vault, readOkfBundle(dir));
+        expect(staged.written).toEqual([]);
+        expect(staged.errors.map((error) => error.message)).toEqual([
+          `the path leads into Brain machinery through a link: ${OKF_REVIEW_REL}/planted.md`,
+        ]);
+        expect(existsSync(join(vault, lane, "planted.md"))).toBe(false);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

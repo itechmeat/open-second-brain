@@ -1,26 +1,34 @@
 /**
- * The pulse board's two settings only the owner writes (change
- * pulse-project-names, design D4.1; spec `pulse-board` "Only the owner
- * writes the two pulse settings"): the settings fold rejects every record
- * of `pulse.project_names` and `pulse.project_order` whose authority is
- * not `human`, whatever its kind, and keeps the value in force; the one
- * list of those keys agrees with the operator-only marks of the settings
- * table; the fold and the settings table each load alone; the other
- * operator-only settings fold as before; and a machine still on 2.3.0
+ * The settings only the owner writes (spec `owner-verbs` "An agent's
+ * record does not count for an owner's setting"; the pulse board's two:
+ * spec `pulse-board` "Only the owner writes the two pulse settings"): the
+ * settings fold rejects every record of one whose authority is not
+ * `human`, whatever its kind and order, and keeps the value in force; the
+ * two settings agents could set in released versions keep such a value;
+ * the one list of the board's keys agrees with the operator-only marks of
+ * the settings table; the fold and the settings table each load alone; and
+ * a machine still on 2.3.0
  * (a frozen copy of its settings fold) keeps a whole list of the new key
  * as a plain value and lists an entry record of it rejected.
  */
 import { describe, expect, test } from "bun:test";
+import * as fc from "fast-check";
 import { join } from "node:path";
 
 import { STORE_NATIVE_SETTINGS } from "../../../src/core/brain/policy/settings-names.ts";
-import { PULSE_OWNER_SETTINGS, SETTING_ENTRY_KIND } from "../../../src/core/store/constants.ts";
+import {
+  AGENT_VALUES_KEPT,
+  countsOwnersRecordsOnly,
+  OPERATOR_ONLY_SETTINGS,
+  PULSE_OWNER_SETTINGS,
+  SETTING_ENTRY_KIND,
+} from "../../../src/core/store/constants.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
 import {
   foldSettings as foldSettings230,
   settingValue as settingValue230,
 } from "./fixtures/settings-230/fold-settings.ts";
-import { authored, rec } from "./fixtures/fold-records.ts";
+import { authored, rec, seededRandom, shuffled } from "./fixtures/fold-records.ts";
 
 const T = Date.UTC(2026, 11, 1, 12, 0, 0);
 const NAMES = "pulse.project_names";
@@ -121,14 +129,107 @@ describe("one list of the owner's pulse settings", () => {
   }
 });
 
-describe("the other operator-only settings fold as before", () => {
-  test("an agent's record of the permissions document and of the vault map applies", () => {
-    const fold = foldSettings([
-      set("permissions.document", "deny:\n  - Private/**\n", T, "agent"),
-      set("vault_map.document", "notes: Notes\n", T + 1, "agent"),
+/** Every setting only the operator sets, as the store names it: with and without the prefix of the brain configuration. */
+const OPERATOR_KEYS: ReadonlyArray<string> = [
+  ...OPERATOR_ONLY_SETTINGS,
+  ...[...OPERATOR_ONLY_SETTINGS].map((name) => `brain.${name}`),
+  "brain.integrity.a_field_of_a_later_release",
+  // A whole block sets each field it names.
+  ...new Set([...OPERATOR_ONLY_SETTINGS].map((name) => `brain.${name.split(".", 1)[0]!}`)),
+];
+
+describe("a setting only the operator sets counts the owner's records alone", () => {
+  test("two settings keep an agent's record, and no other", () => {
+    expect([...AGENT_VALUES_KEPT].toSorted()).toEqual([
+      "dream.apply_drafts",
+      "guardrails.ambient_writeback",
     ]);
+    for (const name of AGENT_VALUES_KEPT) expect(OPERATOR_ONLY_SETTINGS.has(name)).toBe(true);
+    expect(OPERATOR_KEYS.filter((key) => !countsOwnersRecordsOnly(key)).toSorted()).toEqual(
+      [...AGENT_VALUES_KEPT].flatMap((name) => [`brain.${name}`, name]).toSorted(),
+    );
+    for (const key of [
+      "brain.discipline_report",
+      "dream.auto",
+      "brain.guardrails.derived_fact_synthesis",
+      "board.capture",
+    ]) {
+      expect(countsOwnersRecordsOnly(key)).toBe(false);
+    }
+  });
+
+  test("an agent's record alone leaves the default of vault.ignore_paths in force", () => {
+    const key = "brain.vault.ignore_paths";
+    const alone = foldSettings([set(key, [], T, "agent")]);
+    expect(alone.settings.has(key)).toBe(false);
+    expect(alone.rejected).toHaveLength(1);
+    const both = foldSettings([set(key, ["Private"], T, "human"), set(key, [], T + 1, "agent")]);
+    expect(settingValue(both, key)).toEqual(["Private"]);
+  });
+
+  test("a value an agent set with a released version holds until the owner sets one", () => {
+    const review = set("dream.apply_drafts", "review", T, "agent");
+    const ambient = set("brain.guardrails.ambient_writeback", true, T, "agent");
+    const fold = foldSettings([review, ambient]);
     expect(fold.rejected).toEqual([]);
-    expect(fold.settings.get("permissions.document")?.value).toBe("deny:\n  - Private/**\n");
+    expect(settingValue(fold, "dream.apply_drafts")).toBe("review");
+    expect(settingValue(fold, "brain.guardrails.ambient_writeback")).toBe(true);
+    const owned = foldSettings([review, set("dream.apply_drafts", "auto", T - 1, "human")]);
+    expect(settingValue(owned, "dream.apply_drafts")).toBe("auto");
+  });
+
+  test("in every order, the fold with an agent's records equals the fold without them", async () => {
+    const guarded = OPERATOR_KEYS.filter((key) => countsOwnersRecordsOnly(key));
+    // The values of the settings the fold checks itself; every other takes any value.
+    const values: Readonly<Record<string, ReadonlyArray<unknown>>> = {
+      [ORDER]: [["outside"], ["my-app", "outside"]],
+      [NAMES]: [["my-app My App"], ["my-app Shop"]],
+      "repairs.off": ["all", "leaked-test-samples"],
+    };
+    const record = fc.record({
+      key: fc.constantFrom(...guarded),
+      act: fc.constantFrom("set", "seed", "unset", "entry"),
+      owner: fc.boolean(),
+      at: fc.integer({ min: 0, max: 6 }),
+      which: fc.integer({ min: 0, max: 1 }),
+    });
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(record, { minLength: 1, maxLength: 12 }),
+        fc.integer({ min: 1, max: 2 ** 31 - 1 }),
+        async (parts, seedOfOrder) => {
+          const rng = seededRandom(seedOfOrder);
+          const records = parts.map(({ key, act, owner, at, which }) => {
+            const authority = owner ? "human" : "agent";
+            const value = (values[key] ?? [7, 9])[which];
+            const text = `${key.startsWith("pulse.") ? "site" : "entry"} ${which}`;
+            const body =
+              act === "entry"
+                ? { key, entry: text, present: which === 0 }
+                : act === "unset"
+                  ? { key }
+                  : { key, value, ...(act === "seed" ? { seeded: true } : {}) };
+            const kind =
+              act === "entry"
+                ? SETTING_ENTRY_KIND
+                : act === "unset"
+                  ? "setting-unset"
+                  : "setting-set";
+            return rec({ physical: T + at, kind, body: authored(authority, body), rng });
+          });
+          const owned = records.filter((r) => r.body["authority"] === "human");
+          const without = foldSettings(owned);
+          const mixed = foldSettings(shuffled(rng, records));
+          expect(mixed.settings).toEqual(without.settings);
+          expect(mixed.lists).toEqual(without.lists);
+          const rejected = new Set(mixed.rejected.map((r) => r.id));
+          for (const r of records) {
+            if (r.body["authority"] === "agent") expect(rejected.has(r.id)).toBe(true);
+          }
+        },
+      ),
+      { numRuns: 300 },
+    );
   });
 });
 

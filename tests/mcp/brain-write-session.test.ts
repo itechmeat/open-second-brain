@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -295,4 +295,87 @@ test("a target outside the lanes of a session answers the same whether its page 
   writeFileSync(join(vault, "Brain", "log", "x.md"), "---\nvisibility: private\n---\n\n# X\n");
   expect(await ask()).toBe(absent);
   expect(absent).toContain("target rejected");
+});
+
+describe("a session whose text calls itself a source page", () => {
+  const PAGE = "Brain/sources/zz-held-title.md";
+  const TARGET = "Brain/reports/second.md";
+  const page = (path: string, more = "") =>
+    `---\nkind: brain-source\nsource_path: ${path}\n${more}---\n\n# Summary\n`;
+
+  function writeHeld(more = ""): void {
+    mkdirSync(join(vault, "Brain", "sources"), { recursive: true });
+    writeFileSync(join(vault, PAGE), page("Articles/a.md", more));
+  }
+  const at = (reach: TransportReach) => async (args: Record<string, unknown>) =>
+    (await tool().handler({ ...ctx(), reach }, args)) as Record<string, unknown>;
+  const remote = at(TRANSPORT_REACH.remote);
+  const openTarget = async (more: Record<string, unknown> = {}) =>
+    (await remote({ op: "open", target: TARGET, ...more }))["session_id"];
+
+  test("is refused at the submit and at the approval while the source has a page", async () => {
+    const waiting = await openTarget({ require_review: true });
+    const text = page("./Articles/a.md");
+    expect(await remote({ op: "submit", session_id: waiting, text })).toMatchObject({
+      status: "needs-review",
+    });
+    writeHeld();
+    for (const args of [
+      { op: "submit", session_id: await openTarget(), text },
+      { op: "approve", session_id: waiting },
+    ]) {
+      const answer = await remote(args);
+      expect(answer).toMatchObject({
+        status: "needs-correction",
+        errors: [{ code: "source-has-page", message: expect.stringContaining(PAGE) }],
+      });
+    }
+    expect(existsSync(join(vault, "Brain", "reports"))).toBe(false);
+  });
+
+  test("below local reach a private page answers as an absent one", async () => {
+    const drive = async () => {
+      const answers: unknown[] = [];
+      const id = await openTarget({ require_review: true, agent: "reader" });
+      for (const args of [{ op: "submit", text: page("Articles/a.md") }, { op: "approve" }]) {
+        const {
+          session_id: _id,
+          expires_at: _at,
+          ...rest
+        } = await remote({
+          ...args,
+          session_id: id,
+        });
+        answers.push(rest);
+      }
+      rmSync(join(vault, TARGET));
+      return answers;
+    };
+    const absent = await drive();
+    expect(absent).toMatchObject([{ status: "needs-review" }, { status: "done" }]);
+    writeHeld("visibility: private\n");
+    expect(await drive()).toEqual(absent);
+    const local = at(TRANSPORT_REACH.local);
+    const id = await openTarget();
+    expect(
+      await local({ op: "submit", session_id: id, text: page("Articles/a.md") }),
+    ).toMatchObject({
+      errors: [{ code: "source-has-page", message: expect.stringContaining(PAGE) }],
+      prompt: expect.stringContaining(PAGE),
+    });
+    // The session stays readable to a caller that may not read the page.
+    for (const args of [{ op: "status", session_id: id }, { op: "list" }]) {
+      const told = JSON.stringify(await remote(args));
+      expect(told).toContain("source-has-page");
+      expect(told).not.toContain(PAGE);
+    }
+  });
+
+  test("a merge onto the source page is committed", async () => {
+    writeHeld();
+    const id = (await remote({ op: "open", target: PAGE, intent: "merge" }))["session_id"];
+    expect(await remote({ op: "submit", session_id: id, text: GOOD })).toMatchObject({
+      status: "done",
+    });
+  });
 });

@@ -36,7 +36,7 @@ import {
 import { join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../text/index.ts";
-import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
+import { canonicalNotePath, closedToWriters, ensureInsideVault } from "../../path-safety.ts";
 import {
   EXCLUDED_DIRS,
   editFrontmatterText,
@@ -241,10 +241,11 @@ function orderCandidates<T extends RepairCandidate>(candidates: readonly T[]): T
   });
 }
 
-/** Absolute path of a note, or null when the candidate escapes the vault. */
+/** Absolute path of a note, or null when it escapes the vault or lies in its fixed core. */
 function noteAbsPath(vault: string, rel: string): string | null {
   try {
-    return ensureInsideVault(join(vault, rel), vault);
+    const abs = ensureInsideVault(join(vault, rel), vault);
+    return closedToWriters(vault, abs) ? null : abs;
   } catch {
     return null;
   }
@@ -335,7 +336,7 @@ export function runRepairLane(
   const isPrivatePage = (abs: string): boolean => {
     const known = privateByPath.get(abs);
     if (known !== undefined) return known;
-    const judged = isPrivatePageFile(abs);
+    const judged = isPrivatePageFile(abs, vault);
     privateByPath.set(abs, judged);
     return judged;
   };

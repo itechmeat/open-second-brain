@@ -13,7 +13,13 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { ensureInsideVault, realpathInsideVault, vaultRelative } from "../../path-safety.ts";
+import {
+  closedToWriters,
+  ensureInsideVault,
+  realpathInsideVault,
+  vaultRelative,
+} from "../../path-safety.ts";
+import { inCoreFolder } from "../../fs/index.ts";
 import { BRAIN_LOG_AUDIT_DIRS } from "../audit-dirs.ts";
 import { continuityLogDir } from "../../audit/continuity/store.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
@@ -460,7 +466,8 @@ const SYMLINK_ESCAPE_SITE = "brain.doctor.symlinkEscape";
  *
  * Reuses {@link realpathInsideVault} (the same two-step check
  * `ensureInsideVault` performs) so a symlink pointing at an in-vault
- * target never flags. Directory symlinks are reported but NOT descended
+ * target flags only when it leads into the fixed core of the vault, where
+ * every writer refuses. Directory symlinks are reported but NOT descended
  * into - following them would leave the vault.
  *
  * A subtree the walk cannot list is reported as uncertainty rather than
@@ -493,6 +500,15 @@ export const symlinkEscapeCheck: DoctorCheck = {
               message:
                 `symlink '${vaultRelative(full, vault)}' resolves outside the vault root. ` +
                 "A reader following it leaves the vault; remove or repoint the link.",
+            });
+          } else if (!inCoreFolder(vaultRelative(dir, vault)) && closedToWriters(vault, full)) {
+            issues.push({
+              severity: "warning",
+              code: "symlink-escape",
+              path: vaultRelative(full, vault),
+              message:
+                `symlink '${vaultRelative(full, vault)}' leads into a version control or key folder. ` +
+                "Nothing is written there; remove or repoint the link.",
             });
           }
           continue; // never descend through a symlink
