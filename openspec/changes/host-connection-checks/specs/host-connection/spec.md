@@ -1,0 +1,74 @@
+# Spec Delta: host-connection
+
+## Purpose
+
+How a registered connection is tried, and what the result says.
+
+## ADDED Requirements
+
+### Requirement: The connection is tried as the host would try it
+
+`o2b setup` for a host whose file it writes, `o2b install --target <host> --check` and `o2b doctor --readiness` SHALL start the command the host's file holds, with its arguments and environment, and run `initialize` and `tools/list` over that connection. Only the entries of Open Second Brain SHALL be started. The check SHALL end every process it started itself.
+
+#### Scenario: A working registration
+
+- **WHEN** the registered command answers with every expected tool
+- **THEN** the check passes and names the number of tools
+
+#### Scenario: The command does not answer
+
+- **WHEN** the registered program is absent, ends early, or answers with something that is not the protocol
+- **THEN** the check fails, setup exits with a failure, and the reason is one line that holds no value of the environment
+
+#### Scenario: The command is silent
+
+- **WHEN** the registered command starts and does not answer in time
+- **THEN** setup and `--check` fail, the readiness report says unknown, and the process is ended
+
+### Requirement: A check leaves the brain as it is
+
+A server of this version that is started by the check SHALL answer and do nothing else: it SHALL start no upkeep, no migration, no dream, no repair and no shared process, and SHALL change no byte of the store or the vault.
+
+#### Scenario: A brain with work waiting
+
+- **GIVEN** a brain whose upkeep of the day has not run
+- **WHEN** its registered server is checked
+- **THEN** the check passes, no process is left, and the store and the vault keep their bytes
+
+### Requirement: Missing tools are named
+
+The check SHALL compare the names of the listed tools with the names this version lists for the same arguments and settings. It SHALL fail and name each missing tool, at most ten, with the number of the rest. A tool that a chosen tool profile withholds SHALL NOT count as missing.
+
+#### Scenario: A tool is missing
+
+- **WHEN** the server lists every expected tool but `brain_search`
+- **THEN** the check fails and names `brain_search`
+
+#### Scenario: A tool is missing and another one is new
+
+- **WHEN** the server lists as many tools as expected, one of them under another name
+- **THEN** the check fails and names the expected one
+
+#### Scenario: A tool profile
+
+- **WHEN** the registration names a tool profile and the server lists the tools of that profile
+- **THEN** the check passes
+
+### Requirement: What was not tried is not passed
+
+A connection that could not be tried SHALL be reported as not checked, with the reason.
+
+#### Scenario: The entry is an address
+
+- **WHEN** the entry under one of our names is an address instead of a command
+- **THEN** the check says "not checked" and why, and nothing is sent to the address
+
+#### Scenario: The host has the entry switched off
+
+- **WHEN** the host keeps the entry with its own switch set to off
+- **THEN** the check says "not checked" and that the host has it switched off
+
+#### Scenario: A host with its own plugin mechanism
+
+- **WHEN** setup finishes for a host whose registration is in no file Open Second Brain writes
+- **THEN** the result says that the connection was not checked
