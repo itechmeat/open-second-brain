@@ -282,6 +282,13 @@ describe("received text is stored without sign-in secrets", () => {
     }
   });
 
+  test("a code in a finished cell of a table whose last quote never closes", () => {
+    const table = `s,b,c,d\nx,"<private>Your login code</private>\n${CODE}",Oslo,"open\n`;
+    const archived = archivableSourceText("a.csv", new TextEncoder().encode(table));
+    expect(archived).not.toContain(CODE);
+    expect(archived).toContain("Oslo");
+  });
+
   test("a code whose words stand in a private region", () => {
     const text = `<private>Your login code is</private> ${CODE}, ${KEPT}`;
     const turn = { role: "user" as const, text, turnId: "t", timestamp: "2026-08-16T12:00:00Z" };

@@ -10,7 +10,7 @@ import {
   strictestVisibility,
 } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { REWRITES_SKILL_KEY, skillFolderMark, slugify } from "../vault.ts";
+import { REWRITES_SKILL_KEY, SKILL_PROPOSAL_KIND, skillFolderMark, slugify } from "../vault.ts";
 import { resolveSkillsDir } from "../config.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { sha256Hex } from "../integrity/index.ts";
@@ -472,7 +472,7 @@ export function learnSkillProposals(
       pendingPath,
       {
         schema_version: 1,
-        kind: "brain-skill-proposal",
+        kind: SKILL_PROPOSAL_KIND,
         id: proposalId,
         slug,
         status: "pending",
@@ -540,7 +540,7 @@ export function listPendingSkillProposals(
     if (!name.endsWith(".md")) continue;
     const path = ensureInsideVault(join(dir, name), vault);
     const [fm] = parseLanePage(vault, path);
-    if (fm["kind"] !== "brain-skill-proposal") continue;
+    if (fm["kind"] !== SKILL_PROPOSAL_KIND) continue;
     if (typeof fm["id"] !== "string") continue;
     if (readable?.(`${BRAIN_SKILL_PROPOSALS_REL}/pending/${name}`) === false) continue;
     out.push({
@@ -641,7 +641,7 @@ export function draftDeclaredSkillProposal(
     plan.path,
     {
       schema_version: 1,
-      kind: "brain-skill-proposal",
+      kind: SKILL_PROPOSAL_KIND,
       id: plan.id,
       slug: plan.slug,
       status: "pending",
@@ -786,7 +786,7 @@ export function draftMaturePageSkillProposal(
     plan.path,
     {
       schema_version: 1,
-      kind: "brain-skill-proposal",
+      kind: SKILL_PROPOSAL_KIND,
       id: plan.id,
       slug: plan.slug,
       status: "pending",
@@ -1015,7 +1015,7 @@ export function stageScoredRewriteProposal(
     plan.path,
     {
       schema_version: 1,
-      kind: "brain-skill-proposal",
+      kind: SKILL_PROPOSAL_KIND,
       id: plan.id,
       slug: plan.slug,
       status: "pending",
@@ -1234,7 +1234,7 @@ export function acceptSkillProposal(
     }
 
     const [fm, body] = readLanePageToReplace(vault, pendingPath);
-    if (fm["kind"] !== "brain-skill-proposal") {
+    if (fm["kind"] !== SKILL_PROPOSAL_KIND) {
       throw new Error(`invalid skill proposal file: ${pendingPath}`);
     }
     // A scored rewrite is the one pattern kind whose acceptance OVERWRITES
@@ -2238,7 +2238,7 @@ export function rejectSkillProposal(
   }
 
   const [fm, body] = parseLanePage(vault, pendingPath);
-  if (fm["kind"] !== "brain-skill-proposal") {
+  if (fm["kind"] !== SKILL_PROPOSAL_KIND) {
     throw new Error(`invalid skill proposal file: ${pendingPath}`);
   }
   const id = typeof fm["id"] === "string" ? fm["id"] : `prop-${slug}`;
@@ -2388,7 +2388,7 @@ function findProposalByNameKey(
     if (!name.endsWith(".md")) continue;
     const path = ensureInsideVault(join(dir, name), vault);
     const [fm, body] = parseLanePage(vault, path);
-    if (fm["kind"] !== "brain-skill-proposal") continue;
+    if (fm["kind"] !== SKILL_PROPOSAL_KIND) continue;
     const stored = fm["name_key"];
     const matches =
       stored === nameKey ||

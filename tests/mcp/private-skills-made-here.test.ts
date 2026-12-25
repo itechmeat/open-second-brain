@@ -160,6 +160,38 @@ describe.each(["files", "store"] as const)("a brain kept as %s", (mode) => {
     );
   });
 
+  test("a staged rewrite is private once the skill it rewrites is", () => {
+    const rewrite = "Brain/skills/pending/better.md";
+    put(rewrite, "---\nkind: brain-skill-proposal\nrewrites_skill: steps\n---\n\nText.\n");
+    const isPrivate = (): boolean => isPrivatePageFile(join(vault, rewrite), vault);
+    expect(isPrivate()).toBe(false);
+    put("Brain/skills/steps/SKILL.md", open("steps"));
+    expect(isPrivate()).toBe(false);
+    put("Brain/skills/steps/SKILL.md", secret("steps"));
+    expect(isPrivate()).toBe(true);
+  });
+
+  test.each([
+    ["private", secret("clinic-lyon")],
+    ["open", open("clinic-lyon")],
+  ])("a batch that makes a note beside a skill that is %s", async (mark, skill) => {
+    put(`${SKILL}/SKILL.md`, skill);
+    await done("brain_write_batch", {
+      request_id: "batch-1",
+      operations: [
+        { op: "append_log_line", text: "Plain words." },
+        { op: "create_note", path: `${SKILL}/fresh.md`, content: "Text." },
+      ],
+    });
+    const shared = join(vault, "..", "store", "shared");
+    if (mode === "files") return;
+    const written = readdirSync(shared, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"))
+      .join("\n");
+    expect(written.includes("clinic-lyon")).toBe(mark === "open");
+  });
+
   test("a bundle carries the file with the mark, and a pack leaves it out", async () => {
     put(`${SKILL}/SKILL.md`, secret("clinic-lyon"));
     put(PAGE, GUIDE);

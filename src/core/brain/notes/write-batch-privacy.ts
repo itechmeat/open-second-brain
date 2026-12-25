@@ -25,8 +25,8 @@
  *    that would be refused cannot be judged and counts as private;
  *  - `append_log_line`: the note event's own verdict (`brainNotePrivacy`);
  *  - `create_note`: the frontmatter it creates reserves the page as
- *    private, or its frontmatter or content names a private page or
- *    carries a region;
+ *    private, the page is one of a private skill, or its frontmatter or
+ *    content names a private page or carries a region;
  *  - `update_note`, `append_note`: the page it changes is private or
  *    cannot be judged (missing, unreadable, outside the vault), the
  *    frontmatter an update merges reserves it, or the text it writes names
@@ -40,7 +40,11 @@ import type { NoteEvidencePrivacyPolicy, NoteTargetPolicy } from "./note-walk.ts
 import { type PlatformDirsEnv, requirePolicyOperations } from "../../paths/index.ts";
 import { existsSync } from "node:fs";
 
-import { isPrivateFrontmatter, isPrivatePageFile } from "../../store/dual-write-records.ts";
+import {
+  isInPrivateSkill,
+  isPrivateFrontmatter,
+  isPrivatePageFile,
+} from "../../store/dual-write-records.ts";
 import {
   callerInput,
   opaqueFields,
@@ -64,7 +68,7 @@ type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[5]>;
 export type JudgedOperation =
   | { readonly kind: "apply_evidence"; readonly input: AppendApplyEvidenceInput }
   | { readonly kind: "append_log_line"; readonly input: { readonly text: string } }
-  | ({ readonly kind: "create_note" } & JudgedCreate)
+  | ({ readonly kind: "create_note"; readonly path: string } & JudgedCreate)
   | {
       readonly kind: "update_note";
       readonly path: string;
@@ -141,7 +145,13 @@ function operationVerdict(
     case "append_log_line":
       return brainNotePrivacy(vault, op.input);
     case "create_note":
-      return createNotePrivacy(vault, op);
+      // Judged before the note is there, so its folder is asked by its place.
+      return createNotePrivacy(vault, op, () =>
+        isInPrivateSkill(
+          resolveNoteTarget(vault, op.path, platformDirsEnv, configPath, policy, memo).abs,
+          vault,
+        ),
+      );
     case "update_note":
       return operationPrivacy(vault, {
         target: () =>

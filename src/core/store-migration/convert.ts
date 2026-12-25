@@ -49,7 +49,7 @@ import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { PartitionUnavailableError } from "../store-engine/index.ts";
 import { LOG_CHAIN_FIELDS } from "../brain/log.ts";
 import { LOG_EVENT_KIND, VAULT_ID_FIELD } from "../store/constants.ts";
-import { isInPrivateSkill } from "../store/private-page.ts";
+import { isInPrivateSkill } from "../store/dual-write-records.ts";
 import type { StorePartition } from "../store-engine/index.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import type { RecordBody, StoreRecord } from "../store-engine/index.ts";

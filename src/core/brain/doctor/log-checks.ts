@@ -18,7 +18,7 @@ import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { parseArtifactRef } from "../wikilink.ts";
 import type { DoctorCheck, DoctorCheckContext } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
-import { readableBelowLocal } from "./store-check.ts";
+import { readableBelowLocal, withholdsPrivate } from "./store-check.ts";
 import { forwardSweepNotices, reportSweptFailure, SWEEP_ORIGIN } from "../../integrity/index.ts";
 
 /** Subsystem name the shard discovery reports an unreadable path under. */
@@ -101,15 +101,22 @@ function evidencePreferenceSources(e: BrainLogEntry): { readonly sources?: Reado
  * fixer, so leaving an event out hides a finding from that caller only
  * and changes no repair.
  */
-function quotableEvidence(ctx: DoctorCheckContext): BrainLogEntry[] {
-  const refs = readerRefView(ctx.vault, readableBelowLocal(ctx), ctx.withholdsPrivate === true);
-  return ctx.logs.flatMap(({ entries }) =>
+function quotableEvidence(ctx: DoctorCheckContext): ReadonlyArray<BrainLogEntry> {
+  const judged = QUOTABLE.get(ctx);
+  if (judged !== undefined) return judged;
+  const refs = readerRefView(ctx.vault, readableBelowLocal(ctx), withholdsPrivate(ctx));
+  const quotable = ctx.logs.flatMap(({ entries }) =>
     logEntriesAtReach(
       refs,
       entries.filter((e) => e.eventType === BRAIN_LOG_EVENT_KIND.applyEvidence),
     ),
   );
+  QUOTABLE.set(ctx, quotable);
+  return quotable;
 }
+
+/** The answer of {@link quotableEvidence} for one pass: two checks ask, and each row is judged on disk. */
+const QUOTABLE = new WeakMap<DoctorCheckContext, ReadonlyArray<BrainLogEntry>>();
 
 /**
  * `malformed-evidence-range`: walks every `apply-evidence` event,

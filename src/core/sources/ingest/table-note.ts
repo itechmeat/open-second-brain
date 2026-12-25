@@ -230,7 +230,8 @@ type ParseOutcome =
  * literal quote, delimiters and line breaks are literal), text after the
  * closing quote is appended literally, and a bare `"` elsewhere is kept.
  * Stops after `maxRecords` records. With `spans`, the place of each field
- * is pushed there, record by record. Linear in the input.
+ * is pushed there, record by record, and last the fields that ended before a
+ * quote that never closes. Linear in the input.
  */
 function parseRecords(
   text: string,
@@ -299,7 +300,10 @@ function parseRecords(
     }
     i += 1;
   }
-  if (inQuotes) return { ok: false, record: records.length + 1, records, start: recordStart };
+  if (inQuotes) {
+    spans?.push(recordSpans);
+    return { ok: false, record: records.length + 1, records, start: recordStart };
+  }
   if (recordStarted && records.length < maxRecords) endRecord();
   return { ok: true, records };
 }

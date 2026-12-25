@@ -7,9 +7,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { moveLanePage, writeLanePage, writeLaneText } from "../../../src/core/store/lane-pages.ts";
-import { laneTextLandsPrivate } from "../../../src/core/store/lane-entry-store.ts";
+import {
+  laneEntryInPrivate,
+  laneTextLandsPrivate,
+} from "../../../src/core/store/lane-entry-store.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { makeLaneEnv, type LaneEnv } from "../lanes/fixtures/lane-env.ts";
+import { endFleet, file, migrate, onFiles } from "../store-migration/fixtures/left-files.ts";
 
 const WORDS = "the hidden harbour";
 const PAGE = `---\ntitle: Steps\n---\n\n${WORDS}\n`;
@@ -18,6 +22,7 @@ let lane: LaneEnv | undefined;
 afterEach(() => {
   lane?.cleanup();
   lane = undefined;
+  endFleet();
 });
 
 const WRITERS = {
@@ -63,4 +68,20 @@ describe.each(["legacy", "store"] as const)("a machine in %s mode", (mode) => {
       expect([held("shared"), held("private")]).toEqual([!hidden, hidden]);
     });
   }
+});
+
+test.each([
+  ["private", "visibility: private\n", true],
+  ["open", "", false],
+])("a migration takes the files beside a skill that is %s", (_, mark, hidden) => {
+  const machine = onFiles().machine("dev-a");
+  file(machine, "Brain/notes/kit/SKILL.md", `---\nname: kit\n${mark}---\nBody.\n`, 0);
+  const beside = ["Brain/notes/kit/steps.md", "Brain/notes/kit/data.json"];
+  file(machine, beside[0]!, PAGE, 0);
+  file(machine, beside[1]!, '{"title":"Steps"}\n', 0);
+  migrate(machine);
+  const inPrivate = beside.map((rel) =>
+    laneEntryInPrivate(machine.vault, join(machine.vault, rel)),
+  );
+  expect(inPrivate).toEqual([hidden, hidden]);
 });

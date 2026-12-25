@@ -7,7 +7,7 @@
  */
 
 import { beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
@@ -97,6 +97,21 @@ describe("a skill that may not be read elsewhere", () => {
     expect(await call(remote, "get_skill", { name: "open-one" })).toContain("plainmark");
   });
 
+  test("a link in the place of a SKILL.md shows no file of it", async () => {
+    own("clinic", "---\nname: clinic\nvisibility: private\n---\n");
+    own("clinic", "Surgery on Monday.\n", "guide.md");
+    const skills = join(vault, "Brain", "skills");
+    mkdirSync(join(skills, "linked"));
+    symlinkSync("../clinic/guide.md", join(skills, "linked", "SKILL.md"));
+    mkdirSync(join(skills, "kept", "docs"), { recursive: true });
+    writeFileSync(join(skills, "kept", "docs", "page.md"), "Kept inside.\n");
+    symlinkSync("docs/page.md", join(skills, "kept", "SKILL.md"));
+    expect((await listed(remote)).skills.map(({ name }) => name)).toEqual(["kept", "pack-boxes"]);
+    expect(await call(remote, "get_skill", { name: "kept" })).toContain("Kept inside.");
+    expect(await call(remote, "get_skill", { name: "linked" })).not.toContain("Surgery");
+    expect(await call(local, "get_skill", { name: "linked" })).toContain("Surgery");
+  });
+
   test("the shipped skill of the same name answers, and names no other copy", async () => {
     own("mine", "---\nname: pack-boxes\nvisibility: private\n---\n\nMine.\n");
     const [skill] = (await listed(remote)).skills;
@@ -109,7 +124,6 @@ describe("a skill that may not be read elsewhere", () => {
     for (const name of ["tag-archive", "tag-builds"]) {
       own(name, `---\nname: ${name}\ndescription: Tag nightly builds.\n---\n`);
     }
-    own("tag-secret", "---\nname: tag-secret\ndescription: Tag nightly builds.\n---\n");
     // Skills enough for the words of these to tell them from the others.
     for (const word of ["garden", "kitchen", "harbour", "library", "orchard", "workshop"]) {
       shipped(word, `---\nname: ${word}\ndescription: Tend the ${word}.\n---\n`);

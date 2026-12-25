@@ -41,7 +41,7 @@ import { PREFERENCE_FIELD_RE } from "./fold-preferences.ts";
 import { isPrivatePageFile } from "./private-page.ts";
 import { judgesFromStore, storePreferenceIdIsPrivate } from "./store-privacy.ts";
 
-export { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
+export { isInPrivateSkill, isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
 
 const COUNTERS = new Set<string>(PREFERENCE_COUNTER_FIELDS);
 

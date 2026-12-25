@@ -1689,6 +1689,9 @@ function unlessAbsent<T>(look: () => T): T | null {
 /** The key by which a staged rewrite names the skill whose text it replaces. */
 export const REWRITES_SKILL_KEY = "rewrites_skill";
 
+/** The kind of a page that proposes a skill, a staged rewrite of one included. */
+export const SKILL_PROPOSAL_KIND = "brain-skill-proposal";
+
 /**
  * May a reader on another machine see a page with this frontmatter, for the
  * skill it rewrites? A staged rewrite repeats that skill, so it is shown only
@@ -1702,13 +1705,32 @@ export function rewrittenSkillOpen(
   alsoIn: () => ReadonlyArray<string> = () => [],
 ): boolean {
   const name = meta[REWRITES_SKILL_KEY];
-  if (meta["kind"] !== "brain-skill-proposal" || name === undefined) return true;
-  if (typeof name !== "string" || !/^[^./\\][^/\\]*$/u.test(name)) return false;
+  if (meta["kind"] !== SKILL_PROPOSAL_KIND || name === undefined) return true;
+  const marks = marksOfSkill(vaultDir, name, alsoIn);
+  return marks !== null && marks.includes("open") && !marks.includes("withheld");
+}
+
+/**
+ * Whether a page with this frontmatter rewrites a skill of the vault that is
+ * withheld: what is written from it is private too. A skill that is gone, or
+ * kept outside the vault, is no sign of a private one.
+ */
+export function rewritesWithheldSkill(vaultDir: string, meta: FrontmatterMap): boolean {
+  if (meta["kind"] !== SKILL_PROPOSAL_KIND || meta[REWRITES_SKILL_KEY] === undefined) return false;
+  return marksOfSkill(vaultDir, meta[REWRITES_SKILL_KEY])?.includes("withheld") === true;
+}
+
+/** The marks of the skills called `name`, by folder of skills; `null` for what is no name of one. */
+function marksOfSkill(
+  vaultDir: string | null,
+  name: unknown,
+  alsoIn: () => ReadonlyArray<string> = () => [],
+): ReadonlyArray<PageMark | null> | null {
+  if (typeof name !== "string" || !/^[^./\\][^/\\]*$/u.test(name)) return null;
   const own = [BRAIN_SKILLS_REL, SWITCHED_SKILLS_DIR].map((rel) => join(vaultDir ?? "", rel));
-  const marks = [...(vaultDir === null ? [] : own), ...alsoIn()].map((root) =>
+  return [...(vaultDir === null ? [] : own), ...alsoIn()].map((root) =>
     skillFolderMark(join(root, name)),
   );
-  return marks.includes("open") && !marks.includes("withheld");
 }
 
 /** Notes by the `id:` they declare. */

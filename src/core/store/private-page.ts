@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { insideWithheldSkill, parseFrontmatterText } from "../vault.ts";
+import { insideWithheldSkill, parseFrontmatterText, rewritesWithheldSkill } from "../vault.ts";
 
 /**
  * Whether a page's frontmatter reserves it as private, by the same rule
@@ -31,17 +31,27 @@ export function isPrivateFrontmatter(frontmatter: Readonly<Record<string, unknow
  * decides a record's partition from a file goes through here, so one rule
  * decides privacy everywhere. A file that exists but cannot be read counts as
  * private, the partition that leaks nothing. So does a file of a private skill
- * of the vault, which carries no mark of its own (`insideWithheldSkill`); with
- * no `vault` there is no such file.
+ * of the vault, which carries no mark of its own (`insideWithheldSkill`), and a
+ * staged rewrite of one (`rewritesWithheldSkill`); with no `vault` there is no
+ * such file. `ofSkill` answers for the folder rule where many files are asked.
  */
-export function isPrivatePageFile(path: string, vault: string | null): boolean {
+export function isPrivatePageFile(
+  path: string,
+  vault: string | null,
+  ofSkill: (path: string) => boolean = (file) => isInPrivateSkill(file, vault),
+): boolean {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
   } catch {
     return true;
   }
-  return isPrivateFrontmatter(parseFrontmatterText(text)[0]) || isInPrivateSkill(path, vault);
+  const [meta] = parseFrontmatterText(text);
+  return (
+    isPrivateFrontmatter(meta) ||
+    (vault !== null && rewritesWithheldSkill(vault, meta)) ||
+    ofSkill(path)
+  );
 }
 
 /** Whether the file at `path` is one of a private skill of `vault`. */

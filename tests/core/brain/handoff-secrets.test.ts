@@ -274,6 +274,17 @@ describe("the lines of the page", () => {
     }
   });
 
+  test("two files that differ only in a secret are listed once", () => {
+    const write = (value: string) => ({
+      name: "Write",
+      input: { file_path: `out/token=${value}` },
+    });
+    const toolCalls = [write(secrets.path), write(secrets.member)];
+    const page = buildHandoffNote([{ ...turn("Go."), toolCalls }], { sessionId: "s", agent: "a" });
+    expect(kept(page)).toEqual([]);
+    expect(page.match(/^- out\/token=/gmu)).toHaveLength(1);
+  });
+
   test("a line that ends in a colon takes no harmless line with it", () => {
     const words = "Do this:\n- Fix the importer\nFiles:\nsrc/core/token.ts\nThen ship it";
     expect(note(words)).toContain(words);

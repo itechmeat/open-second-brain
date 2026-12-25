@@ -202,13 +202,13 @@ async function toolBrainSkillProposals(
     // Below local reach only the use of a skill the caller can see is shown,
     // under that skill's own name: a recorded name may be the one a private
     // skill had.
-    const roots = skillRoots({
-      repoRoot: ctx.repoRoot,
-      vault: laneVault(ctx),
-      skillsDir: resolveSkillsDir(ctx.configPath ?? undefined),
-    });
     let nameOf: ((recorded: string) => string | null) | undefined;
     if (contextReach(ctx) !== TRANSPORT_REACH.local) {
+      const roots = skillRoots({
+        repoRoot: ctx.repoRoot,
+        vault: laneVault(ctx),
+        skillsDir: resolveSkillsDir(ctx.configPath ?? undefined),
+      });
       const skills = discoverSkills(roots);
       const shown = new Set(skills.map(({ name }) => name));
       nameOf = usedSkillAmong(shown, withheldSkillNames(roots, skills));

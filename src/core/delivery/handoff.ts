@@ -225,7 +225,10 @@ export function buildHandoffNote(
   const completed = collectMatching(turns, assistantRoles, COMPLETED_RE);
   const learned = collectMatching(turns, QUOTED_ROLES, LEARNED_RE);
   const nextSteps = collectMatching(turns, QUOTED_ROLES, NEXT_RE);
-  const files = collectChangedFiles(turns).map((file) => withoutSecrets(stripSignInSecrets(file)));
+  // Two paths may differ in the hidden part alone.
+  const files = new Set(
+    collectChangedFiles(turns).map((file) => withoutSecrets(stripSignInSecrets(file))),
+  );
 
   return [
     `# Handoff - ${opts.sessionId}`,
@@ -236,7 +239,7 @@ export function buildHandoffNote(
     "",
     section("Completed work", completed),
     "",
-    section("Files changed", files),
+    section("Files changed", [...files]),
     "",
     section("Learned context", learned),
     "",

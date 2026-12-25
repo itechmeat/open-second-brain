@@ -14,7 +14,11 @@
  * (`pageRecordsHumanDecision`).
  */
 
-import { isPrivateFrontmatter, isPrivatePageFile } from "../store/dual-write-records.ts";
+import {
+  isInPrivateSkill,
+  isPrivateFrontmatter,
+  isPrivatePageFile,
+} from "../store/dual-write-records.ts";
 import { lanePrivacyRow, rawToKeep } from "../store/lane-raw.ts";
 import { laneEntryRecord, STANDING_RULE_LANE } from "../store/lane-records.ts";
 import { opaqueFields } from "../store/operation-privacy.ts";
@@ -48,7 +52,9 @@ export const laneEntryItem: RecordFromItem = (vault, item) => {
   // operator wrote it, not under an invented empty `---` block.
   const raw = rawToKeep(entry.path, entry.raw, entry.fields, entry.text);
   const isPrivate =
-    (isPage ? isPrivatePageFile(entry.path, vault) : isPrivateFrontmatter(entry.fields)) ||
+    (isPage
+      ? isPrivatePageFile(entry.path, vault)
+      : isPrivateFrontmatter(entry.fields) || isInPrivateSkill(entry.path, vault)) ||
     rowNamesPrivatePage(vault, lanePrivacyRow(entry.fields, entry.text, raw), ENTRY_OPAQUE_FIELDS);
   const authority =
     entry.lane === STANDING_RULE_LANE || pageRecordsHumanDecision(entry.fields)

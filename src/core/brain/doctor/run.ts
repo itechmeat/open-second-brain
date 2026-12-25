@@ -122,7 +122,12 @@ import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
-import { readableBelowLocal, storeCheck, storeOpenFailureDetail } from "./store-check.ts";
+import {
+  readableBelowLocal,
+  storeCheck,
+  storeOpenFailureDetail,
+  withholdsPrivate,
+} from "./store-check.ts";
 import { requireStoreSideReads, runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
 import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
@@ -171,7 +176,7 @@ import {
 import { sweptPathWarning } from "./unreadable-path.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";
 import { brainDirs } from "../paths.ts";
-import { BRAIN_LOG_EVENT_KIND, TRANSPORT_REACH } from "../../paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import type { DoctorIssue, InstructionFileCeilingWarning, TrustVerdict } from "../types.ts";
 
 // ----- Public surface -------------------------------------------------------
@@ -970,8 +975,7 @@ function nameableBelowLocal(
   vault: string,
   opts: RunDoctorOptions,
 ): ((entry: { readonly path?: string }) => boolean) | undefined {
-  const local = opts.reach === undefined || opts.reach === TRANSPORT_REACH.local;
-  if (local && opts.withholdsPrivate !== true) return undefined;
+  if (!withholdsPrivate(opts)) return undefined;
   const inWithheldSkill = insideWithheldSkill(vault);
   return ({ path }) => {
     if (path === undefined) return true;

@@ -33,7 +33,7 @@ import { join } from "node:path";
 
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../../brain/path-constants.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { parseFrontmatter } from "../../vault.ts";
+import { insideWithheldSkill, parseFrontmatter } from "../../vault.ts";
 import { PREFERENCE_COUNTER_FIELDS } from "../constants.ts";
 import { preferenceFields } from "../dual-write-records.ts";
 import type { PreferenceCounters } from "../fold-preferences.ts";
@@ -114,6 +114,7 @@ function countOf(value: unknown): number {
 
 function legacyEntry(
   vault: string,
+  ofSkill: (path: string) => boolean,
   path: string,
   slug: string,
   retired: boolean,
@@ -132,7 +133,7 @@ function legacyEntry(
     id: `${PREFERENCE_PREFIX}${slug}`,
     slug,
     retired,
-    private: isPrivatePageFile(path, vault),
+    private: isPrivatePageFile(path, vault, ofSkill),
     fields,
     counters,
   };
@@ -154,9 +155,11 @@ function legacyEntries(
   } catch {
     return [];
   }
+  const ofSkill = insideWithheldSkill(vault);
   return names.map((name) =>
     legacyEntry(
       vault,
+      ofSkill,
       join(dir, name),
       name.slice(prefix.length, -PAGE_EXT.length),
       retired,

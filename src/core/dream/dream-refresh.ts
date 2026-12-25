@@ -77,11 +77,7 @@ export interface RefreshUpdate {
   readonly visibility?: ReadonlyArray<string>;
 }
 
-/**
- * Pref → recorded band drop within the current dream pass. Captured
- * during refresh so the digest can render a `## Confidence drops`
- * section without re-deriving transitions from the log.
- */
+/** A preference the outcome regression rule flagged in this pass. */
 export interface DreamOutcomeRegression {
   readonly id: string;
   readonly principle: string;
@@ -89,6 +85,11 @@ export interface DreamOutcomeRegression {
   readonly successes: number;
 }
 
+/**
+ * Pref → recorded band drop within the current dream pass. Captured
+ * during refresh so the digest can render a `## Confidence drops`
+ * section without re-deriving transitions from the log.
+ */
 export interface RefreshBandDrop {
   readonly id: string;
   readonly principle: string;
