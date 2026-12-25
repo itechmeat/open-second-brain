@@ -377,25 +377,22 @@ describe("a rebuild", () => {
     expect(await state("last_full_index_at")).toBe(await state("last_indexed_at"));
   });
 
-  test("is complete when there was no index before, as nothing can be lost", async () => {
-    rmSync(dbPath);
-    deny("Projects");
-    const stats = await reindexVault(config);
-    expect(unreadOf(stats)).toEqual([{ path: "Projects", kept: 0, leftOut: undefined }]);
-    expect(stats.errors).toEqual([]);
-    expect(await state("last_full_index_at")).toBe(await state("last_indexed_at"));
-  });
-
-  test("is published when the live index cannot be read, and names the paths", async () => {
-    writeFileSync(dbPath, "only bytes, no database. ".repeat(400));
-    deny("Projects");
-    const stats = await reindexVault(config);
-    expect(unreadOf(stats)).toEqual([{ path: "Projects", kept: 0, leftOut: undefined }]);
-    // Nothing says which notes the folder held, so the run does not call
-    // itself complete.
-    expect(stats.errors.map((e) => e.path)).toEqual(["Projects"]);
-    expect(await state("last_full_index_at")).toBeNull();
-    expect(await indexed()).toEqual(OTHER_NOTES.toSorted());
+  test("is published when the live index is missing or cannot be read, and names the paths", async () => {
+    for (const damage of [
+      () => writeFileSync(dbPath, "only bytes, no database. ".repeat(400)),
+      () => rmSync(dbPath),
+    ]) {
+      damage();
+      deny("Projects");
+      const stats = await reindexVault(config);
+      expect(unreadOf(stats)).toEqual([{ path: "Projects", kept: 0, leftOut: undefined }]);
+      // Nothing says which notes the folder held, so the run does not call
+      // itself complete.
+      expect(stats.errors.map((e) => e.path)).toEqual(["Projects"]);
+      expect(await state("last_full_index_at")).toBeNull();
+      expect(await indexed()).toEqual(OTHER_NOTES.toSorted());
+      readable();
+    }
   });
 
   test("protects an index a stopped swap left parked", async () => {

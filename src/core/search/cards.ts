@@ -454,19 +454,18 @@ export function withHitDetails(outcome: SearchOutcome, ctx: HitDetailsContext): 
   const notes = new Map<number, NoteOfHit>();
   const detailed = <T extends BrainSearchResult | SearchCard>(row: T): T => {
     const { headingPath: _path, dates: _dates, ...rest } = row as BrainSearchResult;
+    const { authoredAt: _authoredAt, ...undated } = rest;
     const chunk = hydrated.get(row.chunkId);
     // A run that wrote the note again since the ranking took this chunk away,
     // and a cached path or date of it is not told on trust.
-    if (chunk === undefined) return Object.freeze(rest) as T;
+    if (chunk === undefined) return Object.freeze(undated) as T;
     let note = notes.get(chunk.documentId);
     if (note === undefined) notes.set(chunk.documentId, (note = noteOfHit(chunk, ctx)));
-    // The instant a full row carries beside its dates is kept back with them.
-    const { authoredAt: _authoredAt, ...undated } = rest;
-    const heldBack = note.dates.authored === AUTHORED_UNKNOWN;
     const index = note.chunkIds.indexOf(row.chunkId);
     const headingPath = index < 0 ? "" : hitHeadingPath(note, index, ctx.query);
     return Object.freeze({
-      ...(heldBack ? undated : rest),
+      // The instant the index holds may be a private one of the note.
+      ...(note.holdsPrivate ? undated : rest),
       ...(headingPath !== "" ? { headingPath } : {}),
       dates: note.dates,
     }) as T;

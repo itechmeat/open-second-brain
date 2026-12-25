@@ -33,10 +33,10 @@ A path that cannot be read and under which the index holds no document SHALL NOT
 - **WHEN** the vault holds an unreadable folder that never held an indexed note
 - **THEN** the run has no error for it, and a forced run is recorded as the last full run
 
-#### Scenario: The first build
+#### Scenario: A rebuild without an index to compare with
 
-- **WHEN** there is no index yet and a folder of the vault cannot be read
-- **THEN** the build names the folder, has no error for it, and is recorded as the last full run
+- **WHEN** a rebuild runs while no index is there and a folder of the vault cannot be read
+- **THEN** the build is published, names the folder among its errors, and is not recorded as the last full run, because nothing tells which notes the folder holds
 
 ### Requirement: A rebuild does not lose notes it could not look at
 

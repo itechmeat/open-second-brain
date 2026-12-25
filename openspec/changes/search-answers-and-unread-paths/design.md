@@ -56,7 +56,7 @@ Joined with ` > ` as the chunker writes it. For a caller on another machine a he
 | `authored` | the stored `authored_at`, else the word `unknown` | `authored_at` |
 | `content` | the declared validity, else `date`, else the stored date of the text, absent when there is none | `validity`, `date`, `body` |
 
-The index keeps the first of `created_at` and `date` only, so both are read from the front matter, which the search has read already. For a caller on another machine a page with a private region gives only the dates its front matter states outside the regions: a date with the source `body` is left out, and what the index holds of `authored_at` and of a validity is not taken. Nothing is guessed from a file name. `authoredAt` stays, and is left out where `authored` is kept back. The cost is about 30 tokens a hit.
+The index keeps the first of `created_at` and `date` only, so both are read from the front matter, which the search has read already. For a caller on another machine a page with a private region gives only the dates its front matter states outside the regions: a date with the source `body` is left out, and what the index holds of `authored_at` and of a validity is not taken. Nothing is guessed from a file name. `authoredAt` stays, except for a caller on another machine on a page with a private region. The cost is about 30 tokens a hit.
 
 Files: `chunker.ts`, `cards.ts`, `search.ts`, `serialize.ts`, `search-result.ts`, `types.ts`, `query-cache.ts` (`details` is part of the key when set, so no old cached answer is served without the fields); `src/mcp/search-tools.ts`; `src/cli/search/outcome-render.ts`, `verbs/query.ts`, `verbs/expand.ts`.
 

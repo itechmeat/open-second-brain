@@ -345,7 +345,8 @@ test("a date in a private region of the front matter is kept back, one beside it
         const [card, row] = await guideHits({ transportReach });
         expect([line, row.dates![field]]).toEqual([line, expected]);
         expect(card.dates).toEqual(row.dates);
-        const instant = field === "authored" && expected === value;
+        // The instant the index holds may be the private one.
+        const instant = field === "authored" && transportReach === "local";
         expect("authoredAt" in row).toBe(instant);
       }
     }

@@ -2606,14 +2606,14 @@ function listUnread(
 }
 
 /**
- * The paths of the notes in the index at `dbPath`, store records left out:
- * none when there is no index, null when its table cannot be read. A plain connection
+ * The paths of the notes in the index at `dbPath`, store records left out;
+ * null when there is none or its table cannot be read. A plain connection
  * and one column every schema version has: an older index is read here as
  * well as a current one, and nothing about the file changes. An index that
  * is only busy is an error, not an index without notes.
  */
 function liveNotePaths(dbPath: string): ReadonlyArray<string> | null {
-  if (!existsSync(dbPath)) return [];
+  if (!existsSync(dbPath)) return null;
   let db: Database | null = null;
   try {
     db = new Database(dbPath, { readonly: true });
