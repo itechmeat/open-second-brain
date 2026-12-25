@@ -13,7 +13,7 @@
 import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 import { matchFrontmatterBlock, parseReservedFrontmatter } from "../../vault.ts";
-import { stripPrivateRegions, stripSignInSecrets } from "../../redactor.ts";
+import { stripPrivateAfterCodes, stripSignInSecrets } from "../../redactor.ts";
 import { isSourceHidden, readSourceOrigin, SourceTrustError } from "../intake/source-trust.ts";
 import { INTAKE_TRUST, type IntakeTrust, sourceContentHashFrontmatter } from "../../text/index.ts";
 import { extractHtml, type HtmlExtractResult, renderPartsSection } from "./extract-html.ts";
@@ -150,7 +150,7 @@ export function archivableSourceText(path: string, bytes: Uint8Array): string {
   const text = UTF8_LENIENT.decode(bytes);
   const format = sourceFormatOf(path);
   if (format === null || !isTableFormat(format)) return stripSignInSecrets(text);
-  const visible = stripPrivateRegions(stripSignInSecrets(text));
+  const visible = stripPrivateAfterCodes(text);
   const mark = visible.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : 0;
   const body = visible.slice(mark);
   const head = mark + (matchFrontmatterBlock(body)?.length ?? 0);
