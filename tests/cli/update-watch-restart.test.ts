@@ -533,6 +533,27 @@ describe.skipIf(!POSIX)("o2b update leaves every other service as it is", () => 
     );
   });
 
+  test("a unit the manager says nothing about is left, with commands that hold whether it runs or not", () => {
+    for (const platform of ["linux", "darwin"]) {
+      const machine = machineOf(platform);
+      const unit = installUnit(machine.dirs);
+      const pid = runningService(machine.store, "2.3.0");
+      const runner = { run: () => ({ exitCode: 1, stdout: "", stderr: "no answer" }) };
+      const result = restartOlderPulseWatch(inputOf(machine, runner));
+      expect(processAlive(pid)).toBe(true);
+      expect(result.action).toBe("not-the-unit");
+      expect(result.detail).toBe(
+        `a service of 2.3.0 runs (pid ${pid}), and the service manager does not say whether the ` +
+          (platform === "linux" ? "systemd user unit" : "launchd agent") +
+          ` ${unit} runs it; left as it is: stop that process with \`kill ${pid}\`; for the unit, ` +
+          (platform === "linux"
+            ? `start it with \`systemctl --user restart ${SYSTEMD_SERVICE}\``
+            : `stop it with \`launchctl bootout ${LAUNCHD_SERVICE}\`, then start it with ` +
+              `\`launchctl bootstrap gui/501 ${shellWord(unit)}\``),
+      );
+    }
+  });
+
   test("no running service, and a dry run, change nothing and ask nothing", () => {
     const machine = machineOf("linux");
     installUnit(machine.dirs);

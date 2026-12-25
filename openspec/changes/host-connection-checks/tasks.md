@@ -12,7 +12,7 @@ Slices 1 to 4 can be built side by side, 2 and 3 by one builder because both cha
 
 ## 2. The watch service on macOS (side by side)
 
-- [x] 2.1 Test first with the scripted manager: a label that stays 300 ms, one failed load, every load failed, a label that never goes, a label that is not loaded, `bootout` in progress, an answer of `print` that proves nothing, a changed unit file whose load fails, a wanted removal. `tests/core/install/pulse-watch-unit-launchd.test.ts`, `tests/cli/update-watch-restart.test.ts`.
+- [x] 2.1 Test first with the scripted manager: a label that stays 300 ms, one failed load, every load failed, a label that never goes, a label that is not loaded, `bootout` in progress, an answer of `print` that proves nothing, a changed unit file whose load fails, a wanted removal. `tests/core/install/pulse-watch-unit-launchd.test.ts`, `tests/cli/update-watch-restart.test.ts`, `tests/cli/update-watch-unit-store.test.ts`, `tests/cli/update-watch-unit-command.test.ts`.
 - [x] 2.2 The wait and the attempts with an injected clock: `src/cli/install/pulse-watch-unit.ts`.
 - [x] 2.3 The exit code in `src/cli/update.ts`; the line of the command links without its empty field in `src/cli/launcher.ts`.
 

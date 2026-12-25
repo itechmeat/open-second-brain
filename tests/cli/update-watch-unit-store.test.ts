@@ -397,39 +397,76 @@ describe.skipIf(!POSIX)("a service that ran before the update", () => {
     ]);
   });
 
-  test("macOS: a service that goes on is not lost, whichever answer about it proves nothing", () => {
-    /** One update of a current service; the answer number `silent` of launchd about it says nothing. */
-    const update = (silent: number) => {
-      const { machine, old } = runningMachine("darwin", false);
+  test("macOS: a service that goes on is not lost, from whichever answer on launchd says nothing", () => {
+    /** One update of a current service; launchd fails to answer call `from`, or with `lasting` every call from it on. */
+    const update = (from: number, lasting: boolean, exitCode: number) => {
+      const { machine, place, old } = runningMachine("darwin", false);
       writeServiceState(machine.store, old, "2.3.1");
       const facts = FACTS("darwin");
       const launchd = new FakeLaunchd(facts.clock, { runs: old });
-      let answers = 0;
-      const result = pulseWatchUpkeep({
+      let calls = 0;
+      const { unit, lost } = pulseWatchUpkeep({
         store: machine.store,
         configPath: machine.config,
         dirs: machine.dirs,
         runner: {
           run(argv) {
-            const answer = launchd.run(argv);
-            const about = argv[1] === "print" && argv[2] === LAUNCHD_SERVICE;
-            return about && ++answers === silent ? { exitCode: 1, stdout: "", stderr: "" } : answer;
+            calls++;
+            const silent = lasting ? calls >= from : calls === from;
+            return silent ? { exitCode, stdout: "", stderr: "" } : launchd.run(argv);
           },
         },
         dryRun: false,
         ...facts,
       });
-      return { result, answers };
+      expect(existsSync(place.path)).toBe(true);
+      expect(launchd.calls.map((argv) => argv[1])).not.toContain("bootout");
+      return { outcome: [unit.action, lost], calls };
     };
-    const { answers } = update(0);
-    expect(answers).toBeGreaterThan(1);
-    for (let silent = 1; silent <= answers; silent++) {
-      const { result } = update(silent);
-      expect([silent, result.lost, result.unit.action]).toEqual([
-        silent,
-        null,
-        silent === 1 ? "left" : "kept",
-      ]);
+    // The agent, the domain, the agent, why it does not answer, and the agent after both steps.
+    expect(update(Infinity, false, 1)).toEqual({ outcome: ["kept", null], calls: 5 });
+    for (const exitCode of [1, 127]) {
+      for (const [lasting, actions] of [
+        [false, ["left", "unavailable", "kept", "kept", "kept"]],
+        [true, ["left", "unavailable", "failed", "kept", "kept"]],
+      ] as const) {
+        for (const [at, action] of actions.entries()) {
+          const { outcome } = update(at + 1, lasting, exitCode);
+          expect([exitCode, lasting, at + 1, ...outcome]).toEqual([
+            exitCode,
+            lasting,
+            at + 1,
+            action,
+            null,
+          ]);
+        }
+      }
+    }
+  });
+
+  test("macOS: a unit needed no more stays while launchd does not answer, and else is stopped first", () => {
+    for (const silent of ["everything", "the domain"]) {
+      const { machine, place, old } = runningMachine("darwin", false);
+      const facts = FACTS("darwin");
+      const launchd = new FakeLaunchd(facts.clock, { runs: old });
+      const { unit } = pulseWatchUpkeep({
+        store: machine.store,
+        configPath: machine.config,
+        dirs: machine.dirs,
+        runner: {
+          run: (argv) =>
+            silent === "everything" || argv[2] === "gui/501"
+              ? { exitCode: 1, stdout: "", stderr: "" }
+              : launchd.run(argv),
+        },
+        dryRun: false,
+        ...facts,
+        need: NOT_NEEDED,
+      });
+      const stops = launchd.calls.filter((argv) => argv[1] === "bootout").length;
+      expect([silent, unit.action, existsSync(place.path), stops]).toEqual(
+        silent === "everything" ? [silent, "left", true, 0] : [silent, "removed", false, 1],
+      );
     }
   });
 
@@ -505,6 +542,57 @@ describe.skipIf(!POSIX)("a service that ran before the update", () => {
             `\`systemctl --user restart ${place.name}\``
           : null,
       ]);
+    }
+  });
+
+  test("a manager that says nothing after the restart: lost when no process answers either", () => {
+    for (const platform of ["linux", "darwin"]) {
+      for (const ended of [true, false]) {
+        const { machine, place, old } = runningMachine(platform, false);
+        const facts = FACTS(platform);
+        const launchd = new FakeLaunchd(facts.clock, { runs: old });
+        let silent = false;
+        const runner: UnitCommandRunner = {
+          run(argv) {
+            if (argv.includes("restart") || argv[1] === "bootout") {
+              silent = true;
+              if (ended) {
+                process.kill(old, "SIGKILL");
+                while (processAlive(old)) Bun.sleepSync(5);
+              }
+            }
+            if (silent) return { exitCode: 1, stdout: "", stderr: "no answer" };
+            return platform === "darwin"
+              ? launchd.run(argv)
+              : ok(argv[2] === "show" ? `ActiveState=active\nMainPID=${old}\n` : "");
+          },
+        };
+        const { restart, lost } = pulseWatchUpkeep({
+          store: machine.store,
+          configPath: machine.config,
+          dirs: machine.dirs,
+          runner,
+          dryRun: false,
+          ...facts,
+        });
+        const advice =
+          platform === "linux"
+            ? `start it with \`systemctl --user restart ${place.name}\``
+            : `stop it with \`launchctl bootout ${LAUNCHD_SERVICE}\`, then start it with ` +
+              `\`launchctl bootstrap gui/501 ${shellWord(place.path)}\``;
+        expect([platform, ended, lost]).toEqual([
+          platform,
+          ended,
+          ended
+            ? "the service ran before this update and does not answer after it, and the service " +
+              `manager does not say whether it runs: ${advice}`
+            : null,
+        ]);
+        expect(restart.action).toBe("failed");
+        expect(restart.detail).toEndWith(
+          `; the service manager does not say whether the service runs: ${advice}`,
+        );
+      }
     }
   });
 });

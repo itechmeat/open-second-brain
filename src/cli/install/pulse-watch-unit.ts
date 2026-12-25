@@ -433,6 +433,13 @@ function runSystemd(
 export const LAUNCHD_IN_PROGRESS = 36;
 /** What `launchctl print` answers for an agent launchd does not know. */
 export const LAUNCHD_NO_SERVICE = 113;
+/**
+ * What `launchctl print` answers, with the words "Could not find domain",
+ * when launchd has no domain for the user. Its manual names no code but 0,
+ * so every other one says nothing of the domain: a call that ran out of
+ * time or could not be started ends with a code too.
+ */
+const LAUNCHD_NO_DOMAIN = 112;
 
 /** How long launchd may take to forget a stopped agent; it gives the service itself 20 s to end. */
 const LAUNCHD_GONE_WAIT_MS = 30_000;
@@ -594,7 +601,7 @@ function managerOf(
     load: () => loadAgent(place, input, true),
     keep: () => (runner.run(commands.print).exitCode === 0 ? null : loadAgent(place, input, false)),
     unload: () => {
-      runner.run(commands.bootout);
+      if (input.uid !== null) runner.run(commands.bootout);
     },
     forget: () => undefined,
     whyNotRunning: () => {
@@ -611,7 +618,7 @@ const NO_MANAGER: Readonly<Record<PulseWatchUnitPlace["kind"], string>> = Object
     "no unit: this machine's systemd user service manager does not answer; run " +
     "`o2b brain pulse watch` yourself, or let a session start it",
   launchd:
-    "no agent: launchd has no domain for this user here (no login session); run " +
+    "no agent: launchd answers for no domain of this user here (is there a login session?); run " +
     "`o2b brain pulse watch` yourself, or let a session start it",
 });
 
@@ -696,7 +703,8 @@ function keepUnit(
     if (!present) return at("none", `no unit (${need.reason})`);
     if (input.dryRun) return at("would-remove", `would remove the ${label} ${place.path}`);
     const answers = manager.available();
-    if (answers) manager.unload();
+    // launchd may run the agent and only not have answered for the domain.
+    if (answers || place.kind === "launchd") manager.unload();
     try {
       rmSync(place.path, { force: true });
       // With no manager to ask, its enable link goes by its path: no dangling link stays.
@@ -891,7 +899,7 @@ function unitMainOf(
     // Any other answer says nothing of the service.
     const unknown =
       shown.exitCode === LAUNCHD_NO_SERVICE ||
-      input.runner.run(commands.printDomain).exitCode !== 0;
+      input.runner.run(commands.printDomain).exitCode === LAUNCHD_NO_DOMAIN;
     return unknown ? { loaded: false, active: false, down: true, pid: null } : null;
   }
   const pid = Number(/^\s*pid = (\d+)$/m.exec(shown.stdout)?.[1] ?? "0");
@@ -1027,8 +1035,19 @@ function olderServiceOf(input: PulseWatchRestartInput): OlderUnitService | Pulse
     };
   }
   const main = unitMainOf(place, input);
-  const restart = restartCommandOf(place, input.uid, main?.loaded ?? false, input.shellWord);
-  if (main === null || !main.active || main.pid === null) {
+  if (main === null) {
+    return {
+      action: "not-the-unit",
+      version,
+      detail:
+        `a service of ${ran} runs (pid ${state.pid}), and the service manager does not say ` +
+        `whether the ${label} ${place.path} runs it; left as it is: stop that process with ` +
+        `\`${stop}\`; for the unit, ` +
+        startAdviceOf(place, input.uid, leftBy(main), input.shellWord),
+    };
+  }
+  const restart = restartCommandOf(place, input.uid, main.loaded, input.shellWord);
+  if (!main.active || main.pid === null) {
     return {
       action: "not-the-unit",
       version,
@@ -1072,6 +1091,11 @@ function restartOlder(input: PulseWatchRestartInput): {
   if (failed !== null) {
     const after = unitMainOf(place, input);
     const runs = failed.left !== "ending" && after !== null && after.active && after.pid !== null;
+    // What the failed load itself learned stands without a further answer.
+    const unsaid = after === null && (failed.left === null || failed.left === "loaded");
+    const down = unsaid
+      ? "the service manager does not say whether the service runs"
+      : "the service is not running";
     return {
       left: failed.left,
       restart: {
@@ -1079,10 +1103,10 @@ function restartOlder(input: PulseWatchRestartInput): {
         version,
         detail:
           `the ${label} ${place.path} ran the service of ${ran}, but ` +
-          `\`${commandLine(failed.argv, word)}\` failed: ${failed.error}; the service ` +
+          `\`${commandLine(failed.argv, word)}\` failed: ${failed.error}; ` +
           (runs
-            ? "is running"
-            : `is not running: ${startAdviceOf(place, input.uid, failed.left ?? "gone", word)}`),
+            ? "the service is running"
+            : `${down}: ${startAdviceOf(place, input.uid, failed.left ?? "gone", word)}`),
       },
     };
   }
@@ -1676,9 +1700,9 @@ const NOT_RESTARTED = "no restart was tried, because the step of the unit failed
  * The sentence of a service that ran as `before` under the unit at `place`
  * and is not found running after the update's steps, else `null`. A
  * systemd unit counts only when systemd says that it is down, or that it
- * ended and waits for its next start. An agent launchd does not report as
- * running counts, unless launchd gives no answer and the service still
- * answers as the process it was.
+ * ended and waits for its next start; an agent, when launchd does not
+ * report it as running. Where the manager gives no answer, the service
+ * counts only when it does not answer either.
  */
 function lostService(
   place: PulseWatchUnitPlace,
@@ -1687,17 +1711,23 @@ function lostService(
   before: number,
   left: AgentLeft | null,
 ): string | null {
-  const lost = (at: AgentLeft): string =>
-    "the service ran before this update and does not run after it: " +
+  const lost = (at: AgentLeft, what = "does not run after it"): string =>
+    `the service ran before this update and ${what}: ` +
     startAdviceOf(place, input.uid, at, input.shellWord);
   // An agent on its way out may still be reported, and its process may still answer.
   if (left === "ending") return lost(left);
   const now = runningPulseWatch(store);
   if (now !== null && now.pid !== before) return null;
   const main = unitMainOf(place, input);
-  if (main?.active === true) return null;
-  if (place.kind === "systemd" && main?.down !== true) return null;
-  if (main === null && now !== null) return null;
+  if (main === null) {
+    return now === null
+      ? lost(
+          leftBy(main),
+          "does not answer after it, and the service manager does not say whether it runs",
+        )
+      : null;
+  }
+  if (main.active || (place.kind === "systemd" && !main.down)) return null;
   return lost(leftBy(main));
 }
 
