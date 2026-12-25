@@ -633,7 +633,7 @@ const ENTITY_OWN_FIELDS: ReadonlySet<string> = new Set(ENTITY_FIELD_ORDER);
  * Rewrite an entity file: known fields in canonical order, then the
  * operator's extra frontmatter keys (relations among them) verbatim.
  */
-function writeEntityFile(
+export function writeEntityFile(
   vault: string,
   path: string,
   fields: FrontmatterMap,

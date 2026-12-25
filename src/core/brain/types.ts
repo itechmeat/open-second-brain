@@ -1002,6 +1002,8 @@ export interface BrainMergeLogEvent extends BrainLogEventBase {
   readonly keep: string;
   readonly drop: string;
   readonly agent: string;
+  /** Numbers, dates and names of the dropped rule the caller accepted to lose. */
+  readonly dropped_details?: string;
 }
 
 /**

@@ -22,11 +22,15 @@ import { join, relative, sep } from "node:path";
 import { stampKey } from "../../fs/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import {
+  declaresVisibilityUnclearly,
   isRemotelyReadable,
   remoteDenyVisibilityTokens,
   TRANSPORT_REACH,
 } from "../../paths/index.ts";
-import { extractFrontmatterRelations } from "../../graph/frontmatter-relations.ts";
+import {
+  extractFrontmatterRelations,
+  normalizeRelationTarget,
+} from "../../graph/frontmatter-relations.ts";
 import { brainDirs } from "../../brain/paths.ts";
 import { entityIdentityKey, normalizeEntityName } from "./canonical.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
@@ -45,6 +49,7 @@ import {
   laneStoreStamp,
   listLaneTree,
   parseLanePage,
+  readLaneText,
 } from "../../store/lane-pages.ts";
 
 export interface EntityIndex {
@@ -106,6 +111,45 @@ export function conflictClaimants(
   return out;
 }
 
+/** The entries of `not_same_as` as a page writes them; a person may write one without a list. */
+export function notSameEntries(meta: Readonly<Record<string, unknown>>): ReadonlyArray<string> {
+  const raw = meta["not_same_as"];
+  const entries: ReadonlyArray<unknown> = Array.isArray(raw) ? raw : [raw];
+  return entries.filter((e): e is string => typeof e === "string" && e.trim().length > 0);
+}
+
+/** The id an entry of `not_same_as` names, also one written as a link. */
+export function notSameId(entry: string): string {
+  return normalizeRelationTarget(entry) ?? entry.trim();
+}
+
+/** Whether a person said that `a` and `b` are not the same; the record stands on either page. */
+export function heldApart(a: BrainEntity, b: BrainEntity): boolean {
+  if (a.id === b.id) return false;
+  return a.not_same_as?.includes(b.id) === true || b.not_same_as?.includes(a.id) === true;
+}
+
+/** Every entity of `index` that `entity` is held apart from; an id that names nobody is none. */
+export function heldApartFrom(index: EntityIndex, entity: BrainEntity): ReadonlyArray<BrainEntity> {
+  return index.entities.filter((other) => heldApart(entity, other));
+}
+
+/** The ids each entity of the registry is held apart from, for the output of the entity commands. */
+export function heldApartIds(vault: string): (entity: BrainEntity) => ReadonlyArray<string> {
+  const index = buildEntityIndex(vault);
+  return (entity) => [...new Set(heldApartFrom(index, entity).map((other) => other.id))];
+}
+
+/**
+ * Whether the name of `entity` must stay on this machine: its page is reserved,
+ * lives in the private partition, or does not say clearly who may read it.
+ */
+export function isPrivateEntity(vault: string, entity: BrainEntity): boolean {
+  if (entity.reserved === true || laneEntryInPrivate(vault, entity.path)) return true;
+  const text = readLaneText(vault, entity.path);
+  return text === null || declaresVisibilityUnclearly(text);
+}
+
 /** Parse one entity file; `null` when it is not a valid entity. */
 export function parseEntityFile(path: string, vault?: string): BrainEntity | null {
   // With its vault, a store-only machine reads the page from its lane record.
@@ -120,6 +164,7 @@ export function parseEntityFile(path: string, vault?: string): BrainEntity | nul
   const aliases = Array.isArray(aliasesRaw)
     ? aliasesRaw.filter((a): a is string => typeof a === "string" && a.trim().length > 0)
     : [];
+  const notSame = notSameEntries(meta).map(notSameId);
   const createdAt = typeof meta["created_at"] === "string" ? meta["created_at"] : "";
   const updatedAt = typeof meta["updated_at"] === "string" ? meta["updated_at"] : createdAt;
   if (!createdAt) return null;
@@ -143,6 +188,7 @@ export function parseEntityFile(path: string, vault?: string): BrainEntity | nul
       ? {}
       : { reserved: true as const }),
     relations: Object.freeze(extractFrontmatterRelations(meta)),
+    ...(notSame.length > 0 ? { not_same_as: Object.freeze(notSame) } : {}),
     path,
     body,
   });

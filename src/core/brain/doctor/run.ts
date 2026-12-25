@@ -1136,6 +1136,7 @@ const DOCTOR_READ_MEMBERS = Object.freeze([
   "findMalformedEntityLabels",
   "findOversizedContinuityRows",
   "forecastStorageUsage",
+  "heldApart",
   "heldChunkDocCensus",
   "isNameablePlace",
   "isPersonCategory",

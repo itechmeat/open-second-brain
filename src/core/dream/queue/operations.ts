@@ -228,6 +228,12 @@ export interface DreamWorkOperation extends DreamWorkTraits {
    */
   readonly deviceBound?: true;
   /**
+   * The apply reads the item's input again itself and records its own refusal
+   * of a stale one. Absent, `applyAccepted` rereads the input right
+   * before the apply, so an operation is checked without asking for it.
+   */
+  readonly checksInputItself?: true;
+  /**
    * Why the answer does not fit the answer schema, or `null` when it does.
    * `item` is the item answered (its options live in its schema).
    */

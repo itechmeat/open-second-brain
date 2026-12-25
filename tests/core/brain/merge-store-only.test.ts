@@ -12,7 +12,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
-import { mergePreferences } from "../../../src/core/rules/merge.ts";
+import { BrainMergeError, mergePreferences } from "../../../src/core/rules/merge.ts";
 import {
   loadPreference,
   preferencePresence,
@@ -36,11 +36,15 @@ beforeEach(() => {
 
 afterEach(() => env.cleanup());
 
-function pref(slug: string, signal: string): WritePreferenceInput {
+function pref(
+  slug: string,
+  signal: string,
+  principle = `Principle for ${slug}`,
+): WritePreferenceInput {
   return {
     slug,
     topic: "commits",
-    principle: `Principle for ${slug}`,
+    principle,
     created_at: "2026-05-01T00:00:00Z",
     unconfirmed_until: "2026-05-08T00:00:00Z",
     status: BRAIN_PREFERENCE_STATUS.confirmed,
@@ -127,5 +131,29 @@ describe("mergePreferences on a switched machine", () => {
       configPath: defaultConfigPath(),
     });
     expect(loadPreference(env.vault, "keep")?.applied_count).toBe(5);
+  });
+
+  test("a merge that would lose a detail is refused and no byte of the store changes", () => {
+    const opts = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    writePreference(
+      env.vault,
+      pref("keep", "[[sig-2026-05-01-keep]]", "Ask before a release"),
+      opts,
+    );
+    writePreference(
+      env.vault,
+      pref("drop", "[[sig-2026-05-01-drop]]", "Ask Ada Lovelace before a release"),
+      opts,
+    );
+    const before = digestVaultTree(env.storeRoot);
+    expect(() =>
+      mergePreferences(env.vault, "pref-keep", "pref-drop", { ...opts, now: NOW }),
+    ).toThrow(BrainMergeError);
+    expect(digestVaultTree(env.storeRoot)).toBe(before);
+    expect(preferencePresence(env.vault, "drop")).toBe("active");
   });
 });

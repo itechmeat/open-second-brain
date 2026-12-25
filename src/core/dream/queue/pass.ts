@@ -58,6 +58,7 @@ export function applyAtPassStart(
   try {
     const result = applyAccepted(pass.queue, boardReads !== undefined ? { boardReads } : {});
     pass.applied += result.applied.length;
+    if (result.skipped !== undefined) pass.skipped = (pass.skipped ?? 0) + result.skipped.length;
     for (const failure of result.failed) {
       pass.warnings.push({
         code: "dream-queue-apply-failed",
@@ -125,6 +126,7 @@ export function withModelWork(summary: DreamRunSummary, pass: DreamQueuePass): D
       waiting,
       applied: pass.applied,
       abstained: pass.abstained,
+      ...(pass.skipped !== undefined ? { skipped: pass.skipped } : {}),
       ...(front !== undefined ? { asked: front.asked } : {}),
     },
   };

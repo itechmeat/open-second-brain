@@ -89,6 +89,7 @@ const PASS = [
   "findMalformedEntityLabels",
   "findOversizedContinuityRows",
   "forecastStorageUsage",
+  "heldApart",
   "heldChunkDocCensus",
   "interruptedSwitch",
   "isNameablePlace",

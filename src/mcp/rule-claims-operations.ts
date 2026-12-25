@@ -457,6 +457,7 @@ export async function doctorReadOperations(): Promise<
     buildEntityIndex: claims.buildEntityIndex,
     conflictClaimants: claims.conflictClaimants,
     entityIndexOver: claims.entityIndexOver,
+    heldApart: claims.heldApart,
     ENTITY_CONFLICT_KIND: claims.ENTITY_CONFLICT_KIND,
     ENTITY_QUOTE_VARIANT_CAUSE: claims.ENTITY_QUOTE_VARIANT_CAUSE,
     ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
