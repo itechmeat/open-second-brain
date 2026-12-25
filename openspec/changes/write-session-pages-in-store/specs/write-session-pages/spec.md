@@ -31,6 +31,11 @@ A session that answers `done` SHALL have written its page where the lists and th
 - **WHEN** a session overwrites a file with a private mark or a private region with text that carries neither
 - **THEN** the page is private after the import
 
+#### Scenario: The new text of such a file names a private page
+
+- **WHEN** a session merges onto or overwrites a file with a private mark, and the new text names that same page or another private one
+- **THEN** the file keeps the mark, and the page is private after the import, also when the other page was opened meanwhile
+
 #### Scenario: A private page is written again
 
 - **WHEN** a session overwrites a private page with text that carries no mark

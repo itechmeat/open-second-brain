@@ -51,6 +51,7 @@ import {
 } from "./lane-raw.ts";
 import { opaqueFields } from "./operation-privacy.ts";
 import { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
+import { textCarriesPrivateRegion } from "./private-region.ts";
 import { protectionStore } from "./read/protection-store.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
 import { rowNamesPrivatePage } from "./reference-privacy.ts";
@@ -604,16 +605,20 @@ export function removedEntryFileWaits(vault: string, path: string): boolean {
 /**
  * `text` as it may take the place of the lane file at `path`: with
  * `visibility: private` added when the file's page is private, by its mark
- * or by what it says, and `text` alone would not be. The store keeps a
+ * or by what it says, and `text` has no such mark. The store keeps a
  * private entry private whatever a new text says; nothing but the file
- * itself says so of a page the store has not taken in. A file that cannot
- * be judged counts as private.
+ * itself says so of a page the store has not taken in. A private page the
+ * text names is no reason to leave the mark out: that page can be opened
+ * before the import, and when it is this one, this write opens it. A
+ * private region in the text is one, in place of a file without a mark: the
+ * import keeps such a page private by itself. A file that cannot be judged
+ * counts as private.
  */
 export function textKeepingPrivacy(vault: string, path: string, text: string): string {
-  const { fields, body } = laneTextParts(path, text);
-  if (isPrivateEntry(vault, fields, body, rawToKeep(path, text, fields, body))) return text;
+  if (isPrivateFrontmatter(laneTextParts(path, text).fields)) return text;
   let held = isPrivatePageFile(path);
   if (!held) {
+    if (textCarriesPrivateRegion(text)) return text;
     try {
       const file = filePage(path);
       held = isPrivateEntry(vault, file.fields, file.body, file.raw);
