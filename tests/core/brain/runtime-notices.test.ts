@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -173,6 +173,29 @@ test("an initialized vault with no identity marker yields a marker notice", () =
   ).map((n) => n.code);
   expect(codes).toContain("vault_marker_absent");
 });
+
+test.skipIf(process.platform === "win32")(
+  "a settings file that is a link out of the vault does not hide the marker notice",
+  () => {
+    writeConfig("");
+    seedIndex();
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    // Any file that is there and lies outside the vault.
+    symlinkSync(import.meta.path, join(vault, "Brain", "_brain.yaml"));
+    const codes = collectRuntimeNotices(
+      vault,
+      {
+        searchOperations,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        env: {},
+      },
+      configPath,
+      searchMembers,
+    ).map((n) => n.code);
+    expect(codes).toContain("vault_marker_absent");
+  },
+);
 
 test("a vault with no Brain tree yields no marker notice", () => {
   // Nothing has been written here, so there is no store to be wrong

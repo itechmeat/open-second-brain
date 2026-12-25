@@ -57,6 +57,7 @@ export interface LateWritesInput {
   readonly store: StoreHandle;
   readonly vault: string | null;
   readonly agent: string;
+  /** The vault's marker id, or null: the import then asks what else tells which vault it is. */
   readonly vaultId: string | null;
   readonly trigger: "dream" | "session-start" | "worker";
   readonly now?: () => number;

@@ -41,6 +41,7 @@ import { checkVaultWriteable } from "../doctor.ts";
 import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "../answers/next-step.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { brainConfigUnreadableReport } from "./policy/config-exports.ts";
+import { BRAIN_CONFIG_FILE } from "./path-constants.ts";
 import { vaultMarkerAbsentNotice } from "./vault-identity.ts";
 import {
   AUTO_MIGRATION_LOCK_JUDGE,
@@ -54,7 +55,12 @@ import {
   printable,
   reportableText,
 } from "../store-migration/auto-state.ts";
-import { isStoreOnly } from "../store/store-only.ts";
+import {
+  describeStoreSetAside,
+  isStoreOnly,
+  storeSetAside,
+  unmarkedBesideStore,
+} from "../store/store-only.ts";
 import { peekAutoRemovalNotice } from "../store-migration/auto-removal-notice.ts";
 import { refusalReason } from "../store-migration/auto-report.ts";
 import { gatherGate, stoppedGateOf } from "../store-migration/gate-state.ts";
@@ -106,6 +112,11 @@ export interface RuntimeNoticeOptions {
   readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly env?: Record<string, string | undefined>;
+  /**
+   * The caller is below local reach: of a missing marker it is told only
+   * that it is missing, nothing of what a store beside the vault holds.
+   */
+  readonly withholdsPrivate?: boolean;
   /**
    * Include the one-time notices: the store migration's success notice,
    * which only a session start shows (and then clears, `active-context.ts`).
@@ -231,7 +242,25 @@ function collectRuntimeNoticesJudged(
     if (pathPresent(vault, join(vault, BRAIN_ROOT_REL))) {
       const absent = vaultMarkerAbsentNotice(vault);
       if (absent !== null) {
-        notices.push(notice("vault_marker_absent", "warning", `${absent.detail} (${absent.path})`));
+        // A folder without settings beside a store with records: `o2b brain
+        // init` would only fill it, and the migration writes the marker too.
+        // Below local reach the store is not asked at all: a notice left out
+        // would tell of it as much as one that names it.
+        const plain = opts.withholdsPrivate === true;
+        const aside =
+          plain || existsSync(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE))
+            ? null
+            : storeSetAside({ vault, configPath });
+        const beside = plain || aside !== null ? null : unmarkedBesideStore({ vault, configPath });
+        const detail =
+          aside !== null
+            ? describeStoreSetAside(aside)
+            : beside === null
+              ? absent.detail
+              : beside.detail;
+        if (detail !== null) {
+          notices.push(notice("vault_marker_absent", "warning", `${detail} (${absent.path})`));
+        }
       }
     }
   } catch {
@@ -593,7 +622,12 @@ function storeMigrationNotice(
       "store_migration_waiting",
       "info",
       waiting.reason !== null
-        ? `The automatic store migration waits: ${clipped(waiting.reason, at)}.`
+        ? `The automatic store migration waits: ${clipped(waiting.reason.replace(/\.$/, ""), at)}.` +
+            // A wait on another machine's migration may need the operator,
+            // and what to do does not fit here: the command says it whole.
+            (waiting.firstMachines.length > 0
+              ? " If it does not end by itself, run `o2b brain migrate-store`."
+              : "")
         : `The automatic store migration waits for the first migration of ` +
             `${printable(waiting.firstMachines.join(", ")) || "another device"} to arrive by sync.`,
     );

@@ -41,7 +41,12 @@ import { join } from "node:path";
 
 import type { AutoMigrationReport, CohortStatus } from "../../store-migration/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
-import { deviceSwitchedHere } from "../../store/store-only.ts";
+import {
+  describeStoreSetAside,
+  deviceSwitchedHere,
+  storeSetAside,
+} from "../../store/store-only.ts";
+import { STORE_SET_ASIDE_CODE } from "../../paths/index.ts";
 import { withholdsPrivate } from "./store-check.ts";
 import { readVaultIdentity } from "../vault-identity.ts";
 
@@ -50,7 +55,7 @@ import {
   migrationAvailability,
 } from "../../store/migration-availability.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
-import { DERIVED_STORE_DIR } from "../path-constants.ts";
+import { BRAIN_CONFIG_FILE, DERIVED_STORE_DIR } from "../path-constants.ts";
 import type {
   DoctorCheck,
   DoctorCheckContext,
@@ -153,7 +158,7 @@ function headOf(path: string, bytes: number): string {
 function doubleFirstFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
   const store = ctx.policy.migrationStoreHere(ctx.host.migrationSite(ctx.configPath));
   if (store === null) return;
-  const vaultId = readVaultIdentity(ctx.vault)?.vault_id ?? null;
+  const vaultId = ctx.policy.knownVaultId(ctx.vault, store);
   // Only completions still standing (a run a later rollback of its device
   // undid duplicated nothing) and only this vault's: a record names its
   // vault by id, and a vault with no identity marker matches only the
@@ -225,7 +230,7 @@ function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void 
   if (store === null) return;
   const brain = join(ctx.vault, BRAIN_ROOT_REL);
   if (!pathPresent(ctx.vault, brain)) return;
-  const vaultId = readVaultIdentity(ctx.vault)?.vault_id ?? null;
+  const vaultId = ctx.policy.knownVaultId(ctx.vault, store);
   const removedHere = ctx.policy.readRemovalMarker(store, ctx.vault) !== null;
   // A record of another vault's removal must not match a tree with no
   // identity marker (the marker sat in the removed tree): with no id, only
@@ -234,6 +239,8 @@ function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void 
     vaultId !== null &&
     ctx.policy.legacyTreeRemovedRecords(store).some((r) => r.body["vault_id"] === vaultId);
   if (removedHere || removedAnywhere) {
+    // Until this machine migrates, these files are its memory.
+    if (!deviceSwitchedHere(store, store.device)) return;
     const returning = retiredBySilenceWriting(ctx.vault, store, vaultId, ctx.policy);
     if (returning !== null) {
       out.issues.push({
@@ -550,7 +557,27 @@ export const migrationCheck: DoctorCheck = {
       });
       return;
     }
-    if (!m.available) return;
+    if (!m.available) {
+      // A tree of only what a bootstrap writes: nothing to migrate, but it
+      // keeps this machine off the records of a store beside it. Without its
+      // settings file the settings check has said so.
+      const aside =
+        !withholdsPrivate(ctx) &&
+        m.legacyTreePresent &&
+        !m.legacyDataPresent &&
+        pathPresent(ctx.vault, join(brain, BRAIN_CONFIG_FILE))
+          ? storeSetAside({ vault: ctx.vault, configPath: ctx.configPath })
+          : null;
+      if (aside !== null) {
+        out.issues.push({
+          severity: "warning",
+          code: STORE_SET_ASIDE_CODE,
+          path: aside,
+          message: describeStoreSetAside(aside),
+        });
+      }
+      return;
+    }
     const steps = m.nextCommands.map((command) => `\`${command}\``).join(", then ");
     if (m.switched) {
       if (
@@ -600,6 +627,10 @@ export const migrationCheck: DoctorCheck = {
         " This machine was rolled back to the legacy layout, and the automatic migration " +
         `does not redo a rollback. Run ${steps} to see what it would move, then run the ` +
         "migration itself when you want the brain store again.";
+    } else if (auto.settingsMissing) {
+      tail =
+        ` No start migrates it on its own while ${BRAIN_ROOT_REL}/${BRAIN_CONFIG_FILE} is ` +
+        `missing. Run ${steps} to see what it would move.`;
     } else if (auto.automatic) {
       tail =
         (auto.waitsFor !== null ? ` The migration waits for ${auto.waitsFor}.` : "") +

@@ -119,12 +119,18 @@ import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
-import { readableBelowLocal, storeCheck } from "./store-check.ts";
+import { readableBelowLocal, storeCheck, storeOpenFailureDetail } from "./store-check.ts";
 import { requireStoreSideReads, runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
 import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
-import { configuredVaultMissing, storeOnlyMode } from "../../store/store-only.ts";
+import {
+  configuredVaultMissing,
+  storeOnlyMode,
+  DeadTreeLinkError,
+  unconnectedStoreRoot,
+} from "../../store/store-only.ts";
 import { vaultBindingStatus } from "../../vault-adapter/vault-binding.ts";
+import { connectStoreCommand } from "../../shell-quote.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { viewWriterCheck } from "./view-writer-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
@@ -332,6 +338,12 @@ function doctorChecks(installation: InstallationChecks): ReadonlyArray<DoctorChe
 /** Issue code for a resolved root that carries no Brain layer. */
 const BRAIN_ROOT_ABSENT_CODE = "brain-root-absent";
 
+/** A vault with no `Brain/` and a store beside it that this machine has not switched to. */
+const STORE_NOT_CONNECTED_CODE = "store-not-connected";
+
+/** A vault with no `Brain/` whose store has not arrived in full, or cannot be read. */
+const STORE_UNREADABLE_CODE = "store-unreadable";
+
 /** Issue code for a configured vault whose folder is not there. */
 const VAULT_FOLDER_MISSING_CODE = "vault-folder-missing";
 
@@ -392,6 +404,49 @@ function storeOnlyShape(
   const binding = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
   if (mode.storeOnly && binding.state === "match") return "store-only";
   return "unbound-store";
+}
+
+/**
+ * What a vault with no `Brain/` finds beside it, with the exit that fits:
+ * a store this machine is not connected to, a store that cannot be told
+ * (`o2b brain init` refuses there too, so it is no advice), or none.
+ */
+function absentRootFinding(
+  vault: string,
+  configPath: string | undefined,
+  brain: string,
+  storeBeside: boolean,
+  caller: Pick<RunDoctorOptions, "reach" | "withholdsPrivate">,
+): { readonly code: string; readonly message: string } {
+  const absent = `no Brain layer at ${brain}`;
+  const otherwise = "if this is the intended vault, otherwise the resolved vault root is wrong";
+  let store: string | null;
+  try {
+    store =
+      unconnectedStoreRoot({ vault, configPath }) ??
+      (storeBeside ? resolveConfiguredStoreRoot(configPath).root : null);
+  } catch (e) {
+    // The folder may be on a disk that is not mounted: nothing connects or
+    // creates a brain in its place.
+    if (e instanceof DeadTreeLinkError) return { code: STORE_UNREADABLE_CODE, message: e.message };
+    return {
+      code: STORE_UNREADABLE_CODE,
+      message:
+        `${absent}, and it cannot be told whether the brain of this vault lives in its brain ` +
+        `store: ${storeOpenFailureDetail(e, null, caller)}`,
+    };
+  }
+  return store === null
+    ? {
+        code: BRAIN_ROOT_ABSENT_CODE,
+        message: `${absent}; run \`o2b brain init\` ${otherwise}`,
+      }
+    : {
+        code: STORE_NOT_CONNECTED_CODE,
+        message:
+          `${absent}, and this machine is not connected to the brain store at ${store}; run ` +
+          `${connectStoreCommand(vault)} ${otherwise}`,
+      };
 }
 
 /**
@@ -543,18 +598,18 @@ function runDoctorPass(
     // as a named warning plus an `uncertain` entry: every check below
     // was skipped, so nothing about this root has actually been
     // verified.
-    const message =
-      storeShape === "unbound-store"
-        ? `no Brain layer at ${dirs.brain}, and this vault is not the one bound to the brain ` +
-          `store; run \`o2b init --vault ${vault}\` if this is the intended vault, otherwise ` +
-          "the resolved vault root is wrong"
-        : `no Brain layer at ${dirs.brain}; run \`o2b brain init\` if this is the ` +
-          "intended vault, otherwise the resolved vault root is wrong";
+    const { code, message } = absentRootFinding(
+      vault,
+      opts.configPath,
+      dirs.brain,
+      storeShape === "unbound-store",
+      opts,
+    );
     return Object.freeze({
       warnings: Object.freeze([
         {
           severity: "warning",
-          code: BRAIN_ROOT_ABSENT_CODE,
+          code,
           path: dirs.brain,
           message,
         } satisfies DoctorIssue,
@@ -564,7 +619,7 @@ function runDoctorPass(
       instruction_file_warnings: Object.freeze([]),
       uncertain: Object.freeze([
         {
-          code: BRAIN_ROOT_ABSENT_CODE,
+          code,
           path: dirs.brain,
           message: "every Brain check was skipped: the layer is absent",
         },
@@ -1103,6 +1158,7 @@ const DOCTOR_MIGRATION_MEMBERS = Object.freeze([
   "interruptedSwitch",
   "ownMigrationRunRead",
   "autoMigrationReport",
+  "knownVaultId",
   "readSyncCopiesArchive",
   "syncCopiesListPath",
   "cohortStatusHere",

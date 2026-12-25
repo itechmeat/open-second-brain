@@ -25,10 +25,9 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync
 import { dirname, join } from "node:path";
 import { Database } from "bun:sqlite";
 
-import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
+import { indexVault, parkedIndexStatus, reindexVault } from "../../../src/core/search/indexer.ts";
 import { setAsideParkedIndex } from "../../../src/core/search/parked-set-aside.ts";
 import {
-  parkedIndexStatus,
   type LiveIndex,
   type ParkedIndexStatus,
   type ParkedIndexTarget,

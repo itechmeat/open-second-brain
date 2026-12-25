@@ -129,7 +129,6 @@
         "core/brain/record-origin.ts",
         "core/brain/sync-lockfile.ts",
         "core/brain/vault-identity.ts",
-        "core/brain/vault-seed.ts",
         "core/migration-gate.ts"
       ],
       "hypothesis": true,

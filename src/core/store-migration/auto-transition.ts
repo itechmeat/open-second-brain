@@ -40,6 +40,7 @@ import { closeRunRecords, migrationDir } from "./journal.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { legacyDevices } from "../store/switch-facts.ts";
 import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
+import { MigrationWaitingError } from "./migration-records.ts";
 import {
   heldPartitions,
   legacyFileStamps,
@@ -61,6 +62,7 @@ export type AutoTransitionTrigger = "dream" | "session-start" | "worker";
 export type AutoTransitionResult =
   | { readonly status: "not-switched" | "no-legacy-devices" | "throttled" | "idle" }
   | ({ readonly status: "imported" } & TransitionResult)
+  | { readonly status: "waiting"; readonly error: string }
   | { readonly status: "error"; readonly error: string };
 
 /**
@@ -173,6 +175,7 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
     );
     return { status: "imported", ...result };
   } catch (err) {
+    if (err instanceof MigrationWaitingError) return { status: "waiting", error: err.message };
     return { status: "error", error: err instanceof Error ? err.message : String(err) };
   }
 }

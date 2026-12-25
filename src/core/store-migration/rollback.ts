@@ -107,6 +107,7 @@ import {
   filesCutShort,
   isGone,
   journalScopeFor,
+  knownVaultId,
   prepareCopiesFolder,
   readMigrationBackup,
   refuseLinkedPlaces,
@@ -1066,11 +1067,7 @@ function rollbackChecks(vault: string, store: StoreHandle, dir: string): Rollbac
   const backup = readMigrationBackup(dir);
   // A restore stopped half way may have taken the marker out with the
   // tree: a backup of this vault still names it.
-  const backedUpId =
-    backup !== null && backupVaultMismatch(backup, vault) === null
-      ? (backup.vault?.vault_id ?? null)
-      : null;
-  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpId;
+  const vaultId = knownVaultId(vault, store);
   // Another device's removal counts too: its record may arrive before
   // sync deletes the tree here, and a tree rebuilt now would sync back to
   // every device while no switched device imports from it any more.
@@ -1235,6 +1232,7 @@ export function rollbackMigration(
         const late = importLateLegacyWrites(vault, options.at, store, options.agent, vaultId, {
           preferenceText: options.preferenceText,
           waitMs: GATED_IMPORT_WAIT_MS,
+          ownTree: true,
         });
         // Every held shard reads in full before anything is restored; the
         // records are read once the tree is restored, record by record.

@@ -61,6 +61,10 @@ Document: `docs/brain-store.md`, heading "3. Migrate the later machines".
 > nothing, names the missing files and exits 1; run it again later, or add
 > `--wait <seconds>` to keep polling.
 
+> The records another device imported can arrive before its `migration-done`.
+> They say that a first machine exists: a machine that finds them waits for
+> that record too, and never migrates as the first machine.
+
 ## S6. A verification gap blocks the switch
 
 Document: `docs/brain-store.md`, heading "2. Migrate the first machine".

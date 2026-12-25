@@ -389,6 +389,7 @@ async function toolVaultHealth(
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+      withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
     },
     ctx.configPath ?? defaultConfigPath(),
     { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },

@@ -27,6 +27,10 @@
       "until": "this file is claimed into this module"
     },
     {
+      "imports": "core/brain/log-jsonl.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/brain/manifest.ts",
       "until": "core/brain/notes claims this file and the import uses its door"
     },
@@ -44,10 +48,6 @@
     },
     {
       "imports": "core/brain/vault-identity.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/vault-seed.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

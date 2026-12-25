@@ -16,7 +16,7 @@
         "`o2b init` saves vault, agent name and timezone, then creates and binds the store unless `Brain/` holds data",
         "`o2b init --interactive` (or `setup` on a TTY without `--target`) runs a wizard that finds `.obsidian` vaults",
         "`o2b onboarding` derives a read-only next-step checklist (store, index, identity, first signal) with commands",
-        "`o2b brain init` with no vault creates the store; on an unswitched machine it scaffolds `Brain/`"
+        "`o2b brain init` with no vault creates the store; else scaffolds `Brain/`, unless the brain is in a store"
       ],
       "limits": [
         "Plugin hosts (Claude Code, Hermes, OpenClaw, ZCode) and `generic` get a manual step; `--apply` exits 7",

@@ -1,6 +1,7 @@
 import { defaultConfigPath } from "../core/config.ts";
 import { coerceBool, coerceInt, coerceStr } from "./coerce.ts";
-import type { ToolDefinition } from "./tool-contract.ts";
+import { contextReach, type ToolDefinition } from "./tool-contract.ts";
+import { TRANSPORT_REACH } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/index.ts";
 
 export const WATCHDOG_TOOLS: ReadonlyArray<ToolDefinition> = [
@@ -50,6 +51,7 @@ export const WATCHDOG_TOOLS: ReadonlyArray<ToolDefinition> = [
         restoreRunId: coerceStr(args, "restore", false) ?? undefined,
         forceRestore: coerceBool(args, "force_restore"),
         attempt: coerceInt(args, "attempt", 0, 0, 32),
+        withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
       });
     },
   },
