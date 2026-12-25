@@ -46,7 +46,8 @@
  *  - **Heads and conflicts.** A field group with two heads of different
  *    outcomes is in conflict: the head later in fold order decides the
  *    value and the card carries a note naming every head, until a record
- *    whose `seen` holds every head.
+ *    whose `seen` holds every head. An undo is a head of the lifecycle only
+ *    when it changed the lifecycle.
  *  - **Children.** Depth one. A record naming a parent names, in
  *    `seen.parent`, the parent's lifecycle heads as its writer read them;
  *    a close names in `seen.parent` the records that attached the children
@@ -140,6 +141,7 @@ import {
   actorOf,
   applyCardRecord,
   atMsOf,
+  changedLife,
   clockCounterOf,
   groupValue,
   isClosed,
@@ -602,7 +604,12 @@ class BoardFolder implements CardContext {
   conflictsOf(card: CardScratch, children: ReadonlyArray<CardScratch>): BoardConflict[] {
     const out: BoardConflict[] = [];
     for (const group of FIELD_GROUPS) {
-      const heads = groupHeads(card.applied, group);
+      const heads = groupHeads(
+        card.applied,
+        group,
+        ({ id, kind }) =>
+          group !== GROUP_LIFECYCLE || kind !== BOARD_UNDO_KIND || changedLife(card, id),
+      );
       if (heads.length < 2) continue;
       const values = new Set(heads.map((id) => card.outcomes.get(outcomeKey(id, group))));
       if (values.size > 1) out.push({ card: card.id, kind: "heads", group, heads, names: [] });

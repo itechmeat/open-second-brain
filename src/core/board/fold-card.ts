@@ -135,6 +135,10 @@ export function priorStateOf(effect: Effect | undefined): BoardState | null {
   return null;
 }
 
+/** Whether the applied record `id` changed the card's lifecycle. */
+export const changedLife = (card: CardScratch, id: string): boolean =>
+  priorStateOf(card.effects.get(id)) !== null;
+
 export interface CardScratch {
   readonly id: string;
   readonly create: StoreRecord;
@@ -274,8 +278,7 @@ export function keepHand(
     return;
   }
   if (record.kind === BOARD_UNDO_KIND) {
-    const undone = card.effects.get(record.body["target"] as string);
-    if (priorStateOf(undone) !== null) card.otherHand = true;
+    if (changedLife(card, record.body["target"] as string)) card.otherHand = true;
   } else if (
     groupOfRecord(record.kind, record.body).includes(GROUP_LIFECYCLE) ||
     (record.kind === CARD_CLAIM_KIND && from !== to)

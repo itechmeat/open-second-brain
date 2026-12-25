@@ -279,6 +279,119 @@ describe("concurrent transitions", () => {
   });
 });
 
+/**
+ * An undo names the lifecycle its writer read, whatever it takes back. Only
+ * one that changed the lifecycle is a change of it beside another record.
+ */
+describe("an undo beside a change of the lifecycle", () => {
+  const human = { authority: "human" } as const;
+  const undoOf = (minute: number, target: StoreRecord, seen: StoreRecord[]): StoreRecord =>
+    asked(
+      minute,
+      card,
+      { kind: "board-undo", body: { ...human, target: target.id } },
+      idsOf(...seen),
+      "cli",
+      target.kind === "card-edit",
+    );
+  const claimBy = (minute: number, seen: StoreRecord): StoreRecord =>
+    asked(minute, card, { kind: "card-claim", body: { authority: "agent" } }, [seen.id], "agent-a");
+  const cancel = (minute: number, seen: StoreRecord): StoreRecord =>
+    asked(minute, card, { kind: "card-close", body: { ...human, reason: "cancelled" } }, [seen.id]);
+
+  const own = at(0, "card-create", observedCreate(card), "worker");
+  const claim = claimBy(1, own);
+  const proposal = asked(
+    1,
+    card,
+    { kind: "card-close", body: { authority: "agent", reason: "done" } },
+    [own.id],
+  );
+  /** What changes no lifecycle on a card in Doing: the records up to the one that is taken back. */
+  const ADDITIVE: ReadonlyArray<readonly [string, ReadonlyArray<StoreRecord>]> = [
+    [
+      "a note",
+      [asked(1, card, { kind: "card-note", body: { ...human, progress: "x" } }, [own.id])],
+    ],
+    ["a claim of a card in Doing", [claim]],
+    [
+      "a release",
+      [
+        claim,
+        asked(2, card, { kind: "card-release", body: { authority: "agent" } }, [own.id], "agent-a"),
+      ],
+    ],
+    [
+      "an answer to a proposal",
+      [
+        proposal,
+        asked(2, card, { kind: "card-ack", body: { ...human, proposal: proposal.id } }, [own.id]),
+      ],
+    ],
+    [
+      "a new title",
+      [asked(1, card, { kind: "card-edit", body: { ...human, title: "y" } }, [own.id])],
+    ],
+  ];
+
+  test.each(ADDITIVE)("taking back %s conflicts with no close or move", (_name, records) => {
+    const target = records.at(-1)!;
+    const first = undoOf(3, target, [own]);
+    const others: ReadonlyArray<readonly [Ask, string]> = [
+      [RULE_DONE, "done"],
+      [{ kind: "card-move", body: { ...human, to: "todo" } }, "todo"],
+    ];
+    for (const [ask, state] of others) {
+      for (const [undoAt, otherAt] of [
+        [5, 6],
+        [6, 5],
+      ] as const) {
+        const other = asked(otherAt, card, ask, [own.id]);
+        for (const chain of [
+          [undoOf(undoAt, target, [own])],
+          [first, undoOf(undoAt, first, [first])],
+        ]) {
+          const f = fold(own, ...records, ...chain, other);
+          expect(chain.map((undo) => verdictOf(f, undo)?.[0])).toEqual(
+            chain.map((undo) => (undo === chain.at(-1) ? "applied" : "undone")),
+          );
+          expect([f.cards.get(card)!.state, lifecycleConflicts(f)]).toEqual([state, []]);
+        }
+      }
+    }
+  });
+
+  test("it settles no conflict itself, and a change that names it has read what it names", () => {
+    const note = asked(1, card, { kind: "card-note", body: { ...human, progress: "x" } }, [own.id]);
+    const wait = asked(2, card, { kind: "card-move", body: { ...human, to: "todo" } }, [own.id]);
+    const gone = cancel(3, own);
+    const undo = undoOf(4, note, [wait, gone]);
+    expect(lifecycleConflicts(fold(own, note, wait, gone, undo))).toEqual([[wait.id, gone.id]]);
+    const reopen = asked(5, card, { kind: "card-reopen", body: human }, [undo.id]);
+    expect(lifecycleConflicts(fold(own, note, wait, gone, undo, reopen))).toEqual([]);
+  });
+
+  test("taking back a move, or a claim that moved the card, conflicts with a cancellation", () => {
+    const move = asked(1, card, { kind: "card-move", body: { ...human, to: "doing" } }, [
+      create.id,
+    ]);
+    for (const [target, read] of [
+      [move, move],
+      [claimBy(1, create), create],
+    ] as const) {
+      for (const [undoAt, cancelAt] of [
+        [2, 3],
+        [3, 2],
+      ] as const) {
+        const undo = undoOf(undoAt, target, [read]);
+        const gone = cancel(cancelAt, read);
+        const heads = undoAt < cancelAt ? [undo.id, gone.id] : [gone.id, undo.id];
+        expect(lifecycleConflicts(fold(create, target, undo, gone))).toEqual([heads]);
+      }
+    }
+  });
+});
+
 /** The outcome and reason of `record` in the history. */
 function verdictOf(f: BoardFold, record: StoreRecord): [string, string | null] | null {
   for (const entries of f.history.values()) {
