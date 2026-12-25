@@ -79,6 +79,7 @@ import {
   readTurns,
   requestWords,
   type CommitSpan,
+  type RequestWords,
   type ShownLine,
   type TurnWork,
 } from "./observed-turns.ts";
@@ -278,6 +279,10 @@ const pathKey = (checkout: ObservedCheckout, path: string): string => {
   return checkout.ignoreCase ? whole.toLowerCase() : whole;
 };
 
+/** What a card says of the typed `turn`, `null` when no line of it can be quoted. */
+const wordsOf = (host: ObservedHost, turn: SessionTurn): RequestWords | null =>
+  requestWords(host.shownLines(turn), turn.text ?? "");
+
 /** The retry identity of a card: its session and the turn the work began in. */
 export function observedKey(session: string, turn: string): string {
   const hash = createHash("sha256")
@@ -423,7 +428,7 @@ async function takeLook(run: ObservedRun, record: WorkRecord): Promise<TakenLook
     record.place === null && !read.complete ? { ...record.turns, read: null } : record.turns;
   const { state, work } = readTurns(before, read.turns, {
     since: record.since,
-    quotable: (turn) => requestWords(host.shownLines(turn)) !== null,
+    quotable: (turn) => wordsOf(host, turn) !== null,
   });
   const local = readLocal(run.store, run.context.source.foldTopics);
   if (local.incomplete.length > 0) return REFUSAL_STORE_INCOMPLETE;
@@ -563,7 +568,7 @@ async function makeCard(
   if (turn === null || turn.turnId !== piece.request.turn || turn.typed !== true) {
     return { failure: REQUEST_UNREADABLE };
   }
-  const words = requestWords(context.host.shownLines(turn));
+  const words = wordsOf(context.host, turn);
   if (words === null) return { failure: REQUEST_UNREADABLE };
   const index = piece.request.index ?? 0;
   const checked = checkTurnsQuote(

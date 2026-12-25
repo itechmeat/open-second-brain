@@ -132,12 +132,13 @@ export class MemoryGit implements ObservedGit {
   }
 }
 
-let calls = 0;
 let edits = 0;
 
 /** One session of a person at the terminal. */
 export class Session {
   readonly transcript: string;
+  /** Counted for each session: two sessions with the same story have lines of the same length. */
+  #calls = 0;
   /** Where the lines go: to the transcript, unless a test writes it itself. */
   sink = (row: string): void => appendFileSync(this.transcript, row);
   constructor(
@@ -173,7 +174,7 @@ export class Session {
     outcome: "ok" | "failed" | "none" = "ok",
     meanwhile: () => void = () => {},
   ): void {
-    const id = `call-${++calls}`;
+    const id = `call-${++this.#calls}`;
     this.line("assistant", [{ type: "tool_use", id, name, input }]);
     meanwhile();
     if (outcome === "none") return;

@@ -90,6 +90,12 @@ describe("which calls are work", () => {
       ["git log --grep commit", false],
       ["echo commit", false],
       ["mygit commit", false],
+      ['git -c user.name="First Last" commit -m x', true],
+      ["git -c 'user.name=First Last' -C sub commit", true],
+      ["/usr/bin/git commit -m x", true],
+      ['& "C:\\Program Files\\Git\\cmd\\git.exe" commit -m x', true],
+      ["/opt/mygit commit", false],
+      ['git -c alias.x="log commit" status', false],
     ] as const) {
       const at = setup();
       at.session.ask("save the work");
@@ -103,6 +109,23 @@ describe("which calls are work", () => {
       at.e.cleanup();
     }
   });
+});
+
+test("a command is searched for git commit in time that grows with its length", async () => {
+  const at = setup();
+  at.session.ask("read the history");
+  const long = [
+    `git --no-pager log ${"--option ".repeat(20_000)}`,
+    `git ${"-c a=b ".repeat(20_000)}log`,
+    "git -a ".repeat(20_000),
+    `git -c "${"git -a ".repeat(20_000)}`,
+    `git${" ".repeat(100_000)}log`,
+    `${"/".repeat(100_000)}log`,
+  ];
+  for (const command of long) at.session.call("Bash", { command });
+  const began = performance.now();
+  expect(await at.session.event("turn-over")).toMatchObject({ looked: 1, failed: [] });
+  expect(performance.now() - began).toBeLessThan(2000);
 });
 
 describe("which line names the card", () => {
@@ -127,6 +150,44 @@ describe("which line names the card", () => {
   test("a line that names a card of a board is passed over for the next one", async () => {
     await titled("c-1a2b3c4d is the card\nfix the port");
     expect([titles(), quotes()]).toEqual([["fix the port"], ["fix the port"]]);
+  });
+
+  test("the mark of a list or of a quoted line is no part of the request", async () => {
+    for (const [text, title] of [
+      ["- fix the port", "fix the port"],
+      ["1. fix the port\n2. then the timeout", "fix the port"],
+      ["> fix the port", "fix the port"],
+      ["  * [ ] fix the port", "[ ] fix the port"],
+      ["fix - the port", "fix - the port"],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- one store after the other
+      await titled(text);
+      expect([text, titles(), quotes()]).toEqual([text, [title], [title]]);
+      env!.cleanup();
+    }
+  });
+
+  test("a pair of marks the cut takes apart leaves a quote that is found", async () => {
+    await titled(`fix **the${" port".repeat(60)}** now`);
+    expect(titles()).toHaveLength(1);
+    expect(quotes()[0]).toStartWith("fix the port port");
+  });
+
+  test("a line whose private region takes a pair of marks apart is passed over", async () => {
+    await titled("**the port <private>of the house</private> now**\nset the timeout");
+    expect([titles(), quotes()]).toEqual([["set the timeout"], ["set the timeout"]]);
+  });
+
+  test("a line whose first word is over the limit is passed over for the next one", async () => {
+    await titled(`${"a".repeat(250)} <private>x</private> fix the port\nset the timeout`);
+    expect([titles(), quotes()]).toEqual([["set the timeout"], ["set the timeout"]]);
+  });
+
+  test("an identity of a board behind the cut of the title is no quote either", async () => {
+    await titled(
+      `${"a".repeat(190)} <private>x</private> see c-1a2b3c4d and pledge:x\nset the timeout`,
+    );
+    expect([titles(), quotes()]).toEqual([["set the timeout"], ["set the timeout"]]);
   });
 
   test("a prompt of one word: no card alone, and the request before it names one", async () => {

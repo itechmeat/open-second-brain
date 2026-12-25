@@ -10,7 +10,13 @@
  * no text of a request. No wording of a request is read for a decision.
  */
 
-import { quoteHoldsBoardIdentity, quoteWordCount, QUOTE_LEAST_WORDS } from "./provenance.ts";
+import {
+  locateQuote,
+  quoteForm,
+  quoteHoldsBoardIdentity,
+  quoteWordCount,
+  QUOTE_LEAST_WORDS,
+} from "./provenance.ts";
 import { BOARD_TITLE_MAX_CHARS } from "./constants.ts";
 import type { PlacedTurn, SessionTurn } from "../paths/index.ts";
 
@@ -27,9 +33,17 @@ const EDIT_TOOLS: Readonly<Record<string, string>> = Object.freeze({
   NotebookEdit: "notebook_path",
 });
 const SHELL_TOOLS: ReadonlySet<string> = new Set(["Bash", "PowerShell"]);
-/** `git`, its options (each with or without a value of its own) and `commit`. */
-const GIT_COMMIT_RE =
-  /(?:^|[\s;&|(])git(?:\.exe)?(?:\s+-{1,2}[^\s;&|]+(?:\s+(?!commit(?:\s|$))[^\s;&|-][^\s;&|]*)?)*\s+commit(?=$|[\s;&|)])/;
+/** One word of a command; a quoted part of it can hold spaces. */
+const SHELL_WORD = String.raw`(?:"[^"]*"|'[^']*'|[^\s;&|"'])+`;
+/** `git`, also by its path. */
+const GIT_PROGRAM = String.raw`["']?(?:[^\s;&|("']*[\\/])?git(?:\.exe)?["']?`;
+/** An option, with or without a value of its own. */
+const GIT_OPTION = String.raw`\s+-${SHELL_WORD}(?:\s+(?!-|commit(?:\s|$))${SHELL_WORD})?`;
+/** The most options read before `commit`: a search that begins at every `git` stays short. */
+const GIT_OPTIONS_MAX = 32;
+const GIT_COMMIT_RE = new RegExp(
+  String.raw`(?:^|[\s;&|(])${GIT_PROGRAM}(?:${GIT_OPTION}){0,${GIT_OPTIONS_MAX}}\s+commit(?=$|[\s;&|)])`,
+);
 /** The board tool under any prefix a host gives the tools of a server. */
 const BOARD_TOOL_RE = /(?:^|__)brain_board$/;
 const BOARD_ACTIONS_TAKING_WORK: ReadonlySet<string> = new Set(["capture", "claim"]);
@@ -242,17 +256,28 @@ export function cutAtWord(line: string, max: number): string {
 
 const oneSpaced = (text: string): string => text.replace(/\s+/gu, " ").trim();
 
+/** Whether `quote` backs a card: two words, no identity of a board, and it is found in `text`. */
+const backs = (quote: string, text: string): boolean =>
+  quoteWordCount(quote) >= QUOTE_LEAST_WORDS &&
+  !quoteHoldsBoardIdentity(quote) &&
+  locateQuote(quote, text) !== null;
+
 /**
- * The title and the quote of the first of `lines` that can be quoted: one of
- * its parts holds two words and no identity of a board. `null` when none can.
+ * The title and the quote of the first of `lines` that can be quoted from
+ * `text`, the turn they are of; `null` when none can. A quote is a part as it
+ * is written, or as it reads without its marks: the mark of a list, and one
+ * whose partner was cut off, are not found in the turn.
  */
-export function requestWords(lines: ReadonlyArray<ShownLine>): RequestWords | null {
+export function requestWords(lines: ReadonlyArray<ShownLine>, text: string): RequestWords | null {
   for (const parts of lines) {
-    const title = cutAtWord(oneSpaced(parts.join(" ")), BOARD_TITLE_MAX_CHARS);
-    if (quoteHoldsBoardIdentity(title)) continue;
-    for (const part of parts) {
-      const quote = cutAtWord(part.trim(), BOARD_TITLE_MAX_CHARS);
-      if (quoteWordCount(quote) >= QUOTE_LEAST_WORDS) return { title, quote };
+    const asRead = parts.map(quoteForm);
+    for (const said of [parts, asRead]) {
+      const title = cutAtWord(oneSpaced(said.join(" ")), BOARD_TITLE_MAX_CHARS);
+      if (title === "" || quoteHoldsBoardIdentity(title)) continue;
+      for (const part of said) {
+        const quote = cutAtWord(part.trim(), BOARD_TITLE_MAX_CHARS);
+        if (backs(quote, text)) return { title, quote };
+      }
     }
   }
   return null;
