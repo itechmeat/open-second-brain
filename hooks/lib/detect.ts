@@ -2564,14 +2564,16 @@ const CLAUDE_TRANSCRIPT_NEEDLES = ["/.claude/projects/", "/.claude/sessions/"] a
  *      where a fabricated Claude Code `tool_use_id` would mislabel
  *      every audit row the lane writes - and it outranks the
  *      apply_patch shape, which an opencode patch payload shares.
- *   3. `transcript_path` substring (`/.claude/projects/`, `/.claude/sessions/`).
+ *   3. `transcript_path` substring (`/.claude/projects/`, `/.claude/sessions/`),
+ *      or a path below `projects` of the folder `CLAUDE_CONFIG_DIR` names.
  *   4. `transcript_path` under a Codex session root: the one fact of the
  *      host layer, asked of the caller and only at this step.
  *   5. Claude Code distinctive triple (`session_id` + `cwd` + `tool_use_id`).
  *   6. Claude Code Stop shape: `hook_event_name === "Stop"` with
  *      `stop_hook_active` and `last_assistant_message` but no `turn_id`
  *      (Codex adds `turn_id` to every Stop payload). Catches a Claude Code
- *      install whose transcripts live outside `~/.claude` (`CLAUDE_CONFIG_DIR`).
+ *      whose transcripts live outside `~/.claude` where the hook's environment
+ *      does not name the folder.
  *   7. Codex apply_patch shape (`tool_name === "apply_patch"` with
  *      a patch body in `tool_input.input`).
  *   8. `"unknown"`.
@@ -2608,6 +2610,12 @@ export function runtimeOfPayload(
   const tp = typeof raw === "string" ? raw.replaceAll("\\", "/") : raw;
   if (typeof tp === "string") {
     if (CLAUDE_TRANSCRIPT_NEEDLES.some((n) => tp.includes(n))) {
+      return "claudecode";
+    }
+    // The folder of its own a Claude Code writes to, read as the host layer
+    // reads it (`claudeCodeRoots` of `host-facts.ts`).
+    const claudeDir = env["CLAUDE_CONFIG_DIR"] ?? "";
+    if (claudeDir.trim() !== "" && isTranscriptUnderSessionRoot(tp, `${claudeDir}/projects`)) {
       return "claudecode";
     }
     if (sessionRootsOfCodex().some((root) => isTranscriptUnderSessionRoot(tp, root))) {
