@@ -56,7 +56,7 @@
     {
       "slug": "write-sessions",
       "name": "Agent write sessions",
-      "summary": "A prompt, validate and approve cycle for model-written artifacts and decision panels, independent of the provider.",
+      "summary": "A prompt, validate and approve cycle for model-written artifacts and decision panels, for any provider.",
       "status": "stable",
       "capabilities": [
         "Opens a session that returns a generation prompt with schema hints and collision data for an occupied target",
@@ -94,7 +94,7 @@
     {
       "slug": "human-view",
       "name": "Human view",
-      "summary": "Renders plain Markdown pages of rules, history, decisions and topics; editing a page records a human correction.",
+      "summary": "Renders Markdown pages of rules, history, decisions and topics; editing a page records a correction.",
       "status": "stable",
       "capabilities": [
         "Renders `about-me.md` (person rules only), `rules.md`, history, decisions, topics, project hubs, reports",
@@ -180,7 +180,7 @@
     {
       "slug": "multi-vault",
       "name": "Vault profiles and project links",
-      "summary": "Named vault profiles, project directories linked to their vault, and other vaults read as recall sources.",
+      "summary": "Named vault profiles, project folders linked to a vault, and other vaults as recall sources.",
       "status": "stable",
       "capabilities": [
         "Keeps named vault profiles in `profiles.json` beside the config, one of them active",

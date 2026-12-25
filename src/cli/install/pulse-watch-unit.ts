@@ -76,6 +76,9 @@ import { STORE_ROOT_ENV } from "../../core/store/constants.ts";
 import { resolveStoreRoot } from "../../core/store/store-paths.ts";
 import type { StoreHandle } from "../../core/store/store-handle.ts";
 
+// The network server's service (`src/cli/mcp-http.ts`) carries the same location variables.
+export { holdsControlCharacter, PULSE_WATCH_AUTO_ENV, pulseWatchUnitEnvironment };
+
 /** What one command of the service manager answered. */
 export interface UnitCommandResult {
   readonly exitCode: number;
@@ -190,7 +193,8 @@ const SYSTEM_PATH: Readonly<Record<string, ReadonlyArray<string>>> = Object.free
   darwin: ["/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"],
 });
 
-function unitPath(platform: string, runtimeDir: string | null): string {
+/** The PATH of a unit: the folder of the runtime, then the system's. */
+export function unitPath(platform: string, runtimeDir: string | null): string {
   const system = SYSTEM_PATH[platform] ?? [];
   const first = runtimeDir === null || system.includes(runtimeDir) ? [] : [runtimeDir];
   return [...first, ...system].join(":");
@@ -245,7 +249,8 @@ export function renderPulseWatchSystemdUnit(input: {
   ].join("\n");
 }
 
-function xmlText(text: string): string {
+/** `text` as character data of a property list. */
+export function xmlText(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -956,7 +961,7 @@ export function installedO2bCommand(dirs: PlatformDirsEnv): string | null {
 }
 
 /** The folder of the runtime this process runs under, when it is Bun at an absolute path. */
-function runtimeDirOf(): string | null {
+export function runtimeDirOf(): string | null {
   return typeof process.versions["bun"] === "string" && isAbsolute(process.execPath)
     ? dirname(process.execPath)
     : null;

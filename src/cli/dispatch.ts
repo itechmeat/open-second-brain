@@ -27,6 +27,7 @@ import {
   isToolScope,
   loadHttpTransport,
   loadStdioTransport,
+  type HttpServerHandle,
   type McpLaunch,
   mcpTokenMinted,
   resolveToolProfile,
@@ -753,7 +754,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     results.push(checkSelfHealUpgrade(vault));
     // The shared MCP process: the mode a session takes, the process, the
     // leftovers (`./shared-doctor.ts`); outside `doctor()` for the same reason.
-    const { checkSharedMcp } = await import("./shared-doctor.ts");
+    const { checkSharedMcp, networkMcpResults } = await import("./shared-doctor.ts");
     const sharedModule = await import("./mcp-shared.ts");
     results.push(
       await checkSharedMcp(
@@ -765,6 +766,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         },
       ),
     );
+    results.push(...(await networkMcpResults(processDirsEnv())));
   } catch (exc) {
     process.stderr.write(`error: doctor failed: ${(exc as Error).message ?? exc}\n`);
     return DOCTOR_EXIT.failed;
@@ -1521,9 +1523,26 @@ async function cmdMcp(argv: string[]): Promise<number> {
     const { cmdMcpShared } = await import("./mcp-shared.ts");
     return await cmdMcpShared(argv.slice(1), { loadMcpAssembly, resolveMcpLaunch });
   }
+  // The HTTP server as a service of this user's service manager: routed
+  // before flag parsing for the same reason.
+  if (argv[0] === "http") {
+    const { cmdMcpHttp } = await import("./mcp-http.ts");
+    return await cmdMcpHttp(argv.slice(1), { resolveMcpLaunch, runMcpServer });
+  }
   const launch = await resolveMcpLaunch(argv);
   if (typeof launch === "number") return launch;
   if (launch.kind !== "serve") return await launch.run();
+  return await runMcpServer(launch);
+}
+
+/**
+ * Serve a resolved launch until it ends. `onListening` runs once an HTTP
+ * server is bound; when it throws, the server is closed and the error goes on.
+ */
+async function runMcpServer(
+  launch: Extract<McpLaunch, { kind: "serve" }>,
+  onListening?: (handle: HttpServerHandle) => void,
+): Promise<number> {
   const {
     scope,
     serverName,
@@ -1654,6 +1673,12 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // because the listeners are process-global.
       const signals = installMcpSignalDrain({ close: () => handle.close() });
       try {
+        try {
+          onListening?.(handle);
+        } catch (err) {
+          await handle.close();
+          throw err;
+        }
         // `closed` rather than `resolve`: this module imports `resolve` from
         // `node:path`, and shadowing it here hid that import inside the closure.
         await new Promise<void>((closed) => handle.server.once("close", closed));
@@ -1849,7 +1874,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
   // Loaded before the first removal, so a run that removed a service can report it.
-  const { planUninstall, renderPlan } = await import("./uninstall.ts");
+  const { networkServerUninstall, planUninstall, renderPlan } = await import("./uninstall.ts");
+  const network = await networkServerUninstall(Boolean(flags["apply-local"]), processDirsEnv());
   // The shared MCP processes of this install go first, with their sockets,
   // locks and logs (`./shared-update.ts`): drained, their watch module with
   // them, so the watch step below finds no service of theirs.
@@ -1884,7 +1910,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   // is removed under it, and the run exits non-zero.
   const plan = planUninstall({
     configPath: config,
-    applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
+    applyLocal:
+      Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true && !network.stillRuns,
   });
   process.stdout.write(renderPlan(plan));
   if (shared !== null) {
@@ -1892,7 +1919,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     process.stdout.write(`${describeSharedUpdate(shared)}\n`);
   }
   for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
-  let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
+  for (const line of network.lines) process.stdout.write(`${line}\n`);
+  let returnCode = watch?.serviceStillRuns === true || network.stillRuns ? 1 : 0;
   if (flags["remove-cli"]) {
     const { renderUninstallResult, uninstallCli } = await import("./install-cli.ts");
     const result = uninstallCli();

@@ -19,7 +19,7 @@
  * the CLI, which finds Bun on PATH or in `~/.bun/bin`, and `bun` on PATH
  * for any other entry script and on Windows.
  */
-import { bunStartFlags } from "../paths/index.ts";
+import { bunStartFlags, readerRequestRuns } from "../paths/index.ts";
 import { callerCwd, callerSpawnCwd } from "../runtime/index.ts";
 import { closeSync, mkdirSync, openSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve, win32 } from "node:path";
@@ -364,10 +364,22 @@ export function freshenSpawnOptions(
   return detachedSpawnOptions(env);
 }
 
+/**
+ * The flag that tells a background index run it was started for a request
+ * that may only read: it does the whole run and keeps no record of it (no
+ * metric row, no device id made for one).
+ */
+export const UNRECORDED_FLAG = "--unrecorded";
+
+/** What a background index run started by the work running now is told besides its arguments. */
+export function unrecordedArgs(): ReadonlyArray<string> {
+  return readerRequestRuns() ? [UNRECORDED_FLAG] : [];
+}
+
 /** Start the freshen child for the application arguments `args`. */
 export function spawnFreshenChild(args: ReadonlyArray<string>): void {
   const argv = freshenCommand(
-    [...o2bCommand(), ...args],
+    [...o2bCommand(), ...args, ...unrecordedArgs()],
     (tool) => Bun.which(tool) !== null,
     process.platform,
   );

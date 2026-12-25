@@ -58,7 +58,7 @@
     {
       "slug": "write-controls",
       "name": "Write permissions and freeze",
-      "summary": "A permissions document, an owner-write gate, a global write freeze and host deny rules that keep agents off brain files.",
+      "summary": "A permissions document, an owner-write gate, a write freeze and host deny rules keep agents off brain files.",
       "status": "stable",
       "capabilities": [
         "Resolves guarded writes against the permissions document (`_permissions.yaml` or `permissions.document`)",
@@ -110,7 +110,7 @@
     {
       "slug": "staged-review",
       "name": "Staged review of agent writes",
-      "summary": "Optionally stages agent note creates and ingest pages for operator approval before they are published.",
+      "summary": "Optionally stages agent notes and ingest pages for operator approval before they are published.",
       "status": "optional",
       "capabilities": [
         "Stages captured signals in `Brain/pending/` instead of the inbox while `write_approval.enabled` is on",
@@ -369,7 +369,7 @@
     {
       "slug": "write-safety",
       "name": "Safe file writes",
-      "summary": "Keeps every write inside the vault and atomic, serializes writers with locks and refuses links planted in local state.",
+      "summary": "Keeps writes inside the vault and atomic, serializes writers with locks and refuses links planted in local state.",
       "status": "stable",
       "capabilities": [
         "Routes every vault write through one check that refuses `..`, an absolute path or a link out of the vault",
@@ -443,7 +443,7 @@
     {
       "slug": "remote-read-reservation",
       "name": "Remote read reservation",
-      "summary": "Private pages and private-partition lane entries are withheld from remote callers; reach is a transport fact.",
+      "summary": "Private pages and private lane entries are withheld from remote callers; reach is a transport fact.",
       "status": "stable",
       "capabilities": [
         "Sets reach in the transport: stdio, the CLI and a loopback HTTP bind are local; other HTTP requests are remote",

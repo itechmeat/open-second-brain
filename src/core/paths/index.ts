@@ -210,6 +210,9 @@ export {
   resolvedTransportReach,
   TRANSPORT_REACH,
   TRANSPORT_REACHES,
+  readerRequestRuns,
+  runAsReader,
+  runAsRecorder,
 } from "./transport-reach.ts";
 export type { TransportReach } from "./transport-reach.ts";
 export {

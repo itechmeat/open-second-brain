@@ -29,14 +29,14 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 ## delivery - Context delivery (delivery.json)
 
 - `active-preferences` — Sessions start with confirmed rules, recent retirements, topic heads and pinned context; subagents skip the last two. | kw: memory injection, custom instructions, session bootstrap, system prompt, provenance trust ordering
-- `pinned-context` — A current-task scratchpad that survives context rotation without becoming a permanent preference. | kw: working memory, scratchpad, memory block, task notes, sticky context
+- `pinned-context` — A current-task scratchpad that survives context rotation and never becomes a preference. | kw: working memory, scratchpad, memory block, task notes, sticky context
 - `standing-rules` — Operator-written rules, vault-wide or scoped to a project, harness or host, delivered to every session. | kw: custom instructions, system prompt, project rules, agent rules file, constitution
-- `context-packs` — Returns preference and retired-rule pages by tier and recency under a token budget, with presets and a size report. | kw: context packing, token budget, context window management, context engineering, retrieval budget
-- `prompt-recall` [optional] — Optional hooks inject a bounded recall brief per prompt or a link-graph map on a cadence, plus a warm session cache. | kw: proactive recall, automatic retrieval, prompt augmentation, retrieval-augmented generation, context injection
-- `cross-agent-updates` — Shows a session what other agents and machines recorded on its topics and in the shared log since it last looked. | kw: shared memory, multi-agent coordination, activity feed, change feed, cross-session sync
-- `project-resume` — Shows a new session the last handoff, session and commits of its project. | kw: warm start, work resumption, session recovery, interrupted work
-- `compaction-survival` — Builds a pre-compression rules addendum, extracts labelled lines before compaction and re-asserts drifted pins after. | kw: context compaction, context compression, memory flush, summarization, context rot
-- `context-receipts` — Records what context was delivered, whether it was used, its token impact and generation usage, and joins them by id. | kw: context provenance, observability, llm tracing, audit trail, token accounting
+- `context-packs` — Packs preference and retired-rule pages by tier and recency into a token budget, with a size report. | kw: context packing, token budget, context window management, context engineering, retrieval budget
+- `prompt-recall` [optional] — Optional hooks add a bounded recall brief per prompt or a link-graph map on a cadence; a warm session cache. | kw: proactive recall, automatic retrieval, prompt augmentation, retrieval-augmented generation, context injection
+- `cross-agent-updates` — Shows a session what other agents and machines recorded on its topics and in the log since it last looked. | kw: shared memory, multi-agent coordination, activity feed, change feed, cross-session sync
+- `project-resume` — Shows a new session the last handoff, notes and commits of its project. | kw: warm start, work resumption, session recovery, interrupted work
+- `compaction-survival` — Builds a rules addendum and extracts labelled lines before compaction, and re-asserts drifted pins after. | kw: context compaction, context compression, memory flush, summarization, context rot
+- `context-receipts` — Records which context was delivered and used, its token impact and generation usage, joined by id. | kw: context provenance, observability, llm tracing, audit trail, token accounting
 
 ## knowledge - Structured knowledge (knowledge.json)
 
@@ -81,6 +81,7 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 - `openclaw-plugin` — A native OpenClaw plugin with status, page listing and health tools and a per-turn agent identity reminder. | kw: native plugin, agent plugin, tool registration, prompt hook, identity reminder
 - `mcp-server` — Serves the tools over stdio or HTTP with tool profiles, a two-pass catalog, parked large results and latency metrics. | kw: mcp server, model context protocol, tool filtering, lazy tool loading, result truncation
 - `mcp-access-tokens` [optional] — Named per-agent tokens for the HTTP transport, and one-command provisioning of a host, optionally with its token. | kw: api tokens, bearer authentication, per-agent credentials, token rotation, credential provisioning
+- `background-mcp-server` [optional] — Runs the HTTP server as a background service of the user. | kw: systemd, launchd, background service, restart
 - `shared-mcp-process` [experimental] — One MCP process per user, code root, version and config serves every session through a native forwarder. | kw: daemon, shared server, stdio forwarder, unix socket, memory footprint
 - `install-health` — Reports configuration, vault and plugin health, the installed version and a redacted config snapshot. | kw: health check, diagnostics, doctor command, self-test, readiness probe
 - `mcp-server-safeguards` — The MCP server refuses unknown arguments, survives stray faults, drains on shutdown and stops writing once outdated. | kw: graceful shutdown, input validation, fault tolerance, crash resilience, version skew
@@ -113,22 +114,22 @@ The area file named in each heading holds a feature's capabilities, limits, surf
 ## trust - Integrity, audit and safety (trust.json)
 
 - `write-ledger` — Records each note write by agent and device with a before-image, and plans a sealed undo per agent or path. | kw: audit log, write attribution, undo, tamper-evident log, hash chain
-- `write-controls` — A permissions document, an owner-write gate, a global write freeze and host deny rules that keep agents off brain files. | kw: access control, write permissions, policy engine, kill switch, read-only mode
-- `staged-review` [optional] — Optionally stages agent note creates and ingest pages for operator approval before they are published. | kw: human in the loop, approval queue, moderation queue, staged writes, review workflow
+- `write-controls` — A permissions document, an owner-write gate, a write freeze and host deny rules keep agents off brain files. | kw: access control, write permissions, policy engine, kill switch, read-only mode
+- `staged-review` [optional] — Optionally stages agent notes and ingest pages for operator approval before they are published. | kw: human in the loop, approval queue, moderation queue, staged writes, review workflow
 - `store-attestations` — Ed25519-signed attestations of the legacy Brain log heads and ledgers, verified shard by shard. | kw: digital signature, integrity attestation, tamper detection, signed checkpoint, ed25519
 - `secret-custody` — Credentials kept encrypted behind a capability gate and referenced as $secret:NAME in configuration. | kw: secrets management, credential vault, encrypted storage, secret injection, api key storage
 - `snapshots-rollback` — Recovery points before brain mutations, with diff and restore; on a store-switched machine rollback refuses. | kw: backup, restore point, point-in-time recovery, rollback, versioning
 - `agent-provenance` — Shows which agent contributed which signals and notes, compares agents, and groups signals by source. | kw: data provenance, multi-agent attribution, lineage, contribution tracking, source tracking
 - `answer-quote-check` — At the end of a turn, checks the agent's quoted spans against the notes the turn actually had. | kw: citation verification, hallucination detection, grounding check, quote verification, answer faithfulness
 - `secret-redaction` — Masks secret-shaped values in what is written, logged or reported; every export path passes one egress guard. | kw: secret redaction, data loss prevention, egress control, credential scrubbing, log sanitization
-- `write-safety` — Keeps every write inside the vault and atomic, serializes writers with locks and refuses links planted in local state. | kw: path traversal protection, atomic file writes, file locking, symlink attack protection, crash safety
+- `write-safety` — Keeps writes inside the vault and atomic, serializes writers with locks and refuses links planted in local state. | kw: path traversal protection, atomic file writes, file locking, symlink attack protection, crash safety
 - `agent-identity` — Names the agent behind signals, evidence and log lines from an argument, a token or the config; stamps the process kind. | kw: agent identity, write attribution, origin tracking, subagent attribution, identity binding
-- `remote-read-reservation` — Private pages and private-partition lane entries are withheld from remote callers; reach is a transport fact. | kw: private notes, remote access restriction, data classification, visibility labels, access control
+- `remote-read-reservation` — Private pages and private lane entries are withheld from remote callers; reach is a transport fact. | kw: private notes, remote access restriction, data classification, visibility labels, access control
 
 ## vault - Vault notes and the human view (vault.json)
 
 - `vault-notes` — Creates, updates, appends, renames, moves and archives vault notes atomically, alone or in validated batches. | kw: note crud, markdown notes, atomic writes, link-preserving rename, batch writes
-- `write-sessions` — A prompt, validate and approve cycle for model-written artifacts and decision panels, independent of the provider. | kw: structured output validation, self-correction loop, provider-agnostic generation, multi-perspective review, decision panel
-- `human-view` — Renders plain Markdown pages of rules, history, decisions and topics; editing a page records a human correction. | kw: human-readable export, two-way sync, markdown rendering, editable memory, user corrections
+- `write-sessions` — A prompt, validate and approve cycle for model-written artifacts and decision panels, for any provider. | kw: structured output validation, self-correction loop, provider-agnostic generation, multi-perspective review, decision panel
+- `human-view` — Renders Markdown pages of rules, history, decisions and topics; editing a page records a correction. | kw: human-readable export, two-way sync, markdown rendering, editable memory, user corrections
 - `vault-scope` — Which vault paths are read, ignored or indexed, the folder role map, one-path inspection and a page listing. | kw: ignore rules, include paths, indexing scope, folder roles, path filtering
-- `multi-vault` — Named vault profiles, project directories linked to their vault, and other vaults read as recall sources. | kw: multiple workspaces, workspace switching, cross-vault search, federated search, project linking
+- `multi-vault` — Named vault profiles, project folders linked to a vault, and other vaults as recall sources. | kw: multiple workspaces, workspace switching, cross-vault search, federated search, project linking

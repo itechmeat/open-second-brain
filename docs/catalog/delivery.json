@@ -47,7 +47,7 @@
     {
       "slug": "pinned-context",
       "name": "Pinned context",
-      "summary": "A current-task scratchpad that survives context rotation without becoming a permanent preference.",
+      "summary": "A current-task scratchpad that survives context rotation and never becomes a preference.",
       "status": "stable",
       "capabilities": [
         "Reads, writes, appends or clears Brain/pinned.md through brain_pinned_context; read is the default",
@@ -123,7 +123,7 @@
     {
       "slug": "context-packs",
       "name": "Context packs",
-      "summary": "Returns preference and retired-rule pages by tier and recency under a token budget, with presets and a size report.",
+      "summary": "Packs preference and retired-rule pages by tier and recency into a token budget, with a size report.",
       "status": "stable",
       "capabilities": [
         "Packs preference and retired pages by tier, newest first, until the ceil(bytes/4) estimate hits max_tokens",
@@ -167,7 +167,7 @@
     {
       "slug": "prompt-recall",
       "name": "Prompt-time recall injection",
-      "summary": "Optional hooks inject a bounded recall brief per prompt or a link-graph map on a cadence, plus a warm session cache.",
+      "summary": "Optional hooks add a bounded recall brief per prompt or a link-graph map on a cadence; a warm session cache.",
       "status": "optional",
       "capabilities": [
         "With recall_inject_enabled (default off), injects matching note titles, paths, spans and scores per prompt",
@@ -212,7 +212,7 @@
     {
       "slug": "cross-agent-updates",
       "name": "Cross-agent catch-up",
-      "summary": "Shows a session what other agents and machines recorded on its topics and in the shared log since it last looked.",
+      "summary": "Shows a session what other agents and machines recorded on its topics and in the log since it last looked.",
       "status": "stable",
       "capabilities": [
         "Reads topic records appended to the brain store's shards since the session's last prompt, via a byte cursor",
@@ -254,7 +254,7 @@
     {
       "slug": "project-resume",
       "name": "Project resume at session start",
-      "summary": "Shows a new session the last handoff, session and commits of its project.",
+      "summary": "Shows a new session the last handoff, notes and commits of its project.",
       "status": "stable",
       "capabilities": [
         "On a new or cleared session, injects one fenced block of at most 1200 characters for the folder's project",
@@ -285,7 +285,7 @@
     {
       "slug": "compaction-survival",
       "name": "Compaction survival",
-      "summary": "Builds a pre-compression rules addendum, extracts labelled lines before compaction and re-asserts drifted pins after.",
+      "summary": "Builds a rules addendum and extracts labelled lines before compaction, and re-asserts drifted pins after.",
       "status": "stable",
       "capabilities": [
         "Returns the top-K (default 10) confirmed preferences by confidence plus the head of active.md as an addendum",
@@ -327,7 +327,7 @@
     {
       "slug": "context-receipts",
       "name": "Context receipts and outcomes",
-      "summary": "Records what context was delivered, whether it was used, its token impact and generation usage, and joins them by id.",
+      "summary": "Records which context was delivered and used, its token impact and generation usage, joined by id.",
       "status": "stable",
       "capabilities": [
         "Appends a context_receipt per session-start injection: per-source bytes, tokens, budget and sha256 hashes",

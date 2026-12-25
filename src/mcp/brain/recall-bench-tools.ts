@@ -146,18 +146,21 @@ export async function toolBrainBenchmark(
     backgroundBuild: reindexStartInput(),
   });
   try {
-    appendMetric(ctx.vault, {
-      surface: "recall_benchmark",
-      runAt: isoSecond(now),
-      payload: {
-        total: report.total,
-        k: report.k,
-        expand: report.expand,
-        hit_at_k: report.hitAtK,
-        mrr: report.mrr,
-        misses: report.perQuery.filter((q) => !q.hit).map((q) => q.id),
-      },
-    });
+    // A token that may only read gets the report and leaves no run behind.
+    if (ctx.requestIdentity?.readOnly !== true) {
+      appendMetric(ctx.vault, {
+        surface: "recall_benchmark",
+        runAt: isoSecond(now),
+        payload: {
+          total: report.total,
+          k: report.k,
+          expand: report.expand,
+          hit_at_k: report.hitAtK,
+          mrr: report.mrr,
+          misses: report.perQuery.filter((q) => !q.hit).map((q) => q.id),
+        },
+      });
+    }
   } catch {
     // Metrics are observability, not correctness.
   }

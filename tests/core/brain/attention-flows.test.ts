@@ -9,6 +9,7 @@ import {
   listAttentionFlows,
   renderAttentionFlow,
 } from "../../../src/core/delivery/attention-flows.ts";
+import { runAsReader } from "../../../src/core/paths/index.ts";
 import { applyRecurrenceEvidence } from "../../../src/core/commitments/recurrence.ts";
 import { reconcileProceduralMemory } from "../../../src/core/surface/procedural-memory.ts";
 import { writeFrontmatterAtomic } from "../../../src/core/vault.ts";
@@ -37,6 +38,31 @@ describe("attention flow recipes", () => {
     const report = evaluateAttentionFlow(vault, flows[0]!.id);
     expect(report.sections.length).toBeGreaterThan(0);
     expect(renderAttentionFlow(vault, report.flow_id)).toContain("#");
+  });
+
+  test("a request that may only read lists the flows in the order a writer gets them", () => {
+    const dir = join(vault, "Brain", "attention", "flows");
+    mkdirSync(dir, { recursive: true });
+    for (const [file, id] of [
+      ["a-loops.md", "open-loops"],
+      ["zz-last.md", "last"],
+    ] as const) {
+      writeFileSync(
+        join(dir, file),
+        `---\nkind: brain-attention-flow\nid: ${id}\ntitle: Own ${id}\nactions: [high_recurrence]\n---\n`,
+      );
+    }
+    const read = runAsReader(true, () => listAttentionFlows(vault));
+    expect(read.map((flow) => flow.id)).toEqual(["open-loops", "open-loops", "last"]);
+    expect(read).toEqual(listAttentionFlows(vault));
+  });
+
+  test("a remote request that may only read gets the default flow, and a page it may not see stays hidden", () => {
+    const missing = () => false;
+    const read = () => runAsReader(true, () => listAttentionFlows(vault, missing));
+    expect(read().map((flow) => flow.id)).toEqual(["open-loops"]);
+    listAttentionFlows(vault); // makes the page
+    expect(read()).toEqual([]);
   });
 
   test("builds context block for requested flow ids", () => {

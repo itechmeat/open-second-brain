@@ -38,6 +38,7 @@ import { dirname } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { keepHeldFieldsInText, parseFrontmatter, readPageToReplace } from "../vault.ts";
 import { readGeneratedAt } from "./active.ts";
+import { withPrivateShown } from "../store/caller-reach.ts";
 import { readerRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { storeRecordRefView } from "./store-record-visibility.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
@@ -45,7 +46,8 @@ import { decayWeight } from "../audit/continuity/usage-signal.ts";
 
 import { logEntryAtReach } from "../brain/log-events-at-reach.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
-import { brainDirsForWrite, brainDirsOf, brainLessonsPath } from "../brain/paths.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { brainDirs, brainDirsOf, brainLessonsPath } from "../brain/paths.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { compiledDigestPath, digestsRenderedOnDemand } from "./compiled-digest-path.ts";
 import { legacyMemoryPage, type MemoryPage, storeMemoryPages } from "./memory-pages.ts";
@@ -409,6 +411,13 @@ export interface LessonsReaderOptions {
    * `private` partition are not counted for it.
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * Nobody brought the file up to date for this reader, who may only read:
+   * the stamp on disk is reused only while the file still says what a
+   * render at that instant says, and never for a reader something may be
+   * withheld from: its stamp would tell that a record it cannot see changed.
+   */
+  readonly unrefreshed?: boolean;
 }
 
 interface RenderLessonsOptions extends LessonsReaderOptions {
@@ -533,6 +542,10 @@ export function regenerateLessons(
     throw new TypeError("regenerateLessons requires the config path from host or entry code");
   }
   const now = opts.now ?? new Date();
+  // The page of the vault is guarded before the render, changed or not; the
+  // device-local cache is no content of the vault.
+  const cached = vault === null || digestsRenderedOnDemand(vault, configPath);
+  if (!cached) assertVaultIdentityForWrite(vault);
   const path = compiledDigestPath(vault, "lessons", configPath);
   const rendered = renderLessons(
     vault,
@@ -543,7 +556,6 @@ export function regenerateLessons(
   const changed = existingBody === null || existingBody !== rendered.body.trim();
   if (changed) {
     // The device-local cache directory of a store-only machine may not exist yet.
-    const cached = vault === null || digestsRenderedOnDemand(vault, configPath);
     if (cached) mkdirSync(dirname(path), { recursive: true });
     // An unreadable cache is replaced, a page of the vault never (`regenerateActive`).
     const [held] = cached ? parseFrontmatter(path) : readPageToReplace(path);
@@ -557,15 +569,28 @@ export function regenerateLessons(
  * scored at the `generated_at` instant already on disk, so the narrowed
  * document names and scores the same generation the shared file does.
  * Nothing is written. The file must exist; the caller regenerates it
- * first.
+ * first, unless the reader may only read (`unrefreshed`).
  */
 export function renderLessonsForReader(
   vault: string | null,
   opts: LessonsReaderOptions,
   configPath: string,
 ): LessonsRender {
-  const generatedAt = readGeneratedAt(compiledDigestPath(vault, "lessons", configPath));
-  const stampMs = generatedAt === null ? Number.NaN : Date.parse(generatedAt);
+  const path = compiledDigestPath(vault, "lessons", configPath);
+  let generatedAt = readGeneratedAt(path);
+  let stampMs = generatedAt === null ? Number.NaN : Date.parse(generatedAt);
+  if (opts.unrefreshed === true && generatedAt !== null && !Number.isNaN(stampMs)) {
+    const shared = { now: new Date(stampMs), generatedAt, policy: opts.policy };
+    if (
+      opts.readable !== undefined ||
+      opts.withholdsPrivate === true ||
+      readExistingBody(path) !==
+        withPrivateShown(() => renderLessons(vault, shared, configPath)).body.trim()
+    ) {
+      generatedAt = null;
+      stampMs = Number.NaN;
+    }
+  }
   const now = Number.isNaN(stampMs) ? new Date() : new Date(stampMs);
   return renderLessons(
     vault,
@@ -636,18 +661,16 @@ interface PreferenceAtPath {
 
 function legacyPreferencesPages(vault: string | null): MemoryPage[] {
   const root = legacyVaultOf(vault, "readActivePreferences");
-  const dir = brainDirsForWrite(root).preferences;
+  const dir = brainDirs(root).preferences;
   if (!existsSync(dir)) return [];
   return readdirSync(dir).map((name) => legacyMemoryPage(root, "preferences", name));
 }
 
 function readActivePreferences(vault: string | null): PreferenceAtPath[] {
-  // Reached from the shared write and from the per-reader render; both
-  // read the directory the write resolves, so they score the same set.
-  // Store pages on a store-only machine; only an unswitched machine
-  // resolves (and guards) the legacy folder, so a read never trips the
-  // write guard (frozen vault, migration in progress) for a folder it
-  // does not read.
+  // Reached from the shared write and from the per-reader render, which
+  // score the same set: store pages on a store-only machine, the legacy
+  // folder on an unswitched one. A read trips no write guard (frozen vault,
+  // migration in progress): `regenerateLessons` guards its own write.
   const pages = storeMemoryPages(vault, "preferences") ?? legacyPreferencesPages(vault);
   const out: PreferenceAtPath[] = [];
   for (const page of pages) {

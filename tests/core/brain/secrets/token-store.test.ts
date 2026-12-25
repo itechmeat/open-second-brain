@@ -203,6 +203,7 @@ describe("mintAgentToken", () => {
     ).toEqual({
       agent: "codex",
       name: "mcp_token_codex",
+      mayWrite: true,
     });
     const rotated = rotateAgentToken(
       vault,
@@ -221,6 +222,7 @@ describe("mintAgentToken", () => {
     ).toEqual({
       agent: "codex",
       name: "mcp_token_codex",
+      mayWrite: true,
     });
   });
 
@@ -276,6 +278,7 @@ describe("resolveAgentForToken", () => {
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
+      mayWrite: true,
     });
     expect(
       resolveAgentForToken(
@@ -336,12 +339,14 @@ describe("resolveAgentForToken", () => {
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
+      mayWrite: true,
     });
     expect(
       resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
+      mayWrite: true,
     });
 
     // The window is bounded: past rotated_at + ROTATION_GRACE_MS the old
@@ -362,6 +367,7 @@ describe("resolveAgentForToken", () => {
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
+      mayWrite: true,
     });
   });
 

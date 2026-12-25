@@ -8,7 +8,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { renderLogDayHeader, renderLogEntryBlock } from "../../src/core/brain/log.ts";
+import type { RequestIdentity } from "../../src/mcp/tool-contract.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
+import { readTokenNote } from "../../src/mcp/token-access.ts";
+import { TOOL_ERROR_CODE } from "../../src/mcp/tool-error-codes.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
 const SWITCH = "OPEN_SECOND_BRAIN_PROMPT_MEMORY";
@@ -45,13 +48,17 @@ function digestVault(): StoreEnv {
 async function handshake(
   e: StoreEnv,
   value: string | undefined,
+  identity?: RequestIdentity,
 ): Promise<{ readonly initialize: Record<string, unknown>; readonly tools: string }> {
   if (value === undefined) delete process.env[SWITCH];
   else process.env[SWITCH] = value;
   const server = new MCPServer({ vault: e.vault, configPath: e.configPath });
   const ask = async (id: number, method: string, params: object): Promise<unknown> =>
-    ((await server.handleRequest({ jsonrpc: "2.0", id, method, params })) as { result: unknown })
-      .result;
+    (
+      (await server.handleRequest({ jsonrpc: "2.0", id, method, params }, identity)) as {
+        result: unknown;
+      }
+    ).result;
   const initialize = (await ask(1, "initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
@@ -71,6 +78,17 @@ describe("a server whose prompt memory is deferred", () => {
     const { instructions, ...rest } = plain.initialize;
     expect(instructions).toBeDefined();
     expect(deferred.initialize).toEqual(rest);
+  });
+
+  test("a token that may only read is told so by an ordinary server alone", async () => {
+    const e = digestVault();
+    const reader: RequestIdentity = { agent: "ada", via: "token", readOnly: true };
+    const deferred = await handshake(e, "deferred", reader);
+    expect("instructions" in deferred.initialize).toBe(false);
+    const plain = await handshake(e, undefined, reader);
+    expect(plain.initialize["instructions"]).toEndWith(
+      readTokenNote(TOOL_ERROR_CODE.tokenReadOnly),
+    );
   });
 
   test("any other value is as no value", async () => {
