@@ -676,10 +676,17 @@ function traceReferences(vault: string, identity: SourceIdentity): Traced {
     rawMatches.filter((m) => m.kind === "signal" && !m.ofAnotherSource).map((m) => m.id),
   );
   const alreadyMatched = new Set(rawMatches.map((m) => m.absPath));
+  // Signals of the inbox that stay (a retired or a staged one is no evidence).
+  // Two files can carry one id; the store holds it once.
+  const keptSignalIds = new Set<string>();
   if (storeOnly || existsSync(root)) {
     for (const absPath of walkBrainMarkdown(vault, root, storeOnly)) {
       if (alreadyMatched.has(absPath)) continue;
       const kind = classifyKind(vault, absPath);
+      if (kind === "signal" && !storeOnly && derivedSignalIds.size > 0) {
+        const page = brainPageAt(vault, absPath, storeOnly);
+        keptSignalIds.add(readId(page?.meta ?? {}, absPath));
+      }
       if (kind !== "preference") continue;
       // Unit F: unreachable `catch { continue }` removed - see directMatch
       // above. An unreadable page yields an empty map, so it has no
@@ -704,12 +711,15 @@ function traceReferences(vault: string, identity: SourceIdentity): Traced {
     }
   }
 
-  // A signal that cites a second source stays, and so does a rule that rests on it.
-  const removedSignalIds = new Set(
-    rawMatches
-      .filter((m) => derivedSignalIds.has(m.id) && tracesSolelyToSource(m, identity))
-      .map((m) => m.id),
-  );
+  // A signal that cites a second source stays, and so does a rule that rests on
+  // it, also where another page with the id of its signal goes.
+  const removedSignalIds = new Set<string>();
+  for (const raw of rawMatches) {
+    if (raw.kind !== "signal") continue;
+    const goes = !raw.ofAnotherSource && tracesSolelyToSource(raw, identity);
+    (goes ? removedSignalIds : keptSignalIds).add(raw.id);
+  }
+  for (const id of keptSignalIds) removedSignalIds.delete(id);
   const derived: SourceCleanupEntry[] = [];
   const mentions: SourceCleanupEntry[] = [];
   const structured = new Set<string>();

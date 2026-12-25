@@ -11,7 +11,8 @@ import { dirname, join } from "node:path";
 import * as fc from "fast-check";
 
 import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/index.ts";
 import { oneRecoveryPointGate } from "../../../src/core/snapshots/snapshot-gate.ts";
 import { readManifest, updateManifest } from "../../../src/core/sources/ingest/content-manifest.ts";
@@ -29,6 +30,8 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { makeLaneEnv, type LaneEnv } from "../lanes/fixtures/lane-env.ts";
 
 const NOW = new Date("2026-06-13T12:00:00Z");
+
+const { writePreference, writeSignal } = await openRules().groups("preferences", "signals");
 
 let lane: LaneEnv;
 let vault: string;
@@ -85,6 +88,49 @@ function pageOf(form: Form, spellings: ReadonlyArray<string>): string {
   spellingsOn.set(rel, spellings);
   writeLanePage(vault, join(vault, rel), meta, `See ${links.join(" and ")}.`);
   return rel;
+}
+
+/** A signal that cites `sources`, written as the product writes it on this machine. */
+function signalOf(sources: ReadonlyArray<string>): { readonly id: string; readonly rel: string } {
+  const slug = `s${(made += 1)}`;
+  const { id } = writeSignal(
+    vault,
+    {
+      topic: slug,
+      signal: "positive",
+      agent: "tester",
+      principle: `Garder le titre ${slug}.`,
+      created_at: "2026-06-12T00:00:00Z",
+      date: "2026-06-12",
+      slug,
+      source: sources.map((source) => `[[${source}]]`),
+    },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
+  );
+  return { id, rel: `Brain/inbox/${id}.md` };
+}
+
+/** A rule folded from one signal; answers its path. */
+function ruleOn(signalId: string): string {
+  const slug = `r${(made += 1)}`;
+  writePreference(
+    vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Garder le titre ${slug}.`,
+      created_at: "2026-06-12T00:00:00Z",
+      unconfirmed_until: "2026-06-19T00:00:00Z",
+      status: "confirmed",
+      evidenced_by: [`[[${signalId}]]`],
+    },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
+  );
+  return `Brain/preferences/pref-${slug}.md`;
 }
 
 /** One recovery point for the forgettings of a block, as a command takes one for all of its own. */
@@ -325,24 +371,38 @@ describe.each(["legacy", "store"] as const)("forgetting a source on a %s machine
 
   test("a rule stays with a signal that also cites another source", () => {
     const [doc, other] = [document(`B ${(made += 1)}/a.md`), document(`B ${(made += 1)}/b.md`)];
-    const id = `sig-2026-06-12-s${(made += 1)}`;
-    const signal = `Brain/inbox/${id}.md`;
-    const fields = { kind: "brain-signal", id, source: [`[[./${doc}]]`, `[[${other}]]`] };
-    writeFileSync(at(signal), formatFrontmatter(fields, "Un titre."));
-    const rule = `Brain/preferences/pref-r${made}.md`;
-    const folded = { kind: "brain-preference", _evidenced_by: [`[[${id}]]`] };
-    writeFileSync(at(rule), formatFrontmatter(folded, "Un titre."));
-    // A store machine reads its records, not the files of this test.
-    const kept = mode === "legacy" ? [signal, rule] : [];
-    expect(traced(doc)).toEqual({ derived: [], mentions: kept });
+    const signal = signalOf([`./${doc}`, other]);
+    const rule = ruleOn(signal.id);
+    expect(traced(doc)).toEqual({ derived: [], mentions: [signal.rel, rule] });
     expect(forget(doc, { confirm: true }).deleted).toEqual([]);
-    expect([signal, rule].every((rel) => existsSync(join(vault, rel)))).toBe(true);
+    expect(traced(doc)).toEqual({ derived: [], mentions: [signal.rel, rule] });
   });
+
+  // The store holds one record of an id; a folder can hold two files that give the same one.
+  test.if(mode === "legacy").each([true, false])(
+    "a rule stays while a page with the id of its signal stays (it cites the source too: %p)",
+    (both) => {
+      const [doc, other] = [document(`B ${(made += 1)}/a.md`), document(`B ${(made += 1)}/b.md`)];
+      const signal = signalOf([doc]);
+      const rule = ruleOn(signal.id);
+      const copy = `Brain/inbox/processed/${signal.id}.md`;
+      const cited = both ? [doc, other] : [other];
+      const fields = {
+        kind: "brain-signal",
+        id: signal.id,
+        source: cited.map((source) => `[[${source}]]`),
+      };
+      writeFileSync(at(copy), formatFrontmatter(fields, "Un titre."));
+      const mentions = both ? [copy, rule] : [rule];
+      expect(forgotten(doc)).toEqual({ derived: [signal.rel], mentions });
+      expect([copy, rule].every(held)).toBe(true);
+    },
+  );
 
   test("a colon in the name of a file makes no address of it", () => {
     const n = (made += 1);
+    // Not made on the disk: a system may refuse such a name.
     for (const doc of [`Note: un titre ${n}.md`, `Notes: Été ${n}/a.md`]) {
-      document(doc);
       const page = pageOf("derived", [`${doc}#Un chapitre`]);
       expect(traced(doc)).toEqual({ derived: [page], mentions: [] });
     }
