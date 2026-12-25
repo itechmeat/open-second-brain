@@ -7,7 +7,7 @@ A write session answered `done` on a machine whose brain is in the store, but wr
 ## What Changes
 
 - The page of a write session goes through the page store of the lanes: a record on a machine whose brain is in the store, a file elsewhere.
-- A file an earlier release left, not imported yet, still takes the commit itself, and the answer says so: the import on a machine of an earlier release would otherwise put the old text over the new page.
+- A commit over a file an earlier release left, whose text the store did not certainly take in, is refused with `target-unsettled` until `o2b brain migrate-store` has settled the file: it may be the only copy of its text.
 - A path no record of the store can have is refused with `target-unnamed` before the session exists, and again at the commit.
 
 ## Capabilities

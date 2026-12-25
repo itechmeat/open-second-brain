@@ -810,22 +810,13 @@ function withoutQuoted(value: string): string {
     : value.replace(/^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/, "");
 }
 
-/** Whether `value` is an inline list that goes on in the lines below. */
-function opensList(value: string): boolean {
-  if (!value.startsWith("[")) return false;
-  const text = withoutQuoted(value).replace(/\s#.*$/, "");
-  return text.split("[").length > text.split("]").length;
-}
-
-/**
- * Where the top-level field `key` stands in the lines of a block: its line
- * and the end of what belongs to it. The last one counts, as in the parser.
- */
-function frontmatterFieldSpan(lines: ReadonlyArray<string>, key: string): [number, number] | null {
+/** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */
+function editFrontmatterLines(lines: string[], key: string, line: string | null): string[] {
+  // The last one counts, as in the parser.
   const at = lines.findLastIndex(
     (text) => !/^\s/.test(text) && KEY_VALUE_RE.exec(text.trim())?.[1] === key,
   );
-  if (at < 0) return null;
+  if (at < 0) return line === null ? lines : [...lines, line];
   let end = at + 1;
   for (let i = end; i < lines.length; i++) {
     const text = lines[i]!;
@@ -834,14 +825,6 @@ function frontmatterFieldSpan(lines: ReadonlyArray<string>, key: string): [numbe
     if (!/^\s/.test(text) && !DASH_ITEM_RE.test(trimmed)) break;
     end = i + 1;
   }
-  return [at, end];
-}
-
-/** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */
-function editFrontmatterLines(lines: string[], key: string, line: string | null): string[] {
-  const span = frontmatterFieldSpan(lines, key);
-  if (span === null) return line === null ? lines : [...lines, line];
-  const [at, end] = span;
   const value = KEY_VALUE_RE.exec(lines[at]!.trim())![2]!;
   const held =
     /^[|>{&*!]/.test(value) ||
@@ -864,94 +847,6 @@ function editFrontmatterLines(lines: string[], key: string, line: string | null)
     );
   }
   return [...lines.slice(0, at), ...(line === null ? [] : [line]), ...lines.slice(end)];
-}
-
-/**
- * `raw` with `value` added to what its field `key` holds. Where
- * {@link editFrontmatterText} refuses the field, the lines of the field are
- * extended and not printed anew: a list gets one more item, and its comments
- * and nested values stay. No line of another field changes in any case.
- *
- * @throws {FrontmatterEditError} when `raw` has no closed frontmatter block
- *   to edit, or the field holds a structure the parser does not read.
- */
-export function addFrontmatterValue(raw: string, key: string, value: string): string {
-  const [fields, body] = parseFrontmatterText(raw);
-  const held = fields[key];
-  const values = (Array.isArray(held) ? held : held === undefined ? [] : [held])
-    .map(String)
-    .filter((entry) => entry.trim() !== "");
-  const added = values.length === 0 ? value : [...values, value];
-  let refusal: FrontmatterEditError;
-  try {
-    return editFrontmatterText(raw, { [key]: added });
-  } catch (err) {
-    if (!(err instanceof FrontmatterEditError)) throw err;
-    refusal = err;
-  }
-  const lead = raw.charCodeAt(0) === BYTE_ORDER_MARK ? 1 : 0;
-  const block = matchFrontmatterBlock(raw.slice(lead));
-  const from = raw.indexOf("\n") + 1;
-  const lines = block?.block.split("\n") ?? [];
-  const span = frontmatterFieldSpan(lines, key);
-  if (block === null || span === null) throw refusal;
-  const [at, end] = span;
-  const withLines = (next: ReadonlyArray<string>): string =>
-    raw.slice(0, from) + next.join("\n") + raw.slice(from + block.block.length);
-  const replaced = (to: number, ...by: string[]): string =>
-    withLines([...lines.slice(0, at), ...by, ...lines.slice(to)]);
-
-  // The parser reads keys at every depth and keeps the last: under a deeper
-  // field of the same name, the field takes effect only at the end.
-  if (lines.slice(end).some((line) => KEY_VALUE_RE.exec(line.trim())?.[1] === key)) {
-    const moved = [...lines.slice(0, at), ...lines.slice(end), ...lines.slice(at, end)];
-    return addFrontmatterValue(withLines(moved), key, value);
-  }
-  const line = lines[at]!;
-  const cr = line.endsWith("\r") ? "\r" : "";
-  const text = KEY_VALUE_RE.exec(line.trim())![2]!;
-  // A structure of YAML the parser does not read: printed anew it would lose
-  // what it holds.
-  if (/^[|>{&*!]/.test(text) || opensList(text)) throw refusal;
-  const dash = lines.slice(at + 1, end).find((entry) => DASH_ITEM_RE.test(entry.trim()));
-  const indent = dash === undefined ? "  " : /^\s*/.exec(dash)![0];
-  // The parser takes a comment behind the key for the value, and no list under it.
-  if (text.startsWith("#")) {
-    const comment = line.indexOf("#");
-    const apart = [line.slice(0, comment).trimEnd() + cr, indent + line.slice(comment)];
-    return addFrontmatterValue(replaced(at + 1, ...apart), key, value);
-  }
-
-  const forms: string[] = [];
-  const item = formatYamlValue(value);
-  if (text === "" && dash !== undefined) {
-    forms.push(withLines([...lines.slice(0, end), `${indent}- ${item}${cr}`, ...lines.slice(end)]));
-  }
-  if (text.startsWith("[") && text.endsWith("]")) {
-    const open = line.slice(0, line.lastIndexOf("]")).replace(/[\s,]+$/, "");
-    forms.push(replaced(at + 1, `${open}, ${item}]${cr}`));
-  }
-  // A plain value goes on in the deeper lines, unless the parser reads a field there.
-  let own = at + 1;
-  for (let i = own; i < end && /^(?:\s*$|\s+[^\s#])/.test(lines[i]!); i++) {
-    if (lines[i]!.trim() !== "") own = i + 1;
-  }
-  const printed = `${key}: ${formatYamlValue(added)}${cr}`;
-  forms.push(replaced(own, printed), replaced(at + 1, printed));
-  // A field that holds a field of its own name: a line at the end counts over both.
-  forms.push(withLines([...lines, printed]));
-  const others = (of: FrontmatterMap): string => JSON.stringify({ ...of, [key]: "" });
-  const form = forms.find((edited) => {
-    const [after, afterBody] = parseFrontmatterText(edited);
-    const now = after[key];
-    return (
-      (Array.isArray(now) ? now.includes(value) : now === value) &&
-      others(after) === others(fields) &&
-      afterBody === body
-    );
-  });
-  if (form === undefined) throw refusal;
-  return form;
 }
 
 function sameFrontmatterValue(a: FrontmatterValue, b: FrontmatterValue): boolean {

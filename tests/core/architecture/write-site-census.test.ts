@@ -2020,8 +2020,11 @@ const DIRECT_WRITE_ROWS = 106;
  * to another device through the shared atomic writer instead of
  * `copyFileSync`, so a copy cut short leaves nothing under the new name.
  * 139 -> 140: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`) are created through the shared exclusive writer.
+ * 140 -> 139: a write session writes its pages through the lane page store
+ * alone, so `src/core/brain/notes/write-session/engine.ts` calls the
+ * shared writer no more.
  */
-const SHARED_HELPER_ROWS = 140;
+const SHARED_HELPER_ROWS = 139;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2353,8 +2356,9 @@ const UNSTAMPED_DIRECT_ROWS = 105;
  * 134 -> 135: the move of a note to another device, which keeps its bytes
  * and with them the origin channel it was written with.
  * 135 -> 136: the interest files of settled writes (`src/core/brain/notes/pending/settlement.ts`), device-local machine state, no note.
+ * 136 -> 135: a write session writes its pages through the lane page store alone.
  */
-const UNSTAMPED_SHARED_ROWS = 136;
+const UNSTAMPED_SHARED_ROWS = 135;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

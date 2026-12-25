@@ -540,6 +540,7 @@ describe("what the import reads of the store", () => {
 
   test("what is read of a refused removal that ran by itself holds no name and no number of files", () => {
     const { m } = waitingFile();
+    const saved = process.env[AUTO_LEGACY_REMOVAL_ENV];
     process.env[AUTO_LEGACY_REMOVAL_ENV] = "true";
     process.env[AUTO_MIGRATION_ENV] = "true";
     try {
@@ -549,7 +550,8 @@ describe("what the import reads of the store", () => {
       expect(JSON.stringify(state)).not.toContain("terns");
       expect(state?.reason).not.toMatch(/\d/);
     } finally {
-      delete process.env[AUTO_LEGACY_REMOVAL_ENV];
+      if (saved === undefined) delete process.env[AUTO_LEGACY_REMOVAL_ENV];
+      else process.env[AUTO_LEGACY_REMOVAL_ENV] = saved;
     }
   });
 
@@ -567,6 +569,19 @@ describe("what the import reads of the store", () => {
     const done = removeLegacy(a.vault);
     if (!done.removed) throw new Error(`not removed: ${done.reason}`);
     expect(done.older_than_store).toEqual([NEXT, PAGE]);
+  });
+
+  test("a file a stopped removal moved away stays noted while an import names the others", () => {
+    const a = switched();
+    write(a, text(STORE));
+    file(a, PAGE, text(FILE), -HOUR);
+    byItself(a);
+    stoppedRemoval(a);
+    // The report of this run holds nothing of the file: it lies in the archive.
+    expect(lateImport(a).named).toEqual([]);
+    const done = removeLegacy(a.vault);
+    if (!done.removed) throw new Error(`not removed: ${done.reason}`);
+    expect(done.older_than_store).toEqual([PAGE]);
   });
 
   test("a removal that finds a file waiting in the archive puts the tree back, and names the file once it is imported", async () => {
@@ -702,6 +717,12 @@ describe("a file beside a private page of the store", () => {
     ["with other marks", "visibility: team\n", "visibility: [team, private]\n"],
     ["with a comment in its head", "# the head\nsource: field\n", "# the head\nsource: field\n"],
     ["without a mark", "", "visibility: private\n"],
+    ...['visibility: ["a]b\n  c", ops]\n', 'visibility: [{name: "a]b"},\n  ops]\n'].map(
+      (declared, i) => {
+        const lines = `${declared}place:\n  coast: north # of the river\n`;
+        return [`with the lines ${i + 1} an edit would lose`, lines, lines] as const;
+      },
+    ),
   ])(
     "an open page %s moves there when a private file is set aside, also after a rollback",
     (_, more, now) => {

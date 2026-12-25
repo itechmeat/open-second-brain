@@ -19,7 +19,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, posix, sep } from "node:path";
 
 import { ORIGIN_CHANNEL_FIELD } from "../../../origin-channel.ts";
@@ -40,7 +40,7 @@ import {
   brainRelOf,
   heldInStore,
   laneTargetRefusal,
-  leftFileAt,
+  fileTakenIn,
   leftFileWithheld,
 } from "../../../store/lane-entry-store.ts";
 import { readLaneText } from "../../../store/lane-pages.ts";
@@ -252,67 +252,55 @@ export function storeTargetRefusal(vault: string, targetPath: string): WriteSess
 /** What stands at a write-session target; {@link sessionTargetAt} decides it. */
 export interface SessionTarget {
   /**
-   * - `free`: nothing. A file left there is history the store decides
-   *   without (design R3 of `lane-reach-residuals`).
+   * - `free`: nothing. A file there is history the store decides without.
    * - `entry`: the store entry, as the caller's reach shows it.
    * - `file`: the file, on a machine whose pages are files.
-   * - `waiting`: a file the store has not taken in, the only copy of its
-   *   page. A commit goes into it, so the import brings the page along.
-   * - `unknown`: a file, and either it or a part of the store that could
-   *   tell which of the others it is cannot be read. Nothing may be committed.
+   * - `unsettled`: a file the store has no page for and did not certainly take
+   *   in ({@link fileTakenIn}), so it may be the only copy of its text.
+   *   Nothing may be committed until an import has settled it.
    */
-  readonly kind: "free" | "entry" | "file" | "waiting" | "unknown";
-  /**
-   * Whether a page is there: a `create` is refused, a `merge` takes its text
-   * in. A waiting file older than the removal of its page is none.
-   */
-  readonly occupied: boolean;
-  /** When the page of a waiting file was removed from the store, in milliseconds. */
-  readonly removedAt: number | null;
-  /** The text there, a waiting file's also when it holds no page; `null` when free or unknown. */
+  readonly kind: "free" | "entry" | "file" | "unsettled";
+  /** The text of an `entry` or a `file`; `null` for the others. */
   readonly read: () => string | null;
-  /** Whether the page would stay removed after the import of a file with this text (`WaitingFile`). */
-  readonly staysRemoved?: (text: string) => boolean;
 }
 
-const FREE_TARGET: SessionTarget = Object.freeze({
-  kind: "free",
-  occupied: false,
-  removedAt: null,
-  read: () => null,
-});
+const NO_TEXT = (): null => null;
 
 /** The one answer to what a session would create, merge onto or replace at `absolute`. */
 export function sessionTargetAt(vault: string, absolute: string): SessionTarget {
   if (!heldInStore(vault, absolute) || lanePlaceOf(brainRelOf(vault, absolute)) === null) {
     return existsSync(absolute)
-      ? {
-          kind: "file",
-          occupied: true,
-          removedAt: null,
-          read: () => readFileSync(absolute, "utf8"),
-        }
-      : FREE_TARGET;
+      ? { kind: "file", read: () => readFileSync(absolute, "utf8") }
+      : { kind: "free", read: NO_TEXT };
   }
   const text = readLaneText(vault, absolute);
-  if (text !== null) return { kind: "entry", occupied: true, removedAt: null, read: () => text };
-  const left = leftFileAt(vault, absolute);
-  if (left === null || left.state === "history") return FREE_TARGET;
-  if (left.state === "unknown") return { ...FREE_TARGET, kind: "unknown" };
-  const { text: waiting, isPage, removedAt, staysRemoved } = left;
-  return { kind: "waiting", occupied: isPage, removedAt, read: () => waiting, staysRemoved };
+  if (text !== null) return { kind: "entry", read: () => text };
+  const free = provedAbsent(absolute) || fileTakenIn(vault, absolute);
+  return { kind: free ? "free" : "unsettled", read: NO_TEXT };
+}
+
+/** Whether nothing lies at `path`; a path that cannot be examined may hold a file. */
+function provedAbsent(path: string): boolean {
+  try {
+    lstatSync(path);
+    return false;
+  } catch (err) {
+    const { code } = err as NodeJS.ErrnoException;
+    return code === "ENOENT" || code === "ENOTDIR";
+  }
 }
 
 /**
- * Below local reach, refuse with the fixed answer a target where a file the
- * caller may not see waits for the import, before anything is said of it.
+ * Below local reach, refuse with the fixed answer a target where an unsettled
+ * file lies that the caller may not see, before anything is said of it.
  */
-export function assertWaitingFileAtReach(
+export function assertUnsettledFileAtReach(
   vault: string,
   absolute: string,
-  { kind }: Pick<SessionTarget, "kind"> = sessionTargetAt(vault, absolute),
+  target?: SessionTarget,
 ): void {
-  if ((kind === "waiting" || kind === "unknown") && leftFileWithheld(absolute)) {
+  if (!leftFileWithheld(absolute)) return;
+  if ((target ?? sessionTargetAt(vault, absolute)).kind === "unsettled") {
     throw new LaneEntryWithheldError();
   }
 }
@@ -333,9 +321,10 @@ export function inspectExistingTarget(
   let content: string;
   try {
     const target = sessionTargetAt(vault, absolute);
-    if (!target.occupied) return null;
-    if (target.kind !== "entry" && !statSync(absolute).isFile()) return null;
-    content = target.read() ?? "";
+    if (target.kind === "file" && !statSync(absolute).isFile()) return null;
+    const text = target.read();
+    if (text === null) return null;
+    content = text;
   } catch {
     return null;
   }

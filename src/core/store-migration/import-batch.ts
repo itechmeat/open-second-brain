@@ -30,8 +30,8 @@
 import { lstatSync } from "node:fs";
 
 import { canonicalJson } from "../integrity/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
-import { addFrontmatterValue, FrontmatterEditError } from "../vault.ts";
+import { matchFrontmatterBlock, REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
+import { editFrontmatterText, formatFrontmatter, FrontmatterEditError } from "../vault.ts";
 import { appendRecords, type AppendInput } from "../store/appender.ts";
 import {
   authorityRank,
@@ -41,26 +41,22 @@ import {
   type RegisterEntry,
 } from "../store/fold.ts";
 import {
-  ACTED_BY,
-  EARLIER_VERSION,
-  keptAsEarlier,
   LANE_ENTRY_KIND,
   LANE_ENTRY_REMOVE_KIND,
   laneEntryKey,
   migratedMark,
-  removalStandsUntil,
-  withoutEarlierVersions,
-  writtenMs,
 } from "../store/lane-records.ts";
 import {
+  foldPlace,
   inFoldOrder,
   isRepairUndo,
   isStateOnlyRecord,
   PREFERENCE_STATE_FIELDS,
   preferenceRecordAuthority,
   RETIRE_ONLY_FIELDS,
-  withoutUndoneRepairs,
+  withoutRepairsUndoneBy,
 } from "../store/fold-preferences.ts";
+import { ulidTime } from "../store/ulid.ts";
 import { rawToKeep } from "../store/lane-raw.ts";
 import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -149,6 +145,21 @@ interface Planned {
   readonly sums: string[];
   /** Part index to the input appended for it. */
   readonly writes: Array<{ readonly part: number; readonly input: AppendInput }>;
+}
+
+/** The weakest authority: a record that carries it wins over no text a person or an agent wrote. */
+const EARLIER_VERSION: Authority = "model";
+
+/** The field that names an earlier version's own authority. */
+const ACTED_BY = "acted_by";
+
+/** Whether an import wrote `record` as an earlier version. */
+function keptAsEarlier(record: StoreRecord): boolean {
+  return (
+    migratedMark(record) !== null &&
+    recordAuthority(record) === EARLIER_VERSION &&
+    ACTED_BY in record.body
+  );
 }
 
 /** The state of a rule: fields that only make sense together, and no words of it. */
@@ -471,10 +482,11 @@ class StoreTexts {
       if (partition === "private") same.inPrivate.add(record.id);
       out.set(key, same);
     });
+    const withoutUndone = withoutRepairsUndoneBy(undos);
     for (const [key, same] of out) {
       // The fold of the rules reads a repair the owner took back as never written.
       if (subjectOf(same.records[0]!.kind) !== RULE) continue;
-      const records = withoutUndoneRepairs(same.records, undos);
+      const records = withoutUndone(same.records);
       if (records.length === 0) out.delete(key);
       else out.set(key, { ...same, records: [...records] });
     }
@@ -521,11 +533,12 @@ function saysTheSame(says: Offered["says"], registers: RegisterSet<string>): boo
 /** How `item` is placed beside `held`, the records of its key. */
 function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const fileMs = item.writtenMs;
+  // The first one is no earlier version of anything: the store held nothing of
+  // the page when it came in beside a missing text.
   const records = inFoldOrder(prepareRecords(held.records).records);
-  const offered = withoutEarlierVersions(records).map((record) => ({
-    record,
-    says: proposed(record),
-  }));
+  const offered = records
+    .filter((record, i) => i === 0 || !keptAsEarlier(record))
+    .map((record) => ({ record, says: proposed(record) }));
   const names = new Set([WHOLE, ...offered.flatMap(({ says }) => [...(says?.keys() ?? [])])]);
   const now = Date.now();
   const registers = new RegisterSet<string>();
@@ -545,7 +558,8 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const stands = (name: string): boolean => {
     const { winner, history } = registers.get(name)!;
     if (winner.value === TOMBSTONE) {
-      return removalStandsUntil(winner, history, where.besideFiles, now) > fileMs;
+      if (migratedMark(winner.record) !== null || where.besideFiles(winner.record)) return false;
+      return winner.authority === "human" || writtenMs(winner, history, now) > fileMs;
     }
     if (name === WHOLE && winner.value !== EXISTS && outranks(winner)) return true;
     const brought = broughtBy(winner, history);
@@ -596,6 +610,30 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   };
 }
 
+/**
+ * When the machine that wrote `record` wrote it, by its own clock. A record
+ * of a machine whose store holds later ones takes their time and one more
+ * step; its id keeps the time of the machine (`FORMAT.md`, `id`). A copy of
+ * the state of a rule counts from the record it copies.
+ */
+function ownMs(record: StoreRecord): number {
+  return Math.min(foldPlace(record).hlc.physical, ulidTime(record.id));
+}
+
+/**
+ * When `entry` was written, which is never before what it replaced: the clock
+ * of its machine may be behind. Times after `now` prove nothing.
+ */
+function writtenMs<V>(
+  { record }: RegisterEntry<V>,
+  history: ReadonlyArray<RegisterEntry<V>>,
+  now: number,
+): number {
+  const at = history.findIndex((entry) => entry.record === record);
+  const before = history.slice(0, Math.max(at, 0)).map((entry) => ownMs(entry.record));
+  return Math.max(ownMs(record), ...before.filter((ms) => ms <= now));
+}
+
 /** The entry that brought the value of `winner`: later ones only repeat it. */
 function broughtBy(
   winner: RegisterEntry<string>,
@@ -626,12 +664,13 @@ function movedToPrivate({ body, agent, scope }: StoreRecord, file: string): Appe
   const { [MIGRATED_FIELD]: _mark, [LEGACY_DEVICE_FIELD]: _device, ...rest } = said;
   const own = (body["fields"] ?? {}) as Readonly<Record<string, unknown>>;
   const { visibility = [] } = own;
-  const tokens = [visibility, REMOTE_DENY_VISIBILITY_TOKEN].flat();
+  const tokens = [visibility, REMOTE_DENY_VISIBILITY_TOKEN].flat().map(String);
+  const shown = tokens.length > 1 ? tokens : tokens[0]!;
   // A move that was stopped has given it the mark.
   const has = isPrivateFrontmatter(own);
-  const fields = has ? own : { ...own, visibility: tokens.length > 1 ? tokens : tokens[0] };
+  const fields = has ? own : { ...own, visibility: shown };
   const before = typeof raw === "string" ? raw : undefined;
-  const marked = has || before === undefined ? before : markedPrivate(before);
+  const marked = has || before === undefined ? before : withVisibility(before, shown);
   const text = typeof body["text"] === "string" ? body["text"] : "";
   const kept = rawToKeep(file, marked, fields, text);
   return [
@@ -657,14 +696,25 @@ function movedToPrivate({ body, agent, scope }: StoreRecord, file: string): Appe
   ];
 }
 
-/** The text of a page with the mark in its head; none when it has no head to edit. */
-function markedPrivate(raw: string): string | undefined {
+/**
+ * The text of a page with `visibility` in its head; none when it has no head
+ * to edit. A field that holds what an edit would lose stays as it is, and the
+ * new one stands below it: of a field given twice, the last one counts.
+ */
+function withVisibility(raw: string, visibility: string | string[]): string | undefined {
   try {
-    return addFrontmatterValue(raw, "visibility", REMOTE_DENY_VISIBILITY_TOKEN);
+    return editFrontmatterText(raw, { visibility });
   } catch (error) {
-    if (error instanceof FrontmatterEditError) return undefined;
-    throw error;
+    if (!(error instanceof FrontmatterEditError)) throw error;
   }
+  const lead = raw.startsWith("\uFEFF") ? 1 : 0;
+  const head = matchFrontmatterBlock(raw.slice(lead));
+  if (head === null) return undefined;
+  const from = raw.indexOf("\n") + 1;
+  const close = raw.indexOf("\n", from + head.block.length) + 1;
+  const [, line] = formatFrontmatter({ visibility }, "").split("\n");
+  const eol = raw.slice(0, from).endsWith("\r\n") ? "\r\n" : "\n";
+  return raw.slice(0, close) + line + eol + raw.slice(close);
 }
 
 /** `input` written as `placing` says. */

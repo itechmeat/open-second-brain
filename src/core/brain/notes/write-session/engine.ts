@@ -24,7 +24,7 @@
 
 import { join } from "node:path";
 
-import { atomicWriteFileSync, FileAlreadyExistsError, isFileDrift } from "../../../fs-atomic.ts";
+import { FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
 import type { NotesBindingPort } from "../note-walk.ts";
 import type { RuleCallerPort } from "../../../rules/index.ts";
@@ -39,7 +39,7 @@ import { BRAIN_LOG_EVENT_KIND } from "../../../paths/index.ts";
 import { createWriteSession, readWriteSession, saveWriteSession } from "./store.ts";
 import { heldPanelDefaultNameAtReach } from "./panel-target.ts";
 import {
-  assertWaitingFileAtReach,
+  assertUnsettledFileAtReach,
   buildCorrectionPrompt,
   inspectExistingTarget,
   sessionTargetAt,
@@ -57,7 +57,7 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import { heldInStore, textKeepingPrivacy } from "../../../store/lane-entry-store.ts";
+import { heldInStore } from "../../../store/lane-entry-store.ts";
 import { withLaneLock, writeLaneText } from "../../../store/lane-pages.ts";
 import {
   KEEP_PRIVATE_PART,
@@ -251,7 +251,7 @@ export function submitToSession(
   // become one since the open) refuses with the fixed answer before any
   // record of this submit - a failed attempt or the parked step - is saved.
   assertLaneWriteAtReach(vault, [join(vault, session.targetPath)]);
-  assertWaitingFileAtReach(vault, join(vault, session.targetPath));
+  assertUnsettledFileAtReach(vault, join(vault, session.targetPath));
 
   // Collision guard runs at COMMIT time, not just open time: the target
   // may have appeared between open and submit (another device, another
@@ -475,25 +475,15 @@ function targetExists(targetPath: string): WriteSessionError {
 }
 
 /** A refusal that leaves the session as it is, so the same submit can be sent again. */
-function targetNotWritten(code: string, message: string): WriteSessionRequestError {
-  return new WriteSessionRequestError(message, [Object.freeze({ code, path: "target", message })]);
-}
-
 function targetUnsettled(targetPath: string): WriteSessionRequestError {
-  return targetNotWritten(
-    "target-unsettled",
-    `a file lies at ${targetPath}, and that file or the brain store cannot be read in full, so ` +
-      "whether the store holds its page is not known; nothing was written. Make the file " +
-      "readable, let sync finish, or see `o2b brain doctor`, " +
-      "and submit again",
-  );
-}
-
-function targetChanged(targetPath: string): WriteSessionRequestError {
-  return targetNotWritten(
-    "target-changed",
-    `${targetPath} changed while the commit was being prepared; nothing was written; submit again`,
-  );
+  const message =
+    `a file lies at ${targetPath} that may be the only copy of its text: the brain store has not ` +
+    "certainly taken it in, or the file or a part of the store cannot be read; nothing was " +
+    "written. Run `o2b brain migrate-store`, which takes the file in or names what is in the " +
+    "way, and submit again";
+  return new WriteSessionRequestError(message, [
+    Object.freeze({ code: "target-unsettled", path: "target", message }),
+  ]);
 }
 
 /** Validated commit + terminal bookkeeping (artifact and panel share it). */
@@ -548,52 +538,32 @@ export function commitArtifact(
   const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
   // Read, joined and written in one turn, so of two sessions on this machine
   // the second sees what the first committed.
-  const commit = (): "taken" | "page" | "waiting" => {
+  const commit = (): boolean => {
     const target = sessionTargetAt(vault, absolute);
-    assertWaitingFileAtReach(vault, absolute, target);
-    if (target.kind === "unknown") throw targetUnsettled(session.targetPath);
-    if (session.intent === "create" && target.occupied) return "taken";
+    assertUnsettledFileAtReach(vault, absolute, target);
+    if (target.kind === "unsettled") throw targetUnsettled(session.targetPath);
     const held = target.read();
+    if (session.intent === "create" && held !== null) return false;
     let text = body;
-    if (session.intent === "merge" && target.occupied) {
+    if (session.intent === "merge" && held !== null) {
       const mark = `<!-- o2b:ws-merge ${session.id} -->`;
-      text = `${(held ?? "").replace(/\s+$/u, "")}\n\n${mark}\n\n${body}`;
+      text = `${held.replace(/\s+$/u, "")}\n\n${mark}\n\n${body}`;
     } else assertKeepsPrivateParts(held ?? "", body, KEEP_PRIVATE_PART.write);
-    const waits = target.kind === "waiting";
-    const kept = waits ? textKeepingPrivacy(vault, absolute, text) : text;
-    // With a text the import took in before, or one of less authority than the
-    // removal, the page would stay removed: the store takes it, later than the file.
-    if (!waits || target.staysRemoved?.(kept) === true) {
-      // Through the page store of the lanes: the page is an entry of the store
-      // where this machine keeps its pages there, and a file elsewhere, so the
-      // lists and the search that read the lane find it on both.
-      writeLaneText(vault, absolute, kept, { exclusive: session.intent === "create" });
-      return "page";
-    }
-    // The commit goes into the file, so the import of any machine brings it
-    // along: one of an earlier release puts the file's text over what the
-    // store holds by then, an entry written beside the file included. The
-    // import compares the time of the file with that of the removal, which may
-    // come from a machine whose clock is ahead. Some file systems keep a time
-    // in steps of two seconds.
-    const least = target.removedAt === null ? 0 : target.removedAt + 2_000;
-    atomicWriteFileSync(absolute, kept, {
-      expectBefore: held,
-      ...(Date.now() < least ? { writtenAt: new Date(least) } : {}),
-    });
-    return "waiting";
+    // Through the page store of the lanes: the page is an entry of the store
+    // where this machine keeps its pages there, and a file elsewhere, so the
+    // lists and the search that read the lane find it on both.
+    writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
+    return true;
   };
-  let committed: ReturnType<typeof commit>;
+  let committed: boolean;
   try {
     committed = heldInStore(vault, absolute) ? withLaneLock(vault, absolute, commit) : commit();
   } catch (exc) {
-    // A writer that takes no turn (an editor) changed the file since it was read.
-    if (isFileDrift(exc)) throw targetChanged(session.targetPath);
     if (session.intent !== "create" || !(exc instanceof FileAlreadyExistsError)) throw exc;
     // Another writer took the target since the check above.
-    committed = "taken";
+    committed = false;
   }
-  if (committed === "taken") {
+  if (!committed) {
     return recordFailedAttempt(vault, session, [targetExists(session.targetPath)], now);
   }
   const done: WriteSessionRecord = Object.freeze({
@@ -602,12 +572,7 @@ export function commitArtifact(
     updatedAt: now,
     pendingArtifact: null,
     lastErrors: [],
-    prompt:
-      committed === "waiting"
-        ? `Committed to the file ${session.targetPath}, which the brain store has not taken in yet: ` +
-          "no list and no search shows it before `o2b brain migrate-store` has run. " +
-          "No further generation needed."
-        : "Committed - no further generation needed.",
+    prompt: "Committed - no further generation needed.",
   });
   saveWriteSession(vault, done);
   auditTerminal(vault, done, now);

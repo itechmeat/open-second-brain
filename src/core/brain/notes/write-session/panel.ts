@@ -34,7 +34,7 @@ import {
 } from "./engine.ts";
 import { createWriteSession, saveWriteSession } from "./store.ts";
 import { loadPersonas } from "./personas.ts";
-import { assertWaitingFileAtReach, inspectExistingTarget } from "./validate.ts";
+import { assertUnsettledFileAtReach, inspectExistingTarget } from "./validate.ts";
 import { formatFrontmatter } from "../../../vault.ts";
 import {
   heldLegacyPanelName,
@@ -183,7 +183,7 @@ export function submitToPanelSession(
   // anything of this submit - the step, a failed attempt, the metric, the
   // parked record - is written, as `submitToSession` does.
   assertLaneWriteAtReach(vault, [join(vault, session.targetPath)]);
-  assertWaitingFileAtReach(vault, join(vault, session.targetPath));
+  assertUnsettledFileAtReach(vault, join(vault, session.targetPath));
   const errors = validateStepText(input.text);
   if (errors.length > 0) {
     return recordFailedAttempt(vault, session, errors, now);

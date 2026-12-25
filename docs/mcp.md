@@ -3905,9 +3905,11 @@ that stops the batch there:
 `operations_written` says how many operations before it are written, and
 `index` which one was refused. Repeat only the operations from `index` on.
 An I/O error during a write has neither field: its message says from which
-index to repeat. When a log line was written and only its day page was not,
-the message counts it as written. The whole batch sent again, also with the
-same `request_id`, writes the earlier ones a second time.
+index to repeat, or to repeat none of them. When it says neither, no
+operation was written, and the whole batch may be repeated. When a log line
+was written and only its day page was not, the message counts it as written.
+Once an operation is written, the whole batch sent again, also with the same
+`request_id`, writes it a second time.
 
 A note made under a name that was free is never written over another one that
 took the name meanwhile: a graph import names it, a captured idea is added

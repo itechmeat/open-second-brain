@@ -148,11 +148,6 @@ An import SHALL NOT bring back a page that a person removed in the store, unless
 - **WHEN** a person removed the page on a machine whose switch to the store is not known here yet
 - **THEN** the page stays removed
 
-#### Scenario: A clock that is ahead
-
-- **WHEN** an agent removed the page on a machine whose clock is ahead, and a write session then creates the page here where its old file lies
-- **THEN** the page has the text of the session after the import
-
 ### Requirement: The older text is kept and named
 
 The text of such a file SHALL be in the store once, as an earlier version, and the result SHALL name the file. A later import SHALL NOT take it in again.

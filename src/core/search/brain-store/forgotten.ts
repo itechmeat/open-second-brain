@@ -606,7 +606,9 @@ function viewLinesReplaced(records: ReadonlyArray<StoreRecord>, text: VersionedT
         corrected.add(key);
         continue;
       }
-      // Of the other keys only a decision's goes along to its year page.
+      // Of the other keys only a decision's goes along to its year page. The
+      // heading of a month does too, but while the month is partly recent both
+      // pages show one, so an earlier heading may stay beside the later one.
       if (PAGE_OWN_KEY_RE.test(key)) continue;
       if (page.startsWith(`${VIEW_DECISIONS_DIR}/`)) onYearPage.add(key);
       else if (page === VIEW_DECISIONS_PAGE) text.showWhile(line, () => !onYearPage.has(key));
