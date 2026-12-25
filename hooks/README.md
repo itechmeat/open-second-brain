@@ -397,9 +397,14 @@ call would.
 - `session-resume.ts` - Bun entry script for the project block of a session start. Reads git first, then the newest part of the log, the handoffs and the session digests (`lib/resume-reads.ts`) inside a budget of 1.2 seconds, and leaves out what was not read in time. Records of another project and private records are not shown. With `write_approval.report_settled` on, it takes the settled entries of this agent (`lib/settled-writes.ts`), names them before the block and deletes their small files once the text is written. Fail-open exit 0.
 - `log-catchup.ts` — Bun entry script for the opt-in cross-agent catch-up. Reads `Brain/log` through `listLogDates`/`readLogDay` only on an unswitched machine; on a store-only or no-vault one it reads the store's `log-event` records from the oldest date its cursor vouches about, the writing device standing in for the shard id and each event's index among that device's events of the day, in append order, for the line; filters self lines by a trimmed `entry.agent` comparison (in device-fallback mode, with no configured agent name, this device's shards count as self too - the consequence is that several unconfigured runtimes on one device do not see each other, because no per-agent identity exists to key on), renders the newest lines under the shared untrusted fence, and advances the per-identity derived-store cursor whenever the scan actually moved - also on a silent run, so an idle vault does not rescan history at each start; the cursor holds back only when none of the collected lines fit the block, while the lines the line or character cap cut are counted as older and then skipped. Never writes to `Brain/log`; fail-open exit 0.
 - `session-capture.ts` — Bun entry script that handles lifecycle
-  observations and immediate marker/tool-feedback capture. It emits
-  no stdout to the runtime; writes go to Brain signals plus
-  `session-lifecycle` audit/log rows.
+  observations and marker/tool-feedback capture. It writes the event into
+  the outbox of this device, starts a detached worker of the same script
+  and returns; the worker writes Brain signals plus `session-lifecycle`
+  audit/log rows, and at the end of a session runs `pulse-session-end.ts`
+  and `gap-promote.ts`. It emits no stdout to the runtime. An event waits in
+  the outbox while the store refuses it and is set aside after three failed
+  captures: see "How an event survives" in `docs/how-it-works.md`.
+  `OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0` captures inside the hook.
 - `post-write-reminder.ts` / `stop-log-guardrail.ts` — Bun entry
   scripts. They are tiny by design: they parse stdin, query
   `lib/transcript.ts` and `lib/detect.ts`, and emit the hook's JSON
@@ -434,7 +439,10 @@ call would.
   session-end hook. It skips a subagent's and a child session's end,
   resolves the session stamp and the project from the payload, and
   appends one end record through `pulseSessionEnd`
-  (`src/core/pulse/handler.ts`). It prints nothing; every path exits 0.
+  (`src/core/pulse/handler.ts`). It prints nothing. The capture worker
+  starts it after the capture of a session's end and is told by its exit
+  code when the store refused the record, so the end is tried again;
+  started by a host it exits 0 on every path.
 - `pulse-gate.ts` — Bun entry script for the pulse board's write
   gate. It reads only the payload and one environment variable, checks
   the tool name first, and prints a deny decision for a subagent's or a

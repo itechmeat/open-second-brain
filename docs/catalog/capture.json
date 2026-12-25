@@ -105,17 +105,18 @@
       "capabilities": [
         "Runs on session start and end, each prompt, brain_feedback calls, Stop, SubagentStop and PostCompact",
         "Turns @o2b feedback markers in prompts and successful brain_feedback inputs into signals, deduped by hash",
-        "Extracts URLs, e-mail addresses and currency or percent amounts from user prompts as facts, no model call",
+        "Extracts URLs, e-mail addresses and currency or percent amounts from what the person typed, no model call",
         "Applies the sessions block first: ignore and stateless session globs, ignore_message_patterns regexes",
-        "Defers dedup-heavy events to a detached per-vault worker; OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER=0 stops it",
+        "Keeps each event in a device outbox until a detached worker stored it; retries, then parks after 3 failures",
         "Re-reads the transcript's user turns when a SessionEnd reports an interrupted session",
         "Logs a lifecycle row and an audit record with counters per event, also from stdin (`brain session-hook`)",
-        "An async Claude Code Stop hook passes queued end-of-turn advisories to the model with the next prompt"
+        "An async Claude Code Stop hook passes queued end-of-turn advisories to the model with the next prompt",
+        "The worker also ends the session's pulse lines and promotes gaps, so a host's short end limit cuts none"
       ],
       "limits": [
-        "Reads user turns only; assistant output is never captured as a marker or a fact",
+        "Text a host or Open Second Brain put into a user turn is left out; assistant output gives no fact",
         "Records nothing for a dream session, and only the audit row for an ignored session",
-        "Failures exit 0 silently; a ceiling timeout is recorded only in the hook audit log"
+        "The hook exits 0; doctor and the next session start name parked events by number and age"
       ],
       "surfaces": {
         "cli": ["brain session-hook"],
@@ -124,6 +125,7 @@
       },
       "docs": [
         "docs/how-it-works.md#capture-surfaces",
+        "docs/how-it-works.md#how-an-event-survives",
         "hooks/README.md#what-the-hooks-do",
         "install/claudecode.md#lifecycle-hooks-auto-enabled"
       ],
