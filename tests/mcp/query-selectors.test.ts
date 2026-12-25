@@ -186,7 +186,7 @@ beforeAll(() => {
   sig("one", "01");
   const processed = sig("processed", "02");
   writeFileSync(join(dirs.processed, `${SIG_PROCESSED}.md`), readFileSync(processed));
-  writeFileSync(processed, "");
+  rmSync(processed);
   sig("lapsed", "03", { expires: "2026-06-01" });
   reserve(sig("reserved", "04"));
   addField(sig("corrected", "05"), "_status: tombstoned");
@@ -316,6 +316,26 @@ describe("memories by id", () => {
       { id: renamed, found: false },
       { id: SIG, found: true, signal: { id: SIG } },
     ]);
+  });
+
+  test.each([
+    ["damaged", "no front matter\n"],
+    ["corrected", "---\n_status: tombstoned\n---\n"],
+  ])("behind a %s page of its name a private signal stays withheld", async (_, open) => {
+    const { inbox, processed } = brainDirs(vault);
+    const pages = [inbox, processed].map((dir) => join(dir, "sig-2026-05-01-twice.md"));
+    writeFileSync(pages[0]!, open);
+    writeFileSync(
+      pages[1]!,
+      readFileSync(join(inbox, `${SIG_RESERVED}.md`), "utf8")
+        .replaceAll(SIG_RESERVED, "sig-2026-05-01-twice")
+        .replaceAll("Principle of", "Hushed words of"),
+    );
+    const answer = JSON.stringify(await ask(REMOTE, { ids: ["sig-2026-05-01-twice"] }));
+    // The other tests read the same brain.
+    for (const page of pages) rmSync(page);
+    expect(answer).not.toContain("Hushed");
+    expect(answer).toContain('"found":false');
   });
 
   test("a lapsed signal and a processed one are found, a corrected one is not", async () => {

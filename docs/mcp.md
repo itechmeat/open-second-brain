@@ -61,7 +61,8 @@ is repeated there, so a flag you had switched off has to be set again.
 When such a call would be empty, the message lists the names the tool
 accepts instead (`Arguments: ...`). The same sentence follows the refusal
 of a missing required argument, of a wrong type and of a value outside its
-list. It promises what the schema declares: a tool that needs more in one
+list, each for the arguments themselves and not for the items of a list or
+the fields of an object. It promises what the schema declares: a tool that needs more in one
 of its operations says so itself.
 
 An argument with no near match is told so rather than pointed at an

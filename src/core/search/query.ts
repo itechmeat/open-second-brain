@@ -377,9 +377,11 @@ function ruleNamed(
 }
 
 /**
- * The signal `id` names, by the rules a topic is read with: the folders in
- * the same order, a corrected signal left out. Its expiry is not asked. A
- * page that holds another id than its name is not the signal asked for.
+ * The signal `id` names, a corrected one left out. Its expiry is not asked.
+ * The first folder that holds a page of that name decides, as it does for
+ * the check whether the caller may read `id`: the page read is the page that
+ * was judged, and a copy in a later folder answers nothing. A page that holds
+ * another id than its name is not the signal asked for.
  */
 function signalNamed(
   records: RecordReads,
@@ -387,20 +389,19 @@ function signalNamed(
   id: string,
 ): BrainSignal | "unparseable" | null {
   if (!SLUG_RE.test(id)) return null;
-  let damaged = false;
   for (const folder of SIGNAL_FOLDERS) {
     const page = records.memoryPageNamed(vault, folder, `${id}.md`);
     if (page === null) continue;
     try {
       const [meta, body] = page.read();
-      if (isTombstoned(meta)) continue;
+      if (isTombstoned(meta)) return null;
       const signal = records.parseSignalPage(meta, body, page.path);
-      if (signal.id === id) return signal;
+      return signal.id === id ? signal : null;
     } catch {
-      damaged = true;
+      return "unparseable";
     }
   }
-  return damaged ? "unparseable" : null;
+  return null;
 }
 
 /**
