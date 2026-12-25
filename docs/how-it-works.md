@@ -2187,9 +2187,15 @@ group of its own and can still be split across search chunks.
 
 In a table that lists settings, a row whose name cell names a credential
 has its value replaced. Such a table has a column headed as a value, or
-exactly two columns, the first of them the name. The archived copy of the
-source has the same cells replaced. One-time codes and login links are
-taken out of the page and the archived copy too.
+exactly two columns, the first of them the name; two columns whose
+second heading says that it holds something else, such as `note` or
+`type`, are no such table. The archived copy of the source has the same
+cells replaced, and the columns headed by a credential name. A column of
+counts (`tokens`) and a short value under a name that only ends in `key`
+stay readable there.
+
+One-time codes and login links are taken out of the page and the archived
+copy of every ingested source, whatever its format.
 
 The redactor does not catch everything in a cell. It replaces whole
 columns under a credential-named header, `key=value` and `key: value`
@@ -2197,8 +2203,11 @@ pairs, JSON entries, Bearer tokens, JWTs, login cookies (a `Cookie:` or
 `Set-Cookie:` header, curl's `-b` and `--cookie`), the keys of password
 share links, private regions and URL userinfo. It does not redact a bare vendor token (an access key with a
 vendor prefix and nothing naming it), a base64 or other high-entropy
-blob, a PEM block inside a quoted multi-line cell, or a credential-like
-value that neither its header nor its row names. Bare tokens are
+blob, a PEM block inside a quoted multi-line cell, a credential-like
+value that neither its header nor its row names, or the value of a named
+setting in a table that is read as no list of settings: one with a column
+for each environment (`setting,dev,prod`), or with a second heading such as
+`note`. Bare tokens are
 left on purpose, because a token pass would also erase order ids, SKUs
 and hashes. Such a value reaches the summary page, full-text search and
 the embeddings, as it already sits in the source file in the vault.
@@ -2210,8 +2219,8 @@ the page already had a `visibility`, it gets the audience both the
 operator and the source allow; when they share none, the page is
 withheld below local reach.
 
-A Markdown or text source gets nothing new: its page is byte for byte
-what it was.
+A Markdown or text source gets no derived section: its page holds the
+summary alone.
 
 ## Brain store dual writes (phase 1 trial)
 

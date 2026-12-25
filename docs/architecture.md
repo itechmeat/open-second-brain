@@ -437,10 +437,12 @@ cookie. A cookie is read by its place: a `Cookie:` or `Set-Cookie:` header in
 raw text, in JSON or in an HTTP archive, an archive's `cookies` list, and what
 follows `--cookie`, or `-b` behind `curl`. A value with no `name=` in it stays,
 so the name of a cookie file does. A cookie is also read under a name that
-contains the word (`SESSION_COOKIE`, `cookieHeader`, a `cookieJar` list), in a
-header set in bold or in a table, folded over several lines, or copied with the
+contains the word (`SESSION_COOKIE`, `cookieHeader`, a `cookieJar` list), where a
+random value is hidden without a `name=` too, in a header set in bold or in a table, folded over several lines, or copied with the
 name on one line and the value on the next. A tree of values, such as an
-activity row or an export, is read like the text. With token redaction on
+activity row or an export, is read like the text. The `--json` envelope of a
+command without a JSON form of its own also hides tokens of a known vendor
+shape, but no other long run, so ids and file names stay. With token redaction on
 (exports to a file, the audit trail and the output of `o2b brain secret run`, custom maintenance
 tasks) also a bare token: a long run of mixed letters and digits, or one of a
 known shape of OpenAI, Stripe, GitHub, Slack, AWS, Google, GitLab, Doppler,
@@ -462,14 +464,16 @@ A table that lists settings (CSV or TSV) has the value of a setting named as a
 credential replaced, in the note and in the archived copy. Under a name that only
 ends in `key`, a long value with letters and digits is replaced, and an id stays.
 A stored activity row has the whole value of a field named as a credential
-replaced, whatever its type; a flag such as `has_password` stays.
+replaced, whatever its type; under a flag such as `has_password` only a text is
+replaced, and a number, a switch or a list stays.
 
 Text that comes from outside also loses its one-time codes and login links
 before it is stored: a captured message, a session transcript with the notes,
 facts and recall made from it, and an ingested source with its page and its
 archived copy. A code is recognised by an English sentence that binds it to a
 sign-in, or by the line that binds it to a site; a link by a path that names the
-action and a random value after it. The source file itself is never changed.
+action and a random value after it, or a shorter one in a field such as `token`
+or `code`. The source file itself is never changed.
 
 Every path that writes vault content to a destination OUTSIDE the vault - the
 export verbs and `o2b export-config` - goes through `src/core/egress/guard.ts`

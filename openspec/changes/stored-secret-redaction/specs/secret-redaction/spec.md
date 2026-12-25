@@ -16,7 +16,7 @@ A change to the redaction rules SHALL hide everything the rules before it hid, a
 
 ### Requirement: Settings in a table are read with their names
 
-The system SHALL store a row of a CSV or TSV source with its value cell hidden when another cell of the row names a credential, in a table with a value column and in a table of two columns, both in the rendered note and in the archived copy of the source.
+The system SHALL store a row of a CSV or TSV source with its value cell hidden when another cell of the row names a credential, in a table with a value column and in a table of two columns, both in the rendered note and in the archived copy of the source. A table of two columns whose second heading says that it holds something else SHALL be read as no list of settings, and a switch, an empty word and a decimal number SHALL stay.
 
 #### Scenario: Two columns
 
@@ -45,7 +45,7 @@ The system SHALL store a row of a CSV or TSV source with its value cell hidden w
 
 ### Requirement: Stored activity rows hide named credentials
 
-The system SHALL write an activity row with the whole value hidden under a field whose name declares a credential, whatever the type or look of the value, and SHALL mark the row as redacted.
+The system SHALL write an activity row with the whole value hidden under a field whose name declares a credential, whatever the type or look of the value, and SHALL mark the row as redacted. A null value, a number, a switch or a list under a flag about a credential or under a name with a slash, and the absolute path of a working directory SHALL stay.
 
 #### Scenario: Ordinary word as a password
 
@@ -110,7 +110,7 @@ The system SHALL remove one-time codes and login links from received text before
 
 #### Scenario: Login link
 
-- **WHEN** an imported turn holds a link whose path names a password reset and that carries an opaque value
+- **WHEN** an imported turn holds a link whose path names a password reset and that carries an opaque value, or a shorter one in a field such as `token` or `code`
 - **THEN** the stored turn, its summaries and every signal taken from it hold only the scheme and the host of the link
 
 #### Scenario: Ignored message

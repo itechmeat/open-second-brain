@@ -23,6 +23,6 @@ Text that reaches the memory is served by search, copied by sync and written int
 
 ## Impact
 
-1. Code: `src/core/redactor.ts`, `src/core/audit/continuity/redaction.ts`, `src/core/reliability/audit.ts`, `src/core/sources/ingest/table-note.ts`, `src/core/sources/ingest/extract-source.ts`, `src/core/sources/ingest/ingest.ts`, `src/core/sources/capture/capture-note.ts`, `src/core/brain/sessions/`, `src/core/brain/session-recall.ts`, `src/core/brain/session-lifecycle.ts`, `src/core/brain/payload-registry.ts`, `src/core/delivery/handoff.ts`, `src/cli/json-helpers.ts`.
+1. Code: `src/core/redactor.ts`, `src/core/audit/continuity/redaction.ts`, `src/core/reliability/audit.ts`, `src/core/sources/ingest/table-note.ts`, `src/core/sources/ingest/extract-source.ts`, `src/core/sources/ingest/ingest.ts`, `src/core/sources/capture/capture-note.ts`, `src/core/brain/sessions/`, `src/core/brain/session-recall.ts`, `src/core/brain/session-lifecycle.ts`, `src/core/brain/session-summary.ts`, `src/core/brain/session-checkpoint.ts`, `src/core/brain/payload-registry.ts`, `src/core/brain/link-graph/session-mining.ts`, `src/core/claims/fact-extract.ts`, `src/core/audit/gate-telemetry.ts`, `src/core/audit/generation-reports.ts`, `src/core/delivery/handoff.ts`, `src/core/delivery/pre-compact-extract.ts`, `src/core/delivery/post-compact-audit.ts`, `src/cli/json-helpers.ts`.
 2. Built again: `openclaw/index.js` and the catalog index.
 3. No setting, command or tool is added. The placeholder in the `--json` envelope of commands without a JSON form of their own becomes the common one.
