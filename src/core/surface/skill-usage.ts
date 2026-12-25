@@ -196,6 +196,11 @@ export interface SkillUsageRankingOptions {
   readonly halfLifeDays?: number;
   /** Lower clamp so a weight never reads as zero. Default 0.02. */
   readonly minWeight?: number;
+  /**
+   * Known names that get no weight and whose use counts for nobody: their
+   * rows join them first, so none falls through to a shorter name.
+   */
+  readonly leftOut?: ReadonlySet<string>;
 }
 
 const DAY_MS = 86_400_000;
@@ -238,7 +243,8 @@ export function skillUsageRankingWeights(
   opts: SkillUsageRankingOptions = {},
 ): ReadonlyMap<string, number> {
   const weights = new Map<string, number>();
-  const joined = joinUsageRows(usage, knownNames);
+  const joined = new Map(joinUsageRows(usage, knownNames));
+  for (const name of opts.leftOut ?? []) joined.delete(name);
   if (joined.size === 0) return weights;
   const nowMs = opts.nowMs ?? Date.now();
   const halfLifeMs = Math.max(1, (opts.halfLifeDays ?? RANKING_HALF_LIFE_DAYS) * DAY_MS);

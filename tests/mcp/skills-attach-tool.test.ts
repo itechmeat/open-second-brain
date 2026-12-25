@@ -87,7 +87,8 @@ const RELEASE_QUERY = "cut the release notes and publish";
 const USAGE_FLAG_ENV = "OPEN_SECOND_BRAIN_SKILLS_ATTACH_USAGE_ORDERING";
 
 function writeSkill(name: string, description: string, mark = ""): void {
-  const dir = join(tmp, "skills", name);
+  // No file system of Windows takes a colon in a name.
+  const dir = join(tmp, "skills", name.replace(":", "-"));
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "SKILL.md"),
@@ -296,4 +297,20 @@ test("the recorded use of a retired skill does not move the usage order of the o
   writeSkill("release-old", release, "deprecated: true\n");
   expect(await offered()).toEqual(absent);
   expect(absent).toMatchObject([{ name: "release-daily" }, { name: "release-alpha" }]);
+});
+
+test("the recorded use of a retired skill is not credited to the skill its name ends with", async () => {
+  const release = "Cut a software release: bump the version, tag and publish.";
+  writeSkill("release-alpha", release);
+  writeSkill("release-daily", release);
+  for (const name of ["helper-one", "helper-two", "helper-three", "helper-four"]) {
+    writeSkill(name, `Tending the ${name} plants weekly.`);
+  }
+  writeSkill("team:release-daily", release, "deprecated: true\n");
+  appendContinuityRecords(ctx.vault, recentUse("team:release-daily", 20));
+  flagConfig(true);
+  const { skills } = (await attach().handler(ctx, { query: RELEASE_QUERY })) as {
+    skills: object[];
+  };
+  expect(skills).toMatchObject([{ name: "release-alpha" }, { name: "release-daily" }]);
 });

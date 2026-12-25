@@ -209,8 +209,11 @@ async function toolSkillsAttach(
     usageVault !== null && resolveSkillsAttachUsageOrdering(ctx.configPath ?? undefined)
       ? skillUsageRankingWeights(
           deriveSkillUsage(usageVault, { nowMs }),
-          new Set(skills.filter((s) => s.deprecated === undefined).map((s) => s.name)),
-          { nowMs },
+          new Set(skills.map((s) => s.name)),
+          {
+            nowMs,
+            leftOut: new Set(skills.filter((s) => s.deprecated !== undefined).map((s) => s.name)),
+          },
         )
       : undefined;
   const attachmentOpts = {

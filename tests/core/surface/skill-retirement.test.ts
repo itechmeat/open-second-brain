@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -167,6 +167,10 @@ describe("the mark", () => {
     'deprecated: ["", " "]',
     "deprecated: null",
     "deprecated: ~",
+    "deprecated: false # still in use",
+    "deprecated: null # not yet",
+    "deprecated: # not yet",
+    "deprecated:\n# not yet\nlicense: MIT",
   ])("%s does not retire: the entry carries no field and the skill is offered", (mark) => {
     writeOld(mark);
     const skills = discoverSkills([root]);
@@ -174,18 +178,22 @@ describe("the mark", () => {
     expect(names(rank(skills))).toContain(OLD);
   });
 
-  test.each(["deprecated: true", "deprecated: True", "deprecated: TRUE", "deprecated: 'true'"])(
-    "%s retires without a reason",
-    (mark) => {
-      expect(markOf(mark)).toBe(true);
-    },
-  );
+  test.each([
+    "deprecated: true",
+    "deprecated: True",
+    "deprecated: TRUE",
+    "deprecated: 'true'",
+    "deprecated: true # since the new one tags",
+  ])("%s retires without a reason", (mark) => {
+    expect(markOf(mark)).toBe(true);
+  });
 
   test.each([
     ["deprecated: Use release-publish: it also tags", "Use release-publish: it also tags"],
     ['deprecated: "Use \\"release-publish\\": it tags"', 'Use "release-publish": it tags'],
     ["deprecated: 'Remplacé par release-publish'", "Remplacé par release-publish"],
     ["deprecated: 2", "2"],
+    ["deprecated: see issue #12", "see issue #12"],
     ["deprecated: 2026-12-25", "2026-12-25"],
     ["deprecated: true since the new one tags", "true since the new one tags"],
     ["deprecated: [too slow, use release-publish]", "too slow, use release-publish"],
@@ -196,12 +204,23 @@ describe("the mark", () => {
 
   // The front matter reader takes one line per field, so the text of a block
   // scalar is gone and only its sign is left: retired, with no reason to show.
-  test.each(["deprecated: >\n  Use release-publish", "deprecated: |-\n  Use release-publish"])(
-    "%s retires without a reason",
-    (mark) => {
-      expect(markOf(mark)).toBe(true);
-    },
-  );
+  test.each([
+    "deprecated: >\n  Use release-publish",
+    "deprecated: |-\n  Use release-publish",
+    "deprecated:\n  Use release-publish",
+    "deprecated: # since the new one tags\n\n  Use release-publish\n  instead",
+  ])("%s retires without a reason", (mark) => {
+    expect(markOf(mark)).toBe(true);
+  });
+
+  test("an empty mark is not read from the body", () => {
+    writeOld("deprecated:");
+    const file = join(root, OLD, "SKILL.md");
+    appendFileSync(file, "\ndeprecated:\n  an example\n");
+    expect(discoverSkills([root]).find((skill) => skill.name === OLD)).not.toHaveProperty(
+      "deprecated",
+    );
+  });
 
   test("a long reason is kept whole, as a long description is", () => {
     const reason = "use the other one ".repeat(1000).trim();

@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { isAbsolute, join, resolve, sep } from "node:path";
 
 import type { FrontmatterValue } from "../text/index.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { matchFrontmatterBlock, parseFrontmatter } from "../vault.ts";
 import { firstLine } from "./descriptor.ts";
 import { defaultSkillsDir } from "./skills-dir.ts";
 
@@ -139,7 +139,8 @@ function flattenTriggers(raw: FrontmatterValue): string {
  * The parser yields strings and lists of strings only, so `True` and a
  * number arrive as text. It keeps one line per field: of a block scalar
  * only the sign (`>`, `|-`) is left, which retires the skill but is no
- * reason to show.
+ * reason to show. It also keeps a trailing `# comment`, which is no part of
+ * the value.
  */
 function readDeprecated(raw: FrontmatterValue): true | string | undefined {
   const parts = Array.isArray(raw) ? raw : [String(raw)];
@@ -147,9 +148,23 @@ function readDeprecated(raw: FrontmatterValue): true | string | undefined {
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .join(", ");
-  if (/^(?:false|null|~)?$/i.test(reason)) return undefined;
-  if (/^(?:true|[>|][-+\d]*)$/i.test(reason)) return true;
+  const word = reason.replace(/(?:^|\s+)#.*$/, "");
+  if (/^(?:false|null|~)?$/i.test(word)) return undefined;
+  if (/^(?:true|[>|][-+\d]*)$/i.test(word)) return true;
   return reason;
+}
+
+/**
+ * A `deprecated` whose text starts on the next line. The parser drops that
+ * line, so the field looks empty; the skill is retired, with no reason to
+ * show.
+ */
+const WRAPPED_DEPRECATED_RE =
+  /^deprecated:[ \t]*(?:#.*)?\r?\n(?:[ \t]*(?:#.*)?\r?\n)*[ \t]+[^\s#-]/m;
+
+function hasWrappedDeprecated(skillFile: string): boolean {
+  const block = matchFrontmatterBlock(readFileSync(skillFile, "utf8").replace(/^\uFEFF/, ""));
+  return block !== null && WRAPPED_DEPRECATED_RE.test(block.block);
 }
 
 function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
@@ -161,7 +176,11 @@ function readSkillEntry(root: string, dir: string): DiscoveredSkill | null {
   const metaDescription = typeof meta["description"] === "string" ? meta["description"].trim() : "";
   const rawTriggers = meta["triggers"];
   const triggers = rawTriggers !== undefined ? flattenTriggers(rawTriggers) : "";
-  const deprecated = readDeprecated(meta["deprecated"] ?? "");
+  const rawDeprecated = meta["deprecated"];
+  const deprecated =
+    rawDeprecated === undefined
+      ? undefined
+      : (readDeprecated(rawDeprecated) ?? (hasWrappedDeprecated(skillFile) || undefined));
   return Object.freeze({
     name: metaName.length > 0 ? metaName : dir,
     description: metaDescription.length > 0 ? metaDescription : firstBodyLine(body),
