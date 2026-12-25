@@ -240,7 +240,9 @@ One of an earlier release, written for Grok Build or by an install from
 the npm registry, gets them with `o2b update`, and `o2b doctor` names it
 until then (`host_registrations`). For every host our entries are told from
 an edit by their content and not by the time of the file, and a switch the
-host keeps in an entry stays. An entry the user changed by hand is kept;
+host keeps in an entry stays. The exception is a registration that Copilot
+CLI holds itself: its command line does not say what an entry holds, so
+every update registers it anew. An entry the user changed by hand is kept;
 while its commands lack the flags, or while it names a program that is gone,
 `o2b doctor` counts it as a fault and names the `--force` command that writes
 it again. A host that was registered for another brain since, one with a
