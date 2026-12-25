@@ -3148,7 +3148,7 @@ var init_constants = __esm(() => {
   ]);
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/graceful-fs/polyfills.js
+// node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS(function(exports, module) {
   var constants = __require("constants");
   var origCwd = process.cwd;
@@ -3451,7 +3451,7 @@ var require_polyfills = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/graceful-fs/legacy-streams.js
+// node_modules/graceful-fs/legacy-streams.js
 var require_legacy_streams = __commonJS(function(exports, module) {
   var Stream = __require("stream").Stream;
   module.exports = legacy;
@@ -3548,7 +3548,7 @@ var require_legacy_streams = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/graceful-fs/clone.js
+// node_modules/graceful-fs/clone.js
 var require_clone = __commonJS(function(exports, module) {
   module.exports = clone;
   var getPrototypeOf = Object.getPrototypeOf || function(obj) {
@@ -3568,7 +3568,7 @@ var require_clone = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/graceful-fs/graceful-fs.js
+// node_modules/graceful-fs/graceful-fs.js
 var require_graceful_fs = __commonJS(function(exports, module) {
   var fs = __require("fs");
   var polyfills = require_polyfills();
@@ -3926,7 +3926,7 @@ GFS4: `);
   }
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/retry/lib/retry_operation.js
+// node_modules/retry/lib/retry_operation.js
 var require_retry_operation = __commonJS(function(exports, module) {
   function RetryOperation(timeouts, options) {
     if (typeof options === "boolean") {
@@ -4055,7 +4055,7 @@ var require_retry_operation = __commonJS(function(exports, module) {
   };
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/retry/lib/retry.js
+// node_modules/retry/lib/retry.js
 var require_retry = __commonJS(function(exports) {
   var RetryOperation = require_retry_operation();
   exports.operation = function(options) {
@@ -4139,7 +4139,7 @@ var require_retry = __commonJS(function(exports) {
   };
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/signal-exit/signals.js
+// node_modules/signal-exit/signals.js
 var require_signals = __commonJS(function(exports, module) {
   module.exports = [
     "SIGABRT",
@@ -4156,7 +4156,7 @@ var require_signals = __commonJS(function(exports, module) {
   }
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/signal-exit/index.js
+// node_modules/signal-exit/index.js
 var require_signal_exit = __commonJS(function(exports, module) {
   var process2 = global.process;
   var processOk = function(process2) {
@@ -4309,7 +4309,7 @@ var require_signal_exit = __commonJS(function(exports, module) {
   var processEmit;
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/proper-lockfile/lib/mtime-precision.js
+// node_modules/proper-lockfile/lib/mtime-precision.js
 var require_mtime_precision = __commonJS(function(exports, module) {
   var cacheSymbol = /* @__PURE__ */ Symbol();
   function probe(file, fs, callback) {
@@ -4348,7 +4348,7 @@ var require_mtime_precision = __commonJS(function(exports, module) {
   exports.getMtime = getMtime;
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/proper-lockfile/lib/lockfile.js
+// node_modules/proper-lockfile/lib/lockfile.js
 var require_lockfile = __commonJS(function(exports, module) {
   var path = __require("path");
   var fs = require_graceful_fs();
@@ -4573,7 +4573,7 @@ var require_lockfile = __commonJS(function(exports, module) {
   exports.getLocks = getLocks;
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/proper-lockfile/lib/adapter.js
+// node_modules/proper-lockfile/lib/adapter.js
 var require_adapter = __commonJS(function(exports, module) {
   var fs = require_graceful_fs();
   function createSyncFs(fs) {
@@ -4635,7 +4635,7 @@ var require_adapter = __commonJS(function(exports, module) {
   };
 });
 
-// ../../../../../../../../projects/tools/open-second-brain-worktrees/p04/node_modules/proper-lockfile/index.js
+// node_modules/proper-lockfile/index.js
 var require_proper_lockfile = __commonJS(function(exports, module) {
   var lockfile = require_lockfile();
   var { toPromise, toSync, toSyncOptions } = require_adapter();
