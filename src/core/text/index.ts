@@ -4,8 +4,7 @@ export {
   closedFencedSpans,
   endsInsideOpenFence,
   fencedLineMask,
-  htmlCommentSpans,
-  openFenceStart,
+  nonProseSpans,
 } from "./fenced-lines.ts";
 export type { FrontmatterMap, FrontmatterValue } from "./frontmatter.ts";
 export { nearestName } from "./nearest-name.ts";

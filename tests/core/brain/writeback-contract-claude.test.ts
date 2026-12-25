@@ -166,6 +166,12 @@ describe("the files that hide AGENTS.md", () => {
   });
 });
 
+/** A file that holds `lines`, with the line ends of either system. */
+function bothLineEnds(lines: string): string[] {
+  const text = `# Notes\n\n${lines}\n`;
+  return [text, text.replace(/\r?\n/g, "\r\n")];
+}
+
 describe("the imports of a file", () => {
   test("every documented spelling that leads to AGENTS.md shows the contract", () => {
     const spellings = [
@@ -188,9 +194,11 @@ describe("the imports of a file", () => {
       "```html\n<!--\n```\n@AGENTS.md",
       "- item\n\n    ```html\n    <!--\n    ```\n\n@AGENTS.md",
       "A lone ` mark.\n```js\nx`y <!--\n```\n@AGENTS.md",
+      "A lone ` mark.\n\n`<!--` opens a comment.\n@AGENTS.md",
+      "A lone ` mark.\n\n@AGENTS.md\n\nAnother ` mark.",
     ];
-    for (const line of spellings) {
-      put(join(vault, "CLAUDE.md"), `# Notes\n\n${line}\n`);
+    for (const line of spellings.flatMap(bothLineEnds)) {
+      put(join(vault, "CLAUDE.md"), line);
       expect([line, outcomes()]).toEqual([line, []]);
     }
     // A file above the vault imports from its own folder.
@@ -211,6 +219,7 @@ describe("the imports of a file", () => {
       "`<!--` and `-->`\n\n```\n@AGENTS.md\n```",
       "<!--\n\n@AGENTS.md",
       "    ```\n\n<!-- @AGENTS.md -->",
+      "- ```\n  @AGENTS.md\n\nThe item has ended.",
       "@@AGENTS.md",
       "me@AGENTS.md",
       "@AGENTS.md.bak",
@@ -219,8 +228,8 @@ describe("the imports of a file", () => {
       "@..\\vault\\AGENTS.md",
       "@.",
     ];
-    for (const line of lookalikes) {
-      put(file, `# Notes\n\n${line}\n`);
+    for (const line of lookalikes.flatMap(bothLineEnds)) {
+      put(file, line);
       expect([line, outcomes()]).toEqual([line, [["hidden", file]]]);
     }
   });

@@ -107,7 +107,7 @@ import {
   type ClaudeCodeInstructionFiles,
   type HostInstructionName,
 } from "../../paths/index.ts";
-import { htmlCommentSpans, openFenceStart } from "../../text/index.ts";
+import { nonProseSpans } from "../../text/index.ts";
 import { MARKER_WRITEBACK_GUARDRAIL } from "./marker-writeback.ts";
 import { maskCodeRegions } from "../wikilink.ts";
 
@@ -919,27 +919,17 @@ function limitedInstructionReader(): InstructionReader {
 const MASK = ".";
 const mask = (region: string): string => region.replace(/\S/g, MASK);
 
-/** A comment, up to the end of the text when it never closes. */
-const HTML_COMMENT_RE = /<!--[\s\S]*?(?:-->|$)/g;
-
-/**
- * `text` with comments, code spans and fenced blocks masked, the parts in
- * which Claude Code sees no import. A fence that never closes runs to the end.
- */
+/** `text` with comments, code spans and fenced blocks masked, the parts in which Claude Code sees no import. */
 function proseOf(text: string): string {
-  // A text without the sign holds no import, and the walks below read every character.
+  // A text without the sign holds no import, and the walk below reads every character.
   if (!text.includes("@")) return "";
-  // First the comments that open outside code: a mark of code inside one opens nothing.
-  let bare = "";
+  let prose = "";
   let last = 0;
-  for (const [start, end] of htmlCommentSpans(text)) {
-    bare += text.slice(last, start) + mask(text.slice(start, end));
+  for (const [start, end] of nonProseSpans(text)) {
+    prose += text.slice(last, start) + mask(text.slice(start, end));
     last = end;
   }
-  bare += text.slice(last);
-  const prose = bare.slice(0, openFenceStart(bare) ?? bare.length);
-  // An indented line that only looks like a fence hides the comments after it from that walk.
-  return maskCodeRegions(prose, mask).replace(HTML_COMMENT_RE, mask);
+  return prose + text.slice(last);
 }
 
 /** The settings object in the file at `path`; `null` when it is there and cannot be read as one. */

@@ -172,25 +172,28 @@ function restInsideContainers(
 interface FenceWalk {
   /** Closed fences, from the opening run to the end of the closing run. */
   readonly spans: Array<[number, number]>;
+  /** Fences that a line outside their containers ended, up to that line. */
+  readonly left: Array<[number, number]>;
   /** Where the run of the fence that is still open at the end starts, else null. */
   readonly openStart: number | null;
 }
 
 /**
- * One line walk over `text` pairing fences. With `indented`, a fence may
- * start after more than three spaces (a fence continued inside a list item);
- * otherwise four or more columns are indented code and open nothing.
+ * One line walk over `text` pairing fences. Before the offset
+ * `indentedUntil`, a fence may start after more than three spaces (a fence
+ * continued inside a list item); from there on four or more columns are
+ * indented code and open nothing.
  * `inline` is given what each line outside a fence holds, as `[from, to)`,
  * and says where what began there ends: a line before that end opens no fence.
  */
 function walkFences(
   text: string,
-  indented: boolean,
+  indentedUntil: number,
   inline: (from: number, to: number) => number = (from) => from,
 ): FenceWalk {
   const spans: Array<[number, number]> = [];
-  const closeRe = indented ? INDENTED_CLOSE_RE : CONTAINED_CLOSE_RE;
-  let fence: (OpenFence & { readonly start: number }) | null = null;
+  const left: Array<[number, number]> = [];
+  let fence: (OpenFence & { readonly start: number; readonly closeRe: RegExp }) | null = null;
   let offset = 0;
   let inlineEnd = 0;
   for (const rawLine of text.split("\n")) {
@@ -206,7 +209,7 @@ function walkFences(
             : { rest: "", consumed: expanded.text.length }
           : restInsideContainers(expanded.text, fence.containers);
       if (inside !== null) {
-        const run = closeRe.exec(inside.rest)?.[1];
+        const run = fence.closeRe.exec(inside.rest)?.[1];
         if (run !== undefined && run[0] === fence.marker[0] && run.length >= fence.marker.length) {
           const expandedEnd = inside.consumed + inside.rest.indexOf(run) + run.length;
           spans.push([fence.start, offset + expanded.rawAt[expandedEnd]!]);
@@ -216,20 +219,23 @@ function walkFences(
         continue;
       }
       // The line left the fence's containers: its opener never closed.
+      left.push([fence.start, offset]);
       fence = null;
     }
+    const indented = offset < indentedUntil;
     const opened = offset < inlineEnd ? null : openFence(expanded.text, indented);
     if (opened !== null) {
       fence = {
         ...opened,
         start: offset + expanded.rawAt[opened.markerStart]!,
+        closeRe: indented ? INDENTED_CLOSE_RE : CONTAINED_CLOSE_RE,
       };
     } else {
       inlineEnd = inline(Math.max(offset, inlineEnd), offset + rawLine.length);
     }
     offset += rawLine.length + 1;
   }
-  return { spans, openStart: fence === null ? null : fence.start };
+  return { spans, left, openStart: fence === null ? null : fence.start };
 }
 
 /**
@@ -240,7 +246,7 @@ function walkFences(
  * at an indentation inside a list item is recognized by its run.
  */
 export function closedFencedSpans(text: string): Array<[number, number]> {
-  return walkFences(text, true).spans;
+  return walkFences(text, Number.POSITIVE_INFINITY).spans;
 }
 
 /**
@@ -253,8 +259,8 @@ export function closedFencedSpans(text: string): Array<[number, number]> {
  * opening line count as containers: a fence opened on a later line of a list
  * item is read as one outside it.
  */
-export function openFenceStart(text: string): number | null {
-  return walkFences(text, false).openStart;
+function openFenceStart(text: string): number | null {
+  return walkFences(text, 0).openStart;
 }
 
 const COMMENT_OPEN = "<!--";
@@ -276,8 +282,9 @@ function codeSpanEnds(text: string): ReadonlyMap<number, number> {
   /** The end of the nearest run to the right, by its length. */
   const nearest = new Map<number, number>();
   let offset = text.length + 1;
-  for (const line of text.split("\n").toReversed()) {
-    offset -= line.length + 1;
+  for (const rawLine of text.split("\n").toReversed()) {
+    offset -= rawLine.length + 1;
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
     if (
       line.trim() === "" ||
       (FENCE_RUN_RE.test(line) && openFence(expandTabsWithMap(line).text, true) !== null)
@@ -296,32 +303,43 @@ function codeSpanEnds(text: string): ReadonlyMap<number, number> {
 }
 
 /**
- * The HTML comments of `text`, as `[start, end)` spans; one that never closes
- * runs to the end. Of a comment, a code span and a fenced block, the one that
- * opens first holds the marks of the others, so a comment inside code is none.
+ * The parts of `text` that are no prose, as `[start, end)` spans in order:
+ * HTML comments, code spans and fenced blocks. Of these, the one that opens
+ * first holds the marks of the others. A comment or a fence that never closes
+ * runs to the end, a fence in a list item or a quote to the end of that; an
+ * indented line that looks like a fence is one only when it closes.
  */
-export function htmlCommentSpans(text: string): Array<[number, number]> {
-  const comments: Array<[number, number]> = [];
-  if (!text.includes(COMMENT_OPEN)) return comments;
+export function nonProseSpans(text: string): Array<[number, number]> {
   const codeEnds = codeSpanEnds(text);
   const openers = [...text.matchAll(INLINE_OPENER_RE)];
-  let next = 0;
-  walkFences(text, true, (from, to) => {
-    let at = from;
-    for (; next < openers.length && openers[next]!.index < to; next++) {
-      const { index, 0: opener } = openers[next]!;
-      if (index < at) continue;
-      if (opener !== COMMENT_OPEN) {
-        at = codeEnds.get(index) ?? index + opener.length;
-        continue;
+  const walk = (indentedUntil: number): FenceWalk & { inline: Array<[number, number]> } => {
+    const inline: Array<[number, number]> = [];
+    let next = 0;
+    const fences = walkFences(text, indentedUntil, (from, to) => {
+      let at = from;
+      for (; next < openers.length && openers[next]!.index < to; next++) {
+        const { index, 0: opener } = openers[next]!;
+        if (index < at) continue;
+        const end = opener === COMMENT_OPEN ? commentEnd(text, index) : codeEnds.get(index);
+        at = end ?? index + opener.length;
+        if (end !== undefined) inline.push([index, end]);
       }
-      const close = text.indexOf(COMMENT_CLOSE, index + COMMENT_OPEN.length);
-      at = close === -1 ? text.length : close + COMMENT_CLOSE.length;
-      comments.push([index, at]);
-    }
-    return at;
-  });
-  return comments;
+      return at;
+    });
+    return { ...fences, inline };
+  };
+  let found = walk(Number.POSITIVE_INFINITY);
+  // What is open at the end may be an indented line that only looks like a fence.
+  if (found.openStart !== null) found = walk(found.openStart);
+  const spans = [...found.inline, ...found.spans, ...found.left];
+  if (found.openStart !== null) spans.push([found.openStart, text.length]);
+  return spans.toSorted(([a], [b]) => a - b);
+}
+
+/** Where the comment that opens at `start` ends: the end of `text` when it never closes. */
+function commentEnd(text: string, start: number): number {
+  const close = text.indexOf(COMMENT_CLOSE, start + COMMENT_OPEN.length);
+  return close === -1 ? text.length : close + COMMENT_CLOSE.length;
 }
 
 /** Whether `text` ends inside an unclosed fenced code block, by the rules of {@link openFenceStart}. */
