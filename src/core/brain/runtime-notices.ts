@@ -291,8 +291,8 @@ function collectRuntimeNoticesJudged(
     // best-effort
   }
 
-  // Session events whose capture was given up: what they held is not in the
-  // brain. The names in one folder are counted and no file is opened.
+  // Session events whose capture was given up: what they held may be missing
+  // from the brain. The names in one folder are counted and no file is opened.
   try {
     const events = opts.withholdsPrivate === true ? 0 : parkedCaptureEvents(opts.platformDirsEnv);
     if (events > 0) {
@@ -300,7 +300,7 @@ function collectRuntimeNoticesJudged(
         notice(
           "capture_events_parked",
           "warning",
-          `${events} session event(s) could not be captured and were set aside, so what they held is not in the brain.`,
+          `${events} session event(s) could not be captured and were set aside, so what they held may be missing from the brain.`,
         ),
       );
     }

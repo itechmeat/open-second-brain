@@ -364,7 +364,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
 
     "src/core/delivery/anticipatory-queue.ts": {
       calls: ["renameSync", "unlinkSync"],
-      recovery: UNARCHIVED_BRAIN,
+      recovery: UNARCHIVED_OUTSIDE,
       reason:
         "the capture outbox, device-local state and never in the vault: one file per event of " +
         "a session, renamed from its `.tmp` into place (nothing is displaced), renamed to its " +
@@ -575,8 +575,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       recovery: UNARCHIVED_OUTSIDE,
       reason:
         "the record of one session's observed work, in the store's device state and never in a " +
-        "vault: removed seven days after its last change, or when the transcript it was read " +
-        "from was rewritten. The card on the board stays; a session that works on is seen anew.",
+        "vault: removed after its last look, seven days after its last change (seven more when " +
+        "that look fails), when the transcript it was read from is gone or was rewritten, and " +
+        "when `board.capture` is off. The card on the board stays; a session that works on is " +
+        "seen anew.",
     },
 
     "src/core/board/quiet-notice-day.ts": {
@@ -919,7 +921,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "removes the board page and stamp, digest cache, session paths index and stale board lock mark in store device state when a private partition leaves; no Brain page or store record is touched.",
+        "removes the board page and stamp, digest cache, session paths index, records of observed work and stale board lock mark in store device state when a private partition leaves or is lost; no Brain page or store record is touched.",
     },
     "src/core/store/process-lock.ts": {
       calls: ["unlinkSync"],

@@ -26,7 +26,8 @@
  * how many there are and how old the oldest is, never what one holds, and a
  * caller below local reach gets none. Events that wait are named only once
  * the oldest waits longer than a worker takes: a few that wait are the
- * usual state of a machine in use.
+ * usual state of a machine in use. A folder that cannot be listed is told in
+ * the uncertain stream.
  */
 
 import { foreignDeviceEntries } from "../../store/device-state-scan.ts";
@@ -50,6 +51,9 @@ export const CAPTURE_EVENTS_PARKED_CODE = "capture-events-parked";
 
 /** Captured session events wait longer than a worker needs. */
 export const CAPTURE_EVENTS_WAITING_CODE = "capture-events-waiting";
+
+/** The folder of the captured session events is there and cannot be listed. */
+export const CAPTURE_EVENTS_UNREADABLE_CODE = "capture-events-unreadable";
 
 /** Entries named per device before the rest are only counted. */
 const SAMPLE = 3;
@@ -120,7 +124,7 @@ function checkCaptureOutbox(ctx: StoreSideCheckContext, out: DoctorFindings): vo
       path: outbox.parkedDir,
       message:
         `${outbox.parked} session event(s) could not be captured and were set aside, the oldest ` +
-        `${age(now - outbox.oldestParkedAt)} ago: what they held is not in the brain. The note ` +
+        `${age(now - outbox.oldestParkedAt)} ago: what they held may be missing from the brain. The note ` +
         `beside each names the kind of error. They are deleted ${kept} after they were recorded`,
     });
   }
@@ -132,8 +136,8 @@ function checkCaptureOutbox(ctx: StoreSideCheckContext, out: DoctorFindings): vo
       message:
         `${outbox.waiting} session event(s) wait to be captured, the oldest for ` +
         `${age(now - outbox.oldestWaitingAt)}. They are tried again at each event of a session; ` +
-        "when they stay, the store refuses their writes, and its own findings say why. An event " +
-        `that waits longer than ${kept} is dropped and counted as a skipped write`,
+        "when they stay, the store refuses their writes, which its own findings explain, or their " +
+        `capture keeps failing. An event that waits longer than ${kept} is dropped and counted as a skipped write`,
     });
   }
 }
@@ -143,8 +147,14 @@ export const deviceStateCheck: StoreSideDoctorCheck = {
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
     try {
       checkCaptureOutbox(ctx, out);
-    } catch {
+    } catch (err) {
       // A folder that cannot be listed hides no finding on the clock.
+      out.uncertain.push({
+        code: CAPTURE_EVENTS_UNREADABLE_CODE,
+        message:
+          `the captured session events of this machine cannot be listed (${(err as Error).message}), ` +
+          "so whether any wait or were set aside is not known. Make the folder readable for this account",
+      });
     }
     const where = located(ctx);
     if (where === null) return;

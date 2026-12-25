@@ -158,7 +158,8 @@ export function takeBoardHtmlLock(
  * whose own reads find the loss, or the leave. When the device state lies
  * inside `vault` (where no page is ever written) no lock is taken there.
  * The same purge removes the board's index of transcript paths a hook was
- * handed (`board/session-paths.json`) whatever comes of the page.
+ * handed (`board/session-paths.json`) and the records of observed work
+ * (`board/observed-work/`) whatever comes of the page.
  * `configPath` is the machine config the view folder is resolved from, the
  * default one when absent.
  * Returns `true` when it removed the page; never throws once its view
@@ -191,6 +192,12 @@ export function purgeLostBoardHtml(
       },
       { lockWaitMs: 0 },
     );
+    // So do the records of observed work, which nothing looks at any more.
+    try {
+      removeTreeSync(join(stateDir, "board", "observed-work"));
+    } catch {
+      // A file another process holds stays for the next pass.
+    }
     if (!boardHtmlPresent(stateDir)) return false;
     if (vault !== null && isPathInsideResolved(stateDir, vault, process.platform)) {
       return removeBoardHtml(stateDir);

@@ -164,8 +164,9 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     carries_memory: true,
     created_by: "the session-capture hook, for each event it hands to a background worker",
     removed_by:
-      "the worker, which deletes an event's file once it is captured and one that waited or was " +
-      "set aside for 14 days; deleting the folder yourself drops the events still in it",
+      "the worker, which deletes an event's file once it is captured, and one that waits or was " +
+      "set aside 14 days after it was recorded; of those set aside it keeps the newest 256. " +
+      "Deleting the folder yourself drops the events still in it",
     note:
       "One file per event, readable by you alone: the fields a capture reads, with credentials " +
       "hidden, and the settings the capture needs. It normally lives for a second. It stays while " +
@@ -514,7 +515,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "auto-migration/<vault key>/ folder empties itself once its migration succeeded and the " +
       "session start showed the notice; deleting it by hand drops a failure's cooldown and an " +
       "unshown notice, nothing else; deleting pending-interest/ drops reports of settled writes " +
-      "nobody was told of yet",
+      "nobody was told of yet; deleting capture-outbox/ drops the session events in it, which " +
+      "nothing brings back",
     note:
       "Append locks, blob temp files, the persisted hybrid logical clock of this device and, " +
       "while a brain store is in use, the search index (index/<vault key>/ under the store id, " +

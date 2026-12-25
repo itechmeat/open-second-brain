@@ -280,7 +280,15 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
     code: "capture-events-waiting",
     reason:
       "the events are tried again by the next event of a session; what keeps them back is a " +
-      "refusal of the store, which has a finding and an exit of its own",
+      "refusal of the store, which has a finding and an exit of its own, a failing capture, or " +
+      "that no session ran since",
+  },
+  {
+    code: "capture-events-unreadable",
+    reason:
+      "the folder of the captured events is there and could not be listed (permissions, a disk " +
+      "error, a file in its place); the cause is named in the finding, and what removes it " +
+      "differs per machine",
   },
   {
     code: "store-clock-unreadable",

@@ -146,6 +146,24 @@ describe("events that were set aside", () => {
   });
 });
 
+describe("a folder of events that cannot be listed", () => {
+  const unlisted = async (over: Parameters<typeof report>[1] = {}) =>
+    (await report(T0 + MINUTE, over)).uncertain.filter(
+      ({ code }) => code === "capture-events-unreadable",
+    );
+
+  test("is told as not known, with the cause, and only at local reach", async () => {
+    expect(await unlisted()).toEqual([]);
+    mkdirSync(outbox, { recursive: true });
+    writeFileSync(join(outbox, "parked"), "a file in the folder's place");
+    const [finding, ...more] = await unlisted();
+    expect(more).toEqual([]);
+    expect(finding!.message).toContain("cannot be listed");
+    expect(finding!.message).toContain("is not known");
+    expect(await unlisted({ reach: "remote" })).toEqual([]);
+  });
+});
+
 test("events that wait longer than a worker takes are named, with their number and age", async () => {
   await put(outbox, { at: T0, prompt: SAID });
   await put(outbox, { at: T0 + 30 * MINUTE });

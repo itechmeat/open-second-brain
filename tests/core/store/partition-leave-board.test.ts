@@ -523,6 +523,26 @@ describe("the transcript paths are cleared (session-log-profiles D5)", () => {
     expect(existsSync(indexPath)).toBe(false);
   });
 
+  test("a lost partition takes the records of observed work with it, with a page to remove or without", () => {
+    const { e, store } = withPrivatePage("o2b-leave-purge-observed-");
+    const records = join(store.deviceStateDir, "board", "observed-work");
+    const leftBehind = (): void => {
+      mkdirSync(records, { recursive: true });
+      writeFileSync(join(records, "session.json"), "{}");
+    };
+    leftBehind();
+    // The partition is still held: its records stay.
+    expect(purgeLostBoardHtml(e.storeRoot, e.vault, VIEW_TARGET_HOST)).toBe(false);
+    expect(existsSync(records)).toBe(true);
+    dropPrivateIdentity(e.storeRoot);
+    expect(purgeLostBoardHtml(e.storeRoot, e.vault, VIEW_TARGET_HOST)).toBe(true);
+    expect(existsSync(records)).toBe(false);
+    // What a worker still running wrote afterwards goes with the next pass.
+    leftBehind();
+    expect(purgeLostBoardHtml(e.storeRoot, e.vault, VIEW_TARGET_HOST)).toBe(false);
+    expect(existsSync(records)).toBe(false);
+  });
+
   test("a removal that fails (a sharing violation) refuses the leave as clear-failed, the partition still held; the purge keeps trying and a later pass removes it", () => {
     const { e, store } = withPrivatePage("o2b-leave-index-ebusy-");
     const indexPath = join(store.deviceStateDir, "board", "session-paths.json");

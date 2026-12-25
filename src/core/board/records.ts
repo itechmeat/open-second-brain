@@ -250,7 +250,10 @@ const KIND_FIELDS: Readonly<Record<BoardRecordKind, ReadonlyArray<string>>> = Ob
   [BOARD_UNDO_KIND]: ["target", "evidence"],
 });
 
-/** The kinds that carry `rule` for {@link RULE_OBSERVED} alone. */
+/**
+ * The kinds that carry `rule` for {@link RULE_OBSERVED} alone. Evidence is one
+ * by its form; the permission table (`permitObserved`) refuses it.
+ */
 const OBSERVED_KINDS: ReadonlySet<string> = new Set([
   CARD_CREATE_KIND,
   CARD_CLOSE_KIND,
