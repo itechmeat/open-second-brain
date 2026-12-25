@@ -14,8 +14,8 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { isAbsolute, join, resolve, sep } from "node:path";
 
 import type { FrontmatterValue } from "../text/index.ts";
-import { KEY_VALUE_RE } from "../paths/index.ts";
-import { matchFrontmatterBlock, parseFrontmatter, parseFrontmatterText } from "../vault.ts";
+import { KEY_VALUE_RE, matchFrontmatterBlock } from "../paths/index.ts";
+import { parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import { firstLine } from "./descriptor.ts";
 import { defaultSkillsDir } from "./skills-dir.ts";
 
