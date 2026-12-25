@@ -54,6 +54,13 @@ function draftedGoal(item: TakenItem): string {
   return [...text].length <= 200 ? text : `${[...text].slice(0, 197).join("")}...`;
 }
 
+/** The questions {@link approveTopics} has an answer to. */
+const TOPIC_OPERATIONS: ReadonlySet<string> = new Set([
+  "topic-new",
+  "topic-wording",
+  "topic-route",
+]);
+
 /** Approve every group, word it as drafted, and route every record to its first (best) option. */
 export function approveTopics(item: TakenItem): Record<string, unknown> | null {
   if (item.operation === "topic-new") return { p: 1 };
@@ -83,10 +90,15 @@ export function answerClosedQuestions(
   produceTopicQuestions(queue, state, { until: Number.POSITIVE_INFINITY, clock: now });
   let answered = 0;
   const skipped = new Set<string>();
+  // Taking an item only to give it back costs two flushed writes, and most
+  // items of a queue are of other kinds, so the default never takes those.
+  const mayAnswer: NonNullable<Parameters<typeof takeWork>[1]["filter"]> = (item) =>
+    !skipped.has(item.id) &&
+    (decide !== approveTopics || TOPIC_OPERATIONS.has(item.body.operation));
   /** Group key -> the title the fixed rule drafted (the `topic-new` question's input). */
   const drafted = new Map<string, string>();
   for (;;) {
-    const taken = takeWork(queue, { run: "test", filter: (item) => !skipped.has(item.id) });
+    const taken = takeWork(queue, { run: "test", filter: mayAnswer });
     if (taken.item === null) return answered;
 
     const lease = {
