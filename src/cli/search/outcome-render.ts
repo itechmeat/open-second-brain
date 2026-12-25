@@ -5,6 +5,7 @@
  */
 
 import { decisionModelSearchEnvelope } from "../../core/decision-model/answerable.ts";
+import { terminalLine } from "./helpers.ts";
 import type {
   BrainSearchResult,
   DuplicatePassageLocation,
@@ -114,7 +115,8 @@ function duplicatesLine(pointers: ReadonlyArray<string>): ReadonlyArray<string> 
  * lines at all when the search was not asked for them.
  */
 function detailLines(hit: Pick<BrainSearchResult, "headingPath" | "dates">): ReadonlyArray<string> {
-  const lines = hit.headingPath !== undefined ? [`    section: ${hit.headingPath}`] : [];
+  const lines =
+    hit.headingPath !== undefined ? [`    section: ${terminalLine(hit.headingPath)}`] : [];
   if (hit.dates !== undefined) {
     const { filed, filed_source, authored, authored_source, content, content_source } = hit.dates;
     const stated = [`filed ${filed} (${filed_source})`];
@@ -132,7 +134,8 @@ function beforeWindowLines({ beforeWindow }: SearchOutcome): ReadonlyArray<strin
   if (beforeWindow === undefined) return [];
   const entries = beforeWindow.map(
     ({ path, title, date, source, origin }) =>
-      `    ${date} (${source})${BULLET}${path}${title !== null ? `${BULLET}${title}` : ""}${originSuffix(origin)}`,
+      `    ${date} (${source})${BULLET}${terminalLine(path)}` +
+      `${title !== null ? `${BULLET}${terminalLine(title)}` : ""}${originSuffix(origin)}`,
   );
   return ["dated before the window:", ...entries, ""];
 }

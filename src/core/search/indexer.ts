@@ -2537,9 +2537,6 @@ async function reindexInto(
   }
 }
 
-/** How many unread paths the refusal of a rebuild names. */
-const REFUSAL_PATH_CAP = 5;
-
 /** A note of the live index, and the unread path that hides it. */
 interface HiddenNote {
   readonly path: string;
@@ -2561,9 +2558,7 @@ function sourceUnreadable(
       "Make them readable and run it again, or publish an index without them: " +
       "o2b search reindex --skip-unreadable",
     {
-      unread: losing
-        .slice(0, REFUSAL_PATH_CAP)
-        .map(({ path, kept, message }) => ({ path, notes: kept, message })),
+      unread: losing.map(({ path, kept, message }) => ({ path, notes: kept, message })),
     },
   );
 }

@@ -65,6 +65,7 @@ const EARLIER = "2026-03-05T06:07:08Z";
 test("a note of March is named beside the results of April, with its date", async () => {
   note("april.md", "", "ten", INSIDE);
   note("march.md", "title: Old price", "nine since 2026-03-15", INSIDE);
+  note("ended.md", "date: 2026-03-16\nvalid_until: 2026-03-20", "eight", INSIDE);
   await indexVault(config());
   for (const disclosure of ["full", "cards"] as const) {
     const answer = await ask({ ...IN_APRIL, disclosure });

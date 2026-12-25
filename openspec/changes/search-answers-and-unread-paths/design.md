@@ -23,21 +23,21 @@ New surface: two CLI verbs (`o2b search properties`, `o2b search comments`), one
 
 ## 1. A path that cannot be read costs nothing
 
-1. `walkVault` gets an optional callback for paths it could not read. `ENOENT` and `ENOTDIR` mean gone, and so does `ELOOP`, a note replaced by a link to itself; every other error means not read. For the root itself every error means not read, because a mount that vanished must not empty the index. A path the scope rules leave out is not reported. Callers that pass no callback behave as before.
-2. **Refresh.** A document at or below an unread path is not deleted, as long as the scope rules still admit it. The run lists every unread path with the number of notes it kept for it (`unread`; at most 20 paths in the text output, all in `--json`). A path with kept notes also stands under `errors`, as an unread file does today; the exit code stays. A path under which the index holds nothing (`lost+found`) is no error, or every run over such a vault would count as incomplete. A forced run that kept notes records neither a full run nor the chunker version of its texts.
-3. **Status.** `indexBehindCount` no longer counts those documents as deleted. `o2b search status` gains a line, and its `--json` a field `unread`, only when there is one. The answers of the tools do not change: a caller on another machine learns no local path, and no tool call pays for a walk.
-4. **Rebuild.** Before the staging file is touched, a walk that only lists compares the live index with what can be reached: which live notes are missing because their path could not be read. Files that fail at reading are found by the build and checked before any embedding is paid for. If there is one, the rebuild stops with the error `INDEX_SOURCE_UNREADABLE`, names up to five paths on the command line and the number of documents in its message, leaves the live index byte-identical and discards the staging file. The paths of the live index are read over a plain connection, so an index of an older schema is protected as well. Records of the brain store take no part: their number changes for reasons of their own.
+1. `walkVault` gets an optional callback for paths it could not read. `ENOENT` and `ENOTDIR` mean gone, and so does `ELOOP`, a note replaced by a link to itself; every other error means not read. For the root itself every error means not read, because a mount that vanished must not empty the index; it is asked again at the end of the walk. A folder that cannot be listed is reported under every path that leads to it. A path the scope rules leave out is not reported. Callers that pass no callback behave as before.
+2. **Refresh.** A document at or below an unread path is not deleted, as long as the scope rules still admit it. The run lists every unread path with the number of notes it kept for it (`unread`; at most 20 paths in the text output, all in `--json`). A path with kept notes also stands under `errors` in `--json`, as an unread file does today; the exit code stays. A path under which the index holds nothing (`lost+found`) is no error, or every run over such a vault would count as incomplete. Without an index to compare with, a rebuild or a forced run takes every unread path for an error and is not recorded as a full run. A forced run that kept notes records neither a full run nor the chunker version of its texts.
+3. **Status.** `indexBehindCount` no longer counts those documents as deleted, nor a new note that cannot be read as missing. `o2b search status` gains a line, and its `--json` a field `unread`, only when there is one. The tools name no such path, because a caller on another machine learns no local path, and no tool call pays for a walk of its own.
+4. **Rebuild.** Before the staging file is touched, a walk that lists, and asks for each note whether it may be read, compares the live index with what can be reached: which live notes are missing because their path could not be read. Files that fail at reading are found by the build and checked before any embedding is paid for. If there is one, the rebuild stops with the error `INDEX_SOURCE_UNREADABLE`, names up to twenty paths on the command line and the number of documents in its message, and leaves the live index byte-identical. A staging file this run began is discarded, one it resumed stays. A live index that is missing or damaged protects nothing: the build is published with the unread paths as errors. One that cannot be asked at this moment (a lock, a refused read) stops the rebuild as `INDEX_UNREADABLE`. The paths of the live index are read over a plain connection, so an index of an older schema is protected as well. Records of the brain store take no part: their number changes for reasons of their own.
 5. `--skip-unreadable` publishes anyway and is not recorded as a full run, because the checks of links trust that record. The name is not `--force`, because that means "read every file again" on `search index`.
 6. A smaller build that comes only from deleted notes is published as before. Sizes are not compared.
-7. The self-repair may publish with unread paths only when this program cannot open the live index for reading at that moment. An index that opens and answers is kept; the start of the next session tries again, at the price of a listing walk.
+7. The self-repair may publish with unread paths only when this program cannot open the live index for reading, for a reason that does not pass by itself. An index that opens and answers is kept and refreshed in place, without embeddings, so new and changed notes get in; the start of the next session tries again, at the price of a listing walk and such a refresh.
 
-Files: `src/core/search/walker.ts`, `indexer.ts`, `self-heal.ts`, `pipeline/store-open.ts`, `search-error.ts`, `types.ts`, `serialize.ts`; `src/cli/search/verbs/indexing.ts`, `status.ts`; `src/cli/registrations/core/search.ts`.
+Files: `src/core/search/walker.ts`, `indexer.ts`, `self-heal.ts`, `store/lifecycle.ts`, `search-error.ts`, `types.ts`; `src/cli/search/verbs/indexing.ts`, `status.ts`; `src/cli/registrations/core/search.ts`.
 
 Not seen: a network folder that is unmounted and shows as an empty folder. It cannot be told from deleted notes.
 
 ## 2. Where a hit stands and when it is from
 
-No new file: the load figures of the search commands and tools are pinned, and a search loads `chunker.ts` and `cards.ts` already. The replay of the headings lives in `chunker.ts` beside the rule it repeats, the projection in `cards.ts`. The internal search option `details` turns it on. The CLI and `brain_search` set it; the hooks do not, so they return what they do today. It runs in `search.ts` once the answer is assembled and before it is cached, over rows and cards alike, so a search over several vaults has it too.
+No new file: the load figures of the search commands and tools are pinned, and a search loads `chunker.ts` and `cards.ts` already. The replay of the headings lives in `chunker.ts` beside the rule it repeats, the projection in `cards.ts`. The internal search option `details` turns it on. The CLI and `brain_search` set it; the hooks do not, so they return what they do today. It runs in `search.ts` once the answer is assembled and before it is cached, over rows and cards alike, so a search over several vaults has it too. For a caller on another machine it runs again on every cached answer, because a heading or a date may have become private since.
 
 **Section.** The stored heading path belongs to the end of a chunk and is wrong for every third line. So the section is worked out for the place where the excerpt opens:
 
@@ -67,13 +67,14 @@ A search with `since` returns, beside the results, `before_window`: at most thre
 1. the keyword lane found it and the time filter dropped it (so it is one of the lane's candidates; a page beyond their limit is not seen),
 2. its date lies before `since`: `date` of the front matter, else the date in its text, else `created_at`, else the file time. A page that declares a start and no end reaches into the window and is a result,
 3. it declares no end before `since`; a range in the text that ended counts as an end when it is written as two days joined by a slash, and a declared window that cannot be read is no proof that there is none,
-4. every other filter of the search admits it (reach, visibility, owner, scope, status, property).
+4. every other filter of the search admits it (reach, visibility, owner, scope, status, property, the enforcing trust gate),
+5. it is not among the results, where a link or a successor can bring it back.
 
 The results and their order do not change. The list is absent when empty. The pages the time filter drops go through the same admission as the results before anything names them, the warnings of the filter included. For a caller on another machine a page with a private region is not listed: that its match lies outside the region could only be shown by a second text search. A page that names a successor is not listed, because it is a result only beside that successor. The word "in force" is not used: the page only says that it is dated earlier and names no end. A page without any date that was edited after the window is not listed. Answers with a window are not cached.
 
 A search over several vaults runs one search per vault. The merge (`cross-vault.ts`) joins their lists, each pointer names its vault under `origin`, and the newest three stay.
 
-Files: `pipeline/event-time.ts`, `search.ts`, `cross-vault.ts`, `pipeline/outcome.ts`, `types.ts`, `serialize.ts`, the tool schema and the CLI output.
+Files: `pipeline/event-time.ts`, `pipeline/post-rank.ts`, `cards.ts`, `result-filters.ts`, `structured-lanes.ts`, `search.ts`, `cross-vault.ts`, `pipeline/outcome.ts`, `types.ts`, the tool schema and the CLI output.
 
 ## 4. The question, not the instructions
 
@@ -93,21 +94,21 @@ Files: `embeddings/query-embed.ts`, `semantic-phase.ts`, `belief-semantic-load.t
 
 One new file `src/core/search/annotations.ts` behind a new group `annotations` of the search door, loaded only by the two verbs and the tool.
 
-**Properties.** Takes the indexed pages, asks the filters of a search which of them the caller may see, reads their live front matter with the reader of the filter, and counts pages per key and value. The comparison is one function used by the filter and by the count, so a count equals the pages the filter admits, also between an edit and the next refresh: a filter judges `type`, `visibility` and `pinned: true` as indexed, and the count asks the same stored columns. `type` and `visibility` are counted by their normalized form, as the filter compares them. A note deleted since the last refresh is in neither listing, though a search may still find it until then. Per key: number of pages, types (`string`, `number`, `boolean`, `list`, told from the written form), the ten most frequent values with their counts, the number of values not shown. `key` lists all values of one key; `min_count` and paging narrow the list only.
+**Properties.** Takes the indexed pages, asks the filters of a search which of them the caller may see, reads their live front matter with the reader of the filter, and counts pages per key and value. The comparison is one function used by the filter and by the count, so a count equals the pages the filter admits, also between an edit and the next refresh: a filter judges `type`, `visibility` and `pinned: true` as indexed, and the count asks the same stored columns. `type` and `visibility` are counted by their normalized form, as the filter compares them. A note deleted since the last refresh is in neither listing, though a search may still find it until then. For a caller on another machine a value in a private region is neither listed nor counted, and a stored value counts only while the page states it openly, so its count can be lower than what the filter admits. Per key: number of pages, types (`string`, `number`, `boolean`, `list`, told from the written form), the ten most frequent values with their counts, the number of values not shown. `key` lists all values of one key; `min_count` and paging narrow the list only.
 
-**Comments.** Takes the pages whose stored text holds `<!--`, reads the live file and returns path, line and text of each comment that contains the given text; without a text, all. A comment inside a code fence is none. For a remote caller, comments inside a `<private>` region are left out. Ordered by path and line, with paging.
+**Comments.** Takes the pages whose stored text holds `<!--` or `-->`, reads the live file and returns path, line and text of each comment that contains the given text; without a text, all. A comment inside a code fence is none. For a remote caller, comments inside a `<private>` region are left out. Ordered by path and line, with paging. The first comment of a note that held none is listed after the next refresh.
 
 Both listings cover notes, not the records of the brain store. The scanner for comments lives in `chunker.ts`, beside the rule for code fences it shares. A comment that is never closed is no comment, so nothing is hidden by mistake.
 
-`brain_search_fields` takes `list` (`properties` or `comments`) and is of kind `read`. One tool, because each tool costs every session tokens.
+`brain_search_fields` takes `list` (`properties` or `comments`) and is of kind `read`. One tool, because each tool costs every session tokens. It gives keys and values plain, as they are typed into a filter; a value over 512 characters is given by its beginning and marked `cut`.
 
-Cost on 10,000 notes in a warm process, measured: 0.2 s for the properties, 0.25 s for the comments; the search timeout applies.
+Cost on 10,000 notes in a warm process, measured: 0.2 s for the properties, 0.25 s for the comments; the search timeout applies to the tool, the two verbs have no limit.
 
 `properties` and `comments` as the first word after `o2b search` are verbs from now on; `o2b search query properties` searches for the word.
 
 ## 6. What the pack left out
 
-`ContextPackSkipped` gains `path`, as an item has it. The report gains `truncated`: true exactly when the token budget skipped a candidate. When it is true, `minimum_budget` is the sum of all candidates the query and the guards let through, at the size this run priced them. A character limit and the tail trim have their own reasons and do not set the flag. The sum also holds with a packing policy, where the second lane gets what the first left. A pack with a budget of zero reads nothing and states neither field.
+`ContextPackSkipped` gains `path`, as an item has it. The report gains `truncated`: true exactly when the token budget skipped a candidate. When it is true, `minimum_budget` is the sum of all candidates the query and the guards let through, at the size this run priced them. A character limit and the tail trim have their own reasons and do not set the flag. With the tail trim a smaller budget can do. The sum also holds with a packing policy, where the second lane gets what the first left. A pack with a budget of zero reads nothing and states neither field.
 
 For a remote caller the skipped entries are already limited to pages it may read, and the sum covers only those.
 
@@ -117,11 +118,11 @@ Files: `src/core/delivery/context-pack.ts`, `src/mcp/brain/pack-context-tools.ts
 
 1. Nothing is written to the store or the vault. No column and no table is added; schema version 18 stays.
 2. No index is changed or built again.
-3. Existing fields of all answers stay. New fields are optional in the output schemas.
+3. Existing fields of all answers stay, except `authoredAt` for a caller on another machine on a page with a private region. New fields are optional in the output schemas.
 
 ## Privacy
 
-1. New fields belong to rows the caller already gets. A heading path is page text of the same kind as the title.
+1. New fields belong to rows the caller already gets. The authoring instant behind the recency of a score is, below local reach, the one the page states openly. A heading path is page text of the same kind as the title.
 2. Listings and `before_window` ask the same filters as a search before they count or name anything. A withheld page changes no number.
 3. A refusal of a rebuild names local paths on the operator's console only.
 4. For a token that may only read, the new tool is a read and leaves no trace.
@@ -132,7 +133,7 @@ No hook is changed. The hooks that search (`recall-inject`, `subagent-inject`, `
 
 ## Failure cases
 
-1. The vault root is unreadable: the refresh keeps everything, the rebuild is refused.
+1. The vault root cannot be listed: the refresh keeps everything, the rebuild is refused. A root that is missing or cannot be examined when a run starts stops it with `INVALID_INPUT`, and the index stays as it was.
 2. A folder becomes readable again: the next refresh takes its notes as usual, deletions included.
 3. A note changed after indexing: the section is worked out from the stored chunks, so it fits the text shown.
 4. A note disappears during a listing: it is left out.
@@ -164,7 +165,7 @@ Task numbers are those of `tasks.md`. No part changes a step of a protocol that 
 
 | Task | Sentence | Level | Check |
 | --- | --- | --- | --- |
-| 1 | A rebuild that could not read a folder or a file under which the live index holds documents is not published unless the operator passes `--skip-unreadable`; the refusal names the path, and the live index stays byte-identical. | law | `tests/core/search/unread-paths.test.ts` |
+| 1 | While the live index can be read, a rebuild that could not read a folder or a file under which it holds documents is not published unless the operator passes `--skip-unreadable`; the refusal names the path, and the live index stays byte-identical. | law | `tests/core/search/unread-paths.test.ts` |
 | 1 | A refresh deletes no document of a path it could not read, and still deletes the documents of files that are gone. | law | the same file, a property over random trees |
 | 1 | A build that is smaller only because notes were deleted is published without a flag. | law | the same file |
 | 2 | A hit names the headings above the place of its match, and an expand with that path returns the text of that section only. | example | `tests/core/search/chunker-heading-path.test.ts`, `tests/core/search/card-snippet.test.ts`, `tests/mcp/search-expand-scopes.test.ts` |

@@ -106,6 +106,17 @@ test("a rebuild that would lose the notes is refused, names the folder, and chan
   expect(readFileSync(dbPath).equals(before)).toBe(true);
 });
 
+test("a refusal names twenty paths and says how many more there are", async () => {
+  const many = Array.from({ length: 22 }, (_, i) => `Many/${String(i).padStart(2, "0")}.md`);
+  for (const rel of many) writeMd(vault, rel, `# ${rel}\n\nbody\n`);
+  expect((await search("index")).returncode).toBe(0);
+  restore = denyReads(many.map((rel) => join(vault, rel)));
+  const run = await search("reindex");
+  expect(run.returncode).toBe(1);
+  expect(run.stderr.match(/^could not be read: Many\//gm)).toHaveLength(20);
+  expect(run.stderr).toContain("could not be read: 2 more path(s) (o2b search status --json");
+});
+
 test("--skip-unreadable publishes the index without them and says how many are left out", async () => {
   denyProjects();
   const run = await search("reindex", "--skip-unreadable");

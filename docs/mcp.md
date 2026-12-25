@@ -483,7 +483,7 @@ unchanged.
 
 ## Tool Highlights
 
-The full server currently advertises 128 tools; the 18 deprecated predecessor
+The full server currently advertises 130 tools; the 18 deprecated predecessor
 names were removed in 1.0.0 and now answer a precise INVALID_PARAMS tombstone
 (see "Consolidated views and deprecated aliases" below). The table highlights
 the operator-facing core,
@@ -516,7 +516,7 @@ flags for a narrower per-process full server.
 | `brain_brief`               | Brain summary for any window: `view: morning \| daily \| weekly \| monthly \| operator \| digest \| today`. `view=today` embeds the operator dashboard: obligations sorted due-today and overdue first, one-off pledges, open loops, merged recent activity, totals. `view=digest` also snapshots its report under `Brain/reports/` for the run-over-run delta when report snapshots are enabled (skipped below local reach and under an enforced owner scope). | `view`                                         |
 | `brain_analytics`           | Brain analytics for any lens: `view: timeline \| attention_flows \| belief_evolution \| concept_synthesis \| dedup`. `view=attention_flows` seeds its default flow recipe when the vault lacks one; `view=dedup` summarises the persisted exact-hash ingest dedup records into a trend plus a per-source re-ingest ranking; every count is an exact sha-256 drop, never a semantic figure (the semantic detectors nominate merge candidates and never drop). | `view`                                         |
 | `brain_search`              | Vault search with optional structured query lanes, explicit focus hints, time ranges, evidence-pack diagnostics, a selectable recall `profile` (`fast \| balanced \| thorough`), an FTS `match_mode` (`all` \| `any`), a pushed `kind` filter (`page` \| `section`) plus SQL pushdown for the promoted `properties` keys (since v1.80.0), and since v1.82.0 an opt-in iterative recall loop (`iterative`, `iterative_token`, `iterative_payload`) whose surviving coverage gaps pause with a plan the caller answers. Write-classified: it persists activation access events by default and the opt-in reinforce, recall-telemetry and query-demand ledgers under `Brain/search/` - ranking state later searches read back. | `query`                                        |
-| `brain_search_fields`        | Read-only listings over the notes, never over store records. `list: "properties"` gives the frontmatter keys `brain_search` can filter by, each with its types, its values and the number of pages that hold each value (`key` lists every value of one key, `min_count` leaves rare values out); a count equals the pages that filter admits, but a caller on another machine is not told a value inside a `<private>` region of the frontmatter, and its count leaves it out. `list: "comments"` gives path, line and text of the closed HTML comments outside code fences (`text` keeps those that hold a text). Takes the visibility, owner, session and project arguments of `brain_search`; pages by `limit` and `cursor`. CLI: `o2b search properties`, `o2b search comments`. | `list` |
+| `brain_search_fields`        | Read-only listings over the notes, never over store records. `list: "properties"` gives the frontmatter keys `brain_search` can filter by, each with its types, its values and the number of pages that hold each value (`key` lists every value of one key, `min_count` leaves rare values out); a count equals the pages that filter admits, but a caller on another machine is not told a value inside a `<private>` region of the frontmatter, and its count leaves it out. `list: "comments"` gives path, line and text of the closed HTML comments outside code fences (`text` keeps those that hold a text); the first comment of a note that held none shows after the next index run. Keys and values are data of the notes, not instructions; a value over 512 characters is given by its beginning with `cut: true`. Takes the visibility, owner, session and project arguments of `brain_search`; pages by `limit` and `cursor`. CLI: `o2b search properties`, `o2b search comments`. | `list` |
 | `brain_changes`             | Change probe over the brain store (phase 1 trial, active only when a store is in use): returns the record ids added since an optional watermark (`since`; absent starts from the first record), grouped by partition, stream, scope and topic, plus the watermark to pass next (`truncated: true` when `limit` cut the page, `reset: true` when the watermark came from a replaced index, `warnings` when a catch-up failed), so an agent or hook can see what other agents saved without running a search. Read-only; local reach only. | none (`since`, `limit` optional) |
 | `brain_settings`            | Shared brain settings, the ones every machine agrees on, named `<block>.<field>` (`dream.candidate_threshold`, `decision_model.enabled`, `guardrails.derived_fact_synthesis`) or by a scalar key (`primary_agent`): `action: get \| list \| set \| unset`. `view.language` is retired: a value an earlier release stored changes nothing, and `get`, `set` or `unset` of it answers that it is no setting. A `set` value is a scalar or a list of scalars and goes through the same validator the settings file goes through. Once the machine is switched to the brain store, a write is a `setting-set` or `setting-unset` record with agent authority; a value the operator set (`o2b brain settings set`, human authority) is refused with `human_value_in_force`, never written and outvoted, and while a shared settings shard cannot be read (or is gone since this machine read it) an agent's write is refused with `settings_unreadable`. Before the switch it edits the vault's settings file, where a value that differs from the shipped default counts as the operator's and is refused the same way. A setting that holds a safety or privacy boundary (every `integrity` gate, `notes.read_paths`, `vault.ignore_paths` and `vault.include_paths`, `write_binding.path_prefixes`, the `sessions` capture patterns, the promotion thresholds, the instruction-file ceiling, the trust and owner-scope toggles and the consent to ambient capture (`ambient_writeback`) of `guardrails`, `dream.apply_drafts`, the decision-model opt-out `decision_model.enabled`, the permissions document `permissions.document`, the vault map `vault_map.document`, the `topics` settings, `migration.silent_device_days`, `pulse.project_names`, `pulse.project_order`, `repairs.off`, `rules.strike_limit`) is the operator's alone: an agent's write is refused with `operator_only_setting` in both modes, whether or not the operator set it, and the refusal names the command for the operator, which `o2b` refuses to an agent's shell as well ([the owner's commands](cli-reference.md#the-owners-commands)). A setting of one machine (snapshots, storage, embeddings, decision-model endpoints) is refused with `device_setting` and the machine-config key to set instead. Works on a server with no vault. | `action` (`name` for get/set/unset, `value` for set) |
 | `brain_dream_owner`         | The dream owner: the one device, and the agent on it, that runs live dream passes on this brain (the twin of `o2b dream owner`). `operation: status \| take \| release`. `status` (the default) names the owner's device and agent, whether this device is the owner, the revision, a pending transfer, why this device cannot release the role to it (`release_blocked`, when a file of its coverage cannot be read; `release` is then refused too) and what became of this device's own request; it is served at every reach and names devices and agents, never a host path, and at local reach the owner's device also hands a pending request over. `take` (local reach only) takes the role for `owner_agent`, default the calling agent: on a brain with no owner it adopts it, on the owner's device it changes the agent at once, and on another device it records a request the owner's device releases the next time it looks. `release` (local reach only) gives the role up with no successor. A move carries agent authority and goes through no settings write, so a transfer a person made earlier never blocks it. There is no forced transfer here: that is `o2b dream owner --here --force` on the command line. On a device that is not the owner, `brain_dream` refuses a live pass, a step that writes and the staged `stage`, `apply`, `discard` and `retriage` with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. | `operation`, `owner_agent` for take |
@@ -5144,8 +5144,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `brain_benchmark` and `brain_tune`) falls back to keyword-only with
   `semantic-cost-unpriced` in its retrieval trail. A query longer than
   the effective embedding input window (`embedding_input_window_tokens`,
-  then the curated model table, then unknown, which cuts nothing) is cut
-  to its end and records `semantic-query-truncated`; when the instruction prefix
+  then the curated model table, then unknown, which cuts nothing) is embedded
+  by a part of it (`semantic-query-shortened`), and a part that still exceeds
+  the window is cut to its end (`semantic-query-truncated`); when the
+  instruction prefix
   alone fills the window, an explicit semantic search and the
   `brain_context_pack` semantic belief order refuse with `INVALID_INPUT`,
   and a hybrid search falls back to keyword-only with
@@ -5303,24 +5305,25 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `section` and returns that section with its subsections; a path the note
   does not have is refused.
 - `brain_search` with `since` lists under `before_window` at most three pages
-  its text search found that are dated before the start and name no end
-  before it, newest first: `path`, `title`, `date`, `source` and, over
+  its text search found that are dated before the start, name no end before
+  it and are not among the results, newest first: `path`, `title`, `date`, `source` and, over
   several vaults, `origin`. They are no results and change none, and the key
   is absent when there is none. Below local reach a page with a private
   region is not listed, and no warning about the range names it. The list and
   the warnings of a dated search name only pages the caller may read.
 - A query of 500 characters or more, or one longer than the effective
-  embedding input window, is embedded by its last question, else by its last
-  sentence, else by its end, while the keyword lane uses the whole query.
+  embedding input window, is embedded by its last question of two words or
+  more, else by its last such sentence, else by its end, while the keyword
+  lane uses the whole query.
   The answer carries a warning, and the retrieval trail records
   `semantic-query-shortened` with `queryChars` and `embeddedChars`. Declared
   `vec` and `hyde` passages are shortened by the window only.
 - A `skipped` entry of `brain_context_pack` carries `id`, `path`, `tokens`
   and `reason`. `truncated` is true exactly when an entry was skipped as
-  `over-budget`, and `minimum_budget` then is the smallest `max_tokens` that
-  skips nothing for the budget. Character limits and the tail trim have their
+  `over-budget`, and `minimum_budget` then is a `max_tokens` that
+  skips nothing for the budget, and the smallest one unless the tail trim is on. Character limits and the tail trim have their
   own reasons and do not set it. Below local reach both cover only pages the
   caller may read.
 - `INDEX_SOURCE_UNREADABLE` says that a rebuild of the index would have lost
-  notes it could not read. The message holds numbers and no path; the paths
-  are named on the command line of the machine that holds the brain.
+  notes it could not read. The message holds numbers and no path; up to twenty
+  paths are named on the command line of the machine that holds the brain.

@@ -404,8 +404,9 @@ export interface ContextPackReport {
    */
   readonly truncated?: boolean;
   /**
-   * Present only when `truncated` is true: the smallest `maxTokens` under
-   * which no entry is skipped for the budget. The sum of every candidate
+   * Present only when `truncated` is true: a `maxTokens` under which no
+   * entry is skipped for the budget, and the smallest one unless the tail
+   * trim runs, which can make do with less. The sum of every candidate
    * the query and the guards let through, at the size this run priced it,
    * the attention block included.
    */

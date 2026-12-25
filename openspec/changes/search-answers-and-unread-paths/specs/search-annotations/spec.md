@@ -56,3 +56,12 @@ For a caller on another machine a value inside a private region of the front mat
 
 - **WHEN** a comment opens on line 4 and closes on line 9
 - **THEN** it is listed once, with line 4
+
+### Requirement: The tool bounds what it gives of a value
+
+`brain_search_fields` SHALL give keys and values as plain data of the notes. A value over 512 characters SHALL be given by its first 512 with `cut` set to true.
+
+#### Scenario: A summary in the front matter
+
+- **WHEN** a note holds a `summary` of 600 characters
+- **THEN** the listing gives its first 512 and says `cut`

@@ -45,6 +45,7 @@ import {
   resolveConfig,
   resolveParkedTarget,
   searchAdvisoryStream,
+  terminalLine,
   UNREAD_PATH_CAP,
   VAULT_FLAGS,
   type SearchVerbFlags,
@@ -554,9 +555,17 @@ async function runSearchReindex(
     // The message names no path, because it travels further than this
     // console (`SearchErrorOptions.unread`).
     if (err instanceof SearchError) {
-      for (const u of err.unread ?? []) {
+      const unread = err.unread ?? [];
+      for (const u of unread.slice(0, UNREAD_PATH_CAP)) {
         process.stderr.write(
-          `could not be read: ${u.path} (${u.notes} indexed note(s)): ${u.message}\n`,
+          `could not be read: ${terminalLine(u.path)} (${u.notes} indexed note(s)): ` +
+            `${terminalLine(u.message)}\n`,
+        );
+      }
+      if (unread.length > UNREAD_PATH_CAP) {
+        process.stderr.write(
+          `could not be read: ${unread.length - UNREAD_PATH_CAP} more path(s) ` +
+            "(o2b search status --json names all)\n",
         );
       }
     }
@@ -774,7 +783,9 @@ function renderUnread(unread: NonNullable<IndexStats["unread"]>): string[] {
   const lines = [`  could not be read: ${unread.length} path(s)`];
   for (const u of unread.slice(0, UNREAD_PATH_CAP)) {
     const left = u.leftOut === undefined ? "" : `, ${u.leftOut} left out`;
-    lines.push(`    - ${u.path}: ${u.kept} indexed note(s) kept${left} (${u.message})`);
+    lines.push(
+      `    - ${terminalLine(u.path)}: ${u.kept} indexed note(s) kept${left} (${terminalLine(u.message)})`,
+    );
   }
   if (unread.length > UNREAD_PATH_CAP) {
     lines.push(`    - and ${unread.length - UNREAD_PATH_CAP} more (--json lists all)`);

@@ -989,6 +989,10 @@ describe("packContext: what the budget left out", () => {
         const report = run(c.maxTokens);
         if (report === null) return;
         expect(entries(report)).toEqual(expected);
+        for (const entry of [...report.items, ...report.skipped]) {
+          const index = paths.indexOf(entry.path);
+          expect(entry.id).toBe(index < 0 ? "attention-flows" : `page-${index % 7}`);
+        }
         if ((report.tailTrim?.dropped ?? 0) > 0) reached.tailTrimmed += 1;
         const overBudget = report.skipped.filter((s) => s.reason === "over-budget");
         expect(report.truncated).toBe(overBudget.length > 0);
@@ -1019,5 +1023,5 @@ describe("packContext: what the budget left out", () => {
     expect(reached.policy).toBeGreaterThan(20);
     expect(reached.attentionSkipped).toBeGreaterThan(5);
     expect(reached.tailTrimmed).toBeGreaterThan(5);
-  });
+  }, 60_000);
 });

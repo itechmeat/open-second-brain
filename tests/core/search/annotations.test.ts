@@ -225,7 +225,9 @@ describe("the count of a value", () => {
       status: { done: 3 },
       pinned: { false: 1 },
     });
-    expect((await everything({ ...local, visibility: ["board"] }))["type"]).toEqual({ merger: 3 });
+    expect((await everything({ ...local, visibility: ["board", "team"] }))["type"]).toEqual({
+      merger: 3,
+    });
   });
 
   test("a type is told only of a field the note still has", async () => {
@@ -304,9 +306,14 @@ describe("the listing of the properties", () => {
         total: 7,
         pages: 7,
       });
-      values.push(...part.properties[0]!.values.map((v) => v.value));
+      const shown = part.properties[0]!.values;
+      expect(part.properties[0]!.moreValues).toBe(7 - shown.length);
+      values.push(...shown.map((v) => v.value));
       offset = part.nextOffset;
     }
+    const once = await listProperties(config, { ...local, key: "all", minCount: 1 });
+    expect(once.properties[0]!.values.map((v) => v.value)).toEqual(values);
+    expect((await listProperties(config, { ...local, key: "all", minCount: 2 })).total).toBe(0);
     expect(keys).toEqual(["all", "k0", "k1", "k2", "k3", "k4", "k5", "k6"]);
     expect(values).toEqual(["v0", "v1", "v2", "v3", "v4", "v5", "v6"]);
     expect(await listProperties(config, { ...local, key: "none" })).toEqual({

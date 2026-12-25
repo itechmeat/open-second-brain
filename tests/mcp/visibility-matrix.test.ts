@@ -300,7 +300,10 @@ async function seedReservedFixture(): Promise<void> {
 
   writeFileSync(
     join(vault, "notes", `${RESERVED_MARKER}-u.md`),
-    `---\n${UNCLEAR_LINE}\n---\n\n${QUERY} ${PROBE_TERMS} [[shared]] [[missing-${RESERVED_MARKER}-u]]\n`,
+    // The default scope of a search leaves out a page that says `private`, at
+    // every reach. Only this one shows that the listings ask for the reach.
+    `---\n${UNCLEAR_LINE}\ntopic: ${RESERVED_MARKER}-u\n---\n\n` +
+      `${QUERY} ${PROBE_TERMS} [[shared]] [[missing-${RESERVED_MARKER}-u]]\n<!-- ${RESERVED_MARKER} -->\n`,
   );
 
   for (const slug of [reserved, reservedOnSharedTopic, unclear]) {

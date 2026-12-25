@@ -1114,15 +1114,7 @@ async function toolBrainSearch(
   const degreeFilters = parseDegreeArgument(args["degree"], { parseDegreePredicate });
   const visibility = parseVisibilityArgument(args["visibility"]);
   const agentScope = coerceAgentScope(ctx, args, false);
-  const sessionScope = coerceStringOptional(args, "session_scope", 128);
-  const projectScope = coerceStringOptional(args, "project_scope", 128);
-  const scope =
-    sessionScope !== undefined || projectScope !== undefined
-      ? {
-          ...(sessionScope !== undefined ? { session: sessionScope } : {}),
-          ...(projectScope !== undefined ? { project: projectScope } : {}),
-        }
-      : undefined;
+  const scope = coerceSearchScope(args);
   const reinforce = parseReinforceArgument(args["reinforce"]);
 
   const config = resolveSearchConfig({
@@ -2194,8 +2186,7 @@ async function toolBrainSearchExpand(
   // The same visibility and session/project arguments brain_search takes,
   // parsed the same way: the drill-down withholds what that search did.
   const visibility = parseVisibilityArgument(args["visibility"]);
-  const sessionScope = coerceStringOptional(args, "session_scope", 128);
-  const projectScope = coerceStringOptional(args, "project_scope", 128);
+  const scope = coerceSearchScope(args);
   const { resolveSearchConfig, withTimeout, expandHit } = await (
     await import("../core/search/index.ts")
   )
@@ -2216,14 +2207,7 @@ async function toolBrainSearchExpand(
         transportReach: contextReach(ctx),
         ...(expandScope !== undefined ? { agentScope: expandScope } : {}),
         ...(visibility !== undefined ? { visibility } : {}),
-        ...(sessionScope !== undefined || projectScope !== undefined
-          ? {
-              scope: {
-                ...(sessionScope !== undefined ? { session: sessionScope } : {}),
-                ...(projectScope !== undefined ? { project: projectScope } : {}),
-              },
-            }
-          : {}),
+        ...(scope !== undefined ? { scope } : {}),
         ...(rawLimit !== undefined ? { rawLimit } : {}),
         ...(cursor !== undefined ? { cursor } : {}),
         ...(section !== undefined ? { section } : {}),
@@ -2273,17 +2257,28 @@ async function toolBrainSearchExpand(
 
 const AS_IN_SEARCH = "As in brain_search.";
 
+/** Longest `key` or `text` a listing takes, and longest value it gives, in code points. */
+const FIELDS_TEXT_MAX = 512;
+
 const SEARCH_FIELDS_INPUT_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
     list: { type: "string", enum: ["properties", "comments"], description: "What to list." },
-    key: { type: "string", description: "properties: list every value of this key." },
+    key: {
+      type: "string",
+      maxLength: FIELDS_TEXT_MAX,
+      description: "properties: list every value of this key.",
+    },
     min_count: {
       type: "integer",
       minimum: 1,
       description: "properties: only values on at least this many pages.",
     },
-    text: { type: "string", description: "comments: only those that hold this exact text." },
+    text: {
+      type: "string",
+      maxLength: FIELDS_TEXT_MAX,
+      description: "comments: only those that hold this exact text.",
+    },
     limit: {
       type: "integer",
       minimum: 1,
@@ -2318,7 +2313,11 @@ const SEARCH_FIELDS_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> =
             items: {
               type: "object",
               required: ["value", "count"],
-              properties: { value: { type: "string" }, count: { type: "integer" } },
+              properties: {
+                value: { type: "string" },
+                count: { type: "integer" },
+                cut: { type: "boolean" },
+              },
             },
           },
           more_values: { type: "integer" },
@@ -2376,8 +2375,7 @@ async function toolBrainSearchFields(
   const offset = cursorOffsetArg("brain_search_fields", args);
   const agentScope = coerceAgentScope(ctx, args, false);
   const visibility = parseVisibilityArgument(args["visibility"]);
-  const session = coerceStringOptional(args, "session_scope", 128);
-  const project = coerceStringOptional(args, "project_scope", 128);
+  const scope = coerceSearchScope(args);
   const { resolveSearchConfig, withTimeout, listProperties, listComments } = await (
     await import("../core/search/index.ts")
   )
@@ -2396,14 +2394,7 @@ async function toolBrainSearchFields(
     ...(limit !== undefined ? { limit } : {}),
     ...(agentScope !== undefined ? { agentScope } : {}),
     ...(visibility !== undefined ? { visibility } : {}),
-    ...(session !== undefined || project !== undefined
-      ? {
-          scope: {
-            ...(session !== undefined ? { session } : {}),
-            ...(project !== undefined ? { project } : {}),
-          },
-        }
-      : {}),
+    ...(scope !== undefined ? { scope } : {}),
     // Ends the reading as well, not only the wait for it.
     signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
   };
@@ -2425,8 +2416,9 @@ async function toolBrainSearchFields(
       ...(minCount !== undefined ? { minCount } : {}),
     });
     return {
-      properties: found.properties.map(({ moreValues, ...p }) => ({
+      properties: found.properties.map(({ moreValues, values, ...p }) => ({
         ...p,
+        values: values.map(boundedValue),
         more_values: moreValues,
       })),
       ...pageEnd(found),
@@ -2443,8 +2435,30 @@ async function toolBrainSearchFields(
   }
 }
 
-/** Longest `key` or `text` a listing takes. */
-const FIELDS_TEXT_MAX = 512;
+/** A value over {@link FIELDS_TEXT_MAX} is prose and no filter: its beginning, marked as cut. */
+function boundedValue(entry: { readonly value: string; readonly count: number }): {
+  readonly value: string;
+  readonly count: number;
+  readonly cut?: true;
+} {
+  if (entry.value.length <= FIELDS_TEXT_MAX) return entry;
+  const points = [...entry.value];
+  if (points.length <= FIELDS_TEXT_MAX) return entry;
+  return { ...entry, value: points.slice(0, FIELDS_TEXT_MAX).join(""), cut: true };
+}
+
+/** The session and project a search is asked for, `undefined` when it names neither. */
+function coerceSearchScope(
+  args: Record<string, unknown>,
+): { readonly session?: string; readonly project?: string } | undefined {
+  const session = coerceStringOptional(args, "session_scope", 128);
+  const project = coerceStringOptional(args, "project_scope", 128);
+  if (session === undefined && project === undefined) return undefined;
+  return {
+    ...(session !== undefined ? { session } : {}),
+    ...(project !== undefined ? { project } : {}),
+  };
+}
 
 function pageEnd(listing: { readonly total: number; readonly nextOffset: number | null }): {
   readonly total: number;

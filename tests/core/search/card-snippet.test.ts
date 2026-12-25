@@ -209,6 +209,13 @@ describe("the dates of a hit", () => {
       filed_source: "file_time",
       authored: "unknown",
     });
+    // Stated, it is given with its own source and changes no other date.
+    expect(dates({ authoredAt: MARCH_15 / 1000 })).toEqual({
+      filed: "2026-05-06T07:08:09Z",
+      filed_source: "file_time",
+      authored: "2026-03-15T00:00:00Z",
+      authored_source: "authored_at",
+    });
   });
 
   test("created_at is the filed date and never content, and the date beside it is", () => {

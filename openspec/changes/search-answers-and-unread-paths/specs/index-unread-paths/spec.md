@@ -64,7 +64,7 @@ Before any text is embedded and before anything is published, a rebuild SHALL lo
 
 ### Requirement: Self-repair protects an index that still answers
 
-The self-repair SHALL publish a build with unread paths only when this program cannot open the live index for reading at that moment. An older index that still opens and answers SHALL be kept, and the repair SHALL be recorded as failed.
+The self-repair SHALL publish a build with unread paths only when this program cannot open the live index for reading, for a reason that does not pass by itself. An older index that still opens and answers SHALL be kept and refreshed in place, and the repair SHALL be recorded as failed.
 
 #### Scenario: The live index is damaged
 
@@ -74,11 +74,16 @@ The self-repair SHALL publish a build with unread paths only when this program c
 #### Scenario: The live index is only older
 
 - **WHEN** the live index has an older chunk version and one folder cannot be read
-- **THEN** the live index stays and answers as before
+- **THEN** the live index is not replaced and keeps the notes of the folder, a refresh in place takes up what changed elsewhere, and the repair is recorded as failed
+
+#### Scenario: The live index is busy
+
+- **WHEN** another program holds the live index and one folder cannot be read
+- **THEN** nothing is published, and the next repair tries again
 
 ### Requirement: The status tells kept notes from deleted ones
 
-The number of files the index is behind SHALL NOT count a document kept for an unread path. `o2b search status` SHALL name such paths when there are any, and SHALL be unchanged when there are none. No answer of a tool SHALL name them.
+The number of files the index is behind SHALL NOT count a document kept for an unread path, nor a new note that cannot be read. `o2b search status` SHALL name such paths when there are any, and SHALL be unchanged when there are none. No answer of a tool SHALL name them.
 
 #### Scenario: A folder cannot be read
 

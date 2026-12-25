@@ -62,6 +62,28 @@ test("the properties are printed with types, pages and counts", async () => {
   expect((await search("properties", "--min-count", "3")).stdout).toBe("no properties\n");
 });
 
+test("what a note holds reaches the terminal without control characters", async () => {
+  const escape = "\u001b]52;c;aGk=\u0007";
+  const page = join(root, "vault", "c.md");
+  writeFileSync(page, `---\nstatus: "odd${escape}one"\n---\n\n<!-- mark ${escape} -->\n`);
+  try {
+    expect((await search("index")).returncode).toBe(0);
+    const values = (await search("properties", "--key", "status")).stdout;
+    expect(values).toContain("  1  odd]52;c;aGk=one\n");
+    expect((await search("comments", "--text", "mark")).stdout).toBe(
+      "c.md:5: <!-- mark ]52;c;aGk= -->\n",
+    );
+    // The value is the rarer one, and the hint leads to it.
+    expect((await search("properties", "--min-count", "2")).stdout).toBe(
+      "status (string), pages: 3\n  2  done\n" +
+        "  values not shown: 1 (--key status without --min-count)\n",
+    );
+  } finally {
+    rmSync(page);
+    await search("index");
+  }
+});
+
 test("the comments are printed one on a line, page by page", async () => {
   const first = await search("comments", "--limit", "1");
   expect(first.returncode).toBe(0);

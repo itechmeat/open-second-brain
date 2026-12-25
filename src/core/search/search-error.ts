@@ -76,7 +76,7 @@ export interface SearchErrorOptions {
    */
   readonly cause?: unknown;
   /**
-   * The first of the paths that could not be read. Apart from the message,
+   * The paths that could not be read. Apart from the message,
    * because the message of a failed repair reaches tool answers and a record
    * in the vault: only the command line prints these.
    */
@@ -89,7 +89,7 @@ export class SearchError extends Error {
   readonly status?: number;
   /** Parsed `Retry-After` delay in milliseconds when the provider supplied one. */
   readonly retryAfterMs?: number;
-  /** The first of the paths that could not be read ({@link SearchErrorOptions.unread}). */
+  /** The paths that could not be read ({@link SearchErrorOptions.unread}). */
   readonly unread?: ReadonlyArray<UnreadSource>;
   constructor(code: SearchErrorCode, message: string, opts?: SearchErrorOptions) {
     super(message, opts?.cause === undefined ? undefined : { cause: opts.cause });

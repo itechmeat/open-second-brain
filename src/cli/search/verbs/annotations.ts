@@ -11,6 +11,7 @@ import {
   flagStrings,
   isIntegerWithin,
   resolveConfig,
+  terminalLine,
   VAULT_FLAGS,
   type SearchVerbFlags,
 } from "../helpers.ts";
@@ -59,10 +60,13 @@ export async function cmdSearchProperties(argv: ReadonlyArray<string>): Promise<
     });
   }
   const lines = listing.properties.flatMap((p) => [
-    `${p.key} (${p.types.join(", ")}), pages: ${p.pages}`,
-    ...p.values.map((v) => `  ${v.count}  ${oneLine(v.value)}`),
+    `${terminalLine(p.key)} (${p.types.join(", ")}), pages: ${p.pages}`,
+    ...p.values.map((v) => `  ${v.count}  ${terminalLine(v.value)}`),
     ...(key === undefined && p.moreValues > 0
-      ? [`  values not shown: ${p.moreValues} (--key ${p.key})`]
+      ? [
+          `  values not shown: ${p.moreValues} (--key ${terminalLine(p.key)}` +
+            `${minCount === undefined ? "" : " without --min-count"})`,
+        ]
       : []),
   ]);
   return printLines(lines, "no properties", listing.nextOffset);
@@ -84,7 +88,7 @@ export async function cmdSearchComments(argv: ReadonlyArray<string>): Promise<nu
     });
   }
   return printLines(
-    listing.comments.map((c) => `${c.path}:${c.line}: ${oneLine(c.text)}`),
+    listing.comments.map((c) => `${terminalLine(c.path)}:${c.line}: ${terminalLine(c.text)}`),
     "no comments",
     listing.nextOffset,
   );
@@ -137,10 +141,6 @@ function refusePositional(positional: ReadonlyArray<string>): void {
 
 function cursorText(offset: number | null): string | null {
   return offset === null ? null : String(offset);
-}
-
-function oneLine(text: string): string {
-  return text.replace(/\s+/gu, " ");
 }
 
 function printJson(answer: Readonly<Record<string, unknown>>): number {

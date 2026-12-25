@@ -19,6 +19,7 @@ import {
   resolveConfig,
   resolveParkedTarget,
   searchAdvisoryStream,
+  terminalLine,
   UNREAD_PATH_CAP,
   VAULT_FLAGS,
 } from "../helpers.ts";
@@ -190,7 +191,7 @@ type UnreadPaths = NonNullable<IndexStats["unread"]>;
 function renderUnread(unread: UnreadPaths): string {
   const named = unread
     .slice(0, UNREAD_PATH_CAP)
-    .map((u) => `${u.path} (${u.kept} indexed note(s) kept)`);
+    .map((u) => `${terminalLine(u.path)} (${u.kept} indexed note(s) kept)`);
   const more = unread.length - named.length;
   if (more > 0) named.push(`and ${more} more (--json names all)`);
   return `unread:              ${named.join(", ")}`;

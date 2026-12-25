@@ -3030,9 +3030,10 @@ o2b search reindex            Rebuild the SQLite + FTS5 index from scratch
                               --force-cost bypasses the embedding cost gate for this run (since v0.36.0)
                               --embeddings computes vectors; --concurrency N, --db PATH, --verbose
                               Where indexed notes stand under a path that is there and cannot be read, the rebuild
-                              stops before it embeds anything: exit code 1, INDEX_SOURCE_UNREADABLE, the paths on
-                              stderr, and the live index stays as it was. --skip-unreadable publishes the rebuilt
-                              index without those notes
+                              stops before it embeds anything: exit code 1, INDEX_SOURCE_UNREADABLE, up to twenty
+                              paths on stderr, and the live index stays as it was. --skip-unreadable publishes the rebuilt
+                              index without those notes; it is refused with --cron-template, whose script
+                              does not hold it
                               --cron-template prints a periodic-reindex cron recipe on stdout and
                               writes nothing at all (no index run, no file, no scheduler entry)
                               --interval <N>m|h|d sets that recipe's cadence, default 30m; an interval
@@ -3579,7 +3580,9 @@ characters or more, or one longer than the model's input window, is
 embedded by its last question; without a question by its last sentence,
 without either by its end. A question or a sentence counts from two words
 on. A line break ends a sentence, unless the next line begins in lower
-case. The keyword lane still uses the whole query. A warning says so, and the trail
+case. The keyword lane still uses the whole query, and a query that is
+one single sentence is shortened by the window only. When a query was
+shortened, a warning says so, and the trail
 records `semantic-query-shortened` with `detail.queryChars` and
 `detail.embeddedChars`. A passage declared in a `vec:` or `hyde:` lane is
 shortened by the window only.

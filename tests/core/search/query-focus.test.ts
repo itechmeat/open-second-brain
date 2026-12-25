@@ -171,11 +171,12 @@ describe.skipIf(!sqliteVecLoadable())("a long query is embedded by its question"
 
   test("the last of two questions is taken, also when a sentence follows it", async () => {
     const config = await indexed();
-    await ask(
-      config,
-      `Who planted the orchard? ${instructions(600)} ${QUESTION} Answer in one line.`,
-    );
+    const query = `Who planted the orchard? ${instructions(600)} ${QUESTION} Answer in one line.`;
+    const outcome = await ask(config, query);
     expect(sent).toEqual([QUESTION]);
+    expect(lengths(outcome)).toEqual([
+      { code: SHORTENED, detail: { queryChars: count(query), embeddedChars: count(QUESTION) } },
+    ]);
   });
 
   test("without a question the last sentence of two words is taken", async () => {
@@ -188,7 +189,8 @@ describe.skipIf(!sqliteVecLoadable())("a long query is embedded by its question"
 
   test("without a sentence of two words the last 500 characters are taken", async () => {
     const config = await indexed();
-    const query = "abcdefghij".repeat(120);
+    // No two parts of it are equal, so the end is told from the beginning.
+    const query = Array.from({ length: 240 }, (_, i) => `ab${100 + i}`).join("");
     const outcome = await ask(config, query);
     expect(sent).toEqual([query.slice(-500)]);
     expect(lengths(outcome)).toEqual([

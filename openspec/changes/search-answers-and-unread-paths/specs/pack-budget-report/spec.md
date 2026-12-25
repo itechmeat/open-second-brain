@@ -2,7 +2,7 @@
 
 ### Requirement: A pack says what the budget left out
 
-A context pack SHALL give each skipped entry the path of its page, SHALL set `truncated` to true exactly when the token budget skipped a candidate, and SHALL then give `minimum_budget`, the smallest budget that holds every candidate the query and the guards let through. Every candidate SHALL be delivered or skipped, never both and never neither.
+A context pack with a budget above zero SHALL give each skipped entry the path of its page, SHALL set `truncated` to true exactly when the token budget skipped a candidate, and SHALL then give `minimum_budget`, the sum of every candidate the query and the guards let through, which is the smallest budget that holds them all unless the tail trim makes room. Every candidate SHALL be delivered or skipped, never both and never neither. A pack with a budget of zero reads no candidate and SHALL give neither field.
 
 #### Scenario: Two of five fit
 

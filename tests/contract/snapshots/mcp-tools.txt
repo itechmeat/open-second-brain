@@ -8188,6 +8188,7 @@
           },
           "key": {
             "type": "string",
+            "maxLength": 512,
             "description": "properties: list every value of this key."
           },
           "min_count": {
@@ -8197,6 +8198,7 @@
           },
           "text": {
             "type": "string",
+            "maxLength": 512,
             "description": "comments: only those that hold this exact text."
           },
           "limit": {
@@ -8280,6 +8282,9 @@
                       },
                       "count": {
                         "type": "integer"
+                      },
+                      "cut": {
+                        "type": "boolean"
                       }
                     }
                   }

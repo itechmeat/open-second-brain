@@ -251,24 +251,30 @@ describe("a rebuild", () => {
     await indexVault(config);
   });
 
-  for (const [what, denied, named, notes] of [
-    ["a folder", "Projects", "Projects", 5],
-    ["one note", "Notes/six.md", "Notes/six.md", 1],
-    ["the vault root", "", ".", 8],
+  for (const [what, denied, notes] of [
+    ["a folder", ["Projects"], { Projects: 5 }],
+    ["one note", ["Notes/six.md"], { "Notes/six.md": 1 }],
+    ["a folder and a note", ["Projects", "Notes/six.md"], { "Notes/six.md": 1, Projects: 5 }],
+    ["the vault root", [""], { ".": 8 }],
   ] as const) {
+    const lost = Object.values(notes).reduce((sum, n) => sum + n, 0);
     test(`is refused when it could not read ${what}, and nothing was embedded`, async () => {
       const before = readFileSync(dbPath);
       const { sent, fetchDouble } = recordEmbeddingRequests();
-      deny(denied);
+      deny(...denied);
       try {
         const refusal = await refused(
           reindexVault(embedding(), { embeddings: true, forceCost: true }),
         );
-        expect(refusal.unread).toEqual([
-          { path: named, notes, message: expect.stringMatching(/^EACCES/) },
-        ]);
-        expect(refusal.message).toContain(`could not read ${notes} note(s)`);
-        expect(refusal.message).toContain("1 path(s)");
+        expect(refusal.unread).toEqual(
+          Object.entries(notes).map(([path, held]) => ({
+            path,
+            notes: held,
+            message: expect.stringMatching(/^EACCES/),
+          })),
+        );
+        expect(refusal.message).toContain(`could not read ${lost} note(s)`);
+        expect(refusal.message).toContain(`${denied.length} path(s)`);
         expect(refusal.message).toContain("--skip-unreadable");
       } finally {
         fetchDouble.mockRestore();
@@ -277,6 +283,9 @@ describe("a rebuild", () => {
       expect(readFileSync(dbPath).equals(before)).toBe(true);
       expect(existsSync(`${dbPath}.bak`)).toBe(false);
       expect(existsSync(`${dbPath}.new`)).toBe(false);
+      // The operator can accept the loss.
+      await reindexVault(config, { skipUnreadable: true });
+      expect(await indexed()).toHaveLength(8 - lost);
     });
   }
 
@@ -290,10 +299,10 @@ describe("a rebuild", () => {
     expect(sent.length).toBe(8);
   });
 
-  test("names at most five paths and says how many there are", async () => {
+  test("names every path and says how many there are", async () => {
     deny(...FOLDER_NOTES, ...OTHER_NOTES);
     const refusal = await refused(reindexVault(config));
-    expect(refusal.unread).toHaveLength(5);
+    expect(refusal.unread).toHaveLength(8);
     expect(refusal.message).toContain("could not read 8 note(s) the index holds, under 8 path(s)");
   });
 
@@ -502,8 +511,9 @@ test("over random trees a refresh keeps exactly the notes that exist or may exis
     fc.asyncProperty(
       fc.uniqueArray(notePath, { minLength: 1, maxLength: 12 }),
       fc.array(fc.nat(), { maxLength: 3 }),
+      fc.array(fc.nat(), { maxLength: 2 }),
       fc.array(fc.nat(), { maxLength: 4 }),
-      async (notes, denyPicks, deletePicks) => {
+      async (notes, denyPicks, denyNotePicks, deletePicks) => {
         const tree = createTempVault("unread-random");
         const random = join(tree.vault, "vault");
         const cfg = makeConfig({ vault: random, dbPath: join(tree.vault, "index", "db.sqlite") });
@@ -514,14 +524,19 @@ test("over random trees a refresh keeps exactly the notes that exist or may exis
           const folders = [...new Set(notes.flatMap(foldersAbove))];
           const denied = [...new Set(denyPicks.map((n) => folders[n % folders.length]!))];
           const gone = new Set(deletePicks.map((n) => notes[n % notes.length]!));
+          // A note alone can be unreadable too; its edit makes the run read it.
+          const shut = notes.filter(
+            (rel, i) => !gone.has(rel) && denyNotePicks.some((n) => n % notes.length === i),
+          );
+          for (const rel of shut) writeMd(random, rel, `# ${rel}\n\nan edited body\n`);
           for (const rel of gone) rmSync(join(random, rel));
-          undo = denyReads(denied.map((rel) => join(random, rel)));
+          undo = denyReads([...denied, ...shut].map((rel) => join(random, rel)));
           const stats = await indexVault(cfg);
           undo();
           undo = null;
 
           const hidden = (rel: string): boolean =>
-            foldersAbove(rel).some((folder) => denied.includes(folder));
+            shut.includes(rel) || foldersAbove(rel).some((folder) => denied.includes(folder));
           const expected = notes.filter((rel) => !gone.has(rel) || hidden(rel));
           expect(await indexed(cfg)).toEqual(expected.toSorted());
           const kept = (stats.unread ?? []).reduce((sum, u) => sum + u.kept, 0);

@@ -14,6 +14,7 @@
 import { resolve } from "node:path";
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
+import { stripInjectionControls } from "../../core/text/index.ts";
 import { configPathFromEnv, MissingOperationError } from "../../core/paths/index.ts";
 import type { ParkedIndexTarget, ResolvedSearchConfig } from "../../core/search/index.ts";
 import { CliError, type FlagsSchema } from "../argparse.ts";
@@ -35,6 +36,15 @@ export type SearchVerbFlags = Record<string, string | boolean | string[] | undef
  * each verb's schema so the declaration order — and therefore the parse —
  * stays what it was when each verb spelled the three out itself.
  */
+/**
+ * `text` of a note or a file name for one line of a terminal: its white space
+ * as single spaces, and none of the characters a terminal obeys or that turn
+ * the direction of a text.
+ */
+export function terminalLine(text: string): string {
+  return stripInjectionControls(text.replace(/\s+/gu, " "));
+}
+
 /** How many unread paths a text report names; `--json` names all. */
 export const UNREAD_PATH_CAP = 20;
 
