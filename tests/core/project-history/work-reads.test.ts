@@ -319,6 +319,22 @@ describe("the checkout a folder lies in", () => {
     expect(real(at(linked)!.topLevel)).toBe(real(linked));
   });
 
+  test("names the folder all working trees share, where commits are told when a tree is gone", () => {
+    const linked = join(root, "linked");
+    git(repo, "worktree", "add", "-q", "-b", "linked", linked);
+    mkdirSync(join(repo, "a"), { recursive: true });
+    const common = real(join(repo, ".git"));
+    for (const dir of [repo, join(repo, "a"), linked]) {
+      expect(real(at(dir)!.commonDir)).toBe(common);
+    }
+    commitFiles(linked, T + MINUTE, "in the linked tree", "b.txt");
+    const { commonDir } = at(linked)!;
+    git(repo, "worktree", "remove", "--force", linked);
+    expect(commitsSince(commonDir, T + MINUTE, BOUND)).toMatchObject([
+      { subject: "in the linked tree", paths: ["b.txt"] },
+    ]);
+  });
+
   test("says whether git ignores the case of names there", () => {
     git(repo, "config", "core.ignorecase", "false");
     expect(at(repo)!.ignoreCase).toBe(false);

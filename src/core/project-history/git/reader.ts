@@ -724,7 +724,8 @@ export function readGitRepositoryLayout(
 // The caller moves a card by these answers, so "no commits" and "nothing is
 // uncommitted" are said only when git said so: a run that failed or took too
 // long throws {@link GitUnansweredError}. `dir` may be any folder of the
-// working tree, and `null` means that it lies in none.
+// working tree, for the commits also the folder all trees of a repository
+// share, and `null` means that it lies in none.
 
 /** Why git gave no answer. */
 export type GitUnansweredCode =
@@ -835,6 +836,11 @@ function workSettings(run: (...args: string[]) => string | null): WorkSettings |
 export interface WorkCheckout {
   /** Its top as git names it: without links, also when `dir` was reached through one. */
   readonly topLevel: string;
+  /**
+   * The folder all working trees of the repository share. It outlives a
+   * linked tree, and {@link commitsSince} answers there too.
+   */
+  readonly commonDir: string;
   /** Whether git takes two names that differ only in case for one (`core.ignorecase`). */
   readonly ignoreCase: boolean;
 }
@@ -847,9 +853,16 @@ export function readWorkCheckout(dir: string, opts: BoundedGitRead): WorkCheckou
   const out = run("rev-parse", "--is-inside-work-tree", "--show-toplevel");
   // The top may hold a line break itself, so only the first and the last one end a line.
   const topLevel = out?.replace(/\r?\n$/, "").replace(/^true\r?\n/, "");
-  const settings = topLevel === undefined ? null : workSettings(run);
-  if (topLevel === undefined || settings === null) return null;
-  return { topLevel: resolve(topLevel), ignoreCase: settings.ignoreCase };
+  if (topLevel === undefined) return null;
+  // A run of its own: this path may hold a line break as well.
+  const commonDir = run("rev-parse", "--git-common-dir")?.replace(/\r?\n$/, "");
+  const settings = workSettings(run);
+  if (commonDir === undefined || settings === null) return null;
+  return {
+    topLevel: resolve(topLevel),
+    commonDir: resolve(folder, commonDir),
+    ignoreCase: settings.ignoreCase,
+  };
 }
 
 /** A commit with the files it touches. */
