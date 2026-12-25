@@ -47,13 +47,13 @@ A large text lies in a file of its own beside the line that names it, and sync c
 
 One lost text would hold all of these up for ever. So the report names the shard and the place of each line, and the command that gives the record up on this machine, `o2b store shard quarantine`, which takes a line seven days old or more. A line that was given up holds nothing back.
 
-The last line of a shard can itself be cut off while sync still writes the shard of another machine. Not even its kind is known, so it holds up all three kinds. Only for an hour after the shard last changed: a line that stays cut off is damage, which doctor reports. The removal of the old files from the vault waits too.
+The last line of a shard can itself be cut off while sync still writes the shard of another machine. Not even its kind is known, so it holds up all three kinds. Only for an hour after the shard last changed on this machine, by its own clock: a line that stays cut off is damage, which doctor reports. The removal of the old files from the vault waits too.
 
 ## Decision 6. Private stays private
 
 Where the store holds the page as private, or held it so until it was removed for good, its file is imported as private, whatever the file says of itself. The report names an open file whose text became the current one of a private page (`kept_private`), since its owner may have taken the mark away on purpose. A page an agent removed and a later file brings back is a new page, which its own marks decide.
 
-The other way round the file decides too. When a private file is set aside, the open page of the store moves into the private part: the same text, now with the mark, and its removal in the shared part, as a write that makes a page private records it. The mark is needed for a rollback, which writes the page into a file. The file is named as older. Privacy wins over the question which text is later, so this holds also for a file that was made private before the text of the store was written: whoever wrote that text did not know of the mark. It holds for pages. The words of a rule are not moved.
+The other way round the file decides too. When a file whose own mark or private region makes it private is set aside, the open page of the store moves into the private part: the same text, now with the mark, and its removal in the shared part, as a write that makes a page private records it. The mark is needed for a rollback, which writes the page into a file. The file is named as older. Privacy wins over the question which text is later, so this holds also for a file that was made private before the text of the store was written: whoever wrote that text did not know of the mark. It holds for pages. The words of a rule are not moved. While a text of the store is missing, every file counts as private; that alone moves no page.
 
 ## Decision 7. A page created beside a file that waits
 

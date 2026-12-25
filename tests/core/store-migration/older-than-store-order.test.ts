@@ -6,11 +6,11 @@
  * machine still kept its pages in files.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
+import { PREFERENCE_SET_KIND, STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { laneEntryInPrivate } from "../../../src/core/store/lane-pages.ts";
 import { isPrivatePageFile } from "../../../src/core/store/dual-write-records.ts";
 import {
@@ -58,6 +58,15 @@ const { runAutoTransition } = await openStoreMigration().transition();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 afterEach(endFleet);
+
+/** Cut the end off the last line of the first machine's shard on `m`, and return the shard. */
+function cutLastLine(m: Machine): string {
+  const shard = filesBelow(join(m.storeRoot, "shared", "events", "dev-a"))
+    .toSorted()
+    .at(-1)!;
+  writeFileSync(shard, readFileSync(shard).subarray(0, -20));
+  return shard;
+}
 
 /** Where the page came from: a file, the store, or the store with a file already set aside. */
 type Origin = "file" | "store" | "aside";
@@ -407,13 +416,15 @@ describe("what the import reads of the store", () => {
     expect([second.waiting, second.named, read(b)]).toEqual([[], [PAGE], text(STORE)]);
   });
 
-  test("a last line that stays cut off holds nothing back", () => {
+  test.each([
+    ["", 0],
+    [" of a shard whose machine has a clock 3 days ahead", 72 * HOUR],
+  ])("a last line that stays cut off holds nothing back%s", (_, aheadMs) => {
     const [a, b] = textMissing();
     sync(a, b);
-    const shard = filesBelow(join(b.storeRoot, "shared", "events", "dev-a"))
-      .toSorted()
-      .at(-1)!;
-    writeFileSync(shard, readFileSync(shard).subarray(0, -20));
+    const shard = cutLastLine(b);
+    const at = new Date(Date.now() + aheadMs);
+    utimesSync(shard, at, at);
     file(b, PAGE, text("the dunes"), 2 * HOUR);
     b.use();
     expect(ahead(3 * HOUR, () => lateImport(b)).waiting).toEqual([]);
@@ -479,6 +490,73 @@ describe("a file beside a private page of the store", () => {
       expect(isPrivatePageFile(restored)).toBe(true);
     },
   );
+
+  test("an open file set aside while the text of a rule is missing leaves its page open", () => {
+    const [a, b] = switchedAndNext();
+    a.use();
+    file(a, PAGE, text("the cove"), -3 * HOUR);
+    lateImport(a);
+    sync(a, b);
+    migrate(b);
+    sync(b, a);
+    a.use();
+    write(a, text(STORE));
+    appendRecord(a.store(), {
+      partition: "shared",
+      stream: "events",
+      kind: PREFERENCE_SET_KIND,
+      agent: "tester",
+      body: {
+        authority: "agent",
+        preference: "pref-terns",
+        fields: { principle: "watch the shore ".repeat(5_000) },
+      },
+    });
+    sync(a, b, (path) => !path.includes("blob"));
+    b.use();
+    file(b, PAGE, text(FILE), -HOUR);
+    expect(lateImport(b, false).named).toEqual([PAGE]);
+    sync(a, b);
+    b.use();
+    expect(read(b)).toBe(text(STORE));
+    expect(laneEntryInPrivate(b.vault, join(b.vault, PAGE))).toBe(false);
+  });
+
+  test("a second old file stays below a page that moved there with a text from its file", () => {
+    const a = switched();
+    file(a, PAGE, text("the cove"), -9 * HOUR);
+    lateImport(a);
+    write(a, text(STORE));
+    file(a, PAGE, text(STORE), MINUTE);
+    lateImport(a);
+    file(a, PAGE, text(FILE, PRIVATE), -HOUR);
+    expect(lateImport(a).named).toEqual([PAGE]);
+    file(a, PAGE, text("the marsh"), -2 * HOUR);
+    expect(lateImport(a).named).toEqual([PAGE]);
+    expect(read(a)).toContain(STORE);
+  });
+
+  test("an open file beside a page that came in early as private stays out of the shared part", () => {
+    const NEXT = "Brain/notes/gulls.md";
+    const [a, b] = switchedAndNext();
+    migrate(b);
+    sync(b, a);
+    a.use();
+    write(a, text("the pier".repeat(20_000)));
+    sync(a, b, (path) => !path.includes("blob"));
+    b.use();
+    file(b, NEXT, text("the cove", PRIVATE), -2 * HOUR);
+    lateImport(b, false);
+    // The text is here now, and the line of another page has no end yet.
+    a.use();
+    write(a, text(STORE), "Brain/notes/knots.md");
+    sync(a, b);
+    cutLastLine(b);
+    b.use();
+    file(b, NEXT, text(FILE), -3 * HOUR);
+    lateImport(b);
+    expect(shared(b, FILE)).toBe(false);
+  });
 
   test("on a machine without files a page an agent removed comes back as open as its file", () => {
     const a = onFiles().machine("dev-a");

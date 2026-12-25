@@ -47,6 +47,8 @@ import {
 } from "../store/fold-preferences.ts";
 import { ulidTime } from "../store/ulid.ts";
 import { rawToKeep } from "../store/lane-raw.ts";
+import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
+import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { gcHintTick } from "../store/gc-hint.ts";
 import { scanShard } from "../store/reader.ts";
 import { listShards } from "../store/shard-list.ts";
@@ -302,7 +304,6 @@ class StoreTexts {
   placings(
     items: ReadonlyArray<{
       readonly key: string;
-      readonly partition: StorePartition;
       readonly records: ReadonlyArray<Pick<StoreRecord, "kind" | "body">>;
     }>,
   ): Placing[] {
@@ -328,13 +329,14 @@ class StoreTexts {
       const records = held.get(subject.key);
       if (this.pending.has(subject.of)) {
         const unknown = records?.records.every(keptAsEarlier) ?? true;
-        return unknown && subject.of === PAGE ? EARLY : { waits: true };
+        if (!unknown || subject.of !== PAGE) return { waits: true };
+        return (records?.inPrivate.size ?? 0) > 0 ? { ...EARLY, inPrivate: true } : EARLY;
       }
       if (records === undefined || where === null) return AS_IT_IS;
       const said = item.records.filter(({ kind, body }) => textKey(kind, body) === subject.key);
       return placingOf(records, where, {
         writtenMs: this.ctx.writtenAt(item.key),
-        inPrivate: item.partition === "private",
+        saysPrivate: said.some(({ body }) => saysPrivate(body)),
         says: new Map(said.flatMap((record) => [...(proposed(record) ?? [])])),
       });
     });
@@ -391,7 +393,7 @@ class StoreTexts {
     partitionRoot: string,
     { path, rel, device }: ReturnType<typeof listShards>[number],
   ): void {
-    const { dev, ino, size, mtimeMs, ctimeMs } = lstatSync(path, { bigint: true });
+    const { dev, ino, size, ctimeMs } = lstatSync(path, { bigint: true });
     const file = `${dev}:${ino}`;
     const before = this.read.get(path);
     // A sync client puts a new file in the place of the one it updates.
@@ -418,9 +420,9 @@ class StoreTexts {
     this.read.set(path, { file, offset: scan.nextOffset });
     // Of the last line of a shard sync is still writing nothing is known, not
     // even what it is of. One that stays cut off is damage, and holds nothing up.
-    const changed = Math.max(Number(mtimeMs), Number(ctimeMs));
+    // The modification time can be the one the other machine gave the shard.
     const arrives = device !== this.ctx.store.device && scan.pendingTailBytes > 0;
-    if (arrives && Date.now() - changed < ARRIVING_MS) {
+    if (arrives && Date.now() - Number(ctimeMs) < ARRIVING_MS) {
       for (const of of [PAGE, RULE, PINNED]) this.pending.add(of);
     }
   }
@@ -454,10 +456,19 @@ function eventShards(partitionRoot: string): ReturnType<typeof listShards> {
 interface Offered {
   /** When its file was written. */
   readonly writtenMs: number;
-  /** It goes to the `private` partition by its own marks. */
-  readonly inPrivate: boolean;
+  /** Its own marks make it private. */
+  readonly saysPrivate: boolean;
   /** By field of a rule, or whole. */
   readonly says: ReadonlyMap<string, string>;
+}
+
+/**
+ * Whether the item is private by what it says itself. The partition planned for
+ * it can be `private` for less: while any text is missing, no item counts as open.
+ */
+function saysPrivate(body: StoreRecord["body"]): boolean {
+  const fields = (body["fields"] ?? {}) as Readonly<Record<string, unknown>>;
+  return isPrivateFrontmatter(fields) || valueCarriesPrivateRegion(body);
 }
 
 /** What makes a file the page of this rule: a rule written in the store has none of it as a field. */
@@ -527,7 +538,7 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
       : {}),
     ...((below || state) && !saysTheSame(item.says, registers) ? { older: true } : {}),
     ...(inPrivate ? { inPrivate: true } : {}),
-    ...(below && item.inPrivate && !inPrivate && live?.kind === LANE_ENTRY_KIND
+    ...(below && item.saysPrivate && !inPrivate && live?.kind === LANE_ENTRY_KIND
       ? { open: live }
       : {}),
   };
@@ -575,10 +586,12 @@ function broughtBy(
  * `private`, as a write that makes a page private has them: its removal, for a
  * machine that holds only `shared`, then its text once more, now with the mark.
  * A rollback writes the page into a file, where the mark alone keeps it private.
+ * The text may have come from a file; as it stands now it comes from none.
  */
 function movedToPrivate({ body, agent, scope }: StoreRecord, file: string): AppendInput[] {
   const at = { stream: "events", agent, scope: scope ?? null } as const;
-  const { [AUTHORITY_FIELD]: authority, lane, entry, raw, ...rest } = body;
+  const { [AUTHORITY_FIELD]: authority, lane, entry, raw, ...said } = body;
+  const { [MIGRATED_FIELD]: _mark, [LEGACY_DEVICE_FIELD]: _device, ...rest } = said;
   const own = (body["fields"] ?? {}) as Readonly<Record<string, unknown>>;
   const { visibility = [] } = own;
   const tokens = [visibility, REMOTE_DENY_VISIBILITY_TOKEN].flat();
@@ -742,7 +755,6 @@ export class ImportBatch {
     const placings = this.texts.placings(
       planned.map((p) => ({
         key: p.key,
-        partition: p.partition,
         records: p.writes.map((w) => w.input),
       })),
     );
