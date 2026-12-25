@@ -42,6 +42,7 @@ import {
   type SurfaceReport,
   type SyncCopyReport,
 } from "../../../core/store-migration/index.ts";
+import { BRAIN_ROOT_REL } from "../../../core/fs/index.ts";
 import { OWNER_STATEMENT_FLAG } from "../../../core/store/constants.ts";
 import { openRules } from "../../../core/rules/index.ts";
 import { openTopics } from "../../../core/topics/index.ts";
@@ -247,30 +248,29 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
   if (outcome.mode === "migration") return renderMigration(outcome);
   if (outcome.mode === "waiting") {
     const { wait } = outcome;
-    if (wait.marker === true) {
-      return (
-        [
-          `Device ${outcome.device} waits for the vault identity marker the first migration ` +
-            `(${wait.firstMachines.join(", ")}) gave this vault; nothing was written.`,
-          "Run the migration again once sync delivers it. If this vault is not the one those " +
-            "devices migrated, give it its own marker with `o2b brain init` first.",
-        ].join("\n") + "\n"
-      );
+    const written =
+      outcome.began === true
+        ? "no memory was imported, only this machine's connection or the settings of the vault"
+        : "nothing was written";
+    if (wait.missing.length === 0) {
+      return `Device ${outcome.device} waits; ${written}.\n${outcome.reason}\n${outcome.advice}\n`;
     }
     const lines = [
       `Device ${outcome.device} waits for the brain store files of the first migration ` +
-        `(${wait.firstMachines.join(", ")}); nothing was written.`,
+        `(${wait.firstMachines.join(", ")}); ${written}.`,
       `missing or short shards (${wait.missing.length}):`,
       ...wait.missing.map((m) => `  ${m}`),
     ];
     if (wait.skipped.length > 0) {
       lines.push(`partitions this machine does not hold, skipped: ${wait.skipped.join(", ")}`);
     }
-    lines.push("Run the migration again once sync delivers them, or pass --wait <seconds>.");
+    lines.push(outcome.advice, "`--wait <seconds>` keeps looking for them.");
     return lines.join("\n") + "\n";
   }
   const lines = [
-    `Device ${outcome.device} already switched to the brain store; imported late legacy writes.`,
+    outcome.connected === true
+      ? `Device ${outcome.device} now uses the brain store; the vault had nothing in ${BRAIN_ROOT_REL}/ to migrate.`
+      : `Device ${outcome.device} already switched to the brain store; imported late legacy writes.`,
     `imported: ${outcome.imported} item(s) in ${outcome.passes} pass(es)`,
     `devices still on the legacy layout: ${
       outcome.pending_evidence

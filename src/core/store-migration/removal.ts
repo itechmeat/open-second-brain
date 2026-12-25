@@ -89,6 +89,7 @@ import {
   entriesOf,
   entryAt,
   filesCutShort,
+  knownVaultId,
   prepareCopiesFolder,
   readMigrationBackup,
   sameEntry,
@@ -555,7 +556,7 @@ function refuseLostRoots(vault: string, store: StoreHandle, resumed: RemovalInPr
   );
   if (missing.length === 0) return;
   // Taken out by another machine's removal, which holds an archive of its own.
-  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
+  const vaultId = knownVaultId(vault, store);
   if (removedByAnotherMachine(store, vaultId)) return;
   throw new Error(
     `an interrupted removal moved ${missing.join(", ")} into ${resumed.archive}, and it is no ` +
@@ -908,9 +909,7 @@ function removeUnderGate(
       rmSync(staging, { force: true });
     }
   }
-  // The tree's marker, or, once the tree left with it, the id this
-  // machine's migration backup recorded of this same vault.
-  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
+  const vaultId = knownVaultId(vault, store);
   const transition = importLateLegacyWrites(vault, options.at, store, options.agent, vaultId, {
     preferenceText: options.preferenceText,
     waitMs: GATED_IMPORT_WAIT_MS,
@@ -1103,19 +1102,6 @@ function removeUnderGate(
 }
 
 /**
- * The id of `vault` as this machine's migration backup recorded it, when
- * the backup was taken of this same vault (its real path), or null. Never
- * another vault's: one store serves every vault on a machine, so this
- * device's own `device-switched` record can name a vault other than the
- * one being cleaned up.
- */
-function backedUpVaultId(store: StoreHandle, vault: string): string | null {
-  const backed = readMigrationBackup(migrationDir(store))?.vault ?? null;
-  if (backed === null || backed.vault_id === null) return null;
-  return sameVaultPath(backed.path, vault) ? backed.vault_id : null;
-}
-
-/**
  * The silence verdict of the removal that moved this vault's tree out
  * (the latest `legacy-tree-removed` record of the vault that is not a
  * cleanup of leftovers, by record order), over `own`: its devices
@@ -1189,7 +1175,7 @@ function cohortWithoutTree(
   store: StoreHandle,
   options: RemovalOptions,
 ): SilenceReport {
-  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
+  const vaultId = knownVaultId(vault, store);
   // The devices still on the legacy layout as the store records them, as
   // the import of the tree-already-left branch reports them: a device a
   // forced removal left behind is still pending, never "retired by hand".

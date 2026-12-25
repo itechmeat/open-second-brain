@@ -192,6 +192,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "indexCheck",
       "indexStatus",
       "indexVault",
+      "parkedIndexStatus",
       "reindexVault",
     ],
     types: ["EmbeddingSpendPreview", "IndexVaultOptions"],
@@ -225,7 +226,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["PackStampReads"],
   },
   "./parked-index.ts": {
-    values: ["describeKeptParkedIndex", "parkedIndexStatus"],
+    values: ["describeKeptParkedIndex"],
     types: ["ParkedIndexStatus", "ParkedIndexTarget"],
   },
   "./parked-set-aside.ts": { values: ["setAsideParkedIndex"], types: [] },

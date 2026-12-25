@@ -32,6 +32,11 @@ import {
 } from "../../store-migration/upgrade-state.ts";
 import type { SelfHealUpgradeFailure } from "../../store-migration/index.ts";
 import type { HygieneFinding, HygieneScanReport } from "../../upkeep/index.ts";
+import {
+  describeStoreSetAside,
+  RESTORE_SETTINGS_FIRST,
+  storeSetAside,
+} from "../../store/store-only.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { storePagesIn } from "../../rules/memory-pages.ts";
 import { brainDirsOf, brainManualPath } from "../paths.ts";
@@ -46,6 +51,7 @@ import type { OwnerProtection } from "../../paths/index.ts";
 import {
   MissingOperationError,
   requirePolicyOperations,
+  STORE_SET_ASIDE_CODE,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
 import { machineStateRoot } from "../../state/machine-state.ts";
@@ -349,7 +355,17 @@ async function buildOperatorSnapshotBody(
   }
   const searchIndexPresent = searchDbPath !== null && existsSync(searchDbPath);
   if (!configPresent) {
-    problem("state-file", "Brain config `_brain.yaml` is missing");
+    // Whether a store holds records may rest on private ones alone.
+    const aside =
+      vault === null || opts.withholdsPrivate === true
+        ? null
+        : storeSetAside({ vault, configPath });
+    if (aside !== null)
+      problem(
+        STORE_SET_ASIDE_CODE,
+        `Brain config \`_brain.yaml\` is missing; ${RESTORE_SETTINGS_FIRST} ${describeStoreSetAside(aside)}`,
+      );
+    else problem("state-file", "Brain config `_brain.yaml` is missing");
   }
 
   // --- Store ownership (t_cfe2ce5d) ---

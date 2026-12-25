@@ -18,6 +18,7 @@ import { join } from "node:path";
 import {
   MARK_SHARDS_PER_DEVICE,
   MARK_TAIL_BYTES,
+  loggedMigrationRuns,
   otherDeviceMigrationMark,
 } from "../../../src/core/store-migration/auto-probe.ts";
 
@@ -187,6 +188,36 @@ describe("the tail read", () => {
     const scan = otherDeviceMigrationMark(vault, "dev-a");
     expect(scan.mark).toBeNull();
     expect(scan.incomplete).toContain("still writing");
+  });
+
+  test("every line of every device is told for the order of the runs, with what it leaves open", () => {
+    const line = (ts: string, kind: string, payload: object) =>
+      JSON.stringify({ ts, kind, payload });
+    const mark = { reason: "store-migration", import_event: "store-migration-import" };
+    shard(7, "dev-a", [MARK("own")]);
+    shard(6, "dev-z", [NOTE, line("2026-11-17T09:00:00Z", "snapshot", mark)]);
+    shard(7, "dev-z", [
+      line("no time", "snapshot", mark),
+      line("2026-11-17T12:00:00Z", "store-migration-import", {}),
+      NOTE,
+      "null",
+    ]);
+    shard(7, "dev-y", [NOTE]);
+
+    // The order of `RUN_STAGE`: it began to import, its release does not say, it did not.
+    const [importing, unsaid, prepared] = [0, 1, 2] as const;
+    const runs = loggedMigrationRuns(vault).toSorted((x, y) => (x.device < y.device ? -1 : 1));
+    expect(runs).toEqual([
+      { device: "dev-a", lines: [{ at: Date.parse("2026-11-17T10:00:00Z"), stage: unsaid }] },
+      {
+        device: "dev-z",
+        lines: [
+          { at: Date.parse("2026-11-17T12:00:00Z"), stage: importing },
+          { at: null, stage: prepared },
+          { at: Date.parse("2026-11-17T09:00:00Z"), stage: prepared },
+        ],
+      },
+    ]);
   });
 
   test("a read that comes back short makes the scan incomplete", () => {

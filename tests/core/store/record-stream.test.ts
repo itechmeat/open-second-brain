@@ -106,6 +106,7 @@ test("the record walk of a partition hands on what the collected read holds", ()
       pending: s.pending.length,
       last: s.all.at(-1)?.id ?? null,
       heldTailBytes: s.heldTailBytes,
+      quarantined: 0,
     })),
   );
   expect(walkedCalls.map(call)).toEqual(collectedCalls.map(call));

@@ -5,6 +5,11 @@ import { appendAuditRecord, type AuditRecord } from "../reliability/audit.ts";
 import { WATCHDOG_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
 import type { PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
+import {
+  describeStoreSetAside,
+  RESTORE_SETTINGS_FIRST,
+  storeSetAside,
+} from "../store/store-only.ts";
 import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 import {
   BRAIN_CONFIG_FILE,
@@ -15,6 +20,7 @@ import {
   BRAIN_RETIRED_REL,
 } from "../brain/path-constants.ts";
 import { brainConfigPath, brainDirs, brainDirsForWrite } from "../brain/paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import {
   requireOperationFacts,
   requirePolicyOperations,
@@ -68,6 +74,8 @@ export interface WatchdogOptions {
   readonly forceRestore?: boolean;
   readonly attempt?: number;
   readonly now?: Date;
+  /** The caller is below local reach: a store set aside is not named to it. */
+  readonly withholdsPrivate?: boolean;
 }
 
 export interface WatchdogRemediation {
@@ -150,20 +158,28 @@ export function runBrainWatchdog(
         message: `${BRAIN_CONFIG_FILE} exists`,
       });
     } else {
+      const aside =
+        configKind === "missing" && opts.withholdsPrivate !== true
+          ? storeSetAside({ vault, configPath })
+          : null;
       checks.push({
         name: "brain-config",
         status: "critical",
         message:
           configKind === "missing"
-            ? `${BRAIN_CONFIG_FILE} is missing`
+            ? `${BRAIN_CONFIG_FILE} is missing` +
+              (aside === null ? "" : `; ${RESTORE_SETTINGS_FIRST} ${describeStoreSetAside(aside)}`)
             : `${BRAIN_CONFIG_FILE} is not a file`,
-        remediation: "run o2b brain init",
+        remediation:
+          aside === null
+            ? "run o2b brain init"
+            : `restore ${BRAIN_ROOT_REL}/${BRAIN_CONFIG_FILE} if this machine keeps its memory ` +
+              "in files; otherwise run o2b brain migrate-store",
       });
-      remediationPlan.push({
-        action: "run-command",
-        command: "o2b brain init",
-        safe: false,
-      });
+      // Which of the two is right only a person can tell: the plan names no command.
+      if (aside === null) {
+        remediationPlan.push({ action: "run-command", command: "o2b brain init", safe: false });
+      }
     }
 
     for (const dir of REQUIRED_DIRS) {

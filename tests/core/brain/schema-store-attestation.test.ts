@@ -297,7 +297,6 @@ describe("the migration's import", () => {
 describe("audit rows written before rows named records", () => {
   test("keep the digest comparison, and an apply over the pack they attest goes through", async () => {
     env = makeStoreEnv("o2b-schema-attest-legacy-");
-    switchDevice(env.storeRoot);
     const [a] = twoMachines(env);
     forge(a, SETTING_SET_KIND, {
       authority: "human",

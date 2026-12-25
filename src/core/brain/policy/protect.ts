@@ -473,7 +473,8 @@ function ensureVaultBootstrapped(vault: string): void {
   if (isStoreOnly({ vault }) && configuredStore() !== null) return;
   if (!existsSync(join(vault, BRAIN_ROOT_REL))) {
     throw new BrainProtectError(
-      `vault at ${vault} has no ${BRAIN_ROOT_REL}/ directory; run \`o2b brain init\` first`,
+      `vault at ${vault} has no ${BRAIN_ROOT_REL}/ directory and no brain store that can be read; ` +
+        "run `o2b init --vault <path>` first",
       { code: "VAULT_NOT_BOOTSTRAPPED" },
     );
   }

@@ -297,8 +297,8 @@ describe("the records of a rollback", () => {
   test("lines an earlier release glued to a cut one are still read", () => {
     const a = switched();
     const notes = [logNote(a, "first note", 1), logNote(a, "second note", 2)];
-    // The first record is the migration's own snapshot event.
-    killedRollback(a, 2);
+    // The first two records are the migration's own log lines.
+    killedRollback(a, 3);
     const journal = inMigration(a, "rollback-journal.jsonl");
     writeFileSync(journal, `start 01KA${notes[0]!.id}\n`);
     expect(rollback(a.vault).replayed).not.toContain(notes[0]!.id);
