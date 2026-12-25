@@ -21,6 +21,16 @@ A session that answers `done` SHALL have written its page where the lists and th
 - **WHEN** a session merges onto or overwrites such a file and answers `done`
 - **THEN** the file holds the committed page, the answer says that it waits for the import, and after the import the store holds the committed page
 
+#### Scenario: Such a file lies where a page was removed
+
+- **WHEN** a session creates the page there and answers `done`
+- **THEN** after the import the store holds the committed page, not the old text of the file
+
+#### Scenario: Such a file is private
+
+- **WHEN** a session overwrites a file with a private mark or a private region with text that carries neither
+- **THEN** the page is private after the import
+
 #### Scenario: A private page is written again
 
 - **WHEN** a session overwrites a private page with text that carries no mark
@@ -34,3 +44,8 @@ A session SHALL refuse a target that the store of this machine cannot hold, with
 
 - **WHEN** a session is opened for `Brain/Sources/page.md` on a machine whose brain is in the store
 - **THEN** it is refused with `target-unnamed`, and no session exists
+
+#### Scenario: A name no record can carry
+
+- **WHEN** the name holds a line break, is too long, starts like a drive, or is that of a sync tool's conflict copy
+- **THEN** the session is refused with `target-unnamed`

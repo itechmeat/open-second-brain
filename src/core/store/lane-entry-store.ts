@@ -13,9 +13,13 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
+import { isSyncConflictName } from "../brain/ledger-shards.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { canonicalJson } from "../integrity/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
+import { formatFrontmatter, keepHeldFieldsInText, parseFrontmatterText } from "../vault.ts";
+import { TOMBSTONE } from "./fold.ts";
 import {
   laneFoldIncomplete,
   laneStoreFold,
@@ -24,6 +28,9 @@ import {
 } from "./lane-fold-cache.ts";
 import { laneNameRefusal, lanePlaceOf } from "./lane-paths.ts";
 import {
+  foldLaneEntries,
+  isLaneEntryId,
+  LANE_ENTRY_KIND,
   laneEntryKey,
   laneEntryRecord,
   laneEntryRemoveRecord,
@@ -38,11 +45,13 @@ import {
   renderLaneText,
 } from "./lane-raw.ts";
 import { opaqueFields } from "./operation-privacy.ts";
-import { isPrivateFrontmatter } from "./private-page.ts";
+import { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
+import { protectionStore } from "./read/protection-store.ts";
+import { readStreamRecords } from "./read/stream-read.ts";
 import { rowNamesPrivatePage } from "./reference-privacy.ts";
 import { storeOnlyMode } from "./store-only.ts";
 import type { Authority } from "./constants.ts";
-import type { StorePartition } from "../store-engine/index.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { authorityFromOrigin, type DualWriteRecord } from "./dual-write.ts";
 import { strongerAuthority } from "./lane-authority.ts";
 
@@ -510,3 +519,111 @@ export function laneTextLandsPrivate(
  * included, which the legacy writer also writes as it is) as text.
  */
 export { laneTextParts } from "./lane-raw.ts";
+
+// ----- A file an earlier release left at a lane path ------------------------------
+//
+// Such a file is history once the import of late writes took it in; until
+// then it is the only copy of its page, and the import puts its text over
+// what the store holds by then. A writer that takes any target by name (a
+// write session) and finds one waiting writes into the file, and the import
+// brings its text along.
+
+/**
+ * Why no page of the store can stand at the `Brain/`-relative path
+ * `brainRel`, or `null` when one can: the path is no lane entry's, its
+ * entry id is one no record may carry, or it is the name a sync tool gives
+ * a conflict copy, which the import leaves out.
+ */
+export function laneTargetRefusal(brainRel: string): string | null {
+  const refusal = laneNameRefusal(brainRel);
+  if (refusal !== null) return refusal;
+  const { lane, entry } = lanePlaceOf(brainRel)!;
+  if (!isLaneEntryId(entry)) {
+    return (
+      `${JSON.stringify(entry)} is no entry name of the lane ${lane} (a relative path of one ` +
+      "line, not too long, without a drive prefix or a backslash)"
+    );
+  }
+  return isSyncConflictName(entry.split("/").at(-1)!)
+    ? "it is the name of a sync tool's conflict copy, which the store never takes in"
+    : null;
+}
+
+/** The parts of the lane file at `path` as a record holds them. */
+function filePage(path: string): { fields: Record<string, unknown>; body: string; raw?: string } {
+  const text = readFileSync(path, "utf8");
+  const { fields, body } = laneTextParts(path, text);
+  const raw = rawToKeep(path, text, fields, body);
+  return { fields, body, ...(raw !== undefined ? { raw } : {}) };
+}
+
+/**
+ * Whether the file at the lane path `path`, whose entry the store holds
+ * only as removed, was never taken in by the store: no version the store
+ * holds of the entry has its text. The import would bring it back over the
+ * removal and over whatever is written after it. `false` for a removal a
+ * person made, which the import never overrules, and while the store
+ * cannot be read whole.
+ */
+export function removedEntryFileWaits(vault: string, path: string): boolean {
+  const { whole, removed, authority } = storeEntryRead(vault, path);
+  if (!whole || !removed || authority === "human" || !existsSync(path)) return false;
+  let file: ReturnType<typeof filePage>;
+  try {
+    file = filePage(path);
+  } catch {
+    return false;
+  }
+  const store = protectionStore(undefined, { needShared: true });
+  const { lane, entry } = lanePlaceOf(brainRelOf(vault, path))!;
+  if (store === null) return false;
+  const versions = STORE_PARTITIONS.filter((partition) => store.partitions.has(partition)).flatMap(
+    (partition) =>
+      readStreamRecords(
+        store.root,
+        partition,
+        { stream: "events" },
+        {
+          keep: ({ kind, body }) =>
+            kind === LANE_ENTRY_KIND && body["lane"] === lane && body["entry"] === entry,
+        },
+      ).records,
+  );
+  const history = foldLaneEntries(versions).entries.get(laneEntryKey(lane, entry))?.history ?? [];
+  return !history.some(
+    ({ value }) => value !== TOMBSTONE && sameEntry(value, file.fields, file.body, file.raw),
+  );
+}
+
+/**
+ * `text` as it may take the place of the lane file at `path`: with
+ * `visibility: private` added when the file's page is private, by its mark
+ * or by what it says, and `text` alone would not be. The store keeps a
+ * private entry private whatever a new text says; nothing but the file
+ * itself says so of a page the store has not taken in. A file that cannot
+ * be judged counts as private.
+ */
+export function textKeepingPrivacy(vault: string, path: string, text: string): string {
+  const { fields, body } = laneTextParts(path, text);
+  if (isPrivateEntry(vault, fields, body, rawToKeep(path, text, fields, body))) return text;
+  let held = isPrivatePageFile(path);
+  if (!held) {
+    try {
+      const file = filePage(path);
+      held = isPrivateEntry(vault, file.fields, file.body, file.raw);
+    } catch {
+      held = true;
+    }
+  }
+  if (!held) return text;
+  const [frontmatter, rest] = parseFrontmatterText(text);
+  const { visibility } = frontmatter;
+  if (visibility === undefined) {
+    return keepHeldFieldsInText({ visibility: REMOTE_DENY_VISIBILITY_TOKEN }, text);
+  }
+  const declared = Array.isArray(visibility) ? visibility.map(String) : [String(visibility)];
+  return formatFrontmatter(
+    { ...frontmatter, visibility: [...declared, REMOTE_DENY_VISIBILITY_TOKEN] },
+    rest,
+  );
+}

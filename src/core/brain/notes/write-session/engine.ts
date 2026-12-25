@@ -58,6 +58,7 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
+import { removedEntryFileWaits, textKeepingPrivacy } from "../../../store/lane-entry-store.ts";
 import { writeLaneText } from "../../../store/lane-pages.ts";
 import { assertLaneWriteAtReach } from "../../../store/lane-reach-guard.ts";
 
@@ -500,9 +501,12 @@ export function commitArtifact(
   }
   // Such a file is the only copy of its page until the import of late writes
   // takes it in, and that import puts the file's text over what the store
-  // holds by then. The commit goes into the file, so the import brings it
-  // along; an entry written beside the file would be replaced by the old text.
-  const awaitsImport = read === null && stored === undefined && existsSync(absolute);
+  // holds by then, a removal included. The commit goes into the file, so the
+  // import brings it along; an entry written beside the file would be
+  // replaced by the old text.
+  const awaitsImport =
+    read === null &&
+    (stored === undefined ? existsSync(absolute) : removedEntryFileWaits(vault, absolute));
   const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
   const mergedOnto =
     session.intent !== "merge"
@@ -520,7 +524,7 @@ export function commitArtifact(
   // where this machine keeps its pages there, and a file elsewhere, so the
   // lists and the search that read the lane find it on both.
   try {
-    if (awaitsImport) atomicWriteFileSync(absolute, text);
+    if (awaitsImport) atomicWriteFileSync(absolute, textKeepingPrivacy(vault, absolute, text));
     else writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
   } catch (exc) {
     // Another writer took the target since the check above.

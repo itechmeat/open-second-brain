@@ -11,6 +11,11 @@ import { dirname, join } from "node:path";
 
 import { openNotes, type WriteSessionEnvelope } from "../../../src/core/brain/notes/index.ts";
 import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
+import {
+  clearOriginChannel,
+  ORIGIN_CHANNEL,
+  setOriginChannel,
+} from "../../../src/core/origin-channel.ts";
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/index.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
@@ -269,6 +274,63 @@ describe("a page of a write session on a store machine", () => {
     expect(textAt(e, REPORT)).toBe(page("the cliff"));
   });
 
+  test.each([
+    ["by its mark", page("the cove", "visibility: private\n"), ""],
+    ["by a private region", page("the cove <private>and the reef</private>"), ""],
+    ["whatever the new text declares", page("the cove", "visibility: private\n"), "team"],
+  ])("a file kept private %s stays so when its text is replaced", (_, left, declared) => {
+    const e = env("store");
+    leaveFile(e, SOURCE, left);
+    const text = page("the pier", declared === "" ? "" : `visibility: ${declared}\n`);
+    expect(commit(e, SOURCE, text, "overwrite").status).toBe("done");
+    importLateWrites(e);
+    expect(laneEntryInPrivate(e.vault, join(e.vault, SOURCE))).toBe(true);
+    expect(textAt(e, SOURCE)).toContain("the pier");
+    expect(textAt(e, SOURCE)).toContain(
+      declared === "" ? "visibility: private" : "visibility: [team, private]",
+    );
+  });
+
+  test("a page created where a removed one left a file keeps its text when the file is imported", () => {
+    const e = env("store");
+    const path = join(e.vault, SOURCE);
+    writeLanePage(e.vault, path, { kind: "brain-source" }, "Of another machine.\n");
+    removeLanePage(e.vault, path, SNAPSHOT_GATE);
+    leaveFile(e, SOURCE, page("the north shore"));
+    const done = commit(e, SOURCE, page("the pier"));
+    expect([done.status, done.prompt]).toEqual([
+      "done",
+      expect.stringContaining("o2b brain migrate-store"),
+    ]);
+    importLateWrites(e);
+    expect(textAt(e, SOURCE)).toBe(page("the pier"));
+
+    // The file the store took in is history: once removed, the page is created in the store.
+    removeLanePage(e.vault, path, SNAPSHOT_GATE);
+    expect(commit(e, SOURCE, page("the dunes")).status).toBe("done");
+    expect(textAt(e, SOURCE)).toBe(page("the dunes"));
+    expect(readFileSync(path, "utf8")).toBe(page("the pier"));
+    importLateWrites(e);
+    expect(textAt(e, SOURCE)).toBe(page("the dunes"));
+  });
+
+  test("a page a person removed is created in the store, whatever file is left", () => {
+    const e = env("store");
+    const path = join(e.vault, SOURCE);
+    writeLanePage(e.vault, path, { kind: "brain-source" }, "Of another machine.\n");
+    setOriginChannel(ORIGIN_CHANNEL.cli);
+    try {
+      removeLanePage(e.vault, path, SNAPSHOT_GATE);
+    } finally {
+      clearOriginChannel();
+    }
+    leaveFile(e, SOURCE, page("the north shore"));
+    expect(commit(e, SOURCE, page("the pier")).status).toBe("done");
+    expect(textAt(e, SOURCE)).toBe(page("the pier"));
+    importLateWrites(e);
+    expect(textAt(e, SOURCE)).toBe(page("the pier"));
+  });
+
   test("a removed page can be created again", () => {
     const e = env("store");
     writeLanePage(e.vault, join(e.vault, SOURCE), { kind: "brain-source" }, "Old.\n");
@@ -282,6 +344,11 @@ describe("a page of a write session on a store machine", () => {
     const before = e.vaultHash();
     const opens = [
       () => open(e, "Brain/Sources/terns.md"),
+      () => open(e, "Brain/sources/a:b.md"),
+      () => open(e, "Brain/sources/terns\nand gulls.md"),
+      () => open(e, `Brain/sources/${"deep/".repeat(120)}terns.md`),
+      () => open(e, "Brain/sources/terns.sync-conflict-20261120-100000-ABCDEFG.md"),
+      () => open(e, "Brain/sources/terns (Ann's conflicted copy 2026-11-20).md"),
       () =>
         openPanelSession(e.vault, {
           readDeviceId,
