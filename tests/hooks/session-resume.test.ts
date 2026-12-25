@@ -533,7 +533,10 @@ for (const over of ["store", "vault"] as const) {
         88,
         "the rule is Brain/preferences/pref-tabs.md, read Brain/active.md and docs/a.md",
       );
-      await note(88, "a page is Brain/obligations/<id>.md or Brain/theses/*.md");
+      await note(
+        88,
+        "a page is Brain/obligations/<id>.md, not Brain/state/last.json or Brain/inbox/sig-a.md",
+      );
       await note(
         88,
         "the list is in Brain/log/2026-01-01.md and https://forge.example/a/b/README.md",

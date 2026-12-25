@@ -466,7 +466,8 @@ function placesOf(shared: Part<StoreRecord>, held: Part<StoreRecord>): Places {
       const at = below.indexOf("/");
       const folder = below.slice(0, Math.max(at, 0));
       // A path from the root says itself that its folder is one of the brain.
-      const inLane = below === path ? lanes.has(folder) : folder !== "" && !NO_LANES.has(folder);
+      const inLane =
+        below === path ? lanes.has(folder) : /^[^.]/.test(folder) && !NO_LANES.has(folder);
       return inLane
         ? { place: placeOf(lanes.get(folder)?.get(below.slice(at + 1))), inLane }
         : { place: placeOf(byName.get(nameOf(path))), inLane };
@@ -475,8 +476,21 @@ function placesOf(shared: Part<StoreRecord>, held: Part<StoreRecord>): Places {
 }
 
 const BRAIN_ROOT = new RegExp(`^${BRAIN_ROOT_REL}/`);
-/** The folders below the root whose files are no pages of a lane: rules, the log and the index. */
-const NO_LANES: ReadonlySet<string> = new Set(["preferences", "retired", "rules", "log", "search"]);
+/**
+ * The folders below the root whose files the lanes do not hold, or hold under
+ * another name: a path into one is told unless its page is known as private.
+ */
+const NO_LANES: ReadonlySet<string> = new Set([
+  "inbox",
+  "log",
+  "metrics",
+  "preferences",
+  "retired",
+  "rules",
+  "search",
+  "standing-rules",
+  "state",
+]);
 
 function isOpenPage({ hlc, body: { fields } }: StoreRecord, since: string | null): boolean {
   if (since === null || timeOf(hlc) < since) return false;
