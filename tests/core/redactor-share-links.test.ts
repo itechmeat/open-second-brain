@@ -58,12 +58,30 @@ test("a share link keeps its address and loses its fragment, in every surroundin
   );
 });
 
+test("a key of which a token took a part is hidden whole, also behind an encoded or a cut address", () => {
+  const share = fakeCredential("WPm8DeeJ", "ZhGmYcNql5", "jZr9CKmua45x");
+  const rest = `${VALUE_CORE}_6w6yhRY`;
+  for (const link of [
+    `https://pass.proton.me/s/${share}#${rest}`,
+    `u=https%3A%2F%2Fsend.bitwarden.com%2F%23${share}%2F${rest}`,
+    `{"url":"https:\\/\\/send.bitwarden.com\\/#${share}\\/${rest}"}`,
+  ]) {
+    const out = redactRawOutput(link, { redactTokens: true });
+    expect(out).not.toContain(VALUE_CORE);
+    expect(out).not.toContain("6w6yhRY");
+    expect(redactRawOutput(out, { redactTokens: true })).toBe(out);
+  }
+});
+
 test("a share link whose id looks like a token loses its fragment with token redaction", () => {
   const share = fakeCredential("a1B2c3D4", "e5F6g7H8", "i9J0k1L2");
   for (const [address, fragment] of [
     [`https://pass.proton.me/s/${share}`, VALUE_CORE],
     ["https://send.bitwarden.com/", `${share}/${VALUE_CORE}`],
     ["https://yopass.se/", `/f/${share}/${VALUE_CORE}`],
+    // The token pass stops at a mark near the end of a key, or starts behind one.
+    ["https://send.bitwarden.com/", `${share}/${VALUE_CORE}ZaDDREzwm-ly`],
+    ["https://yopass.se/", `/f/kW8R34_TqFeVJN6O/${VALUE_CORE}0NaNV6LHoyW8Wa`],
   ]) {
     const out = redactRawOutput(`see ${address}#${fragment} now`, { redactTokens: true });
     expect(out).not.toContain(VALUE_CORE);

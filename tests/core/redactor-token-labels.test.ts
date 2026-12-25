@@ -2,7 +2,7 @@
  * The value of an assignment hidden without token redaction is hidden with
  * it, also when the label in front of the value looks like a token itself.
  */
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import * as fc from "fast-check";
 
 import { redactRawOutput } from "../../src/core/redactor.ts";
@@ -80,6 +80,31 @@ test("a value that opens like a cookie header is hidden with token redaction", (
     const header = `run ${label}=Cookie: sid=${VALUE_CORE}; b=${VALUE_CORE}`;
     expect(redactRawOutput(header, { redactTokens: true })).not.toContain(VALUE_CORE);
   }
+});
+
+describe("a cookie of which a token took the start is hidden to its end", () => {
+  const value = `${fakeCredential("fLSfT0lA8aJxqjG6", "sJxyOHV1n9aRug")}G_B4T36X5`;
+  test.each([
+    `Cookie: sid=${value}; b=${value}`,
+    `requestCookie: sid=${value}`,
+    `**Cookie:** sid=${value}`,
+    `| Cookie | sid=${value} | 12 |`,
+    `Cookie: a=b;\n  sid=${value}`,
+    `curl -b 'sid=${value}' u`,
+    `curl -b sid=${value} u`,
+    `curl -HCookie:sid=${value} u`,
+  ])("form %#", (text) => {
+    const out = redactRawOutput(text, { redactTokens: true });
+    expect(out).toContain("***REDACTED***");
+    expect(out).not.toContain("B4T36X5");
+    expect(redactRawOutput(out, { redactTokens: true })).toBe(out);
+  });
+
+  test("a word behind a hidden value stays", () => {
+    for (const text of ["Cookie: ***REDACTED*** and more", "| Cookie | ***REDACTED*** | 12 |"]) {
+      expect(redactRawOutput(text, { redactTokens: true })).toBe(text);
+    }
+  });
 });
 
 test("a cookie header behind a label that still stands is read to its end", () => {
