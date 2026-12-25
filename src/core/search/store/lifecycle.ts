@@ -367,7 +367,9 @@ function assertSchemaIsCurrent(db: Database, dbPath: string): void {
   } catch (e) {
     if (e instanceof SearchError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
-    throw new SearchError("INDEX_UNREADABLE", `cannot read schema_version from ${dbPath}: ${msg}`);
+    throw new SearchError("INDEX_UNREADABLE", `cannot read schema_version from ${dbPath}: ${msg}`, {
+      cause: e,
+    });
   }
   if (version !== LATEST_SCHEMA_VERSION) {
     throw new SearchError(
@@ -381,7 +383,9 @@ function assertSchemaIsCurrent(db: Database, dbPath: string): void {
   } catch (e) {
     if (e instanceof SearchError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
-    throw new SearchError("INDEX_UNREADABLE", `cannot read the schema of ${dbPath}: ${msg}`);
+    throw new SearchError("INDEX_UNREADABLE", `cannot read the schema of ${dbPath}: ${msg}`, {
+      cause: e,
+    });
   }
   if (gaps.length > 0) {
     throw new SearchError(
@@ -446,6 +450,29 @@ function isStructuralScanError(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;
   if (typeof code !== "string") return false;
   return STRUCTURAL_ERROR_CODES.some((c) => code === c || code.startsWith(`${c}_`));
+}
+
+/**
+ * SQLite result codes of a failure that says nothing about the file: a lock,
+ * a read, a write or an open the system refused, a lack of memory.
+ */
+const PASSING_ERROR_CODES: ReadonlyArray<string> = Object.freeze([
+  "SQLITE_BUSY",
+  "SQLITE_LOCKED",
+  "SQLITE_IOERR",
+  "SQLITE_CANTOPEN",
+  "SQLITE_READONLY",
+  "SQLITE_NOMEM",
+]);
+
+/**
+ * Whether `e`, or what it was raised for, may be gone at the next try, so
+ * that an index it kept from being read is not to be taken for a lost one.
+ */
+export function mayPass(e: unknown): boolean {
+  const { code, cause } = (e ?? {}) as { code?: unknown; cause?: unknown };
+  if (typeof code === "string" && PASSING_ERROR_CODES.some((c) => code.startsWith(c))) return true;
+  return cause !== undefined && mayPass(cause);
 }
 
 /**
@@ -703,7 +730,9 @@ function openReadDatabaseOnce(
     db = new Database(config.dbPath, { readwrite: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`);
+    throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`, {
+      cause: e,
+    });
   }
   try {
     // The same decision the write open makes, and it MUST be the same:
@@ -729,7 +758,9 @@ function openReadDatabaseOnce(
     // rely on, so the very case the read path documents itself as healing -
     // a non-O2B file at the index path - was the one it did not heal.
     const msg = e instanceof Error ? e.message : String(e);
-    throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`);
+    throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`, {
+      cause: e,
+    });
   }
 }
 
@@ -790,7 +821,9 @@ export async function openWriteDatabase(
     await release();
     if (e instanceof SearchError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
-    throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`);
+    throw new SearchError("INDEX_UNREADABLE", `cannot open ${config.dbPath}: ${msg}`, {
+      cause: e,
+    });
   }
 
   try {

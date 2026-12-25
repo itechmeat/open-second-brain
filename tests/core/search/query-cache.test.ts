@@ -81,3 +81,9 @@ test("an explicit all mode keys identically to an absent mode", () => {
     buildCacheKey(opts({ query: "alpha beta" }), "p", "fp"),
   );
 });
+
+test("an answer with the section and the dates of its hits keys apart from one without", () => {
+  const plain = buildCacheKey(opts({}), "p", "fp");
+  expect(buildCacheKey(opts({ details: true }), "p", "fp")).not.toBe(plain);
+  expect(buildCacheKey(opts({ details: false }), "p", "fp")).toBe(plain);
+});

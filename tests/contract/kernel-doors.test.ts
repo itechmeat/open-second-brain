@@ -75,7 +75,10 @@ interface Inventory {
  * to `core/paths`, and the prompt injection detector of the context guard to
  * `core/text`. The change `upkeep-and-diagnostics-doors` lowers the names of
  * maintenance and diagnostics that help texts, tool schemas and error tables
- * read while they load to `core/paths`.
+ * read while they load to `core/paths`. The change
+ * `search-answers-and-unread-paths` lowers the names of the fields in which a
+ * page records its checkout to `core/paths`: the handoff writes them and the
+ * property listing keeps them on this machine.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -552,6 +555,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "normToken",
       "normalizeVisibilityScope",
       "pageVisibility",
+      "CHECKOUT_FIELDS",
       "REMOTE_DENY_VISIBILITY_TOKEN",
       "strictestVisibility",
       "strictestVisibilityOf",

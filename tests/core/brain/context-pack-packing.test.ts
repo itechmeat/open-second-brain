@@ -51,7 +51,7 @@ import {
   PROMPT_PREFIX_SURFACE,
 } from "../../../src/core/brain/notes/prompt-prefix.ts";
 import { RECALL_CHANNEL, listRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
-import { isPackingPolicy } from "../../../src/core/audit/receipts/char-budget.ts";
+import { isPackingPolicy, PACKING_POLICIES } from "../../../src/core/audit/receipts/char-budget.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -506,6 +506,53 @@ describe("context pack packing policy", () => {
     expect(listContextReceipts(vault)).toHaveLength(0);
     expect(listRecallTelemetry(vault, { mode: "context_pack" })).toHaveLength(0);
   });
+
+  test.each([...PACKING_POLICIES])(
+    "%s: the budget a short pack names holds both lanes and the attention block",
+    (packingPolicy) => {
+      writeMixedVault();
+      writeRetired("older", { tier: "peripheral", created_at: "2025-12-01T00:00:00Z" });
+      listAttentionFlows(vault); // bootstraps the default flow fixtures
+      const run = (maxTokens: number) =>
+        packContext(
+          vault,
+          {
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            maxTokens,
+            packingPolicy,
+            attentionFlowIds: ["open-loops"],
+          },
+          defaultConfigPath(),
+          searchMembers,
+        );
+      const whole = run(10_000);
+      expect(whole.truncated).toBe(false);
+      expect(whole).not.toHaveProperty("minimumBudget");
+      expect(whole.items).toHaveLength(5);
+
+      // Every budget from the first that leaves the lanes a token up to
+      // the last that is one short names the same sum.
+      for (
+        let maxTokens = whole.packing!.reservedTokens + 1;
+        maxTokens < whole.tokensUsed;
+        maxTokens++
+      ) {
+        const short = run(maxTokens);
+        expect(short.truncated).toBe(true);
+        expect(short.minimumBudget).toBe(whole.tokensUsed);
+        expect(short.skipped.map((s) => s.path).toSorted()).toEqual(
+          whole.items
+            .filter((i) => !short.items.some((kept) => kept.id === i.id))
+            .map((i) => i.path)
+            .toSorted(),
+        );
+      }
+      const named = run(whole.tokensUsed);
+      expect(named.skipped).toEqual([]);
+      expect(named.truncated).toBe(false);
+    },
+  );
 
   test("the refusal names both lanes when both are empty", () => {
     // An empty vault: neither population has a candidate in reach.

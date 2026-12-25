@@ -45,6 +45,7 @@ const LEGACY_LABEL = "stored text: unverified provenance (no derivable stamps)";
 const AGENT_WORD = "zzagentoriginzz";
 const LEGACY_WORD = "zzlegacynostampzz";
 const OPERATOR_WORD = "zzoperatorclizz";
+const HANDOFF_WORD = "zzhandoffplacezz";
 const PRIVATE_WORD = "zzprivatereservedzz";
 
 interface SearchOut {
@@ -119,6 +120,11 @@ beforeEach(async () => {
   write("notes/agent.md", "origin_channel: mcp-tool\ntitle: Agent\n", AGENT_WORD);
   write("notes/legacy.md", "title: Legacy\n", LEGACY_WORD);
   write("notes/operator.md", "origin_channel: cli\ntitle: Operator\n", OPERATOR_WORD);
+  write(
+    "notes/handoff.md",
+    "title: Handoff\nworkspace_branch: feat/terns\nworkspace_device: dev-1\n",
+    HANDOFF_WORD,
+  );
   write(
     "notes/private.md",
     `title: Private\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n`,
@@ -230,6 +236,23 @@ describe("brain_search rows at remote reach", () => {
     );
   });
 
+  test("a handoff does not tell the checkout it was written in, in any answer with its text", async () => {
+    const answers = async (reach: TransportReach): Promise<string[]> => {
+      const out = await search(HANDOFF_WORD, reach, { disclosure: "cards" });
+      const chunkId = out.cards![0]!.chunk_id;
+      const full = await search("workspace_device", reach);
+      const expanded = await expandTool().handler(ctxFor(reach), { chunk_id: chunkId });
+      return [full, expanded].map((answer) => JSON.stringify(answer));
+    };
+    for (const answer of await answers(TRANSPORT_REACH.local)) {
+      expect(answer).toContain("workspace_device: dev-1");
+    }
+    for (const answer of await answers(TRANSPORT_REACH.remote)) {
+      expect(answer).toContain("title: Handoff");
+      expect(answer).not.toMatch(/workspace_|feat\/terns|dev-1/u);
+    }
+  });
+
   test("a withheld row is dropped exactly as before: no fence, no count", async () => {
     const local = await search(PRIVATE_WORD, TRANSPORT_REACH.local);
     const remote = await search(PRIVATE_WORD, TRANSPORT_REACH.remote);
@@ -240,12 +263,13 @@ describe("brain_search rows at remote reach", () => {
     expect(remote.total).toBe(0);
   });
 
-  test("no output schema change: the delivered row keeps the pre-wave field set", async () => {
+  test("the fence adds no field: the delivered row has the fields of every row", async () => {
     const remote = await search(AGENT_WORD, TRANSPORT_REACH.remote);
     const row = rowFor(remote, "notes/agent.md");
     expect(Object.keys(row).toSorted()).toEqual(
       [
         "content",
+        "dates",
         "endLine",
         "path",
         "reasons",

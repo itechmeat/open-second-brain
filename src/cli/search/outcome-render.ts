@@ -5,7 +5,9 @@
  */
 
 import { decisionModelSearchEnvelope } from "../../core/decision-model/answerable.ts";
+import { terminalLine } from "./helpers.ts";
 import type {
+  BrainSearchResult,
   DuplicatePassageLocation,
   ExplainRequest,
   SearchGroupsOf,
@@ -108,6 +110,36 @@ function duplicatesLine(pointers: ReadonlyArray<string>): ReadonlyArray<string> 
   return pointers.length > 0 ? [`    duplicates: ${pointers.join(", ")}`] : [];
 }
 
+/**
+ * Where a hit stands and when it is from, for a row and a card alike. No
+ * lines at all when the search was not asked for them.
+ */
+function detailLines(hit: Pick<BrainSearchResult, "headingPath" | "dates">): ReadonlyArray<string> {
+  const lines =
+    hit.headingPath !== undefined ? [`    section: ${terminalLine(hit.headingPath)}`] : [];
+  if (hit.dates !== undefined) {
+    const { filed, filed_source, authored, authored_source, content, content_source } = hit.dates;
+    const stated = [`filed ${filed} (${filed_source})`];
+    stated.push(
+      `authored ${authored}${authored_source !== undefined ? ` (${authored_source})` : ""}`,
+    );
+    if (content !== undefined) stated.push(`content ${content} (${content_source})`);
+    lines.push(`    dates: ${stated.join(BULLET)}`);
+  }
+  return lines;
+}
+
+/** What is dated before the start of the search; no lines when there is nothing. */
+function beforeWindowLines({ beforeWindow }: SearchOutcome): ReadonlyArray<string> {
+  if (beforeWindow === undefined) return [];
+  const entries = beforeWindow.map(
+    ({ path, title, date, source, origin }) =>
+      `    ${date} (${source})${BULLET}${terminalLine(path)}` +
+      `${title !== null ? `${BULLET}${terminalLine(title)}` : ""}${originSuffix(origin)}`,
+  );
+  return ["dated before the window:", ...entries, ""];
+}
+
 /** Cross-vault origin label, appended only when the hit carries one. */
 function originSuffix(origin: string | undefined): string {
   return origin !== undefined ? `${BULLET}${origin}` : "";
@@ -157,6 +189,8 @@ export function jsonForOutcome(
       // Conversation chronology (S1): present only for a note carrying an
       // authored_at instant, so the shape stays byte-identical otherwise.
       ...(r.authoredAt !== undefined ? { authored_at: r.authoredAt } : {}),
+      ...(r.headingPath !== undefined ? { heading_path: r.headingPath } : {}),
+      ...(r.dates !== undefined ? { dates: r.dates } : {}),
       ...(r.origin !== undefined ? { origin: r.origin } : {}),
       ...(o.evidencePack ? { why_retrieved: r.reasons } : {}),
       document_id: r.documentId,
@@ -170,6 +204,7 @@ export function jsonForOutcome(
     })),
     warnings: o.warnings,
     total: o.total,
+    ...(o.beforeWindow !== undefined ? { before_window: o.beforeWindow } : {}),
     ...(o.cards ? { cards: o.cards.map(serializeSearchCard) } : {}),
     ...(o.evidencePack ? { evidence_pack: serializeEvidencePack(o.evidencePack) } : {}),
     ...(o.surface !== undefined ? { surface: o.surface } : {}),
@@ -330,6 +365,7 @@ export function renderOutcomeHuman(
     if (o.cards.length === 0) lines.push(noResultsLine(o, { describeRetrievalDegradation }));
     o.cards.forEach((c, i) => {
       lines.push(`[${i + 1}] ${c.pointer}${BULLET}${c.score.toFixed(2)}${originSuffix(c.origin)}`);
+      lines.push(...detailLines(c));
       lines.push(`    ${c.snippet}`);
       lines.push(`    expand: o2b search expand --chunk ${c.chunkId}`);
       if (verbose && c.reasons.length > 0) lines.push(`    why: ${c.reasons.join(", ")}`);
@@ -338,6 +374,7 @@ export function renderOutcomeHuman(
       lines.push(...duplicatesLine(c.duplicatePointers ?? []));
       lines.push("");
     });
+    lines.push(...beforeWindowLines(o));
     for (const w of o.warnings) lines.push(`warning: ${w}`);
     if (options.explain)
       lines.push(...explainLines(o, options, { retrievalTraceUnavailableReason }, laneTiming));
@@ -362,6 +399,7 @@ export function renderOutcomeHuman(
           ? `${BULLET}kw=${r.keywordScore.toFixed(2)} sem=${r.semanticScore.toFixed(2)} link=${r.linkBoost.toFixed(2)} rec=${r.recencyBoost.toFixed(2)}`
           : ""),
     );
+    lines.push(...detailLines(r));
     lines.push(
       `    ${hitSnippet(r.content, query, { alignToCodePointStart, windowStartWithin, matchOffset, markWindow, ELLIPSIS })}`,
     );
@@ -381,6 +419,7 @@ export function renderOutcomeHuman(
     );
     lines.push("");
   });
+  lines.push(...beforeWindowLines(o));
   for (const w of o.warnings) lines.push(`warning: ${w}`);
   if (options.explain)
     lines.push(...explainLines(o, options, { retrievalTraceUnavailableReason }, laneTiming));

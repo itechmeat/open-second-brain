@@ -165,6 +165,9 @@ export function buildCacheKey(
     // `full` outcome must not collide. Folded in only for `cards`, so the
     // default `full` key (and every pre-D3 cached row) stays byte-identical.
     disclosure: opts.disclosure === DISCLOSURE_MODE.cards ? DISCLOSURE_MODE.cards : undefined,
+    // The section and the dates of each hit are part of the stored answer.
+    // Folded in only when asked for, so every other key stays as it was.
+    details: opts.details === true ? true : undefined,
     // Match mode partitions the cache: an `any` (OR) outcome holds rows
     // the strict `all` default drops. Folded in only for `any`, so the
     // default key (and every row cached before the mode existed) stays
@@ -203,13 +206,14 @@ export function getCachedOutcome(
   generation: string,
   ttlMs: number,
   nowMs: number,
-): SearchOutcome | null {
+): CachedOutcome | null {
   const row = store.queryCacheGet(key);
   if (!row) return null;
   if (row.generation !== generation) return null;
   if (nowMs - row.createdAt > ttlMs) return null;
   try {
-    const parsed = JSON.parse(row.payload) as SearchOutcome;
+    const { rankedInstants, ...parsed } = JSON.parse(row.payload) as SearchOutcome &
+      Pick<CachedOutcome, "rankedInstants">;
     // A row written before `idfWeightedCoverage` existed carries no match
     // quality, and a hit that served one would hand every downstream
     // confidence threshold `undefined` to compare against - the silent
@@ -221,10 +225,19 @@ export function getCachedOutcome(
     for (const r of parsed.results) Object.freeze(r);
     Object.freeze(parsed.results);
     Object.freeze(parsed.warnings);
-    return Object.freeze(parsed);
+    return { outcome: Object.freeze(parsed), rankedInstants };
   } catch {
     return null;
   }
+}
+
+/**
+ * A cached outcome, and what its ranking knew of the authoring instants of its
+ * rows (`openInstantsOf`); undefined when it was computed at local reach.
+ */
+export interface CachedOutcome {
+  readonly outcome: SearchOutcome;
+  readonly rankedInstants: string | undefined;
 }
 
 /** Serialize and store an outcome under the current generation. */
@@ -232,8 +245,8 @@ export function putCachedOutcome(
   store: Store,
   key: string,
   generation: string,
-  outcome: SearchOutcome,
+  { outcome, rankedInstants }: CachedOutcome,
   nowMs: number,
 ): void {
-  store.queryCachePut(key, generation, JSON.stringify(outcome), nowMs);
+  store.queryCachePut(key, generation, JSON.stringify({ ...outcome, rankedInstants }), nowMs);
 }

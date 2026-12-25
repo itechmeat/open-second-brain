@@ -151,7 +151,7 @@ test("store records a read-only origin ranks first do not take its notes' slots"
   );
   addRecallSource(configPath, fx.vault, "team", external);
 
-  const outcome = await searchAcrossVaults(configPath, fx.vault, {
+  const kittiwakes = {
     searchOperations,
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
@@ -159,7 +159,16 @@ test("store records a read-only origin ranks first do not take its notes' slots"
     query: "kittiwake",
     limit: 2,
     transportReach: TRANSPORT_REACH.local,
-  });
+  };
+  const outcome = await searchAcrossVaults(configPath, fx.vault, kittiwakes);
   const answered = outcome.results.map((r) => `${r.origin} ${r.path}`);
   expect(answered).toEqual(["source/team Brain/notes/external.md"]);
+  // Nor do they take its slots among the notes from before a window.
+  const dated = await searchAcrossVaults(configPath, fx.vault, {
+    ...kittiwakes,
+    since: "2999-01-01",
+  });
+  expect(dated.beforeWindow?.map((n) => `${n.origin} ${n.path}`)).toEqual([
+    "source/team Brain/notes/external.md",
+  ]);
 });

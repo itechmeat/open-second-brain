@@ -622,3 +622,15 @@ export function ageDaysFromIso(iso: string | null | undefined, now: Date): numbe
   const deltaMs = now.getTime() - ts;
   return deltaMs / (24 * 60 * 60 * 1000);
 }
+
+/**
+ * The frontmatter fields in which a page keeps the state of the checkout it
+ * was written in, by the name of the value. They are told on this machine
+ * only: a listing below local reach leaves them out.
+ */
+export const CHECKOUT_FIELDS = {
+  repository: "workspace_repository",
+  branch: "workspace_branch",
+  commit: "workspace_commit",
+  device: "workspace_device",
+} as const;

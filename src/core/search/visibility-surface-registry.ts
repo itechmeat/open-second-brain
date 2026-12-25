@@ -154,6 +154,18 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "byte-identical at local reach.",
   },
   {
+    surface: "brain_search_fields",
+    kind: K.mcpTool,
+    category: C.covered,
+    reason:
+      "listProperties() and listComments() (core/search/annotations.ts) ask the search pipeline's " +
+      "own pool filters (admitIndexRefs) which notes the caller may see before one property or " +
+      "comment is counted, with the visibility, agent_scope, session_scope and project_scope " +
+      "arguments brain_search takes, so a withheld note changes no key, value, count or total. " +
+      "Below local reach a private region of an open note lends no property value and no comment " +
+      "text, and the text of a comment is fenced through the same shaper as a hit.",
+  },
+  {
     surface: "second_brain_query",
     kind: K.mcpTool,
     category: C.covered,
@@ -1332,6 +1344,23 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "hydration brain_search_expand uses - and passes CLI_TRANSPORT_REACH, so the operator's own " +
       "shell is answered in full by decision rather than by omission. Its --visibility and " +
       "--agent-scope flags reach the same pool filters `search query` runs.",
+  },
+  {
+    surface: "search properties",
+    kind: K.cliVerb,
+    category: C.covered,
+    reason:
+      "src/cli/search/verbs/annotations.ts calls listProperties(), the listing of " +
+      "brain_search_fields, at CLI_TRANSPORT_REACH, and its --visibility, --agent-scope, " +
+      "--session-scope and --project-scope flags reach the same pool filters `search query` runs.",
+  },
+  {
+    surface: "search comments",
+    kind: K.cliVerb,
+    category: C.covered,
+    reason:
+      "src/cli/search/verbs/annotations.ts calls listComments(), the listing of " +
+      "brain_search_fields, at CLI_TRANSPORT_REACH, with the scope flags `search properties` takes.",
   },
   {
     surface: "brain backlinks",

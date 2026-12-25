@@ -32,4 +32,5 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
   { tool: "brain_search_expand", from: SEARCH_TOOLS, position: 116 },
   { tool: "brain_eval", from: SEARCH_TOOLS, position: 117 },
   { tool: "brain_file_context", from: SEARCH_TOOLS, position: 118 },
+  { tool: "brain_search_fields", from: SEARCH_TOOLS, position: 129 },
 ];

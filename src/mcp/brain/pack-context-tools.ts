@@ -460,9 +460,12 @@ export async function toolBrainContextPack(
     })),
     skipped: report.skipped.map((s) => ({
       id: s.id,
+      path: s.path,
       tokens: s.tokens,
       reason: s.reason,
     })),
+    ...(report.truncated !== undefined ? { truncated: report.truncated } : {}),
+    ...(report.minimumBudget !== undefined ? { minimum_budget: report.minimumBudget } : {}),
     ...(report.receiptId ? { receipt_id: report.receiptId } : {}),
     ...(report.telemetryId ? { telemetry_id: report.telemetryId } : {}),
     ...(report.lanes ? { lanes: report.lanes } : {}),

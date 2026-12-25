@@ -24,7 +24,7 @@ import {
   type SearchGroupsOf,
   type SearchOutcome,
 } from "../core/search/index.ts";
-import { PRIVATE_REGION_PLACEHOLDER, withoutPrivateParts } from "../core/redactor.ts";
+import { PRIVATE_REGION_PLACEHOLDER } from "../core/redactor.ts";
 import { type FrontmatterCache, pageTextAt } from "../core/sources/provenance/reach-read.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH, normToken } from "../core/paths/index.ts";
 import { rethrowVaultUnreadable } from "./vault-unreachable.ts";
@@ -33,7 +33,9 @@ import {
   resolveRecallAdequacyThresholds,
   resolveRecallGateTelemetry,
 } from "../core/config.ts";
-import { deliveryView, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
+import { CURSOR_SCHEMA, cursorOffsetArg } from "./brain/pagination.ts";
+import { deliveryView, textFromAfar, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
+import { encodeOffsetCursor } from "../core/answers/offset-cursor.ts";
 import { LOCAL_ORIGIN, MissingOperationError } from "../core/paths/index.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
@@ -135,6 +137,20 @@ export const SEARCH_NEGATIVE_STATES: ReadonlyArray<NegativeRecallState> = Object
   NEGATIVE_RECALL_STATE.unknown,
 ]);
 
+/** The dates of a hit, the same on a row and on a card. */
+const HIT_DATES_SCHEMA = {
+  type: "object",
+  required: ["filed", "filed_source", "authored"],
+  properties: {
+    filed: { type: "string" },
+    filed_source: { type: "string" },
+    authored: { type: "string" },
+    authored_source: { type: "string" },
+    content: { type: "string" },
+    content_source: { type: "string" },
+  },
+} as const;
+
 const SEARCH_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
   type: "object",
   required: ["results", "warnings", "total"],
@@ -166,6 +182,8 @@ const SEARCH_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
           searchType: { type: "string" },
           reasons: { type: "array", items: { type: "string" } },
           authoredAt: { type: "integer" },
+          headingPath: { type: "string" },
+          dates: HIT_DATES_SCHEMA,
           score_breakdown: {
             type: "object",
             properties: {
@@ -259,6 +277,8 @@ const SEARCH_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
           // undeclared field would validate silently and stay invisible
           // to a caller reading the contract.
           duplicate_pointers: { type: "array", items: { type: "string" } },
+          heading_path: { type: "string" },
+          dates: HIT_DATES_SCHEMA,
         },
       },
     },
@@ -287,6 +307,21 @@ const SEARCH_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
     // SearchOutcome.total, and in docs/mcp.md.
     total: { type: "integer" },
     recall_hint: { type: "string" },
+    before_window: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["path", "title", "date", "source"],
+        properties: {
+          path: { type: "string" },
+          // Unconstrained for the reason a result's title is.
+          title: {},
+          date: { type: "string" },
+          source: { type: "string" },
+          origin: { type: "string" },
+        },
+      },
+    },
     evidence_pack: { type: "object" },
     decision_model: {
       type: "object",
@@ -779,7 +814,7 @@ async function foreignBodies(
   return (text, { path, origin }) => {
     if (origin === undefined || origin === LOCAL_ORIGIN) return text;
     const page = pageOf(path, origin);
-    return page === null ? PRIVATE_REGION_PLACEHOLDER : withoutPrivateParts(text, page);
+    return page === null ? PRIVATE_REGION_PLACEHOLDER : textFromAfar(text, page);
   };
 }
 
@@ -1079,15 +1114,7 @@ async function toolBrainSearch(
   const degreeFilters = parseDegreeArgument(args["degree"], { parseDegreePredicate });
   const visibility = parseVisibilityArgument(args["visibility"]);
   const agentScope = coerceAgentScope(ctx, args, false);
-  const sessionScope = coerceStringOptional(args, "session_scope", 128);
-  const projectScope = coerceStringOptional(args, "project_scope", 128);
-  const scope =
-    sessionScope !== undefined || projectScope !== undefined
-      ? {
-          ...(sessionScope !== undefined ? { session: sessionScope } : {}),
-          ...(projectScope !== undefined ? { project: projectScope } : {}),
-        }
-      : undefined;
+  const scope = coerceSearchScope(args);
   const reinforce = parseReinforceArgument(args["reinforce"]);
 
   const config = resolveSearchConfig({
@@ -1126,6 +1153,7 @@ async function toolBrainSearch(
     ...(matchMode !== undefined ? { matchMode } : {}),
     ...(profile !== undefined ? { profile } : {}),
     ...(disclosure === DISCLOSURE_MODE.cards ? { disclosure } : {}),
+    details: true,
     ...(properties !== undefined ? { properties } : {}),
     ...(kind !== undefined ? { kind } : {}),
     ...(degreeFilters !== undefined ? { degreeFilters } : {}),
@@ -1275,6 +1303,8 @@ async function toolBrainSearch(
       // Conversation chronology (S1): present only for a note carrying an
       // authored_at instant, so the shape stays byte-identical otherwise.
       ...(r.authoredAt !== undefined ? { authoredAt: r.authoredAt } : {}),
+      ...(r.headingPath !== undefined ? { headingPath: r.headingPath } : {}),
+      ...(r.dates !== undefined ? { dates: r.dates } : {}),
       ...(explain ? { score_breakdown: projectScoreBreakdown(r) } : {}),
       ...(r.trust !== undefined ? { trust: r.trust } : {}),
       ...(r.origin !== undefined ? { origin: r.origin } : {}),
@@ -1297,6 +1327,7 @@ async function toolBrainSearch(
       : {}),
     warnings: outcome.warnings,
     total: outcome.total,
+    ...(outcome.beforeWindow !== undefined ? { before_window: outcome.beforeWindow } : {}),
     ...(outcome.evidencePack ? { evidence_pack: serializeEvidencePack(outcome.evidencePack) } : {}),
     ...(recallHint !== null ? { recall_hint: recallHint } : {}),
     // Summary-search router (t_7b96f242): advisory routing hint, present
@@ -2044,6 +2075,9 @@ function coerceIntInRange(
   return raw;
 }
 
+/** The longest `section` an expand takes: a card's heading path in characters of two UTF-16 units. */
+const SECTION_MAX_CHARS = 480;
+
 const SEARCH_EXPAND_INPUT_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
@@ -2062,6 +2096,12 @@ const SEARCH_EXPAND_INPUT_SCHEMA: Record<string, unknown> = {
       type: "string",
       maxLength: 32,
       description: "Pagination cursor returned as next_cursor by a prior expand call.",
+    },
+    section: {
+      type: "string",
+      maxLength: SECTION_MAX_CHARS,
+      description:
+        "The heading_path of the card: return that section with its subsections, not the whole note.",
     },
     agent_scope: AGENT_SCOPE_SCHEMA,
     visibility: {
@@ -2141,12 +2181,12 @@ async function toolBrainSearchExpand(
   }
   const rawLimit = coerceIntInRange(args, "raw_limit", 1, MCP_LIMIT_MAX);
   const cursor = coerceStringOptional(args, "cursor", 32);
+  const section = coerceStringOptional(args, "section", SECTION_MAX_CHARS);
   const expandScope = coerceAgentScope(ctx, args, false);
   // The same visibility and session/project arguments brain_search takes,
   // parsed the same way: the drill-down withholds what that search did.
   const visibility = parseVisibilityArgument(args["visibility"]);
-  const sessionScope = coerceStringOptional(args, "session_scope", 128);
-  const projectScope = coerceStringOptional(args, "project_scope", 128);
+  const scope = coerceSearchScope(args);
   const { resolveSearchConfig, withTimeout, expandHit } = await (
     await import("../core/search/index.ts")
   )
@@ -2167,16 +2207,10 @@ async function toolBrainSearchExpand(
         transportReach: contextReach(ctx),
         ...(expandScope !== undefined ? { agentScope: expandScope } : {}),
         ...(visibility !== undefined ? { visibility } : {}),
-        ...(sessionScope !== undefined || projectScope !== undefined
-          ? {
-              scope: {
-                ...(sessionScope !== undefined ? { session: sessionScope } : {}),
-                ...(projectScope !== undefined ? { project: projectScope } : {}),
-              },
-            }
-          : {}),
+        ...(scope !== undefined ? { scope } : {}),
         ...(rawLimit !== undefined ? { rawLimit } : {}),
         ...(cursor !== undefined ? { cursor } : {}),
+        ...(section !== undefined ? { section } : {}),
       }),
       SEARCH_TIMEOUT_MS,
       searchTimeoutError,
@@ -2219,6 +2253,222 @@ async function toolBrainSearchExpand(
     })),
     next_cursor: result.next_cursor,
   };
+}
+
+const AS_IN_SEARCH = "As in brain_search.";
+
+/**
+ * Longest value a listing gives, in code points, and longest `key` or `text`
+ * it takes, where a character outside the basic plane counts twice.
+ */
+const FIELDS_TEXT_MAX = 512;
+
+const SEARCH_FIELDS_INPUT_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    list: { type: "string", enum: ["properties", "comments"], description: "What to list." },
+    key: {
+      type: "string",
+      maxLength: FIELDS_TEXT_MAX,
+      description: "properties: list every value of this key.",
+    },
+    min_count: {
+      type: "integer",
+      minimum: 1,
+      description: "properties: only values on at least this many pages.",
+    },
+    text: {
+      type: "string",
+      maxLength: FIELDS_TEXT_MAX,
+      description: "comments: only those that hold this exact text.",
+    },
+    limit: {
+      type: "integer",
+      minimum: 1,
+      maximum: MCP_LIMIT_MAX,
+      description: "Entries per page (default 50).",
+    },
+    cursor: CURSOR_SCHEMA,
+    visibility: { type: "array", items: { type: "string" }, description: AS_IN_SEARCH },
+    agent_scope: { type: "string", description: AS_IN_SEARCH },
+    session_scope: { type: "string", description: AS_IN_SEARCH },
+    project_scope: { type: "string", description: AS_IN_SEARCH },
+  },
+  required: ["list"],
+  additionalProperties: false,
+};
+
+const SEARCH_FIELDS_OUTPUT_SCHEMA: NonNullable<ToolDefinition["outputSchema"]> = {
+  type: "object",
+  required: ["total", "next_cursor"],
+  properties: {
+    properties: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["key", "pages", "types", "values", "more_values"],
+        properties: {
+          key: { type: "string" },
+          pages: { type: "integer" },
+          types: { type: "array", items: { type: "string" } },
+          values: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["value", "count"],
+              properties: {
+                value: { type: "string" },
+                count: { type: "integer" },
+                cut: { type: "boolean" },
+              },
+            },
+          },
+          more_values: { type: "integer" },
+        },
+      },
+    },
+    comments: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["path", "line", "text"],
+        properties: {
+          path: { type: "string" },
+          line: { type: "integer" },
+          text: { type: "string" },
+        },
+      },
+    },
+    total: { type: "integer" },
+    // String cursor or null when the list is exhausted.
+    next_cursor: {},
+  },
+};
+
+/** The arguments of `brain_search_fields` that belong to one of its two lists. */
+const FIELDS_ARGUMENTS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  properties: ["key", "min_count"],
+  comments: ["text"],
+};
+
+/**
+ * `brain_search_fields`: the frontmatter keys and values a search can filter
+ * by, or the HTML comments of the notes. Read-only, over the notes a search
+ * of the same caller could return.
+ */
+async function toolBrainSearchFields(
+  ctx: ServerContext,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const list = coerceStr(args, "list", true);
+  if (list !== "properties" && list !== "comments") {
+    throw new MCPError(INVALID_PARAMS, "argument 'list' must be 'properties' or 'comments'");
+  }
+  for (const [owner, names] of Object.entries(FIELDS_ARGUMENTS)) {
+    const foreign =
+      owner === list ? undefined : names.find((name) => (args[name] ?? null) !== null);
+    if (foreign !== undefined) {
+      throw new MCPError(INVALID_PARAMS, `argument '${foreign}' needs list '${owner}'`);
+    }
+  }
+  const key = coerceStringOptional(args, "key", FIELDS_TEXT_MAX);
+  const text = coerceStringOptional(args, "text", FIELDS_TEXT_MAX);
+  const minCount = coerceIntInRange(args, "min_count", 1, Number.MAX_SAFE_INTEGER);
+  const limit = coerceIntInRange(args, "limit", 1, MCP_LIMIT_MAX);
+  const offset = cursorOffsetArg("brain_search_fields", args);
+  const agentScope = coerceAgentScope(ctx, args, false);
+  const visibility = parseVisibilityArgument(args["visibility"]);
+  const scope = coerceSearchScope(args);
+  const { resolveSearchConfig, withTimeout, listProperties, listComments } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "text", "annotations");
+  const config = resolveSearchConfig({
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    vault: ctx.vault,
+    configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+  });
+  const input = {
+    transportReach: contextReach(ctx),
+    offset,
+    ...(limit !== undefined ? { limit } : {}),
+    ...(agentScope !== undefined ? { agentScope } : {}),
+    ...(visibility !== undefined ? { visibility } : {}),
+    ...(scope !== undefined ? { scope } : {}),
+    // Ends the reading as well, not only the wait for it.
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+  };
+  const answer = async (): Promise<Record<string, unknown>> => {
+    if (list === "comments") {
+      const found = await listComments(config, {
+        ...input,
+        ...(text !== undefined ? { text } : {}),
+      });
+      const delivery = storedTextDelivery(ctx);
+      return {
+        comments: found.comments.map((c) => ({ ...c, text: delivery.shape(c.text, c.path) })),
+        ...pageEnd(found),
+      };
+    }
+    const found = await listProperties(config, {
+      ...input,
+      ...(key !== undefined ? { key } : {}),
+      ...(minCount !== undefined ? { minCount } : {}),
+    });
+    return {
+      properties: found.properties.map(({ moreValues, values, ...p }) => ({
+        ...p,
+        values: values.map(boundedValue),
+        more_values: moreValues,
+      })),
+      ...pageEnd(found),
+    };
+  };
+  try {
+    return await withTimeout(answer(), SEARCH_TIMEOUT_MS, searchTimeoutError);
+  } catch (e) {
+    if (e instanceof SearchError) throw searchErrorToMcp(e);
+    if (e instanceof MCPError) throw e;
+    if (input.signal.aborted) throw searchTimeoutError(SEARCH_TIMEOUT_MS);
+    rethrowVaultUnreadable(e);
+    throw new MCPError(INTERNAL_ERROR, e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** A value over {@link FIELDS_TEXT_MAX} is prose and no filter: its beginning, marked as cut. */
+function boundedValue(entry: { readonly value: string; readonly count: number }): {
+  readonly value: string;
+  readonly count: number;
+  readonly cut?: true;
+} {
+  if (entry.value.length <= FIELDS_TEXT_MAX) return entry;
+  const points = [...entry.value];
+  if (points.length <= FIELDS_TEXT_MAX) return entry;
+  return { ...entry, value: points.slice(0, FIELDS_TEXT_MAX).join(""), cut: true };
+}
+
+/** The session and project a search is asked for, `undefined` when it names neither. */
+function coerceSearchScope(
+  args: Record<string, unknown>,
+): { readonly session?: string; readonly project?: string } | undefined {
+  const session = coerceStringOptional(args, "session_scope", 128);
+  const project = coerceStringOptional(args, "project_scope", 128);
+  if (session === undefined && project === undefined) return undefined;
+  return {
+    ...(session !== undefined ? { session } : {}),
+    ...(project !== undefined ? { project } : {}),
+  };
+}
+
+function pageEnd(listing: { readonly total: number; readonly nextOffset: number | null }): {
+  readonly total: number;
+  readonly next_cursor: string | null;
+} {
+  const { total, nextOffset } = listing;
+  return { total, next_cursor: nextOffset === null ? null : encodeOffsetCursor(nextOffset) };
 }
 
 export const SEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
@@ -2288,6 +2538,16 @@ export const SEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
     outputSchema: FILE_CONTEXT_OUTPUT_SCHEMA,
     previewBudget: MCP_PREVIEW_BUDGET,
     handler: toolBrainFileContext,
+  },
+  {
+    name: "brain_search_fields",
+    kind: "read",
+    description:
+      "List the frontmatter keys brain_search can filter by, with types, values and page counts, or the HTML comments of notes with path and line. A value marked `cut` is only its beginning. Notes only, no store records.",
+    inputSchema: SEARCH_FIELDS_INPUT_SCHEMA,
+    outputSchema: SEARCH_FIELDS_OUTPUT_SCHEMA,
+    previewBudget: MCP_PREVIEW_BUDGET,
+    handler: toolBrainSearchFields,
   },
 ]);
 

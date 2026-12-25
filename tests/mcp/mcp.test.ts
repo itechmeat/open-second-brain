@@ -301,6 +301,7 @@ describe("tool listing", () => {
         "brain_recall_gate",
         "brain_search",
         "brain_search_expand",
+        "brain_search_fields",
         "brain_eval",
         "brain_file_context",
         // Session Knowledge Synthesis Suite (v1.11.0).

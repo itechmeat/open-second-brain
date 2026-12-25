@@ -1493,6 +1493,7 @@ search reindex
   flag --format string
   flag --self-heal string
   flag --unrecorded boolean
+  flag --skip-unreadable boolean
   flag --json boolean inherited
 search watch
   summary Watch the vault and incrementally sync the index on .md edits
@@ -1513,6 +1514,17 @@ search provider
   flag --json boolean inherited
 search expand
   summary Drill a search card into the fuller note and its raw chunk transcript
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --chunk string
+  flag --raw-limit string
+  flag --cursor string
+  flag --section string
+  flag --agent-scope string
+  flag --visibility string-array
+  flag --session-scope string
+  flag --project-scope string
   flag --json boolean inherited
 search focus
   summary Set, show, or clear the session recall focus bias
@@ -1572,6 +1584,33 @@ search vector-backfill
   flag --json boolean inherited
 search event-anchor-backfill
   summary Resolve event anchors for indexed documents that have none (dry-run unless --apply)
+  flag --json boolean inherited
+search properties
+  summary List the frontmatter keys of the notes (no store records) a search can filter by, with types, values and page counts (--key lists every value of one key)
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --visibility string-array
+  flag --agent-scope string
+  flag --session-scope string
+  flag --project-scope string
+  flag --limit string
+  flag --cursor string
+  flag --key string
+  flag --min-count string
+  flag --json boolean inherited
+search comments
+  summary List path, line and text of the HTML comments in the notes (no store records), outside code fences (--text keeps those that hold a text)
+  flag --vault string
+  flag --config string
+  flag --db string
+  flag --visibility string-array
+  flag --agent-scope string
+  flag --session-scope string
+  flag --project-scope string
+  flag --limit string
+  flag --cursor string
+  flag --text string
   flag --json boolean inherited
 vault
   summary Vault scope and profile verbs

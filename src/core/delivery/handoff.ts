@@ -23,7 +23,12 @@ import { formatFrontmatter } from "../vault.ts";
 import { assertLaneWrite, withHeldFields, writeLanePage } from "../store/lane-pages.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { computeSourceStamp } from "../sources/freshness.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isoDate, isoSecond } from "../paths/index.ts";
+import {
+  CHECKOUT_FIELDS,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  isoDate,
+  isoSecond,
+} from "../paths/index.ts";
 import { pathIsInside, toPosix } from "../path-safety.ts";
 import { neutralizeSingleLine, resolveSessionScope } from "../text/index.ts";
 import type { SessionTurn } from "../paths/index.ts";
@@ -76,12 +81,7 @@ export interface HandoffNoteResult {
 }
 
 /** The frontmatter fields of {@link WriteHandoffNoteInput.workspace}. */
-const WORKSPACE_FIELDS = {
-  repository: "workspace_repository",
-  branch: "workspace_branch",
-  commit: "workspace_commit",
-  device: "workspace_device",
-} as const satisfies Record<keyof CheckoutState, string>;
+const WORKSPACE_FIELDS = CHECKOUT_FIELDS satisfies Record<keyof CheckoutState, string>;
 
 /** Where the session ran, as its page holds it. */
 const PLACE_FIELDS: ReadonlyArray<string> = ["project", ...Object.values(WORKSPACE_FIELDS)];

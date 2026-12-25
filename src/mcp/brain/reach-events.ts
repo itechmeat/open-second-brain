@@ -36,7 +36,12 @@ import {
 import { shapeStoredTextForDelivery } from "../../core/answers/delivery-shaping.ts";
 import { withoutPrivateParts } from "../../core/redactor.ts";
 import { pageTextAt } from "../../core/sources/provenance/reach-read.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
+import {
+  CHECKOUT_FIELDS,
+  matchFrontmatterBlock,
+  TRANSPORT_REACH,
+  type TransportReach,
+} from "../../core/paths/index.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
@@ -107,6 +112,22 @@ export function refWithheld(ctx: ServerContext): ((ref: string) => boolean) | un
   return (ref) => verdict(ref) === "withheld";
 }
 
+/** A line of front matter that holds a {@link CHECKOUT_FIELDS} value. */
+const CHECKOUT_LINE_RE = new RegExp(
+  `^(?:${Object.values(CHECKOUT_FIELDS).join("|")}):.*(?:\\n|$)`,
+  "gmu",
+);
+
+/**
+ * `text` of `page` for a reader below local reach: without what the page keeps
+ * in a private region, and without the state of the checkout in its front matter.
+ */
+export function textFromAfar(text: string, page: string): string {
+  const shown = withoutPrivateParts(text, page);
+  const head = page.slice(0, matchFrontmatterBlock(page)?.length ?? 0);
+  return head.search(CHECKOUT_LINE_RE) < 0 ? shown : shown.replace(CHECKOUT_LINE_RE, "");
+}
+
 /**
  * The delivery binding for one report-shaped request (delivery-trust,
  * lane A): the one object every report-shaped read shares for shaping
@@ -124,7 +145,8 @@ export function refWithheld(ctx: ServerContext): ((ref: string) => boolean) | un
  * fence's origin attribute naming the derived provenance. What the page
  * holds in a private region is taken out first: a body is often a slice
  * of its page, and only the page tells whether the slice starts or ends
- * inside a region.
+ * inside a region. So is the state of the checkout a page was written in, which
+ * is told on this machine only.
  *
  * The fence lives inside the field the text was read from, so no output
  * schema changes; a reference the request's view withholds never
@@ -161,7 +183,7 @@ export function deliveryView(
       // Windows separators a caller's spelling carries so the probe
       // names the same page on every host.
       const origin = pageOriginForDelivery(vault, posixRel(rel), cache);
-      return shapeStoredTextForDelivery(withoutPrivateParts(text, pageOf(posixRel(rel))), {
+      return shapeStoredTextForDelivery(textFromAfar(text, pageOf(posixRel(rel))), {
         treatment: storedTextTreatment(origin),
         origin: deliveryOriginLabel(origin),
       }).text;

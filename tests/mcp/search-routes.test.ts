@@ -54,6 +54,13 @@ const TOOLS: ReadonlyArray<{
     base: 1582,
   },
   {
+    name: "brain_search_fields",
+    args: { list: "properties" },
+    answer: { isError: false, code: null },
+    pin: 1095,
+    base: 1582,
+  },
+  {
     name: "brain_recall_gate",
     args: { prompt: "beta" },
     answer: { isError: false, code: null },

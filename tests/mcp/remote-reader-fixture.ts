@@ -88,7 +88,7 @@ const SHARED_TITLE = "Shared Widget Rule";
 
 /** A page of a lane kept by hand: it links, mentions a title and declares a type nobody knows. */
 const lanePage = (name: string): string =>
-  `---\nschema_type: undeclared-type\n---\n\n# ${name}\n\n[[pref-shared]] ${SHARED_TITLE} ${WORDS}\n`;
+  `---\nschema_type: undeclared-type\n---\n\n# ${name}\n\n[[pref-shared]] ${SHARED_TITLE} ${WORDS}\n<!-- to do -->\n`;
 
 /** A skill of the brain: what it says of itself stands in its body, so a region there would show. */
 const skillPage = (name: string): string =>

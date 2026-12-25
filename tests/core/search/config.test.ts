@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import type { SearchOptions } from "../../../src/core/search/types.ts";
-import { configFingerprint } from "../../../src/core/search/pipeline/cache-slot.ts";
+import {
+  configFingerprint,
+  probeQueryCache,
+} from "../../../src/core/search/pipeline/cache-slot.ts";
 import { buildCacheKey } from "../../../src/core/search/query-cache.ts";
 import { parseBenchPinnedKnobs } from "../../../src/cli/brain/verbs/bench.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -13,6 +16,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { reindexStartInput as cliReindexStartInput } from "../../../src/cli/helpers.ts";
 import { reindexStartInput as mcpReindexStartInput } from "../../../src/mcp/tool-contract.ts";
 import { reindexStartInput as hookReindexStartInput } from "../../../hooks/lib/hook-vault.ts";
+import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
@@ -772,4 +776,69 @@ test("a trust gate mode change re-keys the config fingerprint", () => {
   expect(configFingerprint(shadow)).not.toBe(configFingerprint(off));
   expect(configFingerprint(enforce)).not.toBe(configFingerprint(shadow));
   expect(configFingerprint(enforce)).not.toBe(configFingerprint(off));
+});
+
+// ── the rule for a long query in the cache key ───────────────────────────────
+
+/**
+ * The key a search is cached under, and the key it had before a long query
+ * was embedded by its question.
+ */
+function cacheKeysOf(
+  options: SearchOptions,
+  semantic: Parameters<typeof makeConfig>[0]["semantic"],
+  wantSemantic = true,
+): { readonly now: string; readonly before: string } {
+  const config = makeConfig({ vault: tmp, dbPath: join(tmp, "x.sqlite"), semantic });
+  const store = { corpusGeneration: () => "1", queryCacheGet: () => null };
+  const probe = probeQueryCache({
+    store: store as unknown as Parameters<typeof probeQueryCache>[0]["store"],
+    config,
+    opts: options,
+    limit: 10,
+    policy: { explicit: false, wantSemantic },
+    sessionFocus: null,
+    tuned: null,
+    planHash: "plan",
+    semanticLaneQuery: null,
+  });
+  if (probe.slot === null) throw new Error("cache probe returned no slot");
+  const effective = {
+    ...options,
+    limit: 10,
+    semantic: wantSemantic,
+    keywordOnly: false,
+    sessionFocus: null,
+  };
+  const states = `lw:off|act:off|tune:off|reinf:off|src:${config.vault}`;
+  return {
+    now: probe.slot.key,
+    before: buildCacheKey(effective, "plan", `${configFingerprint(config)}|${states}`),
+  };
+}
+
+test("an answer cached before the rule is not served for a query the rule shortens", () => {
+  const open = { enabled: true, provider: "openai-compat" as const, model: "acme/custom" };
+  const small = { ...open, inputWindowTokens: 16 };
+  const long = { query: `${"Read every note. ".repeat(40)}Which model did we choose?` };
+  const overWindow = { query: "Read every note. ".repeat(10) };
+  for (const [options, semantic] of [
+    [long, open],
+    [overWindow, small],
+  ] as const) {
+    const { now, before } = cacheKeysOf(options, semantic);
+    expect(now).not.toBe(before);
+  }
+});
+
+test("every other cached answer keeps its key", () => {
+  const open = { enabled: true, provider: "openai-compat" as const, model: "acme/custom" };
+  const long = { query: "Read every note. ".repeat(40) };
+  const short = { query: "x".repeat(499) };
+  const kept = [
+    cacheKeysOf(short, open),
+    cacheKeysOf({ query: "Read every note. ".repeat(10) }, open),
+    cacheKeysOf(long, open, false),
+  ];
+  for (const { now, before } of kept) expect(now).toBe(before);
 });

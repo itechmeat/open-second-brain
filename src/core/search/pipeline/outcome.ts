@@ -44,6 +44,7 @@ import type { TrustReceipts } from "./post-rank.ts";
 import type { Store } from "../store.ts";
 import type { BrainSearchResult } from "../search-result.ts";
 import type {
+  EarlierNote,
   QuerySurface,
   ResolvedSearchConfig,
   SearchOptionsBase,
@@ -231,6 +232,8 @@ export interface OutcomeInput {
    * an inert loop - keeps the outcome byte-identical to the pre-wave one.
    */
   readonly iterative?: SearchOutcomeIterative;
+  /** See {@link SearchOutcome.beforeWindow}; an empty list is left out. */
+  readonly beforeWindow?: ReadonlyArray<EarlierNote>;
 }
 
 export function buildSearchOutcome(input: OutcomeInput): SearchOutcome {
@@ -321,6 +324,7 @@ export function buildSearchOutcome(input: OutcomeInput): SearchOutcome {
     // wave): absent whenever the mode did nothing, so every no-marker
     // outcome serializes exactly as before.
     ...(input.iterative !== undefined ? { iterative: input.iterative } : {}),
+    ...((input.beforeWindow?.length ?? 0) > 0 ? { beforeWindow: input.beforeWindow } : {}),
   };
 
   // Progressive disclosure (D3): layer 1. When the caller opts into
