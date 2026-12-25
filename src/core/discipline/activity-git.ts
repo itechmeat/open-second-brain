@@ -2,6 +2,9 @@ import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
+import { gitFolderCall } from "../paths/index.ts";
+import { callerEnv } from "../runtime/index.ts";
+
 export interface ActivityWindow {
   readonly startUtc: Date;
   readonly endUtc: Date;
@@ -19,22 +22,23 @@ export function gitActivity(path: string, win: ActivityWindow): GitActivity | nu
   if (!existsSync(join(path, ".git"))) return null;
   const since = win.startUtc.toISOString();
   const until = win.endUtc.toISOString();
+  const call = gitFolderCall(
+    path,
+    [
+      "log",
+      `--since=${since}`,
+      `--until=${until}`,
+      "--no-merges",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--numstat",
+      "--pretty=tformat:__COMMIT__",
+    ],
+    callerEnv(),
+  );
   let raw: string;
   try {
-    raw = execFileSync(
-      "git",
-      [
-        "-C",
-        path,
-        "log",
-        `--since=${since}`,
-        `--until=${until}`,
-        "--no-merges",
-        "--numstat",
-        "--pretty=tformat:__COMMIT__",
-      ],
-      { encoding: "utf8" },
-    );
+    raw = execFileSync("git", call.args, { encoding: "utf8", env: call.env });
   } catch {
     // Surface git failure as `null` so the orchestrator can fall back to
     // mtime activity for this watched path. Returning zeros would mask a

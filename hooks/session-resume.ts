@@ -27,6 +27,7 @@
  */
 
 import {
+  callerLinkConfigPaths,
   promptMemoryDeferred,
   readDeviceId,
   resolveProjectResumeEnabled,
@@ -111,7 +112,7 @@ async function projectBlock(
   const target = resolveHookTarget();
   if (target === null) return null;
   const vault = target.hasVault ? target.vault : null;
-  const place = projectPlaceOf(cwd, vault);
+  const place = projectPlaceOf(cwd, vault, { configPaths: callerLinkConfigPaths() });
   if (place === null) return null;
 
   const [

@@ -11,7 +11,6 @@ import { appendSessionSummary } from "../../src/core/brain/session-summary.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { readDeviceId } from "../../src/core/config.ts";
 import { writeHandoffNote } from "../../src/core/delivery/handoff.ts";
-import { VAULT_POINTER_FILE } from "../../src/core/paths/index.ts";
 import { openProjectHistory } from "../../src/core/project-history/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
@@ -21,6 +20,7 @@ import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts
 import { checkout, commit, git } from "../helpers/checkout-fixture.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
+import { linkProject } from "../helpers/link-project.ts";
 import { homeEnv } from "../helpers/platform.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -181,7 +181,7 @@ for (const over of ["store", "vault"] as const) {
       const linked = join(env.parent, "linked");
       mkdirSync(plain);
       mkdirSync(linked);
-      writeFileSync(join(linked, VAULT_POINTER_FILE), JSON.stringify({ vault: env.vault }));
+      linkProject(linked, env.vault, env.configPath);
       await handoff(120, "the gate");
       expect(await Promise.all([start(plain), start(linked)])).toEqual([null, null]);
       await handoff(110, "the linked work", { project: "linked", dir: linked });
@@ -206,7 +206,7 @@ for (const over of ["store", "vault"] as const) {
     test("a project linked inside a repository is told only of the commits to its own folder", async () => {
       for (const name of ["alpha", "beta"]) {
         mkdirSync(join(app, name));
-        writeFileSync(join(app, name, VAULT_POINTER_FILE), JSON.stringify({ vault: env.vault }));
+        linkProject(join(app, name), env.vault, env.configPath);
         git(app, "add", "-A");
         git(app, "commit", "-q", "-m", `subject of ${name}`);
       }

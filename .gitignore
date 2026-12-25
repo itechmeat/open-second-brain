@@ -15,6 +15,7 @@ dist/
 # Node / Bun
 node_modules/
 .bun/
+.deps-install*
 
 # Local config and sandbox data
 .env

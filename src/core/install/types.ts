@@ -136,6 +136,8 @@ export interface ManifestEntry {
   readonly fallback_file?: string | null;
   /** SHA-256 of the last applied MCP payload (update orchestrator). */
   readonly payload_hash?: string;
+  /** SHA-256 of each text the adapter wrote, by its name there (`editedByHand` in `manifest.ts`). */
+  readonly written?: Readonly<Record<string, string>>;
   readonly origin?: InstallOrigin;
 }
 
@@ -180,6 +182,12 @@ export interface SessionPathsResult {
   readonly roots: ReadonlyArray<ResolvedSessionRoot>;
 }
 
+/** Another brain than the one asked about, and what its own record says of the host. */
+export interface OtherBrain {
+  readonly vault: string;
+  readonly entry: ManifestEntry;
+}
+
 export interface InstallAdapter {
   /**
    * Which runtime this adapter installs into.
@@ -199,6 +207,12 @@ export interface InstallAdapter {
   apply(plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult;
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult;
   verify(env: InstallEnv): VerifyResult;
+  /**
+   * The other brain the host works with now, when that brain has a record
+   * of the host too: an update leaves the host to it. A host without this
+   * member is not asked.
+   */
+  otherBrain?(env: InstallEnv): OtherBrain | undefined;
   /**
    * Where this runtime keeps its session logs, or `null` when it keeps
    * none.

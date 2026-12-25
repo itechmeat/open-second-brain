@@ -19,11 +19,12 @@ import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { VAULT_POINTER_FILE, VIEW_STATE_DIR } from "../../src/core/paths/index.ts";
+import { VIEW_STATE_DIR } from "../../src/core/paths/index.ts";
 import { deviceStateDirFor } from "../../src/core/store/store-paths.ts";
 import { readStoreId } from "../../src/core/store/store-inspect.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
+import { linkProject } from "../helpers/link-project.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { PROCESS_MARK_ENV, markedProcesses } from "../helpers/process-mark.ts";
 import { HOOKS_SINCE_RELEASE, RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
@@ -279,8 +280,8 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-resume",
     event: "SessionStart",
-    pin: 215,
-    base: 215,
+    pin: 219,
+    base: 219,
     route: "in a project",
     inProject: true,
     reaches: "src/core/project-history/resume/block.ts",
@@ -465,7 +466,7 @@ function noteTranscript(f: Fixture): string {
 function linkedFolder(f: Fixture): string {
   const folder = join(f.root, "app-one");
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, VAULT_POINTER_FILE), JSON.stringify({ vault: f.vault }));
+  linkProject(folder, f.vault, f.configPath);
   return folder;
 }
 

@@ -152,12 +152,19 @@ export function withOutdatedLine(
   return line + OUTDATED_LINE_SEPARATOR + fitHostContext(context, "", room, measure);
 }
 
-/** Writes the line as the hook's whole answer; nothing when there is no line. */
-export function writeOutdatedLineAlone(hookEventName: string, line: string | null): void {
-  if (line === null) return;
-  process.stdout.write(
-    JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: line } }) + "\n",
-  );
+/**
+ * Writes the line as the hook's whole answer, with what the host shows its
+ * user beside it; nothing when there is neither.
+ */
+export function writeOutdatedLineAlone(
+  hookEventName: string,
+  line: string | null,
+  forUser: { readonly systemMessage?: string } = {},
+): void {
+  if (line === null && forUser.systemMessage === undefined) return;
+  const answer =
+    line === null ? {} : { hookSpecificOutput: { hookEventName, additionalContext: line } };
+  process.stdout.write(JSON.stringify({ ...forUser, ...answer }) + "\n");
 }
 
 /** The file whose change can change the verdict: the record, else the root's manifest. */

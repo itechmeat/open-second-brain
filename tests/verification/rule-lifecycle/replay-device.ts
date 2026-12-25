@@ -39,6 +39,8 @@ export interface PrefWriteOptions {
   readonly slug?: string;
   readonly evidence?: number;
   readonly created?: string;
+  readonly status?: "confirmed" | "unconfirmed";
+  readonly until?: string;
 }
 
 export class Device {
@@ -89,7 +91,11 @@ export class Device {
     this.activate();
     const result = rules.writePreference(
       this.env.vault,
-      this.prefInput(slug, principle, opts.topic ?? "shared-topic", opts.scope),
+      {
+        ...this.prefInput(slug, principle, opts.topic ?? "shared-topic", opts.scope),
+        ...(opts.status !== undefined ? { status: opts.status } : {}),
+        ...(opts.until !== undefined ? { unconfirmed_until: opts.until } : {}),
+      },
       {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
@@ -104,7 +110,7 @@ export class Device {
 
   retire(
     slug: string,
-    reason: "stale-no-evidence" | "user-rejected",
+    reason: "stale-no-evidence" | "expired-unconfirmed" | "user-rejected",
     authority: "agent" | "model" | "human" = "agent",
     now = T2,
   ): void {
@@ -325,6 +331,8 @@ export interface PrefObservation {
   readonly wordsWinner: string;
   readonly reason: string;
   readonly principle: string;
+  readonly deadline: string;
+  readonly deadlineWinner: string;
   readonly subject: string;
   readonly subjectAuth: string;
   readonly subjectWinner: string;
@@ -391,6 +399,16 @@ export function observePref(
           ? state.fields["retired_reason"]
           : "-",
     principle: state === undefined ? "" : String(state.fields["topic"] ?? ""),
+    // A deadline means something only while the rule is on trial.
+    deadline:
+      state?.fields["status"] === "unconfirmed"
+        ? String(state.fields["unconfirmed_until"] ?? "-")
+        : "-",
+    deadlineWinner:
+      state?.fields["status"] === "unconfirmed"
+        ? (modelIds.get(winnerOf(state, "unconfirmed_until")) ??
+          winnerOf(state, "unconfirmed_until"))
+        : "-",
     subject: subjectValue,
     subjectAuth: subject?.authority ?? "none",
     subjectWinner:

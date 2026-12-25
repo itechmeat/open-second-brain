@@ -121,6 +121,7 @@ import { resolveHostScope, type HostDeviceInput } from "../src/core/brain/scope-
 import { readStandingRules } from "../src/core/rules/standing-rules.ts";
 import { ConfigReadError } from "../src/core/paths/index.ts";
 import {
+  callerLinkConfigPaths,
   defaultConfigPath,
   promptMemoryDeferred,
   readDeviceId,
@@ -273,7 +274,11 @@ function scopedEvidencePaths(
     }
     return readScopedRules(
       vault,
-      { project: projectKeyOf(workspaceDir, vault), harness: null, host: host.host },
+      {
+        project: projectKeyOf(workspaceDir, vault, { configPaths: callerLinkConfigPaths() }),
+        harness: null,
+        host: host.host,
+      },
       { platformDirsEnv: processDirsEnv(), maxChars, hostUnreadable: host.unreadable },
     ).files.map((file) => file.path);
   } catch {

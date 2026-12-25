@@ -42,6 +42,16 @@ Document: the same document, heading "Preferences".
 
 > A state record and a state copy carry no content: the preference fold reads only their state fields, and neither proposes that the preference exists, so neither creates a rule, brings back one a `preference-remove` removed, or keeps one alive without its words.
 
+The state read as one thing, the same heading:
+
+> A reader takes the state of a preference as one thing, since its fields can be held by records of different authorities. Three rules apply on top of the registers. They change what is read, never what is stored, and a state record or copy counts in them like any other record that offers the field.
+>
+> - A retirement ends with a later live version of the rule at its authority or above: a `preference-set` that sets `retired_at` to `null`, or one that names an `unconfirmed_until` time and a `created_at` no earlier than the second of the retirement's clock (for a retirement that wrote no `retired_at`). The status is then the one resolved among the records from that version on. A record below the authority of the retirement ends nothing, so an agent never brings back a rule its owner retired, and neither does a record without a status after it.
+>
+> - A retired preference takes a retire field (`retired_at`, `retired_reason`, `retired_by`, `superseded_by`, `user_rejected_reason`) that a register holds as `null` from the record that decides the status.
+>
+> - An `unconfirmed` preference has the deadline of the last record that sets the status `unconfirmed` together with an `unconfirmed_until`, at the authority of the record that decides the status or above, unless the register of `unconfirmed_until` was won since the present trial began. The trial began with the first record that sets the status `unconfirmed` after the last one that sets another status, both among the records at the authority of the record that decides the status or above; a later write of `unconfirmed` only repeats it. A state copy that names both the status and the deadline begins a trial of its own, since the records beside it may not show what ended the one before.
+
 Document: the same document, heading "Removal".
 
 > A tombstone takes an entity out of every read at once: `signal-removed` forgets a signal, `preference-remove` removes a preference (the fold then keeps no field of it, so neither the principle nor the prose `text` is read), and `lane-entry-remove` removes a lane entry.

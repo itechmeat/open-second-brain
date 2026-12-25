@@ -26,7 +26,7 @@
  */
 
 import { recordOriginOf, writerOrigin } from "../../../core/brain/record-origin.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { callerLinkConfigPaths, defaultConfigPath } from "../../../core/config.ts";
 import {
   backfillOutcome,
   compareDecisions,
@@ -139,7 +139,7 @@ export async function cmdBrainDecision(argv: string[]): Promise<number> {
           agent: explicitAgent ?? "",
           configPath: config,
           origin: {
-            ...recordOriginOf(process.cwd(), vault),
+            ...recordOriginOf(process.cwd(), vault, null, callerLinkConfigPaths()),
             ...writerOrigin({ env: process.env }),
           },
         });
@@ -511,7 +511,7 @@ export async function cmdBrainDecision(argv: string[]): Promise<number> {
           ...(explicitAgent ? { actor: explicitAgent } : {}),
           configPath: config,
           origin: {
-            ...recordOriginOf(process.cwd(), vault),
+            ...recordOriginOf(process.cwd(), vault, null, callerLinkConfigPaths()),
             ...writerOrigin({ env: process.env }),
           },
         });

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { openInstall } from "../../../src/core/install/index.ts";
 import { resolveBoardProject } from "../../../src/core/board/project-resolver.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { gitSandbox, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
@@ -40,7 +40,7 @@ function setup(prefix: string) {
   const sb = (sandbox = gitSandbox(prefix));
   const home = sb.path("home-of-test", true);
   const notes = sb.path("notes", true);
-  writeVaultPointer(notes, e.vault);
+  linkProject(notes, e.vault);
   const checkout = sb.repo("checkout-a");
   sb.git("checkout-a", "remote", "add", "origin", "https://example.invalid/org/atlas.git");
   sb.git("checkout-a", "worktree", "add", "-q", join(sb.root, "checkout-a-feature"));

@@ -17,4 +17,4 @@ REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd)
 . "$SCRIPT_DIR/_shared-forward.sh"
 o2b_shared_forward "$REPO_ROOT" mcp "$@"
 
-exec bun run "$REPO_ROOT/src/cli/main.ts" mcp "$@"
+exec bun run "${O2B_BUN_FLAGS[@]}" "$REPO_ROOT/src/cli/main.ts" mcp "$@"

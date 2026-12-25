@@ -580,6 +580,7 @@ describe("every caller", () => {
     expect([...new Set(callers.map(({ path }) => path))].toSorted()).toEqual([
       "src/cli/aider.ts",
       "src/cli/bootstrap/run.ts",
+      "src/cli/dispatch.ts",
       "src/cli/install/init-interactive.ts",
       "src/cli/install/install.ts",
       "src/cli/install/uninstall-target.ts",

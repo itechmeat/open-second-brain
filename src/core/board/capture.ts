@@ -246,6 +246,7 @@ export function captureItems(
   context: CaptureContext,
 ): CaptureAnswer {
   const boardHost = requireBoardHost(context.boardHost, "captureItems", [
+    "environment",
     "repositoryLayout",
     "sessions.detectAdapterFromHead",
     "view.configuredViewTargetDir",

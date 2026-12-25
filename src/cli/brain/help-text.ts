@@ -915,15 +915,28 @@ export const VERB_HELP: Record<string, string> = {
     "Serialise a whole-vault bank bundle (preferences + page graph + page\n" +
     "contracts + sources dashboard) to a schema-versioned JSON. Read-only.\n",
   "bank-import":
-    "usage: o2b brain bank-import <file> [--mode skip|overwrite|merge] [--agent <name>]\n" +
+    "usage: o2b brain bank-import <file> [--mode skip|overwrite|merge]\n" +
+    "                             [--trusted-restore] [--agent <name>]\n" +
     "                             [--vault <path>] [--json]\n" +
     "Reconstruct the page graph and the preferences from a bank bundle.\n" +
     "--mode governs the page graph; preferences restore through the audited\n" +
     "preference transaction and are governed by their revision, so a bundle\n" +
-    "behind the vault is refused per-row and named. Exits non-zero when any\n" +
-    "carried preference could not be restored. Page contracts and the sources\n" +
-    "dashboard are reported as carried-not-restored; an unsupported bundle\n" +
-    "schema fails loudly.\n",
+    "behind the vault is refused per-row and named.\n" +
+    "Without --trusted-restore a rule lands unconfirmed, unpinned, at low\n" +
+    "confidence, with a new trial period. A rule this brain holds as\n" +
+    "confirmed, in quarantine or pinned is not changed: with the same words\n" +
+    "it is listed as kept, with other words as failed. A rule you retired\n" +
+    "or that was tombstoned stays so and is listed as failed.\n" +
+    "--trusted-restore takes the status, pin and words of the bundle, as your\n" +
+    "own decision, for a backup you vouch for; an agent hands this command\n" +
+    "to the owner. A field that stays although the bundle gives no value for\n" +
+    "it is named. A rule you forgot in a brain on the store stays forgotten\n" +
+    "and is listed as failed.\n" +
+    "Let the sync finish first: an import does not know of a decision this\n" +
+    "machine has not received.\n" +
+    "Exits 1 when a carried preference failed; a kept one does not count.\n" +
+    "Page contracts and the sources dashboard are reported as\n" +
+    "carried-not-restored; an unsupported bundle schema fails loudly.\n",
   "okf-export":
     "usage: o2b brain okf-export --out <dir> [--vault <path>] [--force]\n" +
     "Write a portable Open Knowledge Format bundle: concepts/, queries/,\n" +
@@ -1670,8 +1683,9 @@ export const VERB_HELP: Record<string, string> = {
   project:
     "usage: o2b brain project <link|list|remove|status> [path] [--vault <path>] [--json]\n" +
     "Link a project directory to its owning vault via a .o2b-vault.json pointer.\n" +
-    "resolveVault honours the nearest pointer above the working directory\n" +
-    "(VAULT_DIR still wins). status reports resolution mode and registry health.\n",
+    "The nearest pointer at or above the working directory names the vault, and\n" +
+    "only one linked on this machine counts (VAULT_DIR still wins). status\n" +
+    "reports resolution mode, a pointer that is not used, and registry health.\n",
   source:
     "usage: o2b brain source <add|list|remove> [path|alias] [--alias <name>] [--vault <path>] [--json]\n" +
     "Read-only recall sources of the active vault. add validates self-links,\n" +

@@ -7,7 +7,12 @@
 import { recordOriginOf, writerOrigin, type RecordOrigin } from "../../core/brain/record-origin.ts";
 import { isAbsolute, relative, resolve } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
-import { resolveTimezone, defaultConfigPath, readDeviceId } from "../../core/config.ts";
+import {
+  callerLinkConfigPaths,
+  resolveTimezone,
+  defaultConfigPath,
+  readDeviceId,
+} from "../../core/config.ts";
 import type { CheckoutState } from "../../core/project-history/index.ts";
 import type { RecallTelemetryOptions } from "../../core/search/index.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
@@ -382,7 +387,7 @@ export function contextRecordOrigin(ctx: ServerContext, session?: string | null)
   // the host started this server for.
   const ownSession = ctx.reach === TRANSPORT_REACH.local && ctx.requestIdentity === undefined;
   return {
-    ...recordOriginOf(workspaceDir, contextVault(ctx), session),
+    ...recordOriginOf(workspaceDir, contextVault(ctx), session, callerLinkConfigPaths()),
     ...(ownSession
       ? writerOrigin({ env: callerEnv(), harness: ctx.ruleScope?.harness ?? null })
       : {}),

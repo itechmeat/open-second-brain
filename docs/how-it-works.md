@@ -747,14 +747,16 @@ or the packager wrote, never from anything a caller names about itself:
 
 - **Project:** the one project rule (see [topics.md](topics.md), "A
   project's identity"): the nearest `.o2b-vault.json` pointer found from
-  the workspace directory (the pointer `o2b brain project link` writes),
-  by its `project` field or its basename, else the git repository the
+  the workspace directory (the pointer `o2b brain project link` writes,
+  where this machine holds the link), by its `project` field or its
+  basename, else the git repository the
   directory is in, by its network remote's repository name or its main
   folder. The hook uses the
   payload's `cwd` (else its own working directory), the MCP server the
   directory it was started in.
   Only a pointer that names the vault serving the session counts: a
-  pointer naming another vault, or one that cannot be read, is skipped
+  pointer naming another vault, one that cannot be read, or one that only
+  came with the project is skipped
   and the walk continues upward. A folder under no such pointer and in
   no repository matches no project file.
 - **Harness:** the `--harness <id>` option of `o2b mcp`, falling back to
@@ -1881,7 +1883,8 @@ volunteers.
 Workspace reach: a `.o2b-vault.json` pointer file written by
 `o2b brain project link` binds any project directory (repo, monorepo
 package, worktree) to its owning vault; `resolveVault` walks up from
-the working directory and honours the nearest pointer after the
+the working directory and follows the nearest pointer linked on this
+machine (one that came with the project counts as absent) after the
 `VAULT_DIR` env override and before the profile chain, so commands run
 from a linked tree resolve the right Brain with zero per-command
 flags. External vaults attach as read-only recall sources
@@ -2284,7 +2287,8 @@ group of its own and can still be split across search chunks.
 
 The redactor does not catch everything in a cell. It replaces whole
 columns under a credential-named header, `key=value` and `key: value`
-pairs, JSON entries, Bearer tokens, JWTs, private regions and URL
+pairs, JSON entries, Bearer tokens, JWTs, login cookies (a `Cookie:` or
+`Set-Cookie:` header, curl's `-b` and `--cookie`), private regions and URL
 userinfo. It does not redact a bare vendor token (an access key with a
 vendor prefix and nothing naming it), a base64 or other high-entropy
 blob, a PEM block inside a quoted multi-line cell, or a credential-like

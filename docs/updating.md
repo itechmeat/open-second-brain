@@ -94,7 +94,7 @@ the new store rule `rule-states-follow-rules`, after
 or times in the whole store differ from what the pages read, because
 the change sits in private (and you did not mark it private), it writes
 a copy of that state to `shared`: the fields that differ, taken from the
-record that decides each of them, ranked as that record's writer (an
+record that decides each of them, with its status word, ranked as that record's writer (an
 agent's), at that record's place in the store, so a change made later,
 also one that reaches this machine only after the copy, still wins. A
 copy never makes a rule exist. The original stays where it is and wins
@@ -139,6 +139,81 @@ also names the device of the subject it copies, so a classification
 another machine wrote at the same moment, which beat that subject, beats
 the copy too; a copy 2.6.4 wrote is read as before.
 
+**Confirmed rules and `o2b brain bank-import`.** Up to 2.6.4 an import of
+a bank bundle without `--trusted-restore` set every rule of the bundle
+back to unconfirmed, also the ones this brain held as confirmed. In a
+brain on the store the next dream pass could then retire such a rule at
+once: a rule recorded on the command line kept the deadline of its first
+day, which had passed. A rule recorded again after that could not be read
+(`must be a finite number`, `preference missing field: retired_at`). Now:
+
+1. An import without `--trusted-restore` leaves a rule this brain holds as
+   confirmed, in quarantine or pinned as it is. With the same words and
+   scope the rule is listed as kept and the exit code stays 0. With other
+   words or scope the row is listed as failed and the exit code is 1.
+2. A rule you retired stays retired, listed as failed: one you rejected,
+   and in a brain on the store also one you merged into another or whose
+   line you deleted from a rules page. A tombstoned rule stays too, whoever
+   tombstoned it.
+3. `--trusted-restore` takes the status, the pin and the words of the
+   bundle, and brings back a retired or rejected rule. It counts as your
+   own decision, so an agent hands the command to you instead of running
+   it, and the hook that guards your other commands refuses it in an
+   agent's shell. In your own terminal it runs as before.
+   Before, a brain on the store reported such a rule as restored and kept
+   the words, the pin or the rejection you had recorded. Whose rule it is
+   does not change: a rule an agent recorded stays an agent's rule.
+4. A rule you forgot stays forgotten in a brain on the store, with
+   `--trusted-restore` too, and is listed as failed. To have it again,
+   record it yourself, as below. A brain in files keeps no trace of a
+   forgotten rule, so there an import brings it back.
+5. An unconfirmed rule has the deadline it was given when it became
+   unconfirmed. This holds for the rules a brain already has: one that was
+   reset and is not retired yet gets the rest of its trial period.
+6. A rule you recorded again after its retirement can be read, without a
+   command.
+
+**Fix** for confirmed rules lost this way: update every machine of the
+store first, since an older release still retires them. Then, with the
+bundle or another one from before the loss, run `o2b brain bank-import
+<file> --trusted-restore`. It brings a rule back whether it is on trial
+again or retired already. Read before you run it:
+
+- The bundle also brings back every rule it holds that was rejected or
+  retired since it was made. With `--json` the command lists the restored
+  rules under `preferences.restored`; reject the ones you do not want. In
+  a brain in files `o2b brain reject` refuses a rule that was retired
+  before (`retired already exists`): move the page it names out of
+  `Brain/retired/` first.
+- What you set on a rule since the bundle was made and the bundle gives no
+  value for stays in a brain on the store: an expiry date, a privacy mark,
+  notes, an owner, aliases, a scope, a commitment. The command names what
+  stays for each rule (`preferences.fieldsStanding` with `--json`; the
+  notes are the field `text`). A brain
+  in files keeps less: a rule loses its scope, its aliases and the text
+  you added to its page, and one that was retired is written anew from the
+  bundle, also without its privacy mark, its expiry date, its owner and its
+  commitment. Set them again, the privacy mark first; the page in
+  `Brain/retired/` still shows them.
+- A rule that is not retired and whose revision in this brain is higher
+  than in the bundle, or the same with other words or another scope, is not
+  restored: the row fails as `revision_conflict` and the exit code is 1.
+  Record it again by hand, as below.
+
+Without a bundle, record each rule again: `o2b brain feedback --topic
+<topic> --signal positive --principle "<words>" --force-confirmed`. A rule
+that is still on trial has to be rejected first, with `o2b brain reject
+--id <id> --reason "recorded again"`, or the command answers that the rule
+exists already. The words and the scope of a retired rule are still in the
+brain: `o2b brain query --preference <id>` shows them. Give the scope again
+with `--scope`, and the pin with `o2b brain pin`. Where `o2b brain reject`
+answers `retired already exists`, the first point above has the way out.
+
+**Let the sync finish before an import.** On a machine that has not
+received your confirmation or your rejection yet, an import does not know
+of it and writes the rule as new. When the machines have met, a rule you
+confirmed can then be on trial again.
+
 **What needs you.** Update every machine of the store, the machine that
 writes the human view first: an older release does not read the copies
 (it rejects their product authority and applies nothing), so its pages
@@ -164,7 +239,8 @@ of this release in [`CHANGELOG.md`](../CHANGELOG.md):
    install could open them to other accounts, and the update does not
    close them.
 4. Adjust scripts that read the exit codes of the `state`, `topic`,
-   `payload gc` and freeze commands, or the answer of `brain_pulse`.
+   `payload gc`, `bank-import` and freeze commands, or the answer of
+   `brain_pulse`.
 
 ## Upgrading to 2.6.4
 
@@ -343,7 +419,7 @@ install of an earlier version):
    window, terminal session and background session. A reconnect or a
    resume is not enough.
 2. The first session of the installed version moves the commands on PATH
-   (`o2b`, `o2b-hook`, `vault-log`) to that version: `o2b --version` shows
+   (`o2b`, `o2b-hook`, `o2b-mcp`, `vault-log`) to that version: `o2b --version` shows
    it from then on.
 3. On a machine that runs the pulse board's watch service, run
    `o2b update` once after that session, so the service runs the installed
@@ -417,8 +493,8 @@ commands on PATH, its session start can also point them back at its own
 folder. Quitting those processes is the only protection.
 
 **The commands on PATH follow a launcher.** For a plugin-cache install,
-`~/.local/bin/o2b`, `o2b-hook` and `vault-log` (the `.cmd` files of that
-folder on Windows) now lead to a launcher of the same name in
+`~/.local/bin/o2b`, `o2b-hook`, `o2b-mcp` and `vault-log` (the `.cmd` files
+of that folder on Windows) now lead to a launcher of the same name in
 `open-second-brain/launcher` of the user data folder (`$XDG_DATA_HOME`, by
 default `~/.local/share`, on Linux and macOS; `%LOCALAPPDATA%` on
 Windows). The launcher runs `scripts/<name>` of the version folder its
@@ -1583,7 +1659,9 @@ used to serve the full tool surface. **Fix:** correct the profile name.
 default: each row lands `unconfirmed`, unpinned, at low confidence, on a
 fresh trial window dated from the restore, including a row the bundle
 already marked unconfirmed, and the run names every row it reset. **Fix:**
-for a backup you vouch for, pass `--trusted-restore`.
+for a backup you vouch for, pass `--trusted-restore`. (Releases after 2.6.4
+leave a rule this brain holds as confirmed, in quarantine or pinned, and a
+rule you retired, as they are; see "Upgrading from 2.6.4".)
 
 **OKF import strips machinery frontmatter unless `--trusted`.** The bundle's
 `producer` field no longer decides it. Without `--trusted`, `_status`,
@@ -1822,17 +1900,19 @@ scan `caution` under Hermes 0.23, so their update asks for a confirmation
 
 A Codex marketplace add or upgrade replaces the clone wholesale, so the
 clone arrives without `node_modules`. No step follows: the first `o2b`
-call notices the missing dependency tree and runs
-`bun install --frozen-lockfile` inside the clone once, announced by a
-one-line notice on stderr. If that install cannot run - no network, or a
-clone the launcher cannot write - the launcher exits nonzero and names the
-manual command; running `bun install --frozen-lockfile` inside the clone
-yourself is the fallback. See [`install/codex.md`](../install/codex.md).
+call, tool server or hook notices the missing dependency tree and starts
+one `bun install --frozen-lockfile --production`; everything else that
+starts meanwhile waits for it. If it cannot run - no network, or a clone
+your account may not write to - a command exits nonzero and names what to
+run instead: `bun install --frozen-lockfile` inside the clone, by its
+owner, or `bun add -g open-second-brain` for your account alone. A hook
+goes on without the packages, and for the next five minutes the hooks do
+not wait again. See [`install/codex.md`](../install/codex.md).
 
 You do **not** need to delete or re-create any `~/.local/bin` symlink by hand.
 The hooks of a new host process run the installed version on their own. For
-a plugin-cache install the global `o2b`/`o2b-hook`/`vault-log` entries lead
-to the launcher, whose pointer the first session start of the installed
+a plugin-cache install the global `o2b`/`o2b-hook`/`o2b-mcp`/`vault-log`
+entries lead to the launcher, whose pointer the first session start of the installed
 version moves; entries of an earlier release that still lead into a cache
 folder are moved to the launcher at that start. If you ever want to force
 it explicitly, run it from the installed version's folder:
@@ -2149,12 +2229,18 @@ version — never assume a clean prior state.**
    vault. It must never throw and never block startup - slow work (reindex) runs
    detached in the background. Any new manual-after-upgrade step a future change
    introduces must be folded into `ensureVaultCurrent` so the user never runs it.
+6. **The settings files of the start folder steer nothing.** Every start of our own code hands Bun
+   the flags of `scripts/_bun-precheck.sh` right after `run`, so no `.env`,
+   `bunfig.toml`, `tsconfig.json` or `.npmrc` of the project a host opened is
+   read. Use only flags the lowest supported Bun accepts, in the
+   `--flag=value` form: a refused flag would stop every hook.
 
 These properties are locked by tests; do not weaken them:
 
 - `tests/hooks/o2b-hook.test.ts` — fail-soft + `$CLAUDE_PLUGIN_ROOT`-first resolution.
 - `tests/hooks/hooks-json-shape.test.ts` — every command is version-current, has a PATH fallback, and ends with `exit 0`.
 - `tests/cli/install-cli.test.ts` — idempotent reclaim and conservative self-heal.
+- `tests/scripts/start-folder-flags.test.ts` - every starter carries the same flags, and no file of the start folder reaches a command or a hook.
 - `tests/scripts/launcher-bootstrap.test.ts` — the launchers re-install the
   dependency tree a marketplace replacement removed, degrade to a named
   manual command when the install cannot run, and add nothing when the tree

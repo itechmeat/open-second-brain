@@ -183,6 +183,32 @@
       "guards": "strikeGate"
     },
     {
+      "id": "stateAsOne",
+      "kind": "invariant",
+      "file": "rows/stateAsOne.qnt",
+      "main": "stateAsOneModel",
+      "name": "stateAsOne",
+      "maxSteps": 3
+    },
+    {
+      "id": "stateAsOne-control",
+      "kind": "control",
+      "file": "rows/stateAsOne.qnt",
+      "main": "stateAsOneControl",
+      "name": "stateAsOne",
+      "maxSteps": 3,
+      "guards": "stateAsOne"
+    },
+    {
+      "id": "stateAsOne-witness",
+      "kind": "witness",
+      "file": "rows/stateAsOne.qnt",
+      "main": "stateAsOneModel",
+      "name": "stateAsOneUnreached",
+      "maxSteps": 3,
+      "guards": "stateAsOne"
+    },
+    {
       "id": "retiredStays-create",
       "kind": "witness",
       "file": "rows/retiredStays.qnt",

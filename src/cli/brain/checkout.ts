@@ -6,7 +6,7 @@
  */
 
 import { recordOriginOf } from "../../core/brain/record-origin.ts";
-import { readDeviceId } from "../../core/config.ts";
+import { callerLinkConfigPaths, readDeviceId } from "../../core/config.ts";
 import type { CheckoutState } from "../../core/project-history/index.ts";
 
 export async function commandCheckout(
@@ -14,7 +14,7 @@ export async function commandCheckout(
   vault: string,
   configPath: string,
 ): Promise<{ readonly project?: string; readonly workspace: CheckoutState | null }> {
-  const { project } = recordOriginOf(dir, vault);
+  const { project } = recordOriginOf(dir, vault, null, callerLinkConfigPaths());
   const { openProjectHistory } = await import("../../core/project-history/index.ts");
   const { readCheckoutState } = await openProjectHistory().repository();
   const workspace = readCheckoutState(dir, {

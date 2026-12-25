@@ -44,6 +44,7 @@ import type { PulseSnapshot } from "./types.ts";
 const PLACE_HOST: ReadonlyArray<keyof PulsePlaceHost> = [
   "homeDir",
   "tempRoots",
+  "linkConfigPaths",
   "repositoryRoot",
   "repositoryRootNameBefore",
 ];
@@ -198,6 +199,7 @@ function projectOfFolder(
   const place = projectPlaceOf(dir, vault, {
     homeDir: host.homeDir(),
     tempRoots: host.tempRoots(),
+    configPaths: host.linkConfigPaths(),
   });
   if (place === null) return { project: "outside", root: null };
   const { key, name, via } = place.identity;
@@ -215,12 +217,12 @@ function projectOfFolder(
 export function pulseFolderKeyOf(
   dir: string | null,
   vault: string | null,
-  host: Pick<PulsePlaceHost, "repositoryRootNameBefore">,
+  host: Pick<PulsePlaceHost, "linkConfigPaths" | "repositoryRootNameBefore">,
 ): string | null {
-  requireOperationFacts(host, ["repositoryRootNameBefore"], "pulseFolderKeyOf");
+  requireOperationFacts(host, ["linkConfigPaths", "repositoryRootNameBefore"], "pulseFolderKeyOf");
   if (dir === null || dir.trim() === "") return null;
   if (vault !== null) {
-    const linked = resolveProjectScope(dir, vault);
+    const linked = resolveProjectScope(dir, vault, host.linkConfigPaths());
     if (linked !== null) return linked;
   }
   const repository = host.repositoryRootNameBefore(dir);

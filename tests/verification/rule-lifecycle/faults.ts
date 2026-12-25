@@ -48,7 +48,7 @@ const ASSERTION_DIFF = "error: expect(received).toEqual(expected)";
 /** CI turns each failure into a workflow command that repeats it; only the test output counts. */
 const WORKFLOW_COMMAND_PREFIX = "::";
 
-/** The eight patches and the row each breaks. */
+/** The ten patches and the row each breaks. */
 export const FAULTS: ReadonlyArray<Fault> = [
   {
     patch: "retireKeeps.patch",
@@ -71,6 +71,16 @@ export const FAULTS: ReadonlyArray<Fault> = [
     },
   },
   {
+    patch: "stateAsOne-return.patch",
+    row: "stateAsOne",
+    test: "replay stateAsOne",
+    wrongResult: {
+      trace: "stateAsOne-return-deadline",
+      expected: '"status": "confirmed",',
+      received: '"status": "retired",',
+    },
+  },
+  {
     patch: "ownerWins.patch",
     row: "ownerWins",
     test: "replay ownerWins",
@@ -78,6 +88,16 @@ export const FAULTS: ReadonlyArray<Fault> = [
       trace: "ownerWins-create-new",
       expected: '"statusAuth": "agent",',
       received: '"statusAuth": "human",',
+    },
+  },
+  {
+    patch: "stateAsOne-deadline.patch",
+    row: "stateAsOne",
+    test: "replay stateAsOne",
+    wrongResult: {
+      trace: "stateAsOne-deadline",
+      expected: '"deadlineWinner": "D",',
+      received: '"deadlineWinner": "T2",',
     },
   },
   {

@@ -29,7 +29,7 @@ import { BOARD_ACTIONS, BOARD_NEEDS_PRIVATE } from "../../src/core/board/constan
 import * as resolver from "../../src/core/board/project-resolver.ts";
 import * as boardWrite from "../../src/core/board/write.ts";
 import * as gitReader from "../../src/core/project-history/git/reader.ts";
-import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../helpers/link-project.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import {
   ORIGIN_CHANNEL,
@@ -534,7 +534,7 @@ describe("the current project over MCP (design D27.5, D27.6)", () => {
   test("an empty board: a linked folder app and an unrelated repository app give two defaults lines", async () => {
     const { e, sb } = setup("o2b-board-tool-linked-");
     const linked = sb.path("work/app", true);
-    writeVaultPointer(linked, e.vault);
+    linkProject(linked, e.vault);
     const repo = sb.repo("src/app");
     const viaLinked = await call(ctxOf(e), { action: "show", workspace: linked, session: "s-l" });
     const viaRepo = await call(ctxOf(e), { action: "show", workspace: repo, session: "s-r" });
