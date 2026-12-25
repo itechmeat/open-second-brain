@@ -41,6 +41,15 @@ describe("extractFacts - structural families (language-neutral)", () => {
     expect(urls(`open https://example.com/${REDACTION_PLACEHOLDER} to sign in`)).toEqual([]);
   });
 
+  test("url: a login link on a host longer than a fact names no page, any other link there does", () => {
+    const host = `https://${["a", "b", "c"].map((label) => label.repeat(63)).join(".")}.example`;
+    const text = `open https://ann@${host.slice(8)}/${REDACTION_PLACEHOLDER} to sign in`;
+    expect(extractFacts(text)).toEqual([]);
+    const [page = ""] = urls(`${host}/${REDACTION_PLACEHOLDER} or ${host}/guide`);
+    expect(page.length).toBeGreaterThan(0);
+    expect(host.startsWith(page)).toBe(true);
+  });
+
   test("email: a bare address extracts regardless of surrounding language", () => {
     const en = extractFacts("ping ada@example.com for anything urgent");
     expect(en.some((f) => f.family === "email" && f.text.includes("ada@example.com"))).toBe(true);

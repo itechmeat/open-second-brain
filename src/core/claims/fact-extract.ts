@@ -177,6 +177,11 @@ export function extractFacts(text: string): ExtractedFact[] {
         const start = m.index ?? 0;
         const end = start + m[0]!.length;
         if (family !== "url" && urlRanges.some(([s, e]) => start < e && end > s)) continue;
+        // What is left of a login link names no page; the span may be cut before it.
+        if (family === "url" && m[0]!.includes(REDACTION_PLACEHOLDER)) {
+          urlRanges.push([start, end] as const);
+          continue;
+        }
         const span = collapse(m[0]!);
         if (span.length === 0) continue;
         // NUL separator cannot collide with sanitised span text; written
@@ -184,11 +189,7 @@ export function extractFacts(text: string): ExtractedFact[] {
         const spanKey = `${family}\u0000${span.toLowerCase()}`;
         if (seenSpans.has(spanKey)) continue;
         seenSpans.add(spanKey);
-        if (family === "url") {
-          urlRanges.push([start, end] as const);
-          // What is left of a login link names no page.
-          if (span.includes(REDACTION_PLACEHOLDER)) continue;
-        }
+        if (family === "url") urlRanges.push([start, end] as const);
         out.push(Object.freeze({ family, text: span, line: i + 1 }));
       }
     }
