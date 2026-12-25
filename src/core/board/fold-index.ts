@@ -20,7 +20,7 @@
  *    give-back's sort decides the order of everything it held and later
  *    entries follow in the order they came.
  *
- * {@link handsFirst} gives the order the records are judged in.
+ * {@link HandsFirst} gives the order the records are judged in.
  */
 
 import type { StoreRecord } from "../store-engine/index.ts";
@@ -32,6 +32,7 @@ import {
   COLUMN_TODO,
   GROUP_LIFECYCLE,
   parseRetryValue,
+  REFUSAL_OTHER_HAND,
   RULE_OBSERVED,
 } from "./constants.ts";
 import type { BoardProposal } from "./fold-types.ts";
@@ -174,78 +175,162 @@ export class ProposalBook {
   }
 }
 
-/** One card of the rule `observed`, as {@link handsFirst} follows it. */
-interface RuleCard {
-  /** The records of the card so far. */
-  readonly known: Set<string>;
-  /** The places of the rule's records no other hand is known to have read. */
-  unread: number[];
+/** Why the fold refused a record of the rule `observed`. */
+export interface RuleRefusal {
+  readonly reason: string | null;
+  readonly names: ReadonlyArray<string>;
 }
 
+/** One card of the rule `observed`, as {@link HandsFirst} follows it. */
+interface RuleCard {
+  /** The number of each record of the rule on the card, counted from its create, 0. */
+  readonly rule: Map<string, number>;
+  /** The last record of the rule the writer of each other record is known to have read, by number. */
+  readonly read: Map<string, number>;
+}
+
+/** What one card moves in one step: the place of a hand's record, and what goes behind it. */
+interface Behind {
+  readonly hand: number;
+  readonly places: ReadonlyArray<number>;
+}
+
+const isLifecycle = ({ kind, body }: StoreRecord): boolean =>
+  groupOfRecord(kind, body).includes(GROUP_LIFECYCLE);
+
 /**
- * `records`, given in fold order, with each move of the rule `observed` that
- * the writer of another hand's record had not read put behind that record:
- * the hand's record names the lifecycle it read in `seen`, and what the rule
- * wrote after that is judged as if it had come second. The note that gives
- * a move to To do its reason stays with it. All other records keep their
- * order.
+ * The order the records are judged in: each move of the rule `observed` that
+ * the writer of another hand's record had not read stands behind that record.
+ * The hand's record names the lifecycle it read in `seen`, and what the rule
+ * wrote after that is judged as if it had come second, with every record whose
+ * writer had read it. The note that gives a move to To do its reason stays
+ * with it. All other records keep their order.
+ *
+ * Whether a move is applied, only the fold knows. So the records are folded in
+ * the order they were written, and folded again only when a hand's record has
+ * such a move before it ({@link settle}). A record of the rule that was refused
+ * once stays refused ({@link refused}): what is written later gives it no force.
  */
-export function handsFirst(records: ReadonlyArray<StoreRecord>): ReadonlyArray<StoreRecord> {
-  const cards = new Map<string, RuleCard>();
-  /** The card a create of a retry key names first, for the later creates of the key. */
-  const byRetry = new Map<string, string>();
-  /** The card a record is of, by its id; also the card a joined one stands for. */
-  const cardOf = new Map<string, string>();
-  const out: Array<StoreRecord | null> = [];
-  const isMove = (place: number): boolean => {
-    const { kind, body } = out[place]!;
-    return groupOfRecord(kind, body).includes(GROUP_LIFECYCLE);
-  };
-  for (const record of records) {
-    const { id, kind, body } = record;
-    const byRule = body["rule"] === RULE_OBSERVED;
-    const target = kind === BOARD_UNDO_KIND ? String(body["target"]) : null;
-    let name = target === null ? String(body["card"]) : (cardOf.get(target) ?? "");
-    if (byRule && kind === CARD_CREATE_KIND) {
-      const key = parseRetryValue(body["retry"])?.key ?? id;
-      if (!byRetry.has(key)) byRetry.set(key, name);
-      cardOf.set(name, byRetry.get(key)!);
-      name = byRetry.get(key)!;
-      if (!cards.has(name)) cards.set(name, { known: new Set(), unread: [] });
-    }
-    name = cardOf.get(name) ?? name;
-    const card = cards.get(name);
-    const place = out.push(record) - 1;
-    if (card === undefined) continue;
-    cardOf.set(id, name);
-    card.known.add(id);
-    if (byRule) {
-      if (kind !== CARD_CREATE_KIND) card.unread.push(place);
-      continue;
-    }
-    const read = seenOf(body, GROUP_LIFECYCLE)?.filter((seen) => card.known.has(seen)) ?? [];
-    if (read.length === 0) {
-      // It is judged from the card as it stands, so it stays behind all of it.
-      if (kind === CARD_CLAIM_KIND || groupOfRecord(kind, body).includes(GROUP_LIFECYCLE)) {
-        card.unread = [];
-      }
-      continue;
-    }
-    const named = new Set(target === null ? read : [...read, target]);
-    const last = card.unread.findLastIndex((at) => named.has(out[at]!.id));
-    const after = card.unread.slice(last + 1);
-    const move = after.findIndex(isMove);
-    const noted =
-      move > 0 &&
-      out[after[move]!]!.body["to"] === COLUMN_TODO &&
-      out[after[move - 1]!]!.kind === CARD_NOTE_KIND;
-    card.unread = (move === -1 ? [] : after.slice(noted ? move - 1 : move)).map((at) => {
-      const moved = out[at]!;
-      out[at] = null;
-      return out.push(moved) - 1;
-    });
+export class HandsFirst {
+  #order: ReadonlyArray<StoreRecord>;
+  readonly #refused = new Map<string, RuleRefusal>();
+  readonly #cards = new Map<string, RuleCard>();
+  /** The card each of its records is of, by id. */
+  readonly #cardOf = new Map<string, string>();
+
+  /** `records` are in fold order. */
+  constructor(records: ReadonlyArray<StoreRecord>) {
+    this.#order = records;
+    this.#follow(records);
   }
-  return out.filter((record) => record !== null);
+
+  get order(): ReadonlyArray<StoreRecord> {
+    return this.#order;
+  }
+
+  /** The records of the rule refused so far, each with its last reason. */
+  get refused(): ReadonlyMap<string, RuleRefusal> {
+    return this.#refused;
+  }
+
+  /** Take in what the fold of {@link order} refused; whether the order changed, so it is to be folded again. */
+  settle(refusals: ReadonlyMap<string, RuleRefusal>): boolean {
+    for (const [id, why] of refusals) this.#refused.set(id, why);
+    const places = new Map<string, number[]>();
+    for (const [place, { id }] of this.#order.entries()) {
+      const card = this.#cardOf.get(id);
+      if (card === undefined) continue;
+      const held = places.get(card);
+      if (held === undefined) places.set(card, [place]);
+      else held.push(place);
+    }
+    const behind = new Map<number, ReadonlyArray<number>>();
+    for (const [name, own] of places) {
+      const found = this.#firstUnread(this.#cards.get(name)!, own);
+      if (found !== null) behind.set(found.hand, found.places);
+    }
+    if (behind.size === 0) return false;
+    const gone = new Set([...behind.values()].flat());
+    this.#order = this.#order.flatMap((record, place) => {
+      if (gone.has(place)) return [];
+      return [record, ...(behind.get(place) ?? []).map((at) => this.#order[at]!)];
+    });
+    return true;
+  }
+
+  /** The first record of a hand on the card that stands behind a move of the rule it had not read. */
+  #firstUnread(card: RuleCard, places: ReadonlyArray<number>): Behind | null {
+    /** The moves of the rule so far; one refused for another hand's move is so wherever it stands. */
+    const moves: number[] = [];
+    for (const [index, hand] of places.entries()) {
+      const record = this.#order[hand]!;
+      const number = card.rule.get(record.id);
+      if (number !== undefined) {
+        const isSettled = this.#refused.get(record.id)?.reason === REFUSAL_OTHER_HAND;
+        if (number > 0 && isLifecycle(record) && !isSettled) moves.push(hand);
+        continue;
+      }
+      const read = card.read.get(record.id);
+      if (read === undefined) continue;
+      const move = moves.find((at) => card.rule.get(this.#order[at]!.id)! > read);
+      if (move === undefined) continue;
+      const before = places.slice(0, index);
+      const from = this.#withNote(card, before, move, read);
+      const later = before.filter((at) => {
+        const { id } = this.#order[at]!;
+        return (card.rule.get(id) ?? card.read.get(id) ?? -1) >= from;
+      });
+      return { hand, places: later };
+    }
+    return null;
+  }
+
+  /** The number of the move at `move`, or of its note when the hand had not read that either. */
+  #withNote(card: RuleCard, places: ReadonlyArray<number>, move: number, read: number): number {
+    const { id, body } = this.#order[move]!;
+    const number = card.rule.get(id)!;
+    if (body["to"] !== COLUMN_TODO || number - 1 <= read) return number;
+    const note = places.find((at) => card.rule.get(this.#order[at]!.id) === number - 1);
+    return note !== undefined && this.#order[note]!.kind === CARD_NOTE_KIND ? number - 1 : number;
+  }
+
+  #follow(records: ReadonlyArray<StoreRecord>): void {
+    /** The card a create of a retry key names first, for the later creates of the key. */
+    const byRetry = new Map<string, string>();
+    /** The card a joined one stands for. */
+    const joined = new Map<string, string>();
+    for (const record of records) {
+      const { id, kind, body } = record;
+      const byRule = body["rule"] === RULE_OBSERVED;
+      const target = kind === BOARD_UNDO_KIND ? String(body["target"]) : null;
+      let name = target === null ? String(body["card"]) : (this.#cardOf.get(target) ?? "");
+      if (byRule && kind === CARD_CREATE_KIND) {
+        const key = parseRetryValue(body["retry"])?.key ?? id;
+        if (!byRetry.has(key)) byRetry.set(key, name);
+        joined.set(name, byRetry.get(key)!);
+        name = byRetry.get(key)!;
+        if (!this.#cards.has(name)) {
+          this.#cards.set(name, { rule: new Map(), read: new Map() });
+        }
+      }
+      name = joined.get(name) ?? name;
+      const card = this.#cards.get(name);
+      if (card === undefined) continue;
+      this.#cardOf.set(id, name);
+      if (byRule) {
+        card.rule.set(id, card.rule.size);
+        continue;
+      }
+      const named = [...(seenOf(body, GROUP_LIFECYCLE) ?? []), ...(target === null ? [] : [target])]
+        .map((read) => card.rule.get(read) ?? card.read.get(read))
+        .filter((read) => read !== undefined);
+      if (named.length > 0) card.read.set(id, Math.max(...named));
+      else if (kind === CARD_CLAIM_KIND || isLifecycle(record)) {
+        // It is judged from the card as it stands, so it stays behind all of it.
+        card.read.set(id, card.rule.size - 1);
+      }
+    }
+  }
 }
 
 /** `items` grouped by the name `nameOf` gives (none for `null`), each group in the items' order. */

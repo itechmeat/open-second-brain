@@ -22,7 +22,7 @@
  *    give, with whose card it is and whether another hand moved it
  *    (`observedFacts`). A move of the rule that the writer of another
  *    hand's record had not read is judged after that record
- *    ({@link handsFirst}), so a move by another hand wins over one of the
+ *    ({@link HandsFirst}), so a move by another hand wins over one of the
  *    rule from the same moment, whichever is ordered first, and the card
  *    is the same in both orders.
  *  - **History.** A card's records are its history, each with authority,
@@ -127,7 +127,7 @@ import {
   type OriginKind,
   type WaitingOn,
 } from "./constants.ts";
-import { ChildIndex, groupBy, handsFirst, ProposalBook } from "./fold-index.ts";
+import { ChildIndex, groupBy, HandsFirst, ProposalBook, type RuleRefusal } from "./fold-index.ts";
 import { FIELD_GROUPS, groupHeads, groupOfRecord, seenOf } from "./heads.ts";
 import {
   claimColumn,
@@ -217,10 +217,14 @@ class BoardFolder implements CardContext {
   readonly aliases = new Map<string, string>();
   /** The aliases of each card, in fold order. */
   readonly cardAliases = new Map<string, BoardAlias[]>();
+  /** The records of the rule `observed` this fold refused. */
+  readonly ruleRefusals = new Map<string, RuleRefusal>();
 
   constructor(
     private readonly topics: TopicFold,
     private readonly options: FoldBoardOptions,
+    /** Those an earlier order of the same records refused: they stay refused. */
+    private readonly refusedBefore: ReadonlyMap<string, RuleRefusal>,
   ) {}
 
   log(
@@ -230,6 +234,9 @@ class BoardFolder implements CardContext {
     reason: string | null,
     extra: { field?: string; names?: string[] } = {},
   ) {
+    if (outcome === "refused" && isObserved(record.body)) {
+      this.ruleRefusals.set(record.id, { reason, names: extra.names ?? [] });
+    }
     // An undo whose target the fold does not hold concerns no card or identity it knows.
     if (key === record.id && record.kind === BOARD_UNDO_KIND) return;
     const entries = this.history.get(key) ?? [];
@@ -492,6 +499,11 @@ class BoardFolder implements CardContext {
       this.log(key, record, "refused", REFUSAL_LOOKS_DONE);
       return;
     }
+    const before = this.refusedBefore.get(record.id);
+    if (before !== undefined) {
+      this.log(key, record, "refused", before.reason, { names: [...before.names] });
+      return;
+    }
     const joins = existing === null ? this.aliasTarget(record) : null;
     if (joins !== null) {
       this.applyAlias(joins, record);
@@ -707,13 +719,16 @@ export function foldBoard(
   }
   const topics = topicsOfPlaced(placed, options.foldTopics);
   const { records } = prepareRecords(placed.map((p) => p.record));
-  const folder = new BoardFolder(topics, options);
-  for (const record of handsFirst(records)) {
-    if ((BOARD_RECORD_KINDS as ReadonlyArray<string>).includes(record.kind)) {
+  const hands = new HandsFirst(
+    records.filter((r) => (BOARD_RECORD_KINDS as ReadonlyArray<string>).includes(r.kind)),
+  );
+  for (;;) {
+    const folder = new BoardFolder(topics, options, hands.refused);
+    for (const record of hands.order) {
       folder.apply(record, partitionsOf.get(record.id) ?? new Set());
     }
+    if (!hands.settle(folder.ruleRefusals)) return folder.result();
   }
-  return folder.result();
 }
 
 /**

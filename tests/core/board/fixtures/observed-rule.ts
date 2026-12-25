@@ -13,6 +13,18 @@ export interface Ask {
   readonly body: RecordBody;
 }
 
+/**
+ * The `seen` of a record of `ask` whose writer read the lifecycle heads
+ * `heads`, as the writers of the board name it (held by
+ * `tests/core/board/seen-of-writes.test.ts`): an edit names the heads of its
+ * fields beside them, the undo of an edit only those.
+ */
+function seenBy({ kind, body }: Ask, heads: ReadonlyArray<string>, ofEdit: boolean): RecordBody {
+  if (kind === "card-edit") return { lifecycle: [...heads], title: [] };
+  if (ofEdit) return { title: [body["target"]] };
+  return { lifecycle: [...heads] };
+}
+
 /** A card of the rule: a request in Doing with a checked quote. */
 export function observedCreate(card: string, overrides: Record<string, unknown> = {}): RecordBody {
   return createBody(card, {
@@ -35,13 +47,17 @@ export const RULE_DONE: Ask = {
   body: { ...RULE, reason: "done", evidence: "fix: the port of the server settings" },
 };
 
-/** One record of `ask` on `card` at `T0 + minutes`, written from the lifecycle heads `seen`. */
+/**
+ * One record of `ask` on `card` at `T0 + minutes`, written from the lifecycle
+ * heads `seen`; `ofEdit` for the undo of an edit.
+ */
 export function asked(
   minutes: number,
   card: string,
   ask: Ask,
   seen: ReadonlyArray<string>,
   agent = "worker",
+  ofEdit = false,
 ): StoreRecord {
   return boardRecord({
     at: T0 + minutes * MINUTE,
@@ -50,7 +66,7 @@ export function asked(
     body: {
       ...ask.body,
       ...(ask.kind === "board-undo" ? {} : { card }),
-      seen: { lifecycle: [...seen] },
+      seen: seenBy(ask, seen, ofEdit),
     },
   });
 }
