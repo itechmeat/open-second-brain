@@ -196,6 +196,7 @@ describe("the imports of a file", () => {
       "A lone ` mark.\n```js\nx`y <!--\n```\n@AGENTS.md",
       "A lone ` mark.\n\n`<!--` opens a comment.\n@AGENTS.md",
       "A lone ` mark.\n\n@AGENTS.md\n\nAnother ` mark.",
+      "    ```\n\n@AGENTS.md",
     ];
     for (const line of spellings.flatMap(bothLineEnds)) {
       put(join(vault, "CLAUDE.md"), line);

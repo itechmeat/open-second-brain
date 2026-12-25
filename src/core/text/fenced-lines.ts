@@ -330,7 +330,7 @@ export function nonProseSpans(text: string): Array<[number, number]> {
   };
   let found = walk(Number.POSITIVE_INFINITY);
   // What is open at the end may be an indented line that only looks like a fence.
-  if (found.openStart !== null) found = walk(found.openStart);
+  if (found.openStart !== null) found = walk(text.lastIndexOf("\n", found.openStart) + 1);
   const spans = [...found.inline, ...found.spans, ...found.left];
   if (found.openStart !== null) spans.push([found.openStart, text.length]);
   return spans.toSorted(([a], [b]) => a - b);
