@@ -65,11 +65,11 @@ Files: `chunker.ts`, `cards.ts`, `search.ts`, `serialize.ts`, `search-result.ts`
 A search with `since` returns, beside the results, `before_window`: at most three pointers (path, title, date, source of the date), newest first. A page is listed when
 
 1. the keyword lane found it and the time filter dropped it (so it is one of the lane's candidates; a page beyond their limit is not seen),
-2. its date lies before `since`: the declared start, else the date in its text, else `date` or `created_at` of the front matter, else the file time,
-3. it declares no end before `since`; a range in the text that ended counts as an end,
+2. its date lies before `since`: `date` of the front matter, else the date in its text, else `created_at`, else the file time. A page that declares a start and no end reaches into the window and is a result,
+3. it declares no end before `since`; a range in the text that ended counts as an end when it is written as two days joined by a slash, and a declared window that cannot be read is no proof that there is none,
 4. every other filter of the search admits it (reach, visibility, owner, scope, status, property).
 
-The results and their order do not change. The list is absent when empty. The pages the time filter drops go through the same admission as the results before anything names them, the warnings of the filter included. For a caller on another machine a page with a private region is listed only when neither its date nor its match depends on that region. The word "in force" is not used: the page only says that it is dated earlier and names no end. A page without any date that was edited after the window is not listed. Answers with a window are not cached.
+The results and their order do not change. The list is absent when empty. The pages the time filter drops go through the same admission as the results before anything names them, the warnings of the filter included. For a caller on another machine a page with a private region is not listed: that its match lies outside the region could only be shown by a second text search. A page that names a successor is not listed, because it is a result only beside that successor. The word "in force" is not used: the page only says that it is dated earlier and names no end. A page without any date that was edited after the window is not listed. Answers with a window are not cached.
 
 A search over several vaults runs one search per vault. The merge (`cross-vault.ts`) joins their lists, each pointer names its vault under `origin`, and the newest three stay.
 

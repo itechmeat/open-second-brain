@@ -5302,6 +5302,13 @@ format characters), when it contains NUL, or when it exceeds the cap.
   with such a region. `brain_search_expand` takes the path of a card as
   `section` and returns that section with its subsections; a path the note
   does not have is refused.
+- `brain_search` with `since` lists under `before_window` at most three pages
+  its text search found that are dated before the start and name no end
+  before it, newest first: `path`, `title`, `date`, `source` and, over
+  several vaults, `origin`. They are no results and change none, and the key
+  is absent when there is none. Below local reach a page with a private
+  region is not listed. The list and the warnings of a dated search name only
+  pages the caller may read.
 - A query of 500 characters or more, or one longer than the effective
   embedding input window, is embedded by its last question, else by its last
   sentence, else by its end, while the keyword lane uses the whole query.

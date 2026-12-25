@@ -2987,6 +2987,9 @@ o2b search "<query>"          Hybrid full-text + semantic search across the vaul
                               a hit names the section it stands in and its dates: filed (when the page came into
                               the brain), authored (when it was written, `unknown` when nothing states it) and,
                               where the text states one, content (when what it tells of took place), each with its source
+                              with --since the answer ends with `dated before the window:` when the text search found
+                              notes from before the start that name no end before it: at most three, newest first, with
+                              date, source of the date, path and title; --json gives them as `before_window`
                               --match-mode all|any picks the keyword match breadth: all (default) requires every
                               term, any matches a note carrying any one term; typed AND/OR/NOT/NEAR stay dropped
 o2b search expand             Drill one card: --chunk <id> (printed on the card) returns the fuller note and the raw chunk transcript, paged by --cursor; read-only

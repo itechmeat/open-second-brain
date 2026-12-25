@@ -8,6 +8,8 @@ The group `annotations` lists what the notes carry beside their text: the frontm
 
 `SearchOptions.details` asks for the section and the dates of each hit. The command line and `brain_search` set it, the hooks do not. Both are worked out from the stored chunks, without a change of the index.
 
+The date range of a search is applied before the caller's own filters, so what it says about a page passes `admitOutsideRange` first. `SearchOutcome.beforeWindow` holds the notes from before the start. Answers with a window are not cached.
+
 `prepareQueryEmbed` is the one gate before a query is embedded. It chooses the part of a long query that is sent, and the cache key of such a query says so, so an answer of an older rule is not served.
 
 The walk over the vault reports a path that is there and cannot be read. Only a path proven gone removes its notes from the index, and a rebuild that would lose notes it could not read is refused with `INDEX_SOURCE_UNREADABLE` unless the caller accepts the loss.

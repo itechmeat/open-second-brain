@@ -31,7 +31,7 @@ A search with a start date SHALL list under `before_window`, apart from its resu
 
 ### Requirement: A dated search names only pages the caller may read
 
-The list and the warnings of a dated search SHALL name no page that is withheld from the caller. For a caller on another machine a page with a private region SHALL be listed only when neither its date nor the match depends on that region.
+The list and the warnings of a dated search SHALL name no page that is withheld from the caller. For a caller on another machine a page with a private region SHALL NOT be listed.
 
 #### Scenario: A withheld page outside the window
 
