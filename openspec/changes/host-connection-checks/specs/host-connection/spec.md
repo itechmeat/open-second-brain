@@ -8,13 +8,7 @@ How a registered connection is tried, and what the result says.
 
 ### Requirement: The connection is tried as the host would try it
 
-`o2b setup` for a host whose file it writes, `o2b install --target <host> --check` and `o2b doctor --readiness` SHALL start the command the host's file holds, with its arguments and environment and in the folder the entry names where the host has such a key, and run `initialize` and `tools/list` over that connection. The file SHALL be the one the host reads, found by the home folder and the environment; the path in the install record SHALL NOT decide it. Only the entries of Open Second Brain SHALL be started. The check SHALL end every process it started itself.
-
-#### Scenario: The record names another file
-
-- **GIVEN** an install record whose path is not the file of the host
-- **WHEN** the connection is checked
-- **THEN** the entry in the host's own file is tried, nothing of the recorded file is started, and without an entry in the host's own file the result is "not checked"
+`o2b setup` for a host whose file it writes, `o2b install --target <host> --check` and `o2b doctor --readiness` SHALL start the command the host's file holds, with its arguments and environment and in the folder the entry names where the host has such a key, and run `initialize` and `tools/list` over that connection. The check SHALL end every process it started itself.
 
 #### Scenario: A working registration
 
@@ -24,7 +18,7 @@ How a registered connection is tried, and what the result says.
 #### Scenario: The command does not answer
 
 - **WHEN** the registered program is absent, ends early, or answers with something that is not the protocol
-- **THEN** the check fails, setup exits with a failure, and the reason is one line that holds no value of the environment
+- **THEN** the check fails, setup exits with a failure, and the reason is one line without the values the entry gives its program, those an install writes excepted, and without a credential of the caller's environment
 
 #### Scenario: The search path has no such program
 
@@ -35,6 +29,16 @@ How a registered connection is tried, and what the result says.
 
 - **WHEN** the registered command starts and does not answer in time
 - **THEN** setup and `--check` fail, the readiness report says unknown, and the process is ended
+
+### Requirement: The file of the host decides what is tried
+
+The file whose entries are tried SHALL be the one the host reads, found by the home folder and the environment; the path in the install record SHALL NOT decide it. Only the entries of Open Second Brain SHALL be started. An error that befalls the check of one entry SHALL be the result of that entry and of no other.
+
+#### Scenario: The record names another file
+
+- **GIVEN** an install record whose path is not the file of the host
+- **WHEN** the connection is checked
+- **THEN** the entry in the host's own file is tried, nothing of the recorded file is started, and without an entry in the host's own file the result is "not checked"
 
 ### Requirement: A check leaves the brain as it is
 

@@ -29,9 +29,9 @@ Slices 1 to 4 can be built side by side, 2 and 3 by one builder because both cha
 
 ## 5. The connection over a process (after 1)
 
-- [x] 5.1 Test first with a small server script: every tool, one missing, one renamed, two pages, a tool profile, an early end, silence, noise before the first answer, a value of the environment in the error output, a child that stays, an address, an unreadable entry, an entry that is switched off, a profile that the environment of the entry names. `tests/core/install/wire-probe.test.ts` and its fixture.
-- [x] 5.2 `src/core/install/wire-probe.ts`, `src/core/install/open.ts`, `tests/contract/install-door.test.ts`; the census of started programs.
-- [x] 5.3 The three places that show it: `src/cli/setup.ts`, `src/cli/install/install.ts`, `src/cli/dispatch.ts`, `src/core/install/doctor-readiness.ts`; `tests/cli/setup-connection.test.ts`, `tests/cli/install-verb.test.ts`. Test first with the real server of this checkout on a brain with upkeep waiting: every tool, no process left, no byte of the store or vault changed; `src/cli/dispatch.ts` and `src/mcp/server.ts` read the variable of the check.
+- [x] 5.1 Test first with a small server script: every tool, one missing, one renamed, two pages, a tool profile, an early end, silence, noise before the first answer, a value of the environment in the error output, a child that stays, an address, an unreadable entry, an entry that is switched off, a profile that the environment of the entry names. `tests/core/install/wire-probe.test.ts` and its fixture, `tests/core/install/connection-check.test.ts`.
+- [x] 5.2 `src/core/install/wire-probe.ts`, `src/core/install/connection-check.ts`, `src/core/install/registered-entries.ts`, `src/core/install/open.ts`, `tests/contract/install-door.test.ts`; the census of started programs.
+- [x] 5.3 The three places that show it: `src/cli/setup.ts`, `src/cli/install/install.ts`, `src/cli/dispatch.ts`, `src/core/install/doctor-readiness.ts`; `tests/cli/setup-connection.test.ts`, `tests/cli/install-verb.test.ts`, `tests/cli/mcp-connection-check.test.ts`. Test first with the real server of this checkout on a brain with upkeep waiting: every tool, no process left, no byte of the store or vault changed; `src/cli/dispatch.ts` and `src/mcp/server.ts` read the variable of the check.
 
 ## 6. Hidden skills (after 4)
 

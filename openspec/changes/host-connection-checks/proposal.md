@@ -4,7 +4,7 @@
 
 A broken connection between a host and Open Second Brain is noticed today only because an agent silently has no memory.
 
-1. `o2b update` refuses to bring the entries of six hosts up to date as soon as the host has saved its own settings file, and calls that a hand edit.
+1. `o2b update` refuses to bring the entries of five hosts (Cursor, Kiro, Gemini CLI, OpenCode, Aider) up to date as soon as the host has saved its own settings file, and calls that a hand edit. For Copilot CLI it has no such rule and overwrites an entry changed by hand.
 2. `o2b setup` calls a connection good after a check inside its own process. The command the host will start is never started.
 3. A `CLAUDE.local.md`, a `.claude/CLAUDE.md` or a `CLAUDE.md` in a parent folder turns `AGENTS.md` off for Claude Code, and no check says so. The same holds for a disabled plugin.
 4. On macOS an update can leave the watch service stopped, exit 0 and print a command that cannot start it.
@@ -12,7 +12,7 @@ A broken connection between a host and Open Second Brain is noticed today only b
 
 ## What Changes
 
-1. **Changed:** `o2b update` and `o2b install` judge the entries of Cursor, Kiro, Gemini CLI, OpenCode, Copilot CLI and Aider by their content, not by the time of the file. An entry changed by hand stays kept, an entry of another brain is left to that brain.
+1. **Changed:** `o2b update` and `o2b install` judge the entries of Cursor, Kiro, Gemini CLI, OpenCode, Copilot CLI and Aider by their content; for all but Copilot CLI this replaces the time of the file. An entry changed by hand stays kept, an entry of another brain is left to that brain.
 2. The bytes of an existing host file are copied beside it before every change, and the path is printed.
 3. `o2b setup`, `o2b install --target <host> --check` and `o2b doctor --readiness` start the registered command and list its tools. Missing tools are named, and what could not be tried is "not checked".
 4. `o2b doctor --readiness` finds every file and setting that keeps `AGENTS.md` from Claude Code, and names skills that are hidden there.
@@ -27,4 +27,4 @@ New: `host-registration`, `host-connection`, `agent-instructions-check`, `machin
 
 ## Impact
 
-`src/core/install/`, `src/core/fs-atomic.ts`, `src/core/doctor.ts`, `src/core/brain/notes/writeback-contract.ts`, `src/core/paths/host-memory-facts.ts`, `src/cli/setup.ts`, `src/cli/update.ts`, `src/cli/dispatch.ts`, `src/cli/launcher.ts`, `src/cli/install/`, `plugins/hermes/config.py`, `docs/cli-reference.md`, `install.md`, the catalog and the generated files. The field `written` of `install.lock.json` is filled for more hosts; its schema stays the same. No hook, no MCP tool, no change to the store or the vault.
+`src/core/install/`, `src/core/fs-atomic.ts`, `src/core/doctor.ts`, `src/core/brain/notes/writeback-contract.ts`, `src/core/paths/host-memory-facts.ts`, `src/cli/setup.ts`, `src/cli/update.ts`, `src/cli/dispatch.ts`, `src/cli/launcher.ts`, `src/cli/install/`, `src/mcp/server.ts`, `src/core/runtime/`, `scripts/_shared-forward.sh`, `plugins/hermes/config.py`, `docs/cli-reference.md`, `install.md`, the catalog and the generated files. The field `written` of `install.lock.json` is filled for more hosts; its schema stays the same. No hook, no MCP tool, no change to the store or the vault.

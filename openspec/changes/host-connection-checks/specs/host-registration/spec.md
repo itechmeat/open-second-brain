@@ -47,7 +47,7 @@ What an update may write into the settings file of a host, and what it keeps.
 
 ### Requirement: An entry changed by hand is kept
 
-For every host, an entry that is neither what this version writes nor what the last install recorded SHALL count as changed by hand, and so SHALL one of two entries that was removed. The update SHALL keep it, name the host and `--force`, and exit 4. A key that the host itself keeps in an entry SHALL NOT count as an edit, and SHALL be kept. Where Copilot CLI holds the registration, its command line names the servers and not what they say: there only a removed entry SHALL count, and the entries are registered anew at every update.
+For every host, an entry that is neither what this version writes nor what the last install recorded SHALL count as changed by hand, and so SHALL one of two entries that was removed. The update SHALL keep it, name the host and `--force`, and exit 4. A key that the host itself keeps in an entry SHALL NOT count as an edit, and SHALL be kept.
 
 #### Scenario: One of the two entries was removed
 
@@ -73,6 +73,20 @@ For every host, an entry that is neither what this version writes nor what the l
 
 - **WHEN** an entry changed by hand names a program that is proved absent
 - **THEN** `o2b doctor` fails and names `o2b update --target <host> --force`
+
+### Requirement: A registration that Copilot CLI holds is written anew
+
+Where Copilot CLI holds the registration, its command line names the servers and not what they say. There only a removed entry SHALL count as changed by hand, and every update SHALL register the entries anew for the brain it runs for.
+
+#### Scenario: Both servers are registered
+
+- **WHEN** `o2b update` runs and the command line of Copilot CLI names both servers
+- **THEN** both are registered again, and the output says that no copy was made
+
+#### Scenario: One server was removed
+
+- **WHEN** the user removed one of the two servers there and runs `o2b update`
+- **THEN** neither is registered again, and the output names the host and `--force`
 
 ### Requirement: An entry without a recorded hash is judged by its content
 
@@ -121,7 +135,7 @@ Before a run changes an existing host file, it SHALL copy its bytes to a new fil
 
 ### Requirement: A printed fix repairs what it is printed for
 
-Every fix line the readiness report prints for a registration SHALL be a command that acts on the named host.
+Every fix line the readiness report prints for a registration that Open Second Brain can repair SHALL be a command that acts on the named host. Where only the user can act, because the program of the host cannot be reached or the host has to be started again, the line SHALL say what to do.
 
 #### Scenario: The registered program is gone
 
