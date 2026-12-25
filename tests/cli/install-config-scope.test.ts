@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { runCli as baseRunCli, type RunCliOptions, type RunResult } from "../helpers/run-cli.ts";
 import { INSTALL_EXIT } from "../../src/cli/install/install.ts";
 
@@ -68,7 +69,7 @@ afterEach(() => {
  * and `--config` is the only thing that can point elsewhere.
  */
 function bareEnv(extra: Record<string, string> = {}): Record<string, string> {
-  return { HOME: home, ...extra };
+  return { HOME: home, PATH: pathWithLauncher(), ...extra };
 }
 
 function cursorArgs(): ReadonlyArray<string> {
