@@ -314,6 +314,31 @@ describe.each(["legacy", "store"] as const)("forgetting a source on a %s machine
     },
   );
 
+  test("a part after the sign of a heading is protected for every spelling asked", () => {
+    const doc = document(`notes${(made += 1)}.txt`);
+    // Of a file at the top the part could belong to an address of its own.
+    const entity = pageOf("derived", [`${doc}#part`]);
+    for (const asked of [doc, `./${doc}`, `Articles/../${doc}`]) {
+      expect(traced(asked)).toEqual({ derived: [], mentions: [entity] });
+    }
+  });
+
+  test("a rule stays with a signal that also cites another source", () => {
+    const [doc, other] = [document(`B ${(made += 1)}/a.md`), document(`B ${(made += 1)}/b.md`)];
+    const id = `sig-2026-06-12-s${(made += 1)}`;
+    const signal = `Brain/inbox/${id}.md`;
+    const fields = { kind: "brain-signal", id, source: [`[[./${doc}]]`, `[[${other}]]`] };
+    writeFileSync(at(signal), formatFrontmatter(fields, "Un titre."));
+    const rule = `Brain/preferences/pref-r${made}.md`;
+    const folded = { kind: "brain-preference", _evidenced_by: [`[[${id}]]`] };
+    writeFileSync(at(rule), formatFrontmatter(folded, "Un titre."));
+    // A store machine reads its records, not the files of this test.
+    const kept = mode === "legacy" ? [signal, rule] : [];
+    expect(traced(doc)).toEqual({ derived: [], mentions: kept });
+    expect(forget(doc, { confirm: true }).deleted).toEqual([]);
+    expect([signal, rule].every((rel) => existsSync(join(vault, rel)))).toBe(true);
+  });
+
   test("a colon in the name of a file makes no address of it", () => {
     const n = (made += 1);
     for (const doc of [`Note: un titre ${n}.md`, `Notes: Été ${n}/a.md`]) {

@@ -5,6 +5,7 @@
  * have no such figure, which is not the same as none cited.
  */
 
+import { heapStats } from "bun:jsc";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import { join } from "node:path";
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/path-constants.ts";
 import { openInstall } from "../../../../src/core/install/index.ts";
 import { loadMarkdownNeutralizeMode } from "../../../../src/core/runtime/index.ts";
+import { indexBlocks, lookupBlock } from "../../../../src/core/sources/distill/block-resolve.ts";
 import type { DistillClaim } from "../../../../src/core/sources/distill/claim.ts";
 import {
   COVERAGE_UNCITED_MAX,
@@ -169,6 +171,19 @@ describe("a source with marked blocks", () => {
   test("a mark alone on its line, below a list, counts", () => {
     seed(`- one\n- two\n\n^list\n\n${marked(["after"])}`);
     expect(distill(citing("list")).coverage).toMatchObject({ cited: 1, uncited: ["after"] });
+  });
+
+  test("a long run of marks costs memory with its length", () => {
+    const names = ids(16_000);
+    const text = `Words.\n${names.map((id) => `^${id}`).join("\n")}\n`;
+    Bun.gc(true);
+    const before = heapStats().heapSize;
+    const index = indexBlocks(text);
+    Bun.gc(true);
+    // One copy of the lines above for every mark was a gigabyte.
+    expect(heapStats().heapSize - before).toBeLessThan(64 * 1024 * 1024);
+    expect(index.size).toBe(names.length);
+    expect(lookupBlock(index, "b3")).toEqual({ kind: "found", text: "Words.\n^b1\n^b2" });
   });
 
   test("CRLF gives the figure of LF", () => {

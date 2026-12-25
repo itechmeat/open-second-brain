@@ -347,7 +347,8 @@ function fileSourceIdentity(vault: string, sourceFile: string): SourceIdentity {
     spellings: Object.freeze([canonical]),
     reduce,
     reducesLinks: true,
-    headingsAreOwn: vaultShapedIdentity(vault, sourceFile) !== null,
+    // Asked of the reduced path, so that it is one answer for every spelling.
+    headingsAreOwn: vaultShapedIdentity(vault, canonical) !== null,
   });
 }
 
@@ -703,11 +704,17 @@ function traceReferences(vault: string, identity: SourceIdentity): Traced {
     }
   }
 
+  // A signal that cites a second source stays, and so does a rule that rests on it.
+  const removedSignalIds = new Set(
+    rawMatches
+      .filter((m) => derivedSignalIds.has(m.id) && tracesSolelyToSource(m, identity))
+      .map((m) => m.id),
+  );
   const derived: SourceCleanupEntry[] = [];
   const mentions: SourceCleanupEntry[] = [];
   const structured = new Set<string>();
   for (const raw of rawMatches) {
-    const deletable = computeDeletable(vault, raw, identity, derivedSignalIds);
+    const deletable = computeDeletable(vault, raw, identity, removedSignalIds);
     const entry: SourceCleanupEntry = {
       path: raw.path,
       id: raw.id,
@@ -734,7 +741,7 @@ function computeDeletable(
   vault: string,
   raw: RawMatch,
   identity: SourceIdentity,
-  derivedSignalIds: ReadonlySet<string>,
+  removedSignalIds: ReadonlySet<string>,
 ): boolean {
   // The ingest summary page is always an index artifact to purge.
   if (raw.isIndexArtifact) return true;
@@ -751,7 +758,7 @@ function computeDeletable(
   // wikilink-matched shared preference reach `--confirm` deletion.
   if (raw.kind === "preference" && raw.evidencedBy.length > 0) {
     const targets = raw.evidencedBy.map((link) => wikilinkTarget(link));
-    if (!targets.every((t) => derivedSignalIds.has(t))) return false;
+    if (!targets.every((t) => removedSignalIds.has(t))) return false;
   }
   return true;
 }
