@@ -3800,11 +3800,13 @@ and its copies as they refuse the other view pages.
 
 ## Two writers of one note
 
-Sessions, tools and commands on one machine may write the same note at the
-same time. No other write replaces one that is reported as applied, because
-each writer compares the note with what it read and replaces it under one
-lock of that note. A write that would lose another one is refused instead,
-with nothing of it written:
+Sessions, tools and commands on one machine may write the same note outside
+`Brain/` at the same time. No other write replaces one that is reported as
+applied, because each writer compares the note with what it read and replaces
+it under one lock of that note. A write that would lose another one is
+refused instead, with nothing of it written. The note tools and batches
+answer with a code, and other writers (labels, attributes, link repairs,
+imports, reverts) say so in their message or name the note in their report:
 
 - `target_changed`: the note changed after the call read it. The call is
   right to repeat; it then reads the note again.
@@ -3815,18 +3817,20 @@ with nothing of it written:
   in the future, and the note stays refused until the clock has passed that
   date by a minute.
 
-`brain_note_lifecycle` answers `note_busy` for a held note as well; a folder
-action names the note in `move_failures` and moves the others. The answers
-do not say which process holds the note. A state folder in which no lock can
-be made refuses the write by an error of its own.
+`brain_note_lifecycle` and `brain_tiers` with `restore` answer `note_busy`
+for a held note as well; a folder action names the note in `move_failures`
+and moves the others. The answers do not say which process holds the note. A
+state folder in which no lock can be made refuses the write by an error of
+its own.
 
 A batch looks at every note before its first write, and holds one note at a
 time. A note that changes, turns busy or takes the name of a new one after
 that stops the batch there:
 `operations_written` says how many operations before it are written, and
 `index` which one was refused. Repeat only the operations from `index` on.
-The whole batch sent again, also with the same `request_id`, writes the
-earlier ones a second time.
+When a log line was written and only its day page was not, the message
+counts it as written. The whole batch sent again, also with the same
+`request_id`, writes the earlier ones a second time.
 
 A note made under a name that was free is never written over another one that
 took the name meanwhile: a graph import names it, a captured idea is added

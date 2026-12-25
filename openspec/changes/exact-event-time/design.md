@@ -2,7 +2,7 @@
 
 ## Decision 1. A second reader for dates that are kept
 
-The other date arguments of the tools choose what an answer shows, and a loose form there stores nothing. A date that is stored gets a reader of its own, and other arguments that are stored can use it later.
+Most other date arguments of the tools choose what an answer shows, and a loose form there stores nothing. The exception is `now` of `brain_dream`, which dates a live pass; it keeps the loose reader and is left to a change of its own. A date that is stored gets a reader of its own, and other arguments that are stored can use it later.
 
 ## Decision 2. What stays accepted
 
