@@ -54,6 +54,7 @@ import { appendSessionSummary, type SessionSummaryDigest } from "./session-summa
 import { writeSignal } from "../rules/signal.ts";
 import type { WriteSignalOptions } from "../rules/index.ts";
 import { isoDate, isoSecond } from "../paths/index.ts";
+import { stripSignInSecretsIn } from "../redactor.ts";
 import { titleSlug } from "../text/index.ts";
 import type { BrainSignalSign } from "../paths/index.ts";
 
@@ -189,8 +190,12 @@ function signalKey(sessionId: string, index: number): string {
 }
 
 /** The semantic identity of a whole checkpoint for idempotency hashing:
- * every item's content, never timestamps or allocated slugs. */
-function checkpointPayloadFields(input: SessionCheckpointInput): Record<string, unknown> {
+ * every item's content, never timestamps or allocated slugs. The summary is
+ * read through `asStored`. */
+function checkpointPayloadFields(
+  input: SessionCheckpointInput,
+  asStored: <T>(summary: T) => T = stripSignInSecretsIn,
+): Record<string, unknown> {
   return {
     session_id: input.sessionId.trim(),
     signals: (input.signals ?? []).map((s) => ({
@@ -201,10 +206,14 @@ function checkpointPayloadFields(input: SessionCheckpointInput): Record<string, 
       raw: s.raw,
       source: s.source ? [...s.source] : undefined,
     })),
-    request: input.request,
-    decisions: input.decisions ? [...input.decisions] : undefined,
-    learnings: input.learnings ? [...input.learnings] : undefined,
-    next_steps: input.nextSteps ? [...input.nextSteps] : undefined,
+    // Hashed as the summary stores them, without one-time codes and login
+    // links: a digest of the original beside it would tell a short code.
+    ...asStored({
+      request: input.request,
+      decisions: input.decisions ? [...input.decisions] : undefined,
+      learnings: input.learnings ? [...input.learnings] : undefined,
+      next_steps: input.nextSteps ? [...input.nextSteps] : undefined,
+    }),
     diary: input.diary,
     // `host` and `sourceTurnIds` are written to disk (appendSessionSummary), so
     // a retry with the same session id but different provenance must raise the
@@ -274,7 +283,11 @@ function saveUnderConfig(
   // same session throws rather than silently overwriting the checkpoint.
   const existing = lookupKey(vault, key);
   if (existing) {
-    if (existing.contentHash === contentHash) {
+    // A checkpoint saved before codes and links were left out has the digest
+    // of the text as given; that of the retry is compared here, never stored.
+    const sameAsGiven = (): boolean =>
+      existing.contentHash === computePayloadHash(checkpointPayloadFields(input, (s) => s));
+    if (existing.contentHash === contentHash || sameAsGiven()) {
       const ref = (existing.ref ?? {}) as {
         signals?: ReadonlyArray<CheckpointSignalResult>;
         summary?: { id: string } | null;

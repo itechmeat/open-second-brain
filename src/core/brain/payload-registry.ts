@@ -47,7 +47,7 @@ import { existsSync, mkdirSync, readFileSync, utimesSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
-import { redactRawOutput, stripPrivateRegions } from "../redactor.ts";
+import { redactRawOutput, stripPrivateAndSignIn } from "../redactor.ts";
 import { payloadPath, payloadsDir } from "../state/machine-state-paths.ts";
 import { acquireLockSyncWithRetry } from "./sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
@@ -159,11 +159,11 @@ export function payloadRefFor(sha256: string): string {
 
 /**
  * The sanitisation every stored payload goes through: private regions
- * out, then the redactor with no scan-window cap (a payload is exactly
+ * out, one-time codes and login links out, then the redactor with no scan-window cap (a payload is exactly
  * the content that is too large for the default window).
  */
 export function sanitizePayloadText(text: string): string {
-  return redactRawOutput(stripPrivateRegions(text), {
+  return redactRawOutput(stripPrivateAndSignIn(text), {
     maxInput: Number.POSITIVE_INFINITY,
   });
 }

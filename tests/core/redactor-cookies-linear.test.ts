@@ -42,6 +42,24 @@ const ROWS: ReadonlyArray<readonly [string, (size: number) => string]> = [
   ["quoted pieces of one argument", (n) => `curl -b 'a='${repeated("\"b\"'c'")(n)}`],
   ["headers whose name is private", repeated("Cookie: <private>a=</private>b ")],
   ["one header of private names", (n) => `Cookie: ${repeated("<private>a=</private>b; ")(n)}`],
+  ["table cells whose name is private", repeated("| Cookie | <private>a=</private>b ")],
+  ["bold headers whose name is private", repeated("**Cookie:** <private>a=</private>b; ")],
+  [
+    "long names before a private one",
+    repeated(`requestCookie: ${"a".repeat(250)}<private>b</private> `),
+  ],
+  [
+    "folded lines of private names",
+    (n) => `Cookie: a=b;${repeated("\n  <private>a=</private>b;")(n)}`,
+  ],
+  [
+    "glued headers of private names",
+    (n) => `curl ${repeated("-HCookie:<private>a=</private>b ")(n)}`,
+  ],
+  ["names a token took", (n) => `Cookie: ${repeated("***REDACTED***_b; ")(n)}`],
+  ["long names before a hidden one", repeated(`Cookie: ${"a".repeat(250)}***REDACTED***_b `)],
+  ["share links without a key", repeated("https://send.bitwarden.com/#aaaa***REDACTED")],
+  ["share links with a cut address", repeated("https://pass.proton.***REDACTED***aaaa")],
   ["digits and colons", repeated("123456:")],
   ["dotted token parts", repeated("dp.st.ab.")],
 ];

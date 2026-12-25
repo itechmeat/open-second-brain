@@ -34,6 +34,8 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
+import { stripSignInSecrets } from "../redactor.ts";
+
 import {
   appendContinuityRecordsApart,
   buildContinuityRecord,
@@ -134,11 +136,13 @@ export function extractPreCompactRecords(
   vault: string,
   input: PreCompactExtractInput,
 ): PreCompactExtractResult {
-  const boundedText = input.text.slice(0, input.maxChars ?? DEFAULT_MAX_CHARS);
+  // Before the cut, which could part a code from the words that name it.
+  const text = stripSignInSecrets(input.text);
+  const boundedText = text.slice(0, input.maxChars ?? DEFAULT_MAX_CHARS);
   const extracted = extractLines(sanitizePreCompactText(boundedText));
   if (extracted.length === 0) return captureResult([], new Map());
   const capture = (): PreCompactExtractResult =>
-    captureLines(vault, input, extracted, boundedText.length < input.text.length);
+    captureLines(vault, input, extracted, boundedText.length < text.length);
   return input.dryRun === true ? capture() : withCaptureLock(capture);
 }
 
@@ -282,7 +286,7 @@ function remember(known: Map<string, ContinuityRecord>, record: ContinuityRecord
 }
 
 export function sanitizePreCompactText(text: string): string {
-  return text
+  return stripSignInSecrets(text)
     .replace(/data:[^\s;,]+;base64,[A-Za-z0-9+/=]+/g, "[base64]")
     .replace(/\b[A-Za-z0-9+/]{32,}={0,2}\b/g, "[base64]");
 }
