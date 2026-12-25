@@ -20,7 +20,7 @@ export interface SemanticLaneInput {
   readonly store: Store;
   readonly config: ResolvedSearchConfig;
   readonly policy: SemanticPolicy;
-  /** Residual query text, used when no structured vec lane was given. */
+  /** Residual query text, embedded when there is no lane text or the gateway drops it. */
   readonly query: string;
   readonly semanticLaneQuery: string | null;
   readonly limit: number;
@@ -73,9 +73,10 @@ export async function runSemanticLane(input: SemanticLaneInput): Promise<Semanti
     noteDegradation(degraded, RETRIEVAL_DEGRADATION.semanticStructuredLanesSkipped);
   }
   if (policy.wantSemantic) {
-    const semOutcome = await runSemanticPhase(store, config, semanticLaneQuery ?? query, {
+    const semOutcome = await runSemanticPhase(store, config, query, {
       limit: semanticPoolSize(limit),
       pathPrefix,
+      ...(semanticLaneQuery !== null ? { laneText: semanticLaneQuery } : {}),
       ...(input.kind !== undefined ? { kind: input.kind } : {}),
       ...(input.pushdown !== undefined ? { pushdown: input.pushdown } : {}),
       explicit: policy.explicit,

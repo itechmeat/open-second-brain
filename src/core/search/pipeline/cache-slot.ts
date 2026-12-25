@@ -11,10 +11,12 @@ import { canonicalSourceSetKey } from "../../scope-key.ts";
 import { sha256Hex, canonicalJson } from "../../integrity/index.ts";
 import { activationStateFingerprint } from "../activation/store.ts";
 import { effectiveInputWindowTokens, queryPrefixSentByProvider } from "../embeddings/presets.ts";
+import { queryMayBeShortened } from "../embeddings/query-embed.ts";
 import { learnedWeightsFingerprint } from "../feedback.ts";
 import { buildCacheKey, getCachedOutcome, putCachedOutcome } from "../query-cache.ts";
 import { reinforceFingerprint } from "../reinforce.ts";
 import { RERANK_SUNSET_SURVEY } from "../rerank/sunset.ts";
+import { structuredSemanticQuery } from "../structured-lanes.ts";
 import { resolveIterativeMaxRounds } from "./iterative-recall.ts";
 import type { Store } from "../store.ts";
 import type { SemanticPolicy } from "../semantic-phase.ts";
@@ -424,6 +426,24 @@ function reservedEntitiesSuffix(ids: ReadonlyArray<string>): string {
 }
 
 /**
+ * The rule by which a long query is embedded by a part of it, as a key
+ * segment. Raise the number with every change of that rule, so no answer
+ * computed under an older one is served.
+ */
+const QUERY_FOCUS_KEY = "qf:1";
+
+/**
+ * The key segment of a query the vector lane may embed by a part of it;
+ * empty for every other one, whose key keeps its layout. The whole query
+ * stays in the key: the keyword lane searches all of it, so two queries
+ * that end in the same question have two answers.
+ */
+function queryFocusSuffix(config: ResolvedSearchConfig, opts: SearchOptions): string {
+  const declared = structuredSemanticQuery(opts.structuredQuery);
+  return queryMayBeShortened(config, opts.query, declared) ? `|${QUERY_FOCUS_KEY}` : "";
+}
+
+/**
  * Look the query up in the persistent cache (v0.20.0). Keyed by the
  * request + base plan hash + a config fingerprint, gated by the corpus
  * generation and a TTL. Expansion terms are not in the key: they are
@@ -475,7 +495,7 @@ export function probeQueryCache(input: CacheProbeInput): CacheProbe {
       planHash,
       // The iterative fields join the suffix only when the mode is on,
       // so off-mode keys (and every pre-wave row) stay byte-identical.
-      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}`,
+      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}${policy.wantSemantic ? queryFocusSuffix(config, opts) : ""}`,
     );
     const hit = getCachedOutcome(store, key, generation, ttlMs, Date.now());
     return { slot: { key, generation, ttlMs }, hit };

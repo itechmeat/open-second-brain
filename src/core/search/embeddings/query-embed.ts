@@ -5,17 +5,23 @@
  * text goes on the wire. This module answers it once, so the search lane
  * and the semantic belief order cannot disagree about it.
  *
- * The fit cuts the query to the effective input window
- * (`effectiveInputWindowTokens` in `presets.ts`), charging the prefix the
- * backend actually sends against it. The cut uses the CEILING estimate,
- * the bound that cannot under-count, so it never sends more than the
- * window. Spend disclosure keeps the shared floor-side `estimateTokens`,
- * so a query receipt stays comparable with every other spend surface.
- * The ceiling over-cuts non-ASCII text; that is the safe direction, and
- * there is no real tokenizer here on purpose (no dependency).
+ * A long query is embedded by its question. An agent puts its
+ * instructions in front of what it asks, and embedded whole they decide
+ * which notes are near. So a query of {@link LONG_QUERY_CHARS} characters
+ * or more, or one that exceeds the model's window, is embedded by its last
+ * question, else by its last sentence of two words, else by its last
+ * {@link LONG_QUERY_CHARS} characters. Every other query is sent as it is.
  *
- * An unknown window cuts nothing, which is byte-identical to the
- * behaviour before the window was known to anyone.
+ * The fit then cuts the text to the effective input window
+ * (`effectiveInputWindowTokens` in `presets.ts`), charging the prefix the
+ * backend actually sends against it, and keeps the END: what is asked
+ * stands there. The cut uses the CEILING estimate, the bound that cannot
+ * under-count, so it never sends more than the window. Spend disclosure
+ * keeps the shared floor-side `estimateTokens`, so a query receipt stays
+ * comparable with every other spend surface. The ceiling over-cuts
+ * non-ASCII text; that is the safe direction, and there is no real
+ * tokenizer here on purpose (no dependency). An unknown window cuts
+ * nothing.
  *
  * The gate decides whether the embed is sent at all. A caller that is not
  * local spends the operator's money on every request, so under a positive
@@ -44,7 +50,7 @@ import {
 } from "./pricing.ts";
 import { estimateTokens, textExtent, tokenEstimateCeiling } from "./signature.ts";
 
-/** What a query fit decided: the text to send and what it costs. */
+/** What a fit to the window decided: the text to send and what it costs. */
 export interface QueryFit {
   /**
    * The query as it will be sent, without the prefix (the provider adds
@@ -52,7 +58,7 @@ export interface QueryFit {
    * caller must treat that as a degradation, never embed it.
    */
   readonly text: string;
-  /** True when {@link text} is shorter than the query the caller sent. */
+  /** True when the window cut the text that was to be sent. */
   readonly truncated: boolean;
   /**
    * The spend estimate (`estimateTokens`) of what goes on the wire, prefix
@@ -70,15 +76,15 @@ function utf8Length(codePoint: number): number {
 }
 
 /**
- * The longest code-point prefix of `query` whose ceiling estimate, with
- * `prefix` in front, fits `windowTokens`. A `null` window means unknown,
- * and an unknown window cuts nothing.
+ * The longest run of code points at the end of `query` whose ceiling
+ * estimate, with `prefix` in front, fits `windowTokens`. A `null` window
+ * means unknown, and an unknown window cuts nothing.
  *
  * The cut is at a code-point boundary, so it never splits a surrogate
  * pair, and it is language-agnostic: no word or grapheme rule. The
- * ceiling never decreases as code points are appended (each one adds at
+ * ceiling never decreases as code points are added (each one adds at
  * most one non-ASCII slot and at most one remainder code point), so the
- * first code point that overflows marks the cut.
+ * first code point that overflows, counted from the end, marks the cut.
  */
 export function fitQueryToWindow(
   query: string,
@@ -101,22 +107,90 @@ export function fitQueryToWindow(
     }) <= windowTokens;
 
   const codePoints = [...query];
-  let kept = 0;
+  let from = codePoints.length;
   let bytes = 0;
-  for (const ch of codePoints) {
-    const next = bytes + utf8Length(ch.codePointAt(0)!);
-    if (!fits(kept + 1, next)) break;
-    kept++;
+  while (from > 0) {
+    const next = bytes + utf8Length(codePoints[from - 1]!.codePointAt(0)!);
+    if (!fits(codePoints.length - from + 1, next)) break;
+    from--;
     bytes = next;
   }
-  if (kept === codePoints.length) return whole();
+  if (from === 0) return whole();
 
-  const text = codePoints.slice(0, kept).join("");
+  const text = codePoints.slice(from).join("");
   return Object.freeze({
     text,
     truncated: true,
     sentTokens: text === "" ? 0 : estimateTokens([prefix + text]),
   });
+}
+
+/**
+ * The length, in code points, from which a query is embedded by its
+ * question. Measured with the built-in embedder over this repository's
+ * documents: with 500 characters of instructions in front of a question, at
+ * most two of the ten chunks nearest to that question are still among them.
+ */
+const LONG_QUERY_CHARS = 500;
+
+/** Words a sentence without a question mark needs to stand for the query. */
+const MIN_SENTENCE_WORDS = 2;
+
+/** Blank space around a query is not part of its length. */
+function isLongQuery(query: string): boolean {
+  const text = query.trim();
+  // A code point is at most two units, and most queries are short.
+  return text.length >= LONG_QUERY_CHARS && [...text].length >= LONG_QUERY_CHARS;
+}
+
+/** Which part of a query stands for it. */
+export type QueryPart = "question" | "sentence" | "end";
+
+/** What may follow a question mark at the end of a question: closing quotes, brackets, emphasis. */
+const AFTER_QUESTION_MARK = /[\p{Quotation_Mark}\p{Pe}\p{Pf}!*_]/u;
+
+/** Whether `sentence` ends in a question mark, a wide or a doubled one included. */
+function endsInQuestionMark(sentence: string): boolean {
+  for (const ch of [...sentence].toReversed()) {
+    if (ch.normalize("NFKC").includes("?")) return true;
+    if (!AFTER_QUESTION_MARK.test(ch)) return false;
+  }
+  return false;
+}
+
+/**
+ * The part of a long query that is embedded: the last sentence that ends in
+ * a question mark, else the last sentence of {@link MIN_SENTENCE_WORDS}
+ * words, else the last {@link LONG_QUERY_CHARS} characters. Sentences and
+ * words are those of `Intl.Segmenter` without a locale, so no language is
+ * read by a rule of its own.
+ */
+function focusOf(query: string): { readonly text: string; readonly part: QueryPart } {
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
+  const words = new Intl.Segmenter(undefined, { granularity: "word" });
+  const wordsOf = (sentence: string): number => {
+    let count = 0;
+    for (const { isWordLike } of words.segment(sentence)) {
+      if (isWordLike === true && ++count === MIN_SENTENCE_WORDS) break;
+    }
+    return count;
+  };
+  const sentences = Array.from(segmenter.segment(query), ({ segment }) => segment.trim());
+  const question = sentences.findLast((s) => endsInQuestionMark(s) && wordsOf(s) > 0);
+  if (question !== undefined) return { text: question, part: "question" };
+  const sentence = sentences.findLast((s) => wordsOf(s) >= MIN_SENTENCE_WORDS);
+  if (sentence !== undefined) return { text: sentence, part: "sentence" };
+  return { text: [...query.trim()].slice(-LONG_QUERY_CHARS).join(""), part: "end" };
+}
+
+/** What became of a query that was not embedded whole. */
+export interface QueryShortening {
+  /** The part that was embedded, or whose end was. */
+  readonly part: QueryPart;
+  /** Length of the query in code points, blank space around it left out. */
+  readonly queryChars: number;
+  /** Length of the text that was sent, in code points. */
+  readonly embeddedChars: number;
 }
 
 /** The gateway refused: the embed must not be sent. */
@@ -134,9 +208,11 @@ interface QueryEmbedReadyBase extends QueryFit {
   readonly quote: PriceQuote;
   /** The model the embed names, null when none is configured. */
   readonly model: string | null;
+  /** Null when the query is sent whole, and when nothing is sent. */
+  readonly shortened: QueryShortening | null;
 }
 
-/** The query fits its window (or the window is unknown): it is sent whole. */
+/** The text fits its window (or the window is unknown): it is sent uncut. */
 export interface QueryEmbedWhole extends QueryEmbedReadyBase {
   readonly truncated: false;
   readonly emptyFit: false;
@@ -144,7 +220,7 @@ export interface QueryEmbedWhole extends QueryEmbedReadyBase {
   readonly windowTokens: number | null;
 }
 
-/** The query was cut to its window; only a known window cuts. */
+/** The text was cut to its window; only a known window cuts. */
 export interface QueryEmbedCut extends QueryEmbedReadyBase {
   readonly truncated: true;
   /**
@@ -157,14 +233,46 @@ export interface QueryEmbedCut extends QueryEmbedReadyBase {
   readonly windowTokens: number;
 }
 
-/** A cleared embed: whole, or cut to a known window. */
+/** A cleared embed: uncut, or cut to a known window. */
 export type QueryEmbedReady = QueryEmbedWhole | QueryEmbedCut;
 
 /** What {@link prepareQueryEmbed} decided. */
 export type QueryEmbedPreparation = QueryEmbedRefused | QueryEmbedReady;
 
 /**
+ * Whether the text of the vector lane is an expansion of `query`, which
+ * begins with the query and adds to it, and not the `vec` and `hyde` lanes
+ * a caller declared in place of it.
+ */
+function addsToQuery(laneText: string, query: string): boolean {
+  return laneText.startsWith(`${query.trim()}\n\n`);
+}
+
+/**
+ * Whether `query` may be embedded by a part of it: the condition that
+ * names the rule in a cache key.
+ */
+export function queryMayBeShortened(
+  config: ResolvedSearchConfig,
+  query: string,
+  laneText: string | null = null,
+): boolean {
+  if (isLongQuery(query)) return true;
+  const { provider, queryPrefix } = config.semantic;
+  const prefix = queryPrefixSentByProvider(provider, queryPrefix);
+  const windowTokens = effectiveInputWindowTokens(config.semantic);
+  return fitQueryToWindow(laneText ?? query, prefix, windowTokens).truncated;
+}
+
+/**
  * Decide whether, and with what text, a query is embedded.
+ *
+ * `laneText` is the text the search prepared for the vector lane, when
+ * there is one. The length of the query decides, never the length of that
+ * text: what an expansion adds to a short query does not make it long, and
+ * a query that is shortened is sent without what the expansion added. A
+ * text the caller declared for the lane is what the caller wants embedded,
+ * so only the window shortens it.
  *
  * Pure over the config: no provider is constructed and nothing is sent.
  * An omitted reach resolves through `resolvedTransportReach` (remote), as
@@ -176,6 +284,7 @@ export function prepareQueryEmbed(
   config: ResolvedSearchConfig,
   query: string,
   reach: TransportReach | undefined,
+  laneText: string | null = null,
 ): QueryEmbedPreparation {
   const { model, quote } = activeSpendQuote(config);
   if (
@@ -186,11 +295,27 @@ export function prepareQueryEmbed(
     return Object.freeze({ kind: "refused", code: "EMBEDDING_COST_UNPRICED", model });
   }
   const windowTokens = effectiveInputWindowTokens(config.semantic);
-  const fit = fitQueryToWindow(
-    query,
-    queryPrefixSentByProvider(config.semantic.provider, config.semantic.queryPrefix),
-    windowTokens,
-  );
+  const prefix = queryPrefixSentByProvider(config.semantic.provider, config.semantic.queryPrefix);
+  const declared = laneText !== null && !addsToQuery(laneText, query);
+  const long = !declared && isLongQuery(query);
+  // The text a shortening takes its part from.
+  const source = declared ? laneText : query;
+  let fit = fitQueryToWindow(laneText ?? query, prefix, windowTokens);
+  if (fit.truncated) fit = fitQueryToWindow(source, prefix, windowTokens);
+  let shortened: QueryShortening | null = null;
+  if ((long || fit.truncated) && fit.text !== "") {
+    const focus = focusOf(source);
+    // A query of one sentence is that sentence: only the window shortens it.
+    const oneSentence = focus.text === source.trim();
+    if (!oneSentence || fit.truncated) fit = fitQueryToWindow(focus.text, prefix, windowTokens);
+    if (!oneSentence || fit.truncated) {
+      shortened = Object.freeze({
+        part: focus.part,
+        queryChars: [...source.trim()].length,
+        embeddedChars: [...fit.text].length,
+      });
+    }
+  }
   if (fit.truncated && windowTokens !== null) {
     return Object.freeze({
       kind: "ready",
@@ -200,6 +325,7 @@ export function prepareQueryEmbed(
       windowTokens,
       quote,
       model,
+      shortened,
     });
   }
   return Object.freeze({
@@ -210,6 +336,7 @@ export function prepareQueryEmbed(
     windowTokens,
     quote,
     model,
+    shortened,
   });
 }
 
@@ -244,14 +371,26 @@ export function queryEmbedEmptyFitMessage(cut: QueryEmbedCut): string {
   );
 }
 
+/** How the operator-facing sentence names each {@link QueryPart}. */
+const PART_NAMES: Readonly<Record<QueryPart, string>> = Object.freeze({
+  question: "last question",
+  sentence: "last sentence",
+  end: "end",
+});
+
 /**
- * The operator-facing sentence for a query cut to its window: the window,
- * how much of `query` was embedded, and the key that raises the window.
+ * The operator-facing sentence for a query that was not embedded whole:
+ * the part that was, how much of the query it is, and, when the window cut
+ * it, the key that raises the window. Null when the query was sent whole.
  */
-export function queryEmbedCutMessage(cut: QueryEmbedCut, query: string): string {
+export function queryEmbedShortenedMessage(ready: QueryEmbedReady): string | null {
+  if (ready.shortened === null) return null;
+  const { part, queryChars, embeddedChars } = ready.shortened;
+  const amount = `${embeddedChars} of ${queryChars} code point(s) embedded`;
+  if (!ready.truncated) return `long query embedded by its ${PART_NAMES[part]}: ${amount}`;
+  const kept = part === "end" ? "its end" : `the end of its ${PART_NAMES[part]}`;
   return (
-    `query cut to the ${cut.windowTokens}-token embedding input window: ` +
-    `${[...cut.text].length} of ${[...query].length} code point(s) embedded; ` +
-    `raise ${INPUT_WINDOW_TOKENS_KEY} if the model accepts more`
+    `query cut to the ${ready.windowTokens}-token embedding input window: ` +
+    `${amount}, ${kept}; raise ${INPUT_WINDOW_TOKENS_KEY} if the model accepts more`
   );
 }

@@ -7338,6 +7338,7 @@
                         "semantic-vec-extension-unavailable",
                         "semantic-capability-blocked",
                         "semantic-cost-unpriced",
+                        "semantic-query-shortened",
                         "semantic-query-truncated",
                         "semantic-query-empty-fit",
                         "semantic-provider-unavailable",

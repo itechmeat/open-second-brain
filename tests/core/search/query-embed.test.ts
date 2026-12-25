@@ -16,9 +16,9 @@ import { expect, test } from "bun:test";
 import {
   fitQueryToWindow,
   prepareQueryEmbed,
-  queryEmbedCutMessage,
   queryEmbedEmptyFitMessage,
   queryEmbedRefusalMessage,
+  queryEmbedShortenedMessage,
 } from "../../../src/core/search/embeddings/query-embed.ts";
 import { makeProvider } from "../../../src/core/search/embeddings/provider.ts";
 import {
@@ -52,9 +52,9 @@ function ceiling(text: string): number {
   return tokenEstimateCeiling(textExtent(text));
 }
 
-/** The code point after `text` in `query`, or undefined at the end. */
-function nextCodePoint(query: string, text: string): string | undefined {
-  return [...query][[...text].length];
+/** The code point before `text` at the end of `query`, or undefined at the start. */
+function previousCodePoint(query: string, text: string): string | undefined {
+  return [...query].at(-[...text].length - 1);
 }
 
 // ── task 2: the fit ──────────────────────────────────────────────────────────
@@ -72,16 +72,16 @@ test("a query that fits a known window is not cut", () => {
   expect(fit.truncated).toBe(false);
 });
 
-test("an ASCII query over the window is cut to the longest prefix that fits", () => {
+test("an ASCII query over the window keeps the longest end that fits", () => {
   const window = 16;
   const query = "abcdefghij".repeat(20);
   const fit = fitQueryToWindow(query, PREFIX, window);
   expect(fit.truncated).toBe(true);
-  expect(query.startsWith(fit.text)).toBe(true);
+  expect(query.endsWith(fit.text)).toBe(true);
   expect(ceiling(PREFIX + fit.text)).toBeLessThanOrEqual(window);
-  const next = nextCodePoint(query, fit.text);
-  expect(next).toBeDefined();
-  expect(ceiling(PREFIX + fit.text + next!)).toBeGreaterThan(window);
+  const previous = previousCodePoint(query, fit.text);
+  expect(previous).toBeDefined();
+  expect(ceiling(PREFIX + previous! + fit.text)).toBeGreaterThan(window);
 });
 
 test("a query of ideographs is cut under the ceiling bound, never the floor", () => {
@@ -90,7 +90,7 @@ test("a query of ideographs is cut under the ceiling bound, never the floor", ()
   const fit = fitQueryToWindow(query, PREFIX, window);
   expect(fit.truncated).toBe(true);
   expect(ceiling(PREFIX + fit.text)).toBeLessThanOrEqual(window);
-  expect(ceiling(PREFIX + fit.text + nextCodePoint(query, fit.text)!)).toBeGreaterThan(window);
+  expect(ceiling(PREFIX + previousCodePoint(query, fit.text)! + fit.text)).toBeGreaterThan(window);
   // The average-rate estimate would have admitted roughly four times as
   // many ideographs.
   const floorCut = [...query].slice(0, (window - 2) * 4).join("");
@@ -314,8 +314,42 @@ test("the cut sentence names the window, what was kept and the key that raises i
   const config = cfg({ costGateUsd: 0, inputWindowTokens: 16, queryPrefix: "query: " });
   const result = prepareQueryEmbed(config, query, TRANSPORT_REACH.remote);
   if (result.kind !== "ready" || !result.truncated) throw new Error("narrowed wrong");
-  const message = queryEmbedCutMessage(result, query);
+  const message = queryEmbedShortenedMessage(result);
   expect(message).toContain("16-token");
   expect(message).toContain(`${[...result.text].length} of ${[...query].length} code point(s)`);
   expect(message).toContain(INPUT_WINDOW_TOKENS_KEY);
+});
+
+// ── what a long query is embedded by ─────────────────────────────────────────
+
+const INSTRUCTIONS = "Read every note with care and keep the answer brief. ".repeat(12);
+
+test("the spend estimate of a shortened query is of the text that is sent", () => {
+  const question = "Which model did we choose?";
+  const config = cfg({ costGateUsd: 0, queryPrefix: PREFIX });
+  const result = prepareQueryEmbed(config, INSTRUCTIONS + question, TRANSPORT_REACH.remote);
+  if (result.kind !== "ready") throw new Error("narrowed wrong");
+  expect(result.text).toBe(question);
+  expect(result.sentTokens).toBe(estimateTokens([PREFIX + question]));
+  expect(result.truncated).toBe(false);
+  expect(result.shortened).toEqual({
+    part: "question",
+    queryChars: INSTRUCTIONS.length + question.length,
+    embeddedChars: question.length,
+  });
+});
+
+test("a query that is sent whole has no shortening to state", () => {
+  const result = prepareQueryEmbed(cfg({ costGateUsd: 0 }), "short", TRANSPORT_REACH.remote);
+  if (result.kind !== "ready") throw new Error("narrowed wrong");
+  expect(result.shortened).toBeNull();
+  expect(queryEmbedShortenedMessage(result)).toBeNull();
+});
+
+test("a long query under a prefix that fills the window is an empty fit, not a shortening", () => {
+  const config = cfg({ costGateUsd: 0, inputWindowTokens: 1, queryPrefix: PREFIX });
+  const result = prepareQueryEmbed(config, `${INSTRUCTIONS}Why now?`, TRANSPORT_REACH.remote);
+  if (result.kind !== "ready") throw new Error("narrowed wrong");
+  expect(result.emptyFit).toBe(true);
+  expect(result.shortened).toBeNull();
 });
