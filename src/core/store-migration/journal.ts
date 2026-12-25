@@ -190,6 +190,8 @@ export interface MigrationState {
   readonly run_id: string;
   readonly phase: MigrationPhase;
   readonly started_at: string;
+  /** When the first of the failed runs before this one started; absent without one. */
+  readonly attempted_at?: string;
   readonly updated_at: string;
   /** Whether the backups and the snapshot were taken and verified. */
   readonly backed_up: boolean;

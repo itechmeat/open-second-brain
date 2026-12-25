@@ -2365,12 +2365,18 @@ and doctor say which one it is and what to run:
   same vault, copy `vault-id.json` into `Brain/` from another machine of
   the vault. The first machine also keeps a copy in its state folder, at
   `stores/<store-id>/migration/backup/files/Brain/vault-id.json`. `o2b
-  brain init` refuses there while the store holds the log of this vault,
-  has arrived only in part, or cannot be read in full. If it is another
-  vault, `o2b brain init` gives it a marker of its own, also on a machine
-  that already works in the store. Where a migration that never finished
-  holds that up, finish it on its machine, or run `o2b store device retire
-  <device-id>` for a machine that will never sync again.
+  brain init` refuses there while the store holds the log of this vault, or
+  while the records of the store have arrived only in part or cannot be read
+  in full. If it is another vault, `o2b brain init` gives it a marker of its
+  own, also on a machine that already works in the store. Where a migration
+  that never finished holds that up, finish it on its machine, or run `o2b
+  store device retire <device-id>` for a machine that will never sync again.
+  Where a file of the store is lost for good, run `o2b brain init` once with
+  `OPEN_SECOND_BRAIN_STORE_ROOT` set to an empty folder. Where this machine
+  left a partition and kept its files, move that folder out of the store.
+
+A store of which only `store.json` has arrived looks like a new one, and
+`o2b brain init` gives a new id beside it. Let sync finish before you run it.
 
 `o2b brain init` prints the id it took and where it found it. When that is
 not the vault you mean, a store of another vault lies in this one: move that
@@ -2813,7 +2819,8 @@ the byte offset of the line:
 `o2b store shard quarantine <partition>/<shard> --offset <n>` records, in a
 ledger kept in this machine's device-local state, the line's offset and the
 hash of its bytes. The shard then reads as whole on this machine; the line
-stays in the file and no other machine is affected. The entry matches only
+stays in the file and no other machine is affected. A migration on this
+machine that waits for the shard counts the line as arrived. The entry matches only
 those bytes at that offset: a different line written there, or another bad
 line of the same shard, is a gap again. The last line of a shard this
 machine writes is refused, because its writer may still be appending. A

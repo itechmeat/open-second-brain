@@ -9,12 +9,22 @@
  * sync would carry to the next.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { openInstall } from "../../src/core/install/index.ts";
 import { readDeviceId } from "../../src/core/config.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
+import { readPartitionCut } from "../../src/core/store/state-digest.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import {
@@ -353,6 +363,30 @@ test("nor that the store beside a folder without a marker records a migration", 
   }
 });
 
+test("nor, by what is left out, that the store tells which vault this is", async () => {
+  delete process.env[STORE_ROOT_ENV];
+  const root = join(env.vault, ".open-second-brain-store");
+  cpSync(env.storeRoot, root, { recursive: true });
+  env = { ...env, storeRoot: root };
+  switchDevice(root, readDeviceId(env.configPath) ?? process.env["O2B_DEVICE_ID"]!);
+  mkdirSync(join(env.vault, "Brain"));
+  expect(mode()).toBe("device-switched");
+  const tools = ["brain_doctor", "vault_health"];
+  const told = async (reach: "local" | "remote") => {
+    const out: boolean[] = [];
+    // oxlint-disable-next-line no-await-in-loop -- one tool at a time
+    for (const name of tools) out.push((await askTool(name, reach)).includes("identity marker"));
+    return out;
+  };
+  expect(await told("remote")).toEqual([true, true]);
+
+  recordOfDevZ(MIGRATION_DONE_KIND, { device: "dev-z", cuts: {}, imported: 3 });
+
+  // Nothing is to be done here, and only this machine is told so.
+  expect(await told("local")).toEqual([false, false]);
+  expect(await told("remote")).toEqual([true, true]);
+});
+
 describe("o2b brain init of another vault beside a store with a gap", () => {
   const initOther = () => {
     const other = join(env.parent, "other");
@@ -398,6 +432,87 @@ describe("o2b brain init of another vault beside a store with a gap", () => {
 
     const line = [`shared/events/dev-z/${shard}`, "--offset", "0"];
     expect((await store("shard", "quarantine", ...line)).returncode).toBe(0);
+    expect((await initOther()).returncode).toBe(0);
+  });
+});
+
+describe("o2b brain init of another vault beside a finished migration", () => {
+  const cli = (...args: string[]) =>
+    runCli(args, { env: { OPEN_SECOND_BRAIN_CONFIG: env.configPath } });
+  const initOther = (more: Record<string, string> = {}) => {
+    mkdirSync(join(env.parent, "other"), { recursive: true });
+    return runCli(["brain", "init", "--vault", join(env.parent, "other")], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: env.configPath, ...more },
+    });
+  };
+  /** The shard of three records dev-z migrated, as its completion names it; with `later`, one written since. */
+  const migratedShard = (later: boolean): { readonly rel: string; readonly path: string } => {
+    const store = openStore({ root: env.storeRoot, device: "dev-z" });
+    const note = (text: string) =>
+      appendRecord(store, {
+        ...{ partition: "shared", stream: "events", kind: "note", agent: "t" },
+        body: { text },
+      });
+    for (const text of ["one", "two", "three"]) note(text);
+    const cut = readPartitionCut(join(env.storeRoot, "shared"));
+    if (later) note("later");
+    recordOfDevZ(MIGRATION_DONE_KIND, { device: "dev-z", cuts: { shared: { cut } }, imported: 3 });
+    const rel = cut[0]!.shard;
+    return { rel, path: join(env.storeRoot, "shared", ...rel.split("/")) };
+  };
+
+  test.each([
+    ["in the middle", 1, false],
+    ["that the completion names as the last", 2, true],
+  ])("a damaged line %s holds it up only until it is quarantined", async (_label, at, later) => {
+    const { rel, path } = migratedShard(later);
+    expect((await initOther()).stderr).toBe("");
+    rmSync(join(env.parent, "other", "Brain", "vault-id.json"));
+
+    const lines = readFileSync(path, "utf8").split("\n");
+    lines[at] = `x${lines[at]!.slice(1)}`;
+    writeFileSync(path, lines.join("\n"));
+    expect((await initOther()).returncode).toBe(1);
+
+    const offset = Buffer.byteLength(`${lines.slice(0, at).join("\n")}\n`);
+    const line = [`shared/${rel}`, "--offset", String(offset)];
+    expect((await cli("store", "shard", "quarantine", ...line)).stderr).toBe("");
+    expect((await initOther()).returncode).toBe(0);
+    // Nor does its migration wait for that line.
+    const other = join(env.parent, "other");
+    expect((await cli("brain", "migrate-store", "--vault", other)).returncode).toBe(0);
+  });
+
+  test("a shard that will not come: the way out the refusal names works", async () => {
+    const { path } = migratedShard(false);
+    rmSync(path);
+    const refused = await initOther();
+    expect(refused.returncode).toBe(1);
+    expect(refused.stderr).toContain("missing or short");
+    expect(refused.stderr).toContain(`with ${STORE_ROOT_ENV} set to an empty folder`);
+
+    const empty = join(env.parent, "empty");
+    mkdirSync(empty);
+    expect((await initOther({ [STORE_ROOT_ENV]: empty })).returncode).toBe(0);
+    expect(existsSync(join(env.parent, "other", "Brain", "vault-id.json"))).toBe(true);
+    expect(readdirSync(empty)).toEqual([]);
+  });
+
+  test("files of a partition this machine left: the refusal names the folder to move", async () => {
+    const store = openStore({ root: env.storeRoot, device: "dev-z" });
+    const body = { text: "x" };
+    appendRecord(store, { partition: "private", stream: "events", kind: "note", agent: "t", body });
+    const left = join(env.storeRoot, "private");
+    rmSync(join(left, "store.json"));
+    const leave = await cli("store", "partition", "leave", "private", "--force");
+    expect(leave.returncode).toBe(0);
+
+    const refused = await initOther();
+    expect(refused.returncode).toBe(1);
+    expect(refused.stderr).toContain(`${left} holds records and no store.json yet`);
+    expect(refused.stderr).toContain("move that folder out of the store");
+
+    renameSync(left, join(env.parent, "private-aside"));
     expect((await initOther()).returncode).toBe(0);
   });
 });

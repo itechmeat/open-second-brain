@@ -162,10 +162,19 @@ export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
 /** What this machine waits for before it may take itself for a first or a later one. */
 function firstMachine(vault: string, store: StoreHandle, options: MigrationOptions): CutWait {
-  return waitForFirstMachine(
-    store,
-    options.waitMs ?? 0,
-    () => otherDeviceMigrationMarks(vault, store.device).marks,
+  // This device's own mark orders its run among the others, while that run
+  // has not ended: a mark from before it is of a migration that is over.
+  const read = readMigrationState(migrationDir(store));
+  const run = read.kind === "state" ? read.state : null;
+  const unended = run?.phase === "in-progress" || run?.phase === "failed";
+  // The log tells whole seconds.
+  const since = unended
+    ? Math.floor(Date.parse(run.attempted_at ?? run.started_at) / 1000) * 1000
+    : Number.NaN;
+  return waitForFirstMachine(store, options.waitMs ?? 0, () =>
+    otherDeviceMigrationMarks(vault, "").marks.filter(
+      ({ device, at }) => device !== store.device || (unended && (at === null || at >= since)),
+    ),
   );
 }
 
@@ -486,8 +495,14 @@ function finishSwitch(
   // `o2b init` makes the creating machine own a new one: without an owner
   // no session ever starts a pass. A claim that fails leaves the switch
   // done; the session start then names the command that binds it.
-  if (first) claimDreamOwnerAfterSwitch(store, agent, host);
+  if (first) claimDreamOwnerOfFirst(store, agent, host);
   return claim.claimed ? store.device : claim.writer;
+}
+
+/** What {@link finishSwitch} claims for the first machine; what is claimed already stays. */
+function claimForFirst(store: StoreHandle, agent: string, host: StoreMigrationHost): void {
+  host.claimViewWriter(store, { agent });
+  claimDreamOwnerOfFirst(store, agent, host);
 }
 
 /**
@@ -569,13 +584,16 @@ export function switchWithoutRun(
     // Sync may have brought files or records meanwhile, or a run closed the gate.
     const now = look(0);
     if (now === null) return false;
+    // The claims come before the switch: a call stopped in between makes them
+    // again, and one stopped after the switch has nothing left to claim.
+    if (!now.later) claimForFirst(store, agent, host);
     settingsRecord(
       store,
       agent,
       DEVICE_SWITCHED_KIND,
       deviceSwitchedBody(knownVaultId(vault, store), store.device),
     );
-    finishSwitch(vault, options.at, store, agent, !now.later, host);
+    finishSwitch(vault, options.at, store, agent, false, host);
   } finally {
     release();
   }
@@ -583,11 +601,7 @@ export function switchWithoutRun(
 }
 
 /** The dream owner claim of the first migrating machine, when its agent is named. */
-function claimDreamOwnerAfterSwitch(
-  store: StoreHandle,
-  agent: string,
-  host: StoreMigrationHost,
-): void {
+function claimDreamOwnerOfFirst(store: StoreHandle, agent: string, host: StoreMigrationHost): void {
   if (!namedAgent(agent)) return;
   try {
     host.claimDreamOwner(store, agent, { writer: agent, authority: "human" });
@@ -902,10 +916,14 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
 
   const now = new Date().toISOString();
   const resuming = options.resume === true && previous?.phase === "in-progress";
+  // A failed run left its mark in the log, and the other machines order this one by it.
+  const failed = previous?.phase === "failed" ? previous.started_at : undefined;
+  const attempt = resuming || failed !== undefined ? (previous!.attempted_at ?? failed) : undefined;
   let state: MigrationState = {
     run_id: resuming ? previous!.run_id : `${MIGRATION_RUN_PREFIX}${now.replace(/[-:.]/g, "")}`,
     phase: "in-progress",
     started_at: resuming ? previous!.started_at : now,
+    ...(attempt !== undefined ? { attempted_at: attempt } : {}),
     updated_at: now,
     backed_up: resuming ? previous!.backed_up : false,
     ...(resuming && previous!.freeze !== undefined ? { freeze: previous!.freeze } : {}),

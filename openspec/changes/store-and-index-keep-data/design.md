@@ -12,6 +12,10 @@ A vault without a marker with a store of another vault lying in it gets the id o
 
 Records another machine imported can arrive before its completion record. They prove that a first machine exists, so the machine waits. A machine that has received nothing at all of the first migration cannot know of it; the doctor reports `migration-done-twice` afterwards.
 
+Of two machines that both began and were stopped, the one that began first goes on and the other waits for it. Every machine tells the order from the same facts: the list of machines a run records before it imports, and, until that is written, the mark the run left in the log of the vault, with the device id for a tie. A machine counts its own mark only while the run that wrote it has not ended.
+
+A line this machine quarantined counts as arrived. A person gave it up, so waiting for it would never end.
+
 The way out for a machine that is gone is `o2b store device retire`. If that machine comes back, the part that had not arrived is in the store twice, and the advice says so.
 
 A first machine that finished and whose last files never arrive leaves no way out but waiting. Nothing is lost: a machine that has not migrated keeps working on its files. Going on without those files could drop items without a word, so it is not offered.

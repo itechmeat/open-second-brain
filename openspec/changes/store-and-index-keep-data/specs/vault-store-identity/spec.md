@@ -16,6 +16,11 @@ Every command that imports a vault into the store or writes its marker SHALL tak
 - **WHEN** the store holds the log of this vault
 - **THEN** the command stops and names the file to copy and where a copy of it is
 
+#### Scenario: The marker is missing and records of the store cannot be told
+
+- **WHEN** the records of a store outside the vault have arrived only in part or cannot be read in full
+- **THEN** `o2b brain init` writes no marker and names the way out for a vault the store does not hold
+
 #### Scenario: The user is told the id
 
 - **WHEN** `o2b brain init` takes an id from a record of an earlier migration
@@ -38,6 +43,11 @@ A machine that finds records or a log line of a migration another machine began,
 
 - **WHEN** the marks of records another machine imported are in the store and its completion record is not
 - **THEN** the machine waits, and it goes on once that record and the files it names are there
+
+#### Scenario: Two machines began and both were stopped
+
+- **WHEN** two machines of a vault were each stopped at any point of their migration, and sync has brought each the files of the other
+- **THEN** the run that began first goes on when it is resumed, and the other goes on after it
 
 #### Scenario: The first machine is gone for good
 

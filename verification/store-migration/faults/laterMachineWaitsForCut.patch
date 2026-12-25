@@ -1,11 +1,16 @@
 --- a/src/core/store-migration/migration-records.ts
 +++ b/src/core/store-migration/migration-records.ts
-@@ -609,7 +609,7 @@
-     const shards = shardsOf(partition);
+@@ -615,12 +615,8 @@
      for (const entry of cut) {
        const held = shards.get(entry.shard);
--      if (held === undefined || held.count < entry.count || !held.ids.has(entry.last)) {
+       const givenUp = quarantinedIsHeld ? (held?.quarantined ?? 0) : 0;
+-      if (
+-        held === undefined ||
+-        held.count + givenUp < entry.count ||
+-        (givenUp === 0 && !held.ids.has(entry.last))
+-      ) {
 +      if (false) {
          miss(`${partition}/${entry.shard}`, device);
        }
      }
+   }
