@@ -4,7 +4,8 @@
  * itself or by the owner's hand; the list of those causes is closed, and it
  * is the same for a machine whose brain is the store and for one with a
  * vault: the lock is held, the place is read-only, full, unreachable or not
- * permitted, the settings cannot be read. A vault whose migration runs
+ * permitted, the settings cannot be read, the machine is short of memory or
+ * file handles. A vault whose migration runs
  * is not permitted until that run ends.
  */
 
@@ -44,6 +45,11 @@ const TEMPORARY_CODES: ReadonlySet<string> = new Set([
   "EHOSTUNREACH",
   "ENETDOWN",
   "ENETUNREACH",
+  // Short of a resource of the machine: file handles, memory.
+  "EMFILE",
+  "ENFILE",
+  "ENOMEM",
+  "EAGAIN",
 ]);
 
 /** A device config the policy module could not read; its class stays behind that module's door. */
