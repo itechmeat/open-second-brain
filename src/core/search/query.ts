@@ -543,7 +543,9 @@ function findPreferenceForTopic(
           : records.parseRetiredMeta(meta, path);
       // Skipped, not returned-then-dropped: see `ownerScope` on
       // {@link QueryByTopicOptions}.
-      if (parsed.topic === topic && view.visible(vaultRelative(path, vault))) {
+      // Its page and the page its id names: an open page may declare the id
+      // of a private one.
+      if (parsed.topic === topic && view.row(vaultRelative(path, vault), parsed.id)) {
         // Serve-with-correction coupling (truth-correctable-time-aware,
         // contract item 3): a record whose frontmatter declares a
         // successor but which survived the tombstone filter - the

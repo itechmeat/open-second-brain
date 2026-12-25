@@ -363,29 +363,43 @@ describe("memories by id", () => {
         await ask(LOCAL, { ids: [`${id}.md`] }),
       );
     }
-    const single = ask(REMOTE, { preference: `${PREF_RESERVED}.md` });
-    await expect(single).rejects.toThrow("no preference or retired entry found");
+    const single = await outcome(REMOTE, { preference: `${PREF_RESERVED}.md` });
+    const byTopic = await outcome(REMOTE, { topic: "reserved" });
     // The other tests read the same brain.
     for (const page of new Set(made)) rmSync(page);
     const found = answers.map((answer) => (answer["items"] as Answer[])[0]!["found"]);
     expect(found).toEqual([false, true, false, true]);
+    expect(single).toContain("no preference or retired entry found");
+    expect(byTopic).toMatchObject({ mode: "topic", preference: null });
   });
 
-  test("a topic keeps an open signal behind a private page of its name", async () => {
-    const { inbox, processed } = brainDirs(vault);
-    const copy = join(processed, `${SIG_RESERVED}.md`);
-    const text = readFileSync(join(inbox, `${SIG_RESERVED}.md`), "utf8");
-    writeFileSync(
-      copy,
+  test("a topic leaves out an open page that shares the id of a private one", async () => {
+    const { inbox, processed, preferences } = brainDirs(vault);
+    const made: string[] = [];
+    const put = (path: string, text: string) => {
+      writeFileSync(path, text);
+      made.push(path);
+    };
+    const opened = (text: string) =>
       text
         .replaceAll(REMOTE_DENY_VISIBILITY_TOKEN, "public")
-        .replaceAll("Principle of", "Open words of"),
-    );
-    const answer = JSON.stringify(await ask(REMOTE, { topic: TOPIC }));
+        .replaceAll("Principle of", "Open words of");
+    const signal = readFileSync(join(inbox, `${SIG_RESERVED}.md`), "utf8");
+    put(join(processed, `${SIG_RESERVED}.md`), opened(signal));
+    // The same pair under an id that also names an open note of the vault.
+    const dotted = signal.replaceAll(SIG_RESERVED, "sig-2026-05-01-dot.md");
+    put(join(inbox, "sig-2026-05-01-dot.md.md"), dotted);
+    put(join(processed, "sig-2026-05-01-dot.md.md"), opened(dotted));
+    put(join(vault, "sig-2026-05-01-dot.md"), "Open\n");
+    const rule = readFileSync(join(preferences, `${PREF_RESERVED}.md`), "utf8");
+    put(join(preferences, "pref-door.md"), opened(rule));
+    const signals = JSON.stringify(await outcome(REMOTE, { topic: TOPIC }));
+    const rules = JSON.stringify(await outcome(REMOTE, { topic: "reserved" }));
     // The other tests read the same brain.
-    rmSync(copy);
-    expect(answer).toContain("Open words of");
-    expect(answer).not.toContain("Principle of reserved");
+    for (const page of made) rmSync(page);
+    // Their text would be shaped for the private page.
+    expect(signals + rules).not.toContain("Open words of");
+    expect(signals + rules).not.toContain("Principle of reserved");
   });
 
   test("a lapsed signal and a processed one are found, a corrected one is not", async () => {

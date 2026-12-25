@@ -204,6 +204,28 @@ describe("templated o2b:// resources", () => {
     expect(remote).not.toContain(`principle for ${MARKER}-r`);
   });
 
+  test("o2b://preference judges the page it returns, not the one its id resolves to", async () => {
+    const { preferences } = brainDirs(vault);
+    const page = readFileSync(join(preferences, `pref-${MARKER}-r.md`), "utf8");
+    // An open page declares the id of a private one, and that id ends like a
+    // file name, so it also names an open note of the vault.
+    const hidden = "pref-hidden.md";
+    writeFileSync(join(preferences, `${hidden}.md`), page.replaceAll(`pref-${MARKER}-r`, hidden));
+    writeFileSync(join(vault, hidden), "Open\n");
+    writeFileSync(
+      join(preferences, "pref-door.md"),
+      page
+        .replaceAll(`pref-${MARKER}-r`, hidden)
+        .replaceAll(MARKER, "open")
+        .replaceAll(REMOTE_DENY_VISIBILITY_TOKEN, "public"),
+    );
+    const local = await read("o2b://preference/pref-door", TRANSPORT_REACH.local);
+    expect(local).toContain(`principle for ${MARKER}-r`);
+    const remote = await read("o2b://preference/pref-door", TRANSPORT_REACH.remote);
+    expect(remote).toStartWith("threw:");
+    expect(remote).not.toContain(MARKER);
+  });
+
   test("a withheld preference is reported byte for byte as an absent one", async () => {
     const withheld = await read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
     const absent = await read("o2b://preference/pref-never-existed", TRANSPORT_REACH.remote);
