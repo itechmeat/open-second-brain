@@ -19,6 +19,7 @@ import {
   queryEmbedEmptyFitMessage,
   queryEmbedRefusalMessage,
   queryEmbedShortenedMessage,
+  type LaneText,
 } from "./embeddings/query-embed.ts";
 import {
   embeddingTextLeavesMachine,
@@ -134,7 +135,7 @@ export async function runSemanticPhase(
      * its expansion, or the lanes the caller declared. The query-embed
      * gateway decides which of the two is sent.
      */
-    readonly laneText?: string;
+    readonly laneText?: LaneText;
     /** Chunk-kind pushdown (recall-quality, C4); absent leaves it unfiltered. */
     readonly kind?: "page" | "section";
     /** Promoted property pushdown (recall-quality, C4); absent leaves it unfiltered. */

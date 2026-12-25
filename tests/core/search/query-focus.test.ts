@@ -301,6 +301,30 @@ describe.skipIf(!sqliteVecLoadable())("sentences are read by Unicode property", 
     }
   });
 
+  test("a question of one word does not stand for the query, the one before it does", async () => {
+    const config = await indexed();
+    await ask(config, queryOf(620, `${QUESTION} Why?`));
+    expect(sent).toEqual([QUESTION]);
+  });
+
+  test("a question goes on over a wrapped line, and not over a list or a blank line", async () => {
+    const config = await indexed();
+    const start = instructions(600);
+    for (const [end, part] of [
+      [
+        "Where does the lantern\nof the harbour stand?",
+        "Where does the lantern of the harbour stand?",
+      ],
+      ["Where does the lantern  \r\n  stand?", "Where does the lantern stand?"],
+      ["- the harbour\n- the orchard\nWhere is the lantern?", "Where is the lantern?"],
+      ["the harbour\n\nwhere is the lantern?", "where is the lantern?"],
+    ] as const) {
+      sent.length = 0;
+      await ask(config, `${start}\n${end}`);
+      expect(sent).toEqual([part]);
+    }
+  });
+
   test("a mark without a word is no question", async () => {
     const config = await indexed();
     await ask(config, `${instructions(600)} ${QUESTION}\n\n??\n`);
@@ -355,6 +379,27 @@ describe.skipIf(!sqliteVecLoadable())(
       });
       expect(sent).toEqual([passage]);
       expect(lengths(outcome)).toEqual([]);
+    });
+
+    test("only the window shortens declared texts, also when one repeats the query", async () => {
+      const config = await indexed({ inputWindowTokens: 40 });
+      const passage = "Is it the harbour? The lantern stands by it. ".repeat(6).trim();
+      const outcome = await search(config, {
+        query: "lantern",
+        structuredQuery: {
+          intent: null,
+          lex: { include: ["lantern"], exclude: [] },
+          vec: ["lantern"],
+          hyde: [passage],
+        },
+        transportReach: "local",
+        backgroundBuild: hostReindexStartInput(),
+      });
+      expect(sent).toHaveLength(1);
+      expect(passage).toEndWith(sent[0]!);
+      // More than the last sentence: as much of the end as the window holds.
+      expect(sent[0]!.split("lantern").length).toBeGreaterThan(2);
+      expect(lengths(outcome).map(({ code }) => code)).toEqual([TRUNCATED]);
     });
   },
 );

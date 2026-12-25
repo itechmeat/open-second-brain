@@ -12,6 +12,7 @@ import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { RetrievalDegradationSink } from "../retrieval-trail.ts";
 import type { SemanticEmbedTiming, SemanticPolicy } from "../semantic-phase.ts";
 import type { PropertyPushdown } from "../property-pushdown.ts";
+import type { LaneText } from "../embeddings/query-embed.ts";
 import type { Store } from "../store.ts";
 import type { TransportReach } from "../../paths/index.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
@@ -22,7 +23,7 @@ export interface SemanticLaneInput {
   readonly policy: SemanticPolicy;
   /** Residual query text, embedded when there is no lane text or the gateway drops it. */
   readonly query: string;
-  readonly semanticLaneQuery: string | null;
+  readonly semanticLaneQuery: LaneText | null;
   readonly limit: number;
   readonly pathPrefix: string | undefined;
   /** Chunk-kind pushdown (recall-quality, C4); absent leaves the lane unfiltered. */

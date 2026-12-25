@@ -800,6 +800,7 @@ function cacheKeysOf(
     sessionFocus: null,
     tuned: null,
     planHash: "plan",
+    semanticLaneQuery: null,
   });
   if (probe.slot === null) throw new Error("cache probe returned no slot");
   const effective = {

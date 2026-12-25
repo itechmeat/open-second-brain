@@ -3577,8 +3577,9 @@ model) to bring the semantic lane back.
 The same gate chooses what of a long query is embedded. A query of 500
 characters or more, or one longer than the model's input window, is
 embedded by its last question; without a question by its last sentence,
-without a sentence end by its end. A line break ends a sentence here. The
-keyword lane still uses the whole query. A warning says so, and the trail
+without either by its end. A question or a sentence counts from two words
+on. A line break ends a sentence, unless the next line begins in lower
+case. The keyword lane still uses the whole query. A warning says so, and the trail
 records `semantic-query-shortened` with `detail.queryChars` and
 `detail.embeddedChars`. A passage declared in a `vec:` or `hyde:` lane is
 shortened by the window only.

@@ -80,10 +80,10 @@ Files: `pipeline/event-time.ts`, `search.ts`, `cross-vault.ts`, `pipeline/outcom
 In `prepareQueryEmbed`, the one gate before a query is embedded:
 
 1. Under 500 characters and within the model's window: unchanged, nothing reported.
-2. Otherwise the last sentence that ends in a question mark; else the last sentence with at least two words; else the last 500 characters.
+2. Otherwise, of the sentences with at least two words, the last one that ends in a question mark; else the last one; else the last 500 characters.
 3. If that still exceeds the window, its end is kept, never its head.
 
-Sentences come from `Intl.Segmenter` without a locale; a question mark is a character that normalizes to `?`. A question mark of another shape falls to "last sentence", which is the same sentence in the case at hand. The keyword lane keeps the whole query. The length of the query decides, not what an expansion added to it, and a shortened query is sent without that addition. A passage declared with `vec:` or `hyde:` is what the caller wants embedded, so only the window shortens it. The answer carries a warning and the trail code `semantic-query-shortened` with both lengths. The cache key of such a query names the rule. `brain_search` keeps its limit of 2000.
+Sentences come from `Intl.Segmenter` without a locale, which ends one at every line break; a line that begins in lower case is joined to the one before it first; a question mark is a character that normalizes to `?`. A question mark of another shape falls to "last sentence", which is the same sentence in the case at hand. The keyword lane keeps the whole query. The length of the query decides, not what an expansion added to it, and a shortened query is sent without that addition. A passage declared with `vec:` or `hyde:` is what the caller wants embedded, so only the window shortens it. The answer carries a warning and the trail code `semantic-query-shortened` with both lengths. The cache key of such a query names the rule. `brain_search` keeps its limit of 2000.
 
 The automatic recall of the hooks sends the user's prompt through the same gate and gains the same.
 

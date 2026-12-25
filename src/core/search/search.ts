@@ -617,6 +617,7 @@ export async function runSearch(
           sessionFocus,
           tuned: request.tuned,
           planHash: shape.basePlan.planHash,
+          semanticLaneQuery: shape.semanticLaneQuery,
           reservedEntities: () =>
             reservedEntityIds(composed, effectiveConfig.vault, opts.transportReach),
         })

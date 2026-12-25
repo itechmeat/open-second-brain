@@ -133,7 +133,7 @@ export function fitQueryToWindow(
  */
 const LONG_QUERY_CHARS = 500;
 
-/** Words a sentence without a question mark needs to stand for the query. */
+/** Words a question or a sentence needs to stand for the query. */
 const MIN_SENTENCE_WORDS = 2;
 
 /** Blank space around a query is not part of its length. */
@@ -158,27 +158,39 @@ function endsInQuestionMark(sentence: string): boolean {
   return false;
 }
 
+/** A line break in the middle of a sentence: the next line goes on in lower case. */
+const WRAPPED_LINE = /(?<=\S)[^\S\r\n]*\r?\n[^\S\r\n]*(?=\p{Ll})/gu;
+
 /**
- * The part of a long query that is embedded: the last sentence that ends in
- * a question mark, else the last sentence of {@link MIN_SENTENCE_WORDS}
- * words, else the last {@link LONG_QUERY_CHARS} characters. Sentences and
+ * `text` with its wrapped lines joined: `Intl.Segmenter` ends a sentence at
+ * every line break. Any other line break stays the end of a sentence, so a
+ * list or a heading does not run into the question below it.
+ */
+function unwrapped(text: string): string {
+  return text.trim().replace(WRAPPED_LINE, " ");
+}
+
+/**
+ * The part of a long query that is embedded: of the sentences of
+ * {@link MIN_SENTENCE_WORDS} words the last one that ends in a question
+ * mark, else the last one, else the last {@link LONG_QUERY_CHARS} characters. Sentences and
  * words are those of `Intl.Segmenter` without a locale, so no language is
  * read by a rule of its own.
  */
 function focusOf(query: string): { readonly text: string; readonly part: QueryPart } {
   const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
   const words = new Intl.Segmenter(undefined, { granularity: "word" });
-  const wordsOf = (sentence: string): number => {
+  const saysEnough = (sentence: string): boolean => {
     let count = 0;
     for (const { isWordLike } of words.segment(sentence)) {
-      if (isWordLike === true && ++count === MIN_SENTENCE_WORDS) break;
+      if (isWordLike === true && ++count === MIN_SENTENCE_WORDS) return true;
     }
-    return count;
+    return false;
   };
   const sentences = Array.from(segmenter.segment(query), ({ segment }) => segment.trim());
-  const question = sentences.findLast((s) => endsInQuestionMark(s) && wordsOf(s) > 0);
+  const question = sentences.findLast((s) => endsInQuestionMark(s) && saysEnough(s));
   if (question !== undefined) return { text: question, part: "question" };
-  const sentence = sentences.findLast((s) => wordsOf(s) >= MIN_SENTENCE_WORDS);
+  const sentence = sentences.findLast(saysEnough);
   if (sentence !== undefined) return { text: sentence, part: "sentence" };
   return { text: [...query.trim()].slice(-LONG_QUERY_CHARS).join(""), part: "end" };
 }
@@ -239,13 +251,14 @@ export type QueryEmbedReady = QueryEmbedWhole | QueryEmbedCut;
 /** What {@link prepareQueryEmbed} decided. */
 export type QueryEmbedPreparation = QueryEmbedRefused | QueryEmbedReady;
 
-/**
- * Whether the text of the vector lane is an expansion of `query`, which
- * begins with the query and adds to it, and not the `vec` and `hyde` lanes
- * a caller declared in place of it.
- */
-function addsToQuery(laneText: string, query: string): boolean {
-  return laneText.startsWith(`${query.trim()}\n\n`);
+/** The text a search prepared for the vector lane. */
+export interface LaneText {
+  readonly text: string;
+  /**
+   * True for the `vec` and `hyde` lanes a caller declared in place of the
+   * query, false for an expansion, which begins with the query and adds to it.
+   */
+  readonly declared: boolean;
 }
 
 /**
@@ -255,19 +268,19 @@ function addsToQuery(laneText: string, query: string): boolean {
 export function queryMayBeShortened(
   config: ResolvedSearchConfig,
   query: string,
-  laneText: string | null = null,
+  lane: LaneText | null = null,
 ): boolean {
   if (isLongQuery(query)) return true;
   const { provider, queryPrefix } = config.semantic;
   const prefix = queryPrefixSentByProvider(provider, queryPrefix);
   const windowTokens = effectiveInputWindowTokens(config.semantic);
-  return fitQueryToWindow(laneText ?? query, prefix, windowTokens).truncated;
+  return fitQueryToWindow(lane?.text ?? query, prefix, windowTokens).truncated;
 }
 
 /**
  * Decide whether, and with what text, a query is embedded.
  *
- * `laneText` is the text the search prepared for the vector lane, when
+ * `lane` is the text the search prepared for the vector lane, when
  * there is one. The length of the query decides, never the length of that
  * text: what an expansion adds to a short query does not make it long, and
  * a query that is shortened is sent without what the expansion added. A
@@ -284,7 +297,7 @@ export function prepareQueryEmbed(
   config: ResolvedSearchConfig,
   query: string,
   reach: TransportReach | undefined,
-  laneText: string | null = null,
+  lane: LaneText | null = null,
 ): QueryEmbedPreparation {
   const { model, quote } = activeSpendQuote(config);
   if (
@@ -296,22 +309,20 @@ export function prepareQueryEmbed(
   }
   const windowTokens = effectiveInputWindowTokens(config.semantic);
   const prefix = queryPrefixSentByProvider(config.semantic.provider, config.semantic.queryPrefix);
-  const declared = laneText !== null && !addsToQuery(laneText, query);
-  const long = !declared && isLongQuery(query);
-  // The text a shortening takes its part from.
-  const source = declared ? laneText : query;
-  let fit = fitQueryToWindow(laneText ?? query, prefix, windowTokens);
-  if (fit.truncated) fit = fitQueryToWindow(source, prefix, windowTokens);
+  const declared = lane?.declared === true;
+  let fit = fitQueryToWindow(lane?.text ?? query, prefix, windowTokens);
+  if (fit.truncated && !declared) fit = fitQueryToWindow(query, prefix, windowTokens);
   let shortened: QueryShortening | null = null;
-  if ((long || fit.truncated) && fit.text !== "") {
+  if (!declared && (isLongQuery(query) || fit.truncated) && fit.text !== "") {
+    const source = unwrapped(query);
     const focus = focusOf(source);
     // A query of one sentence is that sentence: only the window shortens it.
-    const oneSentence = focus.text === source.trim();
+    const oneSentence = focus.text === source;
     if (!oneSentence || fit.truncated) fit = fitQueryToWindow(focus.text, prefix, windowTokens);
     if (!oneSentence || fit.truncated) {
       shortened = Object.freeze({
         part: focus.part,
-        queryChars: [...source.trim()].length,
+        queryChars: [...query.trim()].length,
         embeddedChars: [...fit.text].length,
       });
     }

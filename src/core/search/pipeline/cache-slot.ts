@@ -11,12 +11,11 @@ import { canonicalSourceSetKey } from "../../scope-key.ts";
 import { sha256Hex, canonicalJson } from "../../integrity/index.ts";
 import { activationStateFingerprint } from "../activation/store.ts";
 import { effectiveInputWindowTokens, queryPrefixSentByProvider } from "../embeddings/presets.ts";
-import { queryMayBeShortened } from "../embeddings/query-embed.ts";
+import { queryMayBeShortened, type LaneText } from "../embeddings/query-embed.ts";
 import { learnedWeightsFingerprint } from "../feedback.ts";
 import { buildCacheKey, getCachedOutcome, putCachedOutcome } from "../query-cache.ts";
 import { reinforceFingerprint } from "../reinforce.ts";
 import { RERANK_SUNSET_SURVEY } from "../rerank/sunset.ts";
-import { structuredSemanticQuery } from "../structured-lanes.ts";
 import { resolveIterativeMaxRounds } from "./iterative-recall.ts";
 import type { Store } from "../store.ts";
 import type { SemanticPolicy } from "../semantic-phase.ts";
@@ -409,6 +408,8 @@ export interface CacheProbeInput {
   readonly sessionFocus: SearchSessionFocus | null;
   readonly tuned: TunedParameters | null;
   readonly planHash: string;
+  /** The text the vector lane embeds in place of the query, when there is one. */
+  readonly semanticLaneQuery: LaneText | null;
   /**
    * The entities a caller below local reach may not see, by id; absent at
    * local reach. A reason names an entity, not a page, so the admission of
@@ -438,9 +439,8 @@ const QUERY_FOCUS_KEY = "qf:1";
  * stays in the key: the keyword lane searches all of it, so two queries
  * that end in the same question have two answers.
  */
-function queryFocusSuffix(config: ResolvedSearchConfig, opts: SearchOptions): string {
-  const declared = structuredSemanticQuery(opts.structuredQuery);
-  return queryMayBeShortened(config, opts.query, declared) ? `|${QUERY_FOCUS_KEY}` : "";
+function queryFocusSuffix({ config, opts, semanticLaneQuery }: CacheProbeInput): string {
+  return queryMayBeShortened(config, opts.query, semanticLaneQuery) ? `|${QUERY_FOCUS_KEY}` : "";
 }
 
 /**
@@ -495,7 +495,7 @@ export function probeQueryCache(input: CacheProbeInput): CacheProbe {
       planHash,
       // The iterative fields join the suffix only when the mode is on,
       // so off-mode keys (and every pre-wave row) stay byte-identical.
-      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}${policy.wantSemantic ? queryFocusSuffix(config, opts) : ""}`,
+      `${configFingerprint(config)}|lw:${lwFp}|act:${actFp}|tune:${tuneFp}|reinf:${reinfFp}|src:${srcSet}${iterativeModeOn(config, opts) ? iterativeCacheSuffix(config, opts) : ""}${reservedEntitiesSuffix(input.reservedEntities?.() ?? [])}${policy.wantSemantic ? queryFocusSuffix(input) : ""}`,
     );
     const hit = getCachedOutcome(store, key, generation, ttlMs, Date.now());
     return { slot: { key, generation, ttlMs }, hit };
