@@ -273,12 +273,11 @@ function resolveMissingItems(
  * cannot disagree.
  *
  * A schema-2 item frozen by the extractor carries `dedup_hash`: the hash
- * of the RAW text, stored at freeze time beside the REDACTED fields (the
- * letter is redacted at rest, so recomputing over its fields would hash
- * the placeholder text and never match what the original delivery wrote
- * into the dedup index). The stored hash IS the original delivery
- * identity; the recomputation is the fallback for letters frozen by an
- * older build, whose fields are the raw ones.
+ * the original delivery had, stored at freeze time beside the REDACTED
+ * fields. A version whose hash did not hide credentials itself wrote one
+ * that no recomputation over these fields gives. The stored hash IS the
+ * original delivery identity; the recomputation is the fallback for
+ * letters frozen by an older build, whose fields are the raw ones.
  */
 const FROZEN_DEDUP_HASH_KEY = "dedup_hash";
 

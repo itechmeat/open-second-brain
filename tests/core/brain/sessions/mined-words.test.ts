@@ -21,7 +21,7 @@ import { openInstall } from "../../../../src/core/install/index.ts";
 import { hideCredentials } from "../../../../src/core/redactor.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/index.ts";
-import { personWords } from "../../../../src/core/text/index.ts";
+import { normalizeForDedup, personWords } from "../../../../src/core/text/index.ts";
 import { FAKE_VENDOR_KEY, fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { pinHome } from "../../../helpers/temp-dir.ts";
@@ -322,7 +322,14 @@ describe("the import asks for the person's words", () => {
     const hashOf = (topic: string) =>
       signals().find((signal) => signal.topic === topic)?.dedup_hash;
     expect(hashOf("plain")).toBe(computeDedupHash(plainRule));
-    expect(hashOf("keys")).not.toBe(computeDedupHash(secretRule));
+    const ofTheWritten = [secretRule.topic, secretRule.signal, secretRule.principle, ""]
+      .map(normalizeForDedup)
+      .join("\0");
+    expect(hashOf("keys")).not.toBe(
+      new Bun.CryptoHasher("sha256").update(ofTheWritten).digest("hex"),
+    );
+    // One call of the feedback tool with that text has the same hash.
+    expect(hashOf("keys")).toBe(computeDedupHash(secretRule));
     expect(hashOf("keys")).toBe(
       computeDedupHash({ ...secretRule, principle: `never write ${HIDDEN}` }),
     );

@@ -50,6 +50,7 @@ import {
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const FIXTURES = join(import.meta.dir, "fixtures");
+const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
 /** Every worker the hook starts is recorded, never run. */
 const RECORD_SPAWNS = join(FIXTURES, "record-spawns-preload.ts");
 /** No worker can be started. */
@@ -496,6 +497,49 @@ describe("what a file of the outbox holds", () => {
     expect(topics(at)).toEqual([]);
     expect(logLines(at)).toHaveLength(1);
   });
+});
+
+describe("a call of the feedback tool", () => {
+  test.each(["store", "vault"] as const)(
+    "whose text looks like a credential is one signal beside its replay on a machine with a %s",
+    async (brain) => {
+      const at = machine(brain);
+      const input = {
+        topic: "rotation",
+        signal: "positive",
+        principle: "Keep token: refresh rotation switched on",
+        about: "project",
+        project: "demo",
+      };
+      const args = Object.entries(input).flatMap(([key, value]) => [
+        "--tool-arg",
+        `${key}=${value}`,
+      ]);
+      if (brain === "vault") args.push("--vault", at.vault);
+      const call = Bun.spawn(
+        [process.execPath, "run", CLI, "tool-call", "brain_feedback", ...args],
+        {
+          cwd: join(at.parent, "work"),
+          env: at.env,
+          stdout: "ignore",
+          stderr: "ignore",
+        },
+      );
+      expect(await call.exited).toBe(0);
+      const stored = signals(at);
+      expect(stored).toHaveLength(1);
+      await runHook(at, {
+        hook_event_name: "PostToolUse",
+        session_id: "s1",
+        tool_name: "mcp__o2b__brain_feedback",
+        tool_input: input,
+        tool_response: {},
+      });
+      expect(await waitFor(() => settled(at))).toBe(true);
+      expect(logLines(at)).toHaveLength(1);
+      expect(signals(at)).toEqual(stored);
+    },
+  );
 });
 
 describe("what an older version left", () => {
