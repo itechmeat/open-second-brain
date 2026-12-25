@@ -78,13 +78,7 @@ import { processStartIdentity } from "../runtime/process-identity.ts";
 import { gateHolderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
 import { acquireProcessLock, readProcessLockHolder } from "../store/process-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
-import {
-  type CaptureEntry,
-  type CaptureSettings,
-  capturePlaceOf,
-  isSessionEnd,
-  readCaptureEntry,
-} from "./capture-entry.ts";
+import type { CaptureEntry, CaptureSettings, ReadCaptureEntry } from "./capture-entry.ts";
 
 /** The two looks at a running process the liveness rule of storage judges a holder with. */
 const HOLDER_PROBES: HolderProbes = {
@@ -675,9 +669,8 @@ export function captureSessionKey(sessionId: string): string {
 function entryKey(entry: CaptureEntry): string {
   const session = entry.payload?.["session_id"];
   const time = String(Math.max(0, Date.parse(entry.at))).padStart(13, "0");
-  const kind = isSessionEnd(entry.payload) ? "end" : "event";
   const known = typeof session === "string" && session.trim() !== "";
-  return `${time}-${kind}-${known ? captureSessionKey(session) : NO_SESSION}-${entry.id}`;
+  return `${time}-${entry.kind}-${known ? captureSessionKey(session) : NO_SESSION}-${entry.id}`;
 }
 
 export type CaptureEntryWrite =
@@ -750,10 +743,7 @@ export function inspectCaptureOutbox(dir: string): CaptureOutboxState {
 export type CaptureOutcome = "done" | "refused";
 
 /** An entry a capture receives: its payload is an object. */
-export type CapturableEntry = Extract<
-  ReturnType<typeof readCaptureEntry>,
-  { readonly kind: "entry" }
->["entry"];
+export type CapturableEntry = Extract<ReadCaptureEntry, { readonly kind: "entry" }>["entry"];
 
 export interface CaptureContext {
   /** The file as it is named during this attempt. */
@@ -826,8 +816,19 @@ export interface CaptureDrainResult {
   readonly faults: ReadonlyArray<unknown>;
 }
 
+/**
+ * How an entry is read and compared. Loaded by whoever takes entries: a
+ * hook that only looks at the queue does without the module.
+ */
+type EntryForm = typeof import("./capture-entry.ts");
+
+function loadEntryForm(): Promise<EntryForm> {
+  return import("./capture-entry.ts");
+}
+
 interface Run {
   readonly dir: string;
+  readonly form: EntryForm;
   readonly steps: CaptureSteps;
   /** The place this process captures itself, and how the others are captured; `null`: all here. */
   readonly elsewhere: {
@@ -887,10 +888,10 @@ function parkEntry(run: Run, slot: Slot, reason: string): void {
 }
 
 /** The entry of the file `path`; `null` when the file is gone. The file is closed on return. */
-function readSlot(path: string): ReturnType<typeof readCaptureEntry> | null {
+function readSlot(form: EntryForm, path: string): ReadCaptureEntry | null {
   try {
     if (statSync(path).size > CAPTURE_ENTRY_MAX_BYTES) return { kind: "malformed" };
-    return readCaptureEntry(readFileSync(path, "utf8"));
+    return form.readCaptureEntry(readFileSync(path, "utf8"));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
@@ -939,14 +940,14 @@ function claimEntry(run: Run, listed: Slot): Claim | null {
   let claim: Claim | null = null;
   try {
     const path = join(run.dir, listed.name);
-    const read = readSlot(path);
+    const read = readSlot(run.form, path);
     if (read === null || read.kind === "newer") return null;
     const before = listed.attempts;
     if (read.kind === "malformed" || before >= CAPTURE_MAX_ATTEMPTS) {
       parkEntry(run, listed, read.kind === "malformed" ? PARKED_MALFORMED : PARKED_CRASHED);
       return null;
     }
-    const place = capturePlaceOf(read.entry);
+    const place = run.form.capturePlaceOf(read.entry);
     if (run.closedPlaces.has(place)) {
       run.held.add(listed.key);
       return null;
@@ -1063,12 +1064,14 @@ async function takeEntrySafely(run: Run, slot: Slot): Promise<void> {
 
 function newRun(
   dir: string,
+  form: EntryForm,
   steps: CaptureSteps,
   elsewhere: Run["elsewhere"],
   now: () => number,
 ): Run {
   return {
     dir,
+    form,
     steps,
     elsewhere,
     now,
@@ -1095,10 +1098,12 @@ export async function drainCaptureOutbox(
   dir: string,
   options: DrainCaptureOutboxOptions,
 ): Promise<CaptureDrainResult> {
+  const form = await loadEntryForm();
   const run = newRun(
     dir,
+    form,
     options,
-    { ownPlace: capturePlaceOf(options.own), captureApart: options.captureApart },
+    { ownPlace: form.capturePlaceOf(options.own), captureApart: options.captureApart },
     options.now ?? Date.now,
   );
   const deadline =
@@ -1149,7 +1154,7 @@ export async function captureWaitingEntry(
 ): Promise<CaptureDrainResult> {
   const slot = slotOf(name);
   if (slot === null) throw new Error("not the name of a captured event");
-  const run = newRun(dir, steps, null, Date.now);
+  const run = newRun(dir, await loadEntryForm(), steps, null, Date.now);
   await takeEntrySafely(run, slot);
   return { ...run.count, expired: 0, faults: run.faults };
 }
@@ -1172,7 +1177,7 @@ export async function captureClaimedEntry(
   const release = lockSession(dir, slot.session);
   if (release === null) return "gone";
   try {
-    const read = readSlot(join(dir, slot.name));
+    const read = readSlot(await loadEntryForm(), join(dir, slot.name));
     if (read === null) return "gone";
     if (read.kind !== "entry") throw new Error("a claimed event is no longer readable");
     return await captureEntry(steps, read.entry, slot, contextOf(dir, slot));

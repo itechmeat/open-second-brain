@@ -217,6 +217,8 @@ export interface CaptureEntry {
   readonly id: string;
   /** ISO time of the event. */
   readonly at: string;
+  /** Whether the event closes its session. The name of the file says it too. */
+  readonly kind: "end" | "event";
   /** `null` when the host handed over no object: no capture is possible, and the worker sets it aside. */
   readonly payload: CapturePayload | null;
   /** The working folder of the hook. */
@@ -387,11 +389,13 @@ export async function captureEntryOf(
   if (beginsWithDreamSessionLine(received?.text)) return null;
   const kept = received === null ? null : { ...received, text: hideCredentials(received.text) };
   const changed = received !== null && kept?.text !== received.text;
-  const bytes = record !== null && isSessionEnd(record) ? transcriptBytesOf(record) : null;
+  const end = isSessionEnd(record);
+  const bytes = record !== null && end ? transcriptBytesOf(record) : null;
   return {
     version: CAPTURE_ENTRY_VERSION,
     id: randomBytes(16).toString("hex"),
     at: options.now.toISOString(),
+    kind: end ? "end" : "event",
     payload: record === null ? null : projected(record, kept),
     cwd: options.cwd,
     settings: captureSettingsOf(options.env),
@@ -423,7 +427,7 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
     return MALFORMED;
   }
   if (!isRecord(stored)) return MALFORMED;
-  const { version, id, at, payload, cwd, settings, suppressed, transcriptBytes } = stored;
+  const { version, id, at, kind, payload, cwd, settings, suppressed, transcriptBytes } = stored;
   if (Number.isInteger(version) && (version as number) > CAPTURE_ENTRY_VERSION) {
     return { kind: "newer" };
   }
@@ -432,6 +436,7 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
   }
   if (typeof id !== "string" || !ID_RE.test(id) || typeof cwd !== "string") return MALFORMED;
   if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return MALFORMED;
+  if (kind !== "end" && kind !== "event") return MALFORMED;
   if (suppressed !== undefined && typeof suppressed !== "boolean") return MALFORMED;
   if (transcriptBytes !== undefined && !isByteCount(transcriptBytes)) return MALFORMED;
   const recorded: Record<string, string | null> = {};
@@ -447,6 +452,7 @@ export function readCaptureEntry(text: string): ReadCaptureEntry {
       version: CAPTURE_ENTRY_VERSION,
       id,
       at,
+      kind,
       payload,
       cwd,
       settings: recorded as CaptureSettings,

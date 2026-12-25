@@ -320,6 +320,7 @@ describe("an event that cannot be captured", () => {
       "a version as text": JSON.stringify({ ...valid, version: "2" }),
       "no time": JSON.stringify({ ...valid, at: "yesterday" }),
       "a foreign id": JSON.stringify({ ...valid, id: "../up" }),
+      "an unknown kind": JSON.stringify({ ...valid, kind: "start" }),
       "no folder": JSON.stringify({ ...valid, cwd: 7 }),
       "a setting that is no text": JSON.stringify({ ...valid, settings: { HOME: 7 } }),
       "a size below zero": JSON.stringify({ ...valid, transcriptBytes: -1 }),

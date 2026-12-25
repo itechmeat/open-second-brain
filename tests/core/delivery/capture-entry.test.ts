@@ -84,6 +84,7 @@ describe("what an entry keeps", () => {
     expect(entry).toMatchObject({
       version: CAPTURE_ENTRY_VERSION,
       at: NOW.toISOString(),
+      kind: "event",
       cwd: "/work",
     });
     expect(JSON.stringify(entry)).not.toMatch(/content of a file|secret\.ts|unknown|default/);
@@ -194,7 +195,7 @@ describe("the size of a transcript", () => {
       const transcript_path = join(dir, "t.jsonl");
       writeFileSync(transcript_path, "é\n");
       const end = { hook_event_name: "SessionEnd", transcript_path };
-      expect((await entryFor(end)).transcriptBytes).toBe(3);
+      expect(await entryFor(end)).toMatchObject({ kind: "end", transcriptBytes: 3 });
       writeFileSync(transcript_path, "");
       expect((await entryFor(end)).transcriptBytes).toBe(0);
       for (const other of [
