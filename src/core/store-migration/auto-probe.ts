@@ -349,7 +349,7 @@ function judgeMarkScanAll(
       // may be the mark: the read says nothing about one.
       if (tail.cutStart) {
         incomplete ??= `the log shard ${file.name} has a line too long to read back to its start`;
-      } else if (tornLastLine(tail.text)) {
+      } else if (tornLastLine(tail.text) !== null) {
         incomplete ??= `the log shard ${file.name} ends in a line sync is still writing`;
       }
     }
@@ -387,33 +387,94 @@ function coveredShards(
  * machine that holds the same log reads the same, which is what the order of
  * two runs needs (`unfinishedMigrations`). The look is as bounded as
  * {@link judgeMarkScan}'s, and what cannot be read is left out. Never throws.
+ *
+ * A snapshot whose import line may be on its way does not count as a run
+ * that has not begun to import: the shard it is in, or a newer one of the
+ * device, ends in a line that is not whole, or the newer one cannot be read.
+ * A window that does not reach the start of its shard changes nothing, since
+ * the import line comes after the snapshot. What the writer of a shard left
+ * cut in it, it ends itself ({@link ownTornShards}).
+ *
+ * A device whose shards name no migration, and whose newest one ends in a cut
+ * line that may be such a snapshot ({@link mayBeginMark}), counts as one run
+ * of which nothing else is known (`cutLine`). Any other cut line, an empty
+ * shard and one that cannot be read tell of no run: a device that has nothing
+ * to do with a migration would hold up the others.
  */
 export function loggedMigrationRuns(vault: string): LoggedRun[] {
   const listing = listMarkShards(vault, "");
   if (!listing.ok) return [];
   return coveredShards(listing.files, "").flatMap(({ shardId, shards }) => {
-    const lines = shards.flatMap((file) => {
+    let more = false;
+    let cutMark = false;
+    const lines = shards.flatMap((file, age) => {
       const tail = readMarkShard(file.path);
-      return tail.ok ? runLinesIn(tail.text) : [];
+      const torn = tail.ok ? tornLastLine(tail.text) : null;
+      more ||= !tail.ok || torn !== null;
+      if (age === 0 && torn !== null) cutMark = mayBeginMark(torn);
+      return tail.ok ? runLinesIn(tail.text, more) : [];
     });
-    return lines.length === 0 ? [] : [{ device: shardId, lines }];
+    if (lines.length > 0) return [{ device: shardId, lines }];
+    const unsaid = { at: null, stage: RUN_STAGE.unsaid };
+    return cutMark ? [{ device: shardId, cutLine: true, lines: [unsaid] }] : [];
   });
 }
 
 /**
- * Whether the text ends in a line that is not whole: no newline after it,
- * and it does not parse. Every log append ends its line with a newline.
+ * The log shards of `device` in this look that end in a line that is not
+ * whole. A machine asks it for its own ones: its write was cut there, so an
+ * import that line was to announce never began. Only on a machine that was set
+ * up again under its old name can sync still be bringing the rest of a shard.
  */
-function tornLastLine(text: string): boolean {
-  if (text === "" || text.endsWith("\n")) return false;
+export function ownTornShards(vault: string, device: string): string[] {
+  const listing = listMarkShards(vault, "");
+  if (!listing.ok) return [];
+  const own = listing.files.filter((file) => file.device === device);
+  return coveredShards(own, "").flatMap(({ shards }) =>
+    shards.flatMap(({ path }) => {
+      const tail = readMarkShard(path);
+      return tail.ok && tornLastLine(tail.text) !== null ? [path] : [];
+    }),
+  );
+}
+
+/**
+ * The line that is not whole at the end of the text, or null: no newline
+ * after it, and it does not parse. Every log append ends its line with a
+ * newline.
+ */
+function tornLastLine(text: string): string | null {
+  if (text === "" || text.endsWith("\n")) return null;
   const last = text.slice(text.lastIndexOf("\n") + 1);
-  if (last.trim() === "") return false;
+  if (last.trim() === "") return null;
   try {
     JSON.parse(last);
-    return false;
+    return null;
   } catch {
-    return true;
+    return last;
   }
+}
+
+/** The time a log line begins with, every digit a zero. */
+const MARK_TIME = "0000-00-00T00:00:00Z";
+
+/**
+ * How the snapshot line of a store migration begins, as far as every one of
+ * them is the same: the log writes the fields in this order, and the run id of
+ * a snapshot begins with its reason.
+ */
+const MARK_BEGIN =
+  `{"ts":"${MARK_TIME}","kind":"${BRAIN_LOG_EVENT_KIND.snapshot}",` +
+  `"payload":{"run_id":"${BRAIN_SNAPSHOT_REASON.storeMigration}-`;
+
+/**
+ * Whether the cut line `cut` can be the beginning of the snapshot line of a
+ * store migration: the two agree as far as the shorter one goes.
+ */
+function mayBeginMark(cut: string): boolean {
+  const timeEnd = MARK_BEGIN.indexOf(MARK_TIME) + MARK_TIME.length;
+  const begin = cut.slice(0, timeEnd).replace(/\d/g, "0") + cut.slice(timeEnd);
+  return begin.startsWith(MARK_BEGIN) || MARK_BEGIN.startsWith(begin);
 }
 
 /** One log line as this look reads it. */
@@ -459,13 +520,16 @@ function markIn(text: string, shardId: string): OtherDeviceMark | null {
   return null;
 }
 
-/** What each line a migration wrote in the tail of one shard says of how far it was. */
-function runLinesIn(text: string): Array<LoggedRun["lines"][number]> {
+/**
+ * What each line a migration wrote in the tail of one shard says of how far
+ * it was; `more`: lines written after these may not have arrived.
+ */
+function runLinesIn(text: string, more: boolean): Array<LoggedRun["lines"][number]> {
   const stageOf = (row: LogRow): RunStage | null => {
     if (row.kind === BRAIN_LOG_EVENT_KIND.storeMigrationImport) return RUN_STAGE.importing;
     if (!isMark(row)) return null;
     const says = row.payload?.["import_event"] === BRAIN_LOG_EVENT_KIND.storeMigrationImport;
-    return says ? RUN_STAGE.prepared : RUN_STAGE.unsaid;
+    return says && !more ? RUN_STAGE.prepared : RUN_STAGE.unsaid;
   };
   return [...migrationRowsIn(text)].flatMap((row) => {
     const stage = stageOf(row);

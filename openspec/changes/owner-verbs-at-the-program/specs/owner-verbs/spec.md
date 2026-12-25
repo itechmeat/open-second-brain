@@ -203,6 +203,25 @@ A brain SHALL count as scratch when its store, its vault and the folder its page
 - **WHEN** the account's default configuration holds `scratch_brain: true`
 - **THEN** the mark is ignored
 
+### Requirement: What a call opens decides whether its brain is scratch
+
+The folders of a brain SHALL include the root its store moved to, as the marker in the old root says, and the token map beside the configuration file, for the brain of the call and for the account's own.
+
+#### Scenario: A store that moved
+
+- **WHEN** a store root in a temporary folder holds a marker that names the account's store
+- **THEN** the brain is not scratch
+
+#### Scenario: A configuration beside the account's
+
+- **WHEN** a configuration file in the folder of the account's default one holds `scratch_brain: true` and names a vault of its own
+- **THEN** the brain is not scratch, because both share one token map
+
+#### Scenario: A home folder set for one call
+
+- **WHEN** `HOME` and `USERPROFILE` name a folder inside the temporary one
+- **THEN** the account's home is still the one the system records, and a brain in the temporary folder is scratch
+
 ### Requirement: One table names the owner's verbs
 
 The program and the pre-tool hook SHALL take the owner's verbs from one table and one function that reads it. Adding a verb SHALL be one entry. The check SHALL add no file to what a command or a hook loads.

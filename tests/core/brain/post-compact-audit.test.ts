@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   auditPostCompaction,
+  DEFAULT_SUMMARY_MARKERS,
   deriveProbes,
   detectCompaction,
   REASSERT_HEADER,
@@ -98,6 +99,40 @@ describe("auditPostCompaction", () => {
     const pinned = readPinnedContext(vault).content;
     expect(pinned).toContain(REASSERT_HEADER);
     expect(pinned).toContain("Maintain the deployment freeze window.");
+  });
+
+  test("an anchor with a one-time code is looked for as it was written and shown without the code", () => {
+    writePinnedContext(vault, "- Use OTP: 482913");
+    const audit = (sessionId: string, summary: string, active: string) =>
+      auditPostCompaction(vault, {
+        sessionId,
+        messages: [{ content: `${DEFAULT_SUMMARY_MARKERS[0]} ${summary}` }, { content: active }],
+        reassert: false,
+      });
+    const kept = audit("session-kept", "folded", "Use OTP: 482913");
+    expect([kept.survived, kept.drifted.length, kept.absent]).toEqual([1, 0, 0]);
+    // Another code beside the same words is another anchor.
+    const other = audit("session-other", "folded", "Use OTP: 731946");
+    expect([other.survived, other.drifted.length, other.absent]).toEqual([0, 0, 1]);
+    const drifted = audit("session-drifted", "Use OTP: 482913", "on we go");
+    expect(drifted.drifted).toHaveLength(1);
+    expect(drifted.reminderBlock).not.toContain("482913");
+    expect(JSON.stringify(listContinuityRecords(vault))).not.toContain("482913");
+  });
+
+  test("two anchors that differ only in their code are looked for one by one", () => {
+    writePinnedContext(vault, "- Use OTP: 482913\n- Use OTP: 731946");
+    const audit = (sessionId: string, summary: string, active: string) =>
+      auditPostCompaction(vault, {
+        sessionId,
+        messages: [{ content: `${DEFAULT_SUMMARY_MARKERS[0]} ${summary}` }, { content: active }],
+        reassert: false,
+      });
+    const second = audit("session-second", "folded", "Use OTP: 731946");
+    expect([second.survived, second.absent]).toEqual([1, 1]);
+    // Both are lost to the summary, and the reminder names the cleaned line once.
+    const both = audit("session-both", "Use OTP: 482913 Use OTP: 731946", "on we go");
+    expect(both.drifted).toHaveLength(1);
   });
 
   test("records a post_compact_audit continuity record idempotently per summary", () => {

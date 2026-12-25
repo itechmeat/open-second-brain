@@ -44,6 +44,7 @@ import {
 } from "../../../store/lane-entry-store.ts";
 import { readLaneText } from "../../../store/lane-pages.ts";
 import { lanePlaceOf } from "../../../store/lane-paths.ts";
+import { textAtReach } from "../../../store/lane-reach-guard.ts";
 import type { ExistingTargetInfo, WriteSessionError } from "./types.ts";
 
 export { ARTIFACT_MAX_BYTES } from "../../../paths/index.ts";
@@ -283,7 +284,8 @@ export function storeTargetNeverHeld(vault: string, absolute: string): boolean {
  * path is free; the engine attaches the result to envelopes so the
  * caller can decide on overwrite/merge intent with evidence in hand.
  * A target the store holds is described from its store entry at the
- * caller's reach ({@link storeTargetText}).
+ * caller's reach ({@link storeTargetText}). Below local reach the text is
+ * described without its private regions.
  */
 export function inspectExistingTarget(
   vault: string,
@@ -305,6 +307,7 @@ export function inspectExistingTarget(
   } catch {
     return null;
   }
+  content = textAtReach(content);
   const heading = /^#{1,6}\s+(.+)$/m.exec(content);
   return Object.freeze({
     bytes: Buffer.byteLength(content, "utf8"),

@@ -36,13 +36,21 @@ export interface TwoBrains {
   cleanup(): void;
 }
 
-/** The day the seeded signals were written. */
+/** The day the seeded signals were written, unless the caller names another. */
 const DAY = "2026-05-14";
+
+/**
+ * The day before the real clock's, for a brain whose pass reads that clock:
+ * a pass covers each day since the oldest signal, so on a fixed day its
+ * cost grows with the calendar.
+ */
+export const yesterday = (): string => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
 function makeBrain(
   parent: string,
   name: string,
   isPrivate: boolean,
+  day: string,
   partitions: ReadonlyArray<StorePartition> = ["shared", "private"],
 ): Brain {
   const root = join(parent, name);
@@ -68,8 +76,8 @@ function makeBrain(
         signal: "negative",
         agent: "tester",
         principle: brain.text,
-        created_at: `${DAY}T10:00:00Z`,
-        date: DAY,
+        created_at: `${day}T10:00:00Z`,
+        date: day,
         slug: `${name}-${slug}`,
         ...(isPrivate ? { raw: "<private>told in confidence</private>" } : {}),
       },
@@ -82,10 +90,11 @@ function makeBrain(
 /**
  * The two brains, the environment naming the other one; `private` makes the
  * signals of one brain private, `partitions` names what a store holds when
- * it is not both.
+ * it is not both, `day` dates the signals.
  */
 export function makeTwoBrains(
   options: {
+    readonly day?: string;
     readonly private?: "given" | "other";
     readonly partitions?: Partial<Record<"given" | "other", ReadonlyArray<StorePartition>>>;
   } = {},
@@ -102,12 +111,14 @@ export function makeTwoBrains(
       env.parent,
       "given",
       options.private === "given",
+      options.day ?? DAY,
       options.partitions?.given,
     );
     const other = makeBrain(
       env.parent,
       "other",
       options.private === "other",
+      options.day ?? DAY,
       options.partitions?.other,
     );
     return { given, other, cleanup: () => env.cleanup() };

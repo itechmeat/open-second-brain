@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { stripPrivateRegions } from "../../src/core/redactor.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
-import { callTool, indexAt } from "./remote-reader-fixture.ts";
+import { callTool, indexAt, request } from "./remote-reader-fixture.ts";
 
 pinHome("o2b-part-reports-");
 const makeTemp = tempDirs();
@@ -76,6 +76,15 @@ const CASES: ReadonlyArray<readonly [what: string, tool: string, args: Args, pag
       "notes/source.md": "# Source\n\nOpen.\n\n<private>Somebody Known was there.</private>\n",
     },
   ],
+  [
+    "a loop opened or closed in a note",
+    "brain_brief",
+    { view: "today" },
+    {
+      "notes/a.md":
+        "# A\n\n@o2b loop pay the rent id=rent\n@o2b loop call <private>the clinic</private> back id=back\n\n<private>\n@o2b loop see the doctor id=doctor\n@o2b loop close id=rent\n</private>\n",
+    },
+  ],
 ];
 
 const OLD = new Date("2026-01-02T00:00:00Z");
@@ -116,4 +125,58 @@ test.each([...CASES])("%s", async (_what, tool, args, pages) => {
   );
   expect(await answer(local, pages, tool, args)).not.toBe(await answer(local, cut, tool, args));
   expect(await answer(remote, pages, tool, args)).toBe(await answer(remote, cut, tool, args));
+});
+
+test("a row of the procedures says what the page says without its private part", async () => {
+  const root = makeTemp("o2b-part-procedures-");
+  const at = { vault: join(root, "vault"), configPath: join(root, "config.yaml") };
+  const path = join(at.vault, "Brain", "procedures", "visit.md");
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(at.configPath, `vault: ${at.vault}\n`);
+  writeFileSync(
+    path,
+    "---\ntriggers: [<private>first, clinic, last</private>]\n---\n\n<private>\n# Clinic visit\n</private>\n\n# Visit\n",
+  );
+  writeFileSync(
+    join(dirname(path), "backup.md"),
+    "---\ntags: [weekly]\n---\n\n# Backup\n\n<private>at home</private>\n",
+  );
+  // The index is built from the whole page, for every later caller.
+  await callTool(at, local, "brain_procedural_memory", { operation: "reconcile" });
+  const list = (reach: TransportReach): Promise<string> =>
+    callTool(at, reach, "brain_procedural_memory", { operation: "list" });
+  expect(await list(local)).toMatch(/Clinic visit[^]*clinic/);
+  const shown = await list(remote);
+  expect(shown).toContain("Visit");
+  expect(shown).not.toMatch(/clinic/i);
+  // The stored graph and hints name what the whole page names; a page whose
+  // private part names nothing of them keeps its node.
+  for (const operation of ["show", "hints"]) {
+    const graph = (reach: TransportReach): Promise<string> =>
+      callTool(at, reach, "brain_procedural_graph", { operation });
+    expect(await graph(local)).toMatch(/clinic/i);
+    expect(await graph(remote)).not.toMatch(/clinic/i);
+    expect(await graph(remote)).toMatch(/backup/i);
+  }
+});
+
+test("a write session describes its target without the private part", async () => {
+  const describe = async (reach: TransportReach, text: string): Promise<unknown> => {
+    const root = makeTemp("o2b-part-session-");
+    const at = { vault: join(root, "vault"), configPath: join(root, "config.yaml") };
+    const target = "Brain/notes/visit.md";
+    mkdirSync(join(at.vault, "Brain", "notes"), { recursive: true });
+    writeFileSync(at.configPath, `vault: ${at.vault}\n`);
+    writeFileSync(join(at.vault, target), text);
+    const { result } = await request(at, reach, "tools/call", {
+      name: "brain_write_session",
+      arguments: { op: "open", target, intent: "merge" },
+    });
+    return (result?.["structuredContent"] as Record<string, unknown> | undefined)?.["existing"];
+  };
+  const page = (word: string): string => `<private>\n# ${word}\n</private>\n\n# Visit\n`;
+  expect(await describe(local, page("Clinic"))).toMatchObject({ first_heading: "Clinic" });
+  const shown = await describe(remote, page("Clinic"));
+  expect(shown).toMatchObject({ first_heading: "Visit" });
+  expect(await describe(remote, page("Appointment"))).toEqual(shown);
 });

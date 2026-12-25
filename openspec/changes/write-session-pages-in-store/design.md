@@ -16,7 +16,7 @@ Until the change `import-keeps-later-text` an import put the file's text over wh
 
 The same holds where the store knows only the removal of the page and the file was never taken in: such a machine would put the file over the removal and over the new page. Whether the file was taken in is told by the versions the store holds of the page. A page a person removed is not brought back by an import, so there the commit goes into the store.
 
-The store keeps a private page private whatever a new text says. Of a page still in its file only the file can say so, by its mark or by what it holds, so a text that replaces it gets the mark.
+The store keeps a private page private whatever a new text says. Of a page still in its file only the file can say so, by its mark or by what it holds, so a text that replaces it gets the mark. A link to a private page does not stand in for the mark, although the judge of a record counts it: the page it names can be opened before the import, and a link of the page to itself loses its meaning with the very write that takes the mark away. A private region in the new text does stand in for it where the file had no mark, because the import keeps such a page private and until then its open part stays readable.
 
 ## Decision 4. Names the store cannot hold
 

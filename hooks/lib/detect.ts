@@ -1419,7 +1419,8 @@ function windowsOwnerVerb(text: string): VerbMatch | null {
     // this one's, and whole, since a separator may stand inside a quoted operand.
     for (const text of [after.split(WINDOWS_COMMAND_END_RE, 1)[0]!, after]) {
       const words = text.split(WINDOWS_SEPARATORS_RE);
-      const found = ownerVerbIn(words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null));
+      const plainWords = words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null);
+      const found = ownerVerbIn(plainWords, true);
       if (found?.writes) return { words: `o2b ${found.name}`, computed: false, at: null };
     }
   }
@@ -2272,9 +2273,15 @@ const GIT_RUNS_RE: ReadonlyMap<string, RegExp> = new Map([
   ["grep", /^(?:-[^-ABCefm]*O|--op)/],
 ]);
 
-/** Whether the words after `git` use it to read, record or send a text. */
+/**
+ * Whether the words after `git` use it to read, record or send a text. Of
+ * the options in front of the use only two are passed over: `-c`,
+ * `--exec-path` and `--paginate` can start a program.
+ */
 function gitHandlesText(words: ReadonlyArray<string | null>): boolean {
-  const [use, ...rest] = words[0] === "-C" ? words.slice(2) : words;
+  let at = 0;
+  while (words[at] === "-C" || words[at] === "--no-pager") at += words[at] === "-C" ? 2 : 1;
+  const [use, ...rest] = words.slice(at);
   if (typeof use !== "string" || !GIT_TEXT_COMMANDS.has(use)) return false;
   const runs = GIT_RUNS_RE.get(use);
   return runs === undefined || !rest.some((word) => word !== null && runs.test(word));
@@ -2557,14 +2564,16 @@ const CLAUDE_TRANSCRIPT_NEEDLES = ["/.claude/projects/", "/.claude/sessions/"] a
  *      where a fabricated Claude Code `tool_use_id` would mislabel
  *      every audit row the lane writes - and it outranks the
  *      apply_patch shape, which an opencode patch payload shares.
- *   3. `transcript_path` substring (`/.claude/projects/`, `/.claude/sessions/`).
+ *   3. `transcript_path` substring (`/.claude/projects/`, `/.claude/sessions/`),
+ *      or a path below `projects` of the folder `CLAUDE_CONFIG_DIR` names.
  *   4. `transcript_path` under a Codex session root: the one fact of the
  *      host layer, asked of the caller and only at this step.
  *   5. Claude Code distinctive triple (`session_id` + `cwd` + `tool_use_id`).
  *   6. Claude Code Stop shape: `hook_event_name === "Stop"` with
  *      `stop_hook_active` and `last_assistant_message` but no `turn_id`
  *      (Codex adds `turn_id` to every Stop payload). Catches a Claude Code
- *      install whose transcripts live outside `~/.claude` (`CLAUDE_CONFIG_DIR`).
+ *      whose transcripts live outside `~/.claude` where the hook's environment
+ *      does not name the folder.
  *   7. Codex apply_patch shape (`tool_name === "apply_patch"` with
  *      a patch body in `tool_input.input`).
  *   8. `"unknown"`.
@@ -2601,6 +2610,12 @@ export function runtimeOfPayload(
   const tp = typeof raw === "string" ? raw.replaceAll("\\", "/") : raw;
   if (typeof tp === "string") {
     if (CLAUDE_TRANSCRIPT_NEEDLES.some((n) => tp.includes(n))) {
+      return "claudecode";
+    }
+    // The folder of its own a Claude Code writes to, read as the host layer
+    // reads it (`claudeCodeRoots` of `host-facts.ts`).
+    const claudeDir = env["CLAUDE_CONFIG_DIR"] ?? "";
+    if (claudeDir.trim() !== "" && isTranscriptUnderSessionRoot(tp, `${claudeDir}/projects`)) {
       return "claudecode";
     }
     if (sessionRootsOfCodex().some((root) => isTranscriptUnderSessionRoot(tp, root))) {

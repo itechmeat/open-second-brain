@@ -807,7 +807,7 @@ import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 function readerRequestRuns() {
   return readerRequest.getStore() === true;
 }
-var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, readerRequest, PROXY_VARIABLES, NO_PROXY_VARIABLES;
+var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, PROXY_VARIABLES, NO_PROXY_VARIABLES, readerRequest;
 var init_transport_reach = __esm(() => {
   TRANSPORT_REACH = Object.freeze({
     local: "local",
@@ -818,13 +818,13 @@ var init_transport_reach = __esm(() => {
     TRANSPORT_REACH.remote
   ]);
   MAINTENANCE_LANE_REACH = TRANSPORT_REACH.local;
-  readerRequest = new AsyncLocalStorage2;
   PROXY_VARIABLES = Object.freeze([
     "http_proxy",
     "https_proxy",
     "all_proxy"
   ]);
   NO_PROXY_VARIABLES = Object.freeze(["NO_PROXY", "no_proxy"]);
+  readerRequest = new AsyncLocalStorage2;
 });
 
 // src/core/paths/visibility.ts
@@ -5510,6 +5510,36 @@ function wordValue(singleQuoteEscape, whole) {
 function isSecretKeyName(name) {
   return typeof name === "string" && SECRET_KEY_NAME_RE.test(name);
 }
+function keyWords(key) {
+  return key.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").replace(/([A-Z])([A-Z][a-z])/gu, "$1_$2").toLowerCase().split(/[^a-z0-9]+/u).filter((word) => word !== "");
+}
+function endsWithWords(words, tail) {
+  return tail.length <= words.length && tail.every((word, k) => words[words.length - tail.length + k] === word);
+}
+function credentialKeyWords(key) {
+  const words = keyWords(key);
+  for (const tail of [[], ["key"], ["access", "key"]]) {
+    if (!endsWithWords(words, tail))
+      continue;
+    const head = words.slice(0, words.length - tail.length);
+    for (const secret of SECRET_KEYS) {
+      const parts = secret.split("_");
+      if (endsWithWords(head, parts) || head.at(-1) === parts.join(""))
+        return true;
+    }
+  }
+  return false;
+}
+function keyHidesValue(key) {
+  const entry = JSON.stringify({ [key]: 0 });
+  return redactRawOutput(entry, { maxInput: Number.POSITIVE_INFINITY }) !== entry || credentialKeyWords(key);
+}
+function envSuffixedRe(mark) {
+  return readingRegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*(?:${mark})?)(${wordValue("none", true)})`, "gi");
+}
+function markedValueRe(mark) {
+  return readingRegExp(`(${mark})()(${wordValue("none", true)})`, "gi");
+}
 function entryValue(quote) {
   return `${quotedOnOneLine(quote, "backslash")}${NEXT_MEMBER}`;
 }
@@ -5550,8 +5580,39 @@ function isSignalId(run) {
 function isPreservedIdentifier(run) {
   return isContentAddress(run) || isSignalId(run);
 }
-function bareTokenPassTakes(run) {
-  return HIGH_ENTROPY_RUN_RE.test(run) && !isPreservedIdentifier(run);
+function opensCookieHeader(value) {
+  const quote = /^["']/.exec(value)?.[0];
+  const closed = quote !== undefined && value.length > 1 && value.endsWith(quote);
+  return !closed && COOKIE_HEAD_VALUE_RE.test(value);
+}
+function redactCookiesInRuns(text, mark) {
+  let found = false;
+  const cut = text.replace(BASE64_SECRET_RE, (run, offset) => {
+    const before = text.slice(Math.max(0, offset - COOKIE_BEFORE_RUN), offset);
+    const at = `${before}${run}`.search(COOKIE_IN_RUN_RE) - before.length;
+    if (at < -before.length)
+      return run;
+    found = true;
+    return at <= 0 ? run : `${PLACEHOLDER}${mark}${run.slice(at)}`;
+  });
+  if (!found)
+    return text;
+  return redactCookies(cut).replace(new RegExp(`${mark}([A-Za-z0-9]{1,20}=)(?=${PLACEHOLDER_PATTERN})`, "gi"), "$1").replace(new RegExp(`${mark}[A-Za-z0-9+/=]*`, "g"), "");
+}
+function markSuffixedValues(text, mark) {
+  return replaceReadings(text, ENV_SUFFIXED_RE, (_match, key, sep, value) => {
+    const label = BASE64_RUN_END_RE.exec(key)[0];
+    const run = `${label}${sep}${BASE64_RUN_START_RE.exec(value)[0]}`;
+    if (run.search(BASE64_SECRET_RE) !== 0)
+      return `${key}${sep}${mark}${value}`;
+    const start = `${key.slice(0, key.length - label.length)}${PLACEHOLDER}`;
+    return COOKIE_HEAD_VALUE_RE.test(value) ? `${start}${mark}${value}` : start;
+  });
+}
+function hideMarkedValues(text, mark, beforeCookies) {
+  if (!text.includes(mark))
+    return text;
+  return replaceReadings(text, markedValueRe(mark), (match, _mark, sep, value, ...where) => beforeCookies && COOKIE_HEAD_VALUE_RE.test(value) ? match : wordValueReplacement(match, "", sep, value, ...where));
 }
 function redactBareTokens(text) {
   return text.replace(VENDOR_TOKEN_RE, PLACEHOLDER).replace(BASE64_SECRET_RE, PLACEHOLDER).replace(HIGH_ENTROPY_TOKEN_RE, (run) => isPreservedIdentifier(run) ? run : PLACEHOLDER);
@@ -5668,11 +5729,11 @@ function quoteBefore(text, at) {
     return null;
   return { quote, escapes: backslashesBefore(text, start - 1, Math.max(0, start - 16)), start };
 }
-function cookieStartsAt(text, at, limit) {
+function cookieStartsAt(text, at, limit, names) {
   const window = text.slice(at, Math.min(limit, at + COOKIE_WINDOW));
   const line = window.search(/[\r\n]/);
   const value = line === -1 ? window : window.slice(0, line);
-  return COOKIE_PAIR_RE.test(value) || PRIVATE_COOKIE_NAME_RE.test(value);
+  return names.starts.some((start) => start.test(value));
 }
 function objectEnd(text, at) {
   const limit = Math.min(text.length, at + COOKIE_OBJECT_MAX);
@@ -5702,7 +5763,7 @@ function objectEnd(text, at) {
   }
   return -1;
 }
-function bareCookieEnd(text, from, word) {
+function bareCookieEnd(text, from, wordFrom, names) {
   let at = from;
   let tries = OPEN_OBJECTS_MAX;
   while (at < text.length) {
@@ -5710,11 +5771,11 @@ function bareCookieEnd(text, from, word) {
     if (char === `
 ` || char === "\r")
       return at;
-    if (word && (char === " " || char === "\t"))
+    if (at >= wordFrom && (char === " " || char === "\t"))
       return at;
     if (char === "\\" && (text[at + 1] === "n" || text[at + 1] === "r"))
       return at;
-    const pair = char === ";" ? matchAt(NEXT_COOKIE_PAIR_RE, text, at) : null;
+    const pair = char === ";" ? matchAt(names.next, text, at) : null;
     if (pair !== null) {
       at += pair[0].length;
       continue;
@@ -5734,7 +5795,7 @@ function bareCookieEnd(text, from, word) {
     const close = at > from && text[at - 1] === "=" ? quoteClose(text, open, text.length) : -1;
     if (close !== -1)
       at = close + open.escapes + 1;
-    else if (/^(?:$|[\s,:)\]}>|&\\])/.test(text.slice(open.start, open.start + 1)) || text[open.start] === ";" && matchAt(NEXT_COOKIE_PAIR_RE, text, open.start) === null) {
+    else if (/^(?:$|[\s,:)\]}>|&\\])/.test(text.slice(open.start, open.start + 1)) || text[open.start] === ";" && matchAt(names.next, text, open.start) === null) {
       return at;
     } else
       at = open.start;
@@ -5782,14 +5843,14 @@ function hideQuoted(text, out, open, from) {
   out.hide(from, after, `${PLACEHOLDER}${"\\".repeat(open.escapes)}${open.quote}`);
   return after;
 }
-function hideCookieArray(text, out, from) {
+function hideCookieArray(text, out, from, names) {
   let at = from;
   for (;; ) {
     at += matchAt(/\s{0,256}/y, text, at)?.[0].length ?? 0;
     const open = quoteAt(text, at);
     if (open === null)
       return at;
-    if (cookieStartsAt(text, open.start, text.length)) {
+    if (cookieStartsAt(text, open.start, text.length, names)) {
       at = hideQuoted(text, out, open, open.start);
     } else {
       const close = quoteClose(text, open, text.length);
@@ -5852,7 +5913,12 @@ function hideCookieList(text, out, from) {
   }
   return at;
 }
-function hideCookieHeader(text, out, word, from) {
+function cookieWordFrom(value, at) {
+  const line = value.split(/[\r\n]/, 1)[0];
+  const name = COOKIE_PAIR_RE.test(line) ? null : PRIVATE_COOKIE_NAME_RE.exec(line);
+  return name === null ? Number.POSITIVE_INFINITY : at + name.index + name[0].length;
+}
+function hideCookieHeader(text, out, word, from, names) {
   const closing = quoteAt(text, from);
   const sign = matchAt(closing === null ? COOKIE_SIGN_RE : COOKIE_KEY_SIGN_RE, text, closing === null ? from : closing.start);
   if (sign === null)
@@ -5860,17 +5926,17 @@ function hideCookieHeader(text, out, word, from) {
   let at = sign.index + sign[0].length;
   const around = closing === null ? quoteBefore(text, word) : null;
   if (around !== null) {
-    return cookieStartsAt(text, at, text.length) ? hideQuoted(text, out, around, at) : from;
+    return cookieStartsAt(text, at, text.length, names) ? hideQuoted(text, out, around, at) : from;
   }
   if (sign[1] === ",")
     at += matchAt(COOKIE_ENTRY_VALUE_RE, text, at)?.[0].length ?? 0;
   if (text[at] === "[")
-    return hideCookieArray(text, out, at + 1);
+    return hideCookieArray(text, out, at + 1, names);
   const open = quoteAt(text, at);
   if (open !== null) {
-    return cookieStartsAt(text, open.start, text.length) ? hideQuoted(text, out, open, open.start) : from;
+    return cookieStartsAt(text, open.start, text.length, names) ? hideQuoted(text, out, open, open.start) : from;
   }
-  if (sign[1] === "," || !cookieStartsAt(text, at, text.length))
+  if (sign[1] === "," || !cookieStartsAt(text, at, text.length, names))
     return from;
   const start = text.slice(at, at + COOKIE_WINDOW);
   if (sign[0] === ":" && /^[^=]*\[/.test(start))
@@ -5879,12 +5945,12 @@ function hideCookieHeader(text, out, word, from) {
     return from;
   if (COOKIE_SENTENCE_RE.test(start) && !LOGIN_NAME_RE.test(start))
     return from;
-  const end = bareCookieEnd(text, at, false);
-  const quote = sign[1] === ":" && end === lineEnd(text, at) ? '"' : "";
+  const end = bareCookieEnd(text, at, cookieWordFrom(start, at), names);
+  const quote = sign[1] === ":" && /^(?:$|[\r\n])/.test(text.slice(end, end + 1)) ? '"' : "";
   out.hide(at, end, `${quote}${PLACEHOLDER}${quote}`);
   return end;
 }
-function redactCookieHeaders(text) {
+function redactCookieHeaders(text, names) {
   const out = new Rewriter(text);
   COOKIE_WORD_RE.lastIndex = 0;
   for (;; ) {
@@ -5893,7 +5959,7 @@ function redactCookieHeaders(text) {
       return out.done();
     const from = word.index + word[0].length;
     if (word[1] === undefined) {
-      COOKIE_WORD_RE.lastIndex = hideCookieHeader(text, out, word.index, from);
+      COOKIE_WORD_RE.lastIndex = hideCookieHeader(text, out, word.index, from, names);
       continue;
     }
     const list = matchAt(COOKIE_LIST_HEAD_RE, text, from);
@@ -5901,7 +5967,7 @@ function redactCookieHeaders(text) {
       COOKIE_WORD_RE.lastIndex = hideCookieList(text, out, from + list[0].length);
   }
 }
-function redactCookieValuesFirst(text) {
+function redactCookieValuesFirst(text, names) {
   const out = new Rewriter(text);
   COOKIE_VALUE_FIRST_RE.lastIndex = 0;
   for (;; ) {
@@ -5913,7 +5979,7 @@ function redactCookieValuesFirst(text) {
     const close = quoteClose(text, open, text.length);
     if (close === -1 || matchAt(COOKIE_NAME_AFTER_RE, text, close) === null)
       continue;
-    if (!cookieStartsAt(text, start, close))
+    if (!cookieStartsAt(text, start, close, names))
       continue;
     out.hide(start, close, PLACEHOLDER);
     COOKIE_VALUE_FIRST_RE.lastIndex = close;
@@ -5925,7 +5991,7 @@ function commandGoesOn(text, at) {
 function otherProgramAt(text, at) {
   return OTHER_PROGRAM_RE.test(text.slice(Math.max(0, at - OTHER_PROGRAM_WINDOW), at));
 }
-function redactCookieFlags(text) {
+function redactCookieFlags(text, names) {
   const out = new Rewriter(text);
   let curl = false;
   COOKIE_FLAG_RE.lastIndex = 0;
@@ -5946,9 +6012,9 @@ function redactCookieFlags(text) {
       if (text[at] === "$" && quoteAt(text, at + 1) !== null)
         at += 1;
       const open = quoteAt(text, at);
-      const end = open === null ? bareCookieEnd(text, at, true) : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
+      const end = open === null ? bareCookieEnd(text, at, at, names) : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
       const stop = end === -1 ? Math.min(lineEnd(text, at), at + QUOTED_VALUE_MAX) : end;
-      if (!text.slice(at, stop).includes("=") && !cookieStartsAt(text, open?.start ?? at, stop))
+      if (!text.slice(at, stop).includes("=") && !cookieStartsAt(text, open?.start ?? at, stop, names))
         continue;
       if (open !== null)
         at = hideQuoted(text, out, open, open.start);
@@ -5963,10 +6029,151 @@ function redactCookieFlags(text) {
 function redactCookies(text) {
   if (!/cookie|curl/i.test(text))
     return text;
-  return redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
+  const read = (part, names, last) => {
+    const flags = redactCookieFlags(part, names);
+    const headers = redactCookieHeaders(redactCookieValuesFirst(flags, names), names);
+    return redactCookieLayouts(redactCookieNames(headers, names, last), names);
+  };
+  if (!text.includes(PRIVATE_REGION_PLACEHOLDER))
+    return read(text, PLAIN_NAMES, true);
+  return read(read(text, PLAIN_NAMES, false), PRIVATE_NAMES_TOO, true);
+}
+function wordsHoldCookie(words) {
+  const word = words.lastIndexOf(COOKIE_WORD);
+  return word !== -1 && !COOKIE_FLAG_WORDS.has(words[0]) && words.slice(word + 1).every((w) => COOKIE_HOLDER_WORDS.has(w));
+}
+function nameEnd(text, at, step) {
+  let end = at;
+  for (let n = 0;n < COOKIE_NAME_REACH; n += 1) {
+    const next = step === 1 ? end : end - 1;
+    if (next < 0 || next >= text.length || !/[\w-]/.test(text[next]))
+      break;
+    end += step;
+  }
+  return end;
+}
+function hideGluedHeader(text, out, from, names) {
+  const sign = matchAt(COOKIE_SIGN_RE, text, from);
+  if (sign === null)
+    return from;
+  const start = from + sign[0].length;
+  if (!cookieStartsAt(text, start, text.length, names))
+    return from;
+  const end = bareCookieEnd(text, start, start, names);
+  out.hide(start, end, PLACEHOLDER);
+  return end;
+}
+function hideOpaqueCookie(text, out, from) {
+  const closing = quoteAt(text, from);
+  const sign = closing === null ? matchAt(COOKIE_SIGN_RE, text, from) : matchAt(COOKIE_KEY_SIGN_RE, text, closing.start);
+  if (sign === null || sign[1] === ",")
+    return from;
+  const value = matchAt(COOKIE_OPAQUE_VALUE_RE, text, sign.index + sign[0].length);
+  if (value === null || !isOpaque(value[2]))
+    return from;
+  const start = value.index + value[1].length;
+  out.hide(start, start + value[2].length, PLACEHOLDER);
+  return start + value[2].length;
+}
+function redactCookieNames(text, names, last) {
+  const out = new Rewriter(text);
+  COOKIE_PART_RE.lastIndex = 0;
+  for (;; ) {
+    const part = COOKIE_PART_RE.exec(text);
+    if (part === null)
+      return out.done();
+    const start = nameEnd(text, part.index, -1);
+    const end = nameEnd(text, part.index + part[0].length, 1);
+    COOKIE_PART_RE.lastIndex = end;
+    const glued = GLUED_HEADER_FLAG_RE.test(text.slice(Math.max(0, start - 1), part.index));
+    const words = keyWords(text.slice(glued ? part.index : start, end));
+    if (!wordsHoldCookie(words) || matchAt(COOKIE_ATTRIBUTE_VALUE_RE, text, end) !== null)
+      continue;
+    if (glued) {
+      if (last)
+        COOKIE_PART_RE.lastIndex = hideGluedHeader(text, out, end, names);
+      continue;
+    }
+    const list = words.at(-1) === COOKIE_JAR ? matchAt(COOKIE_LIST_HEAD_RE, text, end) : null;
+    if (list !== null) {
+      COOKIE_PART_RE.lastIndex = hideCookieList(text, out, end + list[0].length);
+      continue;
+    }
+    const after = hideCookieHeader(text, out, part.index, end, names);
+    COOKIE_PART_RE.lastIndex = after === end ? hideOpaqueCookie(text, out, end) : after;
+  }
+}
+function indentBefore(text, at) {
+  let start = at;
+  while (start > 0 && at - start < COOKIE_NAME_REACH && /[ \t]/.test(text[start - 1]))
+    start -= 1;
+  return at - start;
+}
+function hideCookieLines(text, out, word, from) {
+  const indent = indentBefore(text, word);
+  let at = from;
+  for (;; ) {
+    const next = matchAt(COOKIE_NEXT_LINE_RE, text, at);
+    if (next === null || next[1].length <= indent)
+      return at;
+    const start = at + next[0].length;
+    const wordFrom = cookieWordFrom(text.slice(start, start + COOKIE_WINDOW), start);
+    at = Number.isFinite(wordFrom) ? bareCookieEnd(text, start, wordFrom, PRIVATE_NAMES_TOO) : lineEnd(text, start);
+    out.hide(start, at, PLACEHOLDER);
+  }
+}
+function cellEnd(text, from) {
+  CELL_END_RE.lastIndex = from;
+  const bar = CELL_END_RE.exec(text)?.index ?? text.length;
+  return from + text.slice(from, bar).trimEnd().length;
+}
+function redactLaidOutCookies(text, names) {
+  const out = new Rewriter(text);
+  const layoutRe = names === PLAIN_NAMES ? COOKIE_LAYOUT_RE : PRIVATE_COOKIE_LAYOUT_RE;
+  layoutRe.lastIndex = 0;
+  for (;; ) {
+    const head = layoutRe.exec(text);
+    if (head === null)
+      return out.done();
+    const [whole, tableBar, ownLine] = head;
+    const lead = text.slice(Math.max(0, head.index - COOKIE_NAME_REACH - 1), head.index);
+    if (ownLine !== undefined && !COOKIE_LINE_LEAD_RE.test(lead))
+      continue;
+    if (tableBar !== undefined && !COOKIE_CELL_LEAD_RE.test(lead))
+      continue;
+    const start = head.index + whole.length;
+    const wordFrom = cookieWordFrom(text.slice(start, start + COOKIE_WINDOW), start);
+    const cell = tableBar === undefined ? Number.POSITIVE_INFINITY : cellEnd(text, start);
+    const end = Number.isFinite(cell) && !Number.isFinite(wordFrom) ? cell : Math.min(cell, bareCookieEnd(text, start, wordFrom, names));
+    out.hide(start, end, PLACEHOLDER);
+    layoutRe.lastIndex = ownLine === undefined ? end : hideCookieLines(text, out, head.index, end);
+  }
+}
+function redactFoldedCookies(text) {
+  const out = new Rewriter(text);
+  HIDDEN_COOKIE_LINE_RE.lastIndex = 0;
+  for (;; ) {
+    const head = HIDDEN_COOKIE_LINE_RE.exec(text);
+    if (head === null)
+      return out.done();
+    const end = head.index + head[0].length;
+    HIDDEN_COOKIE_LINE_RE.lastIndex = hideCookieLines(text, out, head.index, end);
+  }
+}
+function redactCookieLayouts(text, names) {
+  return redactFoldedCookies(redactLaidOutCookies(text, names));
 }
 function isCookieValue(name, value) {
-  return typeof name === "string" && COOKIE_NAME_RE.test(name) && typeof value === "string" && cookieStartsAt(stripPrivateRegions(value), 0, value.length + PRIVATE_REGION_PLACEHOLDER.length);
+  if (typeof name !== "string" || typeof value !== "string" || !/cookie/i.test(name))
+    return false;
+  const holds = name.length <= COOKIE_NAME_MAX_CHARS && wordsHoldCookie(keyWords(name));
+  if (!holds && !COOKIE_NAME_RE.test(name))
+    return false;
+  const paired = [value, stripPrivateRegions(value)].some((text) => cookieStartsAt(text, 0, text.length, PRIVATE_NAMES_TOO));
+  return paired || holds && isOpaque(value);
+}
+function isCookiePair(record) {
+  return isCookieValue(record["name"] ?? record["key"] ?? record["header"], record["value"]);
 }
 function lineBreaksOf(span) {
   return span.match(/\r\n|\n|\r/g)?.join("") ?? "";
@@ -6027,6 +6234,31 @@ function wordValueReplacement(match, label, sep, value, ...where) {
   const open = unfinishedQuote(bare, endsLine(match, where), "none");
   return open !== null ? `${label}${sep}${open}${PLACEHOLDER}` : `${label}${sep}${PLACEHOLDER}${lineBreaksOf(value)}`;
 }
+function absentMark(text) {
+  const usual = String.fromCodePoint(MARK_RANGES[0][0]);
+  if (!text.includes(usual))
+    return usual;
+  const held = new Set(text);
+  for (const [first, last] of MARK_RANGES) {
+    for (let code = first;code <= last; code++) {
+      const mark = String.fromCodePoint(code);
+      if (!held.has(mark))
+        return mark;
+    }
+  }
+  throw new Error("the text holds every private-use character: no mark is left for the redactor");
+}
+function redactShareLinks(text) {
+  return text.replace(SHARE_LINK_RE, (_match, address) => `${address}${PLACEHOLDER}`);
+}
+function isOpaque(value) {
+  if (!OPAQUE_VALUE_RE.test(value))
+    return false;
+  if ((value.match(MIXED_PLACE_RE)?.length ?? 0) >= MIXED_PLACES_MIN && /[A-Z]/.test(value)) {
+    return true;
+  }
+  return value.split(/[-._~:+]/u).some((piece) => piece.length >= OPAQUE_PIECE_MIN && /[A-Za-z]/u.test(piece) && /\d/u.test(piece));
+}
 function scanRawOutput(text, opts = {}) {
   if (!text)
     return { text, truncated: false };
@@ -6040,7 +6272,16 @@ function scanRawOutput(text, opts = {}) {
   const truncated = out.length > maxInput;
   if (truncated)
     out = out.slice(0, maxInput) + SCAN_TRUNCATED_MARKER;
-  out = stripPrivateRegions(out);
+  out = redactPasses(stripPrivateRegions(out), opts);
+  if (COLOUR_CODE_RE.test(out)) {
+    const mark = absentMark(out);
+    const marked = out.replace(COLOUR_CODES_RE, (code) => `${code}${mark}`);
+    out = redactPasses(marked, opts).replaceAll(mark, "");
+  }
+  return { text: out, truncated };
+}
+function redactPasses(text, opts) {
+  let out = text;
   out = out.replace(JSON_MEMBER_RE, jsonWideReplacement);
   out = replaceReadings(out, JSON_ENTRY_RE, (match, keyPart, value, ...where) => {
     const open = unfinishedQuote(value, endsLine(match, where), "backslash");
@@ -6051,27 +6292,42 @@ function scanRawOutput(text, opts = {}) {
   out = replaceReadings(out, ENV_RE, wordValueReplacement);
   out = out.replace(BEARER_RE, (_match, prefix) => `${prefix}${PLACEHOLDER}`);
   out = out.replace(JWT_RE, PLACEHOLDER);
-  out = out.replace(YAML_SECRET_BLOCK_RE, (_match, indent, key) => `${indent}${key}: "${PLACEHOLDER}"
+  out = out.replace(YAML_SECRET_BLOCK_RE, (_match, codes, indent, key) => `${codes}${indent}${key}: "${PLACEHOLDER}"
 `);
-  out = out.replace(YAML_SECRET_LIST_BLOCK_RE, (_match, indent, gap, key) => `${indent}-${gap}${key}: "${PLACEHOLDER}"
+  out = out.replace(YAML_SECRET_LIST_BLOCK_RE, (_match, codes, indent, gap, key) => `${codes}${indent}-${gap}${key}: "${PLACEHOLDER}"
 `);
   out = out.replace(COLON_QUOTED_LINES_RE, quotedLinesReplacement);
   out = replaceReadings(out, COLON_VALUE_RE, redactColonValue);
   out = replaceReadings(out, COLON_WIDE_RE, redactColonValue);
   out = replaceReadings(out, FLAG_VALUE_RE, wordValueReplacement);
+  let valueMark = null;
   if (opts.redactTokens) {
-    out = replaceReadings(out, ENV_SUFFIXED_TOKEN_LABEL_RE, (match, key, sep, value, ...where) => bareTokenPassTakes(key) ? wordValueReplacement(match, key, sep, value, ...where) : match);
-    out = redactBareTokens(out);
+    out = redactCookiesInRuns(out, absentMark(out));
+    valueMark = absentMark(out);
+    out = redactBareTokens(markSuffixedValues(out, valueMark));
+  } else if (opts.redactVendorTokens) {
+    valueMark = absentMark(out);
+    out = markSuffixedValues(out, valueMark).replace(VENDOR_TOKEN_RE, PLACEHOLDER);
   }
   if (opts.redactInfra)
     out = redactInfraTopology(out);
   else if (opts.redactUrlCredentials)
     out = redactUrlCredentials(out);
-  out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
+  if (valueMark !== null)
+    out = hideMarkedValues(out, valueMark, true);
+  const cookieMark = valueMark ?? absentMark(out);
+  out = replaceReadings(out, out.includes(cookieMark) ? envSuffixedRe(cookieMark) : ENV_SUFFIXED_RE, (match, label, sep, value, ...where) => {
+    const sign = sep.replace(cookieMark, "");
+    return opensCookieHeader(value) ? `${label}${sign}${cookieMark}${value}` : wordValueReplacement(match, label, sign, value, ...where);
+  });
   out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
+  const waiting = out.includes(cookieMark);
   out = redactCookies(out);
-  out = quoteRedactedFrontmatter(out);
-  return { text: out, truncated };
+  if (waiting) {
+    out = hideMarkedValues(out, cookieMark, false);
+    out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
+  }
+  return quoteRedactedFrontmatter(redactShareLinks(out));
 }
 function redactRawOutput(text, opts = {}) {
   return scanRawOutput(text, opts).text;
@@ -6170,7 +6426,7 @@ function argvValueOfSecretFlag(flag, item) {
     return false;
   return typeof item === "number" || typeof item === "string";
 }
-function siblingPairDeclaresSecret(item) {
+function siblingPairDeclaresSecret(item, declares = isSecretKeyName) {
   if (typeof item !== "object" || item === null)
     return false;
   if (!isPlainContainer(item))
@@ -6178,7 +6434,9 @@ function siblingPairDeclaresSecret(item) {
   const record = item;
   if (!("value" in record))
     return false;
-  return isSecretKeyName(record["name"]) || isCookieValue(record["name"] ?? record["key"], record["value"]);
+  if (declares(record["name"]) || isCookiePair(record))
+    return true;
+  return [record["key"], record["header"]].some((label) => typeof label === "string" && declares(label) && keyHidesValue(label));
 }
 function argvValueOfCookieFlag(flag, item) {
   if (typeof flag !== "string" || typeof item !== "string")
@@ -6186,13 +6444,31 @@ function argvValueOfCookieFlag(flag, item) {
   const match = COOKIE_FLAG_ITEM_RE.exec(flag);
   return match !== null && match[0] === flag && match[1] === undefined && item.includes("=");
 }
-function argvGluedCookie(program, item) {
-  if (typeof program !== "string" || !/curl/i.test(program) || typeof item !== "string")
+function itemHoldsCredential(items, index, taken) {
+  if (index === 0 || taken)
     return false;
-  return COOKIE_FLAG_ITEM_RE.exec(item)?.[1] !== undefined;
+  const before = items[index - 1];
+  const item = items[index];
+  return argvValueOfSecretFlag(before, item) || argvValueOfCookieFlag(before, item) || isCookieValue(before, item);
+}
+function gluedCookiesHidden(items) {
+  let curl = typeof items[0] === "string" && /curl/i.test(items[0]);
+  return items.map((item) => {
+    if (typeof item !== "string")
+      return item;
+    curl ||= CURL_PROGRAM_RE.test(item);
+    return curl && COOKIE_FLAG_ITEM_RE.exec(item)?.[1] !== undefined ? PLACEHOLDER : item;
+  });
+}
+function isCookieText(key, item) {
+  if (isCookieValue(key, item))
+    return true;
+  if (typeof item !== "string" || !COOKIE_LIST_NAME_RE.test(key))
+    return false;
+  return LISTED_COOKIE_RE.test(item) && isCookieValue("cookie", item);
 }
 function isCookieEntry(item) {
-  return typeof item === "object" && item !== null && isPlainContainer(item) && "name" in item && "value" in item && item.value !== "" && item.value !== PLACEHOLDER && !(typeof item.value === "string" && PLAIN_WORDS_RE.test(item.value));
+  return typeof item === "object" && item !== null && isPlainContainer(item) && (("name" in item) || ("key" in item)) && "value" in item && item.value !== "" && item.value !== PLACEHOLDER && !(typeof item.value === "string" && PLAIN_WORDS_RE.test(item.value));
 }
 function redactStructured(input, opts = {}) {
   let redacted = false;
@@ -6205,15 +6481,15 @@ function redactStructured(input, opts = {}) {
   const cookiesHidden = (key, child) => {
     if (!Array.isArray(child))
       return child;
-    const entries = key.toLowerCase() === "cookies";
-    if (!entries && !COOKIE_NAME_RE.test(key))
+    const entries = COOKIE_LIST_NAME_RE.test(key);
+    if (!entries && !/cookie/i.test(key))
       return child;
     return child.map((item) => {
-      const hide = entries ? isCookieEntry(item) : isCookieValue(key, item);
-      if (!hide)
+      const entry = entries && isCookieEntry(item);
+      if (!entry && !isCookieText(key, item))
         return item;
       redacted = true;
-      return entries ? { ...item, value: PLACEHOLDER } : PLACEHOLDER;
+      return entry ? { ...item, value: PLACEHOLDER } : PLACEHOLDER;
     });
   };
   const walkEntries = (source, location, secretKey) => {
@@ -6228,6 +6504,14 @@ function redactStructured(input, opts = {}) {
     }
     return out;
   };
+  const scanLeaf = (value) => {
+    const scan = scanRawOutput(value, opts);
+    if (scan.text !== value)
+      redacted = true;
+    if (scan.truncated)
+      truncated = true;
+    return scan.text;
+  };
   const walk = (value, location, underSecretKey, underIdentifierKey) => {
     if (underSecretKey) {
       if (value === null || value === undefined)
@@ -6239,30 +6523,27 @@ function redactStructured(input, opts = {}) {
     if (typeof value === "string" && /<private\b/i.test(value)) {
       const bare = stripPrivateRegions(value);
       redacted = true;
-      return walk(bare, location, false, underIdentifierKey);
+      return underIdentifierKey || isPathLikeValue(value) ? walk(bare, location, false, underIdentifierKey) : scanLeaf(bare);
     }
     if (typeof value === "string" && (underIdentifierKey || isPathLikeValue(value))) {
       const secretShaped = opts.foreignIdentifiers === true && underIdentifierKey ? foreignIdentifierCarriesSecret(value) : identifierCarriesSecret(value);
       if (secretShaped)
         record(location);
-      const cleaned = opts.redactInfra === true || opts.redactUrlCredentials === true ? redactUrlCredentials(value) : value;
+      const cleaned = redactShareLinks(opts.redactInfra === true || opts.redactUrlCredentials === true ? redactUrlCredentials(value) : value);
       if (cleaned !== value)
         redacted = true;
       return cleaned;
     }
-    if (typeof value === "string") {
-      const scan = scanRawOutput(value, opts);
-      if (scan.text !== value)
-        redacted = true;
-      if (scan.truncated)
-        truncated = true;
-      return scan.text;
-    }
+    if (typeof value === "string")
+      return scanLeaf(value);
     if (Array.isArray(value)) {
       let valueTaken = false;
-      return value.map((item, index) => {
+      const items = gluedCookiesHidden(value);
+      return items.map((item, index) => {
+        if (item !== value[index])
+          redacted = true;
         const itemLocation = `${location}[${index}]`;
-        const isValue = index > 0 && !valueTaken && (argvValueOfSecretFlag(value[index - 1], item) || argvValueOfCookieFlag(value[index - 1], item) || argvGluedCookie(value[0], item));
+        const isValue = itemHoldsCredential(value, index, valueTaken);
         valueTaken = isValue;
         if (isValue)
           return walk(item, itemLocation, true, false);
@@ -6275,7 +6556,8 @@ function redactStructured(input, opts = {}) {
     if (typeof value === "object" && value !== null) {
       if (!isPlainContainer(value))
         return value;
-      return walkEntries(value, location, (key, child) => isSecretKeyName(key) || isCookieValue(key, child));
+      const secretPair = siblingPairDeclaresSecret(value, (name) => typeof name === "string" && keyHidesValue(name));
+      return walkEntries(value, location, (key, child) => isSecretKeyName(key) || isCookieValue(key, child) || secretPair && key === "value");
     }
     return value;
   };
@@ -6286,11 +6568,11 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME_RE, NEXT_COOKIE_PAIR_RE, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_NAME_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", PRIVATE_PLACEHOLDER_PATTERN, MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, COLOUR_CODE = "(?:(?:\\u001b|\\^\\[|\\\\(?:x1b|u001b|u\\{1b\\}|0?33|e))\\[|\\u009b)[0-9;:]*[A-Za-z]", BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, BASE64_RUN_END_RE, BASE64_RUN_START_RE, COOKIE_HEAD_VALUE_RE, COOKIE_IN_RUN_RE, COOKIE_BEFORE_RUN = 16, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME, PRIVATE_COOKIE_NAME_RE, PLAIN_NAMES, PRIVATE_NAMES_TOO, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_OBJECT_MAX = 4096, OPEN_OBJECTS_MAX = 8, COOKIE_LIST_TOKEN_RE, COOKIE_PART_RE, COOKIE_NAME_REACH = 64, COOKIE_HOLDER_WORDS, COOKIE_FLAG_WORDS, COOKIE_WORD = "cookie", COOKIE_JAR = "jar", COOKIE_OPAQUE_VALUE_RE, GLUED_HEADER_FLAG_RE, COOKIE_ATTRIBUTE, COOKIE_ATTRIBUTE_VALUE_RE, cookieLayoutRe = (pair) => new RegExp("(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?(?:" + "[*_`]{0,3}[ \\t]{0,8}(?:[:=][ \\t]{0,8}[*_`]{1,3}|(\\|))[ \\t]{0,16}[*_`]{0,3}|" + "[*_`]{1,3}[ \\t]{0,8}[:=][ \\t]{0,16}[*_`]{0,3}|" + "([*_`]{0,3}[ \\t]{0,8}:?[*_`]{0,3}[ \\t]{0,8}(?:[|>][+-]?\\d?)?[ \\t]{0,8}\\r?\\n[ \\t>]{0,64}))" + `(?!${COOKIE_ATTRIBUTE}|${PLACEHOLDER_PATTERN})(?=${pair})`, "gi"), COOKIE_LAYOUT_RE, PRIVATE_COOKIE_LAYOUT_RE, COOKIE_LINE_LEAD_RE, COOKIE_CELL_LEAD_RE, CELL_END_RE, COOKIE_NEXT_LINE_RE, HIDDEN_COOKIE_LINE_RE, COOKIE_NAME_RE, COOKIE_NAME_MAX_CHARS = 128, COLOUR_CODE_RE, COLOUR_CODES_RE, MARK_RANGES, LINK_SLASH = "(?:\\\\?/|%2F)", LINK_PART = "[A-Za-z0-9_*%=+.~-]{4,256}", LINK_QUERY, LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]", SHARE_LINKS, SHARE_LINK_RE, CODE_DECOR = "(?:<[^<>\\r\\n]{0,200}>|[\"'*_`(\\[]){0,8}", COUNTED_WORDS, SIGN_IN_CODE, LONG_CODE_AHEAD = "(?=[A-Z0-9-]{6}|\\d{3,4} \\d{3})", PHRASE_GAP = "(?:[ -]|[ \\t]?\\r?\\n[ \\t>]{0,8})", ORDINARY_CODE_KINDS, SIGN_IN_PHRASE, PROGRAM_WORDS = "(?:base|block|coverage|editor|length|limit|lines?|owners?|path|quality|review|sample|size|style)", NAMED_PHRASE, PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[](?:\\d?[A-Za-z]{2,12}|[A-Za-z]{4}\\d|[A-Za-z]{6,11}\\d{1,3})[)\\]])?", PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?", SIGN_IN_PURPOSE = "(?:complete[ \\t]{1,4}(?:your[ \\t]{1,4})?)?(?:sign[- ]?in|log[- ]?in|verify|authenticate|confirm)", SIGN_IN_CODE_RES, LOGIN_SEGMENTS, LOGIN_CODE_FIELD = "code", LOGIN_FIELDS, REPOSITORY_SEGMENTS, OPAQUE_VALUE_RE, OPAQUE_PIECE_MIN = 12, MIXED_PLACE_RE, MIXED_PLACES_MIN = 4, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE, CURL_PROGRAM_RE, COOKIE_LIST_NAME_RE, LISTED_COOKIE_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  PRIVATE_PLACEHOLDER_PATTERN = PRIVATE_REGION_PLACEHOLDER.replace(/\*/g, "\\*");
+  PRIVATE_PLACEHOLDER_PATTERN = PRIVATE_REGION_PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   MAX_REDACTOR_INPUT = 1024 * 1024;
   SCAN_TRUNCATED_MARKER = `
 
@@ -6338,8 +6620,7 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   SECRET_KEY_NAME_FRAGMENTS = ["key"];
   SECRET_KEY_NAME_RE = new RegExp(`(?:${KEY_PATTERN}|${SECRET_KEY_NAME_FRAGMENTS.join("|")})`, "i");
   ENV_RE = readingRegExp(`(?<![A-Za-z0-9])(${KEY_PATTERN})(\\s*=>?\\s*)(${wordValue("none", false)})`, "gi");
-  ENV_SUFFIXED_RE = readingRegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})${LABEL_SUFFIX})(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
-  ENV_SUFFIXED_TOKEN_LABEL_RE = readingRegExp(`(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` + `(\\s*=>?\\s*)(${wordValue("none", true)})`, "gi");
+  ENV_SUFFIXED_RE = envSuffixedRe("");
   BEARER_HEADER_DONE = `Bearer\\s+${PLACEHOLDER_PATTERN}`;
   COLON_VALUE_RE = readingRegExp(`(?<!")\\b(${KEY_PATTERN})([ \\t]*:[ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")}|` + `${quotedOnOneLine('"', "backslash")}${LINE_REST}|${quotedOnOneLine("'", "doubled")}${LINE_REST}|` + `${quotedAcrossLines('"', "backslash")}|${quotedAcrossLines("'", "doubled")}|` + `"[^"]*"${LINE_REST}|'[^']*'${LINE_REST}|${BEARER_HEADER_DONE}|(?=[^\\r\\n])${LINE_REST})`, "gi");
   COLON_QUOTED_LINES_RE = new RegExp(`(?<![A-Za-z0-9])((?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?)([ \\t]*[:=][ \\t]*)` + `(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${keyFreeQuoted("'", "doubled")})`, "gi");
@@ -6347,8 +6628,8 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   REDACTED_BEARER_VALUE_RE = new RegExp(`^Bearer\\s+${PLACEHOLDER_PATTERN}$`, "i");
   SECRET_FLAG_PATTERN = `-{1,2}(?!no[-_])${LABEL_PATTERN}`;
   FLAG_VALUE_RE = readingRegExp(`(?<![A-Za-z0-9._-])(${SECRET_FLAG_PATTERN})([ \\t]+)` + `((?:=[ \\t]*)?(?:${wordValue("none", true)}))`, "gi");
-  YAML_SECRET_BLOCK_RE = new RegExp(`^([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
-  YAML_SECRET_LIST_BLOCK_RE = new RegExp(`^([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
+  YAML_SECRET_BLOCK_RE = new RegExp(`^((?:${COLOUR_CODE})*)([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
+  YAML_SECRET_LIST_BLOCK_RE = new RegExp(`^((?:${COLOUR_CODE})*)([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` + "(?:(?:[ \\t]*\\r?\\n)*\\2[ \\t]\\3[ \\t]+[^\\r\\n]*\\r?\\n?)+", "gim");
   NEXT_MEMBER = `(?=\\s*(?:,\\s*(?:"[^"\\\\\\r\\n]{0,${MEMBER_KEY_MAX}}"|'[^'\\\\\\r\\n]{0,${MEMBER_KEY_MAX}}')\\s*(?::|=>)|` + `\\}(?:[ \\t]*[}\\]])*[ \\t]*(?:,[ \\t]*)?(?:\\r|\\n|(?![\\s\\S]))))`;
   JSON_MEMBER_RE = new RegExp(`(${MEMBER_KEY_START}${LABEL_PATTERN}\\2\\s*(?::|=>)\\s*)` + `(${entryValue('"')}|${entryValue("'")})`, "gi");
   JSON_ENTRY_RE = readingRegExp(`("(?:${KEY_PATTERN})"\\]?\\s*${ENTRY_SIGN}\\s*)(${UNFINISHED_HELD}|${keyFreeQuoted('"', "backslash")}|${quotedAcrossLines('"', "backslash")}|${unfinishedQuoted('"', "backslash")}|${BARE_ENTRY_VALUE})`, "gi");
@@ -6383,7 +6664,10 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   CONTENT_ADDRESS_RE = /^[0-9a-fA-F]+(?:-[0-9a-fA-F]+)*$/;
   SIGNAL_ID_RE = /^sig-\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
   BASE64_SECRET_RE = new RegExp("(?<![A-Za-z0-9+/=])" + "(?=[A-Za-z0-9+/=]{32,64}(?![A-Za-z0-9+/=]))" + "(?=[A-Za-z0-9+/=]{0,63}[a-z])" + "(?=[A-Za-z0-9+/=]{0,63}[A-Z])" + "(?=[A-Za-z0-9+/=]{0,63}\\d)" + "(?=[A-Za-z0-9+/=]{0,63}[+/=])" + "[A-Za-z0-9+=][A-Za-z0-9+/=]{30,62}[A-Za-z0-9+=]", "g");
-  HIGH_ENTROPY_RUN_RE = /^(?=[A-Za-z0-9_-]{24,200}$)(?=[A-Za-z0-9_-]{0,199}[A-Za-z])(?=[A-Za-z0-9_-]{0,199}\d)/;
+  BASE64_RUN_END_RE = /[A-Za-z0-9+/=]{0,64}$/;
+  BASE64_RUN_START_RE = /^[A-Za-z0-9+/=]{0,64}/;
+  COOKIE_HEAD_VALUE_RE = /^["']?(?:set[-_]?)?cookie2?["']?(?::|$)/i;
+  COOKIE_IN_RUN_RE = /cookie2?[-_]?(?:headers?|string|value|jar)?=/i;
   CREDENTIAL_QUERY_KEYS = Object.freeze([
     "sshkey",
     "token",
@@ -6416,8 +6700,16 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   FRONTMATTER_ITEM_RE = new RegExp(`^([ \\t]*-[ \\t]+)(${PLACEHOLDER_PATTERN}[^\\r\\n]*)$`, "gm");
   FRONTMATTER_FLOW_ITEM_RE = new RegExp(`([[{,][ \\t]*)(${PLACEHOLDER_PATTERN})(?=[ \\t]*[,\\]}])`, "g");
   COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
-  PRIVATE_COOKIE_NAME_RE = new RegExp(`(?:^|;)\\s{0,64}[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`);
-  NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
+  PRIVATE_COOKIE_NAME = `[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{0,256}${PRIVATE_PLACEHOLDER_PATTERN}[^\\s;,.:"'\`)\\]}\\\\]`;
+  PRIVATE_COOKIE_NAME_RE = new RegExp(`(?:^|;)\\s{0,64}${PRIVATE_COOKIE_NAME}`);
+  PLAIN_NAMES = {
+    starts: [COOKIE_PAIR_RE],
+    next: new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y")
+  };
+  PRIVATE_NAMES_TOO = {
+    starts: [COOKIE_PAIR_RE, PRIVATE_COOKIE_NAME_RE],
+    next: new RegExp(`;[ \\t]{0,64}(?:${COOKIE_PAIR}|${PRIVATE_COOKIE_NAME})`, "y")
+  };
   COOKIE_WORD_RE = /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:Set[-_]?)?Cookie(?:2|(s))?(?![A-Za-z0-9_-])/gi;
   LOGIN_NAME_RE = /^[^=]{0,256}(?:sess|auth|tok|key|csrf|login|user|pass|id=)/i;
   COOKIE_SENTENCE_RE = /^[^\s=;]{1,256}=(?:[A-Za-z]?[a-z]{1,7}|\d{1,3}) [a-z][^=;"'\\\r\n]*(?:["'\\\r\n]|$)/;
@@ -6436,13 +6728,142 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   COOKIE_FLAG_ITEM_RE = new RegExp(`^(?:--cookie|-${CURL_SWITCHES}b(${COOKIE_PAIR})?)`);
   GLUED_COOKIE_RE = new RegExp(COOKIE_PAIR, "y");
   COOKIE_LIST_TOKEN_RE = /\\{0,15}["'`]|\bvalue(?=\s{0,64}:)|[[\]{}]/g;
+  COOKIE_PART_RE = /cookie/gi;
+  COOKIE_HOLDER_WORDS = new Set([
+    "header",
+    "headers",
+    "string",
+    "value",
+    "jar"
+  ]);
+  COOKIE_FLAG_WORDS = new Set([
+    "allow",
+    "delete",
+    "enable",
+    "has",
+    "is",
+    "no",
+    "remove",
+    "show"
+  ]);
+  COOKIE_OPAQUE_VALUE_RE = /(["']?)([A-Za-z0-9._~%+/=-]{16,4096})(?=\1(?:[\s,;)}]|$))/y;
+  GLUED_HEADER_FLAG_RE = new RegExp(`(?:^|\\s|["'])-${CURL_SWITCHES}H$`);
+  COOKIE_ATTRIBUTE = "(?:(?:samesite|max-?age|path|domain|expires|secure|httponly|partitioned|priority|enabled)=|name=value\\b)" + "[^;|\"'`\\r\\n]{0,256}(?:[|\"'`\\r\\n]|$)";
+  COOKIE_ATTRIBUTE_VALUE_RE = new RegExp(`["'\`]?\\s{0,8}[:=]\\s{0,8}["'\`]?${COOKIE_ATTRIBUTE}`, "iy");
+  COOKIE_LAYOUT_RE = cookieLayoutRe(COOKIE_PAIR);
+  PRIVATE_COOKIE_LAYOUT_RE = cookieLayoutRe(PRIVATE_COOKIE_NAME);
+  COOKIE_LINE_LEAD_RE = /(?:^|[\r\n])[ \t>*_`-]{0,64}$/;
+  COOKIE_CELL_LEAD_RE = /(?:^|[\r\n|])[ \t>*_`-]{0,64}(?:(?:request|response|session|http|auth|headers?)[ .]{1,3})?$/i;
+  CELL_END_RE = /[|\r\n]/g;
+  COOKIE_NEXT_LINE_RE = new RegExp(`\\r?\\n([ \\t]{1,64})(?=${COOKIE_PAIR}|${PRIVATE_COOKIE_NAME})`, "y");
+  HIDDEN_COOKIE_LINE_RE = new RegExp(`(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?["']?[ \\t]{0,8}:[ \\t]{0,8}["']?` + `${PLACEHOLDER_PATTERN}["']?(?=\\r?\\n[ \\t])`, "gi");
   COOKIE_NAME_RE = /^(?:[A-Za-z0-9]+[-_.])*(?:Set[-_]?)?Cookie2?$/i;
+  COLOUR_CODE_RE = new RegExp(COLOUR_CODE, "i");
+  COLOUR_CODES_RE = new RegExp(COLOUR_CODE, "gi");
+  MARK_RANGES = [
+    [57344, 63743],
+    [983040, 1048573],
+    [1048576, 1114109]
+  ];
+  LINK_QUERY = `${LINK_SLASH}?(?:\\?[^\\s#"'<>]{0,512})?`;
+  SHARE_LINKS = [
+    [`share\\.1password\\.(?:com|eu|ca)${LINK_SLASH}s${LINK_QUERY}`, ""],
+    [`send\\.bitwarden\\.com${LINK_QUERY}`, `${LINK_SLASH}?${LINK_PART}${LINK_SLASH}${LINK_PART}`],
+    [
+      `vault\\.(?:bitwarden\\.(?:com|eu)|bitwarden-gov\\.com)${LINK_QUERY}`,
+      `${LINK_SLASH}send${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}`
+    ],
+    [`pass\\.proton\\.me${LINK_SLASH}(?:s|secure-link)${LINK_SLASH}${LINK_PART}${LINK_QUERY}`, ""],
+    [
+      `(?:keepersecurity\\.(?:com|eu|com\\.au|ca|jp)|govcloud\\.keepersecurity\\.us)` + `${LINK_SLASH}vault${LINK_SLASH}share${LINK_QUERY}`,
+      ""
+    ],
+    [
+      `(?:share\\.)?yopass\\.se${LINK_QUERY}`,
+      `${LINK_SLASH}(?:[sf]${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}|r${LINK_SLASH}${LINK_PART})`
+    ]
+  ];
+  SHARE_LINK_RE = new RegExp(`(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${SHARE_LINKS.map(([address, fragment]) => `${address}(?=(?:#|%23)${fragment}${LINK_REST_CHARS})`).join("|")})(?:#|%23))${LINK_REST_CHARS}+`, "gi");
+  COUNTED_WORDS = "(?:lines?|loc|bits?|bytes?|[kmg]b|chars?|characters?|words?|tokens?|files?|tests?|items?|rows?|times?|" + "errors?|warnings?|users?|commits?|functions?|ms|s|secs?|seconds?|mins?|minutes?|hours?|days?|px|percent)";
+  SIGN_IN_CODE = `(?:[A-Z]-)?(?:\\d{3,4}[ -]\\d{3,4}|\\d{6,8}|\\d{4,5}(?!\\d|[ \\t]{0,4}%|[ \\t]{1,4}${COUNTED_WORDS}\\b)|` + "[A-Z0-9]{4}-[A-Z0-9]{4}|(?=[A-Z0-9]{0,9}\\d)(?=[A-Z0-9]{0,9}[A-Z])[A-Z0-9]{6,10})(?![A-Za-z0-9]|[-.]\\d)";
+  ORDINARY_CODE_KINDS = "(?:discount|promo|promotion|promotional|coupon|voucher|gift|referral|invite|invitation|order|booking|tracking|error|exit|" + "status|country|area|postal|zip|product|project|source|qr|bar)";
+  SIGN_IN_PHRASE = "(?:(?:verification|confirmation|sign[- ]?in|log[- ]?in|security|authentication|two-factor|2fa|mfa|" + `one[- ]time|single[- ]use|password[- ]reset)${PHRASE_GAP}(?:pass)?code|` + `one[- ]time${PHRASE_GAP}(?:password|passcode|pin)|otp|passcode|your code)`;
+  NAMED_PHRASE = `(?:${SIGN_IN_PHRASE}|your(?:[ \\t]{1,4}(?!${ORDINARY_CODE_KINDS}\\b)[^\\s.,:;]{1,40}){1,3}?[ \\t]{1,4}code)`;
+  SIGN_IN_CODE_RES = [
+    `(\\b${SIGN_IN_PHRASE}${PHRASE_SHORT_NAME}${PHRASE_TAIL}${CODE_DECOR}[ \\t]{0,8}(?:is[ \\t]{0,2}:?|[:=-])${CODE_DECOR}\\s{0,8}${CODE_DECOR})(${SIGN_IN_CODE})`,
+    `(\\b${NAMED_PHRASE}${PHRASE_SHORT_NAME}${PHRASE_TAIL}${CODE_DECOR}[ \\t]{0,8}(?:is[ \\t]{0,2}:?|[:=|-])${CODE_DECOR}\\s{0,8}${CODE_DECOR})${LONG_CODE_AHEAD}(${SIGN_IN_CODE})`,
+    `(\\b${SIGN_IN_PHRASE}\\b[^\\r\\n]{0,120}(?:\\r?\\n[ \\t>|]{0,16}){1,4}` + `(?:(?:please[ \\t]{1,4})?(?:enter|use|type|copy)\\b[^\\r\\n]{0,120}(?:\\r?\\n[ \\t>|]{0,16}){1,4})?` + `${CODE_DECOR}[ \\t]{0,8})(?=[A-Z0-9-]{5}|\\d{3,4} \\d)(${SIGN_IN_CODE})` + `(?=${CODE_DECOR}[ \\t|.]{0,16}(?:[\\r\\n]|$))`,
+    `(\\b${SIGN_IN_PHRASE}${PHRASE_SHORT_NAME}[ \\t]{1,8}${CODE_DECOR})${LONG_CODE_AHEAD}(${SIGN_IN_CODE})`,
+    `(?<![A-Za-z0-9.,#/-])()(${SIGN_IN_CODE})(?=${CODE_DECOR}[ \\t]{1,8}(?:is|as)[ \\t]{1,8}your[ \\t]{1,8}` + `(?:(?!${ORDINARY_CODE_KINDS}\\b)[^\\s.,:;]{1,40}[ \\t]{1,8}){0,3}?(?:code|otp|passcode|pin|one[- ]time[ -]password)\\b` + `(?![ \\t]{1,4}${PROGRAM_WORDS}\\b))`,
+    `(\\b(?:enter|use|type)[ \\t]{1,8}(?:the[ \\t]{1,8})?(?:code[ \\t]{1,8}${CODE_DECOR}|${CODE_DECOR}${LONG_CODE_AHEAD}))(${SIGN_IN_CODE})` + `(?=${CODE_DECOR}[ \\t]{1,8}(?:to|for)[ \\t]{1,8}${SIGN_IN_PURPOSE})`,
+    `(\\b(?:enter|use|type)[ \\t]{1,8}(?:this|the|the following)[ \\t]{1,8}code[ \\t]{1,8}(?:to|for)[ \\t]{1,8}` + `${SIGN_IN_PURPOSE}\\b[^\\r\\n:]{0,80}:${CODE_DECOR}\\s{0,8}${CODE_DECOR})(${SIGN_IN_CODE})`
+  ].map((source) => new RegExp(source, "gi"));
+  LOGIN_SEGMENTS = new Set([
+    "magic-link",
+    "magiclink",
+    "magic",
+    "login",
+    "log-in",
+    "signin",
+    "sign-in",
+    "reset",
+    "reset-password",
+    "password-reset",
+    "change-password",
+    "forgot-password",
+    "new-password",
+    "set-password",
+    "verify",
+    "verify-account",
+    "verify-email",
+    "email-verification",
+    "confirm",
+    "confirm-account",
+    "confirm-email",
+    "confirmation",
+    "invite",
+    "invites",
+    "invitation",
+    "magic-login",
+    "otp",
+    "shared-invite",
+    "activate",
+    "activate-account",
+    "activation"
+  ]);
+  LOGIN_FIELDS = new Set([
+    LOGIN_CODE_FIELD,
+    "token",
+    "otp",
+    "ticket",
+    "key"
+  ]);
+  REPOSITORY_SEGMENTS = new Set([
+    "archive",
+    "assets",
+    "blame",
+    "blob",
+    "commit",
+    "commits",
+    "compare",
+    "pull",
+    "raw",
+    "releases",
+    "src",
+    "static",
+    "tree"
+  ]);
+  OPAQUE_VALUE_RE = /^(?!0x)[A-Za-z0-9._~%=:+-]{16,}$/;
+  MIXED_PLACE_RE = /(?<=[a-z])[A-Z]|(?<=[A-Za-z])\d|(?<=\d)[A-Za-z]/g;
   MAY_END_WITH_LABEL_RE = new RegExp(`["']|(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*(?:=>|[:=])[ \\t]*$|\\bbearer$`, "i");
   FLAG_AT_END_RE = new RegExp(`^-{1,2}[A-Za-z0-9._-]*(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?$`, "i");
   IDENTIFIER_KEY_RE = /(^|[_-])(id|ids|uuid|uuids|guid|path|paths|slug|slugs|filename|filenames|basename)$/i;
   PATH_ANCHOR_RE = /^(?:[/\\]|~[/\\]|\.{1,2}[/\\]|[A-Za-z]:[/\\])/;
   VENDOR_TOKEN_TEST_RE = new RegExp(VENDOR_TOKEN_RE.source);
   SECRET_FLAG_RE = new RegExp(`^${SECRET_FLAG_PATTERN}$`, "i");
+  CURL_PROGRAM_RE = /(?:^|[\\/])curl(?![A-Za-z0-9])[^\\/\s]{0,64}$/i;
+  COOKIE_LIST_NAME_RE = /^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,255})?cookie(?:s|[-_]?jar)$/i;
+  LISTED_COOKIE_RE = /=(?=[^\s;]{0,64}\d)[^\s;]{8}/;
 });
 
 // src/core/brain/ledger-shards.ts
@@ -10084,6 +10505,7 @@ var init_store_engine = __esm(() => {
   init_retirement();
   init_stream();
   init_torn_line();
+  init_relocation();
 });
 
 // src/core/store/compare.ts
@@ -17295,30 +17717,6 @@ function keptField(top, key, value) {
   if (key === "ok")
     return typeof value === "boolean";
   return false;
-}
-function keyWords(key) {
-  return key.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/gu, "$1_$2").toLowerCase().split(/[^a-z0-9]+/u).filter((word) => word !== "");
-}
-function endsWithWords(words, tail) {
-  return tail.length <= words.length && tail.every((word, k) => words[words.length - tail.length + k] === word);
-}
-function credentialKeyWords(key) {
-  const words = keyWords(key);
-  for (const tail of [[], ["key"], ["access", "key"]]) {
-    if (!endsWithWords(words, tail))
-      continue;
-    const head = words.slice(0, words.length - tail.length);
-    for (const secret of SECRET_KEYS) {
-      const parts = secret.split("_");
-      if (endsWithWords(head, parts) || head.at(-1) === parts.join(""))
-        return true;
-    }
-  }
-  return false;
-}
-function keyHidesValue(key) {
-  const entry = JSON.stringify({ [key]: 0 });
-  return redactRawOutput(entry, WHOLE) !== entry || credentialKeyWords(key);
 }
 function endsWithLabel2(text) {
   return endsWithLabel(text, WHOLE);

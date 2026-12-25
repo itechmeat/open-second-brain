@@ -38,6 +38,7 @@ import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { isPrivatePageFile } from "../../../src/core/store/private-page.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv, type LaneMode } from "./fixtures/lane-env.ts";
@@ -299,6 +300,41 @@ describe("a page of a write session on a store machine", () => {
     expect(textAt(e, SOURCE)).toContain(
       declared === "" ? "visibility: private" : "visibility: [team, private]",
     );
+  });
+
+  // What a text says beside its own mark ends when the page it names is opened,
+  // and a link to the page itself with this very write.
+  describe.each([
+    ["the page by its name", "See [[terns]].", ""],
+    ["the page by its path", "See [[Brain/sources/terns]].", ""],
+    ["a part of the page", "See [[terns#Terns]].", ""],
+    ["the page in a field of its head", "", "page: Brain/sources/terns.md\n"],
+    ["another private page", "See [[gulls]].", ""],
+  ])("a private file whose new text names %s", (_, link, field) => {
+    test.each(["merge", "overwrite"] as const)("is private after the import of a %s", (intent) => {
+      const e = env("store");
+      const gulls = leaveFile(e, "Brain/sources/gulls.md", page("a", "visibility: private\n"));
+      const path = leaveFile(e, SOURCE, page("the cove", "visibility: private\n"));
+      expect(commit(e, SOURCE, `${page("the pier", field)}\n${link}\n`, intent).status).toBe(
+        "done",
+      );
+      expect(isPrivatePageFile(path)).toBe(true);
+      writeFileSync(gulls, page("a"));
+      importLateWrites(e);
+      expect(laneEntryInPrivate(e.vault, path)).toBe(true);
+      expect(textAt(e, SOURCE)).toContain("the pier");
+    });
+  });
+
+  test("an open file with a private part gets no mark while its new text holds such a part", () => {
+    const e = env("store");
+    const part = "the cove <private>and the reef</private>";
+    const path = leaveFile(e, SOURCE, page(part));
+    expect(commit(e, SOURCE, page("the pier"), "merge").status).toBe("done");
+    expect(isPrivatePageFile(path)).toBe(false);
+    expect(readFileSync(path, "utf8")).toStartWith(page(part));
+    importLateWrites(e);
+    expect(laneEntryInPrivate(e.vault, path)).toBe(true);
   });
 
   test("the mark of a file that was private changes no other line of the new text", () => {

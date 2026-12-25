@@ -19,6 +19,7 @@ import {
   MARK_SHARDS_PER_DEVICE,
   MARK_TAIL_BYTES,
   loggedMigrationRuns,
+  ownTornShards,
   otherDeviceMigrationMark,
 } from "../../../src/core/store-migration/auto-probe.ts";
 
@@ -218,6 +219,84 @@ describe("the tail read", () => {
         ],
       },
     ]);
+  });
+
+  test("a snapshot counts as not importing yet unless a line after it may be on its way", () => {
+    const at = "2026-11-17T10:00:00Z";
+    const payload = { reason: "store-migration", import_event: "store-migration-import" };
+    const snapshot = `${JSON.stringify({ ts: at, kind: "snapshot", payload })}\n`;
+    const importing = JSON.stringify({ ts: at, kind: "store-migration-import", payload: {} });
+    const cut = importing.slice(0, 40);
+    const log = (n: number, text: string): string => {
+      const path = join(logDir, `${day(n)}.dev-z.jsonl`);
+      writeFileSync(path, text);
+      return path;
+    };
+    const stages = (): number[] =>
+      loggedMigrationRuns(vault).flatMap(({ lines }) => lines.map(({ stage }) => stage));
+    const [unsaid, prepared] = [1, 2];
+
+    log(7, snapshot);
+    expect(stages()).toEqual([prepared]);
+    const own = log(7, snapshot + cut);
+    expect(stages()).toEqual([unsaid]);
+    expect([ownTornShards(vault, "dev-z"), ownTornShards(vault, "dev-y")]).toEqual([[own], []]);
+    // The machine that was cut there ended the line, or went on writing after it.
+    log(7, `${snapshot}${cut}\n`);
+    expect([stages(), ownTornShards(vault, "dev-z")]).toEqual([[prepared], []]);
+    // A window that begins inside a line of any length hides nothing after the snapshot.
+    log(7, `${JSON.stringify({ kind: "note", payload: { t: "x".repeat(600_000) } })}\n${snapshot}`);
+    expect(stages()).toEqual([prepared]);
+
+    // Only what is newer than the snapshot can hold its import line.
+    log(7, `${NOTE}\n${cut}`);
+    log(8, snapshot);
+    expect(stages()).toEqual([prepared]);
+    log(7, snapshot);
+    log(8, `${NOTE}\n${cut}`);
+    expect(stages()).toEqual([unsaid]);
+  });
+
+  test("a cut line at the end of a log counts only where it may begin a migration's snapshot", () => {
+    const ts = "2026-11-17T10:00:00Z";
+    const line = (kind: string, run_id: string, reason: string): string =>
+      JSON.stringify({ ts, kind, payload: { run_id, reason } });
+    const runs = (text: string, after?: string) => {
+      const path = join(logDir, `${day(7)}.dev-z.jsonl`);
+      writeFileSync(path, text);
+      const later = join(logDir, `${day(8)}.dev-z.jsonl`);
+      if (after === undefined) rmSync(later, { force: true });
+      else writeFileSync(later, after);
+      return loggedMigrationRuns(vault);
+    };
+    const one: ReturnType<typeof loggedMigrationRuns> = [
+      { device: "dev-z", cutLine: true, lines: [{ at: null, stage: 1 }] },
+    ];
+    const mark = line("snapshot", "store-migration-20261117T100000Z", "store-migration");
+    for (let end = 1; end < mark.length; end++) {
+      expect([mark.slice(0, end), runs(`${NOTE}\n${mark.slice(0, end)}`)]).toEqual([
+        mark.slice(0, end),
+        one,
+      ]);
+    }
+
+    // What is whole, ended by its writer, older than the newest shard or empty says nothing.
+    const cut = mark.slice(0, 60);
+    expect(runs(`${NOTE}\n${cut}\n`)).toEqual([]);
+    expect(runs(`${NOTE}\n${cut}`, `${NOTE}\n`)).toEqual([]);
+    expect(runs("")).toEqual([]);
+    expect(runs(NOTE)).toEqual([]);
+    expect(runs(`${NOTE}\n`, cut)).toEqual(one);
+    // A cut line that already shows something else is no snapshot of a migration.
+    const others = [
+      line("note", "store-migration-20261117T100000Z", "x").slice(0, 40),
+      line("store-migration-import", "migrate-20261117T100000Z", "x").slice(0, 60),
+      line("snapshot", "dream-20261117T100000Z", "dream").slice(0, 80),
+      '{"kind":"snap',
+      '{"ts":"yesterday',
+      "\0\0\0\0",
+    ];
+    for (const other of others) expect([other, runs(`${NOTE}\n${other}`)]).toEqual([other, []]);
   });
 
   test("a read that comes back short makes the scan incomplete", () => {

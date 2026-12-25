@@ -38,6 +38,7 @@ import { compositeScopeKey } from "../scope-key.ts";
 import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
 import { withConfigFile } from "../paths/index.ts";
+import { stripSignInSecrets } from "../redactor.ts";
 import { sessionIdOf } from "./session-recall.ts";
 import { scopedRuleKey } from "../text/index.ts";
 import { resolveSessionScope, SessionScopeError } from "../text/index.ts";
@@ -456,13 +457,15 @@ function findByDedupeKey(vault: string, dedupeKey: string): ContinuityRecord | n
 
 function normalizeLine(value: string | undefined): string | null {
   if (typeof value !== "string") return null;
-  const trimmed = value.trim();
+  const trimmed = stripSignInSecrets(value).trim();
   return trimmed.length > 0 ? trimmed : null;
 }
 
 function normalizeList(values: ReadonlyArray<string> | undefined): ReadonlyArray<string> {
   if (values === undefined) return Object.freeze([]);
-  return Object.freeze(values.map((value) => value.trim()).filter((value) => value.length > 0));
+  return Object.freeze(
+    values.map((value) => stripSignInSecrets(value).trim()).filter((value) => value.length > 0),
+  );
 }
 
 function readList(value: unknown): ReadonlyArray<string> {

@@ -42,7 +42,8 @@ beforeEach(() => {
   );
   const config = join(home, "config", "config.yaml");
   mkdirSync(join(home, "config"));
-  writeFileSync(config, `vault: "${vault.replaceAll("\\", "\\\\")}"\n`);
+  // The file holds a value as it is: a backslash of a Windows path is no escape.
+  writeFileSync(config, `vault: "${vault}"\n`);
   writeFileSync(join(project, VAULT_POINTER_FILE), '{"vault":"./notes"}\n');
   env = {
     ...homeEnv(home),
@@ -94,6 +95,16 @@ describe("a folder that came with a link to a brain", () => {
     expect(context).not.toContain("project link");
     expect(context).not.toContain("Their rule");
     expect(await sessionStart("two", host())).not.toContain("systemMessage");
+  });
+
+  test("a Claude Code with a folder of its own is told too, by a transcript there alone", async () => {
+    const own = join(home, "claude-work");
+    env = { ...env, CLAUDE_CONFIG_DIR: own };
+    const at = (root: string) => ({ transcript_path: join(root, "projects", "p", "s.jsonl") });
+    expect(await sessionStart("one", at(join(home, "elsewhere")))).not.toContain("systemMessage");
+    const answer = JSON.parse(await sessionStart("two", at(own))) as { systemMessage?: string };
+    expect(answer.systemMessage).toContain("project link");
+    expect(await sessionStart("three", at(own))).not.toContain("systemMessage");
   });
 
   test("a command at a terminal says it once beside its answer", async () => {
