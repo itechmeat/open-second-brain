@@ -374,13 +374,18 @@ for (const over of ["store", "vault"] as const) {
         });
       }
       reject(await stage("Notes/One.md"), "repeats Brain/decisions/decision-which-clinic.md there");
-      reject(await stage("Notes/Two.md"), "repeats `[[decision-which-clinic]]`");
-      reject(await stage("Notes/Four.md"), "repeats [[decisions/decision-which-clinic]]");
+      reject(await stage("Notes/Two.md"), "repeats [[decisions/decision-which-clinic]]");
+      reject(
+        await stage("Notes/Four.md"),
+        "repeats /srv/Brain/Brain/decisions/decision-which-clinic.md",
+      );
       reject(
         await stage("Notes/Three.md"),
         "repeats Brain/decisions/decision-which-road.md and docs/map.md there",
       );
       const said = `${await start()}${await start()}`;
+      reject(await stage("Notes/Five.md"), "repeats `[[decision-which-clinic]]`");
+      expect(await start()).toContain("a private note");
       expect(said.match(/a private note/g)).toHaveLength(3);
       expect(said).not.toContain("clinic");
       expect(said).toContain("which-road.md and docs/map.md there");

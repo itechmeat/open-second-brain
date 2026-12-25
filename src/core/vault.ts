@@ -1767,10 +1767,11 @@ export function vaultNoteNames(vault: string): NoteNames {
  * on the way are followed as far as they are there, on both sides: a vault
  * reached through a link holds what it holds by its own path, and a linked
  * page is the page it leads to. A link that leads out of the vault keeps its
- * place in it.
+ * place in it. A path on the share of another machine is not looked at.
  */
 export function pathInVault(vault: string, file: string): string | null {
   const path = resolve(vault, file);
+  if (machineOf(path) !== machineOf(resolve(vault))) return null;
   const [real, root] = [linksFollowed(path), linksFollowed(vault)];
   if (pathIsInside(real, root)) return vaultRelative(real, root);
   return pathIsInside(path, vault) ? vaultRelative(path, vault) : null;
@@ -1811,7 +1812,7 @@ const ESCAPED_MARK = /\\(?=[\s()[\]'"&*_])/g;
  * without its ending is known when no blank stands in it. Which of them is a
  * page only a look at its place can tell.
  */
-export function pagePathsIn(text: string): ReadonlyArray<string> {
+function pagePathsIn(text: string): ReadonlyArray<string> {
   const paths = new Set<string>();
   for (const { index } of text.matchAll(PAGE_NAME_END)) {
     const from = Math.max(text.lastIndexOf("\n", index) + 1, index - PATH_MAX_CHARS);
@@ -1844,9 +1845,11 @@ function readings(text: string): ReadonlySet<string> {
  */
 export function brainPathsIn(text: string): ReadonlyArray<string> {
   const paths = pagePathsIn(text).flatMap((path) => {
-    const at = `/${path}`.indexOf(`/${BRAIN_ROOT_REL}/`);
+    // The last one: the vault may lie in a folder of the same name.
+    const place = posix.normalize(path);
+    const at = `/${place}`.lastIndexOf(`/${BRAIN_ROOT_REL}/`);
     if (at === -1) return [];
-    const below = path.slice(at);
+    const below = place.slice(at);
     return [below.slice(0, below.search(PAGE_NAME_END) + ".md".length)];
   });
   return [...new Set(paths)];
@@ -1865,7 +1868,7 @@ function percentDecoded(path: string): string {
  * code it still says. The bar of a link in a table row carries a backslash.
  */
 export function linkTargetsIn(text: string): ReadonlyArray<string> {
-  return extractWikilinks(text.replace(/[`~]/g, " ").replaceAll("\\|", "|")).map((target) =>
+  return extractWikilinks(text.replace(/`|~{3,}/g, " ").replaceAll("\\|", "|")).map((target) =>
     target.replaceAll("\\", "/").replace(/^(?:\.{0,2}\/)+/, ""),
   );
 }

@@ -7,14 +7,15 @@
  * On a store the last bytes of each shard of the present and the previous
  * month are read. What is shown comes from the shared partition alone, and
  * is judged again: a page of the vault or a decision may have been marked
- * private since the record that names it was written. Of
- * the handoffs and digests of the private one only their session and time
- * are taken, and only when there is something of this project to show: that a
- * session left a private record still counts, and where that cannot be known
- * no handoff and no digest is shown. On a vault without a store, the pages
- * and ledger files the store replaces are read, bounded the same way. What a
- * store would keep in its private partition is judged by the same rule: a
- * handoff or a digest is handed on as private, an event is left out.
+ * private since the record that names it was written. Of the private
+ * partition the names of its pages are taken, to judge a text by, and the
+ * session and time of its handoffs and digests, those only when there is
+ * something of this project to show: that a session left a private record
+ * still counts, and where that cannot be known no handoff and no digest is
+ * shown. On a vault without a store, the pages and ledger files the store
+ * replaces are read, bounded the same way. What a store would keep in its
+ * private partition is judged by the same rule: a handoff or a digest is
+ * handed on as private, an event is not told.
  *
  * Every part may be cut short by the deadline or an unreadable file. What
  * was not read is then unknown, and `recordsSince` says from when on the
