@@ -130,7 +130,7 @@ const everyTool: ExpectedTools = async () => TOOLS;
 /** The caller's environment in which `o2b` is the small server of `script`. */
 const ours = (script: WireServerScript): Readonly<Record<string, string | undefined>> => ({
   ...HOST_ENV,
-  PATH: [standInServer(join(root, "bin"), script), HOST_ENV["PATH"] ?? ""].join(delimiter),
+  PATH: [standInServer(join(root, "bin"), script), process.env["PATH"] ?? ""].join(delimiter),
 });
 
 describe("the connections of the recorded hosts", () => {

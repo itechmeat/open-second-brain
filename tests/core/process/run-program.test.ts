@@ -289,6 +289,15 @@ describe("programInvocation", () => {
     });
   });
 
+  test("the shell of a batch launcher is found in a copied environment, whose names keep their case", () => {
+    const shell = "C:\\Windows\\system32\\cmd.exe";
+    const command = (env: Readonly<Record<string, string | undefined>>) =>
+      programInvocation("C:\\agent.cmd", [], env, "win32");
+    expect(command({ Path: "C:\\tools", ComSpec: shell })).toMatchObject({ command: shell });
+    expect(command({ COMSPEC: undefined, ComSpec: shell })).toMatchObject({ command: shell });
+    expect(command({ Path: "C:\\tools" })).toMatchObject({ command: "cmd.exe" });
+  });
+
   test("tree cleanup is a Windows taskkill request and a POSIX group signal", () => {
     expect(treeKillInvocation(4312, "win32")).toEqual({
       command: "taskkill",

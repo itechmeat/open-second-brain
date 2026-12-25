@@ -61,6 +61,17 @@ export type ProgramInvocation =
 
 const CMD_SAFE = /^[A-Za-z0-9_ .:\\/-]*$/;
 
+/**
+ * The command interpreter `env` names. Windows spells the variable `ComSpec`
+ * and compares names in any case; a copied environment does not.
+ */
+function commandInterpreter(env: Readonly<Record<string, string | undefined>>): string {
+  for (const [name, value] of Object.entries(env)) {
+    if (value !== undefined && name.toUpperCase() === "COMSPEC") return value;
+  }
+  return "cmd.exe";
+}
+
 /** Build the launch command without consulting the host platform. */
 export function programInvocation(
   program: string,
@@ -78,7 +89,7 @@ export function programInvocation(
   }
   const command = `"${program}"${args.map((arg) => ` "${arg}"`).join("")}`;
   return {
-    command: env["COMSPEC"] ?? "cmd.exe",
+    command: commandInterpreter(env),
     args: ["/d", "/s", "/c", `"${command}"`],
     windowsVerbatimArguments: true,
   };
