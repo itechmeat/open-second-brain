@@ -246,13 +246,16 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "aside, and beside the skill folder of Pi for a folder that stood where our link goes",
     carries_memory: false,
     created_by:
-      "`o2b install --apply`, `o2b setup --apply`, `o2b update`, `o2b uninstall --apply` " +
-      "and `o2b bootstrap`, each time one of them changes such a file",
+      "`o2b install --apply`, `o2b setup --apply`, `o2b update`, `o2b uninstall --apply`, " +
+      "`o2b bootstrap`, `o2b brain lessons approve --apply` and `o2b brain lessons " +
+      "refresh-blocks --apply`, each time one of them changes such a file",
     removed_by: "deleting the copies yourself - nothing in this tool prunes them",
     note:
-      "The file as it was before the change, with everything in it, a key of another server " +
-      "included, so only its owner can read it (mode 0600). Copying it back undoes the change.",
-    sources: ["src/core/install/adapters/"],
+      "A copy is the file as it was before the change, with everything in it, a key of another " +
+      "server included, so only its owner can read it (mode 0600). Copying it back undoes the " +
+      "change. What was moved aside is the entry or the folder itself and keeps its own " +
+      "permissions.",
+    sources: ["src/core/install/adapters/", "src/core/install/rules-block.ts"],
   },
   {
     id: "cli_symlinks",
@@ -1003,6 +1006,11 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
     "src/core/install/launcher-layout.ts",
     "the launcher folder is `join(dataBaseDir(dirs), ...)` of core/runtime/platform-dirs.ts, which IS swept " +
       "and holds the XDG tokens; this module only appends the product's folder names to that root",
+  ],
+  [
+    "src/core/install/rules-block.ts",
+    "the copy is made beside the instruction file its caller hands it, in the folder of that file; " +
+      "the folder's root arrives from the caller, so there is no home or XDG token in this file's own source",
   ],
   [
     "src/core/pages/render-html.ts",
