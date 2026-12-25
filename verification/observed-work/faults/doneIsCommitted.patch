@@ -1,6 +1,6 @@
 --- a/src/core/board/observed-work.ts
 +++ b/src/core/board/observed-work.ts
-@@ -648,7 +648,7 @@
+@@ -650,7 +650,7 @@
    };
    let writes: BoardWrite[] = [];
    let kept: Partial<Pick<WorkPiece, "parked" | "closed">> = {};

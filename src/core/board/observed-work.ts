@@ -403,15 +403,17 @@ interface ObservedRun {
 /**
  * The first half of a look: read on, find the piece of work, keep the record.
  * `null` when the transcript is gone or was rewritten: the record goes and the
- * card stays; and when the record changed while it was read on. A text is why
- * nothing could be kept.
+ * card stays; when the transcript is not there yet; and when the record
+ * changed while it was read on. A text is why nothing could be kept.
  */
 async function takeLook(run: ObservedRun, record: WorkRecord): Promise<TakenLook | null | string> {
   const { host, now } = run.context;
   const storeId = run.store.storeId;
   const read = await host.readTranscript(record.transcript, record.place);
   if (read.state !== "read") {
-    dropWorkRecord(storeId, record.session);
+    // A host writes the first request after its hooks ran, so a transcript
+    // that was never read can still come.
+    if (record.place !== null) dropWorkRecord(storeId, record.session);
     return null;
   }
   const before =

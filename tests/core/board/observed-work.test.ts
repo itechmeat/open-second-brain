@@ -381,6 +381,19 @@ describe("the card follows the work", () => {
     expect(evidence).not.toContain("zq7secretzq9");
   });
 
+  test("a transcript that is not there yet at the first request: a long first turn still gets its card", async () => {
+    const at = setup();
+    rmSync(at.session.transcript);
+    // The host writes the line of the first request after its hooks ran.
+    const answer = await at.session.event("prompt");
+    expect([answer.looked, answer.failed, board()]).toEqual([1, [], []]);
+    at.session.ask("fix the port in the settings");
+    at.clock.tick(HOUR);
+    at.session.edit(at.repository);
+    await at.session.event("turn-over");
+    expect(board()).toEqual([["fix the port in the settings", "doing"]]);
+  });
+
   test("a transcript that was written anew: its record goes, its card stays, and the next work is seen", async () => {
     const at = setup();
     await worked(at);
