@@ -14,7 +14,12 @@ import {
   machineConfiguredVault,
   resolveVault,
 } from "../core/config.ts";
-import { isViewPageFile, isViewPageText, ViewPageWriteError } from "../core/fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  isViewPageFile,
+  isViewPageText,
+  ViewPageWriteError,
+} from "../core/fs-atomic.ts";
 import { isPathInside, isPathInsideResolved, landingPath } from "../core/fs/index.ts";
 import {
   BroadRootError,
@@ -416,7 +421,8 @@ function isHardLinkToViewPage(path: string): boolean {
  * of the view: the view would read the export as the owner's edit. A file
  * that is no Markdown page, by its own name or the one a link leads to, is
  * none of the view's inputs and is not judged, unless it is a second name of
- * a page. `holds` names the folders an
+ * a page. A page its owner locked, or one that cannot be read, is refused as
+ * a file too. `holds` names the folders an
  * export makes in its destination: each is judged as the destination is.
  * `configPath` is the machine config the command was given, if any.
  */
@@ -443,6 +449,11 @@ export async function assertDestinationOutsideView(
     // Where the path lands first: that names the page, not a link to it.
     const page = places.toReversed().find(isViewPageFile);
     if (page !== undefined) throw new CliError(new ViewPageWriteError(page).message);
+    try {
+      assertPageNotLocked(path);
+    } catch (err) {
+      throw new CliError((err as Error).message);
+    }
   } else {
     // A folder outside the view, and outside the name the default view
     // folder had before, needs no page name to be judged.

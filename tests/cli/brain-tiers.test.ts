@@ -219,3 +219,30 @@ test("a restore the page cannot take safely answers in the asked form and leaves
   expect(answer.message).toContain("Brain/preferences/pref-spaces.md was left as it is");
   expect(readFileSync(page, "utf8")).toBe(held);
 });
+
+test("a restore onto a page its owner locked is refused in the preview too", async () => {
+  await seedDrift();
+  // A `Brain` folder without the product's config holds pages of the user.
+  rmSync(join(vault, "Brain", "_brain.yaml"));
+  const page = join(vault, "Brain", "preferences", "pref-spaces.md");
+  const held = readFileSync(page, "utf8").replace("topic: style", "topic: style\nlocked: true");
+  writeFileSync(page, held);
+  for (const apply of [[], ["--apply"]]) {
+    // oxlint-disable-next-line no-await-in-loop -- one database
+    const res = await runCli([
+      "brain",
+      "tiers",
+      "restore",
+      "Brain/preferences/pref-spaces.md",
+      ...apply,
+      "--vault",
+      vault,
+      "--json",
+    ]);
+    expect(res.returncode).toBe(1);
+    const answer = JSON.parse(res.stdout) as { ok: boolean; message: string };
+    expect(answer.ok).toBe(false);
+    expect(answer.message).toContain("PAGE_LOCKED");
+    expect(readFileSync(page, "utf8")).toBe(held);
+  }
+});

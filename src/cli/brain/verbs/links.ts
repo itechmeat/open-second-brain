@@ -8,7 +8,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { searchConfigOperations } from "../../helpers.ts";
 import { join } from "node:path";
 
-import { atomicWriteFileSync, isFileDrift, isViewPageText } from "../../../core/fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  isFileDrift,
+  isLockedPage,
+  isViewPageText,
+  LockedPageError,
+} from "../../../core/fs-atomic.ts";
 import { defaultConfigPath, resolveWikiLinkFormat } from "../../../core/config.ts";
 import {
   isWikiLinkFormat,
@@ -123,6 +129,7 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
 
     const changes: FileChange[] = [];
     const viewPages: string[] = [];
+    const lockedPages: string[] = [];
     const left: Array<{ readonly path: string; readonly reason: string }> = [];
     let totalChanged = 0;
     // Gone since the walk found it: no link of it is left to rewrite.
@@ -156,6 +163,10 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
         if (result.changed > 0) viewPages.push(file.relPath);
         continue;
       }
+      if (isLockedPage(file.absPath, before)) {
+        if (result.changed > 0) lockedPages.push(file.relPath);
+        continue;
+      }
       if (write && result.changed > 0) {
         // Through the shared atomic writer, not a raw `writeFileSync`.
         // This verb rewrites notes the operator is also editing in
@@ -180,6 +191,10 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
           });
         } catch (err) {
           if (isGone(err, abs)) continue;
+          if (err instanceof LockedPageError) {
+            lockedPages.push(file.relPath);
+            continue;
+          }
           if (!refusedByBusyLock(err) && !isFileDrift(err)) throw err;
           left.push({ path: file.relPath, reason: (err as Error).message });
           continue;
@@ -206,6 +221,7 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
           ambiguous: c.ambiguous,
         })),
         view_pages: viewPages,
+        ...(lockedPages.length > 0 ? { locked_pages: lockedPages } : {}),
         ...(left.length > 0 ? { left_as_is: left } : {}),
       });
       return left.length === 0 ? 0 : 1;
@@ -213,6 +229,12 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     ok(`mode: ${mode} (${write ? "applied" : "dry-run"})`);
     for (const page of viewPages) {
       ok(`${page}: left as it is, a page of the human view is written by the view writer only`);
+    }
+    for (const page of lockedPages) {
+      ok(
+        `${page}: left as it is (PAGE_LOCKED), its owner locked it; take the line ` +
+          "`locked: true` out of its front matter in an editor to have its links rewritten",
+      );
     }
     for (const note of left) ok(`${note.path}: left as it is: ${note.reason}`);
     if (changes.length === 0 && left.length === 0) {

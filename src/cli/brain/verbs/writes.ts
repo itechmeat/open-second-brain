@@ -17,6 +17,7 @@ import { brainVerbContext, parse, usageError, viewGuardOperations } from "../hel
 import { fail, ok, okJson } from "../../output.ts";
 import { normalizeFlagString } from "../../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
+import { LockedPageError } from "../../../core/fs-atomic.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
 
 /**
@@ -432,6 +433,12 @@ function applyInvocation(selector: NoteRevertSelector, digest: string): string {
   return parts.join(" ");
 }
 
+/** What to do about the notes of a plan their owner locked; nothing when there are none. */
+function printLockedHint(entries: ReadonlyArray<NoteRevertEntry>): void {
+  const locked = entries.find((entry) => entry.reason === "PAGE_LOCKED");
+  if (locked !== undefined) ok(`note: ${new LockedPageError(locked.target).message}`);
+}
+
 /** One planned target: what, where, why not, how many writes, both digests. */
 function renderEntry(entry: NoteRevertEntry): string {
   const now = entry.hash_now.slice(0, DIGEST_PREVIEW_LENGTH);
@@ -469,6 +476,7 @@ function printPlan(
 
   if (plan.entries.length === 0) ok("no recorded note writes match this selector");
   for (const entry of plan.entries) ok(renderEntry(entry));
+  printLockedHint(plan.entries);
   // Warnings before the digest, because a day whose log lost a line is a
   // day whose write history is incomplete, and the digest below seals
   // exactly the plan that incomplete history produced.
@@ -522,6 +530,7 @@ async function printApply(
   for (const entry of result.refused) {
     ok(`${NOTE_REVERT_ACTION.refuse}  ${entry.target}  ${entry.reason ?? ABSENT_COLUMN}`);
   }
+  printLockedHint(result.refused);
   // A target the apply could not carry out is neither applied nor
   // refused, and a plan whose entry appears nowhere reads as a plan that
   // never contained it.
