@@ -3244,6 +3244,18 @@ function textAfterSignIn(rest: string): string | null {
   return null;
 }
 
+/** Take the codes a sentence or the last line binds to a sign-in out of `text`. */
+function stripSignInCodes(text: string): string {
+  let out = text;
+  for (const re of SIGN_IN_CODE_RES) {
+    out = out.replace(re, (match: string, lead: string, code: string) =>
+      // The words are read in any case, a code in capitals only.
+      /[a-z]/u.test(code) || NO_CODE_RE.test(code) ? match : `${lead}${PLACEHOLDER}`,
+    );
+  }
+  return out.replace(SITE_BOUND_CODE_RE, `$1${PLACEHOLDER}`);
+}
+
 /**
  * Take one-time codes and login links out of a text the product received
  * from outside. A code goes only where the sentence binds it to a sign-in,
@@ -3253,19 +3265,14 @@ function textAfterSignIn(rest: string): string | null {
  * keep their tags.
  */
 export function stripSignInSecrets(text: string): string {
-  let out = text;
-  for (const re of SIGN_IN_CODE_RES) {
-    out = out.replace(re, (match: string, lead: string, code: string) =>
-      // The words are read in any case, a code in capitals only.
-      /[a-z]/u.test(code) || NO_CODE_RE.test(code) ? match : `${lead}${PLACEHOLDER}`,
-    );
-  }
-  return out
-    .replace(SITE_BOUND_CODE_RE, `$1${PLACEHOLDER}`)
-    .replace(LINK_RE, (match: string, origin: string, rest: string) => {
-      const tail = textAfterSignIn(rest);
-      return tail === null ? match : `${origin}/${PLACEHOLDER}${tail}`;
-    });
+  const coded = stripSignInCodes(text);
+  const out = coded.replace(LINK_RE, (match: string, origin: string, rest: string) => {
+    const tail = textAfterSignIn(rest);
+    return tail === null ? match : `${origin}/${PLACEHOLDER}${tail}`;
+  });
+  // A link cut short can bring a code into the reach of the words that name
+  // it. They may stand in the link too, so the codes are read before it as well.
+  return out === coded ? out : stripSignInCodes(out);
 }
 
 /** {@link stripSignInSecrets} over every string of a JSON-shaped value; a value without any is returned as it is. */

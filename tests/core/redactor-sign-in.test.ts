@@ -161,6 +161,30 @@ test("a login link ends before the text or the cell after it, and in JSON text",
   }
 });
 
+test("a code on the line after a long login link is hidden in one pass", () => {
+  const value = fakeCredential("a1B".repeat(70));
+  for (const [text, expected] of [
+    [
+      `Verification code (https://x.example/login?token=${value}):\n482913\n`,
+      `Verification code (https://x.example/${REDACTION_PLACEHOLDER}):\n${REDACTION_PLACEHOLDER}\n`,
+    ],
+    // The words that name the code may stand in the link itself.
+    [
+      `Sign in: https://x.example/verify?type=otp&token=${value.slice(0, 20)}\n482913\n`,
+      `Sign in: https://x.example/${REDACTION_PLACEHOLDER}\n${REDACTION_PLACEHOLDER}\n`,
+    ],
+    // A long line without a login link still binds nothing.
+    [
+      `Verification code (${"see the guide ".repeat(12)}):\n482913\n`,
+      `Verification code (${"see the guide ".repeat(12)}):\n482913\n`,
+    ],
+  ]) {
+    const out = stripSignInSecrets(text!);
+    expect(out).toBe(expected!);
+    expect(stripSignInSecrets(out)).toBe(out);
+  }
+});
+
 test("a code in brackets behind the phrase is no short name of it", () => {
   for (const words of ["verification code (482913) 555555", "verification code (A1B2C3)"]) {
     expect(stripSignInSecrets(words)).not.toMatch(/482913|A1B2C3/u);
