@@ -52,8 +52,8 @@ const MACHINE_CONFIG_UNREADABLE = "MachineConfigUnreadableError";
 /** An errno code, unlike Node's own `ERR_` codes of a wrong call. */
 const ERRNO_RE = /^E(?!RR_)[A-Z0-9]+$/;
 
-/** The code of a name that is taken: said of the record's name, not of the place. */
-const NAME_TAKEN = "EEXIST";
+/** The codes of a name that is taken or too long: said of the record's name, not of the place. */
+const NAME_REFUSED: ReadonlySet<string> = new Set(["EEXIST", "ENAMETOOLONG"]);
 
 /** Causes followed below one error; a wrapped store error has three or four. */
 const MAX_CAUSES = 8;
@@ -111,6 +111,6 @@ export function isLastingRefusal(error: unknown): boolean {
   return causesOf(error).some((at) => {
     if (at instanceof StoreWriteError) return !isRecordRefused(at);
     const code = codeOf(at);
-    return code !== undefined && code !== NAME_TAKEN && ERRNO_RE.test(code);
+    return code !== undefined && !NAME_REFUSED.has(code) && ERRNO_RE.test(code);
   });
 }

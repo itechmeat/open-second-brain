@@ -72,6 +72,13 @@ describe("a refusal that passes", () => {
   });
 });
 
+test("a name the file system takes no file under is the record's, and no refusal of the place", () => {
+  for (const code of ["EEXIST", "ENAMETOOLONG"]) {
+    expect(isTemporaryRefusal(errno(code))).toBe(false);
+    expect(isLastingRefusal(errno(code))).toBe(false);
+  }
+});
+
 describe("a refusal that stays", () => {
   test("a store that is missing, foreign or wrongly placed is lasting", () => {
     for (const reason of [
