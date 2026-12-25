@@ -245,7 +245,9 @@ class World {
       this.crashedBehindLine.add(before!);
     }
     if (act === "pulse") this.sawPulse(before!, hand, this.session.pulseRunsOf(before!) > runs);
-    if ((act === "pulse" || act === "gaps") && !this.open) this.partRefused.add(before!);
+    if (act === "pulse" || act === "gaps") {
+      if (this.session.observe().hands[hand].refused) this.partRefused.add(before!);
+    }
     if (act === "claim" || act === "delegate" || act === "childTakes") this.sawLook(hand);
     this.judge();
     // Only a claim may go another way: the worker parks the event, or finds its session busy.
@@ -371,6 +373,11 @@ class World {
     if (this.next("child") === "started") await this.take(step("childTakes"));
   }
 
+  /** More steps than any queue needs were taken: an event does not leave, or a hand does not end. */
+  private endless(): never {
+    throw new Error(`no end after ${this.done.join("; ")}`);
+  }
+
   /** Every hand ends its attempt, a child without a worker first. */
   async rest(): Promise<void> {
     for (let n = 0; n < STEPS_MAX; n += 1) {
@@ -379,6 +386,7 @@ class World {
       // oxlint-disable-next-line no-await-in-loop -- one step after the other
       await this.advance(hand);
     }
+    this.endless();
   }
 
   /** The open store and idle hands: where a template begins. */
@@ -398,6 +406,7 @@ class World {
       // oxlint-disable-next-line no-await-in-loop -- one event after the other
       await this.rest();
     }
+    this.endless();
   }
 
   /** Write the first of `events` that can still be written, and take what is older. */
@@ -418,6 +427,7 @@ class World {
       // oxlint-disable-next-line no-await-in-loop -- one step after the other
       await this.advance(this.capturer);
     }
+    this.endless();
   }
 
   /** `event` fails `times` attempts, each at a drawn step. */
@@ -741,6 +751,7 @@ export async function runHistory(
       }
     };
     const reach = SCHEDULES.find((schedule) => schedule.name === REACHES[initial]);
+    if (reach === undefined && initial !== "fresh") throw new Error(`no trace reaches ${initial}`);
     // oxlint-disable-next-line no-await-in-loop -- one step after the other
     for (const reaching of reach?.steps ?? []) await world.take(reaching);
     await random(before);

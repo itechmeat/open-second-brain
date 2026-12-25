@@ -48,6 +48,7 @@ export function expectedOf(vars: Vars, seen: Observed): Observed {
     >;
   const placed = (place: string) => EVENTS.filter((event) => at<string>("place", event) === place);
   const waiting = placed("waiting");
+  const started = [...waiting, ...placed("parked")].includes("resume");
   return {
     entries: perEvent((event) => {
       const place = at<string>("place", event);
@@ -70,22 +71,21 @@ export function expectedOf(vars: Vars, seen: Observed): Observed {
     listing: {
       waiting: waiting.length,
       parked: placed("parked").length,
-      // A start that waits is later than every end but that of its own run.
-      ends: waiting.filter(
-        (event) => event === "end2" || (event !== "resume" && !waiting.includes("resume")),
-      ),
+      // A start that waits or was set aside is later than every end but that of its own run.
+      ends: waiting.filter((event) => event === "end2" || (event !== "resume" && !started)),
     },
     // The lock changes hands between a worker and its child in no step of the model.
     holder: seen.holder === null ? null : (HANDS.find((name) => hand(name).locks) ?? "none"),
   };
 }
 
-/** The value at a path `firstDifference` names, such as `.entries.end.lines`. */
+/** The value at a path `firstDifference` names, such as `.entries.end.lines` or `.listing.ends[0]`. */
 function at(value: unknown, path: string): string {
-  const found = path
-    .split(".")
-    .slice(1)
-    .reduce<unknown>((inner, key) => (inner as Record<string, unknown> | null)?.[key], value);
+  const keys = path.match(/[^.[\]]+/g) ?? [];
+  const found = keys.reduce<unknown>(
+    (inner, key) => (inner as Record<string, unknown> | null)?.[key],
+    value,
+  );
   return JSON.stringify(found) ?? "absent";
 }
 

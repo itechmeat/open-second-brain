@@ -23,6 +23,7 @@ import {
   type CaptureContext,
   type CaptureOutcome,
   type CaptureSteps,
+  type DrainCaptureOutboxOptions,
 } from "../../../src/core/delivery/anticipatory-queue.ts";
 import { isSessionEnd } from "../../../src/core/delivery/capture-entry.ts";
 import { BRAIN_LOG_EVENT_KIND, isoSecond } from "../../../src/core/paths/index.ts";
@@ -116,8 +117,10 @@ function captureInSteps(marks: string): CaptureSteps {
         // oxlint-disable-next-line no-await-in-loop -- one step per command
         const told = await command();
         const open = told["open"] === true;
-        if (told.cmd === "settle")
-          return { refused: refused || (next === "fact" && !open), resumed };
+        const refusedAtOnce = next === "fact" && !open;
+        if (told.cmd === "settle" && (next === "settle" || refusedAtOnce)) {
+          return { refused: refused || refusedAtOnce, resumed };
+        }
         if (told.cmd !== next) throw new Error(`told ${told.cmd}, but ${next} is next`);
         if (next === "pulse") {
           ahead = told;
@@ -138,6 +141,7 @@ function captureInSteps(marks: string): CaptureSteps {
     endParts: async (entry, { resumed }) => {
       const pulse = ahead ?? (await command());
       ahead = null;
+      if (pulse.cmd !== "pulse") throw new Error(`told ${pulse.cmd}, but pulse is next`);
       const open = pulse["open"] === true;
       if (!resumed && open) mark(join(marks, "pulse"), entry.id);
       let refused = !resumed && !open;
@@ -179,7 +183,7 @@ async function drainOne(told: Command): Promise<void> {
       met = true;
       return captureApart(entry);
     },
-    own: told["own"] as never,
+    own: told["own"] as DrainCaptureOutboxOptions["own"],
     deadline: started + 1,
     now: () => (met || existsSync(parked) ? started + 1 : started),
   });
