@@ -24,7 +24,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { isViewPageFile } from "../../fs-atomic.ts";
+import { isLockedPageFile, isViewPageFile, LockedPageError } from "../../fs-atomic.ts";
 import { isPrivatePageFile } from "../../store/lane-pages.ts";
 import { withNoteLock } from "../../store/local-lock.ts";
 import {
@@ -114,6 +114,8 @@ export type RepairAction =
   | "skip-unsafe-path"
   /** The source is a page of the human view, which only the view writer changes. */
   | "skip-view-page"
+  /** The owner locked the source; `reason` then holds the refusal and how to allow the change. */
+  | "skip-page-locked"
   /** The target is private and the source is not: the link would name a private page on an open one. */
   | "skip-private-target"
   | "skip-null-endpoint-key"
@@ -251,6 +253,15 @@ function noteAbsPath(vault: string, rel: string): string | null {
   }
 }
 
+/** Whether the owner locked the note at `abs`; one that cannot be read is refused by the edit. */
+function isLockedSource(abs: string): boolean {
+  try {
+    return isLockedPageFile(abs);
+  } catch {
+    return false;
+  }
+}
+
 /** Canonical identity key for an edge endpoint (basename, no ext, lowercased). */
 function endpointKey(rel: string): string | null {
   return canonicalCoOccurrenceKey(rel);
@@ -289,7 +300,8 @@ function appendEdge(abs: string, target: string, apply: boolean): boolean {
     if (apply) writeEditedPage(abs, raw, next, withNoteLock);
     return true;
   } catch (err) {
-    if (err instanceof FrontmatterEditError) return false;
+    // The owner may lock the page after the look at it.
+    if (err instanceof FrontmatterEditError || err instanceof LockedPageError) return false;
     throw err;
   }
 }
@@ -332,6 +344,7 @@ export function runRepairLane(
   // a full rerun after apply converges to zero writes.
   const linkedBySource = new Map<string, Set<string>>();
   const viewPageBySource = new Map<string, boolean>();
+  const lockedBySource = new Map<string, boolean>();
   const privateByPath = new Map<string, boolean>();
   const isPrivatePage = (abs: string): boolean => {
     const known = privateByPath.get(abs);
@@ -374,6 +387,16 @@ export function runRepairLane(
     }
     if (viewPage) {
       decide("skip-view-page");
+      continue;
+    }
+    let locked = lockedBySource.get(candidate.source);
+    if (locked === undefined) {
+      locked = isLockedSource(sourceAbs);
+      lockedBySource.set(candidate.source, locked);
+    }
+    if (locked) {
+      const { message: reason } = new LockedPageError(sourceAbs);
+      decisions.push({ ...candidate, action: "skip-page-locked", reason });
       continue;
     }
     const targetAbs = noteAbsPath(vault, candidate.target);

@@ -44,7 +44,7 @@
 
 import type { RuleCallerPort, RulesSignalsGroup } from "../../rules/index.ts";
 import { readFileSync } from "node:fs";
-import { isViewPageText } from "../../fs-atomic.ts";
+import { isLockedPage, isViewPageText, LockedPageError } from "../../fs-atomic.ts";
 import {
   requirePolicyOperations,
   requireDeviceIdReader,
@@ -332,6 +332,16 @@ export async function scanInline(
           path: filePath,
           message:
             "a marker on a page of the human view cannot be read; correct it and write it in a note",
+        });
+      }
+      continue;
+    }
+    // Nor can a marker be consumed on a page its owner locked.
+    if (isLockedPage(filePath, content)) {
+      if (discovery.markers.some((m) => isFeedbackMarker(m) || ROUTED_MARKER_KINDS.has(m.kind))) {
+        errors.push({
+          path: filePath,
+          message: `markers are not consumed: ${new LockedPageError(filePath).message}`,
         });
       }
       continue;

@@ -29,6 +29,7 @@ import {
   readPageForEdit,
   writeEditedPage,
 } from "../vault.ts";
+import { LockedPageError } from "../fs-atomic.ts";
 import { BRAIN_ROOT_REL } from "../brain/paths.ts";
 import { planHealEnrichmentPrepared, prepareHealPhrases } from "./heal-enrich.ts";
 import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
@@ -220,7 +221,7 @@ function healEnrichmentRun(
       // Best-effort: one page that cannot be changed must not fail the run.
       // Anything but a refused edit or a failed write is a fault of this code.
       const code = (err as NodeJS.ErrnoException | null)?.code;
-      const refused = err instanceof FrontmatterEditError;
+      const refused = err instanceof FrontmatterEditError || err instanceof LockedPageError;
       if (!refused && typeof code !== "string") throw err;
       const reason = refused ? err.message : `the page could not be written (${code})`;
       skipped.push({ path: p.path, reason });

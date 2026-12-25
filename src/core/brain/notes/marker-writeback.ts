@@ -45,7 +45,13 @@ import {
 } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 
-import { isViewPageFile, isViewPageText } from "../../fs-atomic.ts";
+import {
+  assertPageNotLocked,
+  isViewPageFile,
+  isViewPageText,
+  LockedPageError,
+  UnreadablePageError,
+} from "../../fs-atomic.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import { FrontmatterEditError, parseFrontmatter } from "../../vault.ts";
 import { appendLogEvent } from "../log.ts";
@@ -262,12 +268,25 @@ function markerRefusal(
   if (isViewPageText(content)) {
     return `${file} is a page of the human view, written by the view writer only; move the marker to a note`;
   }
+  const lockedSource = lockRefusal(resolveVaultNotePath(vault, file), content);
+  if (lockedSource !== null) return lockedSource;
   const governed = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
   if (governed !== null) return governed;
   if (isViewPageFile(resolveVaultNotePath(vault, resolvedPath))) {
     return `${resolvedPath} is a page of the human view, written by the view writer only`;
   }
-  return null;
+  return lockRefusal(resolveVaultNotePath(vault, resolvedPath));
+}
+
+/** The refusal of a page its owner locked, or that cannot be read, or `null`. */
+function lockRefusal(path: string, text?: string): string | null {
+  try {
+    assertPageNotLocked(path, text);
+    return null;
+  } catch (err) {
+    if (err instanceof LockedPageError || err instanceof UnreadablePageError) return err.message;
+    throw err;
+  }
 }
 
 /**
