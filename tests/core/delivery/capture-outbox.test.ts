@@ -238,7 +238,7 @@ describe("a store that refuses", () => {
     expect(own.prompts).toEqual(["a1"]);
     expect(apart.prompts).toEqual(["b1", "c1"]);
     expect(result).toMatchObject({ refused: 1, captured: 2 });
-    expect(waitingIn(outbox).map((name) => name.includes("-a"))).toEqual([false, false]);
+    expect(waitingIn(outbox).filter((name) => !/-a\d\.json$/.test(name))).toHaveLength(2);
   });
 
   test("an arrival asks the store again within the same run", async () => {
@@ -342,7 +342,9 @@ describe("an event that cannot be captured", () => {
     writeFileSync(join(outbox, name), later);
     await put(outbox, { at: T0 + SECOND, prompt: "ours" });
     const { prompts, capture } = recording();
-    for (let run = 0; run < 4; run++) await drain(outbox, { capture });
+    for (let run = 0; run < 4; run++) {
+      expect((await drain(outbox, { capture })).faults).toEqual([]);
+    }
     expect(prompts).toEqual(["ours"]);
     expect(waitingIn(outbox)).toEqual([name]);
     expect(readFileSync(join(outbox, name), "utf8")).toBe(later);
@@ -427,6 +429,22 @@ describe("an entry of other settings or another folder", () => {
     expect(next.prompts).toEqual([]);
     expect(waitingIn(outbox)).toHaveLength(2);
   });
+});
+
+test("a session whose lock frees during a pass is not taken from its middle", async () => {
+  await put(outbox, { session: "s1", prompt: "first" });
+  await put(outbox, { at: T0 + 1, session: "s2", prompt: "another session" });
+  await put(outbox, { at: T0 + 2, session: "s1", prompt: "second" });
+  const lock = captureSessionKey("s1");
+  holdLock(lock);
+  const { prompts, capture } = recording(async () => {
+    rmSync(join(outbox, "locks", `${lock}.holder`), { force: true });
+    return "done";
+  });
+  await drain(outbox, { capture });
+  expect(prompts).toEqual(["another session"]);
+  await drain(outbox, { capture });
+  expect(prompts).toEqual(["another session", "first", "second"]);
 });
 
 describe("the parts of a session end", () => {
