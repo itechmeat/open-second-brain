@@ -1289,7 +1289,7 @@ async function probeRegisteredEntries(
       throw err;
     }
     if (outcome.verdict === COMMAND_PROBE_VERDICT.absent && entry.filledIn !== undefined) {
-      // The path in the file is not the one the host starts.
+      // The file alone does not say what the host starts, so a missing path is no proof.
       const why = `not checked, because the host adds ${entry.filledIn}`;
       outcome = { verdict: COMMAND_PROBE_VERDICT.unresolved, detail: why };
     }
