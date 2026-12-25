@@ -110,6 +110,7 @@ import {
   type Journal,
   closeRunRecords,
   migrationDir,
+  readLeftFiles,
   readMigrationState,
   unseenHeldShards,
   writeMigrationState,
@@ -135,7 +136,7 @@ import {
   MIGRATION_STREAM,
   type PartitionCut,
 } from "../store/switch-facts.ts";
-import { settleEarly } from "./import-batch.ts";
+import { lacksText, settleEarly } from "./import-batch.ts";
 import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import {
   holdGateFor,
@@ -822,6 +823,20 @@ interface BeforeGate {
   readonly vaultId: string | null;
 }
 
+/**
+ * Wait on while a text is missing that held files up at the last run: a run
+ * would take its backups and read the whole vault to say the same once more.
+ */
+function waitForTexts(vault: string, store: StoreHandle): void {
+  const { waiting: files } = readLeftFiles(migrationDir(store), vault);
+  if (files.length > 0 && lacksText(store)) throw waitingForTexts(files, store);
+}
+
+function waitingForTexts(files: ReadonlyArray<string>, store: StoreHandle): MigrationWaitingError {
+  const wait = { missing: [], skipped: [], firstMachines: [], files };
+  return new MigrationWaitingError(wait, store.storeId);
+}
+
 function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions): BeforeGate {
   const previous = preflight(store, options);
   const { preferenceText } = requireMigrationHost(options.host);
@@ -850,6 +865,7 @@ function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions
   const ownDone = ownDoneRecord(store);
   const wait = ownDone === null ? firstMachine(vault, store, options) : null;
   if (wait !== null && mustWait(wait)) throw new MigrationWaitingError(wait, store.storeId);
+  waitForTexts(vault, store);
   const later = ownDone === null && standingDoneRecords(store).length > 0;
   const marker = markerWait(vault, store);
   // Sync may still bring the marker while the tree it lies in is there. Once
@@ -1168,13 +1184,12 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     }
     // The verification would call them lost. They wait for a record of another
     // machine that sync is still bringing (`import-batch.ts`).
-    if (last.waits.length > 0) {
-      const reason =
-        `${last.waits.length} file(s) wait (${last.waits.slice(0, 5).join(", ")}), because a ` +
-        "record of the brain store has not arrived in full and may be a later one of them; let " +
-        "sync finish, then run the migration again";
-      save({ phase: "failed", reason });
-      throw new MigrationRefusedError(`${reason}; this machine was not switched`);
+    const waits = last.waits.toSorted();
+    ctx.left.setWaiting(waits);
+    if (waits.length > 0) {
+      const waiting = waitingForTexts(waits, store);
+      save({ phase: "failed", reason: waiting.message });
+      throw waiting;
     }
     const archive = archiveUnparseable(vault, dir, last.problems);
     progress(`verifying ${imported} imported item(s)`);

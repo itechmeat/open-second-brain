@@ -253,6 +253,15 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
       outcome.began === true
         ? "no memory was imported, only this machine's connection or the settings of the vault"
         : "nothing was written";
+    if (wait.files !== undefined) {
+      return [
+        `Device ${outcome.device} waits and still works from its files; what it could import is in the store.`,
+        outcome.reason,
+        ...wait.files.map((path) => `  ${path}`),
+        outcome.advice,
+        "",
+      ].join("\n");
+    }
     if (wait.missing.length === 0) {
       return `Device ${outcome.device} waits; ${written}.\n${outcome.reason}\n${outcome.advice}\n`;
     }

@@ -496,6 +496,12 @@ export interface CutWait {
   readonly noTree?: boolean;
   /** Set with `marker` when the marker left its vault with the legacy tree: sync does not bring it. */
   readonly markerLeft?: boolean;
+  /**
+   * The files of the vault that may be older than a text of the store that
+   * has not arrived here. What the migration could import before it met them
+   * is in the store.
+   */
+  readonly files?: ReadonlyArray<string>;
   /** Per device whose record's cut is not held in full, how many of its entries are missing. */
   readonly missingByDevice?: ReadonlyMap<string, number>;
 }
@@ -921,6 +927,13 @@ const markerCopyOf = (storeId: string): string =>
 /** What `wait` waits for, as one sentence. */
 export function describeWait(wait: CutWait): string {
   const from = wait.firstMachines.join(", ") || "another device";
+  if (wait.files !== undefined) {
+    // Without their names: this sentence is also read where a private one may not be.
+    return (
+      `${wait.files.length} file(s) of the vault wait, because a record of the brain store has ` +
+      "not arrived in full and may be a later one of them."
+    );
+  }
   if (wait.cutLine === true) {
     return (
       `waiting for the rest of the log of ${from}: it ends here in a line that is not whole, ` +
@@ -956,6 +969,12 @@ export function describeWait(wait: CutWait): string {
  */
 export function waitAdvice(wait: CutWait, storeId: string): string {
   const from = wait.firstMachines.join(", ") || "the other device";
+  if (wait.files !== undefined) {
+    return (
+      "Let sync finish, then run the migration again. If the record stays cut off, it holds " +
+      "nothing up any more one hour after its file last changed on this machine."
+    );
+  }
   if (wait.cutLine === true) {
     return (
       "If sync is still bringing the log, run the migration again once it is here. If the line " +
@@ -1022,7 +1041,7 @@ export function waitAdvice(wait: CutWait, storeId: string): string {
   );
 }
 
-/** A machine that may not import yet; nothing was imported. */
+/** A machine that may not import yet; nothing was imported, unless its wait names `files`. */
 export class MigrationWaitingError extends Error {
   override readonly name = "MigrationWaitingError";
   constructor(

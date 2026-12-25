@@ -2480,7 +2480,10 @@ finished. A page the store holds nothing of comes in at once, and gives way if
 the missing text turns out to be its own. If a text is lost for good, the
 report has the command that gives its record up on this machine
 (`o2b store shard quarantine`, for a record of 7 days or more), after which
-the files come in (`missing_texts` with `--json`).
+the files come in (`missing_texts` with `--json`). A machine that still works
+from its files and has such a file does not switch to the store meanwhile: the
+command says that it waits, and a migration that runs by itself tries again at
+the next start.
 
 The text of a file that does not win is in the store as an earlier version
 of the page, and the file itself stays where it is. The report of

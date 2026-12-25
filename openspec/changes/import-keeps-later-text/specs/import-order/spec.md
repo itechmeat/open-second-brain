@@ -80,6 +80,12 @@ While the store holds a line of a page, a rule or the pinned context whose text 
 - **WHEN** the shard of another machine changed within the last hour and its last line has no end
 - **THEN** the files of all three kinds wait as beside a missing text
 
+#### Scenario: A machine migrates beside such a line
+
+- **WHEN** a machine that still works from files migrates while one of its files has to wait
+- **THEN** the machine keeps working from its files, and the result is a wait that names the file, not a failure
+- **AND** a migration that runs by itself tries again at the next start, and switches the machine once the text is here
+
 ### Requirement: An import makes no private page open
 
 A file of a page the store holds as private SHALL be imported as private, also as an earlier version.

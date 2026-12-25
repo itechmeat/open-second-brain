@@ -300,6 +300,12 @@ class StoreTexts {
     return [...this.absent.values()];
   }
 
+  /** Whether a text of the store has not arrived. */
+  lacksText(): boolean {
+    this.readArrived();
+    return this.pending.size > 0;
+  }
+
   /** How each item of a batch is written, in their order. */
   placings(
     items: ReadonlyArray<{
@@ -677,6 +683,11 @@ export function settleEarly(store: StoreHandle, left: LeftFileNotes): ReadonlyAr
   if (older === null) return early;
   left.settled(older);
   return [];
+}
+
+/** Whether a text of the store that can hold a file up has not arrived. */
+export function lacksText(store: StoreHandle): boolean {
+  return new StoreTexts({ store, writtenAt: () => 0 }).lacksText();
 }
 
 export class ImportBatch {

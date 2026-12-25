@@ -6,9 +6,11 @@
  * machine still kept its pages in files.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { renderOutcome } from "../../../src/cli/brain/verbs/migrate-store.ts";
+import { BRAIN_SNAPSHOTS_REL } from "../../../src/core/brain/paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { PREFERENCE_SET_KIND, STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { laneEntryInPrivate } from "../../../src/core/store/lane-pages.ts";
@@ -28,12 +30,12 @@ import { openStoreMigration } from "../../../src/core/store-migration/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import type { Machine } from "./fixtures/fleet.ts";
 import {
   ahead,
   asPerson,
   BY_PERSON,
-  endFleet,
   FAST,
   file,
   HOUR,
@@ -50,6 +52,7 @@ import {
   text,
   write,
 } from "./fixtures/left-files.ts";
+import { AUTO_MIGRATION_ENV, endHistory } from "./fixtures/import-histories.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
 import { filesBelow } from "./fixtures/stopped-fs.ts";
@@ -57,7 +60,7 @@ import { filesBelow } from "./fixtures/stopped-fs.ts";
 const { runAutoTransition } = await openStoreMigration().transition();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
-afterEach(endFleet);
+afterEach(endHistory);
 
 /** Cut the end off the last line of the first machine's shard on `m`, and return the shard. */
 function cutLastLine(m: Machine): string {
@@ -431,11 +434,25 @@ describe("what the import reads of the store", () => {
         "created_at: 2026-01-01T00:00:00Z\nprinciple: watch the shore\n---\n\nProse.\n",
       -HOUR,
     );
-    expect(() => runMigration(b.vault, FAST)).toThrow(
-      /1 file\(s\) wait[^\n]+pref-terns\.md[^\n]+not switched/,
-    );
+    const snapshots = (): number => readdirSync(join(b.vault, BRAIN_SNAPSHOTS_REL)).length;
+    const byItself = () => {
+      b.use();
+      process.env[AUTO_MIGRATION_ENV] = "true";
+      return runAutoStoreMigration(b.vault, { settleMs: 0 });
+    };
+    const first = byItself();
+    expect([first.outcome, first.error]).toEqual([AUTO_MIGRATION_OUTCOME.waiting, null]);
+    expect(first.wait?.reason).toMatch(/^1 file\(s\) of the vault wait/);
+    expect(first.wait?.reason).not.toContain("terns");
+    const taken = snapshots();
+    const byPerson = migrateStore(b.vault, FAST);
+    expect(byPerson).toMatchObject({ mode: "waiting", ok: false, wait: { files: [rule] } });
+    expect(renderOutcome(byPerson)).toContain(`\n  ${rule}\n`);
+    // While the same is missing, a run takes no backups to say so again.
+    expect([byItself().outcome, snapshots()]).toEqual([AUTO_MIGRATION_OUTCOME.waiting, taken]);
+    // The next start tries again: a wait is no failure with a time to cool down.
     sync(a, b);
-    migrate(b);
+    expect(byItself().outcome).toBe(AUTO_MIGRATION_OUTCOME.applied);
     expect(read(b)).toBe(text(STORE));
   });
 

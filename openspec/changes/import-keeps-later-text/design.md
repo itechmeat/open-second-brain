@@ -47,7 +47,7 @@ A large text lies in a file of its own beside the line that names it, and sync c
 
 One lost text would hold all of these up for ever. So the report names the shard and the place of each line, and the command that gives the record up on this machine, `o2b store shard quarantine`, which takes a line seven days old or more. A line that was given up holds nothing back.
 
-The last line of a shard can itself be cut off while sync still writes the shard of another machine. Not even its kind is known, so it holds up all three kinds. Only for an hour after the shard last changed on this machine, by its own clock: a line that stays cut off is damage, which doctor reports. The removal of the old files from the vault waits too. A machine that has such files does not change to the store meanwhile: its migration stops, names them and can be run again.
+The last line of a shard can itself be cut off while sync still writes the shard of another machine. Not even its kind is known, so it holds up all three kinds. Only for an hour after the shard last changed on this machine, by its own clock: a line that stays cut off is damage, which doctor reports. The removal of the old files from the vault waits too. A machine that has such files does not change to the store meanwhile: its migration waits and names them, as one that waits for the records of the first machine does. One that runs by itself tries again at the next start and records no failure. What it could import is in the store by then. While a text is still missing, a further run says so before it takes its backups, because it could do no more than the one before.
 
 ## Decision 6. Private stays private
 

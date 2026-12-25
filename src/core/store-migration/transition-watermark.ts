@@ -84,7 +84,10 @@ export class LeftFileNotes {
   }
 
   /** Note `files` beside those noted before; what was noted of the files `takenIn` now is over. */
-  add(files: Partial<Omit<LeftFiles, "waiting">>, takenIn: ReadonlySet<string> = new Set()): void {
+  add(
+    files: Partial<Pick<LeftFiles, "older" | "private" | "early">>,
+    takenIn: ReadonlySet<string> = new Set(),
+  ): void {
     const noted = (of: "older" | "private" | "early"): ReadonlyArray<string> => {
       const before = this.notes[of].filter((file) => of === "early" || !takenIn.has(file));
       return [...new Set([...before, ...(files[of] ?? [])])].toSorted();
