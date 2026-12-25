@@ -92,6 +92,7 @@ export interface AnchorVerdict {
   readonly anchor: string;
   readonly status: AnchorStatus;
   readonly source: AnchorSource;
+  /** Words of the anchor as it was written, a one-time code included: to compare with, not to show or store. */
   readonly probes: ReadonlyArray<string>;
 }
 
@@ -297,7 +298,8 @@ function collectAnchors(
     if (clean.length === 0) return;
     const key = clean.toLowerCase();
     if (seen.has(key)) return;
-    const probes = deriveProbes(clean);
+    // From the text as written: the conversation it is looked for in is not cleaned.
+    const probes = deriveProbes(text);
     if (probes.length === 0) return; // un-probeable line (punctuation/separator only)
     seen.add(key);
     anchors.push({ text: clean, source, probes });
