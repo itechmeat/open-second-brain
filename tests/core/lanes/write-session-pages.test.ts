@@ -19,6 +19,7 @@ import {
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/index.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
+import { textKeepingPrivacy } from "../../../src/core/store/lane-entry-store.ts";
 import { probeIndexedStore, storeIndexPath } from "../../../src/core/store/index-location.ts";
 import { listIngestedSources } from "../../../src/core/sources/ingest/sources-registry.ts";
 import { openStoreMigration } from "../../../src/core/store-migration/index.ts";
@@ -210,6 +211,11 @@ describe("a page of a write session on a store machine", () => {
     expect(await found("ternhaven")).toHaveLength(1);
     commit(e, SOURCE, page("dunehaven"), "overwrite");
     expect(await found("dunehaven")).toHaveLength(1);
+    // A file left at its path is imported as an earlier version: neither shown nor found.
+    leaveFile(e, SOURCE, page("shorehaven"));
+    importLateWrites(e);
+    expect([textAt(e, SOURCE), await found("shorehaven")]).toEqual([page("dunehaven"), []]);
+    expect(await found("dunehaven")).toHaveLength(1);
   });
 
   test("a panel's note is a page of its lane", () => {
@@ -289,6 +295,48 @@ describe("a page of a write session on a store machine", () => {
     expect(textAt(e, SOURCE)).toContain(
       declared === "" ? "visibility: private" : "visibility: [team, private]",
     );
+  });
+
+  test("the mark of a file that was private changes no other line of the new text", () => {
+    const e = env("store");
+    const head = (visibility: string): string =>
+      [
+        "---",
+        "# Of the survey.",
+        "kind: brain-source",
+        ...(visibility === "" ? [] : visibility.split("\n")),
+        "place:",
+        "  coast: north # of the river",
+        '  tags: ["a", "b"]',
+        "---",
+        "",
+        "# Terns",
+        "",
+      ].join("\n");
+    const marked = "visibility: [team, private]";
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      [head("visibility: team"), head(marked)],
+      [head("visibility:\n  - team"), head(marked)],
+      // A mark that cannot be read closes the page as it is.
+      [head("visibility:\n- team # ours"), head("visibility:\n- team # ours")],
+      [head(""), head("").replace("\n---\n\n#", "\nvisibility: private\n---\n\n#")],
+    ];
+    for (const [i, [text, kept]] of cases.entries()) {
+      const target = `Brain/sources/terns-${i}.md`;
+      const path = leaveFile(e, target, page("the cove", "visibility: private\n"));
+      expect(commit(e, target, text, "overwrite").status).toBe("done");
+      expect(readFileSync(path, "utf8")).toBe(kept);
+    }
+  });
+
+  test("a head that cannot be edited line by line is written anew with the mark", () => {
+    const e = env("store");
+    const path = leaveFile(e, SOURCE, page("the cove", "visibility: private\n"));
+    const kept = (text: string): string => textKeepingPrivacy(e.vault, path, text);
+    expect(kept("---\nkind: note\n\nTerns.\n")).toBe(
+      "---\nvisibility: private\n---\n\n---\nkind: note\n\nTerns.\n",
+    );
+    expect(kept("---\nvisibility: [team, {a: b}]\n---\n\nTerns.\n")).toContain(", private]\n---\n");
   });
 
   test("a page created where a removed one left a file keeps its text when the file is imported", () => {
