@@ -404,7 +404,8 @@ export function summarizeTurn(
 //      wrapper nor a script made and run in one command carries it past the
 //      gate. The bodies of here-documents that item 8 holds to be data are
 //      left out, and a command that runs only the harmless commands of
-//      item 8, `grep`, `rg`, `jq`, a printing `sed -n` or `awk`, a use of
+//      item 8 (a variable of the language, the time zone or the colours
+//      may stand in front of one), `grep`, `rg`, `jq`, a printing `sed -n` or `awk`, a use of
 //      `git` or `gh` that reads, records or sends a text, or the shell
 //      bridge passes, since it runs no verb; an option of theirs that starts
 //      a program (`git grep -O`, `rg --pre`) is none of this. Beside any other command the
@@ -1966,9 +1967,17 @@ function afterKeywords(segment: ReadonlyArray<ShellWord>): ShellWord[] {
 /** Whether the words of a segment, written out, are a command of some kind. */
 type CommandTest = (words: ReadonlyArray<string | null>) => boolean;
 
+/**
+ * The variables that set only the language, the time zone or the colours of
+ * the command behind them. Any other may make it run a program (`PATH`,
+ * `LD_PRELOAD`, `GIT_PAGER`).
+ */
+const DISPLAY_ASSIGNMENT_RE = /^(?:LC_[A-Z]+|LANG|LANGUAGE|TZ|NO_COLOR)=/;
+
 /** Whether a segment runs nothing but the commands of {@link HARMLESS_COMMANDS} and `also`, or none at all. */
 function isHarmlessSegment(segment: ReadonlyArray<ShellWord>, also?: CommandTest): boolean {
   const words = afterKeywords(segment);
+  while (words[0]?.computed === false && DISPLAY_ASSIGNMENT_RE.test(words[0].raw)) words.shift();
   const command = words[0];
   if (command === undefined) return true;
   if (command.computed) return false;
@@ -2353,9 +2362,30 @@ function runsOnlyText(text: string, depth = 0): boolean {
   );
 }
 
+/** Where ANSI-C quoting begins, a line continuation in it or not. */
+const ANSI_C_OPEN_RE = /\$(?:\\\n)*'/;
+
 /** A text without the quotes, backslashes and line continuations the shell takes away. */
 const withoutQuoting = (text: string): string =>
   joinedAcrossQuotesAndContinuations(text).replaceAll("\\", "");
+
+/**
+ * Whether a word of `text`, as the shell passes it on, holds the owner's
+ * statement: `$'--as\x2downer'`, in a command string and a substitution too.
+ */
+function wordHoldsStatement(text: string, depth = 0): boolean {
+  if (depth > PULSE_MATCH_DEPTH) return false;
+  const substitutions: string[] = [];
+  const values = shellSegments(text, substitutions).flatMap((segment) =>
+    segment.map((word) => word.value),
+  );
+  return (
+    values.some((value) => value.includes(OWNER_STATEMENT_FLAG)) ||
+    [...values.filter((value) => value !== text), ...substitutions].some(
+      (inner) => ANSI_C_OPEN_RE.test(inner) && wordHoldsStatement(inner, depth + 1),
+    )
+  );
+}
 
 /**
  * The sentence for a command that states the owner makes the call (item 11
@@ -2368,7 +2398,11 @@ export function ownerStatementCause(command: string, beside = ""): string | null
   for (const text of textReadings(command)) {
     const kept = `${withoutDataBodies(text)}\n${beside}`;
     const plain = withoutQuoting(kept);
-    if (!plain.includes(OWNER_STATEMENT_FLAG)) continue;
+    const stated =
+      plain.includes(OWNER_STATEMENT_FLAG) ||
+      // Escapes are decoded only where there are some: a second reading costs time.
+      (ANSI_C_OPEN_RE.test(kept) && judged(() => wordHoldsStatement(kept), false));
+    if (!stated) continue;
     if (
       // The path of an entry file on Windows is one with its backslashes only.
       (PRODUCT_NAMED_RE.test(plain) || PRODUCT_NAMED_RE.test(kept)) &&

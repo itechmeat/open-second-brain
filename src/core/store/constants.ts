@@ -303,7 +303,7 @@ export interface OwnerVerb {
   readonly words: ReadonlyArray<ReadonlyArray<string>>;
   /** Set when the command takes flags before the last of them. */
   readonly flagsBeforeLast?: true;
-  /** What one of the words after them must be, where they alone do not decide. */
+  /** What the first operand after them must be, where they alone do not decide. */
   readonly operand?: (word: string) => boolean;
   /** The flag, one that takes no value, with which alone the command is the owner's. */
   readonly onlyWith?: string;
@@ -356,6 +356,26 @@ export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
   },
 ]);
 
+/**
+ * The flags of these commands, and of the ones that share a subcommand's
+ * place with them, that take no value. Any other flag takes the word behind
+ * it. `tests/contract/owner-verbs.test.ts` holds the list to the commands.
+ */
+export const OWNER_VERB_SWITCHES: ReadonlySet<string> = Object.freeze(
+  new Set([
+    "--json",
+    "--dry-run",
+    "--worker",
+    "--clear",
+    "--stdin",
+    "--here",
+    "--force",
+    "--adopt-unattested",
+    "--trusted-restore",
+    OWNER_STATEMENT_FLAG,
+  ]),
+);
+
 /** One of {@link OWNER_VERBS} found in the words after the program. */
 export interface OwnerVerbFound {
   readonly entry: OwnerVerb;
@@ -365,43 +385,64 @@ export interface OwnerVerbFound {
   readonly length: number;
   /** Whether it may write: not as a preview, a dry run or a question for its help. */
   readonly writes: boolean;
+  /** Where the words state that the owner makes the call: the places of the flag. */
+  readonly statedAt: ReadonlyArray<number>;
 }
 
+/** Whether a word is a flag that takes the word behind it as its value. */
+const takesNextWord = (word: string | null | undefined): boolean =>
+  typeof word === "string" &&
+  word.startsWith("--") &&
+  word !== "--" &&
+  !word.includes("=") &&
+  !OWNER_VERB_SWITCHES.has(word);
+
 /**
- * Whether `words` hold the flag `name` where the command reads it as a flag:
- * before a `--`, and not behind another flag, whose value it may be. Only
- * `--json` and `plain` are known to take none. A word its reader does not
- * know, behind such a flag, may be empty and leave the flag this one.
+ * The places of `words` where the command reads the flag `name` as a flag:
+ * before a `--`, and not as the value of the flag in front. A word its
+ * reader does not know, behind such a flag, may be empty and leave the flag
+ * this one.
  */
-const holdsFlag = (
-  words: ReadonlyArray<string | null>,
-  name: string,
-  plain: string | undefined,
-): boolean => {
+function placesOfFlag(words: ReadonlyArray<string | null>, name: string): number[] {
   const end = words.indexOf("--");
-  return words.some((word, at) => {
-    if (word !== name || (end !== -1 && at > end)) return false;
-    const before = words[at - 1] === null ? words[at - 2] : words[at - 1];
-    return (
-      !before?.startsWith("--") || before === "--json" || before === plain || before.includes("=")
-    );
+  return words.flatMap((word, at) => {
+    if (word !== name || (end !== -1 && at > end)) return [];
+    return takesNextWord(words[at - 1] === null ? words[at - 2] : words[at - 1]) ? [] : [at];
   });
-};
+}
 
 /** Whether the command `entry` with these words may write. */
 function mayWrite(entry: OwnerVerb, words: ReadonlyArray<string | null>): boolean {
   // No command of the table knows `--help` among its flags: each refuses the call.
-  const { onlyWith, writesWith } = entry;
-  if (holdsFlag(words, "--help", onlyWith)) return false;
-  if (entry.dryRun && holdsFlag(words, "--dry-run", onlyWith)) return false;
+  if (placesOfFlag(words, "--help").length > 0) return false;
+  if (entry.dryRun && placesOfFlag(words, "--dry-run").length > 0) return false;
+  const { writesWith } = entry;
   return (
     writesWith === undefined ||
     words.some((word) => word === writesWith || word?.startsWith(`${writesWith}=`))
   );
 }
 
-/** A flag that takes no word behind it as its value. */
-const VALUELESS_FLAG_RE = /^--(?:json$|[^=]+=)/;
+/**
+ * Whether the first operand of `words` from `from` on is one that `test`
+ * takes. Flags and their values are no operand. Behind a word its reader
+ * does not know, which may be any number of words, a later one may be it.
+ */
+function operandIs(
+  words: ReadonlyArray<string | null>,
+  from: number,
+  test: (word: string) => boolean,
+): boolean {
+  let at = from;
+  while (at < words.length) {
+    const word = words[at] ?? null;
+    if (word === null) return words.slice(at).some((later) => later !== null && test(later));
+    if (word === "--") return operandIs(words, at + 1, test);
+    if (!word.startsWith("--")) return test(word);
+    at += takesNextWord(word) ? 2 : 1;
+  }
+  return false;
+}
 
 const isOneOf = (names: ReadonlyArray<string>, word: string | null | undefined): boolean =>
   typeof word === "string" && names.includes(word);
@@ -419,7 +460,8 @@ export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound
     // The first word that is no flag is the subcommand itself: nothing behind it can be. Behind
     // a flag that may take a value, and a word its reader does not know, any later one may be.
     let place = last;
-    while (entry.flagsBeforeLast && VALUELESS_FLAG_RE.test(words[place] ?? "")) place += 1;
+    while (entry.flagsBeforeLast && words[place]?.startsWith("--") && !takesNextWord(words[place]))
+      place += 1;
     const open = entry.flagsBeforeLast && (words[place] === null || words[place]?.startsWith("--"));
     const end = words.findIndex(
       (word, at) => (at === place || (at > place && open)) && isOneOf(names, word),
@@ -427,12 +469,13 @@ export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound
     if (end === -1) continue;
     const { onlyWith, operand } = entry;
     if (onlyWith !== undefined && !words.includes(onlyWith)) continue;
-    if (operand && !words.some((word, at) => at > end && word !== null && operand(word))) continue;
+    if (operand && !operandIs(words, end + 1, operand)) continue;
     return {
       entry,
       name: [...words.slice(0, last), words[end], ...(onlyWith ? [onlyWith] : [])].join(" "),
       length: end + 1,
       writes: mayWrite(entry, words),
+      statedAt: placesOfFlag(words, OWNER_STATEMENT_FLAG),
     };
   }
   return null;

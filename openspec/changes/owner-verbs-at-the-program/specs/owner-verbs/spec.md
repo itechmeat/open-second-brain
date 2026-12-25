@@ -50,6 +50,11 @@ An owner's verb SHALL run only when one of standard input, output and error is a
 - **WHEN** `brain_settings` refuses an agent's set of `notes.read_paths`, and the agent runs the command the refusal names, without the statement
 - **THEN** the program exits 1 with reason `owner-only`, the setting is unchanged, and the hook denies the call where it is written out
 
+#### Scenario: The name of such a setting as a value
+
+- **WHEN** an agent runs `o2b brain settings set dream.auto false --agent integrity`
+- **THEN** it runs as before
+
 #### Scenario: A later field of a guarded block
 
 - **WHEN** the block `integrity` gains a field
@@ -134,6 +139,11 @@ Every owner's verb that the product prints for a person to type, in a refusal, a
 
 - **WHEN** a call with no terminal is `o2b brain pulse name web -- --as-owner`
 - **THEN** the word is the name and not the statement, and the call is refused
+
+#### Scenario: The word as the value of a flag
+
+- **WHEN** a call with no terminal is `o2b brain pulse reopen o2b1 --reason --as-owner`
+- **THEN** the word is the reason and not the statement, and the call is refused
 
 #### Scenario: A child session
 

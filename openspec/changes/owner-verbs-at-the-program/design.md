@@ -61,8 +61,6 @@ It is a statement, not a secret. An agent can write it, and that is then a false
 | `dream queue approve`, `dream queue reject` | |
 | `brain schema apply` | only with `--adopt-unattested`; any other apply an agent makes with `schema_apply_mutations` as well |
 | `brain bank-import` | only with `--trusted-restore`; any other import an agent makes as well |
-| `brain pulse` with `answer`, `done`, `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order`, `adopt`, `move` | |
-| `brain settings set`, `brain settings unset` | a name of `OPERATOR_ONLY_SETTINGS` or of the `integrity` block, with or without `brain.`, trimmed |
 
 `OPERATOR_ONLY_SETTINGS` is the one list of the settings that hold a safety or privacy boundary. `brain_settings` refuses an agent's write of them, and the mark on the store's own settings is taken from the list. It stands beside the table because the router and the hook load that file already. `OWNER_SETTINGS`, the four of which the fold ignores an agent's record too, is part of it; what the fold does with the others does not change.
 
@@ -79,9 +77,11 @@ The router asks after its help arms and before it loads the handler. Every way i
 - `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "rotate"]]` is the commands that change who may use the network server.
 - `flagsBeforeLast`: set when the command takes flags in front of its last word, as `brain rules --json classify` does.
 - `onlyWith`: the flag with which alone the command is the owner's, as `brain schema apply` is with `--adopt-unattested`. `brain bank-import` is written the same way with `--trusted-restore`.
-- `operand`: a test for a word behind the command, when neither the words nor one flag decide. The word goes into the list of operands of the contract test, which fails without it.
+- `operand`: a test for the first operand of the command, when neither the words nor one flag decide. Flags and their values are passed over. The word goes into the list of operands of the contract test, which fails without it.
 - `writesWith`, `dryRun`: the forms that write nothing, as above.
 - `agent`: what an agent does instead, when a tool does the same with an agent's authority. Without it the refusal says to give the owner the command to type.
+
+A flag of the command that takes no value goes into `OWNER_VERB_SWITCHES`, one list for the whole table: any other flag is taken to have the word behind it as its value. A test holds the list to the declarations of the commands.
 
 The check, the hook, the commands its reason lists, the statement and the contract tests then hold for it. What an agent does instead is a fixed sentence in the hook's reason (`shellWriteReason`), written by hand. The help of the command must say how the owner runs it, with the shared text `OWNER_CALL_HELP`, and the refusal names that help: the contract test asks for both. The table of spellings of the hook's tests must name the command, or a test says so. A command that agents or a setup without a terminal run today breaks by its entry, so a change that adds one says who runs it now.
 
@@ -110,7 +110,7 @@ This is asked only when rules 1 and 2 of D1 did not answer.
 - A computed word is no word of the verb. The readings of what a word may become, and the evidence gathered for them, go away.
 - The bridge's write in a subagent: `tool-call` and `brain_pulse` written out. A computed `op` beside them is still refused.
 - An address of the page's write routes, unchanged.
-- New: a text that names the product (`o2b`, its package, an entry file, or the first word of an owner's verb) and `--as-owner`. It is judged as text, like the address, with the bodies left out that are certain to be data. A wrapper or a script made and run in the same command cannot carry the statement past the hook. A command that only prints, searches, records or sends text (`echo`, `grep`, `jq`, a printing `sed -n` or `awk`, `git commit`, `git push`, `gh pr create`, the shell bridge) passes, when the whole command is made of such parts. Beside any other command the statement is refused, wherever it stands: telling which part reads it would take a second reader of the shell's language. The words are rare enough that a false refusal needs a text about this very flag.
+- New: a text that names the product (`o2b`, its package, an entry file, or the first word of an owner's verb) and `--as-owner`. It is judged as text, like the address, with the bodies left out that are certain to be data. A wrapper or a script made and run in the same command cannot carry the statement past the hook. A command that only prints, searches, records or sends text (`echo`, `grep`, `jq`, a printing `sed -n` or `awk`, `git commit`, `git push`, `gh pr create`, the shell bridge) passes, when the whole command is made of such parts. A variable of the language, the time zone or the colours may stand in front of one; any other may make it start a program. The escapes of ANSI-C quoting are decoded. Beside any other command the statement is refused, wherever it stands: telling which part reads it would take a second reader of the shell's language. The words are rare enough that a false refusal needs a text about this very flag.
 
 A command past the work bound is still refused.
 

@@ -27,6 +27,7 @@ import { VERB_HELP } from "../../src/cli/brain/help-text.ts";
 import {
   OPERATOR_ONLY_SETTINGS,
   OWNER_STATEMENT_FLAG,
+  OWNER_VERB_SWITCHES,
   OWNER_VERBS,
   ownerVerbIn,
 } from "../../src/core/store/constants.ts";
@@ -156,6 +157,8 @@ describe("a call that nothing shows to be the owner's", () => {
       ["brain", "settings", "set", "--json", "brain.repairs.off", "all"],
       ["brain", "settings", "unset", "--vault", folder, "repairs.off"],
       ["brain", "pulse", "name", "o2b", "--", "Shop", OWNER_STATEMENT_FLAG],
+      // The statement as the value of another flag is that value.
+      ["brain", "pulse", "reopen", "o2b1", "--reason", OWNER_STATEMENT_FLAG],
       // A `--` that is the value of a flag ends nothing: the import is a trusted one.
       ["brain", "bank-import", "x", "--agent", "--", "--trusted-restore"],
     ]) {
@@ -199,6 +202,8 @@ describe("a call that is the owner's by its statement, or meets a scratch brain"
     for (const words of [
       ["brain", "pulse", "name", "web", OWNER_STATEMENT_FLAG, "--", "Shop"],
       ["brain", "repair", OWNER_STATEMENT_FLAG, "undo", "--rule", "x"],
+      // Behind a flag that takes no value it is the statement.
+      ["brain", "pulse", "name", "web", "--clear", OWNER_STATEMENT_FLAG],
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one run at a time
       passes(await runCli(words, { env: stated }), words.join(" "));
@@ -374,6 +379,63 @@ describe("the table", () => {
     expect(undo).toMatchObject({ name: "brain repair undo", writes: false });
     // A word that may be a flag or nothing leaves the place open.
     expect(ownerVerbIn(["dream", "queue", null, "approve", "i"])).not.toBeNull();
+  });
+
+  test("a flag that takes no value leaves the word behind it a flag", () => {
+    for (const line of ["undo --worker --dry-run", "--worker undo --dry-run --rule x"]) {
+      const found = ownerVerbIn(["brain", "repair", ...line.split(" ")]);
+      expect(found, line).toMatchObject({ name: "brain repair undo", writes: false });
+    }
+    expect(ownerVerbIn("brain repair --worker run --rule undo".split(" "))).toBeNull();
+  });
+
+  // The words of a flag's declaration, in the parser's schema of a command.
+  const DECLARED_RE = /"?([a-z][a-z-]*)"?: \{ type: "(boolean|string|string-array)"/g;
+  test("the list of flags that take no value is the one of the commands", () => {
+    const switches = new Set<string>();
+    const valued = new Set<string>();
+    for (const file of [
+      ...[
+        "bank-import",
+        "pulse",
+        "pulse-owner",
+        "repair",
+        "rules",
+        "settings",
+        "standing-rules",
+      ].map((name) => `brain/verbs/${name}.ts`),
+      ...["brain/verbs/schema.ts", "view.ts", "dream/queue.ts"],
+    ]) {
+      const source = readFileSync(join(ROOT, "src", "cli", file), "utf8");
+      const found = [...source.matchAll(DECLARED_RE)];
+      expect(found.length, file).toBeGreaterThan(0);
+      for (const [, name, type] of found)
+        (type === "boolean" ? switches : valued).add(`--${name!}`);
+    }
+    expect([...switches, OWNER_STATEMENT_FLAG].toSorted()).toEqual(
+      [...OWNER_VERB_SWITCHES].toSorted(),
+    );
+    expect([...valued].filter((name) => OWNER_VERB_SWITCHES.has(name))).toEqual([]);
+  });
+
+  test("a setting is judged by its name, not by its value or that of a flag", () => {
+    for (const line of [
+      "set dream.auto false --agent integrity",
+      "set dream.auto integrity",
+      "set --agent integrity dream.auto false",
+      "set --agent=integrity dream.auto false",
+    ]) {
+      expect(ownerVerbIn(["brain", "settings", ...line.split(" ")]), line).toBeNull();
+    }
+    for (const line of [
+      "set --agent x integrity.embedding_abi off",
+      "set --json integrity.embedding_abi off",
+      "unset -- integrity.embedding_abi",
+    ]) {
+      expect(ownerVerbIn(["brain", "settings", ...line.split(" ")]), line).not.toBeNull();
+    }
+    // A computed word may be no word at all, or a flag with its value.
+    expect(ownerVerbIn(["brain", "settings", "set", null, "repairs.off", "all"])).not.toBeNull();
   });
 
   test("reads a word its reader does not know as no word of a verb", () => {

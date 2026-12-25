@@ -545,17 +545,15 @@ function ownerOnly({ entry, name }: OwnerVerbFound, child: boolean): string {
 /**
  * The arguments of a command line as its handler takes them, or the exit
  * code when it is an owner's verb that nothing shows to be the owner's call.
- * The owner's statement is read before a `--` only, and taken off the
- * owner's verbs only: to any other command it is an unknown flag.
+ * The owner's statement is read before a `--` only and not as the value of
+ * another flag, and taken off the owner's verbs only: to any other command
+ * it is an unknown flag.
  */
 export function ownerCall(command: string, rest: ReadonlyArray<string>): string[] | number {
   const verb = ownerVerbIn([command, ...rest]);
   if (verb === null) return [...rest];
-  const end = rest.includes("--") ? rest.indexOf("--") : rest.length;
-  const argv = [
-    ...rest.slice(0, end).filter((word) => word !== OWNER_STATEMENT_FLAG),
-    ...rest.slice(end),
-  ];
+  // The command itself stands at the first place of the words it was judged by.
+  const argv = rest.filter((_, at) => !verb.statedAt.includes(at + 1));
   if (!verb.writes) return argv;
   const child = inChildSession(process.env);
   const stated = argv.length < rest.length;
