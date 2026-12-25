@@ -44,7 +44,7 @@ import { dirname, join } from "node:path";
 import { brainConfigPath } from "../brain/paths.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/log-jsonl.ts";
-import { appendLogEvent, isEntryLogged } from "../brain/log.ts";
+import { appendLogEvent, endTornLogLine, isEntryLogged } from "../brain/log.ts";
 import {
   asMigrationGateHolder,
   readMigrationGate,
@@ -82,7 +82,7 @@ import {
 import { migrationCatalogue } from "./catalogue.ts";
 import { acquireTransitionImportLock } from "./transition.ts";
 import { waitForFirstMachine } from "./later.ts";
-import { loggedMigrationRuns, otherDeviceMigrationMarks } from "./auto-probe.ts";
+import { loggedMigrationRuns, otherDeviceMigrationMarks, ownTornShards } from "./auto-probe.ts";
 import {
   carryFreezeToDevice,
   dropDeviceFreeze,
@@ -110,6 +110,7 @@ import {
   type Journal,
   closeRunRecords,
   migrationDir,
+  readLeftFiles,
   readMigrationState,
   unseenHeldShards,
   writeMigrationState,
@@ -135,7 +136,8 @@ import {
   MIGRATION_STREAM,
   type PartitionCut,
 } from "../store/switch-facts.ts";
-import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import { lacksText, settleEarly } from "./import-batch.ts";
+import { LeftFileNotes, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import {
   holdGateFor,
   MigrationGateBusyError,
@@ -171,12 +173,29 @@ export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
 /** What this machine waits for before it may take itself for a first or a later one. */
 function firstMachine(vault: string, store: StoreHandle, options: MigrationOptions): CutWait {
+  endOwnTornLines(vault, store.device);
   return waitForFirstMachine(store, options.waitMs ?? 0, () => {
     const noRunHere = readMigrationState(migrationDir(store)).kind === "absent";
     return loggedMigrationRuns(vault).map((run) =>
       run.device === store.device ? { ...run, noRunHere } : run,
     );
   });
+}
+
+/**
+ * End the line a crash of this machine cut in its own log. Another machine
+ * cannot tell such a line from one that sync is still writing, and waits for
+ * the rest of it; two machines that both crashed there would wait for each
+ * other for ever.
+ */
+function endOwnTornLines(vault: string, device: string): void {
+  for (const shard of ownTornShards(vault, device)) {
+    try {
+      endTornLogLine(vault, shard);
+    } catch {
+      // A log that cannot be written now is ended by a later try.
+    }
+  }
 }
 
 /**
@@ -377,6 +396,10 @@ export interface MigrationResult {
   readonly device_tokens: DeviceTokenPlacement | null;
   /** What the sync tool's conflict copies and temp files became (`sync-leftovers.ts`). */
   readonly sync_copies: SyncCopyReport;
+  /** As `TransitionResult.older_than_store` (`transition.ts`). */
+  readonly older_than_store?: ReadonlyArray<string>;
+  /** As `TransitionResult.kept_private`. */
+  readonly kept_private?: ReadonlyArray<string>;
   /** The backup folder the kept conflict copies are in; null when none was kept. */
   readonly sync_copies_archive: string | null;
 }
@@ -800,6 +823,20 @@ interface BeforeGate {
   readonly vaultId: string | null;
 }
 
+/**
+ * Wait on while a text is missing that held files up at the last run: a run
+ * would take its backups and read the whole vault to say the same once more.
+ */
+function waitForTexts(vault: string, store: StoreHandle): void {
+  const { waiting: files } = readLeftFiles(migrationDir(store), vault);
+  if (files.length > 0 && lacksText(store)) throw waitingForTexts(files, store);
+}
+
+function waitingForTexts(files: ReadonlyArray<string>, store: StoreHandle): MigrationWaitingError {
+  const wait = { missing: [], skipped: [], firstMachines: [], files };
+  return new MigrationWaitingError(wait, store.storeId);
+}
+
 function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions): BeforeGate {
   const previous = preflight(store, options);
   const { preferenceText } = requireMigrationHost(options.host);
@@ -828,6 +865,7 @@ function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions
   const ownDone = ownDoneRecord(store);
   const wait = ownDone === null ? firstMachine(vault, store, options) : null;
   if (wait !== null && mustWait(wait)) throw new MigrationWaitingError(wait, store.storeId);
+  waitForTexts(vault, store);
   const later = ownDone === null && standingDoneRecords(store).length > 0;
   const marker = markerWait(vault, store);
   // Sync may still bring the marker while the tree it lies in is there. Once
@@ -1104,6 +1142,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       // starts from what this migration's final pass read.
       incremental: recordReads,
       scratch,
+      left: new LeftFileNotes(dir, vault),
       onJournaled: (items: number): void => {
         counts = { journaled: counts!.journaled + items, planned: counts!.planned };
         progress();
@@ -1131,6 +1170,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       gcHint();
       last = convertPass(ctx);
     }
+    const early = settleEarly(store, ctx.left);
     if (options.refuseUnparseable === true && last.unparseable.length > 0) {
       const listed = last.unparseable
         .slice(0, 10)
@@ -1141,6 +1181,15 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
         "would keep them only in its backup archive";
       save({ phase: "failed", reason });
       throw new MigrationRefusedError(`${reason}; this machine was not switched`);
+    }
+    // The verification would call them lost. They wait for a record of another
+    // machine that sync is still bringing (`import-batch.ts`).
+    const waits = last.waits.toSorted();
+    ctx.left.setWaiting(waits);
+    if (waits.length > 0) {
+      const waiting = waitingForTexts(waits, store);
+      save({ phase: "failed", reason: waiting.message });
+      throw waiting;
     }
     const archive = archiveUnparseable(vault, dir, last.problems);
     progress(`verifying ${imported} imported item(s)`);
@@ -1175,9 +1224,15 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
         syncArchive === null ? null : new Set(syncArchive.copies.map((c) => c.path)),
       ),
       sync_copies_archive: syncArchive?.dir ?? null,
+      ...ctx.left.report(),
+    };
+    // The result of an automatic run is read by nobody.
+    const named = (): void => {
+      if (options.automatic !== true) ctx.left.named();
     };
     if (gaps.length > 0) {
       save({ phase: "failed", reason: `${gaps.length} legacy item(s) are not in the store` });
+      named();
       return {
         ok: false,
         ...base,
@@ -1268,9 +1323,11 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       devices: legacyDevices(store, [...last.devices]),
       converged: true,
       heldBack: 0,
+      waits: early,
     });
     const viewWriter = finishSwitch(vault, at, store, agent, !later, host, options.hooks);
     save({ phase: "done" });
+    named();
     return {
       ok: true,
       ...base,

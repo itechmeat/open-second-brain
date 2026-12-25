@@ -280,7 +280,7 @@ function claimOnCreate(
       awaitProcessLock: (target) => waitForRelocation(dirname(target)),
       processId: process.pid,
       ...storeWriteAdmission(),
-      nextRecordId: (physicalMs) => newUlid(physicalMs),
+      nextRecordId: (physicalMs) => newUlid(Math.min(physicalMs, Date.now())),
     });
     try {
       const claim = claimViewWriter(store, { agent: resolveAgentName(configPath), role });

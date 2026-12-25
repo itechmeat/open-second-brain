@@ -3,9 +3,9 @@
  * the store held from the store entry, never from a file left at that
  * path (change `lane-reach-residuals`, package 3, design R3, sequence A9
  * item 1): a remote open answers nothing of a frozen file at a target a
- * private removal removed, and a local `create` or `merge` commit at a
- * removed target neither refuses as an existing target nor carries the
- * file's bytes. An open on a shared entry whose legacy file differs
+ * private removal removed, and a local `create` or `merge` commit over a
+ * file the store did not take in is refused until an import settled it,
+ * with the file and the store as they were. An open on a shared entry whose legacy file differs
  * describes the store entry, at either reach: the case only the
  * `validate.ts` edit of package 3 fixes, since the reach guard of package
  * 5 refuses the open at a private removal before the target is described.
@@ -14,7 +14,7 @@
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { LANE_ENTRY_REMOVE_KIND } from "../../src/core/store/lane-records.ts";
@@ -71,6 +71,9 @@ function frozenAtRemovedTarget(e: LaneEnv, privately: boolean): void {
   expect(removals.length).toBeGreaterThan(0);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, FROZEN, "utf8");
+  // Older than the removal: a file written after it brings the page back.
+  const before = new Date("2026-01-01T00:00:00.000Z");
+  utimesSync(path, before, before);
 }
 
 /** A file left at `TARGET`, a lane path the store has never held a record for. */
@@ -187,56 +190,29 @@ describe("a frozen file at a removed target", () => {
     return { committed, file, entry };
   }
 
-  test("a local create commit at a removed target is not refused as an existing target", async () => {
-    const e = env();
-    frozenAtRemovedTarget(e, false);
-    const { committed, file, entry } = await commitLocally(e, "create");
-    process.stdout.write(
-      `create commit: status=${String(committed["status"])} file=${JSON.stringify(file)} entry=${JSON.stringify(entry)}\n`,
-    );
-    expect({
-      status: committed["status"],
-      refused: JSON.stringify(committed).includes("target-exists"),
-    }).toEqual({ status: "done", refused: false });
-  });
-
-  test("a local merge commit at a removed target carries none of the file's bytes", async () => {
-    const e = env();
-    frozenAtRemovedTarget(e, false);
-    const { committed, file, entry } = await commitLocally(e, "merge");
-    process.stdout.write(
-      `merge commit: status=${String(committed["status"])} file=${JSON.stringify(file)} entry=${JSON.stringify(entry)}\n`,
-    );
-    expect(committed["status"]).toBe("done");
-    const written = file === FROZEN ? (entry ?? "") : `${file ?? ""}\n${entry ?? ""}`;
-    expect({
-      body: written.includes("zqfrozenbody"),
-      heading: written.includes("zqfrozenheading"),
-      committed: written.includes("zqcommittedbody"),
-    }).toEqual({ body: false, heading: false, committed: true });
-  });
-
-  test("a local create commit at a target the store never held, over a file left there, is refused as existing", async () => {
-    const e = env();
-    fileAtNeverHeldTarget(e);
-    const { committed, file } = await commitLocally(e, "create");
-    expect({
-      refused: JSON.stringify(committed).includes("target-exists"),
-      file,
-    }).toEqual({ refused: true, file: FROZEN });
-  });
-
-  test("a local merge commit at a target the store never held merges onto the file left there", async () => {
-    const e = env();
-    fileAtNeverHeldTarget(e);
-    const { committed, file } = await commitLocally(e, "merge");
-    expect(committed["status"]).toBe("done");
-    expect({
-      kept: (file ?? "").includes("zqfrozenbody"),
-      marker: (file ?? "").includes("o2b:ws-merge"),
-      committed: (file ?? "").includes("zqcommittedbody"),
-    }).toEqual({ kept: true, marker: true, committed: true });
-  });
+  // The store did not take the text of the file in, so it may be the only copy:
+  // the commit waits for the import and leaves the file and the store alone.
+  test.each([
+    ["create", "a removed target", (e: LaneEnv) => frozenAtRemovedTarget(e, false)],
+    ["merge", "a removed target", (e: LaneEnv) => frozenAtRemovedTarget(e, false)],
+    ["create", "a target the store never held", fileAtNeverHeldTarget],
+    ["merge", "a target the store never held", fileAtNeverHeldTarget],
+  ] as const)(
+    "a local %s commit at %s, over a file left there, is refused as unsettled",
+    async (intent, _, leaveFile) => {
+      const e = env();
+      leaveFile(e);
+      const { committed, file, entry } = await commitLocally(e, intent);
+      const answer = JSON.stringify(committed);
+      expect({
+        done: committed["status"] === "done",
+        unsettled: answer.includes("may be the only copy of its text"),
+        wayOut: answer.includes("o2b brain migrate-store"),
+        described: answer.includes("zqfrozen"),
+      }).toEqual({ done: false, unsettled: true, wayOut: true, described: false });
+      expect({ file, entry }).toEqual({ file: FROZEN, entry: null });
+    },
+  );
 
   test("local control: a local open at a removed target with no file left opens", async () => {
     const e = env();

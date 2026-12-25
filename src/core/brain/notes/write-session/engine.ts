@@ -22,10 +22,9 @@
  *     audit event through the existing log chokepoint.
  */
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
-import { atomicWriteFileSync } from "../../../fs-atomic.ts";
+import { FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
 import type { NotesBindingPort } from "../note-walk.ts";
 import type { RuleCallerPort } from "../../../rules/index.ts";
@@ -40,10 +39,11 @@ import { BRAIN_LOG_EVENT_KIND } from "../../../paths/index.ts";
 import { createWriteSession, readWriteSession, saveWriteSession } from "./store.ts";
 import { heldPanelDefaultNameAtReach } from "./panel-target.ts";
 import {
+  assertUnsettledFileAtReach,
   buildCorrectionPrompt,
   inspectExistingTarget,
-  storeTargetNeverHeld,
-  storeTargetText,
+  sessionTargetAt,
+  storeTargetRefusal,
   validateArtifact,
   validateTargetPath,
   writeSessionLaneRefusal,
@@ -57,6 +57,8 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
+import { heldInStore } from "../../../store/lane-entry-store.ts";
+import { withLaneLock, writeLaneText } from "../../../store/lane-pages.ts";
 import {
   KEEP_PRIVATE_PART,
   assertKeepsPrivateParts,
@@ -123,7 +125,7 @@ export function sessionTargetWithheld(
   readable: ((rel: string) => boolean) | undefined,
 ): boolean {
   if (readable === undefined || readable(targetPath)) return false;
-  return inspectExistingTarget(vault, targetPath) !== null;
+  return sessionTargetAt(vault, join(vault, targetPath)).kind !== "free";
 }
 
 /**
@@ -144,19 +146,13 @@ export function openArtifactSession(
   input: OpenArtifactSessionInput,
 ): WriteSessionEnvelope {
   requireDeviceIdReader(input?.readDeviceId, "openArtifactSession");
-  const targetErrors = validateTargetPath(input.targetPath);
-  if (targetErrors.length > 0) {
-    throw new WriteSessionRequestError(
-      `target rejected: ${targetErrors[0]!.message}`,
-      targetErrors,
-    );
-  }
+  assertTargetAccepted(vault, input.targetPath);
   // Below local reach a session is never opened on a target the store
   // holds in `private`: refused with the fixed answer before it exists.
   assertLaneWriteAtReach(vault, [join(vault, input.targetPath)]);
   assertSessionTargetReadable(vault, input.targetPath, input.readable);
   if (input.intent === "overwrite") {
-    assertKeepsPrivateParts(targetText(vault, join(vault, input.targetPath)) ?? "", "");
+    assertKeepsPrivateParts(sessionTargetAt(vault, join(vault, input.targetPath)).read() ?? "", "");
   }
   const now = resolveNow(input.now);
   const schemaType = input.schemaType?.trim() || null;
@@ -255,6 +251,7 @@ export function submitToSession(
   // become one since the open) refuses with the fixed answer before any
   // record of this submit - a failed attempt or the parked step - is saved.
   assertLaneWriteAtReach(vault, [join(vault, session.targetPath)]);
+  assertUnsettledFileAtReach(vault, join(vault, session.targetPath));
 
   // Collision guard runs at COMMIT time, not just open time: the target
   // may have appeared between open and submit (another device, another
@@ -263,15 +260,7 @@ export function submitToSession(
     ...validateArtifactForSession(vault, session, input.artifact, input.policy),
   ];
   if (session.intent === "create" && inspectExistingTarget(vault, session.targetPath) !== null) {
-    errors.push(
-      Object.freeze({
-        code: "target-exists",
-        path: "target",
-        message:
-          `${session.targetPath} already exists; reopen the session with overwrite or merge intent ` +
-          "(or abandon)",
-      }),
-    );
+    errors.push(targetExists(session.targetPath));
   }
 
   if (errors.length > 0) {
@@ -356,6 +345,16 @@ export function sessionEnvelope(
 }
 
 // ----- Shared internals (panel module reuses these) -------------------------
+
+/** Refuse, before a session exists, a target no commit of it could write. */
+export function assertTargetAccepted(vault: string, targetPath: string): void {
+  const errors = validateTargetPath(targetPath);
+  const unnamed = errors.length > 0 ? null : storeTargetRefusal(vault, targetPath);
+  const all = unnamed === null ? errors : Object.freeze([unnamed]);
+  if (all.length > 0) {
+    throw new WriteSessionRequestError(`target rejected: ${all[0]!.message}`, all);
+  }
+}
 
 export function resolveNow(now: string | undefined): string {
   if (now === undefined) return new Date().toISOString();
@@ -464,6 +463,29 @@ export function recordFailedAttempt(
   return sessionEnvelope(corrected);
 }
 
+/** The refusal of a `create` whose target is taken. */
+function targetExists(targetPath: string): WriteSessionError {
+  return Object.freeze({
+    code: "target-exists",
+    path: "target",
+    message:
+      `${targetPath} already exists; reopen the session with overwrite or merge intent ` +
+      "(or abandon)",
+  });
+}
+
+/** A refusal that leaves the session as it is, so the same submit can be sent again. */
+function targetUnsettled(targetPath: string): WriteSessionRequestError {
+  const message =
+    `a file lies at ${targetPath} that may be the only copy of its text: the brain store has not ` +
+    "certainly taken it in, or the file or a part of the store cannot be read; nothing was " +
+    "written. Run `o2b brain migrate-store`, which takes the file in or names what is in the " +
+    "way, and submit again";
+  return new WriteSessionRequestError(message, [
+    Object.freeze({ code: "target-unsettled", path: "target", message }),
+  ]);
+}
+
 /** Validated commit + terminal bookkeeping (artifact and panel share it). */
 export function commitArtifact(
   vault: string,
@@ -513,41 +535,36 @@ export function commitArtifact(
       now,
     );
   }
-  // A target the store holds is occupied by its store entry, never by a
-  // file left at its path, and a merge reads that entry's text (design R3).
-  // A target the store never held is judged by the file at its path, as
-  // before (code review of packages 1 to 5, finding 8).
-  const read = storeTargetText(vault, absolute);
-  const stored = read === null && storeTargetNeverHeld(vault, absolute) ? undefined : read;
-  if (
-    session.intent === "create" &&
-    (stored === undefined ? existsSync(absolute) : stored !== null)
-  ) {
-    return recordFailedAttempt(
-      vault,
-      session,
-      [
-        Object.freeze({
-          code: "target-exists",
-          path: "target",
-          message:
-            `${session.targetPath} already exists; reopen the session with overwrite or merge intent ` +
-            "(or abandon)",
-        }),
-      ],
-      now,
-    );
-  }
   const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
-  mkdirSync(dirname(absolute), { recursive: true });
-  const held = targetText(vault, absolute);
-  if (session.intent === "merge" && held !== null) {
-    const existing = held.replace(/\s+$/u, "");
-    const merged = `${existing}\n\n<!-- o2b:ws-merge ${session.id} -->\n\n${body}`;
-    atomicWriteFileSync(absolute, merged);
-  } else {
-    assertKeepsPrivateParts(held ?? "", body, KEEP_PRIVATE_PART.write);
-    atomicWriteFileSync(absolute, body);
+  // Read, joined and written in one turn, so of two sessions on this machine
+  // the second sees what the first committed.
+  const commit = (): boolean => {
+    const target = sessionTargetAt(vault, absolute);
+    assertUnsettledFileAtReach(vault, absolute, target);
+    if (target.kind === "unsettled") throw targetUnsettled(session.targetPath);
+    const held = target.read();
+    if (session.intent === "create" && held !== null) return false;
+    let text = body;
+    if (session.intent === "merge" && held !== null) {
+      const mark = `<!-- o2b:ws-merge ${session.id} -->`;
+      text = `${held.replace(/\s+$/u, "")}\n\n${mark}\n\n${body}`;
+    } else assertKeepsPrivateParts(held ?? "", body, KEEP_PRIVATE_PART.write);
+    // Through the page store of the lanes: the page is an entry of the store
+    // where this machine keeps its pages there, and a file elsewhere, so the
+    // lists and the search that read the lane find it on both.
+    writeLaneText(vault, absolute, text, { exclusive: session.intent === "create" });
+    return true;
+  };
+  let committed: boolean;
+  try {
+    committed = heldInStore(vault, absolute) ? withLaneLock(vault, absolute, commit) : commit();
+  } catch (exc) {
+    if (session.intent !== "create" || !(exc instanceof FileAlreadyExistsError)) throw exc;
+    // Another writer took the target since the check above.
+    committed = false;
+  }
+  if (!committed) {
+    return recordFailedAttempt(vault, session, [targetExists(session.targetPath)], now);
   }
   const done: WriteSessionRecord = Object.freeze({
     ...session,
@@ -560,13 +577,6 @@ export function commitArtifact(
   saveWriteSession(vault, done);
   auditTerminal(vault, done, now);
   return sessionEnvelope(done);
-}
-
-/** The text a commit onto `absolute` would replace or add to: the store's, else the file's. */
-function targetText(vault: string, absolute: string): string | null {
-  const read = storeTargetText(vault, absolute);
-  if (read !== undefined && (read !== null || !storeTargetNeverHeld(vault, absolute))) return read;
-  return existsSync(absolute) ? readFileSync(absolute, "utf8") : null;
 }
 
 /**
@@ -618,6 +628,10 @@ function assertCommitTargetGoverned(
     });
     throw new WriteSessionRequestError(error.message, [error]);
   }
+  // A session opened before the pages moved into the store may name a path
+  // no entry of it can have.
+  const unnamed = storeTargetRefusal(vault, targetPath);
+  if (unnamed !== null) throw new WriteSessionRequestError(unnamed.message, [unnamed]);
   const bindingRefusal = policy.checkWriteBinding(vault, targetPath, configPath);
   if (bindingRefusal !== null) {
     const error = Object.freeze({

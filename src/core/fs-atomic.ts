@@ -79,14 +79,19 @@ export interface AtomicWriteOptions {
   /**
    * Compare-before-write. When set, the target must still hold exactly these
    * bytes (a string) or still be absent (`null`), checked before the temp
-   * file is made and again right before the rename; otherwise the write
+   * file is made and again right before each attempt at the rename;
+   * otherwise the write
    * throws {@link FileDriftError} and the target is left untouched. An empty
    * string and an absent file are different states. `undefined` (the
    * default) keeps the unconditional overwrite.
    *
-   * The window between the final re-read and `rename(2)` stays open: it is
-   * the same advisory window `skipIfUnchanged` has, and closing it needs an
-   * OS lock that vault sync tools do not honour.
+   * With `null` the finished file is linked into place, so a file made at
+   * any moment before that is never replaced. Where no hard link can be made
+   * the rename takes its place, and a file made between the last look and
+   * that rename is replaced. For a string the window between the
+   * final re-read and `rename(2)` stays open: it is the same advisory window
+   * `skipIfUnchanged` has, and closing it needs an OS lock that vault sync
+   * tools do not honour.
    */
   readonly expectBefore?: string | null;
   /**
@@ -576,15 +581,23 @@ export function atomicWriteFileSync(
       if (owner !== undefined && fstatSync(fd).uid === 0) tryChown(fd, owner.uid, owner.gid);
     },
     (tmpPath) => {
-      // Re-read right before the rename: the temp write and fsync are the
-      // slow part, and an edit that landed during them must not be lost.
-      if (expected !== undefined) assertExpectedBefore(target, expected);
+      if (expected === null) {
+        opts.beforeRename?.();
+        assertExpectedBefore(target, expected);
+        try {
+          if (linkedInto(tmpPath, target)) return;
+        } catch (err) {
+          if (!isFileDrift(err)) throw err;
+          // A name that is a link to nothing counts as absent, and is replaced.
+          assertExpectedBefore(target, expected);
+        }
+      }
       // POSIX `rename(2)` is atomic and clobbers an existing target — that's
       // exactly the "overwrite" semantic we want. No exclusivity guarantee.
       // Windows `MoveFileEx(REPLACE_EXISTING)` is too, once no reader holds
-      // the target; renameWithRetry waits that out, and asks `beforeRename`
-      // again before each attempt.
-      renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
+      // the target; the retry waits that out, and looks again before each
+      // attempt.
+      renameOverExpected(tmpPath, target, expected, opts.retry, opts.beforeRename);
     },
     opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 0o644,
     undefined,
@@ -635,15 +648,35 @@ export function atomicCopyFileSync(
     copy,
     (tmpPath) => {
       if (expected === null && linkedInto(tmpPath, target)) return;
-      renameWithRetry(tmpPath, target, {}, () => {
-        if (expected !== undefined) assertExpectedBefore(target, expected);
-      });
+      renameOverExpected(tmpPath, target, expected);
     },
     opts.mode ?? accessOf(target) ?? 0o644,
     undefined,
     opts.exactMode,
   );
   return written.digest("hex");
+}
+
+/**
+ * {@link renameWithRetry} over a target that still holds `expected`. It is
+ * read again right before every attempt: the temp write, the fsync and the
+ * wait of a retry are the slow part, and an edit that landed during them
+ * must not be lost. The read is a part of the attempt, so a Windows sharing
+ * violation it meets is waited out like one of the rename.
+ */
+function renameOverExpected(
+  tmpPath: string,
+  target: string,
+  expected: string | null | undefined,
+  seams: RenameRetrySeams = {},
+  beforeAttempt?: () => void,
+): void {
+  const rename = seams.rename ?? renameSync;
+  const lookAndRename = (from: string, to: string): void => {
+    if (expected !== undefined) assertExpectedBefore(to, expected);
+    rename(from, to);
+  };
+  renameWithRetry(tmpPath, target, { ...seams, rename: lookAndRename }, beforeAttempt);
 }
 
 /**

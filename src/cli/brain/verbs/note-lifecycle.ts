@@ -184,14 +184,6 @@ function renderText(res: NoteLifecycleResult): string {
   const where = res.to === null ? res.from : `${res.from} -> ${res.to}`;
   const mode = res.applied ? res.action : `${res.action} (plan)`;
   const refs = res.references;
-  // A half-applied rename is the one outcome an operator must not scroll
-  // past, so it gets its own line naming every file that kept the old
-  // spelling - not a count, because the remedy is per file.
-  const split =
-    refs.rewriteFailures.length === 0
-      ? ""
-      : `  NOT rewritten (still naming ${res.from}):\n` +
-        refs.rewriteFailures.map((f) => `    ${f.path}: ${f.reason}\n`).join("");
   // The cascade's two lists are printed IN FULL and separately, not
   // counted. An operator authorising a multi-file delete has to be able
   // to read every path that will go and every path that will not, and a
@@ -211,7 +203,7 @@ function renderText(res: NoteLifecycleResult): string {
     `${refs.filesRewritten} rewritten (basename: ${refs.basename})\n` +
     renderUnread(refs) +
     cascade +
-    split +
+    renderNotRewritten(res) +
     `  recoverability: ${res.recoverability.state}` +
     (res.recoverability.blockers.length > 0 ? ` (${res.recoverability.blockers.join(", ")})` : "") +
     "\n" +
@@ -223,6 +215,20 @@ function renderText(res: NoteLifecycleResult): string {
     `; refresh: ${refs.refresh}` +
     (refs.refreshReason === null ? "" : ` (${refs.refreshReason})`) +
     `; next: ${commandForGivenConfig(refs.index.nextCommand)}`
+  );
+}
+
+/**
+ * A half-applied rename is the one outcome an operator must not scroll
+ * past, so it gets its own line naming every file that kept the old
+ * spelling - not a count, because the remedy is per file.
+ */
+function renderNotRewritten(res: NoteLifecycleResult | FolderLifecycleResult): string {
+  const failures = res.references.rewriteFailures;
+  if (failures.length === 0) return "";
+  return (
+    `  NOT rewritten (still naming ${res.from}):\n` +
+    failures.map((f) => `    ${f.path}: ${f.reason}\n`).join("")
   );
 }
 
@@ -274,6 +280,7 @@ function renderFolderText(res: FolderLifecycleResult): string {
     `  inbound references: ${refs.inboundFiles.length} file(s) of ${refs.filesScanned} scanned, ` +
     `${refs.filesRewritten} rewritten (basename: ${refs.basename})\n` +
     renderUnread(refs) +
+    renderNotRewritten(res) +
     `  recoverability: ${res.recoverability.state}` +
     (res.recoverability.blockers.length > 0 ? ` (${res.recoverability.blockers.join(", ")})` : "") +
     "\n" +
@@ -370,9 +377,11 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
         // file arm below reads.
         refreshConfigPath: config,
       });
-      if (flags["json"] === true) okJson(renderFolderJson(res));
+      // A folder of which a note stayed behind was not moved.
+      const whole = res.moveFailures.length === 0;
+      if (flags["json"] === true) okJson({ ok: whole, ...renderFolderJson(res) });
       else ok(renderFolderText(res));
-      return 0;
+      return whole ? 0 : 1;
     }
     const res = await noteLifecycle(
       vault,

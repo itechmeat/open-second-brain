@@ -3,6 +3,8 @@
 - [x] 1.1 Extend the model row `laterMachineWaitsForCut`, its traces, properties and seeded fault, before the code.
 - [x] 1.2 Tell the id of a vault in one place and let every import and `o2b brain init` ask it.
 - [x] 1.3 Wait for a migration that began elsewhere, and name the way out for each wait.
+- [x] 1.4 Leave open what a log that arrived in part says of an import, and end the line a crash cut in a machine's own log.
+- [x] 1.5 Wait for a machine whose log ends inside a line that may be the snapshot of a migration, with a text and a way out of its own.
 - [x] 2.1 Keep `o2b index`, `o2b brain init` and `o2b brain migrate-store` from making a `Brain/` folder beside a store that holds the brain.
 - [x] 2.2 Report `store-set-aside`, `store-not-connected` and `store-unreadable` in the doctor, each with its next step.
 - [x] 3.1 Open the search index for a read without creating it, and again after a swap.

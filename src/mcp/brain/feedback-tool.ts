@@ -47,7 +47,7 @@ import type {
 import { contextVault, type ServerContext, openRulePolicy } from "../tool-contract.ts";
 import { refuseAgentClaim } from "./agent-claim.ts";
 import { ownerQuoteOfSession } from "./owner-quote.ts";
-import { coerceStr, coerceIsoDate } from "../coerce.ts";
+import { coerceStr, coerceExactIsoDate } from "../coerce.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 
@@ -310,7 +310,7 @@ export async function toolBrainFeedback(
   // force-confirmed preference stay stamped at the real write moment
   // (`now`) so the audit chronology is not rewritten. Absent →
   // byte-identical to the historical wall-clock path.
-  const eventTime = coerceIsoDate(args, "event_time");
+  const eventTime = coerceExactIsoDate(args, "event_time");
   // Optional client idempotency key (C1 / t_213f356b): forwarded to the
   // signal writer so a retried / double-delivered feedback call dedupes
   // instead of appending a second signal. Absent → historical behaviour.

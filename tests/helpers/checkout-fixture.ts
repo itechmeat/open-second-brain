@@ -1,7 +1,6 @@
 /** A git repository in a temp folder with a remote, a branch and one commit, for tests of recorded checkouts. */
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { devNull } from "node:os";
 
 export const FIXTURE_REMOTE = "https://user:secret-token@forge.example/owner-name/app-one.git";
 export const FIXTURE_BRANCH = "feat/unreleased-idea";
@@ -17,16 +16,23 @@ export const FIXTURE_PRIVATE_PARTS = Object.freeze([
 
 const IDENTITY = ["-c", "user.name=A", "-c", "user.email=a@example.org"];
 
+/**
+ * An empty settings file, in the one spelling git knows on every platform: git for Windows takes
+ * `/dev/null`, and refuses the device path `os.devNull` gives there.
+ */
+const NO_SETTINGS = "/dev/null";
+
 /** Neither the settings of the person who runs the tests nor a repository a git hook names. */
 function fixtureEnv(): NodeJS.ProcessEnv {
   const own = Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"));
-  return { ...Object.fromEntries(own), GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1" };
+  return { ...Object.fromEntries(own), GIT_CONFIG_GLOBAL: NO_SETTINGS, GIT_CONFIG_NOSYSTEM: "1" };
 }
 
 export function git(dir: string, ...args: ReadonlyArray<string>): string {
   return execFileSync("git", ["-C", dir, ...IDENTITY, ...args], {
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
+    // What git says of a failure is in the error the test shows.
+    stdio: ["ignore", "pipe", "pipe"],
     env: fixtureEnv(),
   }).trim();
 }

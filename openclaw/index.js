@@ -321,9 +321,19 @@ function atomicWriteFileSync(path, contents, opts = {}) {
     if (owner !== undefined && fstatSync(fd).uid === 0)
       tryChown(fd, owner.uid, owner.gid);
   }, (tmpPath) => {
-    if (expected !== undefined)
+    if (expected === null) {
+      opts.beforeRename?.();
       assertExpectedBefore(target, expected);
-    renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
+      try {
+        if (linkedInto(tmpPath, target))
+          return;
+      } catch (err) {
+        if (!isFileDrift(err))
+          throw err;
+        assertExpectedBefore(target, expected);
+      }
+    }
+    renameOverExpected(tmpPath, target, expected, opts.retry, opts.beforeRename);
   }, opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 420, undefined, opts.exactMode);
   return true;
 }
@@ -351,12 +361,18 @@ function atomicCopyFileSync(source, target, opts = {}) {
   withTempFile(target, copy, (tmpPath) => {
     if (expected === null && linkedInto(tmpPath, target))
       return;
-    renameWithRetry(tmpPath, target, {}, () => {
-      if (expected !== undefined)
-        assertExpectedBefore(target, expected);
-    });
+    renameOverExpected(tmpPath, target, expected);
   }, opts.mode ?? accessOf(target) ?? 420, undefined, opts.exactMode);
   return written.digest("hex");
+}
+function renameOverExpected(tmpPath, target, expected, seams = {}, beforeAttempt) {
+  const rename = seams.rename ?? renameSync;
+  const lookAndRename = (from, to) => {
+    if (expected !== undefined)
+      assertExpectedBefore(to, expected);
+    rename(from, to);
+  };
+  renameWithRetry(tmpPath, target, { ...seams, rename: lookAndRename }, beforeAttempt);
 }
 function linkedInto(tmpPath, target) {
   try {
@@ -405,6 +421,17 @@ function fileMatchesExpected(target, expected) {
 function assertExpectedBefore(target, expected) {
   if (!fileMatchesExpected(target, expected))
     throw new FileDriftError(target);
+}
+function isFileDrift(err) {
+  let current = err;
+  for (let depth = 0;depth < CAUSE_WALK_LIMIT; depth += 1) {
+    if (typeof current !== "object" || current === null)
+      return false;
+    if (current.code === FILE_DRIFT_CODE)
+      return true;
+    current = current.cause;
+  }
+  return false;
 }
 function atomicWriteText(path, candidate, opts = {}) {
   opts.validate?.(candidate);
@@ -476,7 +503,7 @@ function withTempFile(target, contents, commit, access, flushDir, exactMode = fa
     throw err;
   }
 }
-var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, REMOVE_TREE_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", NAME_MAX_BYTES = 255;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, REMOVE_TREE_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", CAUSE_WALK_LIMIT = 8, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   HOST_FILE_WRITE = Object.freeze({
     followLink: true,
@@ -906,7 +933,7 @@ function declaresVisibilityUnclearly(raw, block = matchFrontmatterBlock(raw)) {
     if (sign === undefined && !item?.startsWith("?"))
       continue;
     const key = spelled.toLowerCase();
-    const value = rest?.trim() ?? "";
+    const value = valueOf(key, rest);
     if (key !== "visibility" && value !== "" && !unclearValue(key, value))
       continue;
     if (block === null || item !== undefined || sign !== ":")
@@ -969,9 +996,16 @@ function closedHead(lines, from = 0) {
     const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());
     if (declared === null || declared[5] === undefined)
       return false;
-    const [key, value] = [declared[4].toLowerCase(), declared[6].trim()];
+    const key = declared[4].toLowerCase();
+    const value = valueOf(key, declared[6]);
     return value === "" ? !listsPlainValues(key, at + 1) : unclearValue(key, value);
   });
+}
+function valueOf(key, rest) {
+  const value = rest?.trim() ?? "";
+  if (!value.startsWith("#"))
+    return value;
+  return unclearValue(key, value.replace(/[#\\]/g, " ")) ? value : "";
 }
 function unclearValue(key, value) {
   if (STRUCTURED_VALUE_RE.test(value))
@@ -2776,7 +2810,7 @@ function isOperatorOnlySetting(word) {
   const name = given.startsWith(SETTING_NAME_PREFIX) ? given.slice(SETTING_NAME_PREFIX.length) : given;
   return OPERATOR_ONLY_SETTINGS.has(name) || OPERATOR_ONLY_BLOCKS.has(name.split(".", 1)[0]);
 }
-var STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_STATE_DIR = "stores", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, OPERATOR_ONLY_SETTINGS, OPERATOR_ONLY_BLOCKS, SETTING_NAME_PREFIX = "brain.", OWNER_STATEMENT_FLAG = "--as-owner", OWNER_CALL_HELP, OWNER_VERBS, OWNER_VERB_SWITCHES, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json";
+var STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_STATE_DIR = "stores", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, OPERATOR_ONLY_SETTINGS, OPERATOR_ONLY_BLOCKS, SETTING_NAME_PREFIX = "brain.", OWNER_STATEMENT_FLAG = "--as-owner", OWNER_CALL_HELP, OWNER_VERBS, OWNER_VERB_SWITCHES, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", DERIVED_FIELDS;
 var init_constants = __esm(() => {
   AUTHORITIES = Object.freeze(["human", "agent", "model"]);
   EVIDENCE_RESULTS = Object.freeze(["applied", "violated", "outdated"]);
@@ -2919,6 +2953,20 @@ var init_constants = __esm(() => {
     SIGNAL_KIND,
     LOG_EVENT_KIND,
     LEDGER_ROW_KIND
+  ]);
+  DERIVED_FIELDS = Object.freeze([
+    "status",
+    "confirmed_at",
+    "last_evidence_at",
+    "applied_count",
+    "violated_count",
+    "confidence",
+    "confidence_value",
+    "evidenced_by",
+    "contradicted_by",
+    "lifecycle",
+    "revision",
+    "content_hash"
   ]);
 });
 
@@ -11637,15 +11685,18 @@ function releaseReporting(lockTarget, release) {
     } catch {}
   }
 }
-var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, releaseReported, RELEASE_REPORTED_MAX = 256;
+var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, heldNotes, releaseReported, RELEASE_REPORTED_MAX = 256;
 var init_local_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
   init_fs_lock();
+  init_fs();
   init_lock_wait_allowance();
   init_store_engine();
+  init_store_paths();
   ABANDONED_WRITE_TEMP_MS = 10 * STORE_LOCK_STALE_MS;
   sweptTemps = new Set;
+  heldNotes = new Set;
   releaseReported = new Set;
 });
 
@@ -13985,13 +14036,16 @@ function preferenceRecordAuthority(record) {
   return copiedFrom(record)?.authority ?? recordAuthority(record);
 }
 function foldOrder(a, b) {
-  const ka = orderKey(a);
-  const kb = orderKey(b);
+  const ka = foldPlace(a);
+  const kb = foldPlace(b);
   return compareHlc(ka.hlc, kb.hlc) || (ka.device === kb.device ? 0 : ka.device < kb.device ? -1 : 1) || ka.copy - kb.copy || compareRecords(a, b);
 }
-function orderKey(record) {
+function foldPlace(record) {
   const from = copiedFrom(record);
   return from !== null ? { hlc: from.at, device: from.device, copy: -1 } : { hlc: parseHlc(record.hlc), device: record.device, copy: 0 };
+}
+function inFoldOrder(prepared) {
+  return prepared.some((record) => copiedFrom(record) !== null) ? prepared.toSorted(foldOrder) : prepared;
 }
 function offeredFields(record) {
   const all = Object.entries(record.body["fields"]);
@@ -14010,7 +14064,7 @@ function endsRetirement(offer, retirement) {
   if (typeof fields["unconfirmed_until"] !== "string")
     return false;
   const created = secondOf(fields["created_at"]);
-  const retired = Math.floor(orderKey(retirement.record).hlc.physical / 1000);
+  const retired = Math.floor(foldPlace(retirement.record).hlc.physical / 1000);
   return created !== null && created >= retired;
 }
 function holderOf(offers, name) {
@@ -14126,8 +14180,7 @@ function zeroCounters() {
   return Object.fromEntries(PREFERENCE_COUNTER_FIELDS.map((name) => [name, 0]));
 }
 function foldPreferences(input) {
-  const { records: prepared } = prepareRecords(withoutVoidedRepairs([...input]));
-  const records = prepared.some((r) => copiedFrom(r) !== null) ? prepared.toSorted(foldOrder) : prepared;
+  const records = inFoldOrder(prepareRecords(withoutVoidedRepairs([...input])).records);
   const existence = new RegisterSet;
   const fields = new RegisterSet;
   const fieldNames = new Map;
@@ -16023,7 +16076,7 @@ function openLegacyEngineHandle(args) {
     awaitProcessLock: (target) => waitForRelocation(dirname29(target)),
     processId: process.pid,
     ...storeWriteAdmission(),
-    nextRecordId: (physicalMs) => newUlid(physicalMs),
+    nextRecordId: (physicalMs) => newUlid(Math.min(physicalMs, entry.now())),
     onShardAppended: () => entry.afterShard?.()
   };
   return openStore(context);

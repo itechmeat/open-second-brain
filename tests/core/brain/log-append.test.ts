@@ -12,6 +12,7 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -24,7 +25,7 @@ import { join } from "node:path";
 
 import { verifyLogChain } from "../../../src/core/audit/log-chain.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
-import { appendLogEvent, LOG_CHAIN_FIELDS } from "../../../src/core/brain/log.ts";
+import { appendLogEvent, endTornLogLine, LOG_CHAIN_FIELDS } from "../../../src/core/brain/log.ts";
 import { logJsonlPath, logPath } from "../../../src/core/brain/paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 
@@ -72,6 +73,19 @@ function jsonlLines(): string[] {
 }
 
 describe("log append", () => {
+  test("a torn last line is ended once, and a shard that is gone is not made again", () => {
+    append(0);
+    const path = logJsonlPath(vault, DATE);
+    const whole = readFileSync(path, "utf8");
+    appendFileSync(path, '{"ts":"2026-06-01T10');
+    endTornLogLine(vault, path);
+    endTornLogLine(vault, path);
+    expect(readFileSync(path, "utf8")).toBe(`${whole}{"ts":"2026-06-01T10\n`);
+    rmSync(path);
+    endTornLogLine(vault, path);
+    expect(existsSync(path)).toBe(false);
+  });
+
   test("the hash chain stays valid over many appends", () => {
     const count = 300;
     for (let i = 0; i < count; i++) append(i);

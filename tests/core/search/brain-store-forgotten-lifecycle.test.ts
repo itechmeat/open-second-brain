@@ -182,7 +182,7 @@ test("a signal tombstoned after the build leaves the index, and comes back when 
 
 test("a tombstoned preference is not found, and is again once its status moves on", async () => {
   const local = fx.open(LOCAL_DEVICE);
-  const set = (preference: string, principle: string, status: string, at: number): string =>
+  const set = (preference: string, fields: Record<string, string>, at: number): string =>
     appendRecord(
       local,
       {
@@ -190,12 +190,16 @@ test("a tombstoned preference is not found, and is again once its status moves o
         stream: "events",
         kind: "preference-set",
         agent: "t",
-        body: { authority: "agent", preference, fields: { principle, status } },
+        body: { authority: "agent", preference, fields },
       },
       { now: () => at },
     ).record.id;
-  const live = set("pref-live", "Plover dune review rule", "confirmed", T0);
-  const gone = set("pref-gone", "Plover dune push rule", "tombstoned", T0 + 1000);
+  const live = set("pref-live", { principle: "Plover dune review rule", status: "confirmed" }, T0);
+  const gone = set(
+    "pref-gone",
+    { principle: "Plover dune push rule", status: "tombstoned" },
+    T0 + 1000,
+  );
   const config = fx.config();
   await reindexVault(config);
   const paths = await found(config, "plover dune");
@@ -204,11 +208,10 @@ test("a tombstoned preference is not found, and is again once its status moves o
 
   // A later set that moves the status off `tombstoned` carries no mark of
   // its own: the catch-up still brings the preference's records back.
-  const back = set("pref-gone", "Plover dune push rule", "confirmed", T0 + 9000);
+  const back = set("pref-gone", { status: "confirmed" }, T0 + 9000);
   await catchUpBrainStore(config, { force: true });
-  const again = await found(config, "plover dune");
-  expect(again).toContain(storeRecordPath("shared", gone));
-  expect(again).toContain(storeRecordPath("shared", back));
+  expect(await found(config, "plover dune")).toContain(storeRecordPath("shared", gone));
+  expect(await indexed(config, back)).toBe(true);
 });
 
 test("a search refuses a signal its index still holds once the entity reader shows it tombstoned", async () => {
@@ -863,7 +866,6 @@ test("a fold read with a gap in a shard neither revives, removes nor settles", a
   await catchUpBrainStore(config, { force: true });
   // A read that cannot see the tombstone does not bring the signal back.
   expect(await indexed(config, id)).toBe(false);
-  // Search shows no fold record while the gap lasts.
   expect(await found(config, "smew reservoir")).not.toContain(storeRecordPath("shared", id));
 });
 
@@ -880,16 +882,17 @@ test.skipIf(CHMOD_CANNOT_DENY)(
       body: { text: "Another decision" },
     });
     const store = fx.config().brainStore!;
-    expect(storeRecordVisibility(store)).not.toBeNull();
+    const eventsGap = (): boolean | undefined => storeRecordVisibility(store)?.gaps.has("events");
+    expect(eventsGap()).toBe(false);
     // Warm: the same answer from the cache.
-    expect(storeRecordVisibility(store)).not.toBeNull();
+    expect(eventsGap()).toBe(false);
     chmodSync(remote, 0o000);
     try {
-      expect(storeRecordVisibility(store)).toBeNull();
+      expect(eventsGap()).toBe(true);
     } finally {
       chmodSync(remote, 0o644);
     }
-    expect(storeRecordVisibility(store)).not.toBeNull();
+    expect(eventsGap()).toBe(false);
   },
 );
 

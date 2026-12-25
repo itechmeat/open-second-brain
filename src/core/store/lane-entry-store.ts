@@ -13,9 +13,12 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
+import { isSyncConflictName } from "../brain/ledger-shards.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
+import { privateWithheld } from "./caller-reach.ts";
+import { TOMBSTONE } from "./fold.ts";
 import {
   laneFoldIncomplete,
   laneStoreFold,
@@ -24,9 +27,13 @@ import {
 } from "./lane-fold-cache.ts";
 import { laneNameRefusal, lanePlaceOf } from "./lane-paths.ts";
 import {
+  foldLaneEntries,
+  isLaneEntryId,
+  LANE_ENTRY_KIND,
   laneEntryKey,
   laneEntryRecord,
   laneEntryRemoveRecord,
+  migratedMark,
   STANDING_RULE_LANE,
   type LaneEntryValue,
 } from "./lane-records.ts";
@@ -38,11 +45,14 @@ import {
   renderLaneText,
 } from "./lane-raw.ts";
 import { opaqueFields } from "./operation-privacy.ts";
-import { isPrivateFrontmatter } from "./private-page.ts";
+import { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
+import { protectionStore } from "./read/protection-store.ts";
+import { readStreamRecords } from "./read/stream-read.ts";
 import { rowNamesPrivatePage } from "./reference-privacy.ts";
 import { storeOnlyMode } from "./store-only.ts";
+import { DEVICE_SWITCHED_KIND, MIGRATION_STREAM, switchesAround } from "./switch-facts.ts";
 import type { Authority } from "./constants.ts";
-import type { StorePartition } from "../store-engine/index.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { authorityFromOrigin, type DualWriteRecord } from "./dual-write.ts";
 import { strongerAuthority } from "./lane-authority.ts";
 
@@ -510,3 +520,86 @@ export function laneTextLandsPrivate(
  * included, which the legacy writer also writes as it is) as text.
  */
 export { laneTextParts } from "./lane-raw.ts";
+
+// ----- A file at a lane path the store holds no page for -------------------------
+
+/**
+ * Why no page of the store can stand at the `Brain/`-relative path
+ * `brainRel`, or `null` when one can: the path is no lane entry's, its
+ * entry id is one no record may carry, or it is the name a sync tool gives
+ * a conflict copy, which the import leaves out.
+ */
+export function laneTargetRefusal(brainRel: string): string | null {
+  const refusal = laneNameRefusal(brainRel);
+  if (refusal !== null) return refusal;
+  const { lane, entry } = lanePlaceOf(brainRel)!;
+  if (!isLaneEntryId(entry)) {
+    return (
+      `${JSON.stringify(entry)} is no entry name of the lane ${lane} (a relative path of one ` +
+      "line, not too long, without a drive prefix or a backslash)"
+    );
+  }
+  return isSyncConflictName(entry.split("/").at(-1)!)
+    ? "it is the name of a sync tool's conflict copy, which the store never takes in"
+    : null;
+}
+
+/**
+ * Whether the import of late writes passes over the file at `path`, so the
+ * store decides alone what the page there is: the store took this very text
+ * in from a file before. A text a run imported counts by its fields and text,
+ * as the journal of the import does. A copy a machine wrote beside its file
+ * counts byte for byte, and only for a file not dated in the future, over
+ * which whatever is written now stays the later one. Any doubt answers no: a
+ * file or a part of the store that cannot be read, its switch records included.
+ */
+export function fileTakenIn(vault: string, path: string): boolean {
+  const store = protectionStore(undefined, { needShared: true });
+  if (store === null || foldIncomplete()) return false;
+  let text: string;
+  let page: ReturnType<typeof laneTextParts>;
+  let writtenAt: number;
+  try {
+    text = readFileSync(path, "utf8");
+    page = laneTextParts(path, text);
+    writtenAt = statSync(path).mtimeMs;
+  } catch {
+    return false;
+  }
+  const { lane, entry } = placeOf(vault, path);
+  const pages = STORE_PARTITIONS.filter((partition) => store.partitions.has(partition)).map(
+    (partition) =>
+      readStreamRecords(
+        store.root,
+        partition,
+        { stream: "events" },
+        {
+          keep: ({ kind, body }) =>
+            kind === LANE_ENTRY_KIND && body["lane"] === lane && body["entry"] === entry,
+        },
+      ),
+  );
+  const settings = readStreamRecords(store.root, "shared", { stream: MIGRATION_STREAM });
+  if ([...pages, settings].some(({ unreadable }) => unreadable.length > 0)) return false;
+  const around = switchesAround(settings.records);
+  const raw = rawToKeep(path, text, page.fields, page.body);
+  const versions = foldLaneEntries(pages.flatMap(({ records }) => records)).entries;
+  return (versions.get(laneEntryKey(lane, entry))?.history ?? []).some(({ record, value }) => {
+    if (value === TOMBSTONE) return false;
+    if (migratedMark(record) !== null) return sameEntry(value, page.fields, page.body, value.raw);
+    return (
+      around(record).last?.kind !== DEVICE_SWITCHED_KIND &&
+      sameEntry(value, page.fields, page.body, raw) &&
+      writtenAt <= Date.now()
+    );
+  });
+}
+
+/**
+ * Whether a caller below local reach may not be told of the file at `path`,
+ * of which the store may hold nothing: it is marked private, or cannot be
+ * read. The store holds no record the reach guard of a lane write could judge.
+ */
+export function leftFileWithheld(path: string): boolean {
+  return privateWithheld() && isPrivatePageFile(path);
+}
