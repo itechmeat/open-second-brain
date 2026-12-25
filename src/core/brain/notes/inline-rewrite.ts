@@ -86,6 +86,8 @@ export async function rewriteMarkers(path: string, ops: ReadonlyArray<RewriteOp>
   }
 }
 
+const withoutCr = (line: string): string => (line.endsWith("\r") ? line.slice(0, -1) : line);
+
 /** Read the note, annotate each marker of `ops` that still stands, write it. */
 function annotate(path: string, ops: ReadonlyArray<RewriteOp>): void {
   const original = readFileSync(path, "utf8");
@@ -105,6 +107,9 @@ function annotate(path: string, ops: ReadonlyArray<RewriteOp>): void {
     }
     if (op.marker.shape === "inline") {
       const line = lines[idx]!;
+      // Another writer moved the marker since it was discovered: this line may
+      // be a marker nobody has read yet.
+      if (withoutCr(line) !== withoutCr(op.marker.originText)) continue;
       // Replace the leading sigil with the current one and `✓ [[id]]` —
       // preserve any leading whitespace.
       const replaced = line.replace(SIGIL_RE, `${MARKER_SIGIL}✓ [[${op.signalId}]]`);

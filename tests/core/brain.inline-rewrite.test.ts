@@ -75,6 +75,15 @@ test("a note another writer holds is not annotated", async () => {
   expect(readFileSync(path, "utf8")).toContain("[[sig-x]]");
 });
 
+test("a marker that moved since it was found is left, and so is the one in its place", async () => {
+  const text = "@o2b feedback negative topic=t principle=p\n";
+  const [marker] = discoverMarkers(text);
+  const moved = `@o2b feedback positive topic=new principle=q\n${text}`;
+  const path = writeTmp("note.md", moved);
+  await rewriteMarkers(path, [{ marker: marker!, signalId: "sig-x" }]);
+  expect(readFileSync(path, "utf8")).toBe(moved);
+});
+
 describe("rewriteMarkers (block form)", () => {
   test("flips info-string o2b → o2b-checked and prepends '<!-- @o2b✓ [[id]] -->'", async () => {
     const path = writeTmp(
