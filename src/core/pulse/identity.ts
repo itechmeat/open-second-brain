@@ -29,7 +29,7 @@
  * to nothing is outside projects too. No working directory is no group.
  */
 
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 import { scopedRuleKey, writerSessionKey } from "../text/index.ts";
@@ -205,11 +205,11 @@ export function pulseGoneProjectOf(
   host: PulsePlaceHost,
 ): { readonly project: PulseProject; readonly earlier: PulseProjectIdentity | null } {
   requireOperationFacts(host, PLACE_HOST, "pulseGoneProjectOf");
-  const place = goneProjectPlaceOf(recorded, vault, placeOptions(host));
-  return {
-    project: pulsePlaceOf(place).project,
-    earlier: pulseEarlierProjectOf(recorded.folder, vault, host),
-  };
+  const { project } = pulsePlaceOf(goneProjectPlaceOf(recorded, vault, placeOptions(host)));
+  const { folder } = recorded;
+  // From a folder that is gone the walk would end in whatever repository encloses it.
+  const earlier = existsSync(folder) ? earlierProjectOf(canonical(folder), project, host) : null;
+  return { project, earlier };
 }
 
 const placeOptions = (host: PulsePlaceHost) => ({

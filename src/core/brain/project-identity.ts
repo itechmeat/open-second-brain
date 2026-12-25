@@ -42,12 +42,16 @@
  */
 
 import { realpathSync, statSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { readOwnRegularFile } from "../fs/index.ts";
-import { isPathInside } from "../fs/index.ts";
-import { repositoryRoot } from "../fs/index.ts";
+import {
+  isNoProjectFolder,
+  isPathInside,
+  readOwnRegularFile,
+  repositoryRoot,
+  systemTempRoots,
+} from "../fs/index.ts";
 import { linkedPointersAbove } from "../paths/index.ts";
 import { scopedRuleKey } from "../text/index.ts";
 
@@ -79,9 +83,6 @@ export interface ProjectIdentityOptions {
   readonly tempRoots?: ReadonlyArray<string>;
 }
 
-/** The temp roots of this process's system. */
-export const systemTempRoots = (): ReadonlyArray<string> => [tmpdir(), "/tmp", "/var/tmp"];
-
 /** The largest git `config` read, in bytes. */
 const CONFIG_MAX_BYTES = 256 * 1024;
 
@@ -92,12 +93,6 @@ function real(path: string): string {
   } catch {
     return resolve(path);
   }
-}
-
-function samePath(a: string, b: string): boolean {
-  const ra = real(a);
-  const rb = real(b);
-  return isPathInside(ra, rb, process.platform) && isPathInside(rb, ra, process.platform);
 }
 
 function isDirectory(path: string): boolean {
@@ -299,12 +294,11 @@ export function refusedFolder(
   vault: string | null,
   options: Omit<ProjectIdentityOptions, "configPaths">,
 ): boolean {
-  const path = real(folder);
-  if (dirname(path) === path) return true;
-  if (samePath(path, options.homeDir ?? homedir())) return true;
-  const temps = options.tempRoots ?? systemTempRoots();
-  if (temps.some((t) => samePath(path, t))) return true;
-  return vault !== null && isPathInside(path, real(vault), process.platform);
+  return isNoProjectFolder(folder, {
+    homeDir: options.homeDir ?? homedir(),
+    tempRoots: options.tempRoots ?? systemTempRoots(),
+    vault,
+  });
 }
 
 /**
@@ -376,8 +370,12 @@ export function goneProjectPlaceOf(
   options: ProjectIdentityOptions,
 ): ProjectPlace | null {
   const { folder, via, name } = recorded;
-  if (isDirectory(folder)) return projectPlaceOf(folder, vault, options);
-  if (name === undefined || refusedFolder(folder, vault, options)) return null;
+  const isThere = isDirectory(folder);
+  if (isThere && via !== "repository") return projectPlaceOf(folder, vault, options);
+  if (refusedFolder(folder, vault, options)) return null;
+  // No link applied to the folder that is gone, so none above the main folder names it now.
+  if (isThere) return projectPlaceOf(folder, null, options);
+  if (name === undefined) return null;
   const key = scopedRuleKey(name);
   return key === null ? null : { identity: { key, name, via }, root: folder };
 }

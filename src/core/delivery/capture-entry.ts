@@ -24,7 +24,13 @@ import { createHash, randomBytes } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 
-import { readOwnRegularFile, repositoryRoot } from "../fs/index.ts";
+import {
+  isNoProjectFolder,
+  type NoProjectPlaces,
+  readOwnRegularFile,
+  repositoryRoot,
+  systemTempRoots,
+} from "../fs/index.ts";
 import {
   beginsWithDreamSessionLine,
   type ConfigPathEnv,
@@ -434,13 +440,18 @@ function projected(
 const GIT_CONFIG_MAX_BYTES = 256 * 1024;
 const NAMED_ELSEWHERE_RE = /^\s*\[\s*(?:remote|include)/im;
 
-/** The project of the real folder `dir`, whose links to `vault` count. */
+/** The project of the real folder `dir`, whose links to the vault of `places` count. */
 function projectAt(
   dir: string,
-  vault: string | null,
+  places: NoProjectPlaces,
   configPaths: ReadonlyArray<string>,
 ): RecordedProject | undefined {
-  const link = vault === null ? undefined : linkedPointersAbove(dir, vault, configPaths)[0];
+  const link =
+    places.vault === null
+      ? undefined
+      : linkedPointersAbove(dir, places.vault, configPaths).find(
+          (above) => !isNoProjectFolder(above.dir, places),
+        );
   if (link !== undefined) {
     const { project } = link.pointer;
     return project === null
@@ -485,7 +496,8 @@ export function recordedPlaceOf(
   } catch {
     // Not there: walked as it is written.
   }
-  const project = projectAt(dir, serving, configPaths);
+  const places = { homeDir: source.home, tempRoots: systemTempRoots(), vault: serving };
+  const project = projectAt(dir, places, configPaths);
   return {
     ...(vault === null ? {} : { vault }),
     ...(project === undefined ? {} : { project }),

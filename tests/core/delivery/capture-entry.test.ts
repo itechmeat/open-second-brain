@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { goneProjectPlaceOf } from "../../../src/core/brain/project-identity.ts";
@@ -550,6 +550,17 @@ describe("the place of an event", () => {
       expect(placeOf(worktree, { ...env, VAULT_DIR: vault })).toEqual({ project: named });
       expect(placeOf(worktree, { ...env, VAULT_DIR: "/another" }).project).toMatchObject({
         name: "main",
+      });
+    }));
+
+  test("a linked home folder names the vault, and the project is the repository's below it", () =>
+    withFolders(({ repository, worktree, vault, env, link }) => {
+      const home = dirname(repository);
+      link(home);
+      const at = recordedPlaceOf(worktree, { ...processDirsEnv(), env, home });
+      expect(at).toEqual({
+        vault,
+        project: { folder: repository, via: "repository", name: "main" },
       });
     }));
 
