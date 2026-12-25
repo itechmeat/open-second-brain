@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9477200 bytes
-# Maximum unpacked size: 32661373 bytes
+# Maximum packed size: 9579530 bytes
+# Maximum unpacked size: 33001768 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -46,7 +46,9 @@ hooks/lib/outdated-session.ts
 hooks/lib/process-ceiling.ts
 hooks/lib/pulse-ask-check.ts
 hooks/lib/pulse-watch-start.ts
+hooks/lib/resume-reads.ts
 hooks/lib/session-state.ts
+hooks/lib/settled-writes.ts
 hooks/lib/standing-block.ts
 hooks/lib/stdin.ts
 hooks/lib/stop-advisory-handover.ts
@@ -63,6 +65,7 @@ hooks/pulse-session-end.ts
 hooks/recall-inject.ts
 hooks/reground-deliver.ts
 hooks/session-capture.ts
+hooks/session-resume.ts
 hooks/stop-advisory-deliver.ts
 hooks/stop-log-guardrail.ts
 hooks/subagent-inject.ts
@@ -131,6 +134,7 @@ src/cli/bootstrap/targets.ts
 src/cli/bootstrap/token-cli.ts
 src/cli/brain.ts
 src/cli/brain/bench-host.ts
+src/cli/brain/checkout.ts
 src/cli/brain/help-text.ts
 src/cli/brain/helpers.ts
 src/cli/brain/query-render.ts
@@ -713,6 +717,7 @@ src/core/brain/notes/note.ts
 src/core/brain/notes/open.ts
 src/core/brain/notes/page-meta/page-id.ts
 src/core/brain/notes/pending/pending-lanes.ts
+src/core/brain/notes/pending/settlement.ts
 src/core/brain/notes/pending/staged-reach.ts
 src/core/brain/notes/prompt-prefix.ts
 src/core/brain/notes/record-reads.ts
@@ -1381,6 +1386,12 @@ src/core/project-history/partner/codegraph-health.ts
 src/core/project-history/partner/codegraph-report.ts
 src/core/project-history/partner/codegraph.ts
 src/core/project-history/project-manifests.ts
+src/core/project-history/resume/block.ts
+src/core/project-history/resume/drift.ts
+src/core/project-history/resume/facts.ts
+src/core/project-history/resume/line.ts
+src/core/project-history/resume/records.ts
+src/core/project-history/resume/snapshot.ts
 src/core/pulse/adopt.ts
 src/core/pulse/append-order.ts
 src/core/pulse/ask-prose.ts
@@ -2264,6 +2275,7 @@ src/core/view/recover.ts
 src/core/view/render.ts
 src/core/view/retire.ts
 src/core/view/rule-pages.ts
+src/core/view/start-pass.ts
 src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
 src/core/view/topic-pages.ts
