@@ -6,7 +6,7 @@
  * hooks file that still names three commands.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
@@ -52,6 +52,8 @@ const { emitRecallTelemetry } = await openSearch().recallTelemetry();
 /** The lock in the board's folder that ending the lines of a session takes. */
 const BOARD_LOCK = "refresh";
 const WORKER = { args: ["--worker"] };
+/** How long the strictest host lets the hook of an end run. */
+const HOST_END_MS = 3_000;
 const DEVICE = "dev-a";
 const GAP = "tide tables";
 
@@ -167,6 +169,10 @@ function hold(lock: string, label: string): () => void {
 const holdBoard = (at: CaptureMachine): (() => void) =>
   hold(join(storeOf(at).deviceStateDir, PULSE_STATE_DIR, BOARD_LOCK), "board lock");
 
+const workerPid = (at: CaptureMachine): number =>
+  (JSON.parse(readFileSync(join(at.outbox, "locks", "worker.holder"), "utf8")) as { pid: number })
+    .pid;
+
 describe("one command at the end of a session", () => {
   test("the worker writes the line, ends the board's lines and promotes the gaps", async () => {
     const at = machine();
@@ -191,6 +197,33 @@ describe("one command at the end of a session", () => {
     const at = machine();
     const inline = { env: { OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0" } };
     expect(seenByHost(await runHook(at, end(at), inline))).toEqual(SILENT);
+    expect(whole(at)).toEqual(ONCE);
+  });
+
+  test("a store that is held as long as the hook runs: the hook is back in three seconds, the line follows", async () => {
+    const at = machine();
+    const release = hold(clockFilePath(storeOf(at).deviceStateDir, DEVICE), "store lock");
+    const { ms, ...seen } = await runHook(at, end(at));
+    expect(seen).toEqual(SILENT);
+    expect(ms).toBeLessThan(HOST_END_MS);
+    expect(events(at)).toEqual([]);
+    release();
+    expect(await waitFor(() => settled(at))).toBe(true);
+    expect(whole(at)).toEqual(ONCE);
+  });
+
+  test("a worker killed between the parts: the next one does the rest, and the line stays one", async () => {
+    const at = machine();
+    const release = holdBoard(at);
+    await runHook(at, end(at));
+    expect(await waitFor(() => events(at).length > 0)).toBe(true);
+    process.kill(workerPid(at), "SIGKILL");
+    await processesEnded(at.env);
+    expect(waitingIn(at.outbox)).toEqual([expect.stringMatching(/-a1\.json$/)]);
+    expect(whole(at)).toEqual({ events: ["SessionEnd"], shown: ["ending", "staying"], gaps: [] });
+    release();
+    await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toEqual([]);
     expect(whole(at)).toEqual(ONCE);
   });
 
