@@ -137,10 +137,18 @@ export class LeftFileNotes {
     };
   }
 
-  /** A person is told of these files: the next run does not name them again. */
+  /**
+   * A person is told of the files of the report: the next run does not name
+   * them again. One a stopped removal has moved away was in no report.
+   */
   named(): void {
-    const told = [...new Set([...this.notes.told, ...this.notes.older])].toSorted();
-    this.write({ ...this.notes, older: [], private: [], told });
+    const { older_than_store: older = [], kept_private: kept = [] } = this.report();
+    this.write({
+      ...this.notes,
+      older: this.notes.older.filter((file) => !older.includes(file)),
+      private: this.notes.private.filter((file) => !kept.includes(file)),
+      told: [...new Set([...this.notes.told, ...older])].toSorted(),
+    });
   }
 
   private write(notes: LeftFiles): void {
