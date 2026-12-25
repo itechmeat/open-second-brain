@@ -783,6 +783,58 @@ for (const platform of PLATFORMS) {
       expect(existsSync(join(machine.state, "start.json"))).toBe(true);
     });
 
+    test("a manager that answers no question about the server is never taken for one that has none", async () => {
+      expect(await http("start")).toBe(0);
+      const answered = machine.manager.run.bind(machine.manager);
+      let failsAfter = 0;
+      machine.manager.run = (argv) => {
+        const about = argv[2] === "show" || (argv[1] === "print" && argv[2]!.endsWith(NAMES.label));
+        if (!about || failsAfter-- > 0) return answered(argv);
+        return { exitCode: 1, stdout: "", stderr: "Connection timed out" };
+      };
+      machine.out.length = 0;
+      expect(await http("status")).toBe(1);
+      expect(machine.out).toEqual([]);
+      expect(machine.err.join("\n")).toContain("may still run");
+      expect(checkNetworkMcp(machine.host)).toMatchObject({ ok: false });
+      expect(await http("stop")).toBe(1);
+      expect(await http("restart")).toBe(1);
+      expect(machine.manager.pid).toBe(1001);
+      // At the first question, and at one after the server was asked to end.
+      machine.manager.drainLooks = 50;
+      for (const looks of [0, 2]) {
+        failsAfter = looks;
+        const kept = await removeNetworkServer(machine.host);
+        expect(kept.stillRuns).toBe(true);
+        expect(kept.lines.join("\n")).toContain("are kept");
+        expect(existsSync(machine.recordPath)).toBe(true);
+        expect(machine.manager.pid).toBe(1001);
+      }
+    });
+
+    test("a start that loses against another one leaves the record of the winner", async () => {
+      const answered = machine.manager.run.bind(machine.manager);
+      let raced = false;
+      machine.manager.run = (argv) => {
+        const answer = answered(argv);
+        const about = argv[2] === "show" || (argv[1] === "print" && argv[2]!.endsWith(NAMES.label));
+        if (about && !raced) {
+          // The other start wins right after this one saw that nothing runs.
+          raced = true;
+          machine.manager.loaded = true;
+          machine.manager.pid = 1001;
+          machine.record({ pid: 1001, arguments: ["--port=7901"] });
+        }
+        return answer;
+      };
+      expect(await http("start")).toBe(1);
+      expect(machine.err.join("\n")).toContain("pid 1001, http://127.0.0.1:7858/");
+      const record = JSON.parse(readFileSync(machine.recordPath, "utf8")) as {
+        arguments: string[];
+      };
+      expect(record.arguments).toEqual(["--port=7901"]);
+    });
+
     test("uninstall keeps the files of a server it cannot stop", async () => {
       machine.record({ pid: process.pid });
       machine.manager.answers = false;

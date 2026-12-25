@@ -234,10 +234,25 @@ export function thisMcpHttpHost(): McpHttpHost {
 // The service manager
 // ---------------------------------------------------------------------------
 
+/**
+ * The manager did not say whether the server runs, by an error or a time
+ * limit. Never taken for a server that is not there: its files would go
+ * while it runs.
+ */
+class NoAnswer extends Error {
+  constructor() {
+    super(
+      "the service manager did not answer, so the background network server may still run; look " +
+        "again with `o2b mcp http status`",
+    );
+  }
+}
+
 /** The user's service manager, as far as this command needs it. */
 interface Manager {
   /** Whether it answers for this user. */
   available(): boolean;
+  /** What it says of the service; throws {@link NoAnswer} when it says nothing. */
   state(): NetworkServiceState;
   /** Start the service; the manager's words when it refuses. */
   start(service: NetworkServiceStart): string | null;
@@ -269,8 +284,12 @@ function systemdManager(host: McpHttpHost): Manager {
   const systemctl = (...args: string[]) => runner.run(["systemctl", "--user", ...args]);
   return {
     available: () => systemctl("show-environment").exitCode === 0,
-    state: () =>
-      parseSystemdState(systemctl("show", `--property=${SYSTEMD_STATE_PROPERTIES}`, unit).stdout),
+    state: () => {
+      // A unit systemd does not know is an answer too, with exit 0.
+      const shown = systemctl("show", `--property=${SYSTEMD_STATE_PROPERTIES}`, unit);
+      if (shown.exitCode !== 0) throw new NoAnswer();
+      return parseSystemdState(shown.stdout);
+    },
     start: (service) =>
       refusalOf(runner.run(systemdRunCommand({ ...service, unit: host.names.unit }))),
     stop: () => refusalOf(systemctl("stop", "--no-block", unit)),
@@ -363,6 +382,9 @@ export function renderNetworkServerAgent(
 /** What `launchctl bootout` answers while the end is under way. */
 const LAUNCHD_IN_PROGRESS = 36;
 
+/** What `launchctl print` answers for an agent launchd does not know. */
+const LAUNCHD_NO_SERVICE = 113;
+
 function launchdManager(host: McpHttpHost): Manager {
   const { runner } = host;
   const files = networkServerFiles(host.dirs, host.names);
@@ -374,7 +396,11 @@ function launchdManager(host: McpHttpHost): Manager {
     available: () => host.uid !== null && runner.run(["launchctl", "print", domain]).exitCode === 0,
     state: () => {
       const printed = runner.run(["launchctl", "print", service]);
-      return parseLaunchdState(printed.exitCode === 0 ? printed.stdout : null);
+      if (printed.exitCode === 0) return parseLaunchdState(printed.stdout);
+      const unknown =
+        printed.exitCode === LAUNCHD_NO_SERVICE || /could not find service/i.test(printed.stderr);
+      if (!unknown) throw new NoAnswer();
+      return parseLaunchdState(null);
     },
     start: (input) => {
       ensureFolder(files.folder);
@@ -655,8 +681,6 @@ async function bringUp(
   const files = networkServerFiles(host.dirs, host.names);
   const forget = (): void => removeFiles(host, "log", ...(again ? (["start"] as const) : []));
   writeDefinition(host, definition);
-  // What an earlier run left must not be taken for this one's by a later restart.
-  rmSync(files.record, { force: true });
   const refusal = manager.start({
     command,
     arguments: ["mcp", "http", "serve", ...definition.arguments],
@@ -691,6 +715,9 @@ async function bringUp(
     }
     return 0;
   }
+  // What an earlier run left must not be taken for this one's by a later restart. Not removed
+  // before the start: another start may have won meanwhile, and the record would be its server's.
+  rmSync(files.record, { force: true });
   const said = await lastLineOf(host, manager, state);
   if (state.running) {
     // Alive, but it said nobody where it listens: it is not left behind.
@@ -996,21 +1023,32 @@ const USAGE =
   "  status [--json]\n" +
   "  logs [--lines <n>] [--follow]";
 
-/** `run`, with an error of a file as one line that says what runs. */
-async function withFileErrors(host: McpHttpHost, run: () => Promise<number>): Promise<number> {
+/** What runs, in the words of an error line. */
+function whatRuns(host: McpHttpHost): string {
+  try {
+    const state = managerOf(host)?.state();
+    return state?.running === true
+      ? `the background network server (pid ${state.pid ?? "unknown"}) still runs`
+      : "no background network server runs";
+  } catch (err) {
+    if (err instanceof NoAnswer) return err.message;
+    throw err;
+  }
+}
+
+/** `run`, with an error of a file or a silent manager as one line that says what runs. */
+async function inOneLine(host: McpHttpHost, run: () => number | Promise<number>): Promise<number> {
   try {
     return await run();
   } catch (err) {
+    if (err instanceof NoAnswer) {
+      host.err(`o2b mcp http: ${err.message}`);
+      return 1;
+    }
     if (!(err instanceof Error) || typeof (err as { syscall?: unknown }).syscall !== "string") {
       throw err;
     }
-    const state = managerOf(host)?.state();
-    host.err(
-      `o2b mcp http: ${err.message}; ` +
-        (state?.running === true
-          ? `the background network server (pid ${state.pid ?? "unknown"}) still runs`
-          : "no background network server runs"),
-    );
+    host.err(`o2b mcp http: ${err.message}; ${whatRuns(host)}`);
     return 1;
   }
 }
@@ -1024,9 +1062,9 @@ export async function cmdMcpHttp(
   const [verb, ...rest] = argv;
   switch (verb) {
     case "start":
-      return await withFileErrors(host, () => start(rest, ops, host));
+      return await inOneLine(host, () => start(rest, ops, host));
     case "status":
-      return status(rest, host);
+      return await inOneLine(host, () => status(rest, host));
     case "logs":
       return await logs(rest, host);
     case "serve":
@@ -1035,7 +1073,7 @@ export async function cmdMcpHttp(
     case "restart": {
       const { positional } = parseFlags(rest, {});
       if (positional.length > 0) throw new CliError(`o2b mcp http ${verb} takes no argument`);
-      return await withFileErrors(host, () => (verb === "stop" ? stop(host) : restart(ops, host)));
+      return await inOneLine(host, () => (verb === "stop" ? stop(host) : restart(ops, host)));
     }
     default:
       host.err(USAGE);
@@ -1054,7 +1092,13 @@ export function checkNetworkMcp(host: McpHttpHost = thisMcpHttpHost()): CheckRes
   if (manager === null || !manager.available()) {
     return { name, ok: true, message: "the service manager of this user does not answer" };
   }
-  const readout = readoutOf(host, manager);
+  let readout: NetworkServerReadout;
+  try {
+    readout = readoutOf(host, manager);
+  } catch (err) {
+    if (err instanceof NoAnswer) return { name, ok: false, message: err.message };
+    throw err;
+  }
   if (!readout.running) {
     const ended = readout.last_end === null ? "" : `; the last one ended: ${readout.last_end}`;
     return { name, ok: true, message: `no background network server runs${ended}` };
@@ -1123,13 +1167,19 @@ export async function removeNetworkServer(
       return { lines, stillRuns: true };
     }
   } else {
-    const state = manager.state();
-    if (state.running) {
-      if (!(await takeDown({ ...host, out: say, err: say }, manager, state))) {
-        return { lines, stillRuns: true };
+    try {
+      const state = manager.state();
+      if (state.running) {
+        if (!(await takeDown({ ...host, out: say, err: say }, manager, state))) {
+          return { lines, stillRuns: true };
+        }
+      } else if (state.loaded) {
+        manager.clear();
       }
-    } else if (state.loaded) {
-      manager.clear();
+    } catch (err) {
+      if (!(err instanceof NoAnswer)) throw err;
+      say(`${err.message}; its files and the machine-local config folder are kept`);
+      return { lines, stillRuns: true };
     }
   }
   removeFiles(host);

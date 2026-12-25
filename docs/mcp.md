@@ -4791,7 +4791,8 @@ format characters), when it contains NUL, or when it exceeds the cap.
   digest without such a preference or retired record: its line, its
   count and its most-applied entry go, and the pack's top-K walk skips
   it. A remote caller always gets that render, stamped with the file's
-  `generated_at`; a local caller with no owner scope still gets the
+  `generated_at`, or with the time of the call when its token may only
+  read; a local caller with no owner scope still gets the
   file's own bytes. `brain_brief` `view="digest"`, the
   `o2b://digest/latest` resource and the `o2b://lessons` resource do the
   same for the activity and lessons digests: such a record, its rows,

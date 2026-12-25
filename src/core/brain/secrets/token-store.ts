@@ -676,7 +676,9 @@ function withLimits(record: McpTokenRecord, change: McpTokenLimitChange): McpTok
 
 /** The limits of a record as an audit row states them, an absent one by what it means. */
 function auditedLimits(record: McpTokenRecord): Record<string, unknown> {
-  return { access: record.access ?? "write", expires_at: record.expires_at ?? null };
+  // Only an absent access means writing; any other value that is not known only reads.
+  const access = record.access === undefined ? "write" : record.access;
+  return { access, expires_at: record.expires_at ?? null };
 }
 
 function mintMaterial(): string {

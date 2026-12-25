@@ -277,6 +277,22 @@ describe("a map whose only token was revoked", () => {
   });
 });
 
+test("the audit row of a token whose stored access is null does not say that it writes", () => {
+  mint();
+  const map = JSON.parse(readFileSync(path, "utf8"));
+  map.version = 2;
+  map.tokens[NAME].access = null;
+  writeFileSync(path, JSON.stringify(map));
+  limit({ expiresAt: END });
+  const dir = join(vault, "Brain", "log", "secret-custody");
+  const text = readdirSync(dir)
+    .map((file) => readFileSync(join(dir, file), "utf8"))
+    .join("");
+  const row = text.split("\n").find((line) => line.includes("mcp_token_limited"))!;
+  expect(row).toContain(END);
+  expect(row).not.toContain("write");
+});
+
 test("a limit leaves one audit row with its values and never the material", () => {
   const { tokenMaterial } = mint();
   limit({ access: "read", expiresAt: END });
