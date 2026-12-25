@@ -101,7 +101,7 @@ Every record has this shape:
 Fields:
 
 - `v`: format version of the record, an integer. This document describes version 1.
-- `id`: the record id, a ULID (26 Crockford base32 characters, uppercase). Unique across all machines without coordination. Its time part is the physical part of `hlc` or, when the clock of the store stood ahead of the writing machine's own (see the clock rules), the time of that machine: the smaller of the two. A reader that compares a record with the modification time of a file takes this time. It orders no records.
+- `id`: the record id, a ULID (26 Crockford base32 characters, uppercase). Unique across all machines without coordination. Its time part is the physical part of `hlc` or, when the clock of the store stood ahead of the writing machine's own (see the clock rules), the time of that machine: the smaller of the two. A reader that compares a record with the modification time of a file takes this time. It is no clock to order records by: the id only breaks ties after `hlc` and `device` (see "Order and folds").
 - `hlc`: the record's hybrid logical clock stamp, `<physical_ms>.<counter>`: milliseconds since the Unix epoch, a dot, and a counter. Both parts are non-negative integers without leading zeros.
 - `device`: the id of the device that wrote the record. It matches the device segment of the shard path.
 - `agent`: the identity of the agent that wrote the record: a non-empty, single-line string of at most 200 characters.
@@ -299,10 +299,10 @@ Record kinds are defined by the stream and the feature that writes them. Kinds t
 
 Kinds of the mutable-entity folds, with their bodies (fields marked optional may be absent):
 
-- `preference-set`: `{ "authority", "preference": "<id>", "fields": { "<name>": <json>, ... } }`, written to `events`. Proposes a value for each named field (lowercase words joined by underscores) and that the preference exists.
+- `preference-set`: `{ "authority", "preference": "<id>", "fields": { "<name>": <json>, ... }, "acted_by": "<authority>" (optional) }`, written to `events`. `acted_by` stands on an imported earlier version (see "Lane entries"). Proposes a value for each named field (lowercase words joined by underscores) and that the preference exists.
 - `preference-remove`: `{ "authority", "preference": "<id>" }`, written to `events`. The tombstone of a preference.
 - `preference-evidence`: `{ "preference": "<id>", "result": "applied" | "violated" | "outdated", "artifact": "<reference>" (optional), "merged_from": "<record id>" (optional), "at": "<ISO-8601>" (optional) }`, written to `events`. One application of a preference; it carries no authority. `at` is when the rule was applied (a record written before it existed is placed by the physical part of its clock). A merge copies each evidence record of the dropped preference to the kept one with `merged_from` naming the copied record, so a merge retried after a partial run copies each record once.
-- `pinned-set`: `{ "authority", "content": "<text>" }`, written to `events`. Replaces the pinned context.
+- `pinned-set`: `{ "authority", "content": "<text>", "acted_by": "<authority>" (optional) }`, written to `events`; `acted_by` as on `preference-set`. Replaces the pinned context.
 - `pinned-clear`: `{ "authority" }`, written to `events`. The tombstone of the pinned context.
 - `setting-set`: `{ "authority", "key": "<key>", "value": <json, not null> }`, written to `settings` in `shared`.
 - `setting-unset`: `{ "authority", "key": "<key>" }`, written to `settings` in `shared`. The tombstone of a setting.
