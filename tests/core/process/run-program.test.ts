@@ -81,7 +81,8 @@ describe("runProgram", () => {
       {
         program: batch,
         args: ["two words"],
-        env: { ...childEnv(dir), COMSPEC: "cmd.exe" },
+        // Nothing of this process: on Windows it has a `ComSpec` of its own.
+        env: { COMSPEC: "cmd.exe" },
         deadline: Date.now() + 20_000,
         platform: "win32",
       },
