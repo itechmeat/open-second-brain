@@ -11,7 +11,7 @@ import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as boardRead from "../../../src/core/board/read.ts";
@@ -33,6 +33,7 @@ import { switchDevice } from "./store-only/fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let env: StoreEnv | undefined;
@@ -361,4 +362,50 @@ describe("the transcript path index under its lock (review round 1, findings 3 a
     });
     expect(readSessionPaths(home).sessions["s"]).toEqual({ path: S, at: "2026-06-02T11:00:00Z" });
   });
+
+  const named = (e: StoreEnv) =>
+    captureSessionLifecycleEvent(e.vault, handed("s", S), {
+      searchOperations,
+      stampReads,
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+      protectToOwner: restrictToOwner,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      eventId: "e1",
+    });
+
+  test("an event of the outbox waits for a held lock, and only for that", async () => {
+    const { e, storeId, home } = switchedEnv("o2b-lifecycle-paths-named-");
+    mkdirSync(join(sessionPathsPath(storeId), ".."), { recursive: true, mode: 0o700 });
+    const release = acquireDirLock(sessionPathsLockTarget(storeId), {
+      staleMs: 60_000,
+      budgetMs: 0,
+      label: "test lock",
+      remedy: "none",
+    });
+    expect(await named(e)).toMatchObject({ refused: true, line: "written" });
+    release();
+    expect(await named(e)).toMatchObject({ refused: false, recorded: "event" });
+    expect(readSessionPaths(home).sessions["s"]?.path).toBe(S);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a folder that takes no index holds no event of the outbox: the index is a cache",
+    async () => {
+      const { e, storeId } = switchedEnv("o2b-lifecycle-paths-denied-");
+      const folder = join(sessionPathsPath(storeId), "..");
+      mkdirSync(folder, { recursive: true, mode: 0o700 });
+      chmodSync(folder, 0o500);
+      try {
+        expect(await named(e)).toMatchObject({ refused: false, line: "written" });
+        expect(existsSync(sessionPathsPath(storeId))).toBe(false);
+      } finally {
+        chmodSync(folder, 0o700);
+      }
+    },
+  );
 });

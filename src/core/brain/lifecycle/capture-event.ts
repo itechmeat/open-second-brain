@@ -17,7 +17,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../store/local-lock.ts";
+import { acquireDirLock, refusedByBusyLock, STORE_LOCK_STALE_MS } from "../../store/local-lock.ts";
 import {
   sessionPathsFolderRefused,
   sessionPathsLockTarget,
@@ -122,8 +122,10 @@ export async function captureNamedEvent<Result extends { readonly event: string 
     keepPath: (home, record, stands) => {
       if (record() || stands()) return;
       const cause = pathRefusal(home);
-      if (cause !== null) tell(cause);
-      else record();
+      if (cause === null) record();
+      // Only a held lock is worth a repeat: the index is a cache, and a
+      // folder that takes none must hold neither this event nor the next.
+      else if (refusedByBusyLock(cause)) tell(cause);
     },
   };
 
