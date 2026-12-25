@@ -134,6 +134,7 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **A page of the live explorer that fails to load no longer shows source code.** With Bun older than 1.5 the browser got an error page with file names and lines.
 - **A damaged board snapshot no longer stops the pulse refresh.** It counts as no snapshot, and the next refresh writes a fresh one.
 - **A git history longer than one run is read whole.** `o2b brain git ingest` passed over commits when more had arrived than one run reads (1000 by default). It now says how many are left, `remaining_commits` in the JSON, and the next run reads them. An ordinary run also finds the commits an earlier version passed over.
+- **A client the HTTP server refuses reads why.** `o2b mcp --transport http` closed the connection before the rest of a refused request had arrived, so a client with a wrong key could report a broken connection in place of 401, on Windows above all. The answer now goes out at once, and the connection stays until the request is in, for one second at most.
 
 ### Changed
 
