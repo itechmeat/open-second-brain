@@ -45,7 +45,7 @@ export function isPrivatePageFile(path: string, vault: string | null): boolean {
 }
 
 /** Whether the file at `path` is one of a private skill of `vault`. */
-function isInPrivateSkill(path: string, vault: string | null): boolean {
+export function isInPrivateSkill(path: string, vault: string | null): boolean {
   return vault !== null && insideWithheldSkill(vault)(path);
 }
 

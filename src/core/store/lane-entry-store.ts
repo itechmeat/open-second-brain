@@ -11,9 +11,10 @@
  */
 
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import { isSyncConflictName } from "../brain/ledger-shards.ts";
+import { SKILL_FILE_NAME } from "../brain/path-constants.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
@@ -45,7 +46,7 @@ import {
   renderLaneText,
 } from "./lane-raw.ts";
 import { opaqueFields } from "./operation-privacy.ts";
-import { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
+import { isInPrivateSkill, isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
 import { protectionStore } from "./read/protection-store.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
 import { rowNamesPrivatePage } from "./reference-privacy.ts";
@@ -94,7 +95,7 @@ function placeOf(vault: string, path: string): { lane: string; entry: string } {
   return place;
 }
 
-function isLaneEntryPath(vault: string, path: string): boolean {
+export function isLaneEntryPath(vault: string, path: string): boolean {
   return insideBrain(vault, path) && lanePlaceOf(brainRelOf(vault, path)) !== null;
 }
 
@@ -400,6 +401,29 @@ export function isPrivateEntry(
   );
 }
 
+/** Whether the live entry of `fold` at `path` lives in `private` or reserves it by its fields. */
+export function entryReservedInFold(vault: string, fold: LaneFolded, path: string): boolean {
+  const place = insideBrain(vault, path) ? lanePlaceOf(brainRelOf(vault, path)) : null;
+  if (place === null) return false;
+  const key = laneEntryKey(place.lane, place.entry);
+  const value = fold.entries.get(key);
+  return value !== undefined && (fold.privateKeys.has(key) || isPrivateFrontmatter(value.fields));
+}
+
+/**
+ * Whether the page at `path` is one of a private skill, which marks every file
+ * of its folder and the folders below: by the `SKILL.md` files of the vault, or
+ * by those `fold` holds as entries, whose files may be gone.
+ */
+export function laneFileOfPrivateSkill(vault: string, fold: LaneFolded, path: string): boolean {
+  if (!insideBrain(vault, path)) return false;
+  if (isInPrivateSkill(path, vault)) return true;
+  for (let dir = dirname(path); insideBrain(vault, dir); dir = dirname(dir)) {
+    if (entryReservedInFold(vault, fold, join(dir, SKILL_FILE_NAME))) return true;
+  }
+  return false;
+}
+
 export function entryRecord(
   vault: string,
   path: string,
@@ -492,7 +516,8 @@ export function storedEntryPrivate(vault: string, path: string, configPath?: str
 /**
  * Whether the lane entry a writer is about to write at `path` with `text`
  * lives in `private` once written: the entry there does or reserves it,
- * the legacy page there reserves it, or the judge every lane write applies
+ * the legacy page there reserves it, the page is one of a private skill
+ * ({@link laneFileOfPrivateSkill}), or the judge every lane write applies
  * ({@link isPrivateEntry}) finds the text private. A writer that, in the
  * same operation, writes a second record carrying facts of the entry runs
  * that write under this verdict, decided before either is written (design
@@ -508,7 +533,10 @@ export function laneTextLandsPrivate(
     if (legacyPagePrivate(vault, path, configPath) || storedEntryPrivate(vault, path, configPath))
       return true;
     const { fields, body } = laneTextParts(path, text);
-    return isPrivateEntry(vault, fields, body, rawToKeep(path, text, fields, body), configPath);
+    return (
+      laneFileOfPrivateSkill(vault, wholeLaneStoreFold(configPath), path) ||
+      isPrivateEntry(vault, fields, body, rawToKeep(path, text, fields, body), configPath)
+    );
   } catch {
     return true;
   }

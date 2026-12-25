@@ -70,6 +70,7 @@ import {
   heldInStore,
   insideBrain,
   isPrivateEntry,
+  laneFileOfPrivateSkill,
   legacyPagePrivate,
   livesInPrivate,
   lanePagesInStore,
@@ -734,6 +735,7 @@ export function moveLanePage(
   const isPrivate =
     livesInPrivate(value) ||
     storedEntryPrivate(vault, to) ||
+    laneFileOfPrivateSkill(vault, wholeLaneStoreFold(), to) ||
     (rewrite !== undefined && isPrivateEntry(vault, rewrite.frontmatter, rewrite.body));
   standing.readBackAppended(
     vault,

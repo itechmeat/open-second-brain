@@ -45,10 +45,12 @@ import type { DualWriteRecord } from "./dual-write.ts";
 import { foldedAt, laneRemovalRecords } from "./lane-dual-moves.ts";
 import {
   brainRelOf,
+  entryReservedInFold,
   heldInStore,
-  insideBrain,
+  isLaneEntryPath,
   isPrivateEntry,
   laneEntryInPrivate,
+  laneFileOfPrivateSkill,
   lanePagesInStore,
   storedEntryPrivate,
 } from "./lane-entry-store.ts";
@@ -153,6 +155,7 @@ export function assertEntryShareableAtReach(
   if (!privateWithheld() || !heldInStore(vault, path, configPath)) return;
   if (
     storedEntryPrivate(vault, path, configPath) ||
+    laneFileOfPrivateSkill(vault, wholeLaneStoreFold(configPath), path) ||
     isPrivateEntry(vault, fields, body, undefined, configPath)
   ) {
     throw new LaneEntryWithheldError();
@@ -249,8 +252,8 @@ export function moveSourceAtReach(
 /**
  * Whether the record a lane write builds at `path` goes to `private`,
  * judged from `fold` (the fold the write builds its records from): the
- * entry there lives in `private` or reserves it by its fields, or the fold
- * may miss a record (fail closed). The rule of `storedEntryPrivate`, read
+ * entry there lives in `private` or reserves it by its fields, the page is one
+ * of a private skill, or the fold may miss a record (fail closed). The rule of `storedEntryPrivate`, read
  * from one fold (design R5). A key whose winning record is a removal held
  * in `private` holds no entry, so it follows the ordinary rule at local
  * reach (the operator's way to make a private entry shared: remove it,
@@ -259,13 +262,12 @@ export function moveSourceAtReach(
  * entry.
  */
 export function entryPrivateInFold(vault: string, fold: LaneFolded, path: string): boolean {
-  if (!insideBrain(vault, path)) return false;
-  const place = lanePlaceOf(brainRelOf(vault, path));
-  if (place === null) return false;
-  if (laneFoldIncomplete(fold)) return true;
-  const key = laneEntryKey(place.lane, place.entry);
-  const value = fold.entries.get(key);
-  return value !== undefined && (fold.privateKeys.has(key) || isPrivateFrontmatter(value.fields));
+  if (!isLaneEntryPath(vault, path)) return false;
+  return (
+    laneFoldIncomplete(fold) ||
+    entryReservedInFold(vault, fold, path) ||
+    laneFileOfPrivateSkill(vault, fold, path)
+  );
 }
 
 /**

@@ -80,6 +80,7 @@ import {
   holderAuthority,
   insideBrain,
   isPrivateEntry,
+  laneFileOfPrivateSkill,
   storeEntries,
   tombstoneOf,
 } from "./lane-entry-store.ts";
@@ -277,6 +278,7 @@ function destinationRecords(
     laneFoldIncomplete(fold) ||
     move.destinationPrivate === true ||
     keepsPrivate(replaced) ||
+    laneFileOfPrivateSkill(vault, fold, move.to) ||
     (moved.judged && isPrivateEntry(vault, moved.fields, moved.text, moved.raw));
   const partition: StorePartition = isPrivate ? "private" : "shared";
   return [

@@ -745,6 +745,23 @@ describe("a file beside a private page of the store", () => {
     },
   );
 
+  test.each([
+    ["private", true],
+    ["open", false],
+  ])(
+    "an open page moves there when a file of a skill is set aside: a skill that is %s",
+    (_, moves) => {
+      const a = switched();
+      write(a, text(STORE));
+      file(a, "Brain/notes/SKILL.md", `---\nname: terns\n${moves ? PRIVATE : ""}---\nSteps.\n`, 0);
+      file(a, PAGE, text(FILE), -HOUR);
+      expect(lateImport(a).named).toEqual([PAGE]);
+      expect(laneEntryInPrivate(a.vault, join(a.vault, PAGE))).toBe(moves);
+      expect(read(a)).toContain(STORE);
+      expect(shared(a, FILE)).toBe(!moves);
+    },
+  );
+
   test.each(["agent", "person"])(
     "a move stopped halfway takes no page away and is ended by the next import, page of %s",
     (who) => {

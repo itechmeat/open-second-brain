@@ -49,6 +49,7 @@ import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { PartitionUnavailableError } from "../store-engine/index.ts";
 import { LOG_CHAIN_FIELDS } from "../brain/log.ts";
 import { LOG_EVENT_KIND, VAULT_ID_FIELD } from "../store/constants.ts";
+import { isInPrivateSkill } from "../store/private-page.ts";
 import type { StorePartition } from "../store-engine/index.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import type { RecordBody, StoreRecord } from "../store-engine/index.ts";
@@ -405,6 +406,7 @@ function runPass(ctx: ConvertContext): PassResult {
     matchCopy: (record) => ctx.pool.get(contentKey(record.kind, record.body))?.shift(),
     partitionFor: (records) => partitionFor(ctx.store, records),
     writtenAt: (key) => writtenAt(join(ctx.vault, key)),
+    ofPrivateSkill: (key) => isInPrivateSkill(join(ctx.vault, key), ctx.vault),
     ...(ctx.left !== undefined ? { left: ctx.left } : {}),
     onWaits: (key) => waits.push(key),
     afterItemAppended: () => {

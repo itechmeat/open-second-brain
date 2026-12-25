@@ -115,6 +115,8 @@ export interface ImportBatchContext {
   readonly partitionFor: (records: ReadonlyArray<DualWriteRecord>) => StorePartition;
   /** When the file of an item was last written, in milliseconds; 0 when that cannot be told. */
   readonly writtenAt: (key: string) => number;
+  /** Whether the file of an item is one of a private skill, which needs no mark of its own. */
+  readonly ofPrivateSkill: (key: string) => boolean;
   /** Where the files are noted that are older than what the store holds. */
   readonly left?: LeftFileNotes;
   /** Called with the key of an item left for a later import. */
@@ -307,7 +309,9 @@ class StoreTexts {
   /** How far each shard was read, and which file it was. */
   private readonly read = new Map<string, { readonly file: string; readonly offset: number }>();
 
-  constructor(private readonly ctx: Pick<ImportBatchContext, "store" | "writtenAt">) {}
+  constructor(
+    private readonly ctx: Pick<ImportBatchContext, "store" | "writtenAt" | "ofPrivateSkill">,
+  ) {}
 
   /** The lines of the store read so far whose text has not arrived. */
   missing(): MissingText[] {
@@ -357,7 +361,8 @@ class StoreTexts {
       return placingOf(records, where, {
         writtenMs: this.ctx.writtenAt(item.key),
         authority: recordAuthority(said[0]!),
-        saysPrivate: said.some(({ body }) => saysPrivate(body)),
+        saysPrivate:
+          said.some(({ body }) => saysPrivate(body)) || this.ctx.ofPrivateSkill(item.key),
         says: new Map(said.flatMap((record) => [...(proposed(record) ?? [])])),
       });
     });
@@ -494,13 +499,16 @@ class StoreTexts {
   }
 }
 
+/** For questions about the store alone, which look at no file. */
+const UNASKED = { writtenAt: () => 0, ofPrivateSkill: () => false } as const;
+
 /** What an item to import says, beside its records. */
 interface Offered {
   /** When its file was written. */
   readonly writtenMs: number;
   /** Whose text it is by its own marks. */
   readonly authority: Authority | null;
-  /** Its own marks make it private. */
+  /** Its own marks, or those of the skill it is a file of, make it private. */
   readonly saysPrivate: boolean;
   /** By field of a rule, or whole. */
   readonly says: ReadonlyMap<string, string>;
@@ -758,7 +766,7 @@ export function filesKeptAsEarlier(store: StoreHandle): string[] {
 export function settleEarly(store: StoreHandle, left: LeftFileNotes): ReadonlyArray<string> {
   const early = left.early();
   if (early.length === 0) return early;
-  const older = new StoreTexts({ store, writtenAt: () => 0 }).passedOver(new Set(early));
+  const older = new StoreTexts({ store, ...UNASKED }).passedOver(new Set(early));
   if (older === null) return early;
   left.settled(older);
   return [];
@@ -766,7 +774,7 @@ export function settleEarly(store: StoreHandle, left: LeftFileNotes): ReadonlyAr
 
 /** Whether a text of the store that can hold a file up has not arrived. */
 export function lacksText(store: StoreHandle): boolean {
-  return new StoreTexts({ store, writtenAt: () => 0 }).lacksText();
+  return new StoreTexts({ store, ...UNASKED }).lacksText();
 }
 
 export class ImportBatch {

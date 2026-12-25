@@ -20,7 +20,7 @@ import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { computeSourceStamp } from "../sources/freshness.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isoDate, isoSecond } from "../paths/index.ts";
 import { pathIsInside, toPosix } from "../path-safety.ts";
-import { resolveSessionScope } from "../text/index.ts";
+import { neutralizeSingleLine, resolveSessionScope } from "../text/index.ts";
 import type { SessionTurn } from "../paths/index.ts";
 
 export interface HandoffNoteOptions {
@@ -160,6 +160,48 @@ function withoutSecrets(text: string): string {
   });
 }
 
+/** A line, or a run of lines, whose end still waits for the value of a secret. */
+const AWAITS_VALUE_RE = /(?:[:=]|\b(?:bearer|basic|token))[ \t]*["'`]?$/iu;
+
+/** The most lines a label may take before its value. */
+const MAX_LABEL_LINES = 2;
+
+/**
+ * What was said, line by line without its secrets, by the rule the block of a
+ * session start goes by on its one line: a value on the line below its label
+ * and one parted by an invisible character are hidden too. A line that holds
+ * neither stays as it was said.
+ */
+function saidWithoutSecrets(text: string): string {
+  const hide = (value: string): string => withoutSecrets(stripSignInSecrets(value));
+  const out: string[] = [];
+  /** The lines from an unfinished label on: where they start in `out`, and as one line. */
+  let open: { readonly at: number; readonly line: string; readonly lines: number } | null = null;
+  for (const line of withoutSecrets(stripPrivateAndSignIn(text)).split("\n")) {
+    const plain = neutralizeSingleLine(line).trim();
+    if (plain === "") {
+      out.push(line);
+      continue;
+    }
+    if (open !== null) {
+      const joined = `${open.line} ${plain}`;
+      const hidden = hide(joined);
+      if (hidden !== joined) {
+        out.splice(open.at, out.length - open.at, hidden);
+        open = null;
+        continue;
+      }
+    }
+    const shown = plain === line.trim() ? plain : hide(plain);
+    out.push(shown === plain ? line : shown);
+    if (!AWAITS_VALUE_RE.test(shown)) open = null;
+    else if (open !== null && open.lines < MAX_LABEL_LINES) {
+      open = { at: open.at, line: `${open.line} ${shown}`, lines: open.lines + 1 };
+    } else open = { at: out.length - 1, line: shown, lines: 1 };
+  }
+  return out.join("\n");
+}
+
 /**
  * Render the handoff note body (without frontmatter). Pure. The note is open and
  * takes single lines, so a private region of a turn is cut before any is taken:
@@ -173,7 +215,7 @@ export function buildHandoffNote(
 ): string {
   const turns = recorded.map((turn) =>
     turn.text && QUOTED_ROLES.has(turn.role)
-      ? { ...turn, text: withoutSecrets(stripPrivateAndSignIn(turn.text)) }
+      ? { ...turn, text: saidWithoutSecrets(turn.text) }
       : turn,
   );
   const firstUser = turns.find((turn) => turn.role === "user" && turn.text);

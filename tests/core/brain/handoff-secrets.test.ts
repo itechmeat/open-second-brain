@@ -23,7 +23,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const HOOK = resolve(import.meta.dir, "..", "..", "..", "hooks", "session-capture.ts");
 const SESSION = "garden-session";
 /** Vendors whose tokens stand in the words with no label. */
-const VENDOR_KINDS = ["github", "gitlab", "slack", "aws", "openai"] as const;
+const VENDOR_KINDS = ["github", "gitlab", "slack", "aws", "google", "openai", "stripe"] as const;
 const SECRET_KINDS = ["password", "apiKey", "address", "member", "path", ...VENDOR_KINDS] as const;
 type Secrets = Readonly<Record<(typeof SECRET_KINDS)[number], string>>;
 
@@ -57,7 +57,8 @@ const said = (secrets: Secrets, mark: string): { user: string; assistant: string
       `Remaining: ${secrets.github}, ${secrets.gitlab} and ${secrets.slack} expire soon`,
     assistant:
       `${done}\n${fixed}\nCreated the file {"client_secret": "${secrets.member}"}\n` +
-      `Added ${secrets.aws} and ${secrets.openai} to the vault`,
+      `Added ${secrets.aws} and ${secrets.openai} to the vault\n` +
+      `Created ${secrets.google} and ${secrets.stripe}`,
   };
 };
 
@@ -263,6 +264,28 @@ describe("the lines of the page", () => {
     const page = note(text);
     expect(kept(page)).toEqual([]);
     expect(page).toContain("- TODO: tag it");
+  });
+
+  test("a value below its label goes with the label, and the line after it stays", () => {
+    for (const label of ["Password:", "api_key =", "Password:\n", "Authorization:\nBearer"]) {
+      const page = note(`${label}\n${secrets.password}\nTODO: tag it`);
+      expect([label, kept(page)]).toEqual([label, []]);
+      expect(page).toContain("- TODO: tag it");
+    }
+  });
+
+  test("a line that ends in a colon takes no harmless line with it", () => {
+    const words = "Do this:\n- Fix the importer\nFiles:\nsrc/core/token.ts\nThen ship it";
+    expect(note(words)).toContain(words);
+  });
+
+  test("an invisible character hides no secret, and a line without one keeps it", () => {
+    const family = "\u{1F468}\u200D\u{1F469}";
+    const code = "Your sign-in code is 482\u200B913";
+    const page = note(`For ${family}.\n${code}\npass\u200Bword=${secrets.password}`);
+    expect(page).toContain(`For ${family}.`);
+    expect(page.replaceAll("\u200B", "")).not.toContain("482913");
+    expect(kept(page)).toEqual([]);
   });
 
   test("a secret at the limit of the request leaves no part of itself", () => {
