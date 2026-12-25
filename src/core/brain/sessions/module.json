@@ -9,7 +9,8 @@
     "core/fs",
     "core/paths",
     "core/rules",
-    "core/runtime"
+    "core/runtime",
+    "core/text"
   ],
   "exceptions": [
     {

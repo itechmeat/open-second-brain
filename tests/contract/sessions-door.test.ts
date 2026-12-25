@@ -43,7 +43,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["RuntimeCoverage", "SessionDiscovery", "SessionImportRecord"],
   },
   "./dream-transcript.ts": {
-    values: ["isDreamSessionTranscript"],
+    values: ["isDreamSessionTranscript", "minedPrompt", "minedWords"],
     types: [],
   },
   "./mining-census.ts": {
@@ -63,7 +63,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./validate-feedback.ts": { values: ["validateBrainFeedbackInput"], types: [] },
 };
 
-const VALUE_COUNT = 19;
+const VALUE_COUNT = 21;
 const TYPE_COUNT = 7;
 
 /** A name that only tests use; the door keeps it private. */

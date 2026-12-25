@@ -1,5 +1,5 @@
 /**
- * The five promises of `core/brain/sessions`, in the order of its contract
+ * The six promises of `core/brain/sessions`, in the order of its contract
  * page (`docs/modules/core/brain/sessions.md`), one `describe` each. Every
  * call reaches the module through its door and names its vault, its host
  * and its instant. Expected values come from the session fixtures and from
@@ -36,6 +36,8 @@ import {
   getAdapter,
   IMPORT_WRITE_MODE,
   importSession,
+  minedPrompt,
+  minedWords,
   readSessionDetectHead,
   recordSessionImports,
   SessionImportError,
@@ -378,6 +380,47 @@ describe("5. Vaults do not affect each other", () => {
       [a1 + a2, []],
       [b1, [first]],
     ]);
+  });
+});
+
+describe("6. only the person's words are mined", () => {
+  const link = (name: string): string => `https://${name}.example/a`;
+
+  test("a host block, an inserted turn and a brief give nothing; the typed text is read with its secrets hidden", () => {
+    const block = `<system-reminder>\nsee ${link("host")}\n</system-reminder>`;
+    expect(minedWords({ role: "user", text: `see ${link("mine")}\n${block}` })).toBe(
+      `see ${link("mine")}\n`,
+    );
+    expect(minedPrompt(block)).toBeNull();
+    expect(minedWords({ role: "user", text: link("host"), inserted: true })).toBeNull();
+    expect(minedWords({ role: "user", text: link("host"), sidechain: true })).toBeNull();
+    expect(minedPrompt("password=example-value and tabs")).toBe("password=***REDACTED*** and tabs");
+  });
+
+  test("an import writes what the person typed and nothing of the host's", async () => {
+    const vault = freshVault();
+    const log = join(mkTemp("o2b-sessions-promises-logs-"), "words.jsonl");
+    const row = { parentUuid: null, sessionId: "words", entrypoint: "cli", type: "user" };
+    const text = `see ${link("mine")}\n<system-reminder>\nsee ${link("host")}\n</system-reminder>`;
+    writeFileSync(
+      log,
+      `${JSON.stringify({ ...row, uuid: "u-0", message: { role: "user", content: text } })}\n`,
+    );
+    const result = await importSession(vault, log, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: AGENT,
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+    });
+    expect(result.facts_extracted).toBe(1);
+    const written = signalNames(vault)
+      .map((name) => readFileSync(join(brainDirs(vault).inbox, name), "utf8"))
+      .join("\n");
+    expect(written).toContain(link("mine"));
+    expect(written).not.toContain(link("host"));
   });
 });
 

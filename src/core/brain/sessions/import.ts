@@ -12,7 +12,10 @@
  *
  * Extraction pipeline per turn:
  *
- *   1. `discoverMarkers(turn.text)` → for each marker, build a
+ * Facts, markers and mentions are read from `minedWords(turn)`: of a user
+ * turn only what the person wrote, with its credentials hidden.
+ *
+ *   1. `discoverMarkers(words)` → for each marker, build a
  *      payload via {@link computeDedupHash}; create a signal with
  *      `source_type: 'session'` unless the hash already exists in
  *      `Brain/inbox/` or `processed/`.
@@ -91,7 +94,7 @@ import {
 import { tryReadSessionDetectHead } from "../../paths/index.ts";
 import { readFirstLine } from "./read-lines.ts";
 import { detectAdapterFromHead, getAdapter } from "./registry.ts";
-import { isDreamSessionTranscript } from "./dream-transcript.ts";
+import { isDreamSessionTranscript, minedWords } from "./dream-transcript.ts";
 import { sessionFilesUnder } from "./session-files.ts";
 import { SessionImportError, type SessionAdapter } from "./types.ts";
 import type { SessionAdapterId, SessionToolCall, SessionTurn } from "../../paths/index.ts";
@@ -776,16 +779,19 @@ export async function importSession(
       // kept from it holds no one-time code and no login link.
       const turn = stripSignInSecretsIn(received);
       if (opts.recall === true && mayWrite) recallTurns.push(turn);
+      // The recall lane keeps the whole turn, a record of the conversation; the
+      // miners read only what the person, or the agent, said in it.
+      const words = mayWrite ? minedWords(turn) : null;
 
       // Facts from USER turns only (the HANDOFF carve-out's conservative
       // core: bare assistant output is never auto-extracted).
-      if (mayWrite && turn.text && turn.role === "user") {
+      if (words !== null && turn.role === "user") {
         const { extractFacts, routeExtractedFacts } = await (
           await import("../../claims/index.ts")
         )
           .openClaims()
           .groups("extraction");
-        const facts = extractFacts(turn.text);
+        const facts = extractFacts(words);
         // No fact routes nothing and reads no guardrails, as the router itself
         // returns before its consent read for an empty capture.
         const ambient =
@@ -819,13 +825,13 @@ export async function importSession(
       }
 
       // Mined mentions (recall-quality, B1): provenance-grade, from BOTH
-      // roles, here in the loop where the raw turn text predates payload
+      // roles, here in the loop where the turn text predates payload
       // externalization. A dry run forecasts; a stateless scan never gets
       // here (mayWrite is capture-only). Secret-shaped candidates are
       // refused and counted inside the miner.
-      if (mayWrite && turn.text) {
+      if (words !== null) {
         const mined = mining.mineAndRecordTurn({
-          text: turn.text,
+          text: words,
           sessionRef: sessionKey,
           turnId: turn.turnId,
           turnTimestamp: turn.timestamp,
@@ -842,8 +848,8 @@ export async function importSession(
       }
 
       // Path A - markers in text.
-      if (mayWrite && turn.text && (turn.role === "user" || turn.role === "assistant")) {
-        const discovery = discoverMarkersDetailed(turn.text);
+      if (words !== null && (turn.role === "user" || turn.role === "assistant")) {
+        const discovery = discoverMarkersDetailed(words);
         malformed += discovery.malformed;
         const markers = discovery.markers;
         for (const m of markers) {

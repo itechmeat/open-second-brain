@@ -428,6 +428,8 @@ function scanTurn(text: string, home: string): TurnScan {
       cursor = Math.max(cursor, to);
     }
     masked += inner.slice(cursor);
+    // What the capture hid already stays a refusal in the count.
+    secretRefused += masked.split(REDACTION_PLACEHOLDER).length - 1;
     for (const token of codeTokens(masked)) {
       if (HAS_LETTER_RE.test(token) && hasCodeCue(token)) push("symbol", token);
     }
@@ -437,6 +439,7 @@ function scanTurn(text: string, home: string): TurnScan {
     claimed.push(span);
     if (overlaps(span, claimed.slice(0, -1))) continue;
     const content = m[1]!.trim();
+    if (content === REDACTION_PLACEHOLDER) secretRefused++;
     if (IDENTIFIER_SHAPE_RE.test(content) && HAS_LETTER_RE.test(content) && hasCodeCue(content)) {
       push("symbol", content);
     }
