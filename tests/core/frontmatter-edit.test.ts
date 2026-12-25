@@ -188,6 +188,9 @@ describe("addFrontmatterValue", () => {
   test.each([
     ["a list over several lines", "visibility: [\n  team,\n  ops,\n]"],
     ["a list that begins on its line", "visibility: [team,\n  ops]"],
+    ["a list whose first item holds a bracket", 'visibility: ["a]b",\n  ops]'],
+    ["a list whose first line ends in a comment", "visibility: [team, # us]\n  ops]"],
+    ["a list of lists that goes on", "visibility: [[[Team]],\n  ops]"],
     ["block text", "visibility: |\n  team"],
     ["folded text", "visibility: >\n  team"],
     ["a map", "visibility: {level: team}"],

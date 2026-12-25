@@ -803,6 +803,13 @@ function withoutQuoted(value: string): string {
     : value.replace(/^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/, "");
 }
 
+/** Whether `value` is an inline list that goes on in the lines below. */
+function opensList(value: string): boolean {
+  if (!value.startsWith("[")) return false;
+  const text = withoutQuoted(value).replace(/\s#.*$/, "");
+  return text.split("[").length > text.split("]").length;
+}
+
 /**
  * Where the top-level field `key` stands in the lines of a block: its line
  * and the end of what belongs to it. The last one counts, as in the parser.
@@ -898,7 +905,7 @@ export function addFrontmatterValue(raw: string, key: string, value: string): st
   const text = KEY_VALUE_RE.exec(line.trim())![2]!;
   // A structure of YAML the parser does not read: printed anew it would lose
   // what it holds.
-  if (/^[|>{&*!]/.test(text) || (text.startsWith("[") && !text.includes("]"))) throw refusal;
+  if (/^[|>{&*!]/.test(text) || opensList(text)) throw refusal;
   const dash = lines.slice(at + 1, end).find((entry) => DASH_ITEM_RE.test(entry.trim()));
   const indent = dash === undefined ? "  " : /^\s*/.exec(dash)![0];
   // The parser takes a comment behind the key for the value, and no list under it.
