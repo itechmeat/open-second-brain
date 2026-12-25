@@ -2,6 +2,7 @@ import {
   COOKIE_LIST_NAME_RE,
   gluedCookiesHidden,
   isCookieEntry,
+  isCookieText,
   isCookieValue,
   itemHoldsCredential,
   keyHidesValue,
@@ -32,6 +33,11 @@ const FLAG_FIELD_RE = /^(?:has|is|needs?|requires?|missing|no)(?=[-_A-Z])/;
 const DIRECTORY_FIELD = "pwd";
 const ABSOLUTE_PATH_RE = /^(?:[/~]|[A-Za-z]:[\\/])/;
 
+const isDirectory = (name: string, value: unknown): boolean =>
+  name.toLowerCase() === DIRECTORY_FIELD &&
+  typeof value === "string" &&
+  ABSOLUTE_PATH_RE.test(value);
+
 /**
  * Whether `value` is a credential by the name of its field. Under a flag and
  * under a path, which may be the reference of a page as well as the name of
@@ -40,6 +46,7 @@ const ABSOLUTE_PATH_RE = /^(?:[/~]|[A-Za-z]:[\\/])/;
 const declaresCredential = (name: unknown, value: unknown): boolean =>
   typeof name === "string" &&
   keyHidesValue(name) &&
+  !isDirectory(name, value) &&
   (typeof value === "string" || !(name.includes("/") || FLAG_FIELD_RE.test(name)));
 
 /** Whether a `{name, value}` pair names its value as a credential or a cookie. */
@@ -47,11 +54,6 @@ const pairDeclaresCredential = (item: unknown): boolean =>
   siblingPairDeclaresSecret(item, (name) =>
     declaresCredential(name, (item as Record<string, unknown>)["value"]),
   );
-
-const isDirectory = (name: string, value: unknown): boolean =>
-  name.toLowerCase() === DIRECTORY_FIELD &&
-  typeof value === "string" &&
-  ABSOLUTE_PATH_RE.test(value);
 
 /**
  * A payload as it may be stored: private regions, one-time codes, login
@@ -83,12 +85,9 @@ export function safeContinuityPayload(
   });
 
   function sanitizeField(key: string, child: unknown): unknown {
-    if ((declaresCredential(key, child) && !isDirectory(key, child)) || isCookieValue(key, child)) {
-      return hidden(child);
-    }
+    if (declaresCredential(key, child) || isCookieValue(key, child)) return hidden(child);
     if (Array.isArray(child)) {
-      const entries = COOKIE_LIST_NAME_RE.test(key);
-      return sanitizeList(child, (item) => !entries && isCookieValue(key, item), entries);
+      return sanitizeList(child, (item) => isCookieText(key, item), COOKIE_LIST_NAME_RE.test(key));
     }
     return sanitizeValue(child);
   }

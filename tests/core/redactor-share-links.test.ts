@@ -5,7 +5,12 @@
 import { expect, test } from "bun:test";
 import * as fc from "fast-check";
 
-import { REDACTION_PLACEHOLDER, redactRawOutput } from "../../src/core/redactor.ts";
+import { safeContinuityPayload } from "../../src/core/audit/continuity/redaction.ts";
+import {
+  REDACTION_PLACEHOLDER,
+  redactRawOutput,
+  redactStructured,
+} from "../../src/core/redactor.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { REDACTION_RUNS, VALUE_CORE } from "../helpers/secret-cases.ts";
 
@@ -46,6 +51,29 @@ test("a share link keeps its address and loses its fragment, in every surroundin
   );
 });
 
+test("a share link in a redirect parameter and in any field of a tree loses its fragment", async () => {
+  await fc.assert(
+    fc.property(
+      shareLink,
+      fc.constantFrom("note", "path", "source_path", "url_id"),
+      ([address, fragment], field) => {
+        const encoded = encodeURIComponent(`${address}#`);
+        expect(
+          redactRawOutput(`https://x.example/?to=${encoded}${encodeURIComponent(fragment)}`),
+        ).toBe(`https://x.example/?to=${encoded}${REDACTION_PLACEHOLDER}`);
+        const bare = address.replace("https://", "");
+        for (const start of [address, bare]) {
+          const kept = { [field]: `${start}#${REDACTION_PLACEHOLDER}` };
+          const tree = { [field]: `${start}#${fragment}` };
+          expect(redactStructured(tree)).toMatchObject({ value: kept, redacted: true });
+          expect(safeContinuityPayload(tree).payload).toEqual(kept);
+        }
+      },
+    ),
+    { numRuns: REDACTION_RUNS },
+  );
+});
+
 test("a link whose fragment is no key stays whole", async () => {
   const address = fc.constantFrom(
     "https://docs.example.com/guide",
@@ -61,6 +89,8 @@ test("a link whose fragment is no key stays whole", async () => {
     fc.property(address, fc.stringMatching(/^[a-z][a-z-]{0,20}$/), (link, fragment) => {
       const text = `see ${link}#${fragment} now`;
       expect(redactRawOutput(text)).toBe(text);
+      const tree = { source_path: `${link}#${fragment}` };
+      expect(redactStructured(tree).value).toEqual(tree);
     }),
     { numRuns: REDACTION_RUNS },
   );

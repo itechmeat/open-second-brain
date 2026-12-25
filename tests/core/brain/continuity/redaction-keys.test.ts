@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import * as fc from "fast-check";
 
 import { safeContinuityPayload } from "../../../../src/core/audit/continuity/redaction.ts";
-import { REDACTION_PLACEHOLDER } from "../../../../src/core/redactor.ts";
+import { REDACTION_PLACEHOLDER, redactStructured } from "../../../../src/core/redactor.ts";
 import {
   credentialName,
   ordinaryName,
@@ -81,6 +81,7 @@ describe("a stored payload", () => {
       has_password: false,
       missing_credentials: ["OPENAI_API_KEY"],
       pwd: "/home/ann/project",
+      env: [{ name: "PWD", value: "/home/ann/project" }],
       scores: { "Brain/preferences/pref-no-token": 0.4 },
     };
     expect(safeContinuityPayload(payload).payload).toEqual(payload);
@@ -98,6 +99,37 @@ describe("a stored payload", () => {
       }).payload,
     );
     expect(text).not.toContain(VALUE_CORE);
+  });
+
+  test("a pair is read alone and in a list, under each field that names it, as in an export", () => {
+    for (const field of ["name", "key", "header"]) {
+      const pair = { [field]: "X-Api-Key", value: VALUE_CORE };
+      for (const tree of [{ parameter: pair }, { rows: [pair] }]) {
+        expect(JSON.stringify(safeContinuityPayload(tree).payload)).not.toContain(VALUE_CORE);
+        expect(JSON.stringify(redactStructured(tree).value)).not.toContain(VALUE_CORE);
+      }
+    }
+    for (const label of ["colour", "max_tokens", "dedupe_key", "key"]) {
+      const value = "plain word";
+      const rows = { parameter: { key: label, value }, rows: [{ key: label, value }] };
+      expect(safeContinuityPayload(rows).payload).toEqual(rows);
+      expect(redactStructured(rows).value).toMatchObject({
+        parameter: { value },
+        rows: [{ value }],
+      });
+    }
+  });
+
+  test("the texts of a cookie list are read like a header", () => {
+    for (const key of ["cookies", "cookieJar"]) {
+      const tree = { [key]: [`sid=${VALUE_CORE}`, "12 g"] };
+      const kept = { [key]: [REDACTION_PLACEHOLDER, "12 g"] };
+      expect(safeContinuityPayload(tree)).toMatchObject({ payload: kept, redacted: true });
+      expect(redactStructured(tree)).toMatchObject({ value: kept, redacted: true });
+    }
+    const recipe = { cookies: ["chip=1", "chip=chocolate"] };
+    expect(safeContinuityPayload(recipe).payload).toEqual(recipe);
+    expect(redactStructured(recipe).value).toEqual(recipe);
   });
 
   test("a named pair and the argument after a flag are read as in an export", () => {

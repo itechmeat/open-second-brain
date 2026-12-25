@@ -5,7 +5,11 @@
 import { expect, test } from "bun:test";
 import * as fc from "fast-check";
 
-import { stripSignInSecrets, stripSignInSecretsIn } from "../../src/core/redactor.ts";
+import {
+  REDACTION_PLACEHOLDER,
+  stripSignInSecrets,
+  stripSignInSecretsIn,
+} from "../../src/core/redactor.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { REDACTION_RUNS } from "../helpers/secret-cases.ts";
 
@@ -42,6 +46,9 @@ const sentence = fc.constantFrom(
   "Use code # to complete your sign in",
   "Your verification\ncode is #",
   "Use code # to log in",
+  "Your one-time passcode (OTP) is #",
+  "Your one time password (OTP) for login is #",
+  "Your verification code [Example]: #",
 );
 
 test("a code a sentence binds to a sign-in is hidden, and the words around it stay", async () => {
@@ -117,6 +124,32 @@ test("a login link is found in every spelling of its action, also with a value o
   }
 });
 
+test("a login link ends before the text or the cell after it, and in JSON text", () => {
+  const value = fakeCredential("a1B2", "c3D4", "e5F6", "g7H8");
+  const link = `https://x.example/magic-link/${value}`;
+  const kept = `https://x.example/${REDACTION_PLACEHOLDER}`;
+  for (const [text, expected] of [
+    [`Open ${link}, then come back`, `Open ${kept}, then come back`],
+    [`Ann,${link},Oslo`, `Ann,${kept},Oslo`],
+    ["Ann,https://x.example/login?token=abc123,Oslo,42", `Ann,${kept},Oslo,42`],
+    [`<${link}|Sign in>`, `<${kept}|Sign in>`],
+    [`**${link}**`, `**${kept}**`],
+    [JSON.stringify(JSON.stringify({ a: link })), JSON.stringify(JSON.stringify({ a: kept }))],
+    [JSON.stringify(`${link}\nnext`), JSON.stringify(`${kept}\nnext`)],
+    [
+      `{"a":"https:\\/\\/x.example\\/magic-link\\/${value}"}`,
+      `{"a":"https:\\/\\/x.example/${REDACTION_PLACEHOLDER}"}`,
+    ],
+    [`https://x.example/login?a=1\\u0026token=${value}`, kept],
+    // More of the link behind the mark goes with it.
+    [`https://x.example/login?to=a,b&token=${value}`, kept],
+    [`https://x.example/login?token=${value},${value}`, kept],
+    [`https://x.example/login?token=abc,def123`, kept],
+  ]) {
+    expect(stripSignInSecrets(text!)).toBe(expected!);
+  }
+});
+
 test("the last line that binds a code to a site is hidden without any words", () => {
   const out = stripSignInSecrets("Hello.\n\n@example.com #482913\n");
   expect(out).not.toContain("482913");
@@ -170,6 +203,16 @@ const ORDINARY = [
   "https://www.npmjs.com/package/join/v/1.0.0-canary20241224101530",
   "your promo code is: 482913",
   "https://docs.example.com/login/getting-started-2024-guide",
+  "Dinner at eight\n@maria #garden",
+  "@osb-dev #backlog",
+  "@ann #1234",
+  "See you there\n@example.com #garden",
+  "Notes\n@example.com #2024",
+  "https://x.example/verify?model=example-ai%2FExampleSeek-V4.1-Flash-1017",
+  "https://x.example/verify?name=Some%20Product%20Name%20V4%20X1",
+  "https://x.example/home,login,0a1b2c3d4e5f60718293",
+  "https://x.example/login,https://y.example/0a1b2c3d4e5f60718293",
+  "one-time password (see PR 4821) for the demo",
 ];
 
 test("ordinary text of the same look stays as it is", async () => {

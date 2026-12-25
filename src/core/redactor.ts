@@ -2970,7 +2970,7 @@ const SHARE_LINKS: ReadonlyArray<readonly [address: string, fragment: string]> =
   ],
 ];
 const SHARE_LINK_RE = new RegExp(
-  `(?<![A-Za-z0-9.-])((?:${SHARE_LINKS.map(
+  `(?:(?<![A-Za-z0-9.-])|(?<=%2F))((?:${SHARE_LINKS.map(
     ([address, fragment]) => `${address}(?=(?:#|%23)${fragment}${LINK_REST_CHARS})`,
   ).join("|")})(?:#|%23))${LINK_REST_CHARS}+`,
   "gi",
@@ -3012,6 +3012,8 @@ const PROGRAM_WORDS =
   "(?:base|block|coverage|editor|length|limit|lines?|owners?|path|quality|review|sample|size|style)";
 /** The same with the sender's name inside it (`your Example code`); it needs a sign and a long code. */
 const NAMED_PHRASE = `(?:${SIGN_IN_PHRASE}|your(?:[ \\t]{1,4}(?!${ORDINARY_CODE_KINDS}\\b)[^\\s.,:;]{1,40}){1,3}?[ \\t]{1,4}code)`;
+/** The short name of such a code in brackets after the phrase: `one-time password (OTP)`. */
+const PHRASE_SHORT_NAME = "(?:[ \\t]{1,4}[(\\[][A-Za-z0-9]{2,12}[)\\]])?";
 /** Words right after the phrase that say where the code is for. */
 const PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s,:;]{1,60}){1,5}?)?";
 /** The verbs that ask for a code, and what it is entered for. */
@@ -3031,13 +3033,13 @@ const SIGN_IN_PURPOSE =
  *   6. "enter this code", what it is for, the code
  */
 const SIGN_IN_CODE_RES: ReadonlyArray<RegExp> = [
-  `(\\b${SIGN_IN_PHRASE}${PHRASE_TAIL}${CODE_DECOR}[ \\t]{0,8}(?:is[ \\t]{0,2}:?|[:=-])${CODE_DECOR}\\s{0,8}${CODE_DECOR})(${SIGN_IN_CODE})`,
-  `(\\b${NAMED_PHRASE}${PHRASE_TAIL}${CODE_DECOR}[ \\t]{0,8}(?:is[ \\t]{0,2}:?|[:=|-])${CODE_DECOR}\\s{0,8}${CODE_DECOR})${LONG_CODE_AHEAD}(${SIGN_IN_CODE})`,
+  `(\\b${SIGN_IN_PHRASE}${PHRASE_SHORT_NAME}${PHRASE_TAIL}${CODE_DECOR}[ \\t]{0,8}(?:is[ \\t]{0,2}:?|[:=-])${CODE_DECOR}\\s{0,8}${CODE_DECOR})(${SIGN_IN_CODE})`,
+  `(\\b${NAMED_PHRASE}${PHRASE_SHORT_NAME}${PHRASE_TAIL}${CODE_DECOR}[ \\t]{0,8}(?:is[ \\t]{0,2}:?|[:=|-])${CODE_DECOR}\\s{0,8}${CODE_DECOR})${LONG_CODE_AHEAD}(${SIGN_IN_CODE})`,
   `(\\b${SIGN_IN_PHRASE}\\b[^\\r\\n]{0,120}(?:\\r?\\n[ \\t>|]{0,16}){1,4}` +
     `(?:(?:please[ \\t]{1,4})?(?:enter|use|type|copy)\\b[^\\r\\n]{0,120}(?:\\r?\\n[ \\t>|]{0,16}){1,4})?` +
     `${CODE_DECOR}[ \\t]{0,8})(?=[A-Z0-9-]{5}|\\d{3,4} \\d)(${SIGN_IN_CODE})` +
     `(?=${CODE_DECOR}[ \\t|.]{0,16}(?:[\\r\\n]|$))`,
-  `(\\b${SIGN_IN_PHRASE}[ \\t]{1,8}${CODE_DECOR})${LONG_CODE_AHEAD}(${SIGN_IN_CODE})`,
+  `(\\b${SIGN_IN_PHRASE}${PHRASE_SHORT_NAME}[ \\t]{1,8}${CODE_DECOR})${LONG_CODE_AHEAD}(${SIGN_IN_CODE})`,
   `(?<![A-Za-z0-9.,#/-])()(${SIGN_IN_CODE})(?=${CODE_DECOR}[ \\t]{1,8}(?:is|as)[ \\t]{1,8}your[ \\t]{1,8}` +
     `(?:(?!${ORDINARY_CODE_KINDS}\\b)[^\\s.,:;]{1,40}[ \\t]{1,8}){0,3}?(?:code|otp|passcode|pin|one[- ]time[ -]password)\\b` +
     `(?![ \\t]{1,4}${PROGRAM_WORDS}\\b))`,
@@ -3047,9 +3049,13 @@ const SIGN_IN_CODE_RES: ReadonlyArray<RegExp> = [
     `${SIGN_IN_PURPOSE}\\b[^\\r\\n:]{0,80}:${CODE_DECOR}\\s{0,8}${CODE_DECOR})(${SIGN_IN_CODE})`,
 ].map((source) => new RegExp(source, "gi"));
 
-/** The last line of a message that binds a code to a site; its form is fixed, so it needs no words. */
+/**
+ * The last line of a message that binds a code to a site; its form is fixed,
+ * so it needs no words. The site is a host with a dot and the code holds a
+ * digit: `@ann #garden` is a mention and a tag.
+ */
 const SITE_BOUND_CODE_RE =
-  /(^|\n)(@[A-Za-z0-9.-]{1,253}[ \t]+#)[A-Za-z0-9-]{4,12}(?=(?:[ \t]+[@%][^\s]{1,253})?\s*$)/;
+  /((?:^|\n)@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}[ \t]+#)(?=[A-Z-]{0,11}\d)([A-Z0-9-]{4,12})(?=(?:[ \t]+[@%][^\s]{1,253})?\s*$)/;
 
 /**
  * No code: a year, a name with a number in it (`SHA256`, `RFC6238`), an error
@@ -3058,8 +3064,20 @@ const SITE_BOUND_CODE_RE =
 const NO_CODE_RE =
   /^(?:(?:19|20)\d\d|[A-Z]{2,5}\d{4}|(?:E|TS|RFC|SHA|AES|ISO|IEC|HS|RS|ES|PS|MD|UTF|HTTP|TLS|BASE|FIPS)\d+|(?=[A-Z-]*[AEIOU])[A-Z]{4}-[A-Z]{4})$/i;
 
-/** A link in running text: scheme and host, then the rest. */
-const LINK_RE = /(\bhttps?:\/\/[^\s"'<>`)\]/?#]+)([/?#][^\s"'<>`)\]]*)/gi;
+/**
+ * A link in running text: scheme and host, then the rest. A slash and an `&`
+ * may be escaped as JSON text holds them; any other backslash ends the link.
+ */
+const LINK_RE =
+  /(\bhttps?:(?:\\?\/){2}[^\s"'<>`)\]\\/?#]+)((?=[/?#]|\\\/)[^\s"'<>`)\]\\]*(?:\\(?:\/|u0026)[^\s"'<>`)\]\\]*)*)/gi;
+/** What parts the pieces of a link after its host. */
+const LINK_SEPARATOR_RE = /(\\\/|\\u0026|[/?#&;])/u;
+/** Marks that end a value: they belong to the text or the table around the link. */
+const LINK_MARK_RE = /[,|!*]/u;
+/** Text after such a mark that is no more of the link. */
+const LINK_TAIL_RE = /^[,|!*][^&=/?#\\]*$/u;
+/** An encoded character, which parts words inside a value. */
+const ENCODED_CHARACTER_RE = /%[0-9A-F]{2}/gi;
 /** Path segments that name what a sign-in link does. */
 const LOGIN_SEGMENTS: ReadonlySet<string> = new Set([
   "magic-link",
@@ -3164,23 +3182,47 @@ function linkName(name: string): string {
     .toLowerCase();
 }
 
-/** Whether what follows a link's host signs somebody in: an action, then its value. */
-function signsIn(rest: string): boolean {
+/**
+ * What stays behind a link that signs somebody in, read from `rest`, all
+ * that follows its host: an action, then its value. Null for any other link.
+ */
+function textAfterSignIn(rest: string): string | null {
   let action = false;
-  for (const piece of rest.split(/[/?#&;]/u)) {
+  let end = 0;
+  for (const [index, piece] of rest.split(LINK_SEPARATOR_RE).entries()) {
+    const start = end;
+    end += piece.length;
+    if (index % 2 === 1) continue;
+    const mark = piece.search(LINK_MARK_RE);
+    const word = mark === -1 ? piece : piece.slice(0, mark);
     // The signs at the end pad a base64 value; they name no field.
-    const part = piece.replace(/={1,2}$/u, "");
+    const part = word.replace(/={1,2}$/u, "");
     const eq = part.indexOf("=");
     const name = linkName(eq === -1 ? part : part.slice(0, eq));
     if (action) {
-      if (eq === -1 && REPOSITORY_SEGMENTS.has(name)) return false;
+      if (eq === -1 && REPOSITORY_SEGMENTS.has(name)) return null;
       const value = part.slice(eq + 1);
-      if (!(eq !== -1 && ORDINARY_LINK_FIELD_RE.test(name)) && isOpaque(value)) return true;
-      if (eq !== -1 && LOGIN_FIELDS.has(name) && holdsLoginValue(name, value)) return true;
+      const opaque =
+        !(eq !== -1 && ORDINARY_LINK_FIELD_RE.test(name)) &&
+        isOpaque(value.replace(ENCODED_CHARACTER_RE, "---"));
+      const field = eq !== -1 && LOGIN_FIELDS.has(name);
+      if (opaque || (field && holdsLoginValue(name, value))) {
+        const tail = rest.slice(start + word.length);
+        return LINK_TAIL_RE.test(tail) && !tail.split(LINK_MARK_RE).some(isOpaque) ? tail : "";
+      }
+      if (field && mark !== -1 && holdsLoginValue(name, piece.slice(eq + 1))) return "";
     }
-    action ||= eq === -1 && LOGIN_SEGMENTS.has(name);
+    action ||= eq === -1 && mark === -1 && LOGIN_SEGMENTS.has(name);
   }
-  return false;
+  return null;
+}
+
+/** Take the login links out of `text`: scheme and host stay. */
+export function stripLoginLinks(text: string): string {
+  return text.replace(LINK_RE, (match: string, origin: string, rest: string) => {
+    const tail = textAfterSignIn(rest);
+    return tail === null ? match : `${origin}/${PLACEHOLDER}${tail}`;
+  });
 }
 
 /**
@@ -3193,18 +3235,13 @@ function signsIn(rest: string): boolean {
  */
 export function stripSignInSecrets(text: string): string {
   let out = text;
-  for (const re of SIGN_IN_CODE_RES) {
+  for (const re of [...SIGN_IN_CODE_RES, SITE_BOUND_CODE_RE]) {
     out = out.replace(re, (match: string, lead: string, code: string) =>
       // The words are read in any case, a code in capitals only.
       /[a-z]/u.test(code) || NO_CODE_RE.test(code) ? match : `${lead}${PLACEHOLDER}`,
     );
   }
-  out = out.replace(SITE_BOUND_CODE_RE, (_match, start: string, site: string) => {
-    return `${start}${site}${PLACEHOLDER}`;
-  });
-  return out.replace(LINK_RE, (match: string, origin: string, rest: string) =>
-    signsIn(rest) ? `${origin}/${PLACEHOLDER}` : match,
-  );
+  return stripLoginLinks(out);
 }
 
 /** {@link stripSignInSecrets} over every string of a JSON-shaped value; a value without any is returned as it is. */
@@ -3699,7 +3736,9 @@ function argvValueOfSecretFlag(flag: unknown, item: unknown): boolean {
  * applies to a key; no new secret-name vocabulary. An entry without a
  * literal `value` member - the ECS `valueFrom` reference shape - is not a
  * literal secret and stays with the normal walk. A caller whose field names
- * are its own judges the name by `declares` instead.
+ * are its own judges the name by `declares` instead. A name under `key` or
+ * `header` has to declare a credential by its last words as well
+ * ({@link keyHidesValue}): such pairs hold ordinary counts and ids too.
  */
 export function siblingPairDeclaresSecret(
   item: unknown,
@@ -3709,8 +3748,10 @@ export function siblingPairDeclaresSecret(
   if (!isPlainContainer(item)) return false;
   const record = item as Record<string, unknown>;
   if (!("value" in record)) return false;
+  if (declares(record["name"]) || isCookiePair(record)) return true;
   // An HTTP archive keeps a header as such a pair, some tools under `key`.
-  return declares(record["name"]) || isCookiePair(record);
+  const label = record["key"] ?? record["header"];
+  return typeof label === "string" && declares(label) && keyHidesValue(label);
 }
 
 /**
@@ -3759,7 +3800,17 @@ export function gluedCookiesHidden(items: ReadonlyArray<unknown>): ReadonlyArray
 }
 
 /** The name of a list of cookies: `cookies`, `cookieJar`. */
-export const COOKIE_LIST_NAME_RE = /^(?:[A-Za-z0-9]{1,64}[-_.]?){0,4}cookie(?:s|[-_]?jar)$/i;
+export const COOKIE_LIST_NAME_RE = /^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,255})?cookie(?:s|[-_]?jar)$/i;
+
+/** A pair whose value is long and holds a digit: `chip=1` in a recipe is none. */
+const LISTED_COOKIE_RE = /=(?=[^\s;]{0,64}\d)[^\s;]{8}/;
+
+/** Whether `item` of a list named `key` is a cookie as a text, also in a list that only its name declares. */
+export function isCookieText(key: string, item: unknown): boolean {
+  if (isCookieValue(key, item)) return true;
+  if (typeof item !== "string" || !COOKIE_LIST_NAME_RE.test(key)) return false;
+  return LISTED_COOKIE_RE.test(item) && isCookieValue("cookie", item);
+}
 
 /** An entry of a `cookies` list: `value` is the cookie, whatever its name. */
 export function isCookieEntry(item: unknown): item is Record<string, unknown> {
@@ -3813,10 +3864,10 @@ export function redactStructured(
     const entries = COOKIE_LIST_NAME_RE.test(key);
     if (!entries && !/cookie/i.test(key)) return child;
     return child.map((item: unknown) => {
-      const hide = entries ? isCookieEntry(item) : isCookieValue(key, item);
-      if (!hide) return item;
+      const entry = entries && isCookieEntry(item);
+      if (!entry && !isCookieText(key, item)) return item;
       redacted = true;
-      return entries ? { ...(item as object), value: PLACEHOLDER } : PLACEHOLDER;
+      return entry ? { ...item, value: PLACEHOLDER } : PLACEHOLDER;
     });
   };
 
@@ -3880,11 +3931,13 @@ export function redactStructured(
       // it leaves the identifier pointing at the same resource, where
       // replacing the identifier would point it at nothing. Without this,
       // a URL under a key named `source_path` would be exempt from the
-      // credential pass that catches the same URL one key over.
-      const cleaned =
+      // credential pass that catches the same URL one key over. The key in
+      // a password share link is no part of its address either.
+      const cleaned = redactShareLinks(
         opts.redactInfra === true || opts.redactUrlCredentials === true
           ? redactUrlCredentials(value)
-          : value;
+          : value,
+      );
       if (cleaned !== value) redacted = true;
       return cleaned;
     }
@@ -3923,12 +3976,17 @@ export function redactStructured(
     }
     if (typeof value === "object" && value !== null) {
       if (!isPlainContainer(value)) return value;
-      const cookiePair = isCookiePair(value as Record<string, unknown>);
+      // A pair outside a list is no setting by its shape, so its name has to
+      // declare a credential by its last words, as in a stored row.
+      const secretPair = siblingPairDeclaresSecret(
+        value,
+        (name) => typeof name === "string" && keyHidesValue(name),
+      );
       return walkEntries(
         value as Record<string, unknown>,
         location,
         (key, child) =>
-          isSecretKeyName(key) || isCookieValue(key, child) || (cookiePair && key === "value"),
+          isSecretKeyName(key) || isCookieValue(key, child) || (secretPair && key === "value"),
       );
     }
     return value;
