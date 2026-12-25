@@ -321,7 +321,8 @@ describe("a brain that stands in such a folder", () => {
    */
   test("a store elsewhere: the server and a note go on, with one line of warning", async () => {
     expect((await runAtHome(["init", "--agent-name", "tester"])).returncode).toBe(0);
-    expect(readdirSync(home)).toEqual([]);
+    // Windows itself makes AppData in the home folder of a program it starts.
+    expect(readdirSync(home).filter((name) => name !== "AppData")).toEqual([]);
     const oneWarning = (result: RunResult): void => {
       expect(result.stderr.match(WARNING)).toHaveLength(1);
       expect(result.stderr).toContain(`warning: ${home} is your home folder`);
