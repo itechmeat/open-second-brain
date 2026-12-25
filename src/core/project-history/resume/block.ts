@@ -5,10 +5,11 @@
  * origin with a hard cap, cut at whole lines from its end.
  */
 
+import { redactRawOutput } from "../../redactor.ts";
 import { fenceUntrustedContent } from "../../text/index.ts";
 import { checkoutDrift, recordedOn } from "./drift.ts";
 import type { ResumeFacts, ResumeRecord } from "./facts.ts";
-import { clip, minuteOf, recent } from "./line.ts";
+import { clip, clipSaid, minuteOf, recent } from "./line.ts";
 import { sessionSnapshot } from "./snapshot.ts";
 
 /** The most characters of the block, its fence included. */
@@ -58,8 +59,9 @@ export function resumeBlock(facts: ResumeFacts): string | null {
   }
   sections.push({
     heading: "Newest commits:",
+    // Unlike a record, a commit was never stored by a tool that hides secrets.
     lines: checkout.commits.map((commit) =>
-      `- ${clip(commit.id, 40)} ${commit.date} ${clip(commit.subject, SUBJECT_MAX_CHARS)}`.trim(),
+      `- ${clip(commit.id, 40)} ${commit.date} ${clipSaid(redactRawOutput(commit.subject), SUBJECT_MAX_CHARS)}`.trim(),
     ),
   });
   const branch =
@@ -98,12 +100,12 @@ function latest(records: ReadonlyArray<ResumeRecord>): ResumeRecord | null {
 }
 
 function requestOf(record: ResumeRecord): string {
-  return record.request === null ? "" : clip(record.request, REQUEST_MAX_CHARS);
+  return record.request === null ? "" : clipSaid(record.request, REQUEST_MAX_CHARS);
 }
 
 function stepsOf(record: ResumeRecord): string[] {
   return record.nextSteps
-    .map((step) => clip(step, STEP_MAX_CHARS))
+    .map((step) => clipSaid(step, STEP_MAX_CHARS))
     .filter((step) => step !== "")
     .slice(0, STEPS_SHOWN);
 }

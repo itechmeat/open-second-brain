@@ -146,10 +146,12 @@ const STARTS_PROGRAMS = [
   // `codegraph`, the second through the installation's health checks.
   "brain_codegraph_report",
   "vault_health",
-  // `git`: the history of a note, and the repository a card belongs to.
+  // `git`: the history of a note, the repository a card belongs to, and the
+  // state of the checkout a session record is written in.
   "brain_note_history",
   "brain_board",
   "brain_session_checkpoint",
+  "brain_session_summary",
   // `git` through the doctor pass, which asks whether derived state is tracked.
   "brain_brief",
   "brain_doctor",

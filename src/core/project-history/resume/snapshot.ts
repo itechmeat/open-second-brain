@@ -7,7 +7,7 @@
  */
 
 import type { ResumeEvent, ResumeFacts } from "./facts.ts";
-import { clip, minuteOf, recent } from "./line.ts";
+import { clip, clipSaid, minuteOf, recent } from "./line.ts";
 
 /** How long a session without a recorded end must have been silent to be shown. */
 export const RESUME_SILENCE_MS = 30 * 60_000;
@@ -77,8 +77,9 @@ export function sessionSnapshot(
     head: last.ends
       ? `Last session: ${agent}ended ${at}.`
       : `Last session: ${agent}last seen ${at}, no end recorded; it may still be running.`,
-    lines: told.map((event) =>
-      clip(`- ${minuteOf(event.at)} ${event.kind}: ${event.text ?? ""}`, LINE_MAX_CHARS),
-    ),
+    lines: told.map((event) => {
+      const head = `- ${minuteOf(event.at)} ${event.kind}: `;
+      return `${head}${clipSaid(event.text ?? "", LINE_MAX_CHARS - head.length)}`;
+    }),
   };
 }

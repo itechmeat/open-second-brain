@@ -869,7 +869,9 @@ place, such as `Brain/decisions/...`, is shown only when that page was
 written in this month or the last. Notes and decisions join a session by
 the stamp of the session that wrote them, so those of a host that names no
 session to its MCP server are not shown (`OPEN_SECOND_BRAIN_SESSION_ID`
-gives them one).
+gives them one). Sign-in codes and login links are hidden in what the
+block shows, also in a record an older release stored, and so are
+passwords, keys and tokens in a commit subject.
 
 The hook reads the newest part of the log and of the ledgers, of the
 present and the previous month (on a vault without a store: seven days of
@@ -902,7 +904,8 @@ reports. A start that is stopped in between leaves the report to a later
 one, a minute later at the earliest, so a report can come twice and none is
 lost. A write that is private, or became private while it waited, is
 reported without its path and its reason; so is one whose page is no
-longer in its place or whose rejection names a private page. Pages staged in bulk while a
+longer in its place or whose rejection names a private page. A sign-in
+code or login link in a reason is hidden. Pages staged in bulk while a
 source is taken apart are not reported, and an entry nobody settles in 90
 days is forgotten at the agent's next start. While the reports are off, or
 when that agent starts here no more, its files stay until you delete the

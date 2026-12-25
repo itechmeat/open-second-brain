@@ -1,5 +1,6 @@
 /** One value of a record, an event or a commit as part of one line. */
 
+import { stripSignInSecrets } from "../../redactor.ts";
 import { neutralizeSingleLine } from "../../text/index.ts";
 
 const CUT = "...";
@@ -10,6 +11,15 @@ export function clip(value: string, max: number): string {
   if (text.length <= max) return text;
   const head = text.slice(0, max - CUT.length);
   return `${/[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head}${CUT}`;
+}
+
+/**
+ * What a person or an agent wrote, as {@link clip} shows it, without the
+ * sign-in codes and login links in it: a record of an older release and one
+ * no tool wrote may still hold them.
+ */
+export function clipSaid(value: string, max: number): string {
+  return clip(stripSignInSecrets(value), max);
 }
 
 /** The end of a path on one line, at most `max` characters: its last part names it. */

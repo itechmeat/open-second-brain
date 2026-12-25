@@ -24,7 +24,7 @@ import { join, resolve } from "node:path";
 
 import { atomicCreateFileSyncExclusive } from "../../../fs-atomic.ts";
 import { REVIEW_LANE, isReviewLane, type ReviewLane } from "../../../paths/index.ts";
-import { stripPrivateRegions } from "../../../redactor.ts";
+import { stripPrivateAndSignIn } from "../../../redactor.ts";
 import { fenceUntrustedContent, neutralizeSingleLine } from "../../../text/index.ts";
 import type { DecisionLedgerRow } from "../../policy/index.ts";
 
@@ -278,7 +278,7 @@ function holds(judge: () => boolean): boolean {
 /** The reason the operator gave, without the head the review door writes before it. */
 function rejectionReason(row: SettledRow): string {
   const given = `${row.reason ?? ""}`.replace(/^pending "(?:[^"\\]|\\.)*" rejected: /, "");
-  return stripPrivateRegions(given).trim();
+  return stripPrivateAndSignIn(given).trim();
 }
 
 /** `value` on one line of at most `max` characters, never cut inside one. */

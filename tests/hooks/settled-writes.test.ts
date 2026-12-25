@@ -29,6 +29,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { checkout } from "../helpers/checkout-fixture.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { homeEnv } from "../helpers/platform.ts";
@@ -180,6 +181,19 @@ for (const over of ["store", "vault"] as const) {
       expect(said).toContain('note "Notes/Draft.md"');
       expect(said).toContain("was rejected: duplicates the plan");
       expect(said).not.toContain("of nobody");
+    });
+
+    test("a rejection is told without the sign-in code and the login link in its reason", async () => {
+      askForReports();
+      const token = fakeCredential("Zk3vQ8", "xT5mW2nR7pL4");
+      reject(
+        await stage("Notes/Draft.md"),
+        `it holds mail: your sign-in code is 482913, https://app.example/magic-link/${token} too`,
+      );
+      const said = (await start()) ?? "";
+      expect(said).toMatch(/was rejected: it holds mail: .* too/);
+      expect(said).not.toContain("482913");
+      expect(said).not.toContain(token);
     });
 
     test("a start after a compaction takes nothing", async () => {

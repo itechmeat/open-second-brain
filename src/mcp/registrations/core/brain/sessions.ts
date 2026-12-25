@@ -14,6 +14,7 @@ export const TOOL_REGISTRATIONS: ReadonlyArray<ToolRegistration> = [
     from: SYNTHESIS_TOOLS,
     position: 89,
     replaces: false,
+    startsPrograms: true,
     brain: true,
   },
   {
