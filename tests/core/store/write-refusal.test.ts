@@ -4,6 +4,7 @@
  * was made from, on a store machine and on a vault machine alike.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
 
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { VaultUnexaminableError } from "../../../src/core/fs/index.ts";
@@ -100,6 +101,16 @@ describe("a refusal that stays", () => {
   test("a place that is no place for a file is lasting", () => {
     expect(isTemporaryRefusal(errno("ENOTDIR"))).toBe(false);
     expect(isLastingRefusal(errno("ENOTDIR"))).toBe(true);
+    // Not said of a name that is taken: a folder cannot be made over a file.
+    let refused: unknown;
+    try {
+      mkdirSync(import.meta.path, { recursive: true });
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toMatchObject({ code: "EEXIST" });
+    expect(isTemporaryRefusal(refused)).toBe(false);
+    expect(isLastingRefusal(refused)).toBe(true);
     expect(isLastingRefusal(inStore(new Error("the saved clock is damaged")))).toBe(true);
   });
 
