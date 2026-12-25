@@ -255,7 +255,10 @@ interface Placing {
   readonly older?: true;
   /** Beside a text that has not arrived, of a page the store holds nothing of. */
   readonly early?: true;
-  /** The record of the open page a private file is an earlier version of. */
+  /**
+   * The record of the page a private file is an earlier version of, where that
+   * page is open, or still is in `shared` after a stopped move.
+   */
   readonly open?: StoreRecord;
 }
 
@@ -537,6 +540,11 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
   const inPrivate =
     page !== undefined && page.value !== TOMBSTONE && held.inPrivate.has(page.record.id);
   const live = whole?.removed === false ? whole.winner.record : undefined;
+  // What a machine without `private` reads: a move that was stopped left the text there.
+  const inShared = new RegisterSet<string>();
+  for (const entry of whole?.history ?? []) {
+    if (!held.inPrivate.has(entry.record.id)) inShared.offer(WHOLE, entry);
+  }
   return {
     ...(below ? { below: names } : {}),
     ...(!below && standing.length > 0
@@ -544,7 +552,10 @@ function placingOf(held: Held, where: WrittenWhere, item: Offered): Placing {
       : {}),
     ...((below || state) && !saysTheSame(item.says, registers) ? { older: true } : {}),
     ...(inPrivate ? { inPrivate: true } : {}),
-    ...(below && item.saysPrivate && !inPrivate && live?.kind === LANE_ENTRY_KIND
+    ...(below &&
+    item.saysPrivate &&
+    live?.kind === LANE_ENTRY_KIND &&
+    (!inPrivate || inShared.get(WHOLE)?.removed === false)
       ? { open: live }
       : {}),
   };
@@ -591,6 +602,9 @@ function broughtBy(
  * The records that move the page of `record`, whose file is `file`, into
  * `private`, as a write that makes a page private has them: its removal, for a
  * machine that holds only `shared`, then its text once more, now with the mark.
+ * The text has to be written first ({@link ImportBatch.flush}): a stop before the
+ * removal then leaves the page private here and as open elsewhere as it was, and
+ * the next import moves it again.
  * A rollback writes the page into a file, where the mark alone keeps it private.
  * The text may have come from a file; as it stands now it comes from none.
  */
@@ -601,8 +615,11 @@ function movedToPrivate({ body, agent, scope }: StoreRecord, file: string): Appe
   const own = (body["fields"] ?? {}) as Readonly<Record<string, unknown>>;
   const { visibility = [] } = own;
   const tokens = [visibility, REMOTE_DENY_VISIBILITY_TOKEN].flat();
-  const fields = { ...own, visibility: tokens.length > 1 ? tokens : tokens[0] };
-  const marked = typeof raw === "string" ? markedPrivate(raw) : undefined;
+  // A move that was stopped has given it the mark.
+  const has = isPrivateFrontmatter(own);
+  const fields = has ? own : { ...own, visibility: tokens.length > 1 ? tokens : tokens[0] };
+  const before = typeof raw === "string" ? raw : undefined;
+  const marked = has || before === undefined ? before : markedPrivate(before);
   const text = typeof body["text"] === "string" ? body["text"] : "";
   const kept = rawToKeep(file, marked, fields, text);
   return [
@@ -790,7 +807,13 @@ export class ImportBatch {
       if (placing.early === true) early.push(p.key);
     }
     ctx.left?.add({ older, early, private: madePrivate }, new Set(batch.map((p) => p.key)));
-    appendRecords(ctx.store, moves);
+    appendRecords(
+      ctx.store,
+      // The shards are written in the order the inputs name them, so this one
+      // text, twice in the store, puts all private texts before the removals.
+      moves.length > 0 ? [moves[1]!, ...moves] : [],
+      ctx.afterShardAppended !== undefined ? { afterShard: ctx.afterShardAppended } : {},
+    );
     const inputs = batch.flatMap((p) => p.writes.map((w) => w.input));
     const written = appendRecords(
       ctx.store,

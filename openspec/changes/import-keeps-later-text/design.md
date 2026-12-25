@@ -55,6 +55,8 @@ Where the store holds the page as private, or held it so until it was removed fo
 
 The other way round the file decides too. When a file whose own mark or private region makes it private is set aside, the open page of the store moves into the private part: the same text, now with the mark, and its removal in the shared part, as a write that makes a page private records it. The mark is needed for a rollback, which writes the page into a file. The file is named as older. Privacy wins over the question which text is later, so this holds also for a file that was made private before the text of the store was written: whoever wrote that text did not know of the mark. It holds for pages. The words of a rule are not moved. While a text of the store is missing, every file counts as private; that alone moves no page.
 
+The removal carries the earlier stamp, so the text stands after it, but the private text is written first. A stop between the two writes then takes no page away and shows nobody more than before. The next import finds the page private and its open text still in the shared part, and writes the removal and the text once more.
+
 ## Decision 7. A page created beside a file that waits
 
 A page created where an agent's removal left a file is written into that file and waits for the import, which compares the time of the file with that of the removal. The removal may come from a machine whose clock is ahead, so the file gets a time after the removal when it would lie before it. The difference is two seconds, the coarsest step in which a file system keeps a time.
@@ -74,5 +76,5 @@ Nobody reads the result of an import or a migration that ran by itself. So the l
 - A machine that imports a file before the later text of another machine has arrived cannot know of it, and the file then stands.
 - A text written in the moment between the look at the store and the write of the batch is not seen.
 - For a page the store took from a file, a sync tool that gives files a new time can make an old edit look later.
-- A page moves into the private part in two writes. A machine that is stopped between them has removed the open text and not written the private one. The text is in the history of the page, and the next import names the file.
+- A page moves into the private part in two writes. After a stop between them the page is private on this machine, and a machine without the private part still reads the open text, as it did before. The next import ends the move. If the file is gone by then, nothing ends it.
 - While a text is missing, a rule and the pinned context wait even when the store holds nothing of them.

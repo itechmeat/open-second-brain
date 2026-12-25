@@ -531,6 +531,49 @@ describe("a file beside a private page of the store", () => {
     },
   );
 
+  test.each(["agent", "person"])(
+    "a move stopped halfway takes no page away and is ended by the next import, page of %s",
+    (who) => {
+      const a = switched();
+      if (who === "person") asPerson(() => write(a, text(STORE)));
+      else write(a, text(STORE));
+      file(a, PAGE, text(FILE, PRIVATE), -HOUR);
+      const sharedText = (): string | undefined =>
+        foldLaneEntries(
+          readPartition(join(a.storeRoot, "shared")).flatMap(({ all }) => all),
+        ).entries.get("notes/terns")?.value?.text;
+      const before = sharedText();
+      expect(before).toContain(STORE);
+      a.use();
+      expect(() =>
+        migrateStore(a.vault, {
+          ...FAST,
+          hooks: {
+            afterShardAppended: () => {
+              throw new Error("stopped");
+            },
+          },
+        }),
+      ).toThrow("stopped");
+      a.use();
+      // Here the page is private already; elsewhere nothing is there that was not.
+      expect(read(a)).toContain(STORE);
+      expect(laneEntryInPrivate(a.vault, join(a.vault, PAGE))).toBe(true);
+      expect(sharedText()).toBe(before);
+
+      expect(lateImport(a).named).toEqual([PAGE]);
+      const stands = read(a)!;
+      expect(stands).toContain(STORE);
+      expect(stands.match(/private/g)).toHaveLength(1);
+      expect([laneEntryInPrivate(a.vault, join(a.vault, PAGE)), sharedText()]).toEqual([
+        true,
+        undefined,
+      ]);
+      const records = a.records().length;
+      expect([lateImport(a).imported, a.records().length]).toEqual([0, records]);
+    },
+  );
+
   test("an open file set aside while the text of a rule is missing leaves its page open", () => {
     const [a, b] = switchedAndNext();
     a.use();

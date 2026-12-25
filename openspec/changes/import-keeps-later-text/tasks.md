@@ -17,4 +17,5 @@
 - [x] 2.12 Test the ordinary histories as one table, with the outcome of the release before beside each row that differs.
 - [x] 2.13 End the name of a file that was taken in again or is gone.
 - [x] 2.14 Report a migration beside a missing text as a wait, and take no backups again while the same is missing.
+- [x] 2.15 Write the private text of a moved page before the removal of the open one, and end a stopped move.
 - [x] 3.1 Bring the format, the documentation and the changelog in line.

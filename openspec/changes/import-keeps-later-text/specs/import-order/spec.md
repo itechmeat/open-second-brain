@@ -105,6 +105,12 @@ A file of a page the store holds as private SHALL be imported as private, also a
 - **WHEN** a page is open in the store and an import sets a private file at its path aside
 - **THEN** the page keeps its text and is private, and the result names the file
 
+#### Scenario: A stop while the page moves
+
+- **WHEN** an import is stopped after the first of the two writes that move an open page into the private part
+- **THEN** the page is there with its text and is private on this machine, and the shared part holds what it held before
+- **AND** the next import removes the open text from the shared part
+
 ### Requirement: A removal by a person keeps its force
 
 An import SHALL NOT bring back a page that a person removed in the store, unless the removal was certainly made on a machine that still kept its pages in files. A page an agent removed SHALL come back only with a file written after the removal.
