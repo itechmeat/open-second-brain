@@ -90,10 +90,11 @@ export function serializeMcpServerTable(name: string, entry: GrokMcpEntry): stri
 
 /**
  * Every string and comment of a text: the strings over several lines first,
- * for their quotes begin like an empty one.
+ * for their quotes begin like an empty one. Up to two quotes of the text may
+ * stand right before the three that end it.
  */
 const STRING_OR_COMMENT_RE =
-  /"""(?:[^"\\]|\\[\s\S]|"(?!""))*"""|'''(?:[^']|'(?!''))*'''|"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|#[^\n]*/g;
+  /"""(?:[^"\\]|\\[\s\S]|"(?!""))*"{3,5}|'''(?:[^']|'(?!''))*'{3,5}|"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|#[^\n]*/g;
 
 /** A line, and whether it begins inside a string, where nothing in it is a header, a key or a comment. */
 interface TomlLine {

@@ -140,6 +140,20 @@ describe("removeMcpServers", () => {
       expect(removeMcpServers(withOurs, names).trimEnd()).toBe(users.trimEnd());
     },
   );
+
+  test.each(['"', "'"])(
+    "a text that ends in quotes of its own hides no table behind it: %s",
+    (q) => {
+      const text = q.repeat(3);
+      const before = `first = ${text}x${text}${q} # ${q} ${text}\n`;
+      const after = `[cli]\nnote = ${text}y${text}${q}${q}\n`;
+      const names = Object.keys(ENTRIES);
+      const table = `[mcp_servers.open-second-brain]\ncommand = "o2b"\nargs = ["mcp"]\n`;
+      const users = `${before}${table}${after}`;
+      expect(removeMcpServers(users, names)).toBe(`${before}${after}`);
+      expect(upsertMcpServers(users, ENTRIES)).not.toContain(table);
+    },
+  );
 });
 
 describe("hasMcpServers (drift check)", () => {
