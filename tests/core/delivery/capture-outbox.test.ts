@@ -35,6 +35,7 @@ import { readCaptureEntry } from "../../../src/core/delivery/capture-entry.ts";
 import { processStartIdentity } from "../../../src/core/runtime/index.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { readStoreWriteStatus } from "../../../src/core/store/store-write.ts";
+import { sessionKey } from "../../../src/core/text/index.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { endPartsOf, linesOf, standInSteps } from "./fixtures/capture-stand-in.ts";
@@ -743,7 +744,7 @@ test("the outbox is described by its listing alone", async () => {
     ends: [],
   });
   const end = await put(outbox, { at: T0 + 5, event: "SessionEnd", session: "s1" });
-  await put(outbox, { at: T0 + 7, session: "s1" });
+  await put(outbox, { at: T0 + 7, session: "s2" });
   await put(outbox, { at: T0 + 9, event: "SessionEnd", session: null });
   // Neither text nor attempt matters to a reader.
   rmSync(join(outbox, end.name));
@@ -759,6 +760,18 @@ test("the outbox is described by its listing alone", async () => {
       { session: null, at: T0 + 9 },
     ],
   });
+});
+
+test("a waiting end is named by the stamp its session has in the log, and a resumed session has none", async () => {
+  await put(outbox, { at: T0, event: "SessionEnd", session: " s1 " });
+  const [end] = inspectCaptureOutbox(outbox).ends;
+  expect(sessionKey("s1")).toStartWith(end!.session!);
+  await put(outbox, { at: T0 + 1, session: "s1" });
+  expect(inspectCaptureOutbox(outbox)).toMatchObject({ waiting: 2, ends: [] });
+  await put(outbox, { at: T0 + 2, event: "SessionEnd", session: "s1" });
+  expect(inspectCaptureOutbox(outbox).ends).toEqual([
+    { session: captureSessionKey("s1"), at: T0 + 2 },
+  ]);
 });
 
 /*

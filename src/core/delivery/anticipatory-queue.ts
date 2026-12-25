@@ -42,7 +42,6 @@
  * entry is left behind by a worker that was about to leave.
  */
 
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -63,6 +62,7 @@ import {
   type HolderProbes,
   processLockHolderSeen,
 } from "../store/holder-liveness.ts";
+import { sessionKey } from "../text/index.ts";
 import type {
   CaptureEntry,
   CaptureEntryOptions,
@@ -211,9 +211,12 @@ function slotsIn(dir: string): Slot[] {
     .toSorted((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-/** The short name of a session in the outbox. */
+/**
+ * The short name of a session in the outbox: the first half of the stamp its
+ * records carry, so that a reader of both can join them.
+ */
 export function captureSessionKey(sessionId: string): string {
-  return createHash("sha256").update(sessionId.trim()).digest("hex").slice(0, 16);
+  return sessionKey(sessionId.trim()).slice(0, 16);
 }
 
 function entryKey(entry: CaptureEntry): string {
@@ -316,8 +319,20 @@ export interface CaptureOutboxState {
   /** Epoch milliseconds of the oldest waiting event, or `null`. */
   readonly oldestWaitingAt: number | null;
   readonly oldestParkedAt: number | null;
-  /** The session ends that wait or are being captured, oldest first. */
+  /**
+   * The session ends that wait or are being captured, oldest first. An end
+   * with a later event of its session behind it is none: it was resumed.
+   */
   readonly ends: ReadonlyArray<{ readonly session: string | null; readonly at: number }>;
+}
+
+function resumedAfter(end: Slot, slots: ReadonlyArray<Slot>): boolean {
+  return (
+    end.session !== null &&
+    slots.some(
+      ({ kind, session, at }) => kind === "event" && session === end.session && at > end.at,
+    )
+  );
 }
 
 /** Look at the outbox `dir`. Throws when a folder is there and cannot be listed. */
@@ -329,7 +344,9 @@ export function inspectCaptureOutbox(dir: string): CaptureOutboxState {
     parked: parked.length,
     oldestWaitingAt: waiting[0]?.at ?? null,
     oldestParkedAt: parked[0]?.at ?? null,
-    ends: waiting.filter((slot) => slot.kind === "end").map(({ session, at }) => ({ session, at })),
+    ends: waiting
+      .filter((slot) => slot.kind === "end" && !resumedAfter(slot, waiting))
+      .map(({ session, at }) => ({ session, at })),
   };
 }
 
