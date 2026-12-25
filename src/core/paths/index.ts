@@ -147,6 +147,7 @@ export {
   isWindows,
   noVaultRootFrom,
   MissingOperationError,
+  repositoryFiltersOff,
   requireMembers,
   requireOperationFacts,
   requireOwnerProtection,
@@ -166,6 +167,7 @@ export type {
   OwnerWarning,
   DeviceIdReader,
   PlatformDirsEnv,
+  RepositoryFiltersOff,
 } from "./platform-dirs.ts";
 export {
   commandForGivenConfig,

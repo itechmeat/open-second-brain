@@ -32,7 +32,7 @@
 import { execFileSync, type StdioOptions } from "node:child_process";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
-import { gitFolderCall } from "../core/paths/index.ts";
+import { gitFolderCall, repositoryFiltersOff } from "../core/paths/index.ts";
 
 /** The refusal for a vault whose dirtiness git cannot measure. */
 export class VaultDirtyError extends Error {
@@ -79,29 +79,12 @@ function git(vault: string, args: ReadonlyArray<string>): string {
   });
 }
 
-/** What git calls the files of the repository's own configuration, those they include with them. */
-const REPOSITORY_SCOPES: ReadonlySet<string> = new Set(["local", "worktree"]);
-
-/** A key of a named content filter: anything between the first dot and the last names it. */
-const FILTER_KEY_RE = /^filter\.[^]*\./i;
-
 /**
- * Such a key whose name an option repeats byte for byte. `-c` ends the key
- * at the first `=`, a byte that is no text does not come back as it was,
- * and a line break or an empty name is easily lost on the way, so only
- * plain characters count.
+ * The options that turn the content filters of the repository off. One whose
+ * name cannot be repeated exactly cannot be turned off, so the whole reading
+ * is refused.
  */
-const PLAIN_FILTER_KEY_RE = /^filter\.([\w @+/:.-]+)\.[a-z][a-z0-9-]*$/i;
-
-/**
- * The options that take the programs out of every content filter the
- * repository's own configuration declares. `git status` runs a filter on
- * each changed file, and a file of the repository says which. A filter the
- * user set for the machine, as Git LFS is, stays. One whose name cannot be
- * repeated exactly cannot be turned off, so the whole reading is refused.
- */
-function withoutRepositoryFilters(vault: string): string[] {
-  const drivers = new Set<string>();
+function withoutRepositoryFilters(vault: string): ReadonlyArray<string> {
   let listed: string[];
   try {
     // All of it at once, as `git status` reads it: a setting of one file can
@@ -114,25 +97,17 @@ function withoutRepositoryFilters(vault: string): string[] {
         `later; name pages explicitly with --paths instead (${firstLine(err)})`,
     );
   }
+  const settings: Array<readonly [string, string]> = [];
   // Scope and key in turn.
-  for (let at = 0; at + 1 < listed.length; at += 2) {
-    const name = listed[at + 1]!;
-    if (!REPOSITORY_SCOPES.has(listed[at]!) || !FILTER_KEY_RE.test(name)) continue;
-    const driver = PLAIN_FILTER_KEY_RE.exec(name)?.[1];
-    if (driver === undefined) {
-      throw new VaultDirtyError(
-        `the repository configures a content filter under the key ${JSON.stringify(name)}, which ` +
-          "git would run and this check cannot turn off; name pages explicitly with --paths instead",
-      );
-    }
-    drivers.add(driver);
+  for (let at = 0; at + 1 < listed.length; at += 2) settings.push([listed[at]!, listed[at + 1]!]);
+  const { options, refused } = repositoryFiltersOff(settings);
+  if (refused !== null) {
+    throw new VaultDirtyError(
+      `the repository configures a content filter under the key ${JSON.stringify(refused)}, which ` +
+        "git would run and this check cannot turn off; name pages explicitly with --paths instead",
+    );
   }
-  return [...drivers].flatMap((driver) =>
-    ["clean=", "smudge=", "process=", "required=false"].flatMap((setting) => [
-      "-c",
-      `filter.${driver}.${setting}`,
-    ]),
-  );
+  return options;
 }
 
 /**

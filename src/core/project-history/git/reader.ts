@@ -27,7 +27,11 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
-import { gitFolderCall } from "../../paths/index.ts";
+import {
+  gitFolderCall,
+  repositoryFiltersOff,
+  type RepositoryFiltersOff,
+} from "../../paths/index.ts";
 import { callerEnv } from "../../runtime/index.ts";
 import {
   canonicalizeGitRemote,
@@ -768,7 +772,11 @@ export class GitUnansweredError extends Error {
 /** The most output one of these runs may give; past it nothing is told, never a part. */
 const WORK_OUTPUT_MAX_BYTES = 32 * 1024 * 1024;
 
-/** What git says, without a language set, of a folder no repository is found from. */
+/**
+ * What git says, without a language set, of a folder no repository is found
+ * from. A linked tree whose link leads nowhere counts as such a folder: it
+ * never answers again.
+ */
 const NO_REPOSITORY = "not a git repository";
 
 /** What a failed run of `execFileSync` carries. */
@@ -806,47 +814,27 @@ function workRuns(dir: string, opts: BoundedGitRead): (...args: string[]) => str
 /** What git's configuration says that these reads need. */
 interface WorkSettings {
   readonly ignoreCase: boolean;
-  /** The options that take the programs out of the repository's own content filters. */
-  readonly filtersOff: ReadonlyArray<string>;
+  /** What turns the repository's own content filters off, or why that cannot be done. */
+  readonly filters: RepositoryFiltersOff;
 }
 
-/** The files of the repository's own configuration, and what they include. */
-const REPOSITORY_SCOPES: ReadonlySet<string> = new Set(["local", "worktree"]);
-const FILTER_KEY_RE = /^filter\.[^]*\./i;
-/** A filter whose name an option repeats byte for byte; `-c` ends the key at the first `=`. */
-const PLAIN_FILTER_KEY_RE = /^filter\.([\w @+/:.-]+)\.[a-z][a-z0-9-]*$/i;
-
-/**
- * `git status` runs the content filters of a repository, and its own files
- * may name any program, so those are turned off, as `src/cli/vault-dirty.ts`
- * does; a filter the user set for the machine stays.
- */
 function workSettings(run: (...args: string[]) => string | null): WorkSettings | null {
   // All of it in one run: a setting of one file can decide whether another is included.
   const listed = run("config", "--includes", "--show-scope", "-z", "--list")?.split("\0");
   if (listed === undefined) return null;
   let ignoreCase = false;
-  const filters = new Set<string>();
+  const settings: Array<readonly [string, string]> = [];
   // Scope and setting in turn; a setting is its key and, after a line break, its value.
   for (let at = 0; at + 1 < listed.length; at += 2) {
     const setting = listed[at + 1]!;
     const end = setting.indexOf("\n");
     const key = end < 0 ? setting : setting.slice(0, end);
+    settings.push([listed[at]!, key]);
     if (key === "core.ignorecase") {
       ignoreCase = end < 0 || GIT_TRUE.has(setting.slice(end + 1).toLowerCase());
-    } else if (REPOSITORY_SCOPES.has(listed[at]!) && FILTER_KEY_RE.test(key)) {
-      const name = PLAIN_FILTER_KEY_RE.exec(key)?.[1];
-      if (name === undefined) throw new GitUnansweredError("git-filter");
-      filters.add(name);
     }
   }
-  const filtersOff = [...filters].flatMap((name) =>
-    ["clean=", "smudge=", "process=", "required=false"].flatMap((off) => [
-      "-c",
-      `filter.${name}.${off}`,
-    ]),
-  );
-  return { ignoreCase, filtersOff };
+  return { ignoreCase, filters: repositoryFiltersOff(settings) };
 }
 
 /** The working tree a folder lies in. */
@@ -862,10 +850,18 @@ export interface WorkCheckout {
   readonly ignoreCase: boolean;
 }
 
-/** The checkout of `dir`, or of the nearest folder above it when it is gone by now. */
+const isFolder = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+/** The checkout of `dir`, or of the nearest folder above it when it is none by now. */
 export function readWorkCheckout(dir: string, opts: BoundedGitRead): WorkCheckout | null {
   let folder = resolve(dir);
-  while (!existsSync(folder) && dirname(folder) !== folder) folder = dirname(folder);
+  while (!isFolder(folder) && dirname(folder) !== folder) folder = dirname(folder);
   const run = workRuns(folder, opts);
   const out = run("rev-parse", "--is-inside-work-tree", "--show-toplevel");
   // The top may hold a line break itself, so only the first and the last one end a line.
@@ -877,7 +873,8 @@ export function readWorkCheckout(dir: string, opts: BoundedGitRead): WorkCheckou
   if (commonDir === undefined || settings === null) return null;
   return {
     topLevel: resolve(topLevel),
-    commonDir: resolve(folder, commonDir),
+    // Git's answer is relative to the folder without its links.
+    commonDir: resolve(realOrResolved(folder), commonDir),
     ignoreCase: settings.ignoreCase,
   };
 }
@@ -904,7 +901,9 @@ const WORK_COMMIT_START = /\x01(?=[0-9a-f]{40}(?:[0-9a-f]{24})?\0\d+\0\d+\0)/;
 /**
  * The commits on any local branch whose committer's date is `sinceMs`, to
  * the second, or later, newest first. Which of them count is the caller's
- * question: a rebase gives work of any age a new committer's date.
+ * question: a rebase gives work of any age a new committer's date. Git reads
+ * a line of history down to the first older commit, so one below a commit
+ * with an older date, as an import with kept dates makes, is not told.
  */
 export function commitsSince(
   dir: string,
@@ -954,7 +953,9 @@ export function commitsSince(
  * from the last commit there: changed, staged, deleted or new. With `null`
  * every such path. An ignored file is never among them. The whole tree is
  * asked and the names are compared here, by the case rule of the checkout
- * and in one Unicode form: a name git does not find reads as unchanged.
+ * and in one Unicode form: a name git does not find reads as unchanged. Of an
+ * untracked repository inside this one git tells the folder alone, so every
+ * path below it counts as changed.
  */
 export function uncommittedPaths(
   dir: string,
@@ -963,11 +964,14 @@ export function uncommittedPaths(
 ): ReadonlyArray<string> | null {
   const run = workRuns(dir, opts);
   const settings = workSettings(run);
+  if (settings !== null && settings.filters.refused !== null) {
+    throw new GitUnansweredError("git-filter");
+  }
   const raw =
     settings === null
       ? null
       : run(
-          ...settings.filtersOff,
+          ...settings.filters.options,
           "status",
           "--porcelain",
           "-z",
@@ -988,7 +992,11 @@ export function uncommittedPaths(
     return settings.ignoreCase ? whole.toLowerCase() : whole;
   };
   const open = new Set(changed.map(key));
-  return paths.filter((path) => open.has(key(path)));
+  const folders = [...open].filter((name) => name.endsWith("/"));
+  return paths.filter((path) => {
+    const name = key(path);
+    return open.has(name) || folders.some((folder) => name.startsWith(folder));
+  });
 }
 
 // ----- The state of a folder that is to stay out of git ---------------------

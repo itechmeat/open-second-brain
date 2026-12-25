@@ -294,6 +294,22 @@ describe("the files with uncommitted changes", () => {
     expect(open(repo, null)).toEqual([]);
   });
 
+  test("hold a file of a repository inside this one, of which git tells only the folder", () => {
+    commitFiles(repo, T, "base", "a.txt");
+    checkout(join(repo, "deps", "nested"), null, "main");
+    write(repo, "deps/nested/b.txt", "1\n");
+    expect(open(repo, ["deps/nested/b.txt", "deps/nestedness", "a.txt"])).toEqual([
+      "deps/nested/b.txt",
+    ]);
+  });
+
+  test("are not told where a filter stands that no option can turn off", () => {
+    git(repo, "config", "filter.a=b.clean", "cat");
+    expect(() => open(repo, null)).toThrow("git-filter");
+    // Nothing runs a filter to tell the checkout.
+    expect(readWorkCheckout(repo, BOUND)).not.toBeNull();
+  });
+
   test("are those of the folder, whatever index the environment names", () => {
     commitFiles(repo, T, "base", "a.txt");
     process.env["GIT_INDEX_FILE"] = join(root, "no-index");
@@ -311,6 +327,27 @@ describe("the checkout a folder lies in", () => {
     }
     symlinkSync(repo, join(root, "link"), "junction");
     expect(real(at(join(root, "link", "a"))!.topLevel)).toBe(real(repo));
+  });
+
+  test("is told by its top from a path that is a file by now", () => {
+    write(repo, "bin/tool", "1\n");
+    for (const dir of [join(repo, "bin", "tool"), join(repo, "bin", "tool", "gone")]) {
+      expect(real(at(dir)!.topLevel)).toBe(real(repo));
+    }
+  });
+
+  test("and its shared folder are the same through a link to a folder below the top", () => {
+    mkdirSync(join(repo, "deep", "er"), { recursive: true });
+    symlinkSync(join(repo, "deep", "er"), join(root, "link"), "junction");
+    const { topLevel, commonDir } = at(join(root, "link"))!;
+    expect([real(topLevel), real(commonDir)]).toEqual([real(repo), real(join(repo, ".git"))]);
+  });
+
+  test("is none for a linked tree whose link leads to nothing", () => {
+    const linked = join(root, "linked");
+    git(repo, "worktree", "add", "-q", "-b", "linked", linked);
+    rmSync(join(repo, ".git", "worktrees"), { recursive: true });
+    expect(at(linked)).toBeNull();
   });
 
   test("of a linked working tree is that tree", () => {
