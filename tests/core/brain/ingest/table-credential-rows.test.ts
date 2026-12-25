@@ -11,6 +11,7 @@ import {
 } from "../../../../src/core/redactor.ts";
 import { archivableSourceText } from "../../../../src/core/sources/ingest/extract-source.ts";
 import { tableNote } from "../../../../src/core/sources/ingest/table-note.ts";
+import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import {
   credentialName,
   ordinaryName,
@@ -80,11 +81,72 @@ describe("a settings table", () => {
   });
 
   test("the note and the archived copy hide the same column of a credential", () => {
-    for (const name of ["Password (new)", "password_hash", "test_password", "TEST_API_KEY"]) {
+    for (const name of [
+      "Password (new)",
+      "password_hash",
+      "test_password",
+      "TEST_API_KEY",
+      "passwords",
+      "API keys",
+      "password1",
+      "api_key_2",
+      "Password for admin account",
+    ]) {
       const out = stored(`user,${name},city\nann,${VALUE_CORE},Oslo\n`);
       expect(out.note).not.toContain(VALUE_CORE);
       expect(out.archive).not.toContain(VALUE_CORE);
       expect(out.archive).toContain("Oslo");
+    }
+  });
+
+  test("cells past a last column of a credential belong to it", () => {
+    const out = stored(`user,password\nann,ab,${VALUE_CORE}\n`);
+    expect(out.note).not.toContain(VALUE_CORE);
+    expect(out.archive).toBe(
+      `user,password\nann,${REDACTION_PLACEHOLDER},${REDACTION_PLACEHOLDER}\n`,
+    );
+  });
+
+  test("a list without a header is read whatever its first setting is named", () => {
+    const value = stored(`min_value,3\ndb_password,${VALUE_CORE}\ncolour,blue\n`);
+    expect(value.note).not.toContain(VALUE_CORE);
+    expect(value.archive).toBe(`min_value,3\ndb_password,${REDACTION_PLACEHOLDER}\ncolour,blue\n`);
+    expect(stored(`api_key,${VALUE_CORE}\ncolour,blue\n`).archive).toBe(
+      `api_key,${REDACTION_PLACEHOLDER}\ncolour,blue\n`,
+    );
+    // Beside a second heading the same word heads a column.
+    expect(stored(`password,user\n${VALUE_CORE},ann\n`).archive).not.toContain(VALUE_CORE);
+  });
+
+  test("a quote that never closes changes no record before it", () => {
+    const text = `user,name,password\nu,"Doe, J",${VALUE_CORE}\nx,"open,y\n`;
+    expect(stored(text).archive).toBe(
+      `user,name,password\nu,"Doe, J",${REDACTION_PLACEHOLDER}\nx,"open,${REDACTION_PLACEHOLDER}\n`,
+    );
+    for (const rows of [
+      `password,"line1\n${VALUE_CORE}"\n`,
+      `x,"a\npassword,${VALUE_CORE}\ny,"b\n`,
+    ]) {
+      expect(stored(`name,value\n${rows}x,"open\n`).archive).not.toContain(VALUE_CORE);
+    }
+  });
+
+  test("a code and a login link go out of their cell and leave the cells beside it", () => {
+    const link = `https://x.example/magic-link/${fakeCredential("a1B2c3D4", "e5F6g7H8")}`;
+    for (const delimiter of [",", ";"]) {
+      const row = ["Ann", link, "Oslo", "https://x.example/a"].join(delimiter);
+      const out = stored(`name${delimiter}mail${delimiter}city${delimiter}page\n${row}\n`);
+      expect(out.archive).toContain(
+        ["Ann", `https://x.example/${REDACTION_PLACEHOLDER}`, "Oslo", "https"].join(delimiter),
+      );
+      expect(out.note).toContain(`https://x.example/${REDACTION_PLACEHOLDER} | Oslo`);
+    }
+    const cells = stored(
+      `subject,body\nhello,"Your verification code is:\n\n482913"\nhi,${link}${"a1B2".repeat(80)}\n`,
+    );
+    for (const copy of [cells.note, cells.archive]) {
+      expect(copy).not.toContain("482913");
+      expect(copy).not.toContain("magic-link");
     }
   });
 
@@ -128,6 +190,11 @@ describe("a settings table", () => {
       "object_key,size\nphotos/a.jpg,12\n",
       "name,value\nfile_key,uploads/2024/report-12.pdf\nrun_key,agent:main:2024-12-24T10\n",
       "column,datatype\npassword,text\n",
+      "day,tokens,max_tokens\nMon,4096,200\n",
+      "user,password_changed_at,address\nann,2024-12-24,Oslo\n",
+      "value,count\npassword,120\n",
+      "Reset passwords,month\n12,May\n",
+      "min_value,max_value\n3,4\n",
     ]) {
       expect(stored(text).archive).toBe(text);
     }

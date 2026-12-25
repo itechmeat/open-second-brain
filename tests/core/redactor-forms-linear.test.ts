@@ -51,6 +51,11 @@ const SIGN_IN_ROWS: ReadonlyArray<Row> = [
   ["phrases with a line to enter", repeated("your code\nenter ")],
   ["names inside a phrase", repeated("your a ")],
   ["one endless random link value", (n) => `https://example.com/login/${repeated("a1B")(n)}`],
+  ["escaped slashes", (n) => `https:\\/\\/example.com${repeated("\\/login")(n)}`],
+  ["marks behind a value", (n) => `https://example.com/login?token=a1${repeated(",b")(n)}`],
+  ["marks in every piece", (n) => `https://example.com/login${repeated("?token=,a")(n)}`],
+  ["hosts that never bind a code", repeated("@a.b.c.d.e.f.g.h #")],
+  ["names in brackets", repeated("otp (OTP) ")],
 ];
 
 const TABLE_ROWS: ReadonlyArray<Row> = [
@@ -60,11 +65,16 @@ const TABLE_ROWS: ReadonlyArray<Row> = [
     (n) => Array.from({ length: n / 16 }, (_, i) => `item${i},v${i}`).join("\n"),
   ],
   ["a quote that never closes", (n) => `a,"${repeated("x\n")(n)}`],
+  ["rows before a quote that never closes", (n) => `a,b\n${repeated('"x\n",y\n')(n)}z,"`],
+  ["slashes under a key", (n) => `name,value\nopenai_key,a1${repeated("/")(n)}`],
+  ["digits and letters in a first value", (n) => `api_key,a1b${repeated("-")(n)}`],
+  ["login links in cells", repeated("https://example.com/login,")],
 ];
 
 const ROW_ROWS: ReadonlyArray<Row> = [
   ["a name of capitals", repeated("A")],
   ["a name of humps", repeated("aB")],
+  ["a name of parts", repeated("a-")],
 ];
 
 const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<Row>, (text: string) => unknown]> = [
@@ -77,7 +87,8 @@ const GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<Row>, (text: string)
   [
     "stored row",
     ROW_ROWS,
-    (name) => safeContinuityPayload({ rows: [{ name, value: 1 }, { [name]: 1 }] }),
+    (name) =>
+      safeContinuityPayload({ rows: [{ name, value: 1 }, { [name]: 1 }, { [name]: ["a"] }] }),
   ],
   ["settings table", TABLE_ROWS, (text) => hideTableCredentials("a.csv", text)],
 ];
