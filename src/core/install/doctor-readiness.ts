@@ -1097,7 +1097,15 @@ export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<R
   const { readRegisteredEntries } = await import("./registered-entries.ts");
   registerAllAdapters();
   // The brain `o2b update` works on.
-  const configured = (): string | null => resolveVault(opts.configPath, { cwd: env.cwd });
+  const configured = (): string | null => {
+    try {
+      return resolveVault(opts.configPath, { cwd: env.cwd });
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
+      // A configuration that cannot be read names none; the repair then names the brain itself.
+      return null;
+    }
+  };
   const rows = await Promise.all(
     installs.map((entry) =>
       registeredCommandRow(entry, env, context, readRegisteredEntries, configured),
@@ -1240,7 +1248,7 @@ async function registrationRepair(
   const installFor = async (vault: string): Promise<string> =>
     `o2b install --target ${target} --vault ${await printedWord(vault)}`;
   if (target === "generic") {
-    return `${await installFor(env.vault)} --out ${await printedWord(configPath)} --apply`;
+    return `${await installFor(env.vault)} --out ${await printedWord(configPath)} --apply --force`;
   }
   let other: ReturnType<NonNullable<InstallAdapter["otherBrain"]>>;
   try {
@@ -1288,9 +1296,9 @@ async function probeRegisteredEntries(
       }
       throw err;
     }
-    if (outcome.verdict === COMMAND_PROBE_VERDICT.absent && entry.filledIn !== undefined) {
-      // The file alone does not say what the host starts, so a missing path is no proof.
-      const why = `not checked, because the host adds ${entry.filledIn}`;
+    if (outcome.missing !== undefined && entry.filledWords?.includes(outcome.missing)) {
+      // The file does not say which path the host starts, so this one missing is no proof.
+      const why = "not checked, because the host fills in a part of its path";
       outcome = { verdict: COMMAND_PROBE_VERDICT.unresolved, detail: why };
     }
     const status = statusForProbeOutcome(outcome);

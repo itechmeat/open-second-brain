@@ -33,6 +33,8 @@ export interface RegisteredCommandEntry extends EntryPlace {
   readonly cwd?: string;
   /** What the host fills in before it starts the program, so that the entry alone does not tell it. */
   readonly filledIn?: string;
+  /** The words of the command and its arguments with a placeholder, when there are any. */
+  readonly filledWords?: ReadonlyArray<string>;
 }
 
 /** An entry that names the address of a running server. */
@@ -210,7 +212,14 @@ function entryOf(
     hostKeys.includes(VARIABLES_FILE_KEY) && fields[VARIABLES_FILE_KEY] !== undefined
       ? `the variables of the file under ${VARIABLES_FILE_KEY}`
       : placeholderIn(entry);
-  return { kind: "command", ...at, ...entry, ...(filledIn !== null && { filledIn }) };
+  const filledWords = [entry.command, ...entry.args].filter((word) => PLACEHOLDER_RE.test(word));
+  return {
+    kind: "command",
+    ...at,
+    ...entry,
+    ...(filledIn !== null && { filledIn }),
+    ...(filledWords.length > 0 && { filledWords }),
+  };
 }
 
 /** Which part of an entry holds a placeholder, without its text; null when none does. */

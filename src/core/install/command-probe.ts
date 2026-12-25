@@ -86,6 +86,8 @@ export type CommandProbeVerdict =
 export interface CommandProbeOutcome {
   readonly verdict: CommandProbeVerdict;
   readonly detail: string;
+  /** The word that is `absent`, as the entry writes it. */
+  readonly missing?: string;
 }
 
 export interface CommandProbeContext {
@@ -138,10 +140,7 @@ export function probeCommandResolvability(
   if (stripped.length < args.length) {
     const launcher = win.prefix[win.prefix.length - 1]!;
     const inner = probeLauncherWord(launcher, stripped, ctx);
-    return {
-      verdict: inner.verdict,
-      detail: `cmd /d /c launcher '${launcher}': ${inner.detail}`,
-    };
+    return { ...inner, detail: `cmd /d /c launcher '${launcher}': ${inner.detail}` };
   }
   return probeLauncherWord(command, args, ctx);
 }
@@ -176,6 +175,7 @@ function probeLauncherWord(
   return {
     verdict: COMMAND_PROBE_VERDICT.absent,
     detail: `${leg.detail}; script argument '${script}' does not exist`,
+    missing: script,
   };
 }
 
@@ -193,6 +193,7 @@ function probeWord(word: string, ctx: ResolvedContext): CommandProbeOutcome {
     return {
       verdict: COMMAND_PROBE_VERDICT.absent,
       detail: `path '${word}' does not exist`,
+      missing: word,
     };
   }
   return probeBareName(word, ctx);

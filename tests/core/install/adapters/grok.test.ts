@@ -229,6 +229,16 @@ describe("grok adapter - lifecycle", () => {
   });
 });
 
+test("grok: a file that keeps only tables below ours is named by the uninstall that changes it", () => {
+  apply();
+  rmSync(hooksPath());
+  writeFileSync(configPath(), "[cli]\na = 1\n\n[mcp_servers.open-second-brain.tools.x]\nb = 2\n");
+  const planned = grokAdapter.uninstall(env(), { ...applyOpts(), dryRun: true });
+  expect(planned.removed_paths).toEqual([configPath()]);
+  expect(grokAdapter.uninstall(env(), applyOpts()).removed_paths).toEqual([configPath()]);
+  expect(readFileSync(configPath(), "utf8")).toBe("[cli]\na = 1\n");
+});
+
 describe("grok adapter - a config.toml this program cannot judge", () => {
   // The first is valid TOML that grok loads and the built-in parser refuses.
   const configs = {

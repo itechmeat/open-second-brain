@@ -124,6 +124,14 @@ describe("Grok Build", () => {
     expect((await update("grok")).returncode).toBe(0);
   });
 
+  test("a file that cannot be read is an error of the run, not its end", async () => {
+    await install("grok");
+    mkdirSync(join(vault, "Brain", "_brain.yaml"), { recursive: true });
+    const ran = await update("grok");
+    expect(ran.returncode).toBe(1);
+    expect(ran.stderr).toContain("error: grok could not be compared: ");
+  });
+
   test("a registration of an earlier version is written again, an edited one is kept", async () => {
     await install("grok");
     asEarlierVersion();

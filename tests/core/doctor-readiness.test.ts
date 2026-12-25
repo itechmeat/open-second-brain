@@ -688,7 +688,7 @@ describe("probeRegisteredCommands", () => {
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.fail);
     expect(v.detail).toContain(
-      `fix: o2b install --target generic --vault ${platformWord(tmp)} --out ${platformWord(out)} --apply`,
+      `fix: o2b install --target generic --vault ${platformWord(tmp)} --out ${platformWord(out)} --apply --force`,
     );
     expect(v.detail).not.toContain("o2b update");
 
@@ -745,9 +745,31 @@ describe("probeRegisteredCommands", () => {
     clientConfig(cursorConfig, join(tmp, "${env:USER}", "o2b"));
     const v = await probeRegisteredCommands(installedRuntimeOpts());
     expect(v.status).toBe(READINESS_STATUS.unknown);
-    expect(v.detail).toContain("a placeholder in its command");
+    expect(v.detail).toContain("the host fills in a part of its path");
     expect(v.detail).not.toContain("fix:");
     expect(v.detail).not.toContain("does not exist");
+  });
+
+  test("a missing program is a fault although the host fills in a variable of the entry", async () => {
+    writeConfig("");
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    const filled = { env: { API_KEY: "${env:API_KEY}" } };
+    clientConfig(cursorConfig, join(tmp, "bin", "gone-o2b"), "mcpServers", filled);
+    const v = await probeRegisteredCommands(installedRuntimeOpts());
+    expect(v.status).toBe(READINESS_STATUS.fail);
+    expect(v.detail).toContain("fix: ");
+  });
+
+  test("a configuration that cannot be read hides no fault, and the repair names the brain", async () => {
+    const cursorConfig = join(home, ".cursor", "mcp.json");
+    writeManifestEntries({ cursor: manifestEntry("cursor", cursorConfig) });
+    clientConfig(cursorConfig, join(tmp, "bin", "gone-o2b"));
+    const v = await probeRegisteredCommands({ ...installedRuntimeOpts(), configPath: tmp });
+    expect(v.status).toBe(READINESS_STATUS.fail);
+    expect(v.detail).toContain(
+      `fix: o2b install --target cursor --vault ${platformWord(tmp)} --apply --force`,
+    );
   });
 
   test("an entry the host has switched off is named and is no fault", async () => {

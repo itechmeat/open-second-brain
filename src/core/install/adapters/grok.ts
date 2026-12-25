@@ -394,7 +394,10 @@ export const grokAdapter = {
         const write = { ...HOST_FILE_WRITE, expectBefore: currentToml };
         keep(replaceHostFile(cfg, next === "\n" ? "" : next, write));
       }
-      removedKeys.push(...SERVER_NAMES.filter((name) => declaresServer(currentToml, name)));
+      const declared = SERVER_NAMES.filter((name) => declaresServer(currentToml, name));
+      removedKeys.push(...declared);
+      // Only tables below ours were left: the file changed all the same, so it is named.
+      if (declared.length === 0) removedPaths.push(cfg);
     }
 
     const hp = hooksPath(env);

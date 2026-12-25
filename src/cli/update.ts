@@ -532,14 +532,21 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   if (!args.dryRun) {
     const targets = args.target ? [defaultRegistry.get(args.target)!] : defaultRegistry.list();
     const verifyResults: VerifyResult[] = [];
+    let unseen = false;
     const elsewhere = new Set(
       result.targets.filter((t) => t.brain !== undefined).map((t) => t.target),
     );
     for (const adapter of targets) {
       // Left with another brain on purpose, so it is not compared with this one.
       if (elsewhere.has(adapter.target)) continue;
-      if (adapter.detect(env).status === "installed") {
-        verifyResults.push(adapter.verify(env));
+      try {
+        if (adapter.detect(env).status === "installed") verifyResults.push(adapter.verify(env));
+      } catch (exc) {
+        if (exc instanceof MissingOperationError) throw exc;
+        // The others are still compared.
+        const why = (exc as Error).message;
+        process.stderr.write(`error: ${adapter.target} could not be compared: ${why}\n`);
+        unseen = true;
       }
     }
     if (verifyResults.some((r) => r.status === "drift")) {
@@ -548,6 +555,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
       );
       return 3;
     }
+    if (unseen) return 1;
   }
 
   return watch.lost !== null || result.targets.some((t) => t.status === "error") ? 1 : 0;
