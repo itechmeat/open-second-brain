@@ -772,6 +772,42 @@ describe("the recovery classifier", () => {
     expect(c.reason).toContain("write-approval queue");
   });
 
+  test("an item another session staged waits in the queue as well, and no re-run promises to write it", () => {
+    const opts = {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      platformDirsEnv: processDirsEnv(),
+    };
+    importFixtureSession("sess-other");
+    const staged = commitExtractedSignals(
+      vault,
+      "sess-other",
+      { items: [item()] },
+      { ...opts, agent: AGENT, now: NOW, writeApprovalEnabled: true, readDeviceId },
+      defaultConfigPath(),
+    );
+    const all = v2Letter([item()], ["items[0]:release-notes-style"]);
+    expect(classifyDeadLetter(vault, all, opts, defaultConfigPath())).toMatchObject({
+      category: DEAD_LETTER_RECOVERY_CATEGORY.pending,
+      command: `o2b brain pending apply ${staged.written[0]?.id}`,
+    });
+    // Beside an item nobody has, the rest is worth a re-run, and the plan says which.
+    const both = v2Letter(
+      [item(), item({ topic: "module-names" })],
+      ["items[0]:release-notes-style", "items[1]:module-names"],
+    );
+    const plan = planRecovery(vault, both, opts, defaultConfigPath());
+    expect(plan.items.map(({ verdict }) => verdict)).toEqual(["dedup", "write"]);
+    const applied = applyRecovery(
+      vault,
+      both,
+      { ...opts, agent: AGENT, now: NOW, readDeviceId },
+      defaultConfigPath(),
+    );
+    expect(applied.written.map(({ topic }) => topic)).toEqual(["module-names"]);
+  });
+
   test("a v1 letter classifies re-extract and names the extraction command", () => {
     const letter = v1Letter(["items[1]:module-names"]);
     const c = classifyDeadLetter(

@@ -13,8 +13,8 @@
  *     capture-classified, and at least one missing item is still not on
  *     disk: re-run the recorded payload.
  *   - {@link DEAD_LETTER_RECOVERY_CATEGORY.pending} - the session's
- *     landed items sit staged in the write-approval queue: the exit is
- *     the queue, not a re-run.
+ *     landed items, or all its missing ones, sit staged in the
+ *     write-approval queue: the exit is the queue, not a re-run.
  *   - {@link DEAD_LETTER_RECOVERY_CATEGORY.reExtract} - nothing to
  *     re-run (a payload-less v1 letter, a payload that no longer passes
  *     the lane's own validation): mine the session again.
@@ -576,6 +576,19 @@ export function classifyDeadLetter(
     // the module refuses. The same gate, over the same items, is run here
     // so the state is named before a command promises a re-run.
     if (undelivered.length > 0) {
+      // The commit writes no signal that is staged already, whichever
+      // session staged it: with nothing else to write the queue is the exit.
+      const known = buildDedupIndex(vault);
+      const waiting = undelivered.map((item) => known.get(itemDedupHash(item)));
+      if (waiting[0] !== undefined && !waiting.includes(undefined)) {
+        return Object.freeze({
+          category: DEAD_LETTER_RECOVERY_CATEGORY.pending,
+          reason:
+            `all ${waiting.length} undelivered missing item(s) sit in the write-approval queue; ` +
+            "review the queue instead of re-running the payload",
+          command: `${PENDING_APPLY_COMMAND} ${waiting[0].id}`,
+        });
+      }
       const denylist = opts.policy.resolveDurabilityDenylist(opts.platformDirsEnv);
       const refusals = undelivered
         .map((item) => opts.policy.classifyDurability(item.principle, { denylist }))
@@ -725,11 +738,13 @@ export function planRecovery(
   // cannot recover faithfully, and the classifier has already refused it
   // above.
   const replay = replayItems(dedup, record, resolvedMissingItemsOrThrow(record, payload.items));
+  // What the commit dedups against: the signals that wait for approval too.
+  const known = buildDedupIndex(vault);
   return Object.freeze({
     classification,
     items: Object.freeze(
       replay.map((item) => {
-        if (dedup.has(itemDedupHash(item))) {
+        if (known.has(itemDedupHash(item))) {
           return Object.freeze({ topic: item.topic, verdict: DEAD_LETTER_ITEM_VERDICT.dedup });
         }
         const verdict = opts.policy.classifyDurability(item.principle, { denylist });
