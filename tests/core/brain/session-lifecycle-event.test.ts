@@ -308,6 +308,10 @@ describe.skipIf(!canChmod)("a log that cannot be asked (POSIX modes)", () => {
           await capture(e, PROMPT, { eventId: "a", now: at(0) });
           const places = logPlaces(e)[what];
           expect(places.length).toBeGreaterThan(0);
+          const readable = (): void => {
+            for (const place of places) chmodSync(place, 0o700);
+          };
+          undo.push(readable);
           // Writable all the time: only a look can tell that the line may stand.
           for (const place of places) chmodSync(place, 0o300);
           const again = await capture(e, PROMPT, { eventId: "a", now: at(0) });
@@ -319,7 +323,7 @@ describe.skipIf(!canChmod)("a log that cannot be asked (POSIX modes)", () => {
               now: at(1),
             },
           );
-          for (const place of places) chmodSync(place, 0o700);
+          readable();
           for (const result of [again, other]) {
             expect(result).toMatchObject({ refused: true, line: "none" });
           }

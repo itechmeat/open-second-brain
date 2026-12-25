@@ -83,6 +83,7 @@ async function machine(): Promise<CaptureMachine> {
 
 interface StoredRecord {
   readonly kind: string;
+  // `any`: records of three kinds, read by field below
   readonly body: Readonly<Record<string, any>>;
 }
 

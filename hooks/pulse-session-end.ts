@@ -26,8 +26,9 @@ import { defaultConfigPath } from "../src/core/config.ts";
  *   - IT WRITES ONLY THE END RECORD: the one record a hook writes, of the
  *     one kind. A second end record of one session changes nothing.
  *   - BOUNDED: every store lock it takes waits at most the hooks' lock
- *     budget (250 ms); a lock held longer is given up and audited, and the
- *     session's block then leaves by the four-hour rule.
+ *     budget (250 ms); a lock held longer is given up and audited. The
+ *     worker then runs the end again; behind a host's own start the
+ *     session's block leaves by the four-hour rule.
  *   - FAIL-OPEN: it prints nothing (a session end carries no context) and
  *     never blocks the end. No store, or a machine not on it: nothing. Any
  *     other failure is one line in the device-local hook audit (the
@@ -77,7 +78,7 @@ function audit(vault: string | null, action: string, details: Record<string, unk
 }
 
 async function main(): Promise<void> {
-  // No host waits for a part the worker started: each lock keeps its own wait.
+  // No host waits for a part the worker started: only the short wait of each lock counts.
   if (!runsAsEndPart()) armHookLockWait("end");
   let auditVault: string | null = null;
   const disarm = armProcessCeiling({

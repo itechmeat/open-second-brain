@@ -227,8 +227,8 @@ describe("one command at the end of a session", () => {
     expect(whole(at)).toEqual(ONCE);
   });
 
-  // A process group and its signal are POSIX.
-  test.skipIf(IS_WINDOWS)(
+  // A process group and its signal are POSIX; macOS has no `setsid` command.
+  test.skipIf(IS_WINDOWS || Bun.which("setsid") === null)(
     "a host that kills the hook's process group after the hand-over loses no part of it",
     async () => {
       const at = machine();

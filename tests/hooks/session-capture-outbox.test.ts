@@ -15,6 +15,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -34,6 +35,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { FAKE_VENDOR_KEY } from "../helpers/fake-credentials.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 import {
+  CAPTURE_HOOK,
   type CaptureMachine,
   holdWorkerLock,
   makeCaptureMachine,
@@ -103,7 +105,7 @@ function readOnly(root: string): () => void {
     root,
     ...readdirSync(root, { recursive: true }).map((name) => join(root, `${name}`)),
   ];
-  const isDir = (path: string): boolean => existsSync(join(path, "."));
+  const isDir = (path: string): boolean => statSync(path).isDirectory();
   for (const path of paths.toReversed()) chmodSync(path, isDir(path) ? 0o500 : 0o400);
   return () => {
     for (const path of paths) chmodSync(path, isDir(path) ? 0o700 : 0o600);
@@ -196,14 +198,14 @@ describe("the hand-over", () => {
     },
   );
 
-  // A process group and its signal are POSIX.
-  test.skipIf(IS_WINDOWS)(
+  // A process group and its signal are POSIX; macOS has no `setsid` command.
+  test.skipIf(IS_WINDOWS || Bun.which("setsid") === null)(
     "the hook's process group killed right after the hand-over loses nothing",
     async () => {
       const at = machine();
       // Two of these are killed before a worker can have started, the rest later.
       for (let nth = 0; nth < 6; nth++) {
-        const hook = Bun.spawn(["setsid", process.execPath, "run", HOOK_FILE], {
+        const hook = Bun.spawn(["setsid", process.execPath, "run", CAPTURE_HOOK], {
           cwd: join(at.parent, "work"),
           env: at.env,
           stdin: "pipe",
@@ -233,8 +235,6 @@ describe("the hand-over", () => {
     },
   );
 });
-
-const HOOK_FILE = join(import.meta.dir, "..", "..", "hooks", "session-capture.ts");
 
 describe("an event the outbox cannot take, or a worker that cannot start", () => {
   test("a full outbox: the hook captures the event itself and removes no entry", async () => {
@@ -309,7 +309,7 @@ describe("whose event it is", () => {
     await runHook(a, prompt(marker("ours")), { env: { VAULT_AGENT_NAME: "agent-a" } });
     expect(await waitFor(() => settled(a))).toBe(true);
     const agentsOf = (at: CaptureMachine): string[] =>
-      logLines({ ...at, configPath: at.configPath }).map(({ body }) => String(body["agent"]));
+      logLines(at).map(({ body }) => String(body["agent"]));
     expect(topics(a)).toEqual(["ours"]);
     expect(topics(b)).toEqual(["theirs"]);
     expect(agentsOf(a)).toEqual(["agent-a"]);
