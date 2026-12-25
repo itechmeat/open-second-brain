@@ -52,6 +52,8 @@ test("an end that something keeps back for longer delays no start, and is told o
   await put(scratch.outbox, { at: T0, event: "SessionEnd", session: "s1" });
   await put(scratch.outbox, { at: T0 + 1, event: "SessionEnd", session: null });
   expect(await waited(T0 + 61 * SECOND)).toBe(0);
+  // Nor does one from the future: the clock was moved back since.
+  expect(await waited(T0 - 61 * SECOND)).toBe(0);
   expect(waitingEnds(scratch.outbox)).toEqual([
     { session: captureSessionKey("s1"), at: new Date(T0).toISOString() },
   ]);

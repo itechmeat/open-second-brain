@@ -20,7 +20,10 @@ export function waitingEnds(
   );
 }
 
-/** Wait while an end of the last minute is in the outbox `dir`, at most {@link HANDOFF_WAIT_MS}. */
+/**
+ * Wait while an end of the last minute is in the outbox `dir`, at most
+ * {@link HANDOFF_WAIT_MS}. One from the future (the clock was moved back) did not just end.
+ */
 export async function handoffWritten(
   dir: string,
   clock: {
@@ -30,7 +33,8 @@ export async function handoffWritten(
 ): Promise<void> {
   const began = clock.now();
   for (;;) {
-    if (!inspectCaptureOutbox(dir).ends.some(({ at }) => began - at < JUST_ENDED_MS)) return;
+    if (!inspectCaptureOutbox(dir).ends.some(({ at }) => Math.abs(began - at) < JUST_ENDED_MS))
+      return;
     const left = began + HANDOFF_WAIT_MS - clock.now();
     if (left <= 0) return;
     await clock.sleep(Math.min(LOOK_EVERY_MS, left));
