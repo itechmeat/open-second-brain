@@ -54,6 +54,12 @@ A machine that finds records or a log line of a migration another machine began,
 - **WHEN** a machine that was stopped before it imported anything has received the log of a machine that began to import, and not yet all files of its store
 - **THEN** the machine waits, whichever of the two began first, and imports nothing the other one did
 
+#### Scenario: The log arrives in part
+
+- **WHEN** the log of the other machine ends in a line that is not whole, after the snapshot of its migration
+- **THEN** the machine waits until the rest of the log is here
+- **AND** a machine whose own log a crash left so ends that line, and of two such machines one goes on
+
 #### Scenario: A machine is set up again before its records are back
 
 - **WHEN** a machine that had migrated lost its vault folder and its local state, kept its device name, and has received the log and not yet the records of the store, and another machine imported too

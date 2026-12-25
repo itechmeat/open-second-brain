@@ -8,6 +8,8 @@
  * brings the files of the other one piece by piece or while it works.
  */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { appendFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { retireDevice } from "../../../../src/core/store/device-roster.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
@@ -68,7 +70,10 @@ afterEach(() => {
 
 class Stopped extends Error {}
 
-/** Run the migration on `m` up to `point`; `meanwhile` runs once its snapshot is in the log. */
+/**
+ * Run the migration on `m` up to `point`, a stopped run of it from where it
+ * was; `meanwhile` runs once its snapshot is in the log.
+ */
 function runTo(m: VaultMachine, point: Point | null, meanwhile?: () => void): void {
   moveOn();
   m.use();
@@ -98,9 +103,9 @@ function runTo(m: VaultMachine, point: Point | null, meanwhile?: () => void): vo
       if (point === BEFORE_VERIFY) throw new Stopped();
     },
   };
-  const go = () => migrateStore(m.vault, { settleMs: 0, host, hooks });
+  const go = () => migrateStore(m.vault, { settleMs: 0, resume: true, host, hooks });
   if (point === null) expect(go().ok).toBe(true);
-  else expect(go).toThrow();
+  else expect(go).toThrow(point === BACKUP_FAILS ? "no space left" : Stopped);
   // A run stopped before its snapshot met nobody.
   between();
 }
@@ -317,6 +322,8 @@ export function everyCorrectedClockEnds(): void {
     const wrong: Record<string, string> = {};
     for (const early of ["gate-closed", BACKUP_FAILS, "backed-up"] as const) {
       for (const first of ["snapshot-taken", BEFORE_VERIFY] as const) {
+        // A run that resumes behind its backup takes no snapshot again.
+        if (early === "backed-up" && first === "snapshot-taken") continue;
         for (const second of [BACKUP_FAILS, BEFORE_VERIFY] as const) {
           const outcome = settle("no earlier migration", [first, second], (a, b) => {
             ahead += off;
@@ -331,5 +338,52 @@ export function everyCorrectedClockEnds(): void {
       }
     }
     expect(wrong).toEqual({});
+  });
+}
+
+/** The newest log shard of `device` in the vault of `m`. */
+function logOf(m: VaultMachine, device: string): string {
+  const dir = join(m.vault, "Brain", "log");
+  const shards = readdirSync(dir).filter((name) => name.endsWith(`.${device}.jsonl`));
+  return join(dir, shards.toSorted().at(-1)!);
+}
+
+/** Runs whose last log line a crash, or a sync that has not finished, left cut. */
+export function everyCutLogLineEnds(): void {
+  const CUT = '{"ts":"2026-11-17T10:00:00Z","kind":"store-migr';
+  test.each([
+    ["dev-a", ["dev-a"]],
+    ["dev-b", ["dev-b"]],
+    ["both machines", ["dev-a", "dev-b"]],
+  ])("a crash of %s cut its last log line: every pair of stop points ends", (_label, crashed) => {
+    const wrong: Record<string, string> = {};
+    for (const first of ["snapshot-taken", "backed-up"] as const) {
+      for (const second of ["snapshot-taken", "backed-up"] as const) {
+        const outcome = settle("no earlier migration", [first, second], (a, b) => {
+          runTo(a, first);
+          runTo(b, second);
+          for (const m of [a, b]) {
+            if (crashed.includes(m.name)) appendFileSync(logOf(m, m.name), CUT);
+          }
+        });
+        if (outcome !== null) wrong[`dev-a at ${first}, dev-b at ${second}`] = outcome;
+      }
+    }
+    expect(wrong).toEqual({});
+  });
+
+  test("an import whose line sync has brought half is waited for", () => {
+    const tries: boolean[] = [];
+    const outcome = settle("no earlier migration", [BEFORE_VERIFY, "backed-up"], (a, b) => {
+      runTo(b, "backed-up");
+      runTo(a, BEFORE_VERIFY);
+      sync("dev-a", "dev-b", "the store late");
+      const arrived = logOf(b, "dev-a");
+      const whole = readFileSync(arrived, "utf8");
+      writeFileSync(arrived, whole.slice(0, whole.lastIndexOf("store-migration-import")));
+      tries.push(resume(b));
+      writeFileSync(arrived, whole);
+    });
+    expect([tries, outcome]).toEqual([[false], null]);
   });
 }
