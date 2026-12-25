@@ -441,13 +441,17 @@ export function everyArrivingSnapshotLineIsWaitedFor(): void {
     (_label, cut, expected) => {
       const tries = [false, true].map((retired) => {
         let went = false;
-        settle("no earlier migration", ["backed-up", null], (a) => {
+        const outcome = settle("no earlier migration", ["backed-up", null], (a) => {
           runTo(a, "backed-up");
           writeFileSync(join(a.vault, "Brain", "log", "2026-11-17.dev-c.jsonl"), cut);
           const store = openStore({ root: a.root(), device: "dev-a" });
           if (retired) retireDevice(store, { device: "dev-c", agent: "tester", vault: null });
-          went = resume(a);
+          const met = resumed(a);
+          went = met.mode !== "waiting";
+          if (met.mode === "waiting") expect(met.reason).toContain("the log of dev-c: ");
         });
+        // The machines end their migration exactly where the first one was not held up.
+        expect(outcome).toBe(went ? null : "both wait");
         return went;
       });
       expect(tries).toEqual(expected);
