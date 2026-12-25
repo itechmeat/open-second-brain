@@ -22,9 +22,10 @@ export interface FixtureTurn {
   /**
    * A user line the host or a model wrote (Claude only): `meta` is a line
    * marked `isMeta` (a command's expansion, a skill's body), `summary` one
-   * marked `isCompactSummary` (a compaction's summary).
+   * marked `isCompactSummary` (a compaction's summary), `notification` one
+   * whose `origin.kind` is a background task's.
    */
-  readonly inserted?: "meta" | "summary";
+  readonly inserted?: "meta" | "summary" | "notification";
   /**
    * A line of a sub-agent's transcript (Claude only): `isSidechain: true`
    * and the sub-agent's `agentId`, as Claude Code writes them in
@@ -58,7 +59,9 @@ export function writeClaudeTranscript(
           ? { isMeta: true }
           : turn.inserted === "summary"
             ? { isCompactSummary: true }
-            : {};
+            : turn.inserted === "notification"
+              ? { origin: { kind: "task-notification" } }
+              : {};
       return { ...base, ...mark, type: "user", message: { role: "user", content: turn.text } };
     }
     if (turn.role === "assistant") {

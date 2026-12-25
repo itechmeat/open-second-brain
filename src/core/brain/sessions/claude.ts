@@ -26,9 +26,11 @@
  * A `"type": "user"` line is not always the person's: the host writes
  * lines of that type marked `isMeta` (a slash command's expansion, a
  * skill's body) and `isCompactSummary` (a compaction's summary, written by
- * a model). The adapter keeps them as user turns and marks them
- * `inserted`, so a reader that needs the person's own words can leave them
- * out (the task board's intake does).
+ * a model), and newer versions name the writer of a line in `origin.kind`.
+ * The adapter keeps them as user turns and marks them `inserted`, so a
+ * reader that needs the person's own words can leave them out (the miners
+ * and the task board's intake do); a line whose origin is the person is
+ * marked `typed`.
  */
 
 import { readLines } from "./read-lines.ts";
@@ -58,13 +60,24 @@ function delegationOf(o: Record<string, unknown>): Pick<SessionTurn, "agentId" |
   };
 }
 
+/** The value of `origin.kind` on a line the person typed. */
+const PERSON_ORIGIN = "human";
+
 /**
- * The mark of a line whose text the host or a model wrote into a turn:
- * `isMeta` (a slash command's expansion, a skill's body) and
- * `isCompactSummary` (the summary of a compaction). Absent on a typed line.
+ * Who wrote the text of a line. `inserted` for the host or a model: `isMeta`
+ * (a slash command's expansion, a skill's body), `isCompactSummary` (the
+ * summary of a compaction), or an `origin.kind` other than the person's (a
+ * background task's notification, a message of another agent). `typed` when
+ * `origin.kind` names the person. A line of an older version has no `origin`
+ * and gets neither mark for it.
  */
-function insertedOf(o: Record<string, unknown>): Pick<SessionTurn, "inserted"> {
-  return o["isMeta"] === true || o["isCompactSummary"] === true ? { inserted: true } : {};
+function writerOf(o: Record<string, unknown>): Pick<SessionTurn, "inserted" | "typed"> {
+  if (o["isMeta"] === true || o["isCompactSummary"] === true) return { inserted: true };
+  const origin = o["origin"];
+  if (typeof origin !== "object" || origin === null) return {};
+  const kind = (origin as Record<string, unknown>)["kind"];
+  if (kind === undefined || kind === null) return {};
+  return kind === PERSON_ORIGIN ? { typed: true } : { inserted: true };
 }
 
 /** Parse a single Claude JSONL line into a `SessionTurn`, or null to skip. */
@@ -76,7 +89,7 @@ function turnFromLine(obj: unknown, fallbackIndex: number): SessionTurn | null {
   const role = o["type"];
   if (role !== "user" && role !== "assistant") return null;
 
-  const marks = { ...delegationOf(o), ...insertedOf(o) };
+  const marks = { ...delegationOf(o), ...writerOf(o) };
   const turnId =
     typeof o["uuid"] === "string" && o["uuid"].length > 0 ? o["uuid"] : `synth-${fallbackIndex}`;
   const timestamp =
