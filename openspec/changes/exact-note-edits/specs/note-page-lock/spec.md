@@ -1,0 +1,64 @@
+# note-page-lock Specification Delta
+
+## ADDED Requirements
+
+### Requirement: The product does not change a locked page
+
+When the stored front matter of a note holds `locked: true`, every tool, command and background pass SHALL leave the bytes and the path of the page as they are and SHALL name the refusal `PAGE_LOCKED`. The mark SHALL be read from the file and never from what the caller sends. Pages of the product under `Brain/` and pages of the human view SHALL NOT be covered.
+
+#### Scenario: Removing the mark by a tool
+
+- **WHEN** an update sends `locked: false`, `null` for `locked`, or a body
+- **THEN** it is refused and the page stays locked
+
+#### Scenario: The owner unlocks the page
+
+- **WHEN** the owner removes the line in an editor and the update is sent again
+- **THEN** it is applied
+
+#### Scenario: A page that says false
+
+- **WHEN** a page holds `locked: false`, or a nested field of that name
+- **THEN** it is edited as any other page
+
+#### Scenario: A page the caller may not see
+
+- **WHEN** a caller on another machine updates a locked page it may not read
+- **THEN** the answer is the one for a missing page
+
+#### Scenario: A page below a folder named Brain that is no brain
+
+- **WHEN** a note lies in a folder named `Brain` that holds no `_brain.yaml`, and it is locked
+- **THEN** the product leaves it as it is
+
+### Requirement: A folder with a locked page stays
+
+A delete, rename or move of a folder that holds a locked page SHALL be refused before any file is touched. The refusal SHALL name only pages the caller may read.
+
+#### Scenario: One locked page among five
+
+- **WHEN** a folder with five notes is deleted, renamed or moved and one of them is locked
+- **THEN** all five notes stay, and the refusal names the locked one
+
+### Requirement: Work on other pages goes on
+
+A rename of another note SHALL be carried out when a locked page links to it; the link SHALL stay and the page SHALL be named in the answer. A pass over many pages SHALL skip a locked page, name it and go on.
+
+#### Scenario: A locked page links to a renamed note
+
+- **WHEN** a note is renamed that a locked page and an open page link to
+- **THEN** the open page is updated, the locked page stays, and the answer names it
+
+### Requirement: The mark only takes rights away
+
+A write SHALL be refused when the permissions document or the mark refuses it. Setting the mark through a note tool SHALL be refused.
+
+#### Scenario: The document allows the path
+
+- **WHEN** the permissions document allows writes to a folder and a page in it is locked
+- **THEN** a write to that page is refused
+
+#### Scenario: A tool sets the mark
+
+- **WHEN** a creation or an update sends `locked`
+- **THEN** it is refused as `reserved_frontmatter_key` and nothing is written
