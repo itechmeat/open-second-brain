@@ -42,6 +42,27 @@ afterEach(() => {
   env = undefined;
 });
 
+/**
+ * Longer than any write takes: the hook's own budget of a quarter of a second
+ * runs out on a slow machine, and a skipped write is right there. That budget
+ * is held by `tests/core/board/session-paths.test.ts` under a clock of its own.
+ */
+const UNHURRIED_BUDGET_MS = 60_000;
+
+/** `run` with the budget of the path write widened, so that the machine's speed decides nothing. */
+async function unhurried(run: () => Promise<void>): Promise<void> {
+  const real = sessionPaths.recordSessionTranscriptPath;
+  const write = spyOn(sessionPaths, "recordSessionTranscriptPath").mockImplementation(
+    (home, id, path, now, options) =>
+      real(home, id, path, now, { ...options, budgetMs: UNHURRIED_BUDGET_MS }),
+  );
+  try {
+    await run();
+  } finally {
+    write.mockRestore();
+  }
+}
+
 /** The payload a hook is handed with the transcript path of `session`. */
 function handed(session: string, transcriptPath: string) {
   return {
@@ -70,71 +91,75 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
   const NOW = new Date("2026-06-02T10:00:00Z");
 
   test("an event with a session id and an absolute transcript path writes the entry, stamped at the event", async () => {
-    const { e, home } = switchedEnv("o2b-lifecycle-paths-");
-    const result = await captureSessionLifecycleEvent(e.vault, handed("s", S), {
-      searchOperations,
-      stampReads,
-      policy: testRulePolicy,
-      platformDirsEnv: processDirsEnv(),
-      readDeviceId,
-      protectToOwner: restrictToOwner,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: "tester",
-      now: NOW,
-    });
-    expect(result.event).toBe("UserPromptSubmit");
-    expect(result.signals_created).toBe(0);
-    expect(readSessionPaths(home)).toEqual({
-      sessions: { s: { path: S, at: "2026-06-02T10:00:00Z" } },
+    await unhurried(async () => {
+      const { e, home } = switchedEnv("o2b-lifecycle-paths-");
+      const result = await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        searchOperations,
+        stampReads,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      });
+      expect(result.event).toBe("UserPromptSubmit");
+      expect(result.signals_created).toBe(0);
+      expect(readSessionPaths(home)).toEqual({
+        sessions: { s: { path: S, at: "2026-06-02T10:00:00Z" } },
+      });
     });
   });
 
   test("the same path an hour later writes nothing; a second absolute path replaces it", async () => {
-    const { e, storeId, home } = switchedEnv("o2b-lifecycle-paths-hour-");
-    await captureSessionLifecycleEvent(e.vault, handed("s", S), {
-      searchOperations,
-      stampReads,
-      policy: testRulePolicy,
-      platformDirsEnv: processDirsEnv(),
-      readDeviceId,
-      protectToOwner: restrictToOwner,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: "tester",
-      now: NOW,
-    });
-    const file = sessionPathsPath(storeId);
-    const before = readFileSync(file);
-    await captureSessionLifecycleEvent(e.vault, handed("s", S), {
-      searchOperations,
-      stampReads,
-      policy: testRulePolicy,
-      platformDirsEnv: processDirsEnv(),
-      readDeviceId,
-      protectToOwner: restrictToOwner,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: "tester",
-      now: new Date(NOW.getTime() + 60 * 60_000),
-    });
-    expect(readFileSync(file)).toEqual(before);
-    const other = "/srv/claude/projects/p/s-2.jsonl";
-    await captureSessionLifecycleEvent(e.vault, handed("s", other), {
-      searchOperations,
-      stampReads,
-      policy: testRulePolicy,
-      platformDirsEnv: processDirsEnv(),
-      readDeviceId,
-      protectToOwner: restrictToOwner,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: "tester",
-      now: new Date(NOW.getTime() + 2 * 60 * 60_000),
-    });
-    expect(readSessionPaths(home).sessions["s"]).toEqual({
-      path: other,
-      at: "2026-06-02T12:00:00Z",
+    await unhurried(async () => {
+      const { e, storeId, home } = switchedEnv("o2b-lifecycle-paths-hour-");
+      await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        searchOperations,
+        stampReads,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: NOW,
+      });
+      const file = sessionPathsPath(storeId);
+      const before = readFileSync(file);
+      await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        searchOperations,
+        stampReads,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(NOW.getTime() + 60 * 60_000),
+      });
+      expect(readFileSync(file)).toEqual(before);
+      const other = "/srv/claude/projects/p/s-2.jsonl";
+      await captureSessionLifecycleEvent(e.vault, handed("s", other), {
+        searchOperations,
+        stampReads,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(NOW.getTime() + 2 * 60 * 60_000),
+      });
+      expect(readSessionPaths(home).sessions["s"]).toEqual({
+        path: other,
+        at: "2026-06-02T12:00:00Z",
+      });
     });
   });
 
@@ -208,9 +233,9 @@ describe("the transcript path a hook was handed (session-log-profiles D5)", () =
     const atWrite: string[][] = [];
     const real = sessionPaths.recordSessionTranscriptPath;
     const write = spyOn(sessionPaths, "recordSessionTranscriptPath").mockImplementation(
-      (...args) => {
+      (home, id, path, now, options) => {
         atWrite.push(recorded());
-        return real(...args);
+        return real(home, id, path, now, { ...options, budgetMs: UNHURRIED_BUDGET_MS });
       },
     );
     try {
@@ -347,17 +372,19 @@ describe("the transcript path index under its lock (review round 1, findings 3 a
     }
     // Skipped, not waited for: well under the hook's host timeout.
     expect(Date.now() - started).toBeLessThan(2_000);
-    await captureSessionLifecycleEvent(e.vault, handed("s", S), {
-      searchOperations,
-      stampReads,
-      policy: testRulePolicy,
-      platformDirsEnv: processDirsEnv(),
-      readDeviceId,
-      protectToOwner: restrictToOwner,
-      configPath: defaultConfigPath(),
-      env: process.env,
-      agent: "tester",
-      now: new Date(NOW.getTime() + 60 * 60_000),
+    await unhurried(async () => {
+      await captureSessionLifecycleEvent(e.vault, handed("s", S), {
+        searchOperations,
+        stampReads,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        readDeviceId,
+        protectToOwner: restrictToOwner,
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: new Date(NOW.getTime() + 60 * 60_000),
+      });
     });
     expect(readSessionPaths(home).sessions["s"]).toEqual({ path: S, at: "2026-06-02T11:00:00Z" });
   });
