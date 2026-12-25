@@ -49,7 +49,7 @@ import { sameVaultPath } from "../state/layout.ts";
 import type { JournalScope } from "./journal-scope.ts";
 import { loadIncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
 import { legacyDevices } from "../store/switch-facts.ts";
-import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import { OlderFiles, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import type { ImportPlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
 
@@ -100,10 +100,18 @@ export interface TransitionResult {
   readonly held_back: number;
   /**
    * The files whose page has a later text in the store, or was removed
-   * there: imported as an earlier version, which wins over neither. By
-   * vault-relative path; absent when there are none.
+   * there: imported as an earlier version, which wins over neither. Among
+   * them the rules of which the store holds a later state, which stays
+   * beside the words of the file. By vault-relative path; absent when there
+   * are none.
    */
   readonly older_than_store?: ReadonlyArray<string>;
+  /**
+   * The files left for a later import, because the store has a record whose
+   * text has not arrived and may be a later one of the same page. By
+   * vault-relative path; absent when there are none.
+   */
+  readonly waiting_for_store?: ReadonlyArray<string>;
   /** Devices still writing the legacy layout. */
   readonly legacy_devices: ReadonlyArray<string>;
 }
@@ -237,6 +245,7 @@ function importUnderLock(
     pool: dualWritePool(store, journal, scope, unmarked),
     preferenceText: options.preferenceText,
     scratch,
+    older: new OlderFiles(dir, options.identityOf ?? vault),
     ...(hooks !== undefined ? { hooks } : {}),
     ...(incremental !== undefined ? { incremental } : {}),
   };
@@ -244,7 +253,7 @@ function importUnderLock(
   let passes = 0;
   let unparseable = 0;
   let heldBack = 0;
-  const older: string[] = [];
+  let waits: ReadonlyArray<string> = [];
   let converged = false;
   // Every pass's devices: a shard renamed or removed between passes, or a
   // stop at the cap, must not drop a device from the removal gate.
@@ -260,7 +269,7 @@ function importUnderLock(
     imported += pass.imported;
     unparseable = pass.problems.length;
     heldBack = pass.heldBack;
-    older.push(...pass.olderThanStore);
+    waits = pass.waits;
     for (const device of pass.devices) seen.add(device);
     if (pass.imported === 0) {
       converged = true;
@@ -271,7 +280,7 @@ function importUnderLock(
   if (incremental !== undefined && converged) saveIncrementalReads(dir, vault, incremental);
   const legacy = legacyDevices(store, [...seen]);
   if (options.recordWatermark === true) {
-    recordImportWatermark(store, vault, { stamps, devices: legacy, converged, heldBack });
+    recordImportWatermark(store, vault, { stamps, devices: legacy, converged, heldBack, waits });
   }
   return {
     imported,
@@ -279,7 +288,8 @@ function importUnderLock(
     converged,
     unparseable,
     held_back: heldBack,
-    ...(older.length > 0 ? { older_than_store: older.toSorted() } : {}),
+    ...ctx.older.finish(),
+    ...(waits.length > 0 ? { waiting_for_store: waits.toSorted() } : {}),
     legacy_devices: legacy,
   };
 }

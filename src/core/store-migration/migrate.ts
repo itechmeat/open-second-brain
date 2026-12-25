@@ -135,7 +135,7 @@ import {
   MIGRATION_STREAM,
   type PartitionCut,
 } from "../store/switch-facts.ts";
-import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
+import { OlderFiles, legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import {
   holdGateFor,
   MigrationGateBusyError,
@@ -1106,6 +1106,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       // starts from what this migration's final pass read.
       incremental: recordReads,
       scratch,
+      older: new OlderFiles(dir, vault),
       onJournaled: (items: number): void => {
         counts = { journaled: counts!.journaled + items, planned: counts!.planned };
         progress();
@@ -1120,7 +1121,6 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // next phase (`gc-hint.ts`).
     gcHint();
     let last = convertPass(ctx);
-    const older = [...last.olderThanStore];
     for (passes = 1; ; passes++) {
       imported += last.imported;
       progress(`importing: pass ${passes}, ${imported} item(s) imported so far`);
@@ -1133,7 +1133,6 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       stamps = legacyFileStamps(vault);
       gcHint();
       last = convertPass(ctx);
-      older.push(...last.olderThanStore);
     }
     if (options.refuseUnparseable === true && last.unparseable.length > 0) {
       const listed = last.unparseable
@@ -1179,7 +1178,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
         syncArchive === null ? null : new Set(syncArchive.copies.map((c) => c.path)),
       ),
       sync_copies_archive: syncArchive?.dir ?? null,
-      ...(older.length > 0 ? { older_than_store: older.toSorted() } : {}),
+      ...ctx.older.finish(),
     };
     if (gaps.length > 0) {
       save({ phase: "failed", reason: `${gaps.length} legacy item(s) are not in the store` });

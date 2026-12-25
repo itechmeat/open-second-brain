@@ -68,6 +68,7 @@ import {
 } from "./journal.ts";
 import { dualWriteFromVault, type JournalScope } from "./journal-scope.ts";
 import { IMPORT_BATCH_ITEMS, ImportBatch } from "./import-batch.ts";
+import type { OlderFiles } from "./transition-watermark.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
 import type { IncrementalReads } from "./incremental-reads.ts";
 import { emptyTally, readFileItem, ScanAbort, scanCopyLines, scanLocator } from "./legacy-scan.ts";
@@ -119,6 +120,8 @@ export interface ConvertContext {
   readonly hooks?: ConvertHooks;
   /** Called after each batch of items is journaled, with how many it held. */
   readonly onJournaled?: (items: number) => void;
+  /** Where the run notes the files that are older than what the store holds. */
+  readonly older?: OlderFiles;
   /** Items per import batch (`import-batch.ts`); the default when absent. */
   readonly batchItems?: number;
   /**
@@ -144,8 +147,8 @@ export interface PassResult {
   readonly devices: ReadonlySet<string>;
   /** Items left out because they belong to a partition this machine does not hold. */
   readonly heldBack: number;
-  /** The items this pass imported below a later text of the store (`import-batch.ts`), by key. */
-  readonly olderThanStore: ReadonlyArray<string>;
+  /** The items this pass left for a later import (`import-batch.ts`), by key. */
+  readonly waits: ReadonlyArray<string>;
   /** The `problems` that are items this pass could not parse (not the held-back ones). */
   readonly unparseable: ReadonlyArray<UnparseableItem>;
   /** What the sync tool's conflict copies and temp files became in this pass. */
@@ -379,7 +382,7 @@ function runPass(ctx: ConvertContext): PassResult {
   const devices = new Set<string>();
   let imported = 0;
   let heldBack = 0;
-  const olderThanStore: string[] = [];
+  const waits: string[] = [];
   // The scan records a held-back item as a problem too, under its error.
   const heldReasons = new Set<string>();
   const catalogue = migrationCatalogue(ctx.vault);
@@ -400,7 +403,8 @@ function runPass(ctx: ConvertContext): PassResult {
     matchCopy: (record) => ctx.pool.get(contentKey(record.kind, record.body))?.shift(),
     partitionFor: (records) => partitionFor(ctx.store, records),
     writtenAt: (key) => writtenAt(join(ctx.vault, key)),
-    onOlderThanStore: (key) => olderThanStore.push(key),
+    ...(ctx.older !== undefined ? { older: ctx.older } : {}),
+    onWaits: (key) => waits.push(key),
     afterItemAppended: () => {
       imported += 1;
       ctx.hooks?.afterItemAppended?.(imported);
@@ -563,7 +567,7 @@ function runPass(ctx: ConvertContext): PassResult {
     problems,
     devices,
     heldBack,
-    olderThanStore,
+    waits,
     unparseable,
     syncCopies: copies.report(),
   };

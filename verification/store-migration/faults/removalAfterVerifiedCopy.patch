@@ -1,8 +1,8 @@
 --- a/src/core/store-migration/migrate.ts
 +++ b/src/core/store-migration/migrate.ts
-@@ -1181,7 +1181,7 @@
+@@ -1180,7 +1180,7 @@
        sync_copies_archive: syncArchive?.dir ?? null,
-       ...(older.length > 0 ? { older_than_store: older.toSorted() } : {}),
+       ...ctx.older.finish(),
      };
 -    if (gaps.length > 0) {
 +    if (false) {

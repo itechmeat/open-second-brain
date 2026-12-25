@@ -137,14 +137,16 @@ export function unseenSettingsShards(store: HeldStore): UnseenSettingsShards {
   return { unreadable: unreadable.toSorted(), partial: partial.toSorted() };
 }
 
-/**
- * A predicate over records: whether the device that wrote one was switched
- * to the store when it wrote it (its latest own human `device-switched` or
- * `device-unswitched` before the record, in fold order, is a switch). A
- * record written while switched is native to the store, never a
- * dual-written copy of a legacy item.
- */
-export function writtenWhileSwitched(store: HeldStore): (record: StoreRecord) => boolean {
+/** The human switch records a device wrote about itself, around one of its records. */
+interface AroundRecord {
+  /** The latest before the record, in fold order. */
+  readonly last: StoreRecord | undefined;
+  /** The first after it. */
+  readonly next: StoreRecord | undefined;
+}
+
+/** The switch records of every device, read once, by a record of the device. */
+function switchesAround(store: HeldStore): (record: StoreRecord) => AroundRecord {
   const marks = new Map<string, StoreRecord[]>();
   for (const record of sharedSettings(store)) {
     if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
@@ -153,32 +155,60 @@ export function writtenWhileSwitched(store: HeldStore): (record: StoreRecord) =>
   }
   for (const list of marks.values()) list.sort(compareRecords);
   return (record) => {
-    let last: StoreRecord | undefined;
-    for (const mark of marks.get(record.device) ?? []) {
-      if (compareRecords(mark, record) >= 0) break;
-      last = mark;
-    }
-    return last?.kind === DEVICE_SWITCHED_KIND;
+    const own = marks.get(record.device) ?? [];
+    const next = own.find((mark) => compareRecords(mark, record) >= 0);
+    return { last: own.findLast((mark) => compareRecords(mark, record) < 0), next };
   };
 }
 
 /**
- * A predicate over records: whether the store alone holds what one says: it
- * was not imported, its machine was switched when it wrote it
- * ({@link writtenWhileSwitched}), and no machine has rolled back since: a
- * rollback writes the store into the files again, and from there on the
- * files say what the pages hold.
+ * A predicate over records: whether the device that wrote one was switched
+ * to the store when it wrote it (its latest own human `device-switched` or
+ * `device-unswitched` before the record, in fold order, is a switch). A
+ * record written while switched is native to the store, never a
+ * dual-written copy of a legacy item.
  */
-export function writtenInStoreAlone(store: HeldStore): (record: StoreRecord) => boolean {
-  const native = writtenWhileSwitched(store);
+export function writtenWhileSwitched(store: HeldStore): (record: StoreRecord) => boolean {
+  const around = switchesAround(store);
+  return (record) => around(record).last?.kind === DEVICE_SWITCHED_KIND;
+}
+
+/** Where the records of a store were written, as far as its switch records tell. */
+export interface WrittenWhere {
+  /**
+   * The store alone holds what the record says: it was not imported, its
+   * machine was switched when it wrote it, and no machine has rolled back
+   * since: a rollback writes the store into the files again, and from there
+   * on the files say what the pages hold.
+   */
+  readonly storeAlone: (record: StoreRecord) => boolean;
+  /**
+   * The machine of the record certainly kept its pages in files when it
+   * wrote it. A machine knows all of its own switch records; of another
+   * one the switch record may still be on its way, so only a switch that
+   * followed the record proves it.
+   */
+  readonly besideFiles: (record: StoreRecord) => boolean;
+}
+
+/** {@link WrittenWhere} for `store`, its switch records read once. */
+export function writtenWhere(store: HeldStore & { readonly device: string }): WrittenWhere {
+  const around = switchesAround(store);
   const back = sharedSettings(store)
     .filter((r) => r.kind === DEVICE_UNSWITCHED_KIND && isHuman(r))
     .toSorted(compareRecords)
     .at(-1);
-  return (record) =>
-    migratedMark(record) === null &&
-    native(record) &&
-    (back === undefined || compareRecords(record, back) > 0);
+  return {
+    storeAlone: (record) =>
+      migratedMark(record) === null &&
+      around(record).last?.kind === DEVICE_SWITCHED_KIND &&
+      (back === undefined || compareRecords(record, back) > 0),
+    besideFiles: (record) => {
+      const { last, next } = around(record);
+      if (last?.kind === DEVICE_SWITCHED_KIND) return false;
+      return record.device === store.device || next?.kind === DEVICE_SWITCHED_KIND;
+    },
+  };
 }
 
 /**

@@ -78,6 +78,43 @@ export function writeJson(dir: string, name: string, value: unknown): void {
   atomicWriteFileSync(join(dir, name), `${JSON.stringify(value)}\n`, { mode: RUN_RECORD_MODE });
 }
 
+const OLDER_FILE = "older-than-store";
+
+/**
+ * The files of an import or a migration that are older than what the store
+ * holds, by vault-relative path, for its report. They are written down before
+ * their records are, so a run that goes on after a stopped one names the
+ * files of both.
+ */
+export class OlderFiles {
+  private readonly names: Set<string>;
+
+  constructor(
+    private readonly dir: string,
+    private readonly vault: string,
+  ) {
+    const noted: unknown = readVaultFile(dir, OLDER_FILE, vault);
+    this.names = new Set(Array.isArray(noted) ? noted.filter((x) => typeof x === "string") : []);
+  }
+
+  add(names: ReadonlyArray<string>): void {
+    const before = this.names.size;
+    for (const name of names) this.names.add(name);
+    if (this.names.size > before) this.note([...this.names]);
+  }
+
+  /** The files of the run, which ends here. */
+  finish(): { readonly older_than_store?: ReadonlyArray<string> } {
+    if (this.names.size === 0) return {};
+    this.note([]);
+    return { older_than_store: [...this.names].toSorted() };
+  }
+
+  private note(names: ReadonlyArray<string>): void {
+    writeJson(this.dir, vaultFile(OLDER_FILE, this.vault), names);
+  }
+}
+
 /**
  * This machine's watermark of `vault`, or null when none was recorded. The
  * stamps of another vault, in the file of an earlier release, match none of
@@ -106,13 +143,17 @@ export function recordImportWatermark(
     readonly devices: Iterable<string>;
     readonly converged: boolean;
     readonly heldBack: number;
+    /** The files left for a later import: without a stamp, so the next one reads the tree again. */
+    readonly waits?: ReadonlyArray<string>;
   },
 ): void {
   const previous = readWatermark(store, vault);
   const seen = new Set(previous?.devices ?? []);
   for (const device of input.devices) seen.add(device);
+  const files = { ...input.stamps };
+  for (const rel of input.waits ?? []) delete files[rel];
   writeWatermark(store, vault, {
-    files: input.converged ? input.stamps : (previous?.files ?? {}),
+    files: input.converged ? files : (previous?.files ?? {}),
     devices: [...seen].toSorted(),
     ...(input.heldBack > 0 ? { held_partitions: heldPartitions(store) } : {}),
   });

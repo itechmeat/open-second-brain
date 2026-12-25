@@ -279,6 +279,7 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
     }`,
     ...cohortLines(outcome),
     ...renderOlder(outcome.older_than_store),
+    ...renderWaiting(outcome.waiting_for_store),
   ];
   if (outcome.settings !== null) {
     lines.push(
@@ -370,10 +371,20 @@ export function renderSyncCopies(report: SyncCopyReport, archive: string | null)
 function renderOlder(older: ReadonlyArray<string> = []): string[] {
   if (older.length === 0) return [];
   return [
-    `${older.length} file(s) hold an earlier version of a page, a rule or the pinned context than ` +
-      "the store does. What the store holds stays, and the text of the file is kept in the " +
-      "store as an earlier version:",
+    `${older.length} file(s) are older than what the store holds of the page, the rule or the ` +
+      "pinned context. What the store holds stays, and the text of the file is kept in the store " +
+      "as an earlier version. Saving such a file again does not make its text the current one; " +
+      "write the text into the page instead:",
     ...older.map((path) => `  ${path}`),
+  ];
+}
+
+function renderWaiting(waiting: ReadonlyArray<string> = []): string[] {
+  if (waiting.length === 0) return [];
+  return [
+    `${waiting.length} file(s) wait: the store has a record whose text has not arrived, and it ` +
+      "may be a later one of the same page. Let sync finish, then run the command again:",
+    ...waiting.map((path) => `  ${path}`),
   ];
 }
 

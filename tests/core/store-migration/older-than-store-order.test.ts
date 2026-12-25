@@ -1,0 +1,338 @@
+/**
+ * What stands of a page after a file left in the vault is imported: by where
+ * the page came from, who removed it from the store, when the file was
+ * written, and what the switch records say of the machine that wrote to the
+ * store. A person's removal stands unless it was certainly made while that
+ * machine still kept its pages in files.
+ */
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { rmSync } from "node:fs";
+import { join, relative } from "node:path";
+
+import { appendRecord } from "../../../src/core/store/appender.ts";
+import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
+import { laneEntryInPrivate } from "../../../src/core/store/lane-pages.ts";
+import {
+  LANE_ENTRY_KIND,
+  LANE_ENTRY_REMOVE_KIND,
+  migratedMark,
+} from "../../../src/core/store/lane-records.ts";
+import { readShard } from "../../../src/core/store/reader.ts";
+import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
+import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
+import { readPartition } from "../../../src/core/store/state-digest.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { openStoreMigration } from "../../../src/core/store-migration/index.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
+import type { Machine } from "./fixtures/fleet.ts";
+import {
+  ahead,
+  asPerson,
+  BY_PERSON,
+  endFleet,
+  FAST,
+  file,
+  HOUR,
+  lateImport,
+  migrate,
+  MINUTE,
+  onFiles,
+  PAGE,
+  read,
+  remove,
+  switched,
+  switchedAndNext,
+  sync,
+  text,
+  write,
+} from "./fixtures/left-files.ts";
+import { migrateStore, rollback } from "./fixtures/outcome.ts";
+import { filesBelow } from "./fixtures/stopped-fs.ts";
+
+const { runAutoTransition } = await openStoreMigration().transition();
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+afterEach(endFleet);
+
+/** Where the page came from: a file, the store, or the store with a file already set aside. */
+type Origin = "file" | "store" | "aside";
+/** What the machine of the import knows of the machine that wrote to the store. */
+type Marks =
+  /** It is that machine. */
+  | "own"
+  /** The records of another machine came before its switch record. */
+  | "late"
+  /** The other machine has rolled back since, and migrated again. */
+  | "back"
+  /** The other machine wrote beside its files, and switched afterwards. */
+  | "beside";
+type Remover = "agent" | "person";
+
+const STORE = "the pier";
+const FILE = "the dunes";
+const TEXT_AT = 10;
+const REMOVED_AT = [20, 30];
+
+/** The removal of a machine that had not learned of the one before it. */
+function removeOnceMore(m: Machine, remover: Remover): void {
+  appendRecord(m.store(), {
+    partition: "shared",
+    stream: "events",
+    kind: LANE_ENTRY_REMOVE_KIND,
+    agent: "tester",
+    body: {
+      authority: remover === "person" ? "human" : "agent",
+      lane: "notes",
+      entry: "terns",
+    },
+  });
+}
+
+/** Write the page to the store of `m`, in minutes from now, and remove it. */
+function history(m: Machine, origin: Origin, removers: ReadonlyArray<Remover>): void {
+  if (origin === "file") {
+    file(m, PAGE, text("the cove"), -3 * HOUR);
+    lateImport(m);
+  }
+  ahead(TEXT_AT * MINUTE, () => write(m, text(STORE)));
+  if (origin === "aside") {
+    file(m, PAGE, text("the marsh"), -2 * HOUR);
+    expect(lateImport(m).named).toEqual([PAGE]);
+  }
+  for (const [i, remover] of removers.entries()) {
+    ahead(REMOVED_AT[i]! * MINUTE, () => {
+      if (i > 0) removeOnceMore(m, remover);
+      else if (remover === "person") asPerson(() => remove(m));
+      else remove(m);
+    });
+  }
+}
+
+/** The machine that imports the file, once the store it holds has that history. */
+function importer(origin: Origin, removers: ReadonlyArray<Remover>, marks: Marks): Machine {
+  if (marks === "own") {
+    const a = switched();
+    history(a, origin, removers);
+    return a;
+  }
+  const [a, b] = switchedAndNext();
+  if (marks === "back") {
+    a.use();
+    history(a, origin, removers);
+    rollback(a.vault);
+    migrate(a);
+    sync(a, b);
+    return b;
+  }
+  if (marks === "late") migrate(b);
+  b.use();
+  if (marks === "beside") process.env[STORE_DUAL_WRITE_ENV] = "1";
+  history(b, origin, removers);
+  if (marks === "beside") {
+    delete process.env[STORE_DUAL_WRITE_ENV];
+    ahead(60 * MINUTE, () => migrate(b));
+  }
+  sync(b, a, marks === "late" ? (rel) => rel.includes("/events/") : undefined);
+  a.use();
+  return a;
+}
+
+const removers = (who: string): Remover[] => (who === "" ? [] : (who.split(", ") as Remover[]));
+
+describe("a page and a file left at its path", () => {
+  test.each<[Origin, string, number, Marks, string | null]>([
+    // page from, removed by (at 20, 30), file written at, switch record, what stands
+    ["file", "", -30, "own", STORE],
+    ["file", "", 40, "own", FILE],
+    ["store", "", -30, "own", STORE],
+    ["store", "", 40, "own", STORE],
+    ["aside", "", -30, "own", STORE],
+    ["aside", "", 40, "own", STORE],
+    ["file", "", 40, "late", FILE],
+    ["file", "", -30, "late", STORE],
+    ["file", "agent", 15, "own", null],
+    ["file", "agent", 40, "own", FILE],
+    ["store", "agent", 15, "own", null],
+    ["store", "agent", 40, "own", FILE],
+    ["aside", "agent", 15, "own", null],
+    ["aside", "agent", 40, "own", FILE],
+    ["store", "agent", 15, "back", null],
+    ["store", "agent", 15, "beside", FILE],
+    ["file", "person", 40, "own", null],
+    ["store", "person", 40, "own", null],
+    ["aside", "person", 40, "own", null],
+    ["store", "agent, person", 25, "own", null],
+    ["store", "agent, person", 40, "own", null],
+    ["store", "person", 40, "late", null],
+    ["store", "person", -30, "back", null],
+    ["store", "person", 40, "back", null],
+    ["store", "person", 40, "beside", FILE],
+  ])("from the %s, removed by [%s], file at %d, marks %s: %p", (origin, who, at, marks, stands) => {
+    const m = importer(origin, removers(who), marks);
+    const content = text(FILE, BY_PERSON);
+    file(m, PAGE, content, at * MINUTE);
+    const { named } = lateImport(m);
+    expect(read(m)).toBe(stands === FILE ? content : stands === null ? null : text(stands));
+    expect(named).toEqual(stands === FILE ? [] : [PAGE]);
+    const again = lateImport(m);
+    expect([again.imported, again.named]).toEqual([0, []]);
+  });
+});
+
+describe("what the import reads of the store", () => {
+  test("a text written into the page after its file was set aside stands over another old file", () => {
+    const a = switched();
+    write(a, text(STORE));
+    file(a, PAGE, text("the cove"), -HOUR);
+    lateImport(a);
+    write(a, text("the cove"));
+    file(a, PAGE, text("the marsh"), -5 * HOUR);
+    expect(lateImport(a).named).toEqual([PAGE]);
+    expect(read(a)).toBe(text("the cove"));
+  });
+
+  test("a page written while the import runs is found by its batch", () => {
+    const a = switched();
+    const page = (n: number): string => `Brain/notes/p${String(n).padStart(4, "0")}.md`;
+    // More than one batch holds.
+    const last = 520;
+    for (let n = 0; n <= last; n++) file(a, page(n), text(`shore ${n}`), -HOUR);
+    let first = true;
+    const outcome = migrateStore(a.vault, {
+      ...FAST,
+      hooks: {
+        afterItemAppended: () => {
+          if (first) write(a, text(STORE), page(last));
+          first = false;
+        },
+      },
+    });
+    if (outcome.mode !== "transition") throw new Error(`unexpected ${outcome.mode}`);
+    expect([read(a, page(last)), outcome.older_than_store]).toEqual([text(STORE), [page(last)]]);
+    expect(read(a, page(last - 1))).toBe(text(`shore ${last - 1}`));
+  });
+
+  test("a stopped import names its files when it goes on, and only then", () => {
+    const a = switched();
+    write(a, text(STORE));
+    file(a, PAGE, text("the cove"), -HOUR);
+    expect(() =>
+      migrateStore(a.vault, {
+        ...FAST,
+        hooks: {
+          afterShardAppended: () => {
+            throw new Error("stopped");
+          },
+        },
+      }),
+    ).toThrow("stopped");
+    a.use();
+    expect(lateImport(a).named).toEqual([PAGE]);
+    expect(lateImport(a).named).toEqual([]);
+  });
+
+  test("a file waits while a text of the store has not arrived, and the next import decides", () => {
+    const [a, b] = switchedAndNext();
+    migrate(b);
+    sync(b, a);
+    a.use();
+    const large = text(`${STORE}${" and the marsh".repeat(20_000)}`);
+    write(a, large);
+    sync(a, b, (rel) => !rel.includes("blob"));
+    file(b, PAGE, text("the cove"), -HOUR);
+    // The missing text alone keeps the import from being complete. The file is
+    // an hour old by then: a fresh one is read again in any case.
+    const first = ahead(HOUR, () => lateImport(b, false));
+    expect([first.waiting, first.named]).toEqual([[PAGE], []]);
+    expect(first.shown).toContain(`  ${PAGE}\n`);
+    expect(b.records().some((r) => migratedMark(r)?.key === PAGE)).toBe(false);
+    sync(a, b);
+    // The import that runs by itself, which reads the tree only where something changed.
+    const auto = {
+      store: b.store(),
+      vault: b.vault,
+      agent: "tester",
+      at: migrationSite(),
+      vaultId: null,
+      trigger: "worker",
+      preferenceText: MIGRATION_HOST.preferenceText,
+    } as const;
+    const second = ahead(HOUR, () => runAutoTransition(auto));
+    expect(second).toMatchObject({ status: "imported", older_than_store: [PAGE] });
+    expect(read(b)).toBe(large);
+  });
+
+  test("a line a person gave up as damaged holds no file back", () => {
+    const a = switched();
+    const { path } = appendRecord(openStore({ root: a.storeRoot, device: "dev-b" }), {
+      partition: "shared",
+      stream: "events",
+      kind: LANE_ENTRY_KIND,
+      agent: "tester",
+      body: { authority: "agent", lane: "notes", entry: "gulls", text: "dune ".repeat(60_000) },
+    });
+    const partitionRoot = join(a.storeRoot, "shared");
+    for (const blob of filesBelow(join(partitionRoot, "blobs"))) rmSync(blob);
+    file(a, PAGE, text(FILE), -HOUR);
+    expect(lateImport(a, false).waiting).toEqual([PAGE]);
+
+    const lost = readShard(path, { partitionRoot }).records.find((r) => r.bodyState === "pending")!;
+    addQuarantine(a.storeRoot, {
+      partition: "shared",
+      shard: relative(partitionRoot, path).split("\\").join("/"),
+      offset: lost.offset,
+      sha256: lineSha256At(path, lost.offset, partitionRoot)!,
+      kind: "blob-pending",
+      reason: "test",
+    });
+    // The shard still counts as one that cannot be read whole.
+    expect(lateImport(a, false).waiting).toEqual([]);
+    expect(read(a)).toBe(text(FILE));
+  });
+});
+
+describe("a file beside a private page of the store", () => {
+  const PRIVATE = "visibility: private\n";
+  /** Whether the shared partition says `word`. */
+  const shared = (m: Machine, word: string): boolean =>
+    readPartition(join(m.storeRoot, "shared")).some((shard) =>
+      shard.all.some((record) => JSON.stringify(record.body).includes(word)),
+    );
+
+  test.each([
+    ["older than it", "store", "", -30, STORE],
+    ["later than it", "file", "", 40, FILE],
+    ["left after an agent removed it", "store", "agent", 15, null],
+    ["left after a person removed it", "store", "person", 40, null],
+  ] as const)("%s is imported as private", (_, origin, who, at, stands) => {
+    const a = switched();
+    if (origin === "file") {
+      file(a, PAGE, text("the cove"), -3 * HOUR);
+      lateImport(a);
+    }
+    write(a, text(STORE, PRIVATE));
+    ahead(20 * MINUTE, () => {
+      if (who === "person") asPerson(() => remove(a));
+      if (who === "agent") remove(a);
+    });
+    file(a, PAGE, text(FILE), at * MINUTE);
+    lateImport(a);
+    const now = read(a);
+    if (stands === null) expect(now).toBeNull();
+    else expect(now).toContain(stands);
+    expect(shared(a, FILE)).toBe(false);
+    if (stands !== null) expect(laneEntryInPrivate(a.vault, join(a.vault, PAGE))).toBe(true);
+  });
+
+  test("on a machine without files a page an agent removed comes back as open as its file", () => {
+    const a = onFiles().machine("dev-a");
+    migrate(a);
+    write(a, text(STORE, PRIVATE));
+    remove(a);
+    file(a, PAGE, text(FILE), 40 * MINUTE);
+    lateImport(a);
+    expect([read(a), shared(a, FILE)]).toEqual([text(FILE), true]);
+  });
+});

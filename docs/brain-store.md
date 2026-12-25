@@ -2456,11 +2456,28 @@ store after it. This holds for a page, a rule and the pinned context:
   file is its modification time, so keep it when you copy a vault.
 - A page a person removed in the store stays removed. One an agent removed
   comes back only with a file written after the removal.
+- Of a rule the words and the state are looked at apart. A rule you retired
+  in the store stays retired when an older copy of its file is imported.
+- A page that is private in the store stays private, whatever its file says.
+
+Sync can bring the line of a large page before its text. Until the text is
+here, the files of that kind (pages, rules or the pinned context) stay out of
+the store, and the report names them (`waiting_for_store` with `--json`). Run
+the command again once sync has finished.
 
 The text of a file that does not win is in the store as an earlier version
 of the page, and the file itself stays where it is. The report of
 `o2b brain migrate-store` names each such file (`older_than_store` with
-`--json`). To make its text the current one, write it into the page again.
+`--json`). To make its text the current one, write it into the page. Saving
+the file again with the same content does nothing: each content of a file is
+imported once.
+
+Two things cannot be told. The times come from the clocks of two machines, so
+changes that lie closer together than the clocks differ can be taken in the
+wrong order. And a page that was written in the store keeps its text also when
+you edited a file at its path later on a machine that still works from files:
+some sync tools give a file the time of its arrival, so its time does not
+prove an edit. The report names that file too.
 
 A switched machine never writes into the legacy tree. Doctor on every
 switched machine names the devices still on the legacy layout

@@ -7,7 +7,10 @@ An import gives a file the time of the import, and a page, a rule and the pinned
 ## What Changes
 
 - An item of which the store holds a later text, or a later removal, is imported as an earlier version: once, with its mark, at the weakest authority.
-- The result of the import and of a migration names such files.
+- The result of the import and of a migration names such files, also after a run that was stopped and went on.
+- An item waits while the store has a record whose text has not arrived and may be a later one of it.
+- An item the store holds as private is imported as private.
+- A page created where an agent's removal left a file keeps its text, also when the clock of the machine that removed it is ahead.
 - Nothing changes for a file the store holds nothing later of, for a log or ledger line and for a signal.
 
 ## Capabilities

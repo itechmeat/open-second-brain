@@ -16,19 +16,72 @@ An import or a migration SHALL NOT let a file replace a page, a rule or the pinn
 - **WHEN** the store took the page from its file before, and the file was edited after the page was rewritten in the store
 - **THEN** the page has the text of the file
 
+#### Scenario: A second old file
+
+- **WHEN** a file was kept as an earlier version of a page that was born in the store, and another file at its path is imported
+- **THEN** the page keeps the text of the store
+
+#### Scenario: A page written while the import runs
+
+- **WHEN** a page is written in the store after the import began and before its file is taken in
+- **THEN** the page keeps the text of the store
+
 #### Scenario: A page that is not in the store
 
 - **WHEN** the store holds nothing of a page
 - **THEN** the page has the text of the file
 
+### Requirement: A rule keeps the later words and the later state
+
+A file SHALL NOT add a field to a rule of which the store holds later words. Where the store holds the later state alone, the rule SHALL have the words of the file and the state of the store.
+
+#### Scenario: An old file with a date of expiry
+
+- **WHEN** the store holds later words of a rule and no date of expiry, and an old file of the rule has a date that has passed
+- **THEN** the rule stays in force
+
+#### Scenario: A rule retired in the store
+
+- **WHEN** a rule from a file was retired in the store and an older copy of the file is imported on another machine
+- **THEN** the rule stays retired, and the result names the file
+
+### Requirement: An import waits for a text that has not arrived
+
+While the store holds a line of a page, a rule or the pinned context whose text has not arrived, an import SHALL leave the files of that kind out of the store and SHALL name them. The next import SHALL decide.
+
+#### Scenario: Sync brings the line before the text
+
+- **WHEN** the line of a later text is here, its text is not, and an old file at its path is imported
+- **THEN** the file is named as waiting and is not in the store
+- **AND** once the text is here the page has that text
+
+### Requirement: An import makes no private page open
+
+A file of a page the store holds as private SHALL be imported as private, also as an earlier version.
+
+#### Scenario: An old open file of a private page
+
+- **WHEN** a page is private in the store and its file has no mark
+- **THEN** the shared part of the store holds nothing of the file
+
 ### Requirement: A removal by a person keeps its force
 
-An import SHALL NOT bring back a page that a person removed in the store. A page an agent removed SHALL come back only with a file written after the removal.
+An import SHALL NOT bring back a page that a person removed in the store, unless the removal was certainly made on a machine that still kept its pages in files. A page an agent removed SHALL come back only with a file written after the removal.
 
 #### Scenario: A left file that records a decision of a person
 
 - **WHEN** a person removed the page and a file at its path is imported
 - **THEN** the page stays removed
+
+#### Scenario: The removal arrives before the record of the switch
+
+- **WHEN** a person removed the page on a machine whose switch to the store is not known here yet
+- **THEN** the page stays removed
+
+#### Scenario: A clock that is ahead
+
+- **WHEN** an agent removed the page on a machine whose clock is ahead, and a write session then creates the page here where its old file lies
+- **THEN** the page has the text of the session after the import
 
 ### Requirement: The older text is kept and named
 
@@ -38,3 +91,8 @@ The text of such a file SHALL be in the store once, as an earlier version, and t
 
 - **WHEN** `o2b brain migrate-store` imports such a file
 - **THEN** its report and `older_than_store` of its JSON name the path, and a second run imports nothing
+
+#### Scenario: A run that was stopped
+
+- **WHEN** an import is stopped after it took such a file in, and is run again
+- **THEN** the result of the second run names the file
