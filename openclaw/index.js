@@ -17064,7 +17064,7 @@ var init_private_region = __esm(() => {
 
 // src/core/store/reference-privacy.ts
 import { existsSync as existsSync11, statSync as statSync30 } from "node:fs";
-import { resolve as resolve28 } from "node:path";
+import { resolve as resolve27 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
   return ANCHORED_WIKILINK_RE.test(trimmed) || trimmed.endsWith(PAGE_EXTENSION);
@@ -17184,14 +17184,14 @@ function refsNamePrivatePage(vault, refs, guessed, fromStore, scope, configPath,
       continue;
     }
     const rel = resolveArtifactRef(vault, ref, refScope);
-    if (rel === null || !existsSync11(resolve28(vault, rel))) {
+    if (rel === null || !existsSync11(resolve27(vault, rel))) {
       const named = notes === undefined ? [] : linkedNotes(notes, ref);
-      if (named.some((path) => isPrivatePageFile(resolve28(vault, path), vault)))
+      if (named.some((path) => isPrivatePageFile(resolve27(vault, path), vault)))
         return true;
     }
     if (rel === null)
       continue;
-    const abs = resolve28(vault, rel);
+    const abs = resolve27(vault, rel);
     if (!pathIsInside(abs, vault) || existsSync11(abs) && isPrivatePageFile(abs, vault))
       return true;
   }
@@ -17227,7 +17227,7 @@ import {
   renameSync as renameSync3,
   statSync as statSync31
 } from "node:fs";
-import { basename as basename18, dirname as dirname31, join as join43, resolve as resolve29 } from "node:path";
+import { basename as basename18, dirname as dirname31, join as join43, resolve as resolve28 } from "node:path";
 function vaultBindingPath(dirs = processDirsEnv()) {
   return join43(storesStateDir(dirs), VAULT_BINDING_FILE);
 }
@@ -17235,7 +17235,7 @@ function realPathOf3(vault) {
   try {
     return realpathSync9(vault);
   } catch {
-    return resolve29(vault);
+    return resolve28(vault);
   }
 }
 function identityOf(vault) {
@@ -18337,7 +18337,7 @@ import {
   unlinkSync as unlinkSync12,
   writeSync as writeSync8
 } from "node:fs";
-import { dirname as dirname34, resolve as resolve30 } from "node:path";
+import { dirname as dirname34, resolve as resolve29 } from "node:path";
 function kdfCostCurveRefusal(kdf) {
   if (kdf.n > SCRYPT_N_MAX) {
     return `kdf n ${String(kdf.n)} exceeds this build's ceiling ${String(SCRYPT_N_MAX)}`;
@@ -18358,7 +18358,7 @@ function kdfCostCurveRefusal(kdf) {
   return null;
 }
 function holderSlot(keyPath) {
-  const resolved = resolve30(keyPath);
+  const resolved = resolve29(keyPath);
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 function heldUnlockedKey(keyPath) {
@@ -18703,7 +18703,7 @@ var init_crypto = __esm(() => {
 
 // src/core/brain/secrets/owner-copy.ts
 import { chmodSync as chmodSync5, mkdirSync as mkdirSync24 } from "node:fs";
-import { dirname as dirname36, relative as relative14, resolve as resolve31, sep as sep11 } from "node:path";
+import { dirname as dirname36, relative as relative14, resolve as resolve30, sep as sep11 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
   const made = mkdirSync24(root, { recursive: true, mode: DIR_MODE });
@@ -18714,10 +18714,10 @@ function ensureOwnerOnlyRoot(root, protectToOwner) {
     chmodSync5(root, DIR_MODE);
 }
 function foldersFrom(root, dir) {
-  const rel = relative14(resolve31(root), resolve31(dir));
+  const rel = relative14(resolve30(root), resolve30(dir));
   if (rel === "" || rel.startsWith(".."))
-    return [resolve31(root)];
-  const out = [resolve31(root)];
+    return [resolve30(root)];
+  const out = [resolve30(root)];
   for (const segment of rel.split(sep11))
     out.push(`${out.at(-1)}${sep11}${segment}`);
   return out;
@@ -19424,11 +19424,11 @@ import {
   readSync as readSync11,
   realpathSync as realpathSync12
 } from "node:fs";
-import { basename as basename20, dirname as dirname38, isAbsolute as isAbsolute14, join as join50, relative as relative15, resolve as resolve33 } from "node:path";
+import { basename as basename20, dirname as dirname38, isAbsolute as isAbsolute14, join as join50, relative as relative15, resolve as resolve32 } from "node:path";
 
 // src/core/install/origin.ts
 import { readFileSync as readFileSync37, realpathSync as realpathSync11 } from "node:fs";
-import { dirname as dirname37, join as join49, resolve as resolve32 } from "node:path";
+import { dirname as dirname37, join as join49, resolve as resolve31 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
 function pathSegments(root) {
@@ -19451,7 +19451,7 @@ function classifyOrigin(root) {
   return "checkout";
 }
 function packageRootFrom(start) {
-  let current = resolve32(start);
+  let current = resolve31(start);
   while (true) {
     try {
       const manifest = JSON.parse(readFileSync37(join49(current, "package.json"), "utf8"));
@@ -19624,7 +19624,7 @@ function ownFolderVersion(own, pluginFolder, identity) {
   return found.version;
 }
 function locateCache(root) {
-  const real = realPath(root) ?? resolve33(root);
+  const real = realPath(root) ?? resolve32(root);
   const parts = real.replaceAll("\\", "/").split("/").filter(Boolean);
   let found = -1;
   for (let index = 0;index + 1 < parts.length; index += 1) {
@@ -19740,8 +19740,8 @@ function readInstallRecord(root, options) {
     }
     entries.push({
       scope: kind,
-      projectPath: kind === "user" ? null : realPath(projectPath) ?? resolve33(projectPath),
-      installPath: realPath(installPath) ?? resolve33(installPath),
+      projectPath: kind === "user" ? null : realPath(projectPath) ?? resolve32(projectPath),
+      installPath: realPath(installPath) ?? resolve32(installPath),
       version
     });
   }
@@ -19781,7 +19781,7 @@ init_paths();
 init_paths();
 init_fs();
 import { existsSync as existsSync16, lstatSync as lstatSync17, realpathSync as realpathSync13 } from "node:fs";
-import { join as join51, relative as relative16, resolve as resolve34 } from "node:path";
+import { join as join51, relative as relative16, resolve as resolve33 } from "node:path";
 var CLI_NAMES = ["o2b", "o2b-hook", "o2b-mcp", "vault-log"];
 var LATER_CLI_NAMES = new Set(["o2b-mcp"]);
 var LAUNCHER_FORMAT = 2;
@@ -19795,15 +19795,15 @@ function within(ancestor, path) {
   return rel === "" || !rel.startsWith("..") && !rel.startsWith("/") && !/^[A-Za-z]:/.test(rel);
 }
 function samePath3(a, b) {
-  const left = resolve34(a);
-  const right = resolve34(b);
+  const left = resolve33(a);
+  const right = resolve33(b);
   return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 function realOrResolved(path) {
   try {
     return realpathSync13(path);
   } catch {
-    return resolve34(path);
+    return resolve33(path);
   }
 }
 function holdsCachePair(path) {
@@ -19995,7 +19995,7 @@ function pointerWorks(root, platform) {
 init_fs();
 init_paths();
 import { existsSync as existsSync17, lstatSync as lstatSync18, readlinkSync as readlinkSync6, realpathSync as realpathSync14 } from "node:fs";
-import { dirname as dirname39, join as join52, resolve as resolve35, sep as sep12 } from "node:path";
+import { dirname as dirname39, join as join52, resolve as resolve34, sep as sep12 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
 function launcherText(file) {
@@ -20015,7 +20015,7 @@ function launcherTarget(file) {
   return null;
 }
 function looksLikeScript(target, name, platform) {
-  const parts = resolve35(target).split(sep12);
+  const parts = resolve34(target).split(sep12);
   return parts.at(-1)?.toLowerCase() === launcherFileName(name, platform).toLowerCase() && parts.at(-2)?.toLowerCase() === "scripts";
 }
 var ABSENT = { kind: "absent", target: null, o2b: false, dangling: false };
@@ -20029,7 +20029,7 @@ function posixEntryState(link, name, launcherDir) {
   } catch (error) {
     return error.code === "ENOENT" ? ABSENT : { kind: "other", target: null, o2b: false, dangling: false };
   }
-  const target = resolve35(dirname39(link), raw);
+  const target = resolve34(dirname39(link), raw);
   let real = null;
   try {
     real = realpathSync14(link);
@@ -20223,7 +20223,7 @@ import { dirname as dirname41, join as join55 } from "node:path";
 init_config();
 init_fs_utils();
 import { existsSync as existsSync18, readdirSync as readdirSync10, realpathSync as realpathSync15 } from "node:fs";
-import { dirname as dirname40, join as join54, resolve as resolve36 } from "node:path";
+import { dirname as dirname40, join as join54, resolve as resolve35 } from "node:path";
 
 // src/core/project-history/project-manifests.ts
 var MANIFEST_ECOSYSTEM = Object.freeze({
@@ -20343,7 +20343,7 @@ function findCodeProjects(opts) {
   const consider = (raw) => {
     if (scanned >= limit)
       return;
-    const path = resolve36(raw);
+    const path = resolve35(raw);
     if (seen.has(path))
       return;
     seen.add(path);
@@ -20354,7 +20354,7 @@ function findCodeProjects(opts) {
       found.push(path);
   };
   consider(opts.cwd);
-  const vaultParent = dirname40(resolve36(opts.vault));
+  const vaultParent = dirname40(resolve35(opts.vault));
   if (isDir(vaultParent)) {
     let entries = [];
     try {
@@ -21001,16 +21001,16 @@ function doctor(opts) {
 
 // src/openclaw/identity-reminder.ts
 import { readFileSync as readFileSync40 } from "node:fs";
-import { dirname as dirname42, resolve as resolve37 } from "node:path";
+import { dirname as dirname42, resolve as resolve36 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var COMMON_TEMPLATE = "identity-reminder.txt";
 function templatesDir() {
   const self = fileURLToPath3(import.meta.url);
   const toRoot = self.endsWith(".ts") ? ["..", ".."] : [".."];
-  return resolve37(dirname42(self), ...toRoot, "templates");
+  return resolve36(dirname42(self), ...toRoot, "templates");
 }
 var TEMPLATES_DIR = templatesDir();
-var TEMPLATE_PATH = resolve37(TEMPLATES_DIR, COMMON_TEMPLATE);
+var TEMPLATE_PATH = resolve36(TEMPLATES_DIR, COMMON_TEMPLATE);
 var RUNTIME_TARGET = Object.freeze({
   hermes: "hermes",
   openclaw: "openclaw"
@@ -21036,7 +21036,7 @@ function loadReminderTemplate() {
     });
   }
 }
-var PER_TARGET_PATHS = Object.freeze(Object.fromEntries(KNOWN_RUNTIME_TARGETS.map((t) => [t, resolve37(TEMPLATES_DIR, `identity-reminder.${t}.txt`)])));
+var PER_TARGET_PATHS = Object.freeze(Object.fromEntries(KNOWN_RUNTIME_TARGETS.map((t) => [t, resolve36(TEMPLATES_DIR, `identity-reminder.${t}.txt`)])));
 var TEMPLATE_CACHE = new Map;
 function tryReadTargetTemplate(target) {
   const cached = TEMPLATE_CACHE.get(target);

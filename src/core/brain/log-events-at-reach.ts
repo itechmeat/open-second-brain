@@ -24,7 +24,8 @@
  * ({@link recordShown}). A name inside a text that no page answers to names
  * nothing. A string that is the path of a page and nothing else is withheld
  * when no page is there: the page may have been withheld before it was moved or
- * deleted, and nothing says so any more ({@link movedRecordShown}).
+ * deleted, and nothing says so any more ({@link retiredSinceShown}). Without
+ * the ending `.md` such a string cannot be told from a label with a slash.
  *
  * The rule is asked through an {@link ArtifactRefView}, so the per-path
  * decision stays with the reach predicate and the ownership predicate;
@@ -43,6 +44,7 @@ import { logEntryArtifactRefs, type BrainLogEntry, type BrainLogEntryPayload } f
 import type { NamedPages, RuleLife } from "./artifact-ref-resolve.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { BRAIN_PREFERENCES_REL } from "./path-constants.ts";
 
 /**
  * Every spelling a preference record answers to across its retirement:
@@ -163,6 +165,9 @@ const PAGE_EXT_RE = /\.md$/u;
 
 const BRAIN_PREFIX = `${BRAIN_ROOT_REL}/`;
 
+/** The page of a live rule. */
+const RULE_PAGE_RE = new RegExp(`^${BRAIN_PREFERENCES_REL}/(${PREF_ID_PREFIX}[^/]+)\\.md$`, "u");
+
 const isRecordId = (name: string): boolean =>
   /^(?:pref|ret|sig)-[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]*$/u.test(name);
 
@@ -218,7 +223,7 @@ function namesOf(text: string): TextNames {
     inPaths: new Map(),
   };
   for (const spelling of spellingsOf(text)) {
-    values.add(spelling).add(targetOf(spelling).replace(LINE_RANGE_RE, ""));
+    values.add(spelling).add(pathOf(spelling));
     addNames(names, spelling);
   }
   return names;
@@ -355,19 +360,22 @@ function addPath(names: TextNames, path: string): void {
 }
 
 /**
- * May the reader see the memory record that was at `path` and has left it? A
- * record keeps its id when it moves, so its page answers for the old path. For
- * any other page that is gone nobody can tell, and the answer is no.
+ * May the reader see the rule whose page was at `path` at the moment `at` and
+ * has been retired since? Its retired page answers for the time it was live. For
+ * any other page that is gone nobody can tell, and the answer is no: the id of a
+ * signal can be used again too, and no page says when.
  */
-function movedRecordShown(refs: ArtifactRefView, path: string, at?: string): boolean {
+function retiredSinceShown(refs: ArtifactRefView, path: string, at?: string): boolean {
   const { pages } = refs;
-  if (pages === undefined || !pages.inMemory(path) || !isGone(pages, path)) return false;
-  const id = path.slice(path.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, "");
-  if (!isRecordId(id)) return false;
-  const isThere = id.startsWith(SIGNAL_ID_PREFIX)
-    ? pages.hasPage(id)
-    : pages.lives(stripBrainIdPrefix(id)).length > 0;
-  return isThere && recordShown(refs, id, at);
+  const id = RULE_PAGE_RE.exec(path)?.[1];
+  if (pages === undefined || id === undefined || at === undefined || !isGone(pages, path)) {
+    return false;
+  }
+  const lives = pages.lives(stripBrainIdPrefix(id));
+  if (lives.some(({ began, ended }) => began === null || ended === null)) return false;
+  const moment = Date.parse(at);
+  const held = lives.filter(({ began, ended }) => began! <= moment && moment <= ended!);
+  return held.length > 0 && held.every(({ name }) => refs.visible(name));
 }
 
 /** May the reader see the page a text names? One that is not there is nothing to hide. */
@@ -390,6 +398,9 @@ const isGone = (pages: NamedPages, page: string): boolean =>
 const targetOf = (text: string): string =>
   stripWikilinkDecoration(ANCHORED_WIKILINK_RE.exec(text.trim())?.[1] ?? text);
 
+/** {@link targetOf} without the lines it points at. */
+const pathOf = (text: string): string => targetOf(text).replace(LINE_RANGE_RE, "");
+
 /** Whether `text` is the id of a rule, or a link to one with whatever follows it. */
 function isRuleRef(text: string): boolean {
   const target = targetOf(text);
@@ -402,8 +413,20 @@ export function textShown(refs: ArtifactRefView, text: string, at?: string): boo
   const { values, ids, pages, spaced, inPaths } = namesFor(refs, text);
   // The id of a rule is judged below, by the page that had it at `at`.
   const valueShown = (value: string): boolean =>
-    refs.visible(value) || movedRecordShown(refs, value, at);
-  if (!isRuleRef(text) && ![...values].every(valueShown)) return false;
+    refs.visible(value) || retiredSinceShown(refs, pathOf(value), at);
+  // When the text as it stands leads to a page, another spelling of it names
+  // one only when that is there too.
+  const isNoPage = (value: string): boolean =>
+    refs.pages?.hasPath(pathOf(text)) === true && isGone(refs.pages, pathOf(value));
+  if (
+    !isRuleRef(text) &&
+    !(
+      [text, pathOf(text)].every(valueShown) &&
+      [...values].every((value) => valueShown(value) || isNoPage(value))
+    )
+  ) {
+    return false;
+  }
   const idShown = (id: string): boolean => recordShown(refs, id, at);
   return (
     [...ids].every(idShown) &&

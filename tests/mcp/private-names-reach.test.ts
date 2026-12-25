@@ -493,6 +493,59 @@ describe.each(MODES)("a brain in %s", (mode) => {
     expect(await notesAt(at, REMOTE)).toEqual(open);
   });
 
+  test("an open page is named by each spelling of its path", async () => {
+    const at = brain(mode);
+    pageAt(at, "notes/caf\u00e9.md", false);
+    pageAt(at, "notes/an open page.md", false);
+    pageAt(at, `notes/${HIDDEN} caf\u00e9.md`, true);
+    const open = [
+      "notes/caf\u00e9.md",
+      "[[notes/caf\u00e9.md]]",
+      "notes/caf\u00e9.md:3",
+      "[[notes/caf\u00e9|the page]]",
+      "notes/an open page.md",
+    ];
+    const hidden = `notes/${HIDDEN} caf\u00e9.md`;
+    logNotes(at, [
+      hidden,
+      hidden.normalize("NFD"),
+      hidden.replaceAll(" ", "%20"),
+      `[[${hidden}]]`,
+      "notes/lost%2Emd",
+      "notes/lost.md%23part",
+      ...open,
+    ]);
+    expect(await notesAt(at, REMOTE)).toEqual(open);
+  });
+
+  test("the old path of a rule is judged by the rule that was there then", async () => {
+    const at = brain(mode);
+    const pathOf = (slug: string): string => `Brain/preferences/pref-${slug}.md`;
+    retire(at, rule(at, "old"), "x");
+    retire(at, rule(at, HIDDEN, { hidden: true }), "x");
+    const rows = ["old", HIDDEN, "never"].map(pathOf);
+    rows.forEach((text, index) =>
+      appendLogEvent(
+        at.vault,
+        {
+          timestamp: `2026-05-02T00:0${index}:00Z`,
+          eventType: BRAIN_LOG_EVENT_KIND.note,
+          body: { text },
+        },
+        { deviceId: "" },
+      ),
+    );
+    // Logged when no rule that is left had the id: a later one had it, and is gone.
+    logNotes(at, [
+      pathOf("old"),
+      "Brain/retired/ret-lost.md",
+      "Brain/inbox/sig-2026-05-01-lost.md",
+    ]);
+    // A rule made after the row and retired since does not answer for it either.
+    retire(at, rule(at, "never", { made: "2026-05-02T12:00:00Z" }), "x");
+    expect(await notesAt(at, REMOTE)).toEqual([pathOf("old")]);
+  });
+
   const LEAVES: Readonly<Record<string, (at: StoreEnv, rel: string) => void>> = {
     moved: (at, rel) => moveNote(at, rel, `elsewhere/${basename(rel)}`),
     archived: (at, rel) => moveNote(at, rel, `archive/${basename(rel)}`),
@@ -563,7 +616,8 @@ describe.each(MODES)("a brain in %s", (mode) => {
     });
     const asked = moved.map((path) => `see ${path} for it`);
     logNotes(at, [...moved, ...asked]);
-    expect(await notesAt(at, REMOTE)).toEqual([moved[1]!, asked[1]!]);
+    // On page files the id can be used again, so the old path alone tells nobody whose it was.
+    expect(await notesAt(at, REMOTE)).toEqual([...only(mode === "store", moved[1]!), asked[1]!]);
   });
 
   test("shows every row about open pages from afar, byte for byte", async () => {
