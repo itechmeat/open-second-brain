@@ -24,6 +24,7 @@ import { readableAtContextReach, readableAtContextReachOrUndefined } from "./rea
 import { requiredStringArg } from "./shared.ts";
 import { rpcCodeFor } from "./notes-shared.ts";
 import { refusedByBusyLock, withNoteLock } from "../../core/store/local-lock.ts";
+import { isFileDrift } from "../../core/fs-atomic.ts";
 import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/text/index.ts";
@@ -283,10 +284,11 @@ export async function toolBrainTiers(
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
         const message = `brain_tiers restore: ${path} was left as it is: ${err.message}`;
-        // A note another writer holds is no fault of the request.
-        if (refusedByBusyLock(err)) {
-          const data = { code: "note_busy", path, operations_written: 0 };
-          throw new MCPError(rpcCodeFor(data.code), message, data);
+        // A note another writer holds or has just changed is no fault of the request.
+        const changed = isFileDrift(err.cause) ? "target_changed" : null;
+        const code = refusedByBusyLock(err) ? "note_busy" : changed;
+        if (code !== null) {
+          throw new MCPError(rpcCodeFor(code), message, { code, path, operations_written: 0 });
         }
         throw new MCPError(INVALID_PARAMS, message);
       }

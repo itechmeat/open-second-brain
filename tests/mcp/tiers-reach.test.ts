@@ -23,7 +23,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { INTERNAL_ERROR } from "../../src/core/serving/index.ts";
-import { holdNote } from "../helpers/held-note.ts";
+import { holdNote, withStepBeforeLock } from "../helpers/held-note.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
 const PREF = "Brain/preferences/pref-secret.md";
@@ -129,4 +129,18 @@ test("restore answers note_busy for a page another writer holds", async () => {
     letGo();
   }
   expect(readFileSync(join(local.vault, PREF), "utf8")).toContain("id: pref-renamed");
+});
+
+test("restore answers target_changed for a page that changes while it is edited", async () => {
+  const local = await fixture(true, TRANSPORT_REACH.local);
+  const page = join(local.vault, PREF);
+  const edited = `${readFileSync(page, "utf8")}\nAdded meanwhile.\n`;
+  const refused = await withStepBeforeLock(
+    page,
+    () => writeFileSync(page, edited),
+    () => answer(local, { operation: "restore", path: PREF, apply: true }),
+  );
+  const data = { code: "target_changed", path: PREF, operations_written: 0 };
+  expect(refused).toContain(`${INTERNAL_ERROR} ${JSON.stringify(data)}`);
+  expect(readFileSync(page, "utf8")).toBe(edited);
 });

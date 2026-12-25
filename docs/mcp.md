@@ -3818,7 +3818,8 @@ imports, reverts) say so in their message or name the note in their report:
   date by a minute.
 
 `brain_note_lifecycle` and `brain_tiers` with `restore` answer `note_busy`
-for a held note as well; a folder action names the note in `move_failures`
+for a held note as well, and `brain_tiers` answers `target_changed` for one
+that changed meanwhile; a folder action names the note in `move_failures`
 and moves the others. The answers do not say which process holds the note. A
 state folder in which no lock can be made refuses the write by an error of
 its own.
@@ -3828,9 +3829,10 @@ time. A note that changes, turns busy or takes the name of a new one after
 that stops the batch there:
 `operations_written` says how many operations before it are written, and
 `index` which one was refused. Repeat only the operations from `index` on.
-When a log line was written and only its day page was not, the message
-counts it as written. The whole batch sent again, also with the same
-`request_id`, writes the earlier ones a second time.
+An I/O error during a write has neither field: its message says from which
+index to repeat. When a log line was written and only its day page was not,
+the message counts it as written. The whole batch sent again, also with the
+same `request_id`, writes the earlier ones a second time.
 
 A note made under a name that was free is never written over another one that
 took the name meanwhile: a graph import names it, a captured idea is added
