@@ -445,7 +445,7 @@ export function applyWriteBatch(
 
     // The commit of a lone operation makes the same check.
     if (planned.length > 1) for (const operation of planned) operation.check?.();
-    const results = planned.map((operation, index) => committing(index, operation.commit));
+    const results = planned.map(({ commit }, index) => committing(index, planned.length, commit));
     const result: WriteBatchResult = { applied: operations.length, results, done: true };
     if (idempotency !== undefined && requestId !== undefined) {
       // Record AFTER the commit so a sequential retry dedupes against a
@@ -1190,16 +1190,14 @@ type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { read
  * them twice. A log line whose entry stands, without its day page, is
  * written too.
  */
-function committing<T>(index: number, commit: () => T): T {
+function committing<T>(index: number, total: number, commit: () => T): T {
   try {
     return commit();
   } catch (err) {
     const next = isEntryLogged(err) ? index + 1 : index;
     const which = next === index ? "before it" : `up to index ${index}`;
-    const written =
-      next === 0
-        ? ""
-        : `; the operations ${which} are written: repeat only those from index ${next} on`;
+    const rest = next === total ? "repeat none of them" : `repeat only those from index ${next} on`;
+    const written = next === 0 ? "" : `; the operations ${which} are written: ${rest}`;
     if (err instanceof WriteBatchError) {
       const details = { ...err.details, operations_written: index };
       throw new WriteBatchError(err.code, err.index, err.message + written, details);

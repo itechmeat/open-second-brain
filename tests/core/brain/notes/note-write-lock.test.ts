@@ -305,14 +305,17 @@ describe("a note another process holds", () => {
     },
   );
 
-  test("a batch counts a log line whose entry stands as written", async () => {
+  test.each([
+    ["repeat only those from index 2 on", 3],
+    ["the operations up to index 1 are written: repeat none of them", 2],
+  ])("a batch counts a log line whose entry stands as written: %s", async (says, length) => {
     seed("First.md");
     const last = seed("Last.md");
     const operations = [
       { op: "append_note", path: "Notes/First.md", content: "New." },
       { op: "append_log_line", text: "Counted the terns." },
       { op: "append_note", path: "Notes/Last.md", content: "New." },
-    ];
+    ].slice(0, length);
     const append = fs.appendFileSync;
     const open = fs.openSync;
     const fault = (path: unknown): void => {
@@ -341,7 +344,7 @@ describe("a note another process holds", () => {
       .map((name) => fs.readFileSync(join(vault, "Brain", "log", name), "utf8"))
       .join("");
     expect(logged).toContain("Counted the terns.");
-    expect((refused as Error).message).toContain("repeat only those from index 2 on");
+    expect((refused as Error).message).toContain(says);
     expect(fs.readFileSync(last, "utf8")).toBe("Start.\n");
   });
 
