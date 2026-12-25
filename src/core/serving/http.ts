@@ -755,7 +755,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 const REFUSED_BODY_WAIT_MS = 1_000;
 
 /**
- * Answer a request that is not read. The answer goes out whole at once,
+ * Refuse a request, read or not. The answer goes out whole at once,
  * and the connection stays until the body has arrived too: a socket closed
  * over bytes nobody read is reset, and the reset can reach a client that is
  * still sending before the answer does (on Windows it discards the answer),
@@ -775,6 +775,11 @@ async function refuse(
     "content-type": "text/plain; charset=utf-8",
     "content-length": String(Buffer.byteLength(text)),
   });
+  // Nothing is on its way any more once the body has been read.
+  if (req.readableEnded) {
+    res.end(text);
+    return;
+  }
   res.write(text);
   await new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, REFUSED_BODY_WAIT_MS);

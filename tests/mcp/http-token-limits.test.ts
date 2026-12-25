@@ -16,6 +16,7 @@ import {
   test,
 } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
+import type { ServerResponse } from "node:http";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { Writable } from "node:stream";
@@ -427,15 +428,17 @@ describe("a connection that is already open", () => {
       const before = note();
       const kept = await Kept.open(handle!.port);
       const text = JSON.stringify(append("late"));
-      const parsed = new Promise<void>((resolve) => {
-        handle!.server.prependOnceListener("request", () => resolve());
+      const parsed = new Promise<ServerResponse>((resolve) => {
+        handle!.server.prependOnceListener("request", (_req, res) => resolve(res));
       });
       kept.head(token, Buffer.byteLength(text));
       kept.socket.write(text.slice(0, 10));
-      await parsed;
+      const response = await parsed;
       change();
       kept.socket.write(text.slice(10));
       expect(await kept.answer()).toBe(expected);
+      // The body has arrived, so a refusal has nothing left to wait for.
+      expect(response.writableEnded).toBe(true);
       expect(note()).toBe(before);
       kept.socket.destroy();
     });
