@@ -29,6 +29,7 @@ async function toolBrainStorage(
       reach: contextReach(ctx),
       policy: settings,
       platformDirsEnv: processDirsEnv(),
+      ...(ctx.requestIdentity?.readOnly === true ? { unrecorded: true } : {}),
     },
     ctx.configPath ?? defaultConfigPath(),
   );

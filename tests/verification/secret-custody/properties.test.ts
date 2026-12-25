@@ -40,6 +40,11 @@ const OBS: Obs = {
   tokenPrev: 0,
   tokenHasPrev: false,
   tokenDeadline: -999,
+  tokenAccess: "write",
+  tokenEnd: 999,
+  wantedAccess: "read",
+  claimedAccess: "read",
+  acted: false,
   at: -1,
 };
 
@@ -78,6 +83,21 @@ describe("the secret custody generated properties", () => {
     expect(holds("credentialAuthority", { ...previous, at: 0 })).toBe(false);
     expect(holds("credentialAuthority", { ...auth, tokenStatus: "revoked", tokenGen: 2 })).toBe(
       false,
+    );
+    const ended = { ...auth, tokenGen: 2, tokenEnd: 0 };
+    expect(holds("credentialAuthority", { ...ended, at: -1 })).toBe(true);
+    expect(holds("credentialAuthority", { ...ended, at: 0 })).toBe(false);
+    expect(holds("credentialAuthority", { ...ended, tokenEnd: Number.NaN })).toBe(false);
+    expect(holds("credentialAuthority", { ...ended, at: 0, authorized: false, acted: true })).toBe(
+      false,
+    );
+    const wrote = { ...auth, acted: true, wantedAccess: "write", claimedAccess: "write" };
+    expect(holds("credentialScope", wrote)).toBe(true);
+    expect(holds("credentialScope", { ...wrote, tokenAccess: "read" })).toBe(false);
+    expect(holds("credentialScope", { ...wrote, tokenAccess: "admin" })).toBe(false);
+    expect(holds("credentialScope", { ...wrote, tokenAccess: "read", acted: false })).toBe(true);
+    expect(holds("credentialScope", { ...wrote, tokenAccess: "read", wantedAccess: "read" })).toBe(
+      true,
     );
   });
 

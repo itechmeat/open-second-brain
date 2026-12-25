@@ -104,6 +104,7 @@ const NEW_TOKENS = [
   "write_session_terminal",
   "session_id_required",
   "unknown_argument",
+  "token_read_only",
   "brain_artifact_unparseable",
   "argument_forbidden",
   "quote_unverified",
@@ -218,7 +219,7 @@ describe("TOOL_ERROR_CODES", () => {
     expect(new Set(TOOL_ERROR_CODES).size).toBe(TOOL_ERROR_CODES.length);
   });
 
-  test("is exactly the imported vocabularies plus the 23 new tokens", () => {
+  test("is exactly the imported vocabularies plus the 25 new tokens", () => {
     const expected = new Set<string>([
       ...NEW_TOKENS,
       ...SEARCH_ERROR_CODES,

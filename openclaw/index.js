@@ -775,7 +775,11 @@ var init_frontmatter_block = __esm(() => {
 });
 
 // src/core/paths/transport-reach.ts
-var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH;
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+function readerRequestRuns() {
+  return readerRequest.getStore() === true;
+}
+var TRANSPORT_REACH, TRANSPORT_REACHES, MAINTENANCE_LANE_REACH, readerRequest;
 var init_transport_reach = __esm(() => {
   TRANSPORT_REACH = Object.freeze({
     local: "local",
@@ -786,6 +790,7 @@ var init_transport_reach = __esm(() => {
     TRANSPORT_REACH.remote
   ]);
   MAINTENANCE_LANE_REACH = TRANSPORT_REACH.local;
+  readerRequest = new AsyncLocalStorage2;
 });
 
 // src/core/paths/visibility.ts
@@ -1363,7 +1368,7 @@ var init_platform_dirs = __esm(() => {
 });
 
 // src/core/paths/config-file.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 import { readFileSync as readFileSync3, statSync as statSync5 } from "node:fs";
 import { join as join4 } from "node:path";
 function operationConfigPath() {
@@ -1463,8 +1468,8 @@ var init_config_file = __esm(() => {
       this.path = path;
     }
   };
-  operationConfig = new AsyncLocalStorage2;
-  commandLine = new AsyncLocalStorage2;
+  operationConfig = new AsyncLocalStorage3;
+  commandLine = new AsyncLocalStorage3;
   BRAIN_VERBS_WITH_CONFIG = new Set(["claims", "init"]);
 });
 
@@ -4726,6 +4731,8 @@ function resolveDeviceId(configPath) {
   const existing = read();
   if (existing !== null)
     return existing;
+  if (readerRequestRuns())
+    return "";
   const dir = dirname6(resolved);
   ensureConfigDirectory(resolved);
   let release;
@@ -4780,6 +4787,8 @@ function resolveInstallationSecret(configPath, secretsVault, protectToOwner) {
   const existing = read();
   if (existing !== null)
     return existing;
+  if (readerRequestRuns())
+    throw new InstallationSecretAbsentError;
   const dir = dirname6(resolved);
   ensureConfigDirectory(resolved);
   let release;
@@ -4828,7 +4837,7 @@ function resolveStoreDualWrite(configPath) {
 function resolvePartnerCodegraphDisabled(configPath) {
   return resolveConfigFlag(PARTNER_CODEGRAPH_DISABLED_ENV, PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY, configPath);
 }
-var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
+var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, InstallationSecretAbsentError, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
 var init_config = __esm(() => {
   init_connection_context();
   init_fs_atomic();
@@ -4856,6 +4865,12 @@ var init_config = __esm(() => {
     resolveViewTargetDir: (storeRoot, configPath, vault) => resolveViewTargetDir(storeRoot, configPath, vault)
   });
   INSTALLATION_SECRET_RE = /^[0-9a-f]{32}$/;
+  InstallationSecretAbsentError = class InstallationSecretAbsentError extends Error {
+    constructor() {
+      super("the device-local config holds no installation secret");
+      this.name = "InstallationSecretAbsentError";
+    }
+  };
   AUTO_STORE_MIGRATION_ON_VALUES = Object.freeze([
     "true",
     "1",
@@ -12520,7 +12535,7 @@ function gateHolderLiveness(gate, judge, probes) {
 var QUERY_TIMEOUT_MS2 = 15000;
 
 // src/core/migration-gate.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 import { mkdirSync as mkdirSync17, readFileSync as readFileSync22, realpathSync as realpathSync7, statSync as statSync20, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename14, dirname as dirname26, isAbsolute as isAbsolute11, join as join34, relative as relative12, resolve as resolve21, sep as sep9 } from "node:path";
 function gateRunKind(gate) {
@@ -12796,8 +12811,8 @@ var init_migration_gate = __esm(() => {
   });
   NAMES = new Map;
   HOLDERS = new Map;
-  JUDGE = new AsyncLocalStorage3;
-  REFUSALS = new AsyncLocalStorage3;
+  JUDGE = new AsyncLocalStorage4;
+  REFUSALS = new AsyncLocalStorage4;
 });
 
 // src/core/brain/vault-identity.ts
@@ -14042,13 +14057,13 @@ var init_fold_signals = __esm(() => {
 });
 
 // src/core/store/caller-reach.ts
-import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
 function privateWithheld() {
   return storage2.getStore() === true;
 }
 var storage2;
 var init_caller_reach = __esm(() => {
-  storage2 = new AsyncLocalStorage4;
+  storage2 = new AsyncLocalStorage5;
 });
 
 // src/core/store/read/read-view.ts
@@ -16128,13 +16143,13 @@ var init_origin_channel = __esm(() => {
 });
 
 // src/core/store/operation-scope.ts
-import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage6 } from "node:async_hooks";
 function activeOperationPrivate() {
   return storage3.getStore()?.() ?? false;
 }
 var storage3;
 var init_operation_scope = __esm(() => {
-  storage3 = new AsyncLocalStorage5;
+  storage3 = new AsyncLocalStorage6;
 });
 
 // src/core/store/dual-write.ts
@@ -19882,11 +19897,15 @@ var CONFIG_UNREADABLE_REASON = "the device-local config could not be read, so th
 var SECRET_STORE_LOCKED_REASON = "the vault's credential store is locked, so the installation secret " + "reference cannot be resolved; set OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE " + "for the server process, pass --passphrase-from-env or the passphrase on " + "stdin to any key-bearing verb, or run `o2b brain secret unwrap` to " + "return the store to its raw state";
 var SECRET_STORE_KEYFILE_MISSING_REASON = "the vault's credential store is missing its keyfile, so the installation " + "secret reference cannot be resolved; restore the keyfile and retry";
 var SECRET_REFERENCE_UNRESOLVED_REASON = "the installation secret is a $secret: reference the vault's credential " + "store cannot resolve; inspect the device config and the store with " + "`o2b secrets list`";
+var INSTALLATION_SECRET_ABSENT_REASON = "this machine has no installation secret yet and a request that may only " + "read does not create one, so this reference cannot be resolved; it " + "resolves after a call that may write asks for it, such as " + "second_brain_status with a token that may write";
 function hostPathReference(path, source) {
   const configPath = source.configPath ?? undefined;
   try {
     return resolveExposeHostPaths(configPath) ? path : vaultStoreReference(path, configPath, source.protectToOwner);
   } catch (err) {
+    if (err instanceof InstallationSecretAbsentError) {
+      return { error: INSTALLATION_SECRET_ABSENT_REASON };
+    }
     if (err instanceof ConfigReadError)
       return { error: CONFIG_UNREADABLE_REASON };
     if (err instanceof SecretStoreLockedError)

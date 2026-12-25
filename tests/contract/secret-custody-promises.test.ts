@@ -462,6 +462,7 @@ describe("promise 5: token readers follow publication", () => {
     expect(resolveAgentForTokenAt(path, first.tokenMaterial, restrictToOwner, clock)).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
+      mayWrite: true,
     });
     expect(
       resolveAgentForTokenAt(path, "nobody-" + first.tokenMaterial, restrictToOwner, clock),
@@ -497,7 +498,8 @@ describe("promise 5: token readers follow publication", () => {
     expect(revokeAgentToken(dir, "mcp_token_bob", config, restrictToOwner)).toBe(true);
     expect(resolveAgentForTokenAt(path, first.tokenMaterial, restrictToOwner, clock)).toBeNull();
     expect(resolveAgentForTokenAt(path, second.tokenMaterial, restrictToOwner, clock)).toBeNull();
-    expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(false);
+    // The map still counts as holding a token: what requires one keeps requiring it.
+    expect(hasAnyAgentTokenAt(path, restrictToOwner)).toBe(true);
     expect(listAgentTokens(dir, config, restrictToOwner)[0]?.status).toBe("revoked");
   });
 

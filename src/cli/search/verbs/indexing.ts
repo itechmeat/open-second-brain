@@ -49,6 +49,7 @@ import {
   type SearchVerbFlags,
 } from "../helpers.ts";
 import { parseFlags } from "../../argparse.ts";
+import { runAsReader } from "../../../core/paths/index.ts";
 import type { ResolvedSearchConfig } from "../../../core/search/index.ts";
 
 /**
@@ -215,7 +216,16 @@ export async function cmdSearchIndex(argv: ReadonlyArray<string>): Promise<numbe
     json: { type: "boolean" },
     freshen: { type: "string" },
     "freshen-state": { type: "string" },
+    unrecorded: { type: "boolean" },
   });
+  return runAsReader(flagBoolean(flags, "unrecorded"), () => runSearchIndex(argv, flags));
+}
+
+/** `o2b search index` with its flags read, under the scope `--unrecorded` chose. */
+async function runSearchIndex(
+  argv: ReadonlyArray<string>,
+  flags: SearchVerbFlags,
+): Promise<number> {
   const freshenToken = flagString(flags, "freshen");
   if (freshenToken !== undefined) {
     return runFreshenChild(flags, freshenToken, flagString(flags, "freshen-state"));
@@ -395,7 +405,8 @@ async function runFreshenChild(
  * run's terminal outcome - success or the failure by name - lands on the
  * `self_heal_reindex` metrics surface under the run id the parent minted,
  * which is the only place such a run can be read from afterwards and the
- * only thing its two rows pair on.
+ * only thing its two rows pair on. `--unrecorded` marks a run started for a
+ * request that may only read: it heals the same and records nothing.
  */
 export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<number> {
   const { flags } = parseFlags(argv, {
@@ -410,7 +421,16 @@ export async function cmdSearchReindex(argv: ReadonlyArray<string>): Promise<num
     interval: { type: "string" },
     format: { type: "string" },
     "self-heal": { type: "string" },
+    unrecorded: { type: "boolean" },
   });
+  return runAsReader(flagBoolean(flags, "unrecorded"), () => runSearchReindex(argv, flags));
+}
+
+/** `o2b search reindex` with its flags read, under the scope `--unrecorded` chose. */
+async function runSearchReindex(
+  argv: ReadonlyArray<string>,
+  flags: SearchVerbFlags,
+): Promise<number> {
   const cronTemplate = flagBoolean(flags, "cron-template");
   if (
     !cronTemplate &&
