@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -37,7 +38,7 @@ import { processStartIdentity } from "../../../src/core/runtime/index.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { readStoreWriteStatus } from "../../../src/core/store/store-write.ts";
 import { sessionKey } from "../../../src/core/text/index.ts";
-import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { endPartsOf, linesOf, standInSteps } from "./fixtures/capture-stand-in.ts";
 import {
@@ -425,6 +426,10 @@ describe("an event that cannot be captured", () => {
     const result = await drain(outbox, { capture });
     expect(result).toMatchObject({ captured: 1, parked: Object.keys(bad).length, faults: [] });
     expect(prompts).toEqual(["valid"]);
+    const [note] = parkedIn(outbox).filter((name) => name.endsWith(".note"));
+    expect(JSON.parse(readFileSync(join(outbox, "parked", note!), "utf8"))).toMatchObject({
+      error: "MalformedEntry",
+    });
   });
 
   test("an entry of a later version is left alone, not set aside, and holds nothing up", async () => {
@@ -516,6 +521,21 @@ describe("an entry of other settings or another folder", () => {
     }
   });
 
+  test("a child that cannot be started for now spends no attempt", async () => {
+    const { name } = await put(outbox, { vault: "/vault/b" });
+    for (let run = 0; run < 4; run++) {
+      // oxlint-disable-next-line no-await-in-loop -- one run after the other
+      const result = await drain(outbox, {
+        capture: refuse,
+        captureApart: async () => {
+          throw Object.assign(new Error("no file handle is left"), { code: "EMFILE" });
+        },
+      });
+      expect(result).toMatchObject({ failed: 0, parked: 0, faults: [{ code: "EMFILE" }] });
+      expect(waitingIn(outbox)).toEqual([name]);
+    }
+  });
+
   test("a refusal gives its attempt back though the session is locked again", async () => {
     const { name } = await put(outbox, { vault: "/vault/b" });
     for (let run = 0; run < 4; run++) {
@@ -531,6 +551,36 @@ describe("an entry of other settings or another folder", () => {
       rmSync(join(outbox, "locks", `${captureSessionKey("s1")}.holder`));
     }
   });
+
+  // A folder without write permission stands for every lock that cannot be made for now.
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "locks that cannot be made drop no answer of a child and spend no attempt",
+    async () => {
+      const locks = join(outbox, "locks");
+      for (const answer of ["refused", "gone", "done", "asked"] as const) {
+        // oxlint-disable-next-line no-await-in-loop -- one run after the other
+        const { name } = await put(outbox, { vault: "/vault/b" });
+        const child = recording();
+        // oxlint-disable-next-line no-await-in-loop -- one run after the other
+        const result = await drainWith(
+          outbox,
+          { ...done, afterwards: async () => chmodSync(locks, 0o700) },
+          {
+            captureApart: (_entry, context) => {
+              chmodSync(locks, 0o500);
+              return answer === "asked"
+                ? captureClaimedEntry(outbox, context.name, stepsOf(child.capture))
+                : Promise.resolve(answer);
+            },
+          },
+        );
+        expect([answer, waitingIn(outbox)]).toEqual([answer, answer === "done" ? [] : [name]]);
+        expect(result.faults).toEqual([expect.objectContaining({ code: "EACCES" })]);
+        expect(child.prompts).toEqual([]);
+        rmSync(outbox, { recursive: true });
+      }
+    },
+  );
 
   test("a claim that another process renamed is gone for the child", async () => {
     const { name } = await put(outbox);

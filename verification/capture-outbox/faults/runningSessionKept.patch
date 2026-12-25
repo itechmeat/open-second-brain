@@ -1,6 +1,6 @@
 --- a/src/core/delivery/anticipatory-queue.ts
 +++ b/src/core/delivery/anticipatory-queue.ts
-@@ -737,7 +737,7 @@
+@@ -738,7 +738,7 @@
      if (slot.kind !== "end") return "done";
      refusal = "unfinished";
      // Asked again: the session may have been resumed since the capture looked.

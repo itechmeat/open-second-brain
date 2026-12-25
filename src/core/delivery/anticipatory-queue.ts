@@ -695,7 +695,8 @@ function claimEntry(run: Run, listed: Slot): Claim | null {
 /**
  * The steps remove, takeBack and park, of a worker that captures here or
  * whose child has answered. `gone`: the child found another process at the
- * session, or no entry; its capture did not begin and spends no attempt.
+ * session, or no entry, or could not be started for now; its capture did not
+ * begin and spends no attempt.
  */
 function settleEntry(
   run: Run,
@@ -776,6 +777,7 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
   try {
     const context = contextOf(run.tools, run.dir, slot, entry);
     let outcome: CaptureOutcome | "gone" | { readonly failure: unknown };
+    let passing = false;
     try {
       outcome =
         apart === null
@@ -783,13 +785,23 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
           : await apart(entry, context);
     } catch (failure) {
       outcome = { failure };
+      // No child could be started for now, such as without a free file handle.
+      passing = await waitsForItsPlace(failure);
+      if (passing) run.faults.push(failure);
     }
-    if (apart !== null) release = lockSession(run.tools, run.dir, slot.session);
+    if (apart !== null) {
+      try {
+        release = lockSession(run.tools, run.dir, slot.session);
+      } catch (fault) {
+        // The answer of the child counts all the same.
+        run.faults.push(fault);
+      }
+    }
     if (release === null) run.busySessions.add(slot.session);
     // A child that did not answer and still holds the lock still captures.
     // One that answered is through with the entry, whoever has the lock now.
     if (release === null && typeof outcome === "object") return;
-    settleEntry(run, claim, outcome);
+    settleEntry(run, claim, passing ? "gone" : outcome);
   } finally {
     release?.();
     await run.steps.afterwards?.();
@@ -918,8 +930,8 @@ export async function captureWaitingEntry(
 /**
  * The child's side of `captureApart`: capture the entry a worker claimed,
  * holding its lock. The worker counts, removes or sets aside. `gone` when
- * the entry is no longer there under that name or another process
- * captures it.
+ * the entry is no longer there under that name, another process captures
+ * it, or the outbox cannot be read or locked for a cause that passes.
  */
 export async function captureClaimedEntry(
   dir: string,
@@ -931,15 +943,20 @@ export async function captureClaimedEntry(
     throw new Error("not the name of a claimed event");
   }
   const tools = await loadTools();
-  const release = lockSession(tools, dir, slot.session);
-  if (release === null) return "gone";
+  let release: (() => void) | null = null;
   try {
+    release = lockSession(tools, dir, slot.session);
+    if (release === null) return "gone";
     const read = readSlot(tools, join(dir, slot.name));
     if (read === null) return "gone";
     if (read.kind !== "entry") throw new Error("a claimed event is no longer readable");
     return await captureEntry(steps, read.entry, slot, contextOf(tools, dir, slot, read.entry));
+  } catch (error) {
+    // The capture answers for its own refusals: this one is the outbox's.
+    if (await waitsForItsPlace(error)) return "gone";
+    throw error;
   } finally {
-    release();
+    release?.();
   }
 }
 
