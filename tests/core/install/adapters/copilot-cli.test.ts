@@ -212,6 +212,14 @@ describe("copilot-cli adapter — the way the servers were registered", () => {
     expect(copilotCliAdapter.detect(env()).status).toBe("drift");
   });
 
+  test("in the file: an uninstall names the entries that were there and no other", () => {
+    setCopilotRunner({ ...fakeCopilotHost().runner, available: () => false });
+    apply();
+    hosts.editServers(fallbackFile(), ["mcpServers"], (ours) => delete ours[hosts.WRITER]);
+    const { removed_keys } = copilotCliAdapter.uninstall(env(), applyOpts());
+    expect(removed_keys).toEqual([`mcpServers.${hosts.FULL}`]);
+  });
+
   test("in the file: they stay there when the CLI is installed later", () => {
     const host = fakeCopilotHost();
     setCopilotRunner({ ...host.runner, available: () => false });

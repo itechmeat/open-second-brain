@@ -34,6 +34,7 @@ import { UnsupportedPlatformError } from "../../paths/index.ts";
 import type { InstallTargetId } from "../../paths/index.ts";
 import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers, ownHooks } from "../grok-asset.ts";
 import {
+  declaresServer,
   hasMcpServers,
   mcpServerTables,
   ownServerTables,
@@ -393,7 +394,7 @@ export const grokAdapter = {
         const write = { ...HOST_FILE_WRITE, expectBefore: currentToml };
         keep(replaceHostFile(cfg, next === "\n" ? "" : next, write));
       }
-      removedKeys.push(...SERVER_NAMES);
+      removedKeys.push(...SERVER_NAMES.filter((name) => declaresServer(currentToml, name)));
     }
 
     const hp = hooksPath(env);

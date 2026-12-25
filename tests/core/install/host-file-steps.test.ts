@@ -345,6 +345,13 @@ describe("what stands in and below a table of ours", () => {
     },
   );
 
+  test.each(TOML_HOSTS)("%s: an uninstall names the tables that were there", (target, file) => {
+    install(target, envAt(THEN));
+    const text = read(file());
+    saveLater(file(), text.slice(0, text.indexOf(`[mcp_servers.${WRITER}]`)));
+    expect(uninstall(target, envAt(THEN)).removed_keys).toEqual([FULL]);
+  });
+
   test.each(TOML_HOSTS)("%s: an uninstall takes the tables below ours away too", (target, file) => {
     install(target, envAt(THEN));
     const team = '# keep: the server of my team\n[mcp_servers.team]\ncommand = "x"\n';

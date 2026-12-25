@@ -586,7 +586,7 @@ export const codexAdapter: InstallAdapter = {
         if (!opts.dryRun) {
           copy = replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: current });
         }
-        removed_keys.push(...SERVER_NAMES);
+        removed_keys.push(...declaredServers(current));
         removed_paths.push(path);
       }
     }

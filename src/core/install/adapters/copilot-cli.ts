@@ -341,15 +341,17 @@ function uninstallViaCli(env: InstallEnv): {
 function uninstallViaFile(
   env: InstallEnv,
   dryRun: boolean,
-): { path: string; touched: boolean; copy: string | null } {
+): { path: string; keys: ReadonlyArray<string>; copy: string | null } {
   const path = fallbackPath(env);
-  if (!hostFileExists(path)) return { path, touched: false, copy: null };
+  if (!hostFileExists(path)) return { path, keys: [], copy: null };
   const current = readHostFile(path);
   const next = naming(path, () => removeMcpServers(current));
   const copy = dryRun
     ? null
     : replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: current });
-  return { path, touched: next !== current, copy };
+  const were = next === current ? null : serversIn(current);
+  const keys = SERVER_NAMES.filter((name) => were !== null && Object.hasOwn(were, name));
+  return { path, keys, copy };
 }
 
 // ---------- adapter ----------
@@ -536,13 +538,10 @@ export const copilotCliAdapter: InstallAdapter = {
         failed = failures.length > 0;
       }
     } else {
-      const { path, touched, copy } = uninstallViaFile(env, opts.dryRun);
+      const { path, keys, copy } = uninstallViaFile(env, opts.dryRun);
       if (copy !== null) copies.push(copy);
-      if (touched) {
-        removed_keys.push(`mcpServers.${O2B_KEY_FULL}`, `mcpServers.${O2B_KEY_WRITER}`);
-      } else {
-        skipped.push([path, "fallback file unchanged"]);
-      }
+      removed_keys.push(...keys.map((name) => `mcpServers.${name}`));
+      if (keys.length === 0) skipped.push([path, "fallback file unchanged"]);
       const recorded = stored?.fallback_file ?? stored?.config_path;
       if (recorded && resolve(recorded) !== resolve(path)) {
         skipped.push([
