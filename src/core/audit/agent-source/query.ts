@@ -29,9 +29,8 @@ export interface AgentSourceQueryOptions {
   readonly ownerScope?: string;
   /**
    * A reference view each contribution must also pass, typically the
-   * caller's reach (`reachView`). It is asked over the contribution's id,
-   * the page a `note` contribution names and every string of an event body,
-   * which carries the written page's digest and size. Like the owner
+   * caller's reach (`reachView`). It is asked over the contribution's id, the
+   * page it was read from and the page a `note` names. Like the owner
    * scope it runs before the roster is folded, so a withheld contribution
    * is neither listed nor counted. Absent filters nothing.
    *
@@ -198,29 +197,16 @@ function readsAtReach(
 
 /**
  * The references a contribution answers for: its id (a preference or
- * signal id resolves to that Brain page), the page it was read from, the
- * page a `note` contribution names, and every string of the event body it
- * echoes.
+ * signal id resolves to that Brain page), the page it was read from and the
+ * page a `note` contribution names. What the body of an event names was judged
+ * when the log was read ({@link readsAtReach}), by the rule of its time.
  */
 function contributionRefs(
   contribution: AgentSourceContribution,
   view: ArtifactRefView,
 ): ReadonlyArray<string | undefined> {
-  const refs: Array<string | undefined> = [
-    contribution.id,
-    contribution.path,
-    contribution.readFrom,
-    ...pagesOfId(contribution, view),
-  ];
-  const body = contribution.data["body"];
-  if (body !== null && typeof body === "object") {
-    for (const value of Object.values(body as Record<string, unknown>)) {
-      for (const item of Array.isArray(value) ? value : [value]) {
-        if (typeof item === "string" && item.length > 0) refs.push(item);
-      }
-    }
-  }
-  return refs;
+  const { id, path, readFrom } = contribution;
+  return [id, path, readFrom, ...pagesOfId(contribution, view)];
 }
 
 /**

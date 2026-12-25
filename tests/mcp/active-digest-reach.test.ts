@@ -19,7 +19,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,6 +36,18 @@ import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import { readResource } from "../../src/mcp/resources.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
+
+/** Makes the judge of the rules fail for one request, as a log lost while it is read would. */
+const JUDGE_ERROR = "the log is gone";
+let judgeFails = false;
+const recordAtReach = { ...(await import("../../src/mcp/brain/record-at-reach.ts")) };
+await mock.module("../../src/mcp/brain/record-at-reach.ts", () => ({
+  ...recordAtReach,
+  rulesAtReach: (...args: Parameters<typeof recordAtReach.rulesAtReach>) => {
+    if (judgeFails) throw new Error(JUDGE_ERROR);
+    return recordAtReach.rulesAtReach(...args);
+  },
+}));
 
 const MARKER = "zzwithheldprinciplezz";
 const PRIVATE_SLUG = "withheld";
@@ -206,6 +218,8 @@ function normalise(f: Fixture, text: string): string {
 interface ContextPayload {
   readonly content: string;
   readonly counts: { readonly confirmed: number; readonly most_applied_30d: number };
+  readonly error?: string;
+  readonly pinned?: unknown;
 }
 
 /** The tool's JSON payload, unwrapped from the MCP text envelope. */
@@ -327,4 +341,39 @@ describe("the active digest treats a withheld preference as absent at remote rea
       expect(text).toContain(visible ? "## Confirmed (2)" : "## Confirmed (1)");
     });
   }
+
+  test("the figures of a rule leave out a use beside another owner's page", async () => {
+    const f = fixture(false);
+    confirmed(f.vault, "foreign", "A rule of another owner.", OTHER_AGENT);
+    writeFileSync(
+      brainConfigPath(f.vault),
+      `schema_version: 1\nintegrity:\n  owner_scope_delivery: ${GATE_MODE.fail}\n`,
+    );
+    for (const [timestamp, note] of [
+      ["2026-05-02T00:00:00Z", "beside [[pref-foreign]]"],
+      [FIXTURE_EVENT_AT, "beside [[pref-foreign]]"],
+    ] as const) {
+      const body = { preference: "[[pref-shared]]", result: "applied", artifact: "[[a]]", note };
+      const eventType = BRAIN_LOG_EVENT_KIND.applyEvidence;
+      appendLogEvent(f.vault, { timestamp, eventType, body }, { deviceId: "" });
+    }
+    const { content, counts } = await contextPayload(f, TRANSPORT_REACH.remote);
+    expect(content).toContain("confidence: low (0.00)");
+    expect(counts.most_applied_30d).toBe(0);
+    expect(await resource(f, TRANSPORT_REACH.remote)).toContain("confidence: low (0.00)");
+  });
+
+  test("rules that cannot be judged cost a remote caller the digest, not the answer", async () => {
+    const f = fixture(true);
+    await context(f, TRANSPORT_REACH.local);
+    judgeFails = true;
+    const remote = await contextPayload(f, TRANSPORT_REACH.remote).finally(() => {
+      judgeFails = false;
+    });
+    // The file it was made from holds the withheld rule, so nothing of it is served.
+    expect(remote).toMatchObject({ error: JUDGE_ERROR, counts: { confirmed: 0 } });
+    expect(remote.content).not.toContain("Prefer short sentences.");
+    expect(remote.content).not.toContain(MARKER);
+    expect(remote.pinned).toBeDefined();
+  });
 });

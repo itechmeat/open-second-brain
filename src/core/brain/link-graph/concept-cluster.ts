@@ -16,6 +16,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import type { ArtifactRefView } from "../artifact-ref-view.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { buildBacklinkIndex, type BacklinkRef } from "./backlinks.ts";
@@ -71,10 +72,10 @@ export interface BuildConceptClusterOptions {
    */
   readonly ownerScope?: string | null;
   /**
-   * The caller is below local reach: log events of the store's `private`
-   * partition link nothing (passed to the backlink index).
+   * The view of a caller below local reach: a page it hides links nothing, and
+   * neither does a log event that names one (passed to the backlink index).
    */
-  readonly withholdsPrivate?: boolean;
+  readonly refs?: ArtifactRefView;
 }
 
 /**
@@ -98,7 +99,7 @@ export function buildConceptCluster(
 
   const index = buildBacklinkIndex(vault, scope, {
     policy,
-    withholdsPrivate: opts.withholdsPrivate === true,
+    ...(opts.refs === undefined ? {} : { refs: opts.refs }),
   });
   const refs = index.get(normalised) ?? [];
   const linkers: ConceptLinker[] = refs

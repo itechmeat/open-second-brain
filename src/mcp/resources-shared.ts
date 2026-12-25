@@ -155,7 +155,7 @@ export function recordDeliveryFor(
 function readerContext(ctx: ResourceContext, view: RequestView): ServerContext {
   return {
     vault: ctx.vault,
-    configPath: null,
+    configPath: ctx.configPath ?? null,
     repoRoot: null,
     reach: view.reach,
     protectToOwner: restrictToOwner,

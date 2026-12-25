@@ -15,7 +15,6 @@ import { diffAgentSources, type AgentSourceDiffMode } from "../../core/audit/age
 import {
   AGENT_SOURCE_CONTRIBUTION_KINDS,
   isAgentSourceContributionKind,
-  type AgentSourceContribution,
   type AgentSourceContributionKind,
 } from "../../core/audit/agent-source/types.ts";
 import { MCPError } from "../protocol.ts";
@@ -25,12 +24,11 @@ import type { ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceStrList, coerceInt } from "../coerce.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { pageSlice } from "../../core/answers/offset-cursor.ts";
-import { recordDelivery, recordReadable, requestRefView } from "./reach-events.ts";
+import { recordReadable, requestRefView } from "./reach-events.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { pageKeepAtContextReach } from "./reach-readable.ts";
 import { cursorOffsetArg } from "./pagination.ts";
-import { recordParsers, shapeContribution } from "./query-serialize.ts";
-import { preferenceOwner } from "../../core/paths/index.ts";
+import { agentQueryReads } from "./query-serialize.ts";
 
 export async function toolBrainAgentDiff(
   ctx: ServerContext,
@@ -72,39 +70,26 @@ export async function toolBrainAgentDiff(
   // returned contributions and the paging, never the comparison.
   // Delivery shaping (delivery-trust, lane A): the same rule the twin
   // query tool applies, through the request's one binding.
-  const { vault } = ctx;
-  const view = reachView(vault, contextReach(ctx));
-  const delivery = await recordDelivery(ctx, view, vault);
-  const shape = (c: AgentSourceContribution) => shapeContribution(delivery, c);
-  const log = readAllLogEntries(vault);
-  const result = diffAgentSources(
-    vault,
+  const { deps, atReach, shape } = await agentQueryReads(
+    ctx,
     {
-      readAllLogEntries: () => log,
       memoryFolderPages: rules.memoryFolderPages,
-      ...recordParsers(
-        delivery,
-        {
-          parseSignalPage: rules.parseSignalPage,
-          parsePreferenceMeta: rules.parsePreferenceMeta,
-          parseRetiredMeta: rules.parseRetiredMeta,
-        },
-        () => log,
-      ),
-      preferenceOwner,
+      parsePreferenceMeta: rules.parsePreferenceMeta,
+      parseRetiredMeta: rules.parseRetiredMeta,
+      parseSignalPage: rules.parseSignalPage,
     },
-    {
-      ...(mode !== null ? { mode } : {}),
-      ...(ownerScope !== null ? { ownerScope } : {}),
-      view,
-      ...(delivery.records === null ? {} : { asShown: shape }),
-      agents: coerceStrList(args, "agents"),
-      ...(topic !== null ? { topic } : {}),
-      ...(query !== null ? { query } : {}),
-      ...(kind !== null ? { kind } : {}),
-      limit: Number.MAX_SAFE_INTEGER,
-    },
+    readAllLogEntries(ctx.vault),
   );
+  const result = diffAgentSources(ctx.vault, deps, {
+    ...(mode !== null ? { mode } : {}),
+    ...(ownerScope !== null ? { ownerScope } : {}),
+    ...atReach,
+    agents: coerceStrList(args, "agents"),
+    ...(topic !== null ? { topic } : {}),
+    ...(query !== null ? { query } : {}),
+    ...(kind !== null ? { kind } : {}),
+    limit: Number.MAX_SAFE_INTEGER,
+  });
   const page = pageSlice(result.contributions, offset, limit);
   return {
     mode: result.mode,

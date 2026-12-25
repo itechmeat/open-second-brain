@@ -20,7 +20,7 @@ import {
   loadActiveMostAppliedSafe,
   loadIntegrityConfigSafe,
 } from "../brain/policy/config-exports.ts";
-import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
+import { brainArtifactSlug, normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import { parseRetiredMeta } from "../rules/preference.ts";
 import {
   collectPreferences,
@@ -40,7 +40,7 @@ import {
   BRAIN_RETIRED_REASON,
 } from "../brain/types.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
-import type { BrainRetired } from "../brain/types.ts";
+import type { BrainPreference, BrainRetired } from "../brain/types.ts";
 import type {
   DigestReplay,
   DigestData,
@@ -97,10 +97,19 @@ export function collectDigestData(
   // 1. Iterate preferences/ for unconfirmed (created_at in window) and
   //    confirmed (confirmed_at in window).
   const stored = readAllPreferences(vault, agentScope, refs, configPath, settings);
-  const preferences =
-    ruleShown === undefined
-      ? stored
-      : stored.map(({ pref, path }) => ({ pref: ruleShown(pref), path }));
+  // The rules with a use this reader may not see: their figures differ from the stored ones.
+  const recounted = new Set<string>();
+  const shownRule = <T extends BrainPreference | BrainRetired>(rule: T): T => {
+    if (ruleShown === undefined) return rule;
+    const shown = ruleShown(rule);
+    const isSame =
+      shown.applied_count === rule.applied_count &&
+      shown.violated_count === rule.violated_count &&
+      shown.last_evidence_at === rule.last_evidence_at;
+    if (!isSame) recounted.add(brainArtifactSlug(rule.id));
+    return shown;
+  };
+  const preferences = stored.map(({ pref, path }) => ({ pref: shownRule(pref), path }));
   const new_unconfirmed: DigestJsonNewUnconfirmed[] = [];
   const confirmed: DigestJsonConfirmed[] = [];
 
@@ -130,7 +139,9 @@ export function collectDigestData(
 
   // 2. Iterate retired/ for entries retired in window.
   const retiredEntries: DigestJsonRetired[] = [];
-  const retiredAll = readAllRetired(vault, agentScope, refs, configPath, settings);
+  const retiredAll = readAllRetired(vault, agentScope, refs, configPath, settings).map(
+    ({ ret, path }) => ({ ret: shownRule(ret), path }),
+  );
   for (const { ret, path } of retiredAll) {
     void path;
     if (inWindow(ret.retired_at)) {
@@ -167,8 +178,9 @@ export function collectDigestData(
     gatedOwnerScopeView(vault, agentScope, configPath, settings),
     refs,
   );
-  const confidenceShifts = extractConfidenceShifts(logEntries, idToPrinciple).filter((row) =>
-    scopedRefs.visible(row.id),
+  // Both bands of a shift were worked out from every use of the rule.
+  const confidenceShifts = extractConfidenceShifts(logEntries, idToPrinciple).filter(
+    (row) => scopedRefs.visible(row.id) && !recounted.has(brainArtifactSlug(row.id)),
   );
   const contradictions = extractContradictions(logEntries, idToPrinciple).filter((row) =>
     scopedRefs.visible(row.id),

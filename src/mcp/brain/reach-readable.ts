@@ -59,6 +59,7 @@ import {
   type ArtifactRefScope,
   artifactRefScope,
   laneRefMatch,
+  memoryPageRel,
   resolveArtifactRef,
   storeLaneEntryAt,
   withReferenceFold,
@@ -76,7 +77,7 @@ import {
   stripWikilinkDecoration,
 } from "../../core/brain/wikilink.ts";
 import { MissingOperationError } from "../../core/paths/index.ts";
-import { memoryRelOf, memorySource } from "../../core/store/read/memory-ids.ts";
+import { memorySource } from "../../core/store/read/memory-ids.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
   isPathOwnerVisible,
@@ -364,6 +365,14 @@ export interface ShownLinks {
 /** A link in double brackets alone. */
 const DOUBLE_BRACKETS_RE = /!?\[\[(?:(?!\]\]|\[\[)[^\n])+\]\]/gu;
 
+/**
+ * A link to a day of the log as the product writes it (`logShardWikilink`). The
+ * day reserves nothing, since each of its events is judged by what it names, and
+ * whether it has a page must not show. So the link stays, and nothing is asked
+ * about the page.
+ */
+const LOG_DAY_LINK_RE = /^\[\[Brain\/log\/\d{4}-\d{2}-\d{2}(?:\.[a-z0-9-]+)?\]\]$/u;
+
 /** The address a label is defined as, without its angles and its title. */
 const definedAddress = (defined: string): string =>
   /^<([^>]*)>/u.exec(defined)?.[1] ?? defined.replace(LAST_TITLE_RE, "").trim();
@@ -377,7 +386,9 @@ const definedAddress = (defined: string): string =>
  * that is there, a footnote, and a label before a remark. Brackets in code are
  * code, so there only `[[…]]` that names a page held back gives way.
  */
-export function shownLinks({ verdict }: Pick<RecordedSources, "verdict">): ShownLinks {
+export function shownLinks(sources: Pick<RecordedSources, "verdict">): ShownLinks {
+  const verdict = (ref: string): Verdict =>
+    LOG_DAY_LINK_RE.test(ref) ? "none" : sources.verdict(ref);
   const shown = (ref: string): boolean => SHOWN.has(verdict(ref));
   const textOf = (text: string): string => {
     const code = maskCodeRegions(text, (region) => IN_CODE.repeat(region.length));
@@ -672,7 +683,7 @@ function pageLooks(vault: string, scope: ArtifactRefScope): (rel: string) => Pag
     if (belowFile(dirname(path))) return "below a file";
     const held =
       !pathIsInside(path, root) ||
-      memoryRelOf(scope.entities(), posix.basename(posixRel(rel), ".md")) === posixRel(rel);
+      memoryPageRel(scope.entities(), posix.basename(posixRel(rel), ".md")) === posixRel(rel);
     return held ? "file" : "gone";
   };
   const look = (rel: string): PageLook => {
@@ -724,9 +735,6 @@ const OTHER_FILE_RE = /\.[a-z][a-z0-9]{0,7}$/iu;
  */
 const RECORD_ID_RE = /^(?:(?:pref|ret|sig)-[^\s/.]+|(?:decision|src|ent)-[^\s/.-]+-[^\s/.]+)$/u;
 
-/** A day of the log, which reserves nothing: each of its events is judged by what it names. */
-const LOG_DAY_RE = /^Brain\/log\/\d{4}-\d{2}-\d{2}(?:\.[a-z0-9-]+)?(?:\.md)?$/u;
-
 const posixForm = (name: string): string => name.replaceAll("\\", "/");
 
 /**
@@ -741,7 +749,6 @@ function pageForms(vault: string): (path: string, linked: boolean) => boolean {
   const inFolder = remembered((folder) => existsSync(join(vault, folder)));
   return (path, linked) => {
     if (path === "" || ADDRESS_RE.test(path) || path.startsWith("~/")) return false;
-    if (LOG_DAY_RE.test(path)) return false;
     if (path.startsWith(`${BRAIN_ROOT_REL}/`) || RECORD_ID_RE.test(path)) return true;
     if (!path.includes("/")) return linked || NOTE_FILE_RE.test(path);
     const [folder] = path.split("/", 1) as [string];

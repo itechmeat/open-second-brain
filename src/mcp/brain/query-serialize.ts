@@ -11,8 +11,15 @@ import {
   type BrainSignal,
 } from "../../core/brain/types.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
+import type {
+  AgentSourceQueryOptions,
+  queryAgentSources,
+} from "../../core/audit/agent-source/query.ts";
 import type { AgentSourceContribution } from "../../core/audit/agent-source/types.ts";
-import { type RecordDelivery, UNPROBED_DELIVERY_REL } from "./reach-events.ts";
+import { preferenceOwner } from "../../core/paths/index.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
+import { contextReach, type ServerContext } from "../tool-contract.ts";
+import { recordDelivery, type RecordDelivery, UNPROBED_DELIVERY_REL } from "./reach-events.ts";
 import type { EvidenceFigures, RulesRecordReadsGroup } from "../../core/rules/index.ts";
 
 /**
@@ -56,19 +63,11 @@ export function shapePreferencePayload(
   log: ReadonlyArray<BrainLogEntry>,
   readFrom: string,
 ): Record<string, unknown> {
-  const payload = serializePreference(p);
-  if (records === null) return payload;
+  if (records === null) return serializePreference(p);
   return records.fields({
-    ...payload,
-    ...figuresOf(records.figures(p.id, p, log)),
+    ...serializePreference(records.rule(p, log)),
     principle: shape(p.principle, readFrom),
   });
-}
-
-/** The evidence figures of a rule alone, out of a record that holds more. */
-function figuresOf(rule: EvidenceFigures): EvidenceFigures {
-  const { applied_count, violated_count, last_evidence_at, confidence, confidence_value } = rule;
-  return { applied_count, violated_count, last_evidence_at, confidence, confidence_value };
 }
 
 /** Serialize one signal payload with its principle and raw body shaped. */
@@ -93,16 +92,17 @@ type RecordParsers = Pick<
 >;
 
 /**
- * The parsers of an agent query for this caller: the references, the topic
- * and the figures of each record are judged as it is read, so the roster and
+ * The parsers of an agent query for this caller: the references, the topic,
+ * the figures and the standing of each record are judged as it is read, so the roster and
  * the topics put together from them are too. `log` is the whole log.
  */
-export function recordParsers(
+function recordParsers(
   { records }: RecordDelivery,
   parsers: RecordParsers,
   log: () => ReadonlyArray<BrainLogEntry>,
 ): RecordParsers {
-  if (records === null) return parsers;
+  const { parsePreferenceMeta, parseRetiredMeta, parseSignalPage } = parsers;
+  if (records === null) return { parsePreferenceMeta, parseRetiredMeta, parseSignalPage };
   // The principle and the raw text are judged in `shapeContribution`: a private
   // region is found in them by the words of the page.
   const judged = <T extends { readonly principle: string; readonly raw?: string }>(
@@ -112,11 +112,46 @@ export function recordParsers(
     return { ...records.fields(fields), principle, ...(raw === undefined ? {} : { raw }) } as T;
   };
   const rule = <T extends BrainPreference | BrainRetired>(record: T): T =>
-    judged({ ...record, ...figuresOf(records.figures(record.id, record, log())) });
+    judged(records.rule(record, log()));
   return {
-    parsePreferenceMeta: (meta, path) => rule(parsers.parsePreferenceMeta(meta, path)),
-    parseRetiredMeta: (meta, path) => rule(parsers.parseRetiredMeta(meta, path)),
-    parseSignalPage: (meta, body, path) => judged(parsers.parseSignalPage(meta, body, path)),
+    parsePreferenceMeta: (meta, path) => rule(parsePreferenceMeta(meta, path)),
+    parseRetiredMeta: (meta, path) => rule(parseRetiredMeta(meta, path)),
+    parseSignalPage: (meta, body, path) => judged(parseSignalPage(meta, body, path)),
+  };
+}
+
+/** What the core reads the records and the log of an agent query with. */
+type AgentQueryDeps = Parameters<typeof queryAgentSources>[1];
+
+/**
+ * What both agent queries hand to the core for this caller, and the shape of
+ * a row they answer. One place for the two, since the parts protect a reader
+ * on another machine only together: the view that withholds pages and log rows,
+ * the parsers that judge each record, and the text filter over what is shown.
+ * `log` is the whole log.
+ */
+export async function agentQueryReads(
+  ctx: ServerContext,
+  reads: RecordParsers & Pick<AgentQueryDeps, "memoryFolderPages">,
+  log: ReadonlyArray<BrainLogEntry>,
+): Promise<{
+  readonly deps: AgentQueryDeps;
+  readonly atReach: Pick<AgentSourceQueryOptions, "view" | "asShown">;
+  readonly shape: (contribution: AgentSourceContribution) => AgentSourceContribution;
+}> {
+  const { vault } = ctx;
+  const view = reachView(vault, contextReach(ctx));
+  const delivery = await recordDelivery(ctx, view, vault);
+  const shape = (c: AgentSourceContribution) => shapeContribution(delivery, c);
+  return {
+    deps: {
+      readAllLogEntries: () => log,
+      memoryFolderPages: reads.memoryFolderPages,
+      ...recordParsers(delivery, reads, () => log),
+      preferenceOwner,
+    },
+    atReach: { view, ...(delivery.records === null ? {} : { asShown: shape }) },
+    shape,
   };
 }
 
@@ -127,7 +162,7 @@ export function recordParsers(
  * a withheld page in the text of a record goes with them. Log rows pass
  * through untouched.
  */
-export function shapeContribution(
+function shapeContribution(
   { shape, records }: RecordDelivery,
   c: AgentSourceContribution,
 ): AgentSourceContribution {

@@ -7,32 +7,56 @@
  */
 
 import { logDayReader } from "../../core/audit/log-days.ts";
-import type { ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import type { ArtifactRefView, FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
 import { logEntryAtReach, textShown } from "../../core/brain/log-events-at-reach.ts";
-import type { BrainConfig } from "../../core/brain/types.ts";
+import {
+  BRAIN_APPLY_RESULT,
+  BRAIN_PREFERENCE_STATUS,
+  type BrainConfig,
+  type BrainPreference,
+  type BrainRetired,
+} from "../../core/brain/types.ts";
 import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND, TRANSPORT_REACH } from "../../core/paths/index.ts";
 import {
   type EvidenceFigures,
   type EvidenceRow,
   openRules,
+  type RulesDiagnosticReadsGroup,
   type RuleShown,
 } from "../../core/rules/index.ts";
+import { isPathReadableAtReach } from "../../core/sources/provenance/reach-read.ts";
+import { laneVaultRoot } from "../../core/store/lane-pages.ts";
 import { memoryFromStore } from "../../core/store/read/memory-ids.ts";
 import type { FrontmatterMap } from "../../core/text/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../core/vault.ts";
-import type { ShownLinks } from "./reach-readable.ts";
+import { recordedSources, type ShownLinks, shownLinks } from "./reach-readable.ts";
 
 /** The list every rule has, empty or not. */
 const EVIDENCE_LIST = "evidenced_by";
 
-/** The fields that list references: one the caller may not follow is left out. */
-const REFERENCE_LISTS: ReadonlySet<string> = new Set([EVIDENCE_LIST, "aliases", "source"]);
-
-/** The fields that hold one reference: the field is left out with it. */
-const REFERENCES: ReadonlySet<string> = new Set(["supersedes", "superseded_by", "session_ref"]);
+/**
+ * The fields of references, one or a list of them: one the caller may not
+ * follow is left out, and the field with the last of them.
+ */
+const REFERENCES: ReadonlySet<string> = new Set([
+  EVIDENCE_LIST,
+  "aliases",
+  "source",
+  "supersedes",
+  "merged_into",
+  "session_ref",
+  // The relations between pages (`core/graph/relation-vocab.ts`).
+  "related",
+  "extends",
+  "depends_on",
+  "refines",
+  "contradicts",
+  "superseded_by",
+  "promised_to",
+]);
 
 /** The fields of text: a link the caller may not follow gives way to a fixed word. */
 const TEXTS: ReadonlySet<string> = new Set([
@@ -50,20 +74,45 @@ const EVIDENCE_SECTIONS: ReadonlySet<string> = new Set([
   "Recent violations",
 ]);
 
+/** What a rule states about its uses. */
+const EVIDENCE_FIELDS = [
+  "applied_count",
+  "violated_count",
+  "last_evidence_at",
+  "confidence",
+  "confidence_value",
+] as const satisfies ReadonlyArray<keyof EvidenceFigures>;
+
+/** What of a rule page follows from the uses of the rule, beside its trend. */
+const USE_FIELDS = [...EVIDENCE_FIELDS, "status", "confirmed_at"] as const;
+
+/** How the uses came lately: worked out from all of them, and by the dream pass alone. */
+const TREND = "freshness_trend";
+
+type Rule = BrainPreference | BrainRetired;
+
 /** The records of one request as its caller may see them. */
 export interface RecordAtReach {
   /** `fields` without what they say of a page the caller may not read. */
   readonly fields: <T extends object>(fields: T) => T;
   /** A text of a record, its links judged. */
   readonly text: (text: string) => string;
-  /** The figures of the rule `id` over the uses in `log` the caller may see. */
+  /**
+   * The figures of the rule `id` over the uses the caller may see: those `log`
+   * holds, and those of the rules merged into it.
+   */
   readonly figures: (
     id: string,
     stored: EvidenceFigures,
     log: ReadonlyArray<BrainLogEntry>,
   ) => EvidenceFigures;
-  /** The page of a rule, `stored` its figures; a page with nothing to hide stays as it is. */
-  readonly page: (text: string, stored: EvidenceFigures, shown: EvidenceFigures) => string;
+  /**
+   * The rule with those figures and the standing that follows from them; the
+   * rule itself when no use of it is withheld.
+   */
+  readonly rule: <T extends Rule>(stored: T, log: ReadonlyArray<BrainLogEntry>) => T;
+  /** The page of the rule `stored`, `shown` by {@link rule}; with nothing to hide it stays as it is. */
+  readonly page: (text: string, stored: Rule, shown: Rule) => string;
 }
 
 /** The settings the confidence is worked out by; the defaults when they cannot be read. */
@@ -95,37 +144,25 @@ export async function recordAtReach(
   vault: string,
   served: string | null,
 ): Promise<RecordAtReach> {
-  const { figures } = await evidenceAtReach(refs, vault, served);
-
-  const field = (key: string, value: unknown): unknown => {
-    const name = key.replace(/^_/u, "");
-    if (REFERENCE_LISTS.has(name) && Array.isArray(value)) {
-      const kept = value.filter((ref) => typeof ref !== "string" || links.ref(ref));
-      if (kept.length === value.length) return value;
-      // A list a record need not have goes when nothing is left of it.
-      return kept.length === 0 && name !== EVIDENCE_LIST ? undefined : kept;
-    }
-    if (typeof value !== "string") return value;
-    if (REFERENCES.has(name) || REFERENCE_LISTS.has(name)) {
-      return links.ref(value) ? value : undefined;
-    }
-    return TEXTS.has(name) ? links.text(value) : value;
-  };
-  const fields = <T extends object>(from: T): T => {
-    const judged = Object.entries(from).map(([key, value]) => [key, field(key, value)] as const);
-    return Object.fromEntries(judged.filter(([, value]) => value !== undefined)) as T;
-  };
+  const { figures, rule } = await evidenceAtReach(refs, vault, served);
+  const fields = fieldsAtReach(links);
 
   return {
     fields,
     text: links.text,
     figures,
+    rule,
     page: (text, stored, shown) => {
       const [meta, body] = parseFrontmatterText(text);
       const judged: Record<string, unknown> = { ...fields(meta) };
-      for (const [key, value] of Object.entries(shown)) {
-        if (value !== stored[key as keyof EvidenceFigures]) judged[`_${key}`] = value ?? "null";
+      const [was, is]: Array<Partial<Record<string, unknown>>> = [{ ...stored }, { ...shown }];
+      for (const key of USE_FIELDS) {
+        // An old page has the name without the underscore.
+        for (const name of [`_${key}`, key]) {
+          if (name in meta && is![key] !== was![key]) judged[name] = is![key] ?? "null";
+        }
       }
+      if (shown !== stored) delete judged[TREND];
       const evidence = withoutHiddenEvidence(refs, body);
       const keys = Object.keys(meta);
       const same =
@@ -139,51 +176,195 @@ export async function recordAtReach(
   };
 }
 
-/** The log events that tell of a use. */
-const USES: ReadonlySet<string> = new Set([BRAIN_LOG_EVENT_KIND.applyEvidence]);
+/** The fields of a record without what they say of a page `links` withholds. */
+function fieldsAtReach(links: ShownLinks): RecordAtReach["fields"] {
+  const field = (key: string, value: unknown): unknown => {
+    const name = key.replace(/^_/u, "");
+    if (REFERENCES.has(name) && Array.isArray(value)) {
+      const kept = value.filter((ref) => typeof ref !== "string" || links.ref(ref));
+      if (kept.length === value.length) return value;
+      // A list a record need not have goes when nothing is left of it.
+      return kept.length === 0 && name !== EVIDENCE_LIST ? undefined : kept;
+    }
+    if (typeof value !== "string") return value;
+    if (REFERENCES.has(name)) return links.ref(value) ? value : undefined;
+    return TEXTS.has(name) ? links.text(value) : value;
+  };
+  return <T extends object>(from: T): T => {
+    const judged = Object.entries(from).map(([key, value]) => [key, field(key, value)] as const);
+    return Object.fromEntries(judged.filter(([, value]) => value !== undefined)) as T;
+  };
+}
+
+/** The log events that tell of a use, or of the rule whose uses these became. */
+const USES: ReadonlySet<string> = new Set([
+  BRAIN_LOG_EVENT_KIND.applyEvidence,
+  BRAIN_LOG_EVENT_KIND.merge,
+]);
+
+/** The {@link USES} in the whole log of `vault`, read once, when they are first asked for. */
+function wholeLogOf(vault: string | null): () => ReadonlyArray<BrainLogEntry> {
+  let log: ReadonlyArray<BrainLogEntry> | undefined;
+  return () => {
+    if (log === undefined) {
+      const days = logDayReader(vault, { eventTypes: USES });
+      log = days.dates.flatMap((date) => days.day(date).entries);
+    }
+    return log;
+  };
+}
 
 /**
- * The rules of a digest with the figures the reader `refs` judges for may see.
- * The uses are read from the whole log, once, when the first rule that was ever
- * used is asked.
+ * The rules of a digest as the reader `refs` judges for may see them: their
+ * figures, and what their fields say of other pages.
  */
 export async function rulesAtReach(
   refs: ArtifactRefView,
   vault: string | null,
 ): Promise<RuleShown> {
-  const { figures } = await evidenceAtReach(refs, vault, vault);
-  let log: ReadonlyArray<BrainLogEntry> | undefined;
-  const wholeLog = (): ReadonlyArray<BrainLogEntry> => {
-    const days = logDayReader(vault, { eventTypes: USES });
-    return days.dates.flatMap((date) => days.day(date).entries);
-  };
-  return (rule) =>
-    rule.applied_count + rule.violated_count === 0
-      ? rule
-      : { ...rule, ...figures(rule.id, rule, (log ??= wholeLog())) };
+  const { rule, wholeLog } = await evidenceAtReach(refs, vault, vault);
+  const cache: FrontmatterCache = new Map();
+  const { visible } = refs;
+  // The page rule too: a file beside the page of a withheld skill is no page of its own.
+  const readable = (rel: string): boolean =>
+    visible(rel) && isPathReadableAtReach(vault, rel, TRANSPORT_REACH.remote, cache);
+  const reach = { belowLocal: true, vaultless: vault === null };
+  const links = shownLinks(recordedSources(laneVaultRoot(vault), readable, refs, reach));
+  const fields = fieldsAtReach(links);
+  return (stored) => fields(isUnused(stored) ? stored : rule(stored, wholeLog()));
 }
+
+/** What the checks of the doctor read the rules with. */
+export type RuleReads = Pick<
+  RulesDiagnosticReadsGroup,
+  "parsePreference" | "storePreferenceRecords"
+>;
+
+/**
+ * `policy` for a pass of the doctor whose findings quote how a rule was used:
+ * each rule has the figures the reader `refs` judges for may see. Its
+ * references stay whole, for a check that looks for a page that is missing.
+ */
+export async function countedRuleReads<T extends RuleReads>(
+  refs: ArtifactRefView,
+  vault: string | null,
+  policy: T,
+): Promise<T> {
+  const { rule, wholeLog } = await evidenceAtReach(refs, vault, vault);
+  const counted = (stored: BrainPreference): BrainPreference =>
+    isUnused(stored) ? stored : rule(stored, wholeLog());
+  const reads: RuleReads = {
+    parsePreference: (...args) => counted(policy.parsePreference(...args)),
+    storePreferenceRecords: (...args) => {
+      const read = policy.storePreferenceRecords(...args);
+      return { ...read, records: read.records.map((r) => ({ ...r, pref: counted(r.pref) })) };
+    },
+  };
+  return { ...policy, ...reads };
+}
+
+/** Whether no use of a rule is in its figures. */
+const isUnused = (rule: EvidenceFigures): boolean =>
+  rule.applied_count + rule.violated_count === 0 && rule.last_evidence_at === null;
 
 /** The figures of the rules under `vault`, their confidence worked out by the settings of `served`. */
 async function evidenceAtReach(
   refs: ArtifactRefView,
   vault: string | null,
   served: string | null,
-): Promise<Pick<RecordAtReach, "figures">> {
+): Promise<
+  Pick<RecordAtReach, "figures" | "rule"> & {
+    readonly wholeLog: () => ReadonlyArray<BrainLogEntry>;
+  }
+> {
   const cfg = await confidenceSettings(served);
   const { evidenceShown } = await openRules().evidenceFigures();
   // The store counts the uses itself and leaves its `private` partition out.
   const liveCounts = memoryFromStore(vault);
   const usesOf = usesBySlug(refs);
+  const wholeLog = wholeLogOf(served);
+  let merged: UsesBySlug | undefined;
+  const rowsOf = (id: string, log: ReadonlyArray<BrainLogEntry>): ReadonlyArray<EvidenceRow> => {
+    const slug = brainArtifactSlug(id);
+    merged ??= mergedUses(wholeLog(), usesOf(wholeLog()));
+    return [...(usesOf(log).get(slug) ?? []), ...(merged.get(slug) ?? [])];
+  };
+  const figures: RecordAtReach["figures"] = (id, stored, log) =>
+    isUnused(stored) ? stored : evidenceShown(stored, rowsOf(id, log), cfg, liveCounts);
   return {
-    figures: (id, stored, log) =>
-      evidenceShown(stored, usesOf(log).get(brainArtifactSlug(id)) ?? [], cfg, liveCounts),
+    figures,
+    wholeLog,
+    rule: (stored, log) => {
+      const { id } = stored;
+      const counted = figures(id, stored, log);
+      if (EVIDENCE_FIELDS.every((key) => counted[key] === stored[key])) return stored;
+      const standing =
+        stored.kind === "brain-retired" ? {} : standingShown(stored, counted, rowsOf(id, log), cfg);
+      const shown = { ...stored, ...counted, ...standing };
+      Reflect.deleteProperty(shown, TREND);
+      return shown;
+    },
   };
 }
 
+/**
+ * The state of a live rule and the moment it was confirmed, over the uses the
+ * reader may see, by the rules of the dream pass. A rule that only a withheld
+ * use confirmed stays confirmed, as one confirmed when it was made: the reader
+ * is to follow it still.
+ */
+function standingShown(
+  stored: BrainPreference,
+  { applied_count: applied, violated_count: violated }: EvidenceFigures,
+  rows: ReadonlyArray<EvidenceRow>,
+  cfg: BrainConfig,
+): Pick<BrainPreference, "status" | "confirmed_at"> {
+  const { confirmed, quarantine } = BRAIN_PREFERENCE_STATUS;
+  const isDoubted = violated >= applied && applied > cfg.confidence.low_max_applied;
+  const isSettled = stored.status === confirmed || stored.status === quarantine;
+  const status = !isSettled ? stored.status : isDoubted ? quarantine : confirmed;
+
+  const timeOf = (iso: string | null): number => Date.parse(iso ?? "");
+  const uses = rows.filter((row) => row.result === BRAIN_APPLY_RESULT.applied);
+  const confirmedBy = uses.filter((row) => timeOf(row.timestamp) === timeOf(stored.confirmed_at));
+  if (!confirmedBy.some((row) => !row.shown) || confirmedBy.some((row) => row.shown)) {
+    return { status, confirmed_at: stored.confirmed_at };
+  }
+  const first = uses
+    .filter((row) => row.shown && timeOf(row.timestamp) <= timeOf(stored.unconfirmed_until))
+    .toSorted((a, b) => timeOf(a.timestamp) - timeOf(b.timestamp))[0];
+  return { status, confirmed_at: first?.timestamp ?? stored.created_at };
+}
+
+type UsesBySlug = ReadonlyMap<string, ReadonlyArray<EvidenceRow>>;
+
+/**
+ * For each rule the uses of the rules merged into it, also through a third one:
+ * its figures count them, and the log has them under the slug they were made for.
+ */
+function mergedUses(log: ReadonlyArray<BrainLogEntry>, uses: UsesBySlug): UsesBySlug {
+  const keptAs = new Map<string, string>();
+  for (const { eventType, body } of log) {
+    if (eventType !== BRAIN_LOG_EVENT_KIND.merge) continue;
+    const { keep, drop } = body;
+    if (typeof keep !== "string" || typeof drop !== "string") continue;
+    keptAs.set(brainArtifactSlug(drop), brainArtifactSlug(keep));
+  }
+  const merged = new Map<string, EvidenceRow[]>();
+  for (const dropped of keptAs.keys()) {
+    const passed = new Set([dropped]);
+    let kept = keptAs.get(dropped);
+    while (kept !== undefined && !passed.has(kept)) {
+      passed.add(kept);
+      merged.set(kept, [...(merged.get(kept) ?? []), ...(uses.get(dropped) ?? [])]);
+      kept = keptAs.get(kept);
+    }
+  }
+  return merged;
+}
+
 /** The uses of each rule in a log, by its slug, sorted out once for each log. */
-function usesBySlug(
-  refs: ArtifactRefView,
-): (log: ReadonlyArray<BrainLogEntry>) => ReadonlyMap<string, ReadonlyArray<EvidenceRow>> {
+function usesBySlug(refs: ArtifactRefView): (log: ReadonlyArray<BrainLogEntry>) => UsesBySlug {
   const read = new WeakMap<ReadonlyArray<BrainLogEntry>, Map<string, EvidenceRow[]>>();
   return (log) => {
     let uses = read.get(log);
@@ -210,6 +391,9 @@ function usesBySlug(
   };
 }
 
+/** A line of a list, by any mark a page of rules may have. */
+const LIST_LINE_RE = /^ {0,3}[-*+][ \t]/u;
+
 /** The body of a rule page without the evidence lines that name a withheld page. */
 function withoutHiddenEvidence(refs: ArtifactRefView, body: string): string {
   const kept: string[] = [];
@@ -217,7 +401,7 @@ function withoutHiddenEvidence(refs: ArtifactRefView, body: string): string {
   for (const section of body.split(/^(?=## )/mu)) {
     const [heading = "", ...lines] = section.split("\n");
     const left = EVIDENCE_SECTIONS.has(heading.slice(3).trim())
-      ? lines.filter((line) => !line.startsWith("- ") || textShown(refs, line))
+      ? lines.filter((line) => !LIST_LINE_RE.test(line) || textShown(refs, line))
       : lines;
     if (left.length === lines.length) {
       kept.push(section);
@@ -225,7 +409,7 @@ function withoutHiddenEvidence(refs: ArtifactRefView, body: string): string {
     }
     changed = true;
     // A section all of whose lines are withheld is one the page never had.
-    if (left.some((line) => line.startsWith("- "))) kept.push([heading, ...left].join("\n"));
+    if (left.some((line) => LIST_LINE_RE.test(line))) kept.push([heading, ...left].join("\n"));
   }
   return changed ? `${kept.join("").trimEnd()}\n` : body;
 }

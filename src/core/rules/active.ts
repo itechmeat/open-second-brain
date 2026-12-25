@@ -139,7 +139,7 @@ export interface RenderActiveOptions extends RegenerateActiveOptions {
    * the most-applied counts. Never reaches the write.
    */
   readonly refs?: ArtifactRefView;
-  /** Gives a rule the figures this reader may see. Never reaches the write. */
+  /** Gives a rule as this reader may see it. Never reaches the write. */
   readonly ruleShown?: RuleShown;
 }
 
@@ -236,6 +236,8 @@ function renderActiveAt(
   );
   const preferences =
     ruleShown === undefined ? stored : stored.map((preference) => ruleShown(preference));
+  // Only the id, the reason and the date of a retired rule are rendered:
+  // nothing `ruleShown` would change.
   const retiredRecent = readRecentlyRetired(
     vault,
     RECENTLY_RETIRED_COUNT,

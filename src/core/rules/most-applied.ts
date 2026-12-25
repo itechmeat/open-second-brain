@@ -107,9 +107,10 @@ export function computeMostApplied(
       );
       continue;
     }
-    const shown = withoutPrivateEntries(parsed.entries, opts.withholdsPrivate === true);
+    // Judging a row can cost a look at a page, so only the uses are judged.
+    const uses = parsed.entries.filter((e) => e.eventType === BRAIN_LOG_EVENT_KIND.applyEvidence);
+    const shown = withoutPrivateEntries(uses, opts.withholdsPrivate === true);
     for (const e of opts.refs === undefined ? shown : logEntriesAtReach(opts.refs, shown)) {
-      if (e.eventType !== BRAIN_LOG_EVENT_KIND.applyEvidence) continue;
       if (e.body["result"] !== BRAIN_APPLY_RESULT.applied) continue;
       const eventMs = Date.parse(e.timestamp);
       if (Number.isNaN(eventMs)) continue;

@@ -9,10 +9,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { parseIsoUtc } from "../../core/text/index.ts";
 import { queryAgentSources } from "../../core/audit/agent-source/query.ts";
-import {
-  AGENT_SOURCE_CONTRIBUTION_KINDS,
-  type AgentSourceContribution,
-} from "../../core/audit/agent-source/types.ts";
+import { AGENT_SOURCE_CONTRIBUTION_KINDS } from "../../core/audit/agent-source/types.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
@@ -35,16 +32,15 @@ import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { openSettingReads } from "../tool-contract.ts";
 import { normalizeAgentScope } from "../../core/paths/index.ts";
-import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
+import { isPreferenceVisible, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { logEntriesAtReach } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import { recordDelivery } from "./reach-events.ts";
 import {
-  recordParsers,
+  agentQueryReads,
   serializeLogEntry,
-  shapeContribution,
   shapePreferencePayload,
   shapeSignalPayload,
 } from "./query-serialize.ts";
@@ -434,9 +430,8 @@ async function toolBrainAgentQuery(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { parseSignalPage } = await openRules().recordReads();
-  const { parsePreferenceMeta, parseRetiredMeta } = await openRules().recordReads();
-  const { memoryFolderPages } = await openRules().recordReads();
+  const { memoryFolderPages, parsePreferenceMeta, parseRetiredMeta, parseSignalPage } =
+    await openRules().recordReads();
   const topic = coerceStr(args, "topic", false);
   const query = coerceStr(args, "query", false);
   const kind = coerceAgentContributionKind(args, "kind");
@@ -457,37 +452,23 @@ async function toolBrainAgentQuery(
   // Delivery shaping (delivery-trust, lane A): the note-write bodies and
   // the principle echoes ride the request's one binding; log rows pass
   // through untouched.
-  const { vault } = ctx;
-  const view = reachView(vault, contextReach(ctx));
-  const delivery = await recordDelivery(ctx, view, vault);
-  const shape = (c: AgentSourceContribution) => shapeContribution(delivery, c);
-  const log = readAllLogEntries(vault);
-  const full = queryAgentSources(
-    vault,
-    {
-      readAllLogEntries: () => log,
-      memoryFolderPages,
-      ...recordParsers(
-        delivery,
-        { parseSignalPage, parsePreferenceMeta, parseRetiredMeta },
-        () => log,
-      ),
-      preferenceOwner,
-    },
-    {
-      agents: coerceStrList(args, "agents"),
-      ...(topic !== null ? { topic } : {}),
-      ...(query !== null ? { query } : {}),
-      ...(kind !== null ? { kind } : {}),
-      ...(ownerScope !== undefined ? { ownerScope } : {}),
-      // A note contribution echoes the write event's body, which carries
-      // the page's digest and size: a page the caller may not read at its
-      // reach is withheld exactly as an absent one.
-      view,
-      ...(delivery.records === null ? {} : { asShown: shape }),
-      limit: Number.MAX_SAFE_INTEGER,
-    },
+  const { deps, atReach, shape } = await agentQueryReads(
+    ctx,
+    { memoryFolderPages, parsePreferenceMeta, parseRetiredMeta, parseSignalPage },
+    readAllLogEntries(ctx.vault),
   );
+  const full = queryAgentSources(ctx.vault, deps, {
+    agents: coerceStrList(args, "agents"),
+    ...(topic !== null ? { topic } : {}),
+    ...(query !== null ? { query } : {}),
+    ...(kind !== null ? { kind } : {}),
+    ...(ownerScope !== undefined ? { ownerScope } : {}),
+    // A note contribution echoes the write event's body, which carries
+    // the page's digest and size: a page the caller may not read at its
+    // reach is withheld exactly as an absent one.
+    ...atReach,
+    limit: Number.MAX_SAFE_INTEGER,
+  });
   const page = pageSlice(full.contributions, offset, limit);
   return {
     mode: full.mode,

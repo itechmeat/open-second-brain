@@ -16,6 +16,7 @@ import { isAbsolute, join, posix } from "node:path";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 
 import { pathIsInside, posixRel, vaultRelative } from "../path-safety.ts";
+import { isRecordRelPath } from "../record-path.ts";
 import { type FrontmatterMap, topicKey } from "../text/index.ts";
 import {
   laneFoldIncomplete,
@@ -24,8 +25,13 @@ import {
 } from "../store/lane-fold-cache.ts";
 import { brainRelOfEntry, lanePlaceOf } from "../store/lane-paths.ts";
 import { LANE_ENTRY_ID_MAX, laneEntryKey } from "../store/lane-records.ts";
-import { memoryEntities, memoryFromStore, memoryRelOf } from "../store/read/memory-ids.ts";
-import type { StoreEntities } from "../store/read/store-entities.ts";
+import {
+  memoryEntities,
+  memoryFromStore,
+  memoryRelOf,
+  SIGNAL_FOLDER,
+} from "../store/read/memory-ids.ts";
+import type { StoreEntities, StoreSignal } from "../store/read/store-entities.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { matchFrontmatterBlock, parseFrontmatterText, vaultNoteNames } from "../vault.ts";
@@ -572,6 +578,35 @@ function unbracket(ref: string): string {
   return stripWikilinkDecoration(match === null ? ref : match[1]!);
 }
 
+/** The page of a signal, under the name its record gives it, as `signalPage` rebuilds it. */
+function signalPageOf(id: string, { state, record }: StoreSignal): string {
+  const { path } = record.body;
+  const isNamed = isRecordRelPath(path) && path.endsWith(MARKDOWN_EXT);
+  return posix.join(SIGNAL_FOLDER[state], isNamed ? posix.basename(path) : `${id}${MARKDOWN_EXT}`);
+}
+
+/** The signals whose page is not called by their id, by the name of that page. */
+const renamedSignals = new WeakMap<StoreEntities, ReadonlyMap<string, string>>();
+
+/**
+ * The page the store record called `id` would have: the page of that name, or
+ * the one of the record with that id. A signal can have a page of another name.
+ */
+export function memoryPageRel(entities: StoreEntities | null, id: string): string | null {
+  if (entities === null) return null;
+  let renamed = renamedSignals.get(entities);
+  if (renamed === undefined) {
+    const pages = [...entities.signals].map(([own, signal]) => [own, signalPageOf(own, signal)]);
+    renamed = new Map(
+      pages.flatMap(([own, rel]) => (nameOf(rel!) === own ? [] : [[nameOf(rel!), rel!]])),
+    );
+    renamedSignals.set(entities, renamed);
+  }
+  const signal = entities.signals.get(id);
+  const own = signal === undefined ? memoryRelOf(entities, id) : signalPageOf(id, signal);
+  return renamed.get(id) ?? own;
+}
+
 /**
  * Resolve a bare Brain artifact id to its vault-relative path, or `null`
  * when no artifact of that id is on disk.
@@ -614,7 +649,7 @@ function artifactPath(
   // folds, not a file, and still names the page it would be, so the id
   // keeps naming something the view must judge rather than nothing.
   if (fromStore) {
-    const rel = memoryRelOf(scope.entities(), id);
+    const rel = memoryPageRel(scope.entities(), id);
     if (rel !== null) return rel;
   }
   const memoryDirs = fromStore
@@ -722,7 +757,7 @@ export function memoryRecordRel(
   if (spelled.length === 0) return null;
   const bare = canonicalLaneSpelling(isAbsolute(spelled) ? vaultRelative(spelled, vault) : spelled);
   if (bare.length === 0 || bare.endsWith(MARKDOWN_EXT) || bare.includes("/")) return null;
-  if (scope.fromStore()) return memoryRelOf(scope.entities(), bare);
+  if (scope.fromStore()) return memoryPageRel(scope.entities(), bare);
   const dirs = scope.dirs();
   for (const dir of [
     dirs.preferences,
@@ -771,6 +806,8 @@ export interface MemoryPageHead {
   /** Vault-relative path, `/`-separated. */
   readonly rel: string;
   readonly meta: Readonly<Record<string, unknown>>;
+  /** The head could not be read, so what the page declares is not known. */
+  readonly unreadable?: boolean;
 }
 
 /**
@@ -795,6 +832,8 @@ export interface NamedPages {
   readonly declaring: (id: string) => ReadonlyArray<string>;
   /** The memory pages about `topic`, whatever its spelling. */
   readonly onTopic: (topic: string) => ReadonlyArray<string>;
+  /** The memory pages that may declare any id and any topic, since they cannot be read. */
+  readonly unread: () => ReadonlyArray<string>;
   /** The pages the rule `slug` has had, one after another ({@link RuleLife}). */
   readonly lives: (slug: string) => ReadonlyArray<RuleLife>;
   /** The notes called `name`. */
@@ -864,6 +903,12 @@ export function namedPagesOf({ names, heads, root, hasNotes }: NamedPagesSource)
     }
     return out;
   });
+  const rels = once(() => new Set(heads().map(({ rel }) => rel)));
+  const unread = once(() =>
+    heads()
+      .filter(({ unreadable }) => unreadable === true)
+      .map(({ rel }) => rel),
+  );
   const byName = once(() => new Map(heads().map(({ rel, meta }) => [nameOf(rel), meta] as const)));
   const noteNames = once(() => (hasNotes ? vaultNoteNames(root) : null));
   const aliasesOf = (name: string): ReadonlyArray<unknown> => {
@@ -903,11 +948,19 @@ export function namedPagesOf({ names, heads, root, hasNotes }: NamedPagesSource)
       const key = topicKey(topic);
       return key === "" ? NONE : (byTopic().get(key) ?? NONE);
     },
+    unread,
     lives: (slug: string) => {
       let held = lives.get(slug);
       if (held === undefined) {
         const live = `${PREF_ID_PREFIX}${slug}`;
-        held = [...retiredNames(slug), ...(named().has(live) ? [live] : [])].map((name) => ({
+        held = [
+          ...retiredNames(slug),
+          // A folder that cannot be listed may hold one more page of the rule.
+          ...(named().has(nameOf(UNLISTED_PAGE))
+            ? [posix.join(BRAIN_RETIRED_REL, UNLISTED_PAGE)]
+            : []),
+          ...(named().has(live) ? [live] : []),
+        ].map((name) => ({
           name,
           // Both are read from the head, and only when a moment is asked for.
           get began() {
@@ -926,22 +979,35 @@ export function namedPagesOf({ names, heads, root, hasNotes }: NamedPagesSource)
       const rel = isAbsolute(path) ? vaultRelative(path, root) : posixRel(path);
       return (
         (hasNotes && isFileIn(root, rel)) ||
-        (MEMORY_FOLDERS.includes(posix.dirname(rel)) && named().has(nameOf(rel))) ||
+        // A record keeps its name when it moves, so its folder is asked too.
+        (MEMORY_FOLDERS.includes(posix.dirname(rel)) &&
+          named().has(nameOf(rel)) &&
+          rels().has(rel)) ||
         storeLaneEntryAt(root, rel) !== null
       );
     },
   });
 }
 
+/** Whether a file is at `rel`; one that cannot be asked about is taken to be there. */
 function isFileIn(vault: string, rel: string): boolean {
   const path = join(vault, rel);
   if (!pathIsInside(path, vault)) return false;
   try {
     return statSync(path).isFile();
-  } catch {
-    return false;
+  } catch (error) {
+    return !NO_FILE.has((error as NodeJS.ErrnoException).code);
   }
 }
+
+/** The errors that say nothing is at a path, the last two of a name no file can have. */
+const NO_FILE: ReadonlySet<string | undefined> = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "ENAMETOOLONG",
+  "EINVAL",
+  "ERR_INVALID_ARG_VALUE",
+]);
 
 /**
  * The {@link NamedPages} of a vault whose references resolve through `scope`:
@@ -951,38 +1017,46 @@ function isFileIn(vault: string, rel: string): boolean {
 export function vaultNamedPages(vault: string, scope: ArtifactRefScope): NamedPages {
   const files = once(() => MEMORY_FOLDERS.flatMap((folder) => pageFiles(vault, folder)));
   const records = once(() => storeHeads(scope));
+  const recordPages = () => records().filter(({ unreadable }) => unreadable !== true);
   return namedPagesOf({
     root: vault,
     hasNotes: true,
     names: () =>
-      new Set((scope.fromStore() ? records().map(({ rel }) => rel) : files()).map(nameOf)),
+      new Set((scope.fromStore() ? recordPages().map(({ rel }) => rel) : files()).map(nameOf)),
     heads: once(() =>
       scope.fromStore()
         ? records()
-        : files().map((rel) => ({ rel, meta: fileHead(join(vault, ...rel.split("/"))) })),
+        : files().map((rel) => ({ rel, ...fileHead(join(vault, ...rel.split("/"))) })),
     ),
   });
 }
 
-/** The page files of one folder, by their vault-relative paths; none when it cannot be listed. */
+/**
+ * The page files of one folder, by their vault-relative paths. A folder that is
+ * there and cannot be listed answers one page that cannot be read either.
+ */
 function pageFiles(vault: string, folder: string): string[] {
   try {
     return readdirSync(join(vault, ...folder.split("/")))
       .filter((name) => name.endsWith(PAGE_EXT))
       .map((name) => posix.join(folder, name));
-  } catch {
-    return [];
+  } catch (error) {
+    const isThere = (error as NodeJS.ErrnoException).code !== "ENOENT";
+    return isThere ? [posix.join(folder, UNLISTED_PAGE)] : [];
   }
 }
 
-/** The head of a page file; one that cannot be read declares nothing. */
-function fileHead(path: string): FrontmatterMap {
+/** Stands for the pages of a folder that cannot be listed; no page is called this. */
+const UNLISTED_PAGE = `*${PAGE_EXT}`;
+
+/** The head of a page file, or the word that it cannot be read. */
+function fileHead(path: string): Pick<MemoryPageHead, "meta" | "unreadable"> {
   try {
     const text = readFileSync(path, "utf8");
     const length = matchFrontmatterBlock(text)?.length ?? 0;
-    return length === 0 ? {} : parseFrontmatterText(text.slice(0, length))[0];
+    return { meta: length === 0 ? {} : parseFrontmatterText(text.slice(0, length))[0] };
   } catch {
-    return {};
+    return { meta: {}, unreadable: true };
   }
 }
 
@@ -995,9 +1069,13 @@ function storeHeads(scope: ArtifactRefScope): MemoryPageHead[] {
     const rel = memoryRelOf(entities, id) ?? memoryRelOf(entities, id.replace(/^pref-/u, "ret-"));
     if (rel !== null) heads.push({ rel, meta: { ...state.fields, id: nameOf(rel) } });
   }
-  for (const [id, { frontmatter }] of entities.signals) {
-    const rel = memoryRelOf(entities, id);
-    if (rel !== null) heads.push({ rel, meta: { ...frontmatter, id } });
+  for (const [id, signal] of entities.signals) {
+    heads.push({ rel: signalPageOf(id, signal), meta: { ...signal.frontmatter, id } });
+  }
+  // A private record that cannot be read may be about anything.
+  const isPrivate = (held: string): boolean => held.startsWith("private/");
+  if (entities.unreadable.length > 0 || entities.pendingBlobs.some(isPrivate)) {
+    heads.push({ rel: posix.join(BRAIN_RETIRED_REL, UNLISTED_PAGE), meta: {}, unreadable: true });
   }
   return heads;
 }

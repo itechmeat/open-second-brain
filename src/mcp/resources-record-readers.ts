@@ -99,7 +99,7 @@ export async function readPreference(
   const text =
     records === null
       ? file.text
-      : records.page(file.text, preference, records.figures(preference.id, preference, evidence));
+      : records.page(file.text, preference, records.rule(preference, evidence));
   return {
     ...file,
     // The whole file - frontmatter and body - is the delivery
@@ -153,9 +153,7 @@ export async function readRuleTopic(
   const scoped = Object.freeze({
     ...result,
     preference:
-      rule === null || records === null
-        ? rule
-        : { ...rule, ...records.figures(rule.id, rule, result.all_log_events) },
+      rule === null || records === null ? rule : records.rule(rule, result.all_log_events),
     // The query takes a signal by reach alone; whose it is, is asked here, of
     // the page it was read from and of the one its id names.
     signals: view.refs.keep(result.signals, (s) => {

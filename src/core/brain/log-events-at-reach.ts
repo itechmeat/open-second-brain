@@ -77,7 +77,10 @@ export function recordShown(refs: ArtifactRefView, id: string, at?: string): boo
   const lives = isSignal ? [] : pages.lives(slug);
   if (lives.length === 0) {
     const declaring = names.flatMap(pages.declaring);
-    return declaring.length === 0 || declaring.some(refs.visible);
+    // A page that cannot be read may be the one that declares it.
+    return declaring.length === 0
+      ? pages.unread().every(refs.visible)
+      : declaring.some(refs.visible);
   }
   const isShown = ({ name }: RuleLife): boolean => refs.visible(name);
   if (lives.every(isShown)) return true;
@@ -102,8 +105,11 @@ function heldThen(lives: ReadonlyArray<RuleLife>, at: number): ReadonlyArray<Rul
 
 const SIGNAL_ID_PREFIX = "sig-";
 
-/** The id of a memory record in a text: neither the end of a longer word nor a part of a path. */
-const RECORD_ID_RE = /(?<![\w/-])(?:pref|ret|sig)-[A-Za-z0-9][\w.-]*/gu;
+/**
+ * The id of a memory record in a text: neither the end of a longer word nor a
+ * part of a path. An underscore may be emphasis around it.
+ */
+const RECORD_ID_RE = /(?<![\p{L}\p{N}/-])(?:pref|ret|sig)-[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]*/gu;
 
 /** One word of a text with a folder in it. */
 const PATH_RE = /[^\s[\]()<>"'`|,;]+\/[^\s[\]()<>"'`|,;]+/gu;
@@ -114,11 +120,27 @@ const LINE_RANGE_RE = /:[\d-]*$/u;
 /** What ends a word and is no part of a name. */
 const WORD_END_RE = /[.:!?-]+$/u;
 
+/** {@link WORD_END_RE} with the underscores that close an emphasis, which can end a name too. */
+const EMPHASIS_END_RE = /[_.:!?-]+$/u;
+
+/** What is left of a line up to the next file name of a page: a name can hold spaces. */
+const TO_PAGE_END_RE = /[^\n]{0,255}?\.md(?![\p{L}\p{N}])/uy;
+
+/** Where a word begins, also behind a quote or a bracket. */
+const WORD_START_RE = /(?<=^|[\s"'`([{<])[^\s"'`([{<]/gu;
+
+/** The most words before a path that are read as the start of its first folder. */
+const FOLDER_WORDS = 5;
+
 const PAGE_EXT_RE = /\.md$/u;
 
 const BRAIN_PREFIX = `${BRAIN_ROOT_REL}/`;
 
-const isRecordId = (name: string): boolean => /^(?:pref|ret|sig)-[A-Za-z0-9][\w.-]*$/u.test(name);
+const isRecordId = (name: string): boolean =>
+  /^(?:pref|ret|sig)-[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]*$/u.test(name);
+
+/** A name that stands alone can be an id with any character a slug can hold (`validateSlug`). */
+const WHOLE_ID_RE = /^(?:pref|ret|sig)-[^\\/\r\n]+$/u;
 
 /** What one string of a log event names. */
 interface TextNames {
@@ -126,6 +148,8 @@ interface TextNames {
   readonly ids: Set<string>;
   /** The targets of links and the paths, without label, heading and lines. */
   readonly pages: Set<string>;
+  /** What a path is when its name holds the words around it: a page only if one is there. */
+  readonly spaced: Set<string>;
   /**
    * The ids in a path outside the brain. Such a path may be a page of its
    * own, which then decides, or a list of ids or an old place of a record.
@@ -139,25 +163,62 @@ interface TextNames {
  * is read too, since it can hold an id.
  */
 function namesOf(text: string): TextNames {
-  const names: TextNames = { ids: new Set(), pages: new Set(), inPaths: new Map() };
+  const names: TextNames = {
+    ids: new Set(),
+    pages: new Set(),
+    spaced: new Set(),
+    inPaths: new Map(),
+  };
+  const addWhole = (name: string): void => {
+    if (WHOLE_ID_RE.test(name)) names.ids.add(name.replace(PAGE_EXT_RE, ""));
+  };
+  addWhole(text);
   if (text.includes("[[")) {
     for (const [, body] of text.matchAll(RICH_WIKILINK_RE)) {
       const target = stripWikilinkDecoration(body!).replace(LINE_RANGE_RE, "");
+      addWhole(target);
       if (target !== "" && !isRecordId(target)) addPage(names, target);
     }
   }
   if (text.includes("-")) {
     for (const [word] of text.matchAll(RECORD_ID_RE)) {
-      names.ids.add(word.replace(WORD_END_RE, "").replace(PAGE_EXT_RE, ""));
+      for (const end of [WORD_END_RE, EMPHASIS_END_RE]) {
+        names.ids.add(word.replace(end, "").replace(PAGE_EXT_RE, ""));
+      }
     }
   }
   if (text.includes("/")) {
-    for (const [word] of text.matchAll(PATH_RE)) {
-      const path = stripWikilinkDecoration(word).replace(WORD_END_RE, "");
-      addPath(names, path.replace(LINE_RANGE_RE, ""));
+    for (const { 0: word, index } of text.matchAll(PATH_RE)) {
+      const spelled = stripWikilinkDecoration(word).replace(WORD_END_RE, "");
+      const path = spelled.replace(LINE_RANGE_RE, "");
+      addPath(names, path);
+      for (const page of spacedPages(text, index, path)) names.spaced.add(page);
     }
   }
   return names;
+}
+
+/**
+ * The longer names `path`, found at `index` of `text`, may be a part of: up to
+ * the next `.md` of the line, and from one of the words before it, since the
+ * first folder can hold spaces too.
+ */
+function spacedPages(text: string, index: number, path: string): ReadonlyArray<string> {
+  let page = path;
+  if (!PAGE_EXT_RE.test(path)) {
+    TO_PAGE_END_RE.lastIndex = index + path.length;
+    const rest = TO_PAGE_END_RE.exec(text)?.[0];
+    if (rest === undefined) return [];
+    page = path + rest;
+  }
+  const pages = page === path ? [] : [page];
+  if (path.startsWith(BRAIN_PREFIX)) return pages;
+  const before = text
+    .slice(Math.max(0, index - 255), index)
+    .split("\n")
+    .at(-1)!;
+  const starts = [...before.matchAll(WORD_START_RE)].slice(-FOLDER_WORDS);
+  return [...pages, ...starts.map((start) => before.slice(start.index) + page)];
 }
 
 /** What the texts judged for one view name: most rows repeat the texts of others. */
@@ -190,7 +251,12 @@ function addPath(names: TextNames, path: string): void {
 
 /** May the reader see the page a text names? One that is not there is nothing to hide. */
 function pageShown(refs: ArtifactRefView, page: string): boolean {
-  if (!refs.visible(page)) return refs.pages !== undefined && isGone(refs.pages, page);
+  if (!refs.visible(page)) {
+    if (refs.pages === undefined || !isGone(refs.pages, page)) return false;
+    // A memory page keeps its name in the folder it moved to.
+    const name = page.slice(page.lastIndexOf("/") + 1).replace(PAGE_EXT_RE, "");
+    return !refs.pages.hasPage(name) || refs.visible(name);
+  }
   // A note is linked by its name alone, whatever folder it is in.
   return page.includes("/") || (refs.pages?.notes(page) ?? []).every(refs.visible);
 }
@@ -208,19 +274,21 @@ function isRuleRef(text: string): boolean {
 /** May the reader see everything `text`, logged at `at`, names? */
 export function textShown(refs: ArtifactRefView, text: string, at?: string): boolean {
   if (refs.filtersNothing) return true;
-  // The id of a rule is judged below, by the page that had it at `at`.
-  if (!isRuleRef(text) && !refs.visible(text)) return false;
-  const { ids, pages, inPaths } = namesFor(refs, text);
+  const { ids, pages, spaced, inPaths } = namesFor(refs, text);
+  // Judged below: the id of a rule, by the page that had it at `at`, and a path,
+  // since a page can have left it.
+  if (!isRuleRef(text) && !pages.has(text) && !refs.visible(text)) return false;
   const idShown = (id: string): boolean => recordShown(refs, id, at);
   return (
     [...ids].every(idShown) &&
     [...pages].every((page) => pageShown(refs, page)) &&
-    [...inPaths].every(([path, held]) => isPage(refs, path) || held.every(idShown))
+    [...spaced].every((page) => refs.pages?.hasPath(page) === false || refs.visible(page)) &&
+    [...inPaths].every(([path, held]) => {
+      const page = [path, `${path}.md`].find((each) => refs.pages?.hasPath(each) === true);
+      return page === undefined ? held.every(idShown) : refs.visible(page);
+    })
   );
 }
-
-const isPage = ({ pages }: ArtifactRefView, path: string): boolean =>
-  pages !== undefined && (pages.hasPath(path) || pages.hasPath(`${path}.md`));
 
 /**
  * May the reader see what the brain worked out about `topic`? A question or a
@@ -228,7 +296,9 @@ const isPage = ({ pages }: ArtifactRefView, path: string): boolean =>
  * one withheld page withholds it.
  */
 function topicShown(refs: ArtifactRefView, topic: string): boolean {
-  return (refs.pages?.onTopic(topic) ?? []).every(refs.visible);
+  if (refs.pages === undefined) return true;
+  // A page that cannot be read may be about this topic too.
+  return [...refs.pages.onTopic(topic), ...refs.pages.unread()].every(refs.visible);
 }
 
 /** The dream body keys that carry transitions, as the dream pass logs them. */
@@ -284,6 +354,29 @@ export function trimTransitions<K extends string>(
   return kept === 0 ? null : out;
 }
 
+/**
+ * What a list of a dream says about every use of a rule, after the rule: how
+ * many there were, and when.
+ */
+const FIGURES_IN: Readonly<Record<string, RegExp>> = {
+  confidence_shifts: / \([^()]*\)$/u,
+  reconciliations: / <- applied .*$/su,
+};
+
+/** What a merge says about every use and every signal of its two rules. */
+const MERGE_FIGURES: ReadonlySet<string> = new Set(["signal_union", "applied_sum", "violated_sum"]);
+
+/**
+ * A merge as a reader below local reach may see it. A row does not say which
+ * uses its figures count, so nobody there is shown them; the figures of the
+ * rule itself are worked out for each reader.
+ */
+function mergeAtReach(refs: ArtifactRefView, entry: BrainLogEntry): BrainLogEntry {
+  if (refs.withholdsPrivate !== true) return entry;
+  const kept = Object.entries(entry.body).filter(([key]) => !MERGE_FIGURES.has(key));
+  return Object.freeze({ ...entry, body: Object.freeze(Object.fromEntries(kept)) });
+}
+
 /** One entry of a dream's list as the reader may see it, `null` when it may not. */
 function dreamItemAtReach(
   refs: ArtifactRefView,
@@ -292,7 +385,10 @@ function dreamItemAtReach(
   at: string,
 ): string | null {
   if (key === "contradictions") return topicShown(refs, item) ? item : null;
-  if (textShown(refs, item, at)) return item;
+  if (textShown(refs, item, at)) {
+    const figures = refs.withholdsPrivate === true ? FIGURES_IN[key] : undefined;
+    return figures === undefined ? item : item.replace(figures, "");
+  }
   if (key !== "topic_key_contentions") return null;
   // `<topic key>: <id>, <id>`: the rules that claim one topic. Two of them
   // are a contention without the withheld one.
@@ -349,9 +445,10 @@ export function logEntryAtReach(refs: ArtifactRefView, entry: BrainLogEntry): Br
   const topic = entry.eventType === BRAIN_LOG_EVENT_KIND.reconcile ? entry.body["topic"] : null;
   if (typeof topic === "string" && !topicShown(refs, topic)) return null;
   const named = logEntryArtifactRefs(entry);
-  return named.every((text) => text === undefined || textShown(refs, text, entry.timestamp))
-    ? entry
-    : null;
+  if (!named.every((text) => text === undefined || textShown(refs, text, entry.timestamp))) {
+    return null;
+  }
+  return entry.eventType === BRAIN_LOG_EVENT_KIND.merge ? mergeAtReach(refs, entry) : entry;
 }
 
 /** The entries a reader behind `refs` may see, each in the form it may see it, in order. */

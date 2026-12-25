@@ -11,7 +11,7 @@ import { resolveConfiguredSecret } from "../../core/config.ts";
  */
 
 import { defaultConfigPath } from "../../core/config.ts";
-import type { MaintenanceCollectError } from "../../core/rules/index.ts";
+import type { MaintenanceCollectError, RulesDiagnosticReadsGroup } from "../../core/rules/index.ts";
 import { lookAtConfiguredStore } from "../../core/store/read/store-entities.ts";
 import type { RunDoctorResult } from "../../core/brain/doctor/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
@@ -27,7 +27,8 @@ import { coerceBool, coerceFormat } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { logEntriesFor } from "./reach-events.ts";
+import { logEntriesFor, requestRefView } from "./reach-events.ts";
+import type { RuleReads } from "./record-at-reach.ts";
 import { findingRefs } from "./hygiene-tools.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
@@ -69,6 +70,23 @@ function issueView(ctx: ServerContext, issue: DoctorIssue): Record<string, unkno
     ...(issue.sources !== undefined ? { sources: issue.sources } : {}),
     ...nextCommandField(issue.code),
   };
+}
+
+/**
+ * `policy` for the checks of a doctor pass whose findings quote how a rule was
+ * used: below local reach they are given the figures this caller may see.
+ */
+export async function rulesCountedFor<T extends RuleReads>(
+  ctx: ServerContext,
+  policy: T,
+): Promise<T> {
+  const reach = contextReach(ctx);
+  if (reach === TRANSPORT_REACH.local) return policy;
+  const { countedRuleReads } = await import("./record-at-reach.ts");
+  const vault = contextVault(ctx);
+  // With no vault every page is a store record and no owner gate is set.
+  const refs = vault === null ? reachView(vault, reach) : requestRefView(ctx);
+  return countedRuleReads(refs, vault, policy);
 }
 
 /** The verification counts of a doctor run given no dream summary. */
@@ -201,7 +219,7 @@ async function toolBrainDoctor(
   const result = runDoctor(
     vault,
     {
-      policy,
+      policy: await rulesCountedFor(ctx, policy),
       env: callerEnv(),
       strict,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -449,7 +467,7 @@ async function toolBrainHealth(
     {
       configPath: defaultConfigPath(),
       board: await boardStoreSource(defaultConfigPath()),
-      policy,
+      policy: await rulesCountedFor(ctx, policy),
       env: callerEnv(),
       ...(readable !== undefined ? { readable } : {}),
       reach: contextReach(ctx),
@@ -571,6 +589,7 @@ async function toolBrainStatus(
   )
     .openDoctor()
     .groups("pass", "semantic");
+  const doctorPolicy = await rulesCountedFor(ctx, policy);
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     policy,
     platformDirsEnv: processDirsEnv(),
@@ -582,7 +601,7 @@ async function toolBrainStatus(
         target,
         {
           configPath: defaultConfigPath(),
-          policy,
+          policy: doctorPolicy,
           env: callerEnv(),
           ...options,
           issuesOnly: true,

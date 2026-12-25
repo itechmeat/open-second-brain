@@ -6,7 +6,14 @@
  */
 
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import {
@@ -23,10 +30,13 @@ import {
 } from "../../src/core/paths/index.ts";
 import { logEntriesAtReach } from "../../src/core/brain/log-events-at-reach.ts";
 import { readLogDay } from "../../src/core/brain/log-jsonl.ts";
+import { DEFAULT_RELATION_TYPES } from "../../src/core/graph/relation-vocab.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { reachView } from "../../src/core/sources/reach-view.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
+import { addQuarantine } from "../../src/core/store/shard-quarantine-write.ts";
+import { lineSha256At } from "../../src/core/store/shard-quarantine.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -38,6 +48,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const { appendApplyEvidence, writeSignal, writePreference, moveToRetired } =
   await openRules().groups("signals", "preferences", "evidence");
+const { mergePreferences } = await openRules().lifecycle();
 
 const { local: LOCAL, remote: REMOTE } = TRANSPORT_REACH;
 const MODES = ["files", "store"] as const;
@@ -187,6 +198,23 @@ async function query(
     arguments: args,
   });
   return (result as { structuredContent: Record<string, any> }).structuredContent;
+}
+
+/** The words of the notes in the log, as a reader gets them. */
+const notesAt = async (at: StoreEnv, reach: TransportReach): Promise<string[]> =>
+  (await query(at, reach, { since: "2026-05-01" }))["events"].map(
+    (row: { readonly body: { readonly text: string } }) => row.body.text,
+  );
+
+const logNotes = (at: StoreEnv, texts: ReadonlyArray<string>): void =>
+  texts.forEach((text, index) => log(at, index + 1, BRAIN_LOG_EVENT_KIND.note, { text }));
+
+/** A page of the vault outside the memory folders. */
+function pageAt(at: StoreEnv, rel: string, hidden: boolean): void {
+  const path = join(at.vault, rel);
+  mkdirSync(dirname(path), { recursive: true });
+  const mark = hidden ? `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n` : "";
+  writeFileSync(path, `---\ntitle: Page\n${mark}---\nWords\n`);
 }
 
 /** Everything that serves a record, its fields or a row of the log. */
@@ -339,6 +367,61 @@ describe.each(MODES)("a brain in %s", (mode) => {
     expect(await retiredBy(REMOTE)).toBe("(link withheld)");
   });
 
+  test("a link to a day of the log reads the same whether the day has a page or not", async () => {
+    const at = brain(mode);
+    log(at, 1, BRAIN_LOG_EVENT_KIND.note, { text: "An open milestone" });
+    const never = "2026-05-03";
+    for (const [slug, day] of [
+      ["one", DAY],
+      ["two", never],
+    ] as const) {
+      retire(at, rule(at, slug, { refs: [`[[Brain/log/${day}]]`] }), `[[Brain/log/${day}]]`);
+      const { preference } = await query(at, REMOTE, { preference: `ret-${slug}` });
+      expect(preference.retired_by).toBe(`[[Brain/log/${day}]]`);
+    }
+  });
+
+  test("an id is judged whole, in any letters and inside emphasis", async () => {
+    const at = brain(mode);
+    for (const slug of ["café", "cafe-open", HIDDEN]) {
+      retire(at, rule(at, slug, { hidden: slug !== "cafe-open" }), "[[Brain/log/2026-05-03]]");
+    }
+    const open = ["see _pref-cafe-open_ too", "about pref-cafe-open."];
+    logNotes(at, [
+      "[[pref-café|Words of it]]",
+      "about pref-café, done",
+      `about _pref-${HIDDEN}_ today`,
+      `about __pref-${HIDDEN}__.`,
+      ...open,
+    ]);
+    expect(await notesAt(at, REMOTE)).toEqual(open);
+    expect(await notesAt(at, LOCAL)).toHaveLength(6);
+  });
+
+  test("a signal named by the place it was moved from is judged by its record", async () => {
+    const at = brain(mode);
+    const moved = [HIDDEN, "open"].map((slug) => {
+      const path = signal(at, slug, { hidden: slug === HIDDEN });
+      if (mode === "files") {
+        const processed = join(dirname(path), "processed");
+        mkdirSync(processed, { recursive: true });
+        renameSync(path, join(processed, basename(path)));
+      } else {
+        appendRecord(openStore({ root: at.storeRoot, device: "dev-a" }), {
+          partition: slug === HIDDEN ? "private" : "shared",
+          stream: "events",
+          kind: "signal-state",
+          agent: "tester",
+          body: { signal: idOf(path), state: "consumed" },
+        });
+      }
+      return `Brain/inbox/${idOf(path)}.md`;
+    });
+    const asked = moved.map((path) => `see ${path} for it`);
+    logNotes(at, [...moved, ...asked]);
+    expect(await notesAt(at, REMOTE)).toEqual([moved[1]!, asked[1]!]);
+  });
+
   test("shows every row about open pages from afar, byte for byte", async () => {
     const at = brain(mode);
     const id = idOf(signal(at, "open"));
@@ -422,6 +505,317 @@ describe.each(MODES)("a brain in %s", (mode) => {
     for (const reach of [LOCAL, REMOTE]) {
       expect((await query(at, reach, { topic: "shared" }))["preference"].id).toBe("pref-b-live");
     }
+  });
+});
+
+describe("in the store", () => {
+  test("a signal is found by the name of its page and by its id", async () => {
+    const at = brain("store");
+    const names = [HIDDEN, "open"].map((slug) => {
+      const hidden = slug === HIDDEN;
+      const partition = hidden ? "private" : "shared";
+      const id = idOf(signal(at, slug, { hidden }));
+      const record = partitionRecords(at.storeRoot, partition).find(
+        ({ kind, body }) => kind === "signal" && body["id"] === id,
+      )!;
+      // An imported signal keeps the name of the file it came from.
+      const page = `sig-2026-04-01-${slug}-named`;
+      const own = `sig-2026-04-01-${slug}-own`;
+      appendRecord(openStore({ root: at.storeRoot, device: "dev-a" }), {
+        partition,
+        stream: "events",
+        kind: "signal",
+        agent: "tester",
+        body: { ...record.body, id: own, path: `Brain/inbox/${page}.md` },
+      });
+      return { page, own };
+    });
+    const texts = names.flatMap(({ page, own }) => [
+      `about ${page} today`,
+      `about ${own} today`,
+      `see Brain/inbox/${page}.md for it`,
+    ]);
+    logNotes(at, texts);
+    expect(await notesAt(at, LOCAL)).toEqual(texts);
+    expect(await notesAt(at, REMOTE)).toEqual(texts.slice(3));
+  });
+
+  test("a private record that waits for its body may be the one a row is about", async () => {
+    const at = brain("store");
+    rule(at, "open");
+    logNotes(at, ["about pref-open", "about pref-byname"]);
+    expect(await notesAt(at, REMOTE)).toHaveLength(2);
+    // A body too large for its line is a file of its own, which arrives later.
+    appendRecord(openStore({ root: at.storeRoot, device: "dev-a" }), {
+      partition: "private",
+      stream: "events",
+      kind: "signal",
+      agent: "tester",
+      body: { id: `sig-2026-05-01-${HIDDEN}`, raw: "words ".repeat(20_000) },
+    });
+    const root = join(at.storeRoot, "private");
+    renameSync(join(root, "blobs"), join(at.parent, "blobs-away"));
+    // The gap makes every record private until the line is set aside.
+    expect(await notesAt(at, REMOTE)).toEqual([]);
+    const events = join(root, "events", "dev-a");
+    const [shard] = readdirSync(events);
+    addQuarantine(at.storeRoot, {
+      partition: "private",
+      shard: `events/dev-a/${shard}`,
+      offset: 0,
+      sha256: lineSha256At(join(events, shard!), 0, root)!,
+      kind: "blob-pending",
+      reason: "test",
+    });
+    expect(await notesAt(at, REMOTE)).toEqual(["about pref-open"]);
+  });
+});
+
+/** What `notes/zzhidden.md` holds, so a use whose note names it is a withheld one. */
+const HIDDEN_NOTE = `notes/${HIDDEN}.md`;
+const HOUR_MS = 3_600_000;
+const DAY_HOURS = 24;
+const ago = (hours: number): string =>
+  `${new Date(Date.now() - hours * HOUR_MS).toISOString().slice(0, 19)}Z`;
+
+type Use = readonly [hours: number, result: "applied" | "violated", hidden?: "hidden"];
+
+/** The uses of a rule, some beside a page that is withheld later. */
+function useRule(at: StoreEnv, slug: string, uses: ReadonlyArray<Use>): void {
+  pageAt(at, HIDDEN_NOTE, false);
+  for (const [hours, result, hidden] of uses) {
+    appendApplyEvidence(
+      at.vault,
+      {
+        pref_id: `pref-${slug}`,
+        artifact: `[[notes/a-${hours}]]`,
+        agent: "tester",
+        result,
+        ...(hidden === undefined ? {} : { note: `see [[notes/${HIDDEN}]]` }),
+      },
+      { platformDirsEnv: processDirsEnv(), now: new Date(ago(hours)) },
+    );
+  }
+}
+
+/** A rule made some hours ago with what `fields` says of it. */
+function ruleSince(
+  at: StoreEnv,
+  slug: string,
+  hours: number,
+  fields: Partial<Parameters<typeof writePreference>[1]>,
+): void {
+  writePreference(
+    at.vault,
+    {
+      slug,
+      topic: slug,
+      principle: `Principle of ${slug}`,
+      created_at: ago(hours),
+      unconfirmed_until: ago(hours - 14 * DAY_HOURS),
+      confirmed_at: null,
+      status: "unconfirmed",
+      evidenced_by: [],
+      ...fields,
+    },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+  );
+}
+
+const ruleOf = async (at: StoreEnv, reach: TransportReach, id: string) =>
+  (await query(at, reach, { preference: id }))["preference"];
+
+describe.each(MODES)("a rule with withheld uses, in %s", (mode) => {
+  test("the page tells the standing its open uses gave it", async () => {
+    const at = brain(mode);
+    const uses: ReadonlyArray<Use> = [
+      [50, "applied", "hidden"],
+      ...[40, 39, 38].map((hours): Use => [hours, "applied"]),
+      ...[30, 29, 28, 27].map((hours): Use => [hours, "violated", "hidden"]),
+    ];
+    ruleSince(at, "open", 60, {});
+    useRule(at, "open", uses);
+    ruleSince(at, "forced", 60, {});
+    useRule(at, "forced", [[50, "applied", "hidden"]]);
+    await tool(at, LOCAL, "brain_dream", {});
+    pageAt(at, HIDDEN_NOTE, true);
+    const page = async (reach: TransportReach, slug = "open") => {
+      const text = await answer(at, reach, "resources/read", { uri: `o2b://preference/${slug}` });
+      const of = (key: string) => new RegExp(`${key}: \\\\?"?([^"\\\\]+)`, "u").exec(text)?.[1];
+      return [of("_status"), of("_confirmed_at"), of("freshness_trend") !== undefined];
+    };
+    const time = (rows: ReadonlyArray<Use>) => ago(rows[0]![0]).slice(0, 16);
+    const [status, confirmed, hasTrend] = await page(LOCAL);
+    expect([status, hasTrend]).toEqual(["quarantine", true]);
+    expect(confirmed).toStartWith(time(uses).slice(0, 13));
+    const [statusAfar, confirmedAfar, hasTrendAfar] = await page(REMOTE);
+    expect([statusAfar, hasTrendAfar]).toEqual(["confirmed", false]);
+    expect(confirmedAfar).toStartWith(time(uses.slice(1)).slice(0, 13));
+    const queried = await ruleOf(at, REMOTE, "pref-open");
+    expect([queried.status, queried.confirmed_at]).toEqual([statusAfar, confirmedAfar]);
+    // Nothing open confirmed it, so it reads as one confirmed when it was made.
+    const created = (await ruleOf(at, REMOTE, "pref-forced")).created_at;
+    expect(await page(REMOTE, "forced")).toEqual(["confirmed", created, false]);
+    const digest = await answer(at, REMOTE, "resources/read", { uri: "o2b://preferences/active" });
+    expect(digest).toContain("## Confirmed (2)");
+  });
+
+  test("the uses of a rule merged into it are judged like its own", async () => {
+    const at = brain(mode);
+    for (const slug of ["keep", "drop", "first"]) rule(at, slug, { topic: "one" });
+    useRule(at, "first", [[60, "applied"]]);
+    useRule(at, "drop", [
+      [50, "applied"],
+      [45, "violated", "hidden"],
+    ]);
+    useRule(at, "keep", [[20, "applied", "hidden"]]);
+    await tool(at, LOCAL, "brain_dream", {});
+    for (const [keep, drop] of [
+      ["drop", "first"],
+      ["keep", "drop"],
+    ]) {
+      mergePreferences(at.vault, `pref-${keep}`, `pref-${drop}`, {
+        policy: testRulePolicy,
+        configPath: at.configPath,
+        platformDirsEnv: processDirsEnv(),
+        agentName: "tester",
+      });
+    }
+    pageAt(at, HIDDEN_NOTE, true);
+    const local = await ruleOf(at, LOCAL, "pref-keep");
+    expect([local.applied_count, local.violated_count]).toEqual([3, 1]);
+    const { applied_count, violated_count, last_evidence_at } = await ruleOf(
+      at,
+      REMOTE,
+      "pref-keep",
+    );
+    expect([applied_count, violated_count]).toEqual([2, 0]);
+    expect(last_evidence_at.slice(0, 13)).toBe(ago(50).slice(0, 13));
+    const digest = await answer(at, REMOTE, "resources/read", { uri: "o2b://digest/latest" });
+    expect(digest).toContain("applied: 2, violated: 0");
+    // The row of a merge counts every use of both rules.
+    const figures = ["applied_sum", "signal_union", "violated_sum"];
+    const merges = async (reach: TransportReach) =>
+      (await query(at, reach, { since: "2026-05-01" }))["events"]
+        .filter((row: { event_type: string }) => row.event_type === "merge")
+        .map(({ body }: { body: object }) => figures.filter((name) => name in body));
+    expect(await merges(REMOTE)).toEqual([[], []]);
+    expect(await merges(LOCAL)).toEqual([figures, figures]);
+  });
+
+  test("the diagnosis quotes its open uses alone", async () => {
+    const at = brain(mode);
+    const [shown, hidden] = [250, 200].map((days) => days * DAY_HOURS) as [number, number];
+    for (const slug of ["pinned", "loose"]) {
+      ruleSince(at, slug, 260 * DAY_HOURS, {
+        status: "confirmed",
+        confirmed_at: ago(259 * DAY_HOURS),
+        pinned: slug === "pinned",
+        applied_count: 2,
+        last_evidence_at: ago(hidden),
+        confidence: "low",
+        confidence_value: 0,
+      });
+      useRule(at, slug, [
+        [shown, "applied"],
+        [hidden, "applied", "hidden"],
+      ]);
+    }
+    pageAt(at, HIDDEN_NOTE, true);
+    const dayOfUse = (hours: number): string => ago(hours).slice(0, 10);
+    for (const [reach, day, count] of [
+      [LOCAL, dayOfUse(hidden), 2],
+      [REMOTE, dayOfUse(shown), 1],
+    ] as const) {
+      const doctor = await tool(at, reach, "brain_doctor", {});
+      expect(doctor).toContain(`[[pref-pinned]] is pinned but last_evidence_at=${day}`);
+      expect(doctor).toContain(`[[pref-loose]] is confirmed but applied_count=${count}`);
+      const health = JSON.parse(await tool(at, reach, "brain_health", {})).structuredContent;
+      expect(health.stale_claims).toHaveLength(2);
+      for (const claim of health.stale_claims) expect(claim.last_evidence_at).toStartWith(day);
+    }
+    // A trigger is written once, with the figures of the owner.
+    await tool(at, LOCAL, "brain_trigger", { operation: "scan" });
+    const triggers = (reach: TransportReach) =>
+      tool(at, reach, "brain_trigger", { operation: "list" });
+    expect(await triggers(LOCAL)).toContain(`(last: ${dayOfUse(hidden)}`);
+    const afar = await triggers(REMOTE);
+    expect(afar).toContain("pref-pinned has had no fresh evidence");
+    expect(afar).not.toMatch(/last: |for \d+ days/u);
+  });
+
+  test("the rows of a pass tell no figure of it", async () => {
+    const at = brain(mode);
+    rule(at, "open", { principle: "Words (applied: 7, violated: 7)" });
+    const link = "[[pref-open|Words (applied: 7, violated: 7)]]";
+    log(at, 1, BRAIN_LOG_EVENT_KIND.dream, {
+      run_id: "run-1",
+      confidence_shifts: [`${link} high -> medium (applied: 9, violated: 4)`],
+      reconciliations: [`${link} deadline ${DAY} <- applied ${DAY}T00:00:00Z, ${DAY}T00:01:00Z`],
+    });
+    const bodyAt = async (reach: TransportReach) =>
+      (await query(at, reach, { since: "2026-05-01" }))["events"][0].body;
+    expect(await bodyAt(REMOTE)).toMatchObject({
+      confidence_shifts: [`${link} high -> medium`],
+      reconciliations: [`${link} deadline ${DAY}`],
+    });
+    expect((await bodyAt(LOCAL)).confidence_shifts[0]).toEndWith("(applied: 9, violated: 4)");
+  });
+
+  test("a digest names no withheld page in the words, the signals and the shifts of a rule", async () => {
+    const at = brain(mode);
+    const signals = ["seen", HIDDEN].map((slug) => signal(at, slug, { topic: "open" }));
+    rule(at, HIDDEN);
+    ruleSince(at, "open", 20, {
+      principle: `Words beside [[${idOf(signals[1]!)}]]`,
+      status: "confirmed",
+      confirmed_at: ago(10),
+      applied_count: 1,
+      violated_count: 1,
+      last_evidence_at: ago(9),
+    });
+    useRule(at, "open", [
+      [10, "applied"],
+      [9, "violated", "hidden"],
+    ]);
+    ruleSince(at, "fresh", 5, { evidenced_by: signals.map((path) => `[[${idOf(path)}]]`) });
+    const old = rule(at, "gone", { principle: `Old words of [[pref-${HIDDEN}]]` });
+    moveToRetired(at.vault, old, "stale-no-evidence", {
+      now: new Date(ago(2)),
+      retired_by: "[[Brain/log/x]]",
+    });
+    appendLogEvent(
+      at.vault,
+      {
+        timestamp: ago(1),
+        eventType: BRAIN_LOG_EVENT_KIND.dream,
+        body: {
+          run_id: "run-1",
+          confidence_shifts: ["[[pref-open|Words]] high -> medium (applied: 1, violated: 1)"],
+        },
+      },
+      { deviceId: "" },
+    );
+    reserve(at, mode, signals[1]!);
+    reserve(at, mode, join(at.vault, "Brain", "preferences", `pref-${HIDDEN}.md`));
+    pageAt(at, HIDDEN_NOTE, true);
+    const digest = async (reach: TransportReach) => {
+      const args = { view: "digest", format: "json" };
+      const { content } = JSON.parse(await tool(at, reach, "brain_brief", args)).structuredContent;
+      return { text: content as string, ...JSON.parse(content) };
+    };
+    const local = await digest(LOCAL);
+    expect(local.text).toContain(`Old words of [[pref-${HIDDEN}]]`);
+    expect(local.text).toContain('"signal_count": 2');
+    expect(local.text).toContain('"from": "high"');
+    const remote = await digest(REMOTE);
+    expect(remote.text).not.toContain(HIDDEN);
+    expect(remote.text).toContain("Words beside (link withheld)");
+    expect(remote.text).toContain("Old words of (link withheld)");
+    expect(remote.text).toContain('"signal_count": 1');
+    expect(remote.text).not.toContain('"from": "high"');
+    const active = await answer(at, REMOTE, "resources/read", { uri: "o2b://preferences/active" });
+    expect(active).toContain("Words beside (link withheld)");
   });
 });
 
@@ -533,6 +927,108 @@ describe("on page files", () => {
     expect(events.map((row: { body: { text: string } }) => row.body.text)).toEqual([
       "The open plan",
     ]);
+  });
+
+  test("the queries by agent keep a row the log keeps, by the rule of its time", async () => {
+    const at = brain("files");
+    usedAgain(at, [false, true], false);
+    const rows = await tool(at, REMOTE, "brain_agent_query", { kind: "log" });
+    expect(rows).toContain("the shown use 0");
+    expect(rows).not.toContain(HIDDEN);
+    const diff = await tool(at, REMOTE, "brain_agent_diff", { agents: ["tester", "other"] });
+    expect(diff).toContain("the shown use 0");
+    expect(diff).not.toContain(HIDDEN);
+  });
+
+  test("a path in a sentence is judged with the spaces of its name", async () => {
+    const at = brain("files");
+    pageAt(at, `Brain/entities/The ${HIDDEN} plan.md`, true);
+    pageAt(at, `Daily Notes/${HIDDEN}.md`, true);
+    pageAt(at, `notes/pref-open ${HIDDEN}.md`, true);
+    pageAt(at, "notes/The open plan.md", false);
+    rule(at, "open");
+    const open = [
+      "moved notes/The open plan.md away",
+      "moved Brain/entities/The lost plan.md away",
+      "read notes/a and then wrote README.md too",
+    ];
+    logNotes(at, [
+      `moved Brain/entities/The ${HIDDEN} plan.md away`,
+      `moved "Brain/entities/The ${HIDDEN} plan.md:3" away`,
+      `read Daily Notes/${HIDDEN}.md today`,
+      `read notes/pref-open ${HIDDEN}.md today`,
+      ...open,
+    ]);
+    expect(await notesAt(at, REMOTE)).toEqual(open);
+  });
+
+  test("a page that cannot be read may be the one a row is about", async () => {
+    const { note, reconcile } = BRAIN_LOG_EVENT_KIND;
+    const rows = async (spoil: (at: StoreEnv) => void): Promise<string[]> => {
+      const at = brain("files");
+      rule(at, "open");
+      spoil(at);
+      log(at, 1, note, { text: "about pref-open" });
+      log(at, 2, note, { text: "about pref-byname" });
+      log(at, 3, reconcile, { topic: "somewhere", preference: "[[pref-open]]" });
+      const { events } = await query(at, REMOTE, { since: "2026-05-01" });
+      return events.map((row: { body: Record<string, string> }) => row.body.text ?? row.body.topic);
+    };
+    const all = ["about pref-open", "about pref-byname", "somewhere"];
+    expect(await rows(() => {})).toEqual(all);
+    const inBrain = (at: StoreEnv, ...rest: string[]): string => join(at.vault, "Brain", ...rest);
+    // A folder in the place of a page cannot be read by anyone.
+    const page = `pref-${HIDDEN}.md`;
+    expect(await rows((at) => mkdirSync(inBrain(at, "preferences", page)))).toEqual([all[0]!]);
+    // A folder that cannot be listed can also hold an earlier rule of any id.
+    expect(
+      await rows((at) => {
+        const retired = inBrain(at, "retired");
+        if (existsSync(retired)) renameSync(retired, inBrain(at, "retired-before"));
+        writeFileSync(retired, "");
+      }),
+    ).toEqual([]);
+  });
+
+  test("the graph counts no link from a withheld page or row", async () => {
+    const answers = async (hidden: boolean): Promise<string[]> => {
+      const at = brain("files");
+      rule(at, "member");
+      const hub = rule(at, "hub");
+      const members = ["member", "lost-a", "lost-b", "lost-c", "lost-d", "lost-e"];
+      edit(hub, (text) => `${text}\n${members.map((slug) => `[[pref-${slug}]]`).join(" ")}\n`);
+      if (hidden) {
+        const page = rule(at, HIDDEN, { hidden: true });
+        edit(page, (text) => `${text}\n[[pref-member]]\n`);
+        log(at, 1, BRAIN_LOG_EVENT_KIND.applyEvidence, {
+          preference: "[[pref-member]]",
+          artifact: `[[pref-${HIDDEN}]]`,
+          result: "applied",
+          agent: "tester",
+        });
+        log(at, 2, BRAIN_LOG_EVENT_KIND.applyEvidence, {
+          preference: "[[pref-nowhere]]",
+          artifact: `[[pref-${HIDDEN}]]`,
+          result: "applied",
+          agent: "tester",
+        });
+        expect(await tool(at, LOCAL, "brain_doctor", {})).toContain("pref-nowhere");
+        expect(await tool(at, REMOTE, "brain_doctor", {})).not.toContain("pref-nowhere");
+      }
+      const audit = await tool(at, REMOTE, "brain_moc_audit", { id: "pref-hub" });
+      expect(audit).toContain("pref-member");
+      const view = { view: "concept_synthesis", id: "pref-member" };
+      const synthesis = await tool(at, REMOTE, "brain_analytics", view);
+      expect(synthesis).toContain("pref-hub");
+      if (hidden) {
+        const local = await tool(at, LOCAL, "brain_analytics", view);
+        expect(local).toContain(`pref-${HIDDEN}`);
+        expect(local).toContain(`log-${DAY}`);
+        expect(await tool(at, LOCAL, "brain_moc_audit", { id: "pref-hub" })).not.toBe(audit);
+      }
+      return [audit, synthesis.replace(/\d{4}-\d{2}-\d{2}T[\d:]+Z/gu, "<time>")];
+    };
+    expect(await answers(true)).toEqual(await answers(false));
   });
 
   test("a path that turns back leads to the page it ends at", async () => {
@@ -652,9 +1148,17 @@ describe("on page files", () => {
     const page = rule(at, "open");
     addField(page, `supersedes: "[[pref-${HIDDEN}]]"`);
     addField(page, `aliases: [pref-${HIDDEN}, pref-second]`);
+    for (const relation of DEFAULT_RELATION_TYPES) {
+      addField(
+        page,
+        `${relation}: ${relation === "related" ? `[pref-${HIDDEN}]` : `pref-${HIDDEN}`}`,
+      );
+    }
+    addField(page, `merged_into: pref-${HIDDEN}`);
     edit(
       page,
-      (text) => `${text}\n## Recent applications\n\n- [[pref-${HIDDEN}]]\n- [[pref-second]]\n`,
+      (text) =>
+        `${text}\n## Recent applications\n\n- [[pref-${HIDDEN}]]\n  * [[pref-${HIDDEN}]]\n- [[pref-second]]\n`,
     );
     const raw = signal(at, "open", { raw: `He said [[pref-${HIDDEN}]] and [[pref-second]].` });
     expect(existsSync(raw)).toBe(true);
@@ -666,6 +1170,8 @@ describe("on page files", () => {
     const text = await answer(at, REMOTE, "resources/read", { uri: "o2b://preference/open" });
     expect(text).toContain("[[pref-second]]");
     expect(text).not.toContain(HIDDEN);
+    // A line of evidence goes whole, whatever mark its list has.
+    expect(text).not.toContain("(link withheld)");
     expect(await query(at, LOCAL, { preference: "pref-open" })).toMatchObject({
       preference: { supersedes: `[[pref-${HIDDEN}]]`, aliases: [`pref-${HIDDEN}`, "pref-second"] },
     });
@@ -695,6 +1201,18 @@ describe("on page files", () => {
       const one = await tool(at, reach, "brain_query", { preference: "pref-first" });
       expect(one).toContain("no preference or retired entry found for id 'pref-first'");
     }
+    for (const reach of [LOCAL, REMOTE]) {
+      expect((await query(at, reach, { topic: "first" }))["preference"]).toBeNull();
+      expect((await query(at, reach, { topic: "second" }))["preference"].id).toBe("pref-second");
+    }
+    // The log is read for both spellings of an id, so the other one is no way around.
+    const third = retire(at, rule(at, "third"), "[[Brain/log/x]]");
+    edit(third, (text) => text.replace("id: ret-third", "id: ret-second"));
+    for (const reach of [LOCAL, REMOTE]) {
+      const one = await tool(at, reach, "brain_query", { preference: "ret-third" });
+      expect(one).toContain("no preference or retired entry found for id 'ret-third'");
+      expect((await query(at, reach, { topic: "third" }))["preference"]).toBeNull();
+    }
     // An id no page has names no other rule, so the page is served.
     edit(first, (text) => text.replace("id: pref-second", "id: pref-nowhere"));
     for (const reach of [LOCAL, REMOTE]) {
@@ -717,7 +1235,7 @@ describe("on page files", () => {
       preference: null,
     });
     expect((await query(at, REMOTE, { topic: "moved" }))["preference"].topic).toBe("moved");
-    expect((await query(at, LOCAL, { topic: "door" }))["preference"].topic).toBe("door");
+    expect((await query(at, LOCAL, { topic: "door" }))["preference"]).toBeNull();
   });
 
   test("a text is prepared for the page it was read from, whatever id that declares", async () => {
@@ -738,7 +1256,7 @@ describe("on page files", () => {
     const made = rule(at, "made");
     addField(made, "origin_channel: cli");
     const other = rule(at, "other", { topic: "elsewhere" });
-    edit(other, (text) => text.replace("id: pref-other", "id: pref-made"));
+    edit(other, (text) => text.replace("id: pref-other", "id: pref-nowhere"));
     const framed = async (args: Record<string, unknown>): Promise<string> =>
       (await query(at, REMOTE, args))["preference"].principle;
     expect(await framed({ topic: "made" })).toBe("Principle of made");

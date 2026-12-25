@@ -153,7 +153,11 @@ export interface BacklinkIndexOptions {
   /** The page view of the preference and signal folds. */
   readonly policy: AliasPagePolicy;
   readonly withholdsPrivate?: boolean;
-  /** The reader's view: a log event that names a page it hides references nothing. */
+  /**
+   * The reader's view: a page it hides references nothing, and neither does a
+   * log event that names one. Whoever answers a reader below local reach out
+   * of this index passes it.
+   */
   readonly refs?: ArtifactRefView;
 }
 
@@ -198,7 +202,7 @@ export function buildBacklinkIndex(
   const push = (target: string, ref: BacklinkRef): void => {
     // The SOURCE decides visibility: a ref names the artifact that wrote
     // it, so publishing one publishes that artifact's id.
-    if (!view.visible(ref.source)) return;
+    if (!view.visible(ref.source) || opts.refs?.visible(ref.source) === false) return;
     const parsed = parseWikilinkRich(target);
     const bare = parsed.target;
     if (!bare) return;
@@ -234,7 +238,7 @@ export function buildBacklinkIndex(
   };
 
   const fail = (row: BacklinkParseFailure): void => {
-    if (!view.visible(row.source)) return;
+    if (!view.visible(row.source) || opts.refs?.visible(row.source) === false) return;
     unparsed.push(Object.freeze(row));
   };
 

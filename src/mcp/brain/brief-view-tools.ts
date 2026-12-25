@@ -259,6 +259,8 @@ export async function toolBrainDigest(
   const { digestTopicReview } = await import("../rule-claims-operations.ts");
   const topicReview = await digestTopicReview();
   const boardStore = await boardStoreSource(ctx.configPath ?? undefined);
+  // At local reach the figures stay the stored ones, also where the ownership
+  // gate withholds a page, as in every answer on the owner's own machine.
   const figures = await rulesShown(!restricted, requestRefView(ctx), ctx.vault);
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(

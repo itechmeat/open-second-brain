@@ -12,6 +12,7 @@ import {
   type BrainConfidence,
   type BrainConfig,
   type BrainPreference,
+  type BrainRetired,
   OUTCOME_REGRESSION_MIN_FAILURES,
   OUTCOME_REGRESSION_PENALTY,
 } from "../brain/types.ts";
@@ -107,8 +108,8 @@ export interface EvidenceFigures {
   readonly confidence_value: number | null;
 }
 
-/** The rule as its reader may see it: its figures without the uses withheld from that reader. */
-export type RuleShown = (rule: BrainPreference) => BrainPreference;
+/** The rule as its reader may see it: without the uses and the pages withheld from that reader. */
+export type RuleShown = <T extends BrainPreference | BrainRetired>(rule: T) => T;
 
 /** One logged use of a rule, and whether the reader may see it. */
 export interface EvidenceRow {
@@ -128,12 +129,14 @@ interface Uses {
   readonly violated: number;
 }
 
+const countOf = (rows: ReadonlyArray<EvidenceRow>, result: string): number =>
+  rows.filter((row) => row.result === result).length;
+
 /** `uses` without those of `rows`. */
 function without({ applied, violated }: Uses, rows: ReadonlyArray<EvidenceRow>): Uses {
-  const of = (result: string): number => rows.filter((row) => row.result === result).length;
   return {
-    applied: Math.max(0, applied - of(BRAIN_APPLY_RESULT.applied)),
-    violated: Math.max(0, violated - of(BRAIN_APPLY_RESULT.violated)),
+    applied: Math.max(0, applied - countOf(rows, BRAIN_APPLY_RESULT.applied)),
+    violated: Math.max(0, violated - countOf(rows, BRAIN_APPLY_RESULT.violated)),
   };
 }
 
@@ -151,8 +154,9 @@ function outcomeFactor(rows: ReadonlyArray<EvidenceRow>): number {
  * The figures of a rule as if the uses the reader may not see had never been
  * logged. A record counts the uses up to its last one, so a later use is in no
  * figure yet; with `liveCounts` (the brain store) the two counts are of every
- * use. What is not among `rows` stays counted. The confidence is worked out
- * anew for the moment the stored one was, which its own value tells.
+ * use. What is not among `rows` stays counted while a use before the last pass
+ * is left to show. The confidence is worked out anew for the moment the stored
+ * one was, which its own value tells.
  */
 export function evidenceShown(
   stored: EvidenceFigures,
@@ -171,15 +175,22 @@ export function evidenceShown(
   if (!judged.some(isHidden)) return { ...stored, ...counts };
 
   const shown = judged.filter((row) => row.shown);
-  // The last use may be one of a rule merged into this one, which is not among `rows`.
+  // The log may have lost the last use.
   const last = judged.some((row) => timeOf(row) === lastMs)
     ? (shown.toSorted((a, b) => timeOf(a) - timeOf(b)).at(-1)?.timestamp ?? null)
     : stored.last_evidence_at;
-  if (stored.confidence_value === null) return { ...stored, ...counts, last_evidence_at: last };
-  // A rule nobody used has no value yet.
+  const isUnvalued = stored.confidence_value === null;
+  // A pass gives a rule nobody used the value 0. The store counts what came after it.
   if (last === null) {
-    const { band } = rebandConfidence(0, cfg);
-    return { ...counts, last_evidence_at: null, confidence: band, confidence_value: null };
+    const { value, band } = rebandConfidence(0, cfg);
+    const since = (liveCounts ? rows : []).filter((row) => row.shown && timeOf(row) > lastMs);
+    return {
+      applied_count: countOf(since, BRAIN_APPLY_RESULT.applied),
+      violated_count: countOf(since, BRAIN_APPLY_RESULT.violated),
+      last_evidence_at: null,
+      confidence: band,
+      confidence_value: isUnvalued ? null : value,
+    };
   }
 
   // The uses the stored confidence was worked out from, and those left of them.
@@ -193,11 +204,19 @@ export function evidenceShown(
   const valueAt = ({ applied, violated }: Uses, lastAt: string | null, nowMs: number): number =>
     computeConfidence(applied, violated, lastAt, cfg, new Date(nowMs)).value;
   const fresh = valueAt(then, stored.last_evidence_at, lastMs) * outcomeFactor(judged);
-  const share = fresh === 0 ? 0 : Math.min(1, stored.confidence_value / fresh);
+  // Without a value nothing tells the moment, and the last use is the earliest it can be.
+  const share = fresh === 0 ? 0 : Math.min(1, (stored.confidence_value ?? fresh) / fresh);
   const passMs = lastMs + (1 - share) * cfg.retire.stale_evidence_days * DAY_MS;
   const { value, band } = rebandConfidence(
     Math.round(valueAt(readable, last, passMs) * outcomeFactor(shown) * 10_000) / 10_000,
     cfg,
   );
-  return { ...counts, last_evidence_at: last, confidence: band, confidence_value: value };
+  // An old page without a value keeps none, and its band is never raised.
+  const isLower = isUnvalued && BAND_RANK[stored.confidence] < BAND_RANK[band];
+  return {
+    ...counts,
+    last_evidence_at: last,
+    confidence: isLower ? stored.confidence : band,
+    confidence_value: isUnvalued ? null : value,
+  };
 }

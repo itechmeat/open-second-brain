@@ -47,7 +47,8 @@ const BRIEF_VIEW_HANDLERS: Readonly<
   operator: async (ctx, args, onProgress) => {
     const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
     const { doctorReadOperations } = await import("../rule-claims-operations.ts");
-    const policy = await doctorReadOperations();
+    const { rulesCountedFor } = await import("./health-tools.ts");
+    const policy = await rulesCountedFor(ctx, await doctorReadOperations());
     const searchOperations = await searchConfigOperations(defaultConfigPath());
     const diagnosticHost = await loadDiagnosticHost();
     const { attestationIndexStampReader } = await (

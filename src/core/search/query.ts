@@ -48,7 +48,7 @@ import {
   resolveChainTip,
 } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
-import { posix } from "node:path";
+import { basename } from "node:path";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import type { BrainPreference, BrainRetired, BrainSignal } from "../brain/types.ts";
@@ -220,8 +220,7 @@ const SIGNAL_FOLDERS: ReadonlyArray<MemoryFolder> = Object.freeze([
  *
  * A page `view` hides is not found, before it is read. It is judged by its
  * path: an id that ends like a file name can resolve to another page. A page
- * that holds the id of a rule with a page of its own is not found either: it
- * would be answered with the evidence of that rule.
+ * that holds the id of another rule is not found either ({@link holdsOtherRule}).
  */
 export function queryByPreference(
   vault: string,
@@ -301,11 +300,11 @@ export function queryByRuleTopic(
   // `inbox/` and `readdirSync` with `withFileTypes` lets us pick file
   // vs directory entries deterministically.
   const reach = reachView(vault, resolvedTransportReach(options.transportReach));
-  const pageOf = new Map<BrainSignal, string>();
+  const readFrom = new Map<BrainSignal | BrainPreference | BrainRetired, string>();
   for (const folder of SIGNAL_FOLDERS) {
     for (const read of collectSignals(records, vault, folder, want, reach)) {
       signals.push(read.signal);
-      pageOf.set(read.signal, read.readFrom);
+      readFrom.set(read.signal, read.readFrom);
     }
   }
   signals.sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -340,9 +339,6 @@ export function queryByRuleTopic(
   const active = find("preferences");
   const current = active ?? (lapsed ? null : find("retired"));
   const preference = current?.rule ?? null;
-  const readFrom = new Map<BrainSignal | BrainPreference | BrainRetired, string>(
-    signals.map((signal) => [signal, pageOf.get(signal)!]),
-  );
   if (current !== null) readFrom.set(current.rule, current.readFrom);
 
   // All log events whose `preference` payload resolves to the topic's
@@ -429,9 +425,22 @@ function ruleNamed(
       named === null
         ? records.parseRetiredMeta(meta, page.path)
         : records.parsePreferenceMeta(meta, page.path);
-    const isOwn = posix.basename(readFrom, ".md") === rule.id;
-    return isOwn || pageNamed(records, vault, rule.id) === null ? { rule, readFrom } : null;
+    return holdsOtherRule(records, vault, page.path, rule.id) ? null : { rule, readFrom };
   };
+}
+
+/**
+ * Whether the page at `path` declares, as its own, the id of a rule that has
+ * another page. Such a page is not answered as a rule: the log is read for
+ * both prefixes of the slug, so it would be served with the uses of the other.
+ */
+function holdsOtherRule(records: RecordReads, vault: string, path: string, id: string): boolean {
+  if (basename(path, ".md") === id) return false;
+  const slug = id.slice(id.indexOf("-") + 1);
+  return [`pref-${slug}`, `ret-${slug}`].some((name) => {
+    const page = pageNamed(records, vault, name);
+    return page !== null && page.path !== path;
+  });
 }
 
 /** The first page named `id`, in the order its folders are read, or `null`. */
@@ -625,7 +634,7 @@ function findPreferenceForTopic(
       if (
         parsed.topic === topic &&
         pageShown(records, vault, view, path, parsed.id) &&
-        isLive(parsed)
+        !holdsOtherRule(records, vault, path, parsed.id)
       ) {
         // Serve-with-correction coupling (truth-correctable-time-aware,
         // contract item 3): a record whose frontmatter declares a
@@ -644,6 +653,8 @@ function findPreferenceForTopic(
           );
           if (verdict.action === "drop") continue;
         }
+        // Asked last: only a rule that would be served leaves its topic lapsed.
+        if (!isLive(parsed)) continue;
         return { rule: parsed, readFrom: vaultRelative(path, vault) };
       }
     } catch {
