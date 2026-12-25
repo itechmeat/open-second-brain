@@ -2,7 +2,7 @@
 
 ## Decision 1. A second reader for dates that are kept
 
-Most other date arguments of the tools choose what an answer shows, and a loose form there stores nothing. The exception is `now` of `brain_dream`, which dates a live pass; it keeps the loose reader and is left to a change of its own. A date that is stored gets a reader of its own, and other arguments that are stored can use it later.
+Most other date arguments of the tools choose what an answer shows, and a loose form there stores nothing. The exceptions are `now` of `brain_dream`, which dates a live pass, and the expiry of a signal or a rule (`expires` of `brain_feedback` and `brain_expire`), which is stored as given. They keep their loose readers and are left to a change of their own. A date that is stored gets a reader of its own, and other arguments that are stored can use it later.
 
 ## Decision 2. What stays accepted
 
