@@ -199,6 +199,15 @@ describe("settings that cannot be read", () => {
     }
   });
 
+  test("such a part is refused also with the vault in a variable", async () => {
+    const at = machine("vault");
+    hideConfig(at);
+    const end = { hook_event_name: "SessionEnd", session_id: "s1", cwd: join(at.parent, "work") };
+    const hook = join(HOOKS, "pulse-session-end.ts");
+    const part = { hook, args: ["--end-part"], env: { VAULT_DIR: at.vault } };
+    expect((await runHook(at, end, part)).exit).toBe(75);
+  });
+
   test("a message they may exclude counts as excluded, also with the vault in a variable", async () => {
     const at = machine("vault");
     hideConfig(at);
@@ -218,6 +227,75 @@ describe("settings that cannot be read", () => {
     await runHook(at, null, { ...WORKER, env: vault });
     expect([waitingIn(at.outbox).length, signals(at)]).toEqual([0, []]);
   });
+});
+
+describe("a brain that cannot be found", () => {
+  /** A machine whose brain is the store, with no vault, and the file that says which store it is. */
+  function storeOnly(): { at: CaptureMachine; identities: string[] } {
+    const at = machine();
+    writeFileSync(at.configPath, "");
+    const identities = ["shared", "private"].map((name) => join(at.storeRoot, name, "store.json"));
+    return { at, identities };
+  }
+
+  test("an event waits for a store that lost its identity, and no attempt is spent", async () => {
+    const { at, identities } = storeOnly();
+    await leave(at, prompt(MARKER));
+    const waiting = waitingIn(at.outbox);
+    // One run in which the store is there, so this machine knows what it holds.
+    await runHook(at, { ...prompt("fix the port"), session_id: "s2" });
+    await processesEnded(at.env);
+    expect(waitingIn(at.outbox)).toEqual([]);
+    await leave(at, { ...prompt(MARKER.replaceAll("tabs", "ports")), session_id: "s3" });
+    const again = waitingIn(at.outbox);
+    expect([waiting.length, again.length]).toEqual([1, 1]);
+    const away = join(at.parent, "store.json");
+    renameSync(identities[0]!, away);
+    // oxlint-disable-next-line no-await-in-loop -- one worker after the other
+    for (let run = 0; run < 4; run++) await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toEqual(again);
+    renameSync(away, identities[0]!);
+    await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toEqual([]);
+    expect(signals(at)).toHaveLength(2);
+  });
+
+  test("an event of a store that is damaged is set aside with the reason, never dropped", async () => {
+    const { at, identities } = storeOnly();
+    await leave(at, prompt(MARKER));
+    for (const identity of identities) writeFileSync(identity, "{");
+    await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toHaveLength(1);
+    // oxlint-disable-next-line no-await-in-loop -- one worker after the other
+    for (let run = 0; run < 2; run++) await runHook(at, null, WORKER);
+    expect(waitingIn(at.outbox)).toEqual([]);
+    const note = parkedIn(at.outbox).find((name) => name.endsWith(".note"));
+    expect(JSON.parse(readFileSync(join(at.outbox, "parked", note!), "utf8"))).toMatchObject({
+      error: "StoreIdentityError",
+    });
+  });
+
+  // Windows removes no folder a process works in.
+  test.skipIf(IS_WINDOWS)(
+    "a worker whose folder is gone before it starts captures into the vault of the machine",
+    async () => {
+      const at = machine("vault");
+      const home = at.env["HOME"]!;
+      await leave(at, prompt(MARKER), {}, home);
+      const folder = join(at.parent, "work", "gone");
+      mkdirSync(folder);
+      await runHook(at, null, { ...WORKER, ...goneFolder(folder, "early") });
+      expect([existsSync(folder), waitingIn(at.outbox)]).toEqual([false, []]);
+      expect(signals(at)).toEqual(["tabs tabs active"]);
+    },
+  );
+});
+
+/** What starts a process in `folder` and removes that folder under it. */
+const goneFolder = (folder: string, when: "early" | "late") => ({
+  cwd: folder,
+  preloads: [join(FIXTURES, "gone-folder-preload.ts")],
+  env: { GONE_FOLDER: when, GONE_FOLDER_PATH: folder },
 });
 
 describe("a folder that is gone before its event is captured", () => {
@@ -262,6 +340,40 @@ describe("a folder that is gone before its event is captured", () => {
       error: "RecordedVaultGone",
     });
     expect(existsSync(vault)).toBe(false);
+  });
+
+  test.skipIf(IS_WINDOWS)("the parts of an end run also when its worker stood in it", async () => {
+    const at = machine("vault");
+    const folder = join(at.parent, "work", "alpha");
+    mkdirSync(folder);
+    await leave(at, { hook_event_name: "SessionEnd", session_id: "s1", cwd: folder }, {}, folder);
+    await runHook(at, null, { ...WORKER, ...goneFolder(folder, "late") });
+    expect([existsSync(folder), waitingIn(at.outbox)]).toEqual([false, []]);
+  });
+
+  test("an event that names no folder is given no project, as in the hook itself", async () => {
+    const at = machine("vault");
+    const { folder, vault } = linked(at, "alpha");
+    await leave(at, { ...prompt(MARKER), cwd: " " }, {}, folder);
+    await runHook(at, null, WORKER);
+    const inbox = join(vault, "Brain", "inbox");
+    const [signal] = readdirSync(inbox).filter((name) => name.startsWith("sig-"));
+    expect(readFileSync(join(inbox, signal!), "utf8")).not.toMatch(/^project:/m);
+  });
+
+  test("the vault its worker found at the start holds when the link goes meanwhile", async () => {
+    const at = machine("vault");
+    const { folder, vault } = linked(at, "alpha");
+    await leave(at, { ...prompt(MARKER), cwd: folder }, {}, folder);
+    const link = join(folder, ".o2b-vault.json");
+    const unlinking = {
+      cwd: folder,
+      preloads: [join(FIXTURES, "remove-at-claim-preload.ts")],
+      env: { REMOVE_AT_CLAIM: link },
+    };
+    await runHook(at, null, { ...WORKER, ...unlinking });
+    expect([existsSync(link), waitingIn(at.outbox)]).toEqual([false, []]);
+    expect([signals(at), signals({ ...at, vault })]).toEqual([[], ["tabs tabs active"]]);
   });
 
   test("a link that is removed after the event still says where it goes", async () => {

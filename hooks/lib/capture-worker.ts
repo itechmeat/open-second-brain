@@ -224,6 +224,7 @@ function stepsUntil(
   return {
     capture: async (entry, context) => {
       look = null;
+      leaveGoneFolder(entry.cwd);
       const target = targetOfWaitingEvent();
       refuseAnotherVault(entry, target);
       const goneProject = goneProjectOf(entry);
@@ -249,6 +250,7 @@ function stepsUntil(
       return { refused, resumed: result.resumed === true };
     },
     endParts: (entry, { resumed }) => {
+      leaveGoneFolder(entry.cwd);
       const gone = goneProjectOf(entry);
       const payload =
         gone === undefined ? entry.payload : { ...entry.payload, [GONE_PROJECT_FIELD]: gone };
@@ -280,7 +282,8 @@ function refuseAnotherVault({ vault }: CapturableEntry, target: HookTarget | nul
 /** The recorded project of `entry`, when the folder of its session is gone. */
 function goneProjectOf({ payload, cwd, project }: CapturableEntry): CapturableEntry["project"] {
   const folder = payload["cwd"];
-  return existsSync(typeof folder === "string" ? folder : cwd) ? undefined : project;
+  const named = typeof folder === "string" && folder.trim() !== "" ? folder : cwd;
+  return existsSync(named) ? undefined : project;
 }
 
 /** The programs of this checkout, for the captures that need a process of their own. */
@@ -346,6 +349,19 @@ function existingFolder(path: string): string {
     if (existsSync(at)) return at;
     if (dirname(at) === at) return homedir();
   }
+}
+
+/**
+ * Stand in the nearest folder above `folder` when the working folder of this
+ * process is gone: from there no vault is resolved and no process starts.
+ */
+function leaveGoneFolder(folder: string): void {
+  try {
+    if (existsSync(process.cwd())) return;
+  } catch {
+    // Gone before this process first asked for it.
+  }
+  process.chdir(existingFolder(folder));
 }
 
 function answerOf(stdout: string): CaptureOutcome | "gone" {
@@ -458,6 +474,7 @@ export async function captureOwnEntry(
 
 /** The hook, for an event the outbox does not hold: capture it once, with the parts of an end. */
 export async function captureNow(payload: unknown, ceilingAt: number): Promise<void> {
+  leaveGoneFolder(homedir());
   const target = resolveHookTarget();
   if (target === null) return;
   try {
