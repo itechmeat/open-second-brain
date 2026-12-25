@@ -515,17 +515,21 @@ describe("the time of the matcher", () => {
   // text takes about four times as long, and never sixteen.
   test("grows with the text and not with its square", () => {
     const timed = (command: string): number => {
-      let best = Number.POSITIVE_INFINITY;
-      for (let run = 0; run < 3; run += 1) {
-        const from = performance.now();
-        expect(runsPulseWrite(command)).toBe(false);
-        best = Math.min(best, performance.now() - from);
-      }
-      return best;
+      const from = performance.now();
+      expect(runsPulseWrite(command)).toBe(false);
+      return performance.now() - from;
     };
     for (const line of ["$HV bash $R/run.sh $R/a.log $A\n", "`a/b`, `c/d`, `e/f`\n"]) {
       timed(line.repeat(100));
-      expect(timed(line.repeat(1000)) / timed(line.repeat(250)), line).toBeLessThan(12);
+      // Both lengths in turn, the best of each: a busy moment of the machine
+      // slows some runs down and not all of them.
+      let short = Number.POSITIVE_INFINITY;
+      let long = Number.POSITIVE_INFINITY;
+      for (let run = 0; run < 15; run += 1) {
+        short = Math.min(short, timed(line.repeat(250)));
+        long = Math.min(long, timed(line.repeat(1000)));
+      }
+      expect(long / short, line).toBeLessThan(12);
     }
   });
 
