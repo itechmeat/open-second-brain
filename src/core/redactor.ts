@@ -1572,6 +1572,12 @@ const BASE64_RUN_START_RE = /^[A-Za-z0-9+/=]{0,64}/;
 
 /** A value that is the name of a cookie header. */
 const COOKIE_HEAD_VALUE_RE = /^["']?(?:set[-_]?)?cookie2?["']?(?::|$)/i;
+/** Whether a cookie header starts in `value` and goes on behind it: no quote closes around it. */
+function opensCookieHeader(value: string): boolean {
+  const quote = /^["']/.exec(value)?.[0];
+  const closed = quote !== undefined && value.length > 1 && value.endsWith(quote);
+  return !closed && COOKIE_HEAD_VALUE_RE.test(value);
+}
 /** The end of a cookie's name and its sign inside a base64 run. */
 const COOKIE_IN_RUN_RE = /cookie2?[-_]?(?:headers?|string|value|jar)?=/i;
 /** Characters before a run that may belong to such a name. */
@@ -3420,25 +3426,30 @@ function redactPasses(text: string, opts: RedactRawOutputOptions): string {
   // so replaced any earlier it would stop that run from hiding the label's
   // own last word.
   if (valueMark !== null) out = hideMarkedValues(out, valueMark, true);
-  if (valueMark !== null && out.includes(valueMark)) {
-    // The label of a value that waits for the cookies still stands: read as ever.
-    const mark = valueMark;
-    out = replaceReadings(
-      out,
-      envSuffixedRe(mark),
-      (match: string, label: string, sep: string, value: string, ...where: unknown[]) =>
-        wordValueReplacement(match, label, sep.replace(mark, ""), value, ...where),
-    );
-  } else {
-    out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
-  }
+  const cookieMark = valueMark ?? absentMark(out);
+  out = replaceReadings(
+    out,
+    out.includes(cookieMark) ? envSuffixedRe(cookieMark) : ENV_SUFFIXED_RE,
+    (match: string, label: string, sep: string, value: string, ...where: unknown[]) => {
+      const sign = sep.replace(cookieMark, "");
+      // Hidden here, the name of a cookie header would leave its pairs without it.
+      return opensCookieHeader(value)
+        ? `${label}${sign}${cookieMark}${value}`
+        : wordValueReplacement(match, label, sign, value, ...where);
+    },
+  );
   out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
 
   // Cookies over what every labelled rule left: hidden earlier, a label
   // inside a cookie would be gone, and with it what its rule reads past the
   // end of the cookie.
+  const waiting = out.includes(cookieMark);
   out = redactCookies(out);
-  if (valueMark !== null) out = hideMarkedValues(out, valueMark, false);
+  if (waiting) {
+    // A value that waited may have covered a later label of its line.
+    out = hideMarkedValues(out, cookieMark, false);
+    out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
+  }
 
   // Share links, over what the other rules left. Then last: a placeholder
   // any pass put into frontmatter value position has to be quoted or the

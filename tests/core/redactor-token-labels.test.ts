@@ -82,6 +82,29 @@ test("a value that opens like a cookie header is hidden with token redaction", (
   }
 });
 
+test("a cookie header behind a label that still stands is read to its end", () => {
+  const cookie = `sid=${VALUE_CORE}; b=${VALUE_CORE}`;
+  for (const label of ["SECRET_KEY", "SOME_password_KEY", "db_token_value"]) {
+    for (const header of ["Cookie: ", "Cookie:", "Set-Cookie: ", '"Cookie: ', "cookie: x="]) {
+      for (const opts of [{}, { redactTokens: true }, { redactVendorTokens: true }]) {
+        const out = redactRawOutput(`run ${label}=${header}${cookie}\nnext: line`, opts);
+        expect(out).not.toContain(VALUE_CORE);
+        expect(out).toContain("next: line");
+        expect(redactRawOutput(out, opts)).toBe(out);
+      }
+    }
+    // Quoted whole, the value goes and the words after it stay.
+    const quoted = redactRawOutput(`run ${label}="Cookie: ${cookie}" then theme=dark`);
+    expect(quoted).not.toContain(VALUE_CORE);
+    expect(quoted).toContain("then theme=dark");
+  }
+  // A later label of the line is still read.
+  const later = `SOME_password_KEY="Cookie: x; SOME_secret_KEY=${VALUE_CORE}, `;
+  expect(redactRawOutput(later)).not.toContain(VALUE_CORE);
+  const plain = "run SECRET_NOTE=Cookie monster eats";
+  expect(redactRawOutput(plain)).toBe(plain);
+});
+
 test("a base64 run over the label's last word and the sign leaves no rest of the value", () => {
   const value = `${fakeCredential("AbC1".repeat(9), "/x")}-${VALUE_CORE}`;
   expect(redactRawOutput(`password_key=${value} next`, { redactTokens: true })).not.toContain(

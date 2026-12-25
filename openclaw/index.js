@@ -5341,6 +5341,11 @@ function isSignalId(run) {
 function isPreservedIdentifier(run) {
   return isContentAddress(run) || isSignalId(run);
 }
+function opensCookieHeader(value) {
+  const quote = /^["']/.exec(value)?.[0];
+  const closed = quote !== undefined && value.length > 1 && value.endsWith(quote);
+  return !closed && COOKIE_HEAD_VALUE_RE.test(value);
+}
 function redactCookiesInRuns(text, mark) {
   let found = false;
   const cut = text.replace(BASE64_SECRET_RE, (run, offset) => {
@@ -6055,16 +6060,18 @@ function redactPasses(text, opts) {
     out = redactUrlCredentials(out);
   if (valueMark !== null)
     out = hideMarkedValues(out, valueMark, true);
-  if (valueMark !== null && out.includes(valueMark)) {
-    const mark = valueMark;
-    out = replaceReadings(out, envSuffixedRe(mark), (match, label, sep, value, ...where) => wordValueReplacement(match, label, sep.replace(mark, ""), value, ...where));
-  } else {
+  const cookieMark = valueMark ?? absentMark(out);
+  out = replaceReadings(out, out.includes(cookieMark) ? envSuffixedRe(cookieMark) : ENV_SUFFIXED_RE, (match, label, sep, value, ...where) => {
+    const sign = sep.replace(cookieMark, "");
+    return opensCookieHeader(value) ? `${label}${sign}${cookieMark}${value}` : wordValueReplacement(match, label, sign, value, ...where);
+  });
+  out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
+  const waiting = out.includes(cookieMark);
+  out = redactCookies(out);
+  if (waiting) {
+    out = hideMarkedValues(out, cookieMark, false);
     out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   }
-  out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
-  out = redactCookies(out);
-  if (valueMark !== null)
-    out = hideMarkedValues(out, valueMark, false);
   return quoteRedactedFrontmatter(redactShareLinks(out));
 }
 function redactRawOutput(text, opts = {}) {
