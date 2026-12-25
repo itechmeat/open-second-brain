@@ -341,6 +341,53 @@ describe("memories by id", () => {
     expect(here).toContain("Hushed");
   });
 
+  test("a private page is judged by its own path, whatever its id resolves to", async () => {
+    const { inbox, preferences } = brainDirs(vault);
+    const made: string[] = [];
+    const put = (path: string, text: string) => {
+      writeFileSync(path, text);
+      made.push(path);
+    };
+    const answers: Answer[] = [];
+    for (const [dir, id] of [
+      [inbox, SIG_RESERVED],
+      [preferences, PREF_RESERVED],
+    ] as const) {
+      // An id that ends like a file name names an open note of the vault, too.
+      const text = readFileSync(join(dir, `${id}.md`), "utf8").replaceAll(id, `${id}.md`);
+      put(join(dir, `${id}.md.md`), text.replaceAll("Principle of", "Hushed words of"));
+      for (const note of [id, id.replace("pref-", "ret-")])
+        put(join(vault, `${note}.md`), "Open\n");
+      answers.push(
+        await ask(REMOTE, { ids: [`${id}.md`] }),
+        await ask(LOCAL, { ids: [`${id}.md`] }),
+      );
+    }
+    const single = ask(REMOTE, { preference: `${PREF_RESERVED}.md` });
+    await expect(single).rejects.toThrow("no preference or retired entry found");
+    // The other tests read the same brain.
+    for (const page of new Set(made)) rmSync(page);
+    const found = answers.map((answer) => (answer["items"] as Answer[])[0]!["found"]);
+    expect(found).toEqual([false, true, false, true]);
+  });
+
+  test("a topic keeps an open signal behind a private page of its name", async () => {
+    const { inbox, processed } = brainDirs(vault);
+    const copy = join(processed, `${SIG_RESERVED}.md`);
+    const text = readFileSync(join(inbox, `${SIG_RESERVED}.md`), "utf8");
+    writeFileSync(
+      copy,
+      text
+        .replaceAll(REMOTE_DENY_VISIBILITY_TOKEN, "public")
+        .replaceAll("Principle of", "Open words of"),
+    );
+    const answer = JSON.stringify(await ask(REMOTE, { topic: TOPIC }));
+    // The other tests read the same brain.
+    rmSync(copy);
+    expect(answer).toContain("Open words of");
+    expect(answer).not.toContain("Principle of reserved");
+  });
+
   test("a lapsed signal and a processed one are found, a corrected one is not", async () => {
     const rows = rowsOf(await ask(LOCAL, { ids: [SIG_LAPSED, SIG_PROCESSED, SIG_CORRECTED] }));
     expect(rows.map((row) => row["found"])).toEqual([true, true, false]);

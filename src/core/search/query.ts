@@ -33,7 +33,11 @@ import type { BrainLogEntry } from "../brain/log.ts";
 import type { MemoryFolder, RulesRecordReadsGroup } from "../rules/index.ts";
 import { logDayReader } from "../audit/log-days.ts";
 import { ownerScopeView } from "../sources/owner-scope-view.ts";
-import { everyArtifactRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
+import {
+  UNFILTERED_ARTIFACT_REFS,
+  everyArtifactRefView,
+  type ArtifactRefView,
+} from "../brain/artifact-ref-view.ts";
 import { reachView } from "../sources/reach-view.ts";
 import { resolvedTransportReach, type TransportReach } from "../paths/index.ts";
 import {
@@ -199,14 +203,18 @@ const SIGNAL_FOLDERS: ReadonlyArray<MemoryFolder> = Object.freeze([
  *     still gets a useful answer.
  *   - A `ret-...` id is searched in `retired/` only.
  *   - Any other prefix raises {@link BrainNotFoundError} immediately.
+ *
+ * A page `view` hides is not found, before it is read. It is judged by its
+ * path: an id that ends like a file name can resolve to another page.
  */
 export function queryByPreference(
   vault: string,
   pref_id: string,
   records: RecordReads,
+  view: ArtifactRefView = UNFILTERED_ARTIFACT_REFS,
 ): QueryByPreferenceResult {
   requirePolicyOperations(records, RECORD_READ_MEMBERS, "queryByPreference");
-  const parseRule = ruleNamed(records, vault, pref_id.trim());
+  const parseRule = ruleNamed(records, vault, pref_id.trim(), view);
   if (parseRule === null) throw new BrainNotFoundError(pref_id);
   return withEvidence(parseRule(), readAllLogEntries(vault));
 }
@@ -216,19 +224,21 @@ export function queryByPreference(
  * {@link queryByPreference} finds them, signals in the three folders a
  * topic is read from. One entry per id, in the given order, `null` for an
  * id of another form or one that names nothing. A page that does not parse
- * is an entry of its own and never fails the others. The log is read once,
- * and only when a rule was found.
+ * is an entry of its own and never fails the others. A page `view` hides is
+ * one that does not exist, as in {@link queryByPreference}. The log is read
+ * once, and only when a rule was found.
  */
 export function queryByIds(
   vault: string,
   ids: ReadonlyArray<string>,
   records: RecordReads,
+  view: ArtifactRefView,
 ): ReadonlyArray<MemoryById> {
   requirePolicyOperations(records, RECORD_READ_MEMBERS, "queryByIds");
   let log: ReadonlyArray<BrainLogEntry> | undefined;
   const memories = ids.map((id): MemoryById => {
-    if (id.startsWith("sig-")) return signalNamed(records, vault, id);
-    const parseRule = ruleNamed(records, vault, id);
+    if (id.startsWith("sig-")) return signalNamed(records, vault, id, view);
+    const parseRule = ruleNamed(records, vault, id, view);
     if (parseRule === null) return null;
     let rule: BrainPreference | BrainRetired;
     try {
@@ -356,40 +366,48 @@ const SLUG_RE = /^[A-Za-z0-9._-]+$/;
 
 /**
  * The parse of the active or retired rule `id` names, which throws on a
- * damaged page, or `null` when the id names none.
+ * damaged page, or `null` when the id names none that `view` shows.
  */
 function ruleNamed(
   records: RecordReads,
   vault: string,
   id: string,
+  view: ArtifactRefView,
 ): (() => BrainPreference | BrainRetired) | null {
   const active = id.startsWith("pref-");
   if (!active && !id.startsWith("ret-")) return null;
   const slug = id.slice(id.indexOf("-") + 1);
   if (!SLUG_RE.test(slug)) return null;
   const page = active ? records.memoryPageNamed(vault, "preferences", `${id}.md`) : null;
-  if (page !== null) return () => records.parsePreferenceMeta(page.read()[0], page.path);
+  if (page !== null) {
+    return view.visible(vaultRelative(page.path, vault))
+      ? () => records.parsePreferenceMeta(page.read()[0], page.path)
+      : null;
+  }
   // Also the fallback for an active id: the retired rule with the same slug.
   const retired = records.memoryPageNamed(vault, "retired", `ret-${slug}.md`);
-  return retired === null ? null : () => records.parseRetiredMeta(retired.read()[0], retired.path);
+  return retired !== null && view.visible(vaultRelative(retired.path, vault))
+    ? () => records.parseRetiredMeta(retired.read()[0], retired.path)
+    : null;
 }
 
 /**
  * The signal `id` names, a corrected one left out. Its expiry is not asked.
- * The first folder that holds a page of that name decides, as it does for
- * the check whether the caller may read `id`: the page read is the page that
- * was judged, and a copy in a later folder answers nothing. A page that holds
- * another id than its name is not the signal asked for.
+ * The first folder that holds a page of that name decides, and `view` judges
+ * that page by its path: a copy in a later folder answers nothing. A page that
+ * holds another id than its name is not the signal asked for.
  */
 function signalNamed(
   records: RecordReads,
   vault: string,
   id: string,
+  view: ArtifactRefView,
 ): BrainSignal | "unparseable" | null {
   if (!SLUG_RE.test(id)) return null;
   for (const folder of SIGNAL_FOLDERS) {
     const page = records.memoryPageNamed(vault, folder, `${id}.md`);
     if (page === null) continue;
+    if (!view.visible(vaultRelative(page.path, vault))) return null;
     try {
       const [meta, body] = page.read();
       if (isTombstoned(meta)) return null;
@@ -525,7 +543,7 @@ function findPreferenceForTopic(
           : records.parseRetiredMeta(meta, path);
       // Skipped, not returned-then-dropped: see `ownerScope` on
       // {@link QueryByTopicOptions}.
-      if (parsed.topic === topic && view.visible(parsed.id)) {
+      if (parsed.topic === topic && view.visible(vaultRelative(path, vault))) {
         // Serve-with-correction coupling (truth-correctable-time-aware,
         // contract item 3): a record whose frontmatter declares a
         // successor but which survived the tombstone filter - the

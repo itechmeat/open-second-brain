@@ -247,8 +247,8 @@ async function toolBrainQuery(
    * so under an owner scope it is `null`, as a rule of another owner is.
    */
   const lookUpRule = (id: string, records: Parameters<typeof queryByPreference>[2]) => {
-    if (ownerScope === null) return queryByPreference(vault, id, records);
-    const memory = queryByIds(vault, [id.trim()], records)[0];
+    if (ownerScope === null) return queryByPreference(vault, id, records, queryView);
+    const memory = queryByIds(vault, [id.trim()], records, queryView)[0];
     return typeof memory === "object" && memory !== null && "evidence" in memory ? memory : null;
   };
 
@@ -287,7 +287,7 @@ async function toolBrainQuery(
       const key = id.trim();
       return queryView.row(...(key.startsWith("sig-") ? [key] : recordRefs(key))) ? key : "";
     });
-    const memories = queryByIds(vault, readable, await recordReadOperations());
+    const memories = queryByIds(vault, readable, await recordReadOperations(), queryView);
     const items = memories.map((memory, index): Record<string, unknown> => {
       const id = asked[index]!;
       // The owner of a damaged page is unknown, so under an owner scope
@@ -300,9 +300,7 @@ async function toolBrainQuery(
         const rule = shapeRule(memory);
         return rule === null ? { id, found: false } : { id, found: true, ...rule };
       }
-      return queryView.row(memory.id)
-        ? { id, found: true, signal: shapeSignalPayload(delivery, vault, memory) }
-        : { id, found: false };
+      return { id, found: true, signal: shapeSignalPayload(delivery, vault, memory) };
     });
     const count = items.filter((item) => item["found"] === true).length;
     return { found: count > 0, count, answer: { mode: "ids", items } };
@@ -318,14 +316,14 @@ async function toolBrainQuery(
       transportReach: contextReach(ctx),
       ...(asOf !== null ? { now: asOf } : {}),
     });
-    // Filter BEFORE the count, as the `since` read below does. The
+    // The signals come judged by their pages. The log rows are filtered
+    // BEFORE the count, as the `since` read below does. The
     // count is written to the vault's recall-telemetry log and handed
     // back verbatim by `brain_recall_telemetry`, so a pre-filter number
     // tells the caller how many rows it was not shown - a count oracle
     // reached through a second tool rather than this one.
-    const signals = queryView.keep(res.signals, (sig) => [sig.id]);
     const logEvents = logEntriesAtReach(queryView, res.all_log_events);
-    const count = signals.length + logEvents.length;
+    const count = res.signals.length + logEvents.length;
     const rule =
       res.preference !== null && isOwnedInScope(res.preference)
         ? shapePreferencePayload(delivery, res.preference)
@@ -336,7 +334,7 @@ async function toolBrainQuery(
       answer: {
         mode: "topic",
         topic: slug,
-        signals: signals.map((s) => shapeSignalPayload(delivery, vault, s)),
+        signals: res.signals.map((s) => shapeSignalPayload(delivery, vault, s)),
         preference: rule,
         all_log_events: logEvents.map(serializeLogEntry),
       },
