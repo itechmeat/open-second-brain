@@ -117,7 +117,6 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **An event of a session waits until your brain can take it.** Prompts, feedback and session ends are written into an outbox of this device first and captured from there. While the store is busy, read-only or out of reach, or when a capture is killed half way, the event stays and the next hook run captures it, once. An event that fails three times is set aside: `o2b brain doctor` and the next session start say how many there are, and doctor also names events that wait for more than ten minutes. A session that was just cleared or closed is shown to the next one as ended. Nothing has to be set. See "How an event survives" in `docs/how-it-works.md`.
 - **The task board fills itself from the work it sees.** When you type a request in Claude Code and the session edits files or commits in a git checkout, a card for the request is on the board while the session still works. It goes to Done when the turn is over and the files are committed, and to To do with a note when the session ends before that. A question makes no card, and a card you or an agent moved is left alone. Cards stay private and on this machine; `board.capture: off` turns it off. A tool server from before the update shows the board without these cards until it is restarted. See "Cards from observed work" in `docs/board.md`.
 
-
 ### Fixed
 
 **Your brain and its settings**
@@ -223,7 +222,6 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **Memory no longer takes a host's text for your words.** Reminders, command output, skill texts, notifications of background tasks and the memory Open Second Brain itself put into a prompt could be stored as facts "the user said", in live sessions and in imported ones. Only what the person wrote is mined now. What was stored that way before stays; look through the facts of a brain that imported many sessions.
 - **The end of a session is recorded also when the host is in a hurry.** Codex stops an end hook after 3 seconds, and the capture, the end of the session's lines on the pulse board or the promotion of knowledge gaps could be cut off. One short hook now hands all three to a process of its own. Nothing is promised about the first start of Bun on a Windows machine, which can take longer than that limit by itself.
 
-
 ### Changed
 
 - **Many commands, hooks and agent tools start with less code.** Among them are `o2b status`, `o2b brain status`, `o2b brain pulse list`, `o2b search`, the list of triggers, the vitals, the live explorer and the hooks that run on every tool call. The digest and the status no longer read the store again for every rule. Some commands load more than in 2.6.4, among them `o2b --help`, `o2b doctor`, `o2b brain today`, `o2b brain board show` and `o2b brain digest`.
@@ -259,7 +257,6 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **`brain_query` answers a call with more than one selector.** It was refused before. The first of `preference`, `ids`, `topic` and `since` that finds something is used, and `selector` in the answer names it and what was ignored. A call with one selector is answered as before, except that a `topic` read under an owner scope (`agent_scope` with `owner_scoped_facts` on) treats a rule of another owner as absent: it no longer hides a rule you may read, its log rows are left out, and a `preference` whose page is damaged counts there as not found.
 - **A session start reads less of a large store.** It passes over the log lines no part of the start asks for without parsing them, and the search for the last dream digest lists the log folder once. What it says stays the same.
 - **The hook at each prompt returns sooner.** It writes the event and leaves the capture to a process beside the session. A credential, a one-time code or a login link in a prompt is hidden before the event is written, and a fact whose own text is hidden this way, such as a link with a token, is no longer stored.
-
 
 ## [2.6.4] - 2026-12-12
 
