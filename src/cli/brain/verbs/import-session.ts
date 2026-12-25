@@ -539,6 +539,7 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
       }
       for (const turn of material) {
         // The recall lane keeps the whole turn; the import read only the person's words.
+        // It does not keep who wrote a turn, so one of a delegated agent can still be asked about.
         for (const marker of discoverMarkers(minedPrompt(turn.text) ?? "")) {
           if (!isFeedbackMarker(marker)) continue;
           candidates.push({

@@ -339,8 +339,8 @@ describe("signals that wait for approval", () => {
     settle();
     const waiting = stage("sig-2026-05-02-waits", "waits");
     const inbox = join(vault, "Brain", "inbox");
-    // Before each of the four listings, and before the page is looked at.
-    for (const nth of [1, 2, 3, 4, 5]) {
+    // Before each of the four listings, before the page is looked at and before it is read.
+    for (const nth of [1, 2, 3, 4, 5, 6]) {
       for (const walk of [buildDedupIndex, loadDedupIndex]) {
         let looks = 0;
         const approve = (): void => {

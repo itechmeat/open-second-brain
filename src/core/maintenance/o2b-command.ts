@@ -387,6 +387,7 @@ export async function runSelf(argv: ReadonlyArray<string>, opts: SelfRunOptions)
     stdout += decoder.decode(chunk, { stream: true });
     opts.onStdout?.(stdout);
   }
+  stdout += decoder.decode();
   await proc.exited;
   return { exitCode: proc.signalCode === null ? proc.exitCode : null, stdout };
 }

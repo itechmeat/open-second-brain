@@ -214,7 +214,7 @@ export function buildDedupIndex(
   }
   for (const file of plan.toParse()) {
     opts.safeguard?.checkpoint();
-    parseOne(file, () => readFileSync(file.path, "utf8"), opts.onError);
+    readOne(file, opts.onError);
   }
   return finishWalk(vault, plan, started);
 }
@@ -247,13 +247,17 @@ export async function loadDedupIndex(
   await pool(plan.toStat, concurrency, opts.safeguard, statFile);
   await pool(plan.toParse(), concurrency, opts.safeguard, async (file) => {
     let text: string | null = null;
-    try {
-      text = await readFile(file.path, "utf8");
-    } catch (err) {
-      opts.onError?.(file.path, `dedup-index read failed: ${errorText(err)}`);
-      return;
+    while (text === null) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- a second read only where the page went meanwhile
+        text = await readFile(file.path, "utf8");
+      } catch (err) {
+        if (followApproval(file)) continue;
+        opts.onError?.(file.path, `dedup-index read failed: ${errorText(err)}`);
+        return;
+      }
     }
-    parseOne(file, () => text!, opts.onError);
+    parseOne(file, text, opts.onError);
   });
   return finishWalk(vault, plan, started);
 }
@@ -416,6 +420,8 @@ function followApproval(file: WalkFile): boolean {
   if (file.approvedPath === undefined) return false;
   file.path = file.approvedPath;
   file.approvedPath = undefined;
+  // What was measured is the page that waited: the next walk reads this one again.
+  file.size = file.mtimeMs = undefined;
   return true;
 }
 
@@ -430,9 +436,21 @@ function statOne(file: WalkFile): void {
   }
 }
 
-function parseOne(file: WalkFile, read: () => string, onError: DedupIndexOptions["onError"]): void {
+function readOne(file: WalkFile, onError: DedupIndexOptions["onError"]): void {
+  let text: string;
   try {
-    const [meta] = parseFrontmatterText(read());
+    text = readFileSync(file.path, "utf8");
+  } catch (err) {
+    if (followApproval(file)) readOne(file, onError);
+    else onError?.(file.path, `dedup-index read failed: ${errorText(err)}`);
+    return;
+  }
+  parseOne(file, text, onError);
+}
+
+function parseOne(file: WalkFile, text: string, onError: DedupIndexOptions["onError"]): void {
+  try {
+    const [meta] = parseFrontmatterText(text);
     const hash = meta["dedup_hash"];
     const id = meta["id"];
     file.entry = {

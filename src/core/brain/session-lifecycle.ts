@@ -756,6 +756,7 @@ async function captureEvent(
           const kept = minedWords(turn);
           if (kept === null) continue;
           captureMarkers(vault, normalized, kept, captureOpts, now, ensureDedup, counters);
+          if (closed()) break;
           const facts = extractFacts(kept);
           if (facts.length === 0) continue;
           const routed = routeExtractedFacts(

@@ -792,6 +792,20 @@ describe("the recovery classifier", () => {
       category: DEAD_LETTER_RECOVERY_CATEGORY.pending,
       command: `o2b brain pending apply ${staged.written[0]?.id}`,
     });
+    // Beside an item the durability gate refuses, a re-run writes nothing either.
+    const refused = item({ topic: "one-time", principle: "tabs are preferred, for now" });
+    const mixed = v2Letter(
+      [item(), refused],
+      ["items[0]:release-notes-style", "items[1]:one-time"],
+    );
+    const denied = {
+      ...opts,
+      policy: { ...testRulePolicy, resolveDurabilityDenylist: () => [/for now/] },
+    };
+    expect(classifyDeadLetter(vault, mixed, denied, defaultConfigPath())).toMatchObject({
+      category: DEAD_LETTER_RECOVERY_CATEGORY.pending,
+      command: `o2b brain pending apply ${staged.written[0]?.id}`,
+    });
     // Beside an item nobody has, the rest is worth a re-run, and the plan says which.
     const both = v2Letter(
       [item(), item({ topic: "module-names" })],

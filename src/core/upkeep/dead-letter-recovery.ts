@@ -579,21 +579,24 @@ export function classifyDeadLetter(
       // The commit writes no signal that is staged already, whichever
       // session staged it: with nothing else to write the queue is the exit.
       const known = buildDedupIndex(vault);
-      const waiting = undelivered.map((item) => known.get(itemDedupHash(item)));
-      if (waiting[0] !== undefined && !waiting.includes(undefined)) {
+      const waiting = undelivered.flatMap((item) => known.get(itemDedupHash(item)) ?? []);
+      const denylist = opts.policy.resolveDurabilityDenylist(opts.platformDirsEnv);
+      const refusals = undelivered
+        .filter((item) => !known.has(itemDedupHash(item)))
+        .map((item) => opts.policy.classifyDurability(item.principle, { denylist }))
+        .filter((verdict) => !verdict.durable);
+      const writesNothing = waiting.length + refusals.length === undelivered.length;
+      if (writesNothing && waiting[0] !== undefined) {
+        const rest = refusals.length === 0 ? "" : `, and the durability gate refuses the rest`;
         return Object.freeze({
           category: DEAD_LETTER_RECOVERY_CATEGORY.pending,
           reason:
-            `all ${waiting.length} undelivered missing item(s) sit in the write-approval queue; ` +
-            "review the queue instead of re-running the payload",
+            `${waiting.length} of ${undelivered.length} undelivered missing item(s) sit in the ` +
+            `write-approval queue${rest}; review the queue instead of re-running the payload`,
           command: `${PENDING_APPLY_COMMAND} ${waiting[0].id}`,
         });
       }
-      const denylist = opts.policy.resolveDurabilityDenylist(opts.platformDirsEnv);
-      const refusals = undelivered
-        .map((item) => opts.policy.classifyDurability(item.principle, { denylist }))
-        .filter((verdict) => !verdict.durable);
-      if (refusals.length === undelivered.length) {
+      if (writesNothing) {
         const reasons = [
           ...new Set(
             refusals.flatMap((verdict) => (verdict.reason !== null ? [verdict.reason] : [])),

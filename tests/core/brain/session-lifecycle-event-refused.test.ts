@@ -229,6 +229,25 @@ test("a withheld capture whose line is refused holds the event", async () => {
   expect(signals(e)).toEqual([]);
 });
 
+test("behind a refused marker no other line of the same message is written", async () => {
+  const e = (env = MACHINES.vault());
+  appendFileSync(brainConfigPath(e.vault), "\nguardrails:\n  ambient_writeback: false\n");
+  const said = `${MARKER}\n${URL_PROMPT}`;
+  const refused = refuseSignals(REFUSAL.vault);
+  for (const payload of [
+    event("UserPromptSubmit", { prompt: said }),
+    event("SessionEnd", { interrupted: true, transcript_path: transcript(e, "s", [said]) }),
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- one event after the other
+    const result = await capture(e, payload, { eventId: "a", now, ...refused });
+    expect(result).toMatchObject({ refused: true });
+    expect([payload["hook_event_name"], logLines(e, "ambient-withheld")]).toEqual([
+      payload["hook_event_name"],
+      [],
+    ]);
+  }
+});
+
 test("the line of an entity whose name is no label tells its refusal", async () => {
   const { buildAnchorables } = await openClaims().extraction();
   const e = (env = MACHINES.vault());
