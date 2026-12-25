@@ -2193,11 +2193,15 @@ second heading says that it holds something else, such as `note` or
 `type`, are no such table. The archived copy of the source has the same
 cells replaced, and the columns headed by a credential name. A column of
 counts (`tokens`) and a short value under a name that only ends in `key`
-stay readable there.
+stay readable there. So does a value in a list of settings that reads as a
+switch, as empty or as a decimal number, whatever its name says; a column
+headed by a credential name is replaced whole.
 
 One-time codes and login links are taken out of the summary, the derived
 section and the archived copy of every ingested source, whatever its
-format. The address a source is known by stays on the page as it was given.
+format. They are recognised by patterns, from the words around a code and
+the form of a link, so one in a form the patterns do not know stays. The
+address a source is known by stays on the page as it was given.
 
 The redactor does not catch everything in a cell. It replaces whole
 columns under a credential-named header, `key=value` and `key: value`
