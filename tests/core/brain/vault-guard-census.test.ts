@@ -155,7 +155,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "broken SessionStart.",
   "src/core/delivery/anticipatory-queue.ts":
     "writes only outside the vault (the device-local anticipatory refresh " +
-    "queue under the store state, keyed by a hash of the vault path)",
+    "queue under the store state, keyed by a hash of the vault path, and the " +
+    "capture outbox beside it)",
   "src/core/delivery/anticipatory-prune.ts":
     "retention of a derived cache. Its only caller, `refreshAnticipatoryCache`, " +
     "runs it right after its own guarded write, and a prune refused for want " +
@@ -506,7 +507,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
     "called by the bootstrap, after `bootstrapBrain` asked the gate for the vault",
   "src/core/delivery/inject-failopen.ts": ASKS_THE_GATE,
   "src/core/delivery/anticipatory-queue.ts":
-    "writes only outside the vault (device-local queue, no vault path is built)",
+    "writes only outside the vault (device-local queue and capture outbox, no vault path is built)",
   "src/core/delivery/anticipatory-prune.ts":
     "runs only right after its caller's guarded write, which asked the gate",
   "src/core/brain/log-append-io.ts":

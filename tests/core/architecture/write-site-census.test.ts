@@ -858,8 +858,12 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "it in flight, and unlinked only after its refresh (or at once when it is " +
       "not a request); its worker lock is the store's process lock " +
       "(`process-lock.ts`, which writes the holder record), taken and released " +
-      "through that module, no lock file of its own. Nothing here is vault " +
-      "content a shared writer could author.",
+      "through that module, no lock file of its own. The capture outbox of the " +
+      "same file, device-local as well: one JSON file per event of a session, " +
+      "written to a `.tmp` and renamed into place, renamed to its attempt name " +
+      "and back, unlinked after its capture, or renamed into `parked/` beside a " +
+      "note of the error's class and the time; its locks are that process lock. " +
+      "Nothing here is vault content a shared writer could author.",
   },
   "src/core/delivery/anticipatory-prune.ts": {
     categories: [C.retentionDelete],

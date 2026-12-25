@@ -374,7 +374,12 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "a file that is not a request or that killed a worker on every attempt is " +
         "unlinked unread, a `.tmp` a killed hook never renamed is swept after ten minutes. " +
         "Its worker lock is the store's process lock (`process-lock.ts`), released there " +
-        "only while the holder record still carries its own token.",
+        "only while the holder record still carries its own token. Beside it the capture " +
+        "outbox, device-local too: one file per event of a session, renamed into place, to " +
+        "its attempt name and back when the store refuses it, unlinked only after its " +
+        "capture. An event that fails three times is renamed into `parked/` beside a note " +
+        "and not lost; what waited or lay there for 14 days, and the oldest of more than " +
+        "256 parked ones, is unlinked and counted as a skipped write.",
     },
 
     // --- Rewrites through a temp file ------------------------------------
