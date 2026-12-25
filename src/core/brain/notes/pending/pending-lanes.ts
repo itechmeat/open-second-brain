@@ -42,6 +42,8 @@ import { basename, dirname, join } from "node:path";
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault } from "../../../path-safety.ts";
 import {
+  linkTargetsIn,
+  pagePathsIn,
   parseFrontmatter,
   readPageToReplace,
   vaultPagesNamedIn,
@@ -50,7 +52,7 @@ import {
 import type { FrontmatterMap } from "../../../text/index.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
-import { BRAIN_INBOX_REL, BRAIN_SOURCES_REL } from "../../path-constants.ts";
+import { BRAIN_INBOX_REL, BRAIN_ROOT_REL, BRAIN_SOURCES_REL } from "../../path-constants.ts";
 import { brainDirs } from "../../paths.ts";
 import type {
   PendingPageResolutionPolicy,
@@ -420,10 +422,19 @@ export function settledEntryIsPrivate(vault: string, write: SettledWrite): boole
   const told = {
     target,
     reason: reason.replaceAll(PRIVATE_REGION_PLACEHOLDER, ""),
-    // The judge knows a path only as a text of its own.
-    paths: vaultPagesNamedIn(vault, reason),
+    // The judge knows a path only as a text of its own, and no link in code.
+    paths: [...lanePathsIn(reason), ...vaultPagesNamedIn(vault, reason)],
+    links: linkTargetsIn(reason).map((target) => `[[${target}]]`),
   };
   return isPrivateEntry(vault, { ...fields, told }, body);
+}
+
+/** The paths in a text below the root of the brain: a page of the store is no file of the vault. */
+function lanePathsIn(text: string): ReadonlyArray<string> {
+  return pagePathsIn(text).flatMap((path) => {
+    const at = `/${path}`.indexOf(`/${BRAIN_ROOT_REL}/`);
+    return at === -1 ? [] : [path.slice(at)];
+  });
 }
 
 /**

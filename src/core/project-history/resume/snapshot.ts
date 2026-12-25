@@ -29,7 +29,10 @@ export interface SessionSnapshot {
  * newest work.
  */
 export function sessionSnapshot(
-  facts: Pick<ResumeFacts, "project" | "self" | "now" | "records" | "recordsSince" | "events">,
+  facts: Pick<
+    ResumeFacts,
+    "project" | "self" | "now" | "records" | "recordsSince" | "events" | "tells"
+  >,
   newestRecordAt: string | null,
 ): SessionSnapshot | null {
   const { project, self, now } = facts;
@@ -37,7 +40,10 @@ export function sessionSnapshot(
     (event) => recent(event.at, now) && !event.sessions.some((stamp) => self.includes(stamp)),
   );
   const says = (event: ResumeEvent): boolean =>
-    event.project === project.key && event.text !== null && event.sessions.length > 0;
+    event.project === project.key &&
+    event.text !== null &&
+    event.sessions.length > 0 &&
+    facts.tells(event);
   const newest = events.findLast(says);
   if (newest === undefined) return null;
 
@@ -61,17 +67,18 @@ export function sessionSnapshot(
   }
   if (!last.ends && now.getTime() - Date.parse(last.at) < RESUME_SILENCE_MS) return null;
 
+  const told: ResumeEvent[] = [];
+  for (const event of own.toReversed()) {
+    if (told.length < EVENTS_SHOWN && says(event)) told.unshift(event);
+  }
   const agent = newest.agent === null ? "" : `${clip(newest.agent, AGENT_MAX_CHARS)}, `;
   const at = `${minuteOf(last.at)} UTC`;
   return {
     head: last.ends
       ? `Last session: ${agent}ended ${at}.`
       : `Last session: ${agent}last seen ${at}, no end recorded; it may still be running.`,
-    lines: own
-      .filter(says)
-      .slice(-EVENTS_SHOWN)
-      .map((event) =>
-        clip(`- ${minuteOf(event.at)} ${event.kind}: ${event.text ?? ""}`, LINE_MAX_CHARS),
-      ),
+    lines: told.map((event) =>
+      clip(`- ${minuteOf(event.at)} ${event.kind}: ${event.text ?? ""}`, LINE_MAX_CHARS),
+    ),
   };
 }

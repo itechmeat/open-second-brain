@@ -84,4 +84,9 @@ export interface ResumeFacts {
    */
   readonly recordsSince: string | null;
   readonly events: ReadonlyArray<ResumeEvent>;
+  /**
+   * Whether what an event says may be told, asked only of an event that is to
+   * be shown: to judge every note of a month would take the time of the start.
+   */
+  readonly tells: (event: ResumeEvent) => boolean;
 }

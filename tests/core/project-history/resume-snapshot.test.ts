@@ -15,6 +15,21 @@ const blockOf = (over: Partial<ResumeFacts>): string => resumeBlock(resumeFacts(
 const shownSteps = (block: string): string[] => block.match(/step \d+/g) ?? [];
 
 describe("a session that left nothing", () => {
+  test("only what is shown is asked whether it may be told, and what may not leaves its place to an earlier one", () => {
+    const asked: string[] = [];
+    const block = blockOf({
+      events: Array.from({ length: 200 }, (_, i) => note(400 - i, `step ${i}`)),
+      tells: ({ text }) => {
+        asked.push(text!);
+        return text !== "step 198";
+      },
+    });
+    expect(block).toContain("step 194");
+    expect(block).toContain("step 199");
+    expect(block).not.toContain("step 198");
+    expect(new Set(asked).size).toBe(6);
+  });
+
   test("is shown by its newest five events, oldest first, with when it was last seen and that no end is recorded", () => {
     const block = blockOf({ events: TEN });
     expect(shownSteps(block)).toEqual(["step 5", "step 6", "step 7", "step 8", "step 9"]);

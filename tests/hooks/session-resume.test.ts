@@ -452,6 +452,12 @@ for (const over of ["store", "vault"] as const) {
         "read [it](Daily/my%20clinic.md) in full",
         "read [it](<Daily/my clinic.md>) in full",
         `read ${join(env.vault, "Daily", "clinic.md")} in full`,
+        "read Daily/my\\ clinic.md in full",
+        "read Daily/clinic in full",
+        "read `[[Daily/clinic]]` in full",
+        "| [[my clinic\\|it]] | in full |",
+        "read [[../Daily/clinic]] in full",
+        "read obsidian://open?vault=vault&file=Daily%2Fmy%20clinic in full",
       ];
       for (const text of spelled) await note(90, text);
       await note(88, "read other/clinic.md and /elsewhere/README.md last");
@@ -489,6 +495,33 @@ for (const over of ["store", "vault"] as const) {
       expect(await start()).toContain("the surgery, part two");
       privatePage("clinic");
       expect(await start()).not.toContain("surgery");
+    });
+
+    test("a decision that was private from its start is not told of by its path either", async () => {
+      const decide = (title: string, visibility?: string[]) =>
+        recordDecision(env.vault, {
+          title,
+          chosen: "the north one",
+          assumption: "it is near",
+          agent: "agent-a",
+          now: ago(90),
+          ...(visibility === undefined ? {} : { visibility }),
+          origin: { project: "app-one", writerSession: sessionKey(EARLIER) },
+        });
+      decide("Which clinic", ["private"]);
+      decide("Which road");
+      await note(89, "a bed, see Brain/decisions/decision-which-clinic.md");
+      await note(89, "a bed, see [it](Brain/decisions/decision-which-clinic)");
+      await note(89, "a bed, see [[decisions/decision-which-clinic]]");
+      await note(88, "the way is in Brain/decisions/decision-which-road.md");
+      await note(
+        88,
+        "the list is in Brain/log/2026-01-01.md and https://forge.example/a/b/README.md",
+      );
+      const block = (await start()) ?? "";
+      expect(block).toContain("the way is in");
+      expect(block).toContain("the list is in");
+      expect(block).not.toMatch(/bed|clinic/);
     });
 
     test("a text that names a decision marked private later is not told", async () => {

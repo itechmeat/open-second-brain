@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+import { recordDecision } from "../../src/core/commitments/decisions/record.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import {
   deriveRuntimeAgentName,
@@ -358,6 +359,27 @@ for (const over of ["store", "vault"] as const) {
       expect(said).not.toContain("clinic");
       expect(said).toContain('"Notes/Three.md"');
       expect(said).toContain("same as /elsewhere/code/README.md");
+    });
+
+    test("a reason that names a private decision by its path is not told, one that names an open one is", async () => {
+      askForReports();
+      for (const [title, visibility] of [["Which clinic", ["private"]], ["Which road"]] as const) {
+        recordDecision(env.vault, {
+          title,
+          chosen: "the north one",
+          assumption: "it is near",
+          agent: "agent-a",
+          now: new Date(),
+          ...(visibility === undefined ? {} : { visibility: [...visibility] }),
+        });
+      }
+      reject(await stage("Notes/One.md"), "repeats Brain/decisions/decision-which-clinic.md there");
+      reject(await stage("Notes/Two.md"), "repeats `[[decision-which-clinic]]`");
+      reject(await stage("Notes/Three.md"), "repeats Brain/decisions/decision-which-road.md there");
+      const said = (await start()) ?? "";
+      expect(said.match(/a private note/g)).toHaveLength(2);
+      expect(said).not.toContain("clinic");
+      expect(said).toContain("which-road.md there");
     });
 
     test("a batch, a stub and a source page register, the entity pages of an extraction do not", async () => {
