@@ -5053,7 +5053,8 @@ format characters), when it contains NUL, or when it exceeds the cap.
   refusals. A search row, a card or a chunk that starts or ends inside a region
   is judged by the page it was cut from, for `global: true` by the page in its
   own vault; when that page cannot be read, the row has no text. Reports made of
-  links, tags and headings leave out those of a region. Limits: a page is still
+  links, tags and headings leave out those of a region, and the tag reports of
+  `brain_hygiene` leave out a file that is not UTF-8 text. Limits: a page is still
   found by the words of its region; text that was marked, changed or taken out
   since follows at the next index run; and a line that stands both inside and
   outside a region can be left out in both places.
