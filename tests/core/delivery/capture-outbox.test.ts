@@ -287,6 +287,23 @@ describe("an event that cannot be captured", () => {
     expect(note).not.toContain("secret-plan");
   });
 
+  // The settings are read before the capture begins, so what they throw
+  // never reaches the result of a capture.
+  test("an error of a cause that passes is a refusal, thrown by either step", async () => {
+    const readOnly: Attempt = async () => {
+      throw new Error("the settings", {
+        cause: Object.assign(new Error("read-only"), { code: "EROFS" }),
+      });
+    };
+    const { name } = await put(outbox, { event: "SessionEnd" });
+    for (let run = 0; run < 4; run++) {
+      expect(await drain(outbox, { capture: readOnly })).toMatchObject({ refused: 1, failed: 0 });
+      const parts = { ...done, endParts: async () => readOnly(null as never, null as never) };
+      expect(await drainWith(outbox, parts)).toMatchObject({ refused: 1, failed: 0 });
+      expect(waitingIn(outbox)).toEqual([name]);
+    }
+  });
+
   test("a refusal between two failures gives back its own attempt only", async () => {
     await put(outbox);
     await drain(outbox, { capture: fail });
@@ -395,11 +412,51 @@ describe("an entry of other settings or another folder", () => {
     await drain(outbox, { capture: refuse, captureApart: refuse });
     expect(waitingIn(outbox)).toEqual([name]);
     await drain(outbox, { capture: refuse, captureApart: async () => "gone" });
-    expect(waitingIn(outbox)).toEqual([name.replace(".json", "-a1.json")]);
-    await drain(outbox, { capture: refuse, captureApart: fail });
+    expect(waitingIn(outbox)).toEqual([name]);
+    for (const attempt of [1, 2]) {
+      // oxlint-disable-next-line no-await-in-loop -- one run after the other
+      await drain(outbox, { capture: refuse, captureApart: fail });
+      expect(waitingIn(outbox)).toEqual([name.replace(".json", `-a${attempt}.json`)]);
+    }
     expect(await drain(outbox, { capture: refuse, captureApart: fail })).toMatchObject({
       parked: 1,
     });
+  });
+
+  // A hook that captures its own entry can take the session's lock in the
+  // moment the worker hands it to a child, or right after the child let go.
+  test("a capture that could not begin spends no attempt, however often", async () => {
+    const { name } = await put(outbox, { vault: "/vault/b" });
+    const lock = join(outbox, "locks", `${captureSessionKey("s1")}.holder`);
+    for (let run = 0; run < 4; run++) {
+      // oxlint-disable-next-line no-await-in-loop -- one run after the other
+      const result = await drain(outbox, {
+        capture: refuse,
+        captureApart: async (_entry, context) => {
+          holdLock(captureSessionKey("s1"));
+          return captureClaimedEntry(outbox, context.name, done);
+        },
+      });
+      expect(result).toMatchObject({ captured: 0, failed: 0, parked: 0, faults: [] });
+      expect(waitingIn(outbox)).toEqual([name]);
+      rmSync(lock);
+    }
+  });
+
+  test("a refusal gives its attempt back though the session is locked again", async () => {
+    const { name } = await put(outbox, { vault: "/vault/b" });
+    for (let run = 0; run < 4; run++) {
+      // oxlint-disable-next-line no-await-in-loop -- one run after the other
+      await drain(outbox, {
+        capture: refuse,
+        captureApart: async () => {
+          holdLock(captureSessionKey("s1"));
+          return "refused";
+        },
+      });
+      expect(waitingIn(outbox)).toEqual([name]);
+      rmSync(join(outbox, "locks", `${captureSessionKey("s1")}.holder`));
+    }
   });
 
   test("a claim that another process renamed is gone for the child", async () => {

@@ -738,7 +738,8 @@ export function inspectCaptureOutbox(dir: string): CaptureOutboxState {
 /**
  * How a capture ended, when it did not throw. `refused`: the store refused
  * a write for a cause that passes, so the entry waits and no attempt is
- * spent. Everything else that keeps an event from being captured is thrown.
+ * spent; an error of such a cause that a step throws means the same.
+ * Everything else that keeps an event from being captured is thrown.
  */
 export type CaptureOutcome = "done" | "refused";
 
@@ -967,17 +968,25 @@ function claimEntry(run: Run, listed: Slot): Claim | null {
   }
 }
 
-/** The steps remove, takeBack and park. The session's lock is held. */
+/**
+ * The steps remove, takeBack and park, of a worker that captures here or
+ * whose child has answered. `gone`: the child found another process at the
+ * session, or no entry; its capture did not begin and spends no attempt.
+ */
 function settleEntry(
   run: Run,
   claim: Claim,
-  outcome: CaptureOutcome | { readonly failure: unknown },
+  outcome: CaptureOutcome | "gone" | { readonly failure: unknown },
 ): void {
   const { slot, place, before } = claim;
   const path = join(run.dir, slot.name);
   if (outcome === "done") {
     run.count.captured += 1;
     removeEntry(path);
+  } else if (outcome === "gone") {
+    run.busySessions.add(slot.session);
+    run.held.add(slot.key);
+    if (existsSync(path)) renameSync(path, join(run.dir, nameAt(slot.key, before)));
   } else if (outcome === "refused") {
     run.closedPlaces.add(place);
     run.held.add(slot.key);
@@ -997,12 +1006,28 @@ async function captureEntry(
   slot: Slot,
   context: CaptureContext,
 ): Promise<CaptureOutcome> {
-  const result = await steps.capture(entry, context);
-  if (result.refused) return "refused";
-  if (slot.kind !== "end") return "done";
-  // Asked again: the session may have been resumed since the capture looked.
-  const resumed = result.resumed || context.resumed();
-  return await steps.endParts(entry, { ...result, resumed });
+  try {
+    const result = await steps.capture(entry, context);
+    if (result.refused) return "refused";
+    if (slot.kind !== "end") return "done";
+    // Asked again: the session may have been resumed since the capture looked.
+    const resumed = result.resumed || context.resumed();
+    return await steps.endParts(entry, { ...result, resumed });
+  } catch (error) {
+    if (await waitsForItsPlace(error)) return "refused";
+    throw error;
+  }
+}
+
+/**
+ * Whether `error` says that the place of an event refuses it for a cause
+ * that passes: the event waits then, and no attempt is spent. Asked for
+ * what a step throws, such as settings that cannot be read, and by the
+ * parts of a session end that run as processes of their own.
+ */
+export async function waitsForItsPlace(error: unknown): Promise<boolean> {
+  const { isTemporaryRefusal } = await import("../store/write-refusal.ts");
+  return isTemporaryRefusal(error);
 }
 
 /**
@@ -1034,7 +1059,9 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
     }
     if (apart !== null) release = lockSession(run.dir, slot.session);
     if (release === null) run.busySessions.add(slot.session);
-    if (release === null || outcome === "gone") return;
+    // A child that did not answer and still holds the lock still captures.
+    // One that answered is through with the entry, whoever has the lock now.
+    if (release === null && typeof outcome === "object") return;
     settleEntry(run, claim, outcome);
   } finally {
     release?.();
