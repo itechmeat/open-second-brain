@@ -22,10 +22,11 @@ Non-goals: no new tool, command, setting or hook; nothing new is stored; no righ
 
 1. `readOnlyHint` is `kind === "read"`. Nothing else sets it. It speaks of the content of the brain. The product's own records of a call and its daily upkeep, which any request may set off, are not counted, and neither is a record the caller asks for in the call.
 2. `destructiveHint` is sent for writing tools only, from a new field `replaces: true | false` of the tool's registration. The strongest form decides. In doubt it is `true`, the protocol's own default. "Replaces" means that content can be gone afterwards: a change that keeps the former content readable in the product only adds. A view, an index, a cache or a snapshot of the same day that the product derives itself is no such content.
-3. `openWorldHint` is `false` except for the tools that can start a program outside the product: an agent, a resolver or a command the owner declared, the commands of a host, `codegraph`, `git`. The registration says so with a second field. A process of the product itself does not count, and an embedding endpoint or a decision model the owner configured is part of the brain.
+3. `openWorldHint` is `false` except for the tools that can start a program outside the product: an agent, a resolver or a command the owner declared, the commands of a host, `codegraph`, `git`. The registration says so with a second field. A process of the product itself does not count, nor does a tool of the system that packs, protects or watches its files, and an embedding endpoint or a decision model the owner configured is part of the brain.
 4. `idempotentHint` is not sent: its default, "no", is true or harmless, and a "yes" would need a proof for each tool.
 5. The marks are the same for every caller and profile. No check of rights reads them.
-6. The field lives in the registration files, one word per tool, and the composition carries it to the list. A writing tool without it, and a reading tool with it, fail by name when the table is composed. The list and the scripts that measure and record it share one projection.
+6. The server that gives the agent of a dream its three own tools for one run is no surface of a client and lists them without marks.
+7. The field lives in the registration files, one word per tool, and the composition carries it to the list. A writing tool without it, and a reading tool with it, fail by name when the table is composed. The list and the scripts that measure and record it share one projection.
 
 Rejected: the marks in each definition, because `kind` and they could then disagree; a list of destructive tools in `compose.ts`, which holds no list of items by its own rule; `brain_search` as read-only, because it stores what was opened.
 

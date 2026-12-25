@@ -8,7 +8,7 @@ What the tool list tells a host about each tool before it is called: whether it 
 
 ### Requirement: A read-only mark is true
 
-Every tool in `tools/list` SHALL carry `annotations.readOnlyHint`, and it SHALL be `true` exactly when the tool's declared kind is `read`. A tool of that kind changes no content of the brain. The product's own records of a call, its daily upkeep, and a record the caller asks for in the call are not counted.
+Every tool in the `tools/list` of the server a client connects to SHALL carry `annotations.readOnlyHint`, and it SHALL be `true` exactly when the tool's declared kind is `read`. A tool of that kind changes no content of the brain. The product's own records of a call, its daily upkeep, and a record the caller asks for in the call are not counted.
 
 #### Scenario: A tool that only reads
 
@@ -41,7 +41,7 @@ Every tool of kind `write` SHALL carry `annotations.destructiveHint`. It SHALL b
 
 ### Requirement: The open world is named
 
-Every tool SHALL carry `annotations.openWorldHint`. It SHALL be `true` exactly for a tool that can start a program outside the product, reading ones included. A process of the product itself and an endpoint the owner configured SHALL not count.
+Every tool SHALL carry `annotations.openWorldHint`. It SHALL be `true` exactly for a tool that can start a program outside the product, reading ones included. A process of the product itself, an endpoint the owner configured, and a tool of the system that packs, protects or watches the files of the product SHALL not count.
 
 #### Scenario: The secrets tool
 
