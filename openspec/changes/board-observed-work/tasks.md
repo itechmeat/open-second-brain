@@ -21,7 +21,7 @@ The model of slice 4 comes before its code. Slices 1, 2 and 3 can be built side 
 ## 4. The board from observed work
 
 - [x] 4.1 Test first: `tests/core/board/observed-work.test.ts` for each scenario; a property test over generated orders of events of two sessions with repeated and late events: never two open cards of one session, never Done without a commit, never a move after another hand. `tests/core/board/observed-privacy.test.ts`: no private region and no secret in a card or a device record.
-- [ ] 4.2 Model `verification/observed-work/` with the files the verification page asks for: `oneOpenCard`, `doneIsCommitted`, `handsOff`, each with a control and a witness, faults and traces.
+- [x] 4.2 Model `verification/observed-work/` with the files the verification page asks for: `oneOpenCard`, `doneIsCommitted`, `handsOff`, each with a control and a witness, faults and traces.
 - [x] 4.3 `src/core/board/observed-work.ts`, its device record in `observed-record.ts`, the group `observed` in `open.ts`, `index.ts`, `tests/helpers/board-groups.ts`, `tests/contract/board-door.test.ts`, `docs/modules/core/board.md`.
 - [ ] 4.4 `hooks/session-capture.ts`: the worker opens the group after a capture. The short route's figure stays; `hook-load-pins.test.ts` shows it.
 - [x] 4.5 `src/core/board/capture-health.ts`: cards of the rule count, hosts without the mark are named.

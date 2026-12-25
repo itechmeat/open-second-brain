@@ -478,6 +478,15 @@ const holds = (record: WorkRecord, at: number): boolean => at > 0 && at >= recor
 const hasEnded = (record: WorkRecord, now: number): boolean =>
   holds(record, record.ended) || isSilent(record, now);
 
+/**
+ * Whether `piece` holds work read after its card was parked. The record as it
+ * stands says when that was: another worker can have parked it since this look.
+ */
+function worksOn(storeId: string, session: string, piece: WorkPiece): boolean {
+  const standing = readWorkRecord(storeId, session)?.piece;
+  return standing?.key === piece.key && piece.worked > standing.parked;
+}
+
 /** What a settled look did. */
 interface Settled {
   readonly made: string | null;
@@ -652,7 +661,7 @@ async function settleLook(run: ObservedRun, look: TakenLook): Promise<Settled> {
         { kind: CARD_MOVE_KIND, body: { ...base, to: COLUMN_TODO } },
       ];
     }
-  } else if (card.column === COLUMN_TODO && piece.worked > piece.parked) {
+  } else if (card.column === COLUMN_TODO && worksOn(storeId, record.session, piece)) {
     writes = [{ kind: CARD_MOVE_KIND, body: { ...base, to: COLUMN_DOING } }];
   }
   if (writes.length === 0) return done(null, null);

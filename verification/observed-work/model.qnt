@@ -22,8 +22,8 @@ module observed {
   type Step = { act: str, a: int, n: int, s: str, b: bool }
   type Mark = { at: int, end: bool }
   // One card: the working turn that is its identity (0 for none), its column, whose
-  // move was the last, whether another hand opened it again, and where in the
-  // transcript the rule stood when it moved the card to To do.
+  // move was the last, whether another hand opened it again, and the last work
+  // the rule had read when it moved the card to To do.
   type Card = { turn: int, col: str, last: str, reopened: bool, parked: int }
   // The device record: the first and the last working turn of the piece of work,
   // and how far the transcript was read.
@@ -301,7 +301,8 @@ module machine {
       if (h.piece.first == 0 or at == 0) boardStays
       else all {
         cards' = cards.set(at, if (moves) {
-          ...card, col: target, last: "rule", parked: if (target == "todo") len else card.parked,
+          ...card, col: target, last: "rule",
+          parked: if (target == "todo") h.worked else card.parked,
         } else card),
         close' = if (moves and target == "done")
           { made: true, work: h.truth, dirty: dirty, landed: since, over: h.reallyOver } else close,
