@@ -26,7 +26,7 @@
  */
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 import {
   HOST_FILE_WRITE,
@@ -220,9 +220,12 @@ export const aiderAdapter: InstallAdapter = {
     const sidecar = resolveSidecarPath(env, opts);
     const raw = readHostFile(conf);
     const part = blockPart(blockText(raw), sidecar);
+    const stored = readManifest(env.vault).installs[TARGET];
     if (!opts.force && partEdited(env.vault, TARGET, vaultOf(part.present, env), part)) {
-      throw keptByUser(TARGET, [conf]);
+      throw keptByUser(TARGET, stored !== undefined, [conf]);
     }
+    // Markers that do not match are refused here, before the first write.
+    const next = part.present === part.next ? raw : insertManagedBlock(raw, part.next);
 
     let steps = 0;
     let copy: string | null = null;
@@ -232,13 +235,11 @@ export const aiderAdapter: InstallAdapter = {
       atomicWriteFileSync(sidecar, context);
       steps += 1;
     }
-    if (!opts.dryRun && part.present !== part.next) {
-      const next = insertManagedBlock(raw, part.next);
+    if (!opts.dryRun && next !== raw) {
       copy = replaceHostFile(conf, next, { ...HOST_FILE_WRITE, expectBefore: raw });
       steps += 1;
     }
 
-    const stored = readManifest(env.vault).installs[TARGET];
     const manifest: ManifestEntry = {
       target: TARGET,
       applied_at: steps === 0 && stored ? stored.applied_at : env.now.toISOString(),
@@ -262,10 +263,9 @@ export const aiderAdapter: InstallAdapter = {
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
     assertManifestWritable(env.vault, opts);
     const stored = readManifest(env.vault).installs[TARGET];
-    // Prefer the config path recorded at install time. `AIDER_CONFIG`
-    // or `cwd` can change between install and uninstall, and
-    // `resolveConfPath(env)` would then return a different file.
-    const conf = stored?.config_path ?? resolveConfPath(env);
+    // `AIDER_CONFIG` or `cwd` can change between install and uninstall, so
+    // the recorded file counts while the block there is the one of Aider.
+    const conf = resolveConfPath({ ...env, recordedFiles: true });
     const skipped: Array<readonly [string, string]> = [];
     const removed_paths: string[] = [];
     let copy: string | null = null;
@@ -278,6 +278,7 @@ export const aiderAdapter: InstallAdapter = {
         "o2b uninstall --target aider --apply --force-from-snippet",
       );
     }
+    const sidecar = resolveSidecarPath(env, opts);
 
     // Remove managed block from conf file
     if (hostFileExists(conf)) {
@@ -296,15 +297,16 @@ export const aiderAdapter: InstallAdapter = {
 
     const copies = copy === null ? [] : [copy];
     namingCopies(TARGET, copies, () => {
-      // Remove sidecar file
-      const sidecarTargets = stored?.owned_paths ?? [resolveSidecarPath(env, {})];
-      for (const t of sidecarTargets) {
-        if (existsSync(t)) {
-          if (!opts.dryRun) rmSync(t, { force: true });
-          removed_paths.push(t);
-        } else {
-          skipped.push([t, "sidecar file no longer present"]);
-        }
+      if (existsSync(sidecar)) {
+        if (!opts.dryRun) rmSync(sidecar, { force: true });
+        removed_paths.push(sidecar);
+      } else {
+        skipped.push([sidecar, "sidecar file no longer present"]);
+      }
+      const recorded = [stored?.config_path ?? conf, ...(stored?.owned_paths ?? [])];
+      for (const path of recorded) {
+        if ([conf, sidecar].some((own) => resolve(own) === resolve(path))) continue;
+        skipped.push([path, "recorded, but not a file of ours for Aider here; left as it is"]);
       }
       if (!opts.dryRun) removeEntry(env.vault, TARGET);
     });

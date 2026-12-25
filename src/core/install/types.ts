@@ -303,18 +303,28 @@ export function namingCopies<T>(target: string, copies: ReadonlyArray<string>, r
   }
 }
 
-/** The refusal of an update or an install that names the files it keeps; `copies` are of others it wrote. */
+/**
+ * The refusal of an update or an install that names the files it keeps.
+ * `recorded` says whether an install of the target is on record, and
+ * `copies` are of other files it wrote.
+ */
 export function keptByUser(
   target: InstallTargetId,
+  recorded: boolean,
   files: ReadonlyArray<string>,
   copies?: ReadonlyArray<string>,
 ): InstallError {
+  const how = recorded
+    ? "hand-edited after the last install: our entry there was changed or removed"
+    : "hand-edited: our entry there is not as an install writes it";
+  const uninstall =
+    `o2b uninstall --target ${target} --apply` + (recorded ? "" : " --force-from-snippet");
   return new InstallError(
-    `${target}: ${files.join(" and ")} ${files.length > 1 ? "appear" : "appears"} hand-edited ` +
-      "after the last install: our entry there was changed or removed. Refusing to overwrite.",
+    `${target}: ${files.join(" and ")} ${files.length > 1 ? "appear" : "appears"} ${how}. ` +
+      "Refusing to overwrite.",
     target,
     "user-modified-block",
-    `re-run with --force to overwrite, or run \`o2b uninstall --target ${target} --apply\` first`,
+    `re-run with --force to overwrite, or run \`${uninstall}\` first`,
     copies,
   );
 }

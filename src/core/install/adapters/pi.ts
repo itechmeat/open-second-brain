@@ -16,6 +16,9 @@
  *   1. `opts.piSkillDir` → `<piSkillDir>/brain-memory`
  *   2. `PI_HOME` env var → `<PI_HOME>/skills/brain-memory`
  *   3. `~/.pi/skills/brain-memory`
+ *
+ * A folder there, or a link that leads out of our package, is the user's:
+ * it is kept and named, and only an install with `--force` replaces it.
  */
 
 import { basename, dirname, join, resolve } from "node:path";
@@ -24,6 +27,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   readlinkSync,
   rmSync,
   symlinkSync,
@@ -58,7 +62,7 @@ function repoRoot(): string {
   return resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 }
 
-function resolveSourcePath(opts: ApplyOpts): string {
+function resolveSourcePath(opts: { readonly piSkillSource?: string } = {}): string {
   if (opts.piSkillSource) return opts.piSkillSource;
   const envRoot = envValue(process.env, "O2B_PLUGIN_ROOT");
   if (envRoot) return join(envRoot, "skills", "brain-memory");
@@ -88,9 +92,39 @@ function lstatOrNull(p: string): Stats | null {
   }
 }
 
+/**
+ * Where the link at `path` leads, when that is not the skill of a package of
+ * ours. One to a package that is gone since is ours still.
+ */
+function foreignLink(path: string): string | null {
+  const leads = resolve(dirname(path), readlinkSync(path));
+  if (leads === resolve(resolveSourcePath())) return null;
+  const root = dirname(dirname(leads));
+  if (leads !== join(root, "skills", "brain-memory")) return leads;
+  if (!existsSync(leads)) return null;
+  try {
+    const { name } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    return name === "open-second-brain" ? null : leads;
+  } catch {
+    return leads;
+  }
+}
+
 function ensureParent(target: string): void {
   const parent = dirname(target);
   if (!existsSync(parent)) mkdirSync(parent, { recursive: true });
+}
+
+/** Undo the move of what stood at `target` after `failed`, which stays the error either way. */
+function putBack(aside: string, target: string, failed: Error): void {
+  try {
+    renameWithRetry(aside, target);
+  } catch {
+    const message = `${failed.message}; what stood at ${target} is kept at ${aside}`;
+    const error = new InstallError(message, TARGET, "other", undefined, [aside]);
+    error.cause = failed;
+    throw error;
+  }
 }
 
 export const piAdapter: InstallAdapter = {
@@ -109,6 +143,15 @@ export const piAdapter: InstallAdapter = {
         status: "drift",
         configPath: path,
         notes: ["path exists but is not a symlink"],
+      };
+    }
+    const foreign = foreignLink(path);
+    if (foreign !== null) {
+      return {
+        target: TARGET,
+        status: TARGET in readManifest(env.vault).installs ? "drift" : "not-installed",
+        configPath: path,
+        notes: [`${path} leads to ${foreign}, not to the skill of Open Second Brain`],
       };
     }
     return { target: TARGET, status: "installed", configPath: path, notes: [] };
@@ -144,6 +187,7 @@ export const piAdapter: InstallAdapter = {
     }
 
     const stat = lstatOrNull(target);
+    let foreign: string | null = null;
     if (stat) {
       if (stat.isSymbolicLink()) {
         // Resolve the link target relative to the symlink's directory so
@@ -158,6 +202,16 @@ export const piAdapter: InstallAdapter = {
           if (!opts.dryRun) recordEntry(env, manifest);
           return { target: TARGET, manifest, steps_executed: 0 };
         }
+        foreign = foreignLink(target);
+        if (foreign !== null && !opts.force) {
+          throw new InstallError(
+            `pi: ${target} leads to ${foreign}, not to the skill of Open Second Brain; ` +
+              "refusing to replace the link",
+            TARGET,
+            "user-modified-block",
+            "re-run with --force to replace the link, or remove it first",
+          );
+        }
       } else if (!opts.force) {
         throw new InstallError(
           `pi: target ${target} exists and is not a symlink; refusing to clobber`,
@@ -171,16 +225,17 @@ export const piAdapter: InstallAdapter = {
     const copies: string[] = [];
     if (!opts.dryRun) {
       ensureParent(target);
-      // Pi takes every folder of its skill directory for a skill, so what
-      // stood here goes beside that directory.
+      // Pi takes every folder of its skill directory for a skill, so a folder
+      // that stood here goes beside that directory. An old link is deleted below.
       const beside = join(dirname(dirname(target)), basename(target));
-      const aside = stat && moveAside(target, beside);
+      const aside = stat && moveAside(target, stat.isSymbolicLink() ? target : beside);
       try {
         symlinkSync(source, target);
       } catch (err) {
-        if (aside !== null) renameWithRetry(aside, target);
+        if (aside !== null) putBack(aside, target, err as Error);
         throw err;
       }
+      if (foreign !== null) opts.stderr.write(`pi: ${target} led to ${foreign} before\n`);
       // An old link holds nothing; a folder is the user's own.
       if (aside !== null && stat!.isSymbolicLink()) rmSync(aside, { force: true });
       else if (aside !== null) copies.push(aside);
@@ -202,8 +257,8 @@ export const piAdapter: InstallAdapter = {
     const skipped: Array<readonly [string, string]> = [];
     const removed_paths: string[] = [];
 
-    const targets = stored?.owned_paths ?? [];
-    if (targets.length === 0 && !opts.fromSnippet) {
+    const recorded = stored?.owned_paths ?? [];
+    if (recorded.length === 0 && !opts.fromSnippet) {
       throw new InstallError(
         "pi: no install manifest entry found",
         TARGET,
@@ -211,20 +266,19 @@ export const piAdapter: InstallAdapter = {
         "o2b uninstall --target pi --apply --force-from-snippet",
       );
     }
-    const list = targets.length > 0 ? targets : [targetPathFromEnvOnly(env)];
-
-    for (const t of list) {
-      const stat = lstatOrNull(t);
-      if (!stat) {
-        skipped.push([t, "not present"]);
-        continue;
-      }
-      if (!stat.isSymbolicLink()) {
-        skipped.push([t, "not a symlink — refusing to remove"]);
-        continue;
-      }
-      if (!opts.dryRun) rmSync(t, { force: true });
-      removed_paths.push(t);
+    const target = resolveTargetPath(env, opts);
+    const stat = lstatOrNull(target);
+    const foreign = stat?.isSymbolicLink() ? foreignLink(target) : null;
+    if (!stat) skipped.push([target, "not present"]);
+    else if (!stat.isSymbolicLink()) skipped.push([target, "not a symlink — refusing to remove"]);
+    else if (foreign !== null) skipped.push([target, `leads to ${foreign}; left as it is`]);
+    else {
+      if (!opts.dryRun) rmSync(target, { force: true });
+      removed_paths.push(target);
+    }
+    for (const path of recorded) {
+      if (resolve(path) === resolve(target)) continue;
+      skipped.push([path, "recorded, but not where Pi has the skill here; left as it is"]);
     }
     if (!opts.dryRun) removeEntry(env.vault, TARGET);
     return { target: TARGET, removed_keys: [], removed_paths, skipped };
@@ -248,6 +302,15 @@ export const piAdapter: InstallAdapter = {
         status: "drift",
         details: [stat ? `${path} is not a symlink` : `${path} not present`],
         fix_hint: "o2b install --target pi --apply",
+      };
+    }
+    const foreign = foreignLink(path);
+    if (foreign !== null) {
+      return {
+        target: TARGET,
+        status: "drift",
+        details: [`${path} leads to ${foreign}, not to the skill of Open Second Brain`],
+        fix_hint: "o2b install --target pi --apply --force",
       };
     }
     const linkTarget = readlinkSync(path);

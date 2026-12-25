@@ -29,6 +29,7 @@ import {
   isThere,
   mergeMcpServers,
   naming,
+  parseRoot,
   plainEntries,
   removeMcpServers,
   serversIn,
@@ -130,19 +131,6 @@ function expectedPayloadForSpec(spec: JsonMcpAdapterSpec, env: InstallEnv): McpP
   return identifyPayload(spec, expectedPayloadFromEnv(env, spec.target));
 }
 
-/** The object in the text of a config file, for a preview; null when it is none. */
-function parseJsonObject(raw: string): Record<string, unknown> | null {
-  const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
-  if (text.trim().length === 0) return {};
-  try {
-    const parsed = JSON.parse(text);
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Redact one side of the plan diff before it renders. The consent
  * preview must never carry a secret VALUE from the surrounding config:
@@ -155,9 +143,7 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
  * only: `apply` keeps writing the untouched bytes.
  */
 function redactDiffSide(text: string): string {
-  const parsed = parseJsonObject(text);
-  if (parsed === null) return text;
-  return JSON.stringify(redactStructured(parsed).value, null, 2);
+  return JSON.stringify(redactStructured(parseRoot(text)).value, null, 2);
 }
 
 /**
@@ -278,8 +264,9 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const servers = naming(path, () => serversIn(raw, spec));
       const part = entriesPart(ENTRIES, servers, payload, spec);
       const named = vaultNamedBy(Object.values(plainEntries(servers, spec)));
+      const existing = readManifest(env.vault).installs[spec.target];
       if (!opts.force && partEdited(env.vault, spec.target, named, part)) {
-        throw keptByUser(spec.target, [path]);
+        throw keptByUser(spec.target, existing !== undefined, [path]);
       }
 
       const merged = mergeMcpServers(raw, payload, spec);
@@ -289,7 +276,6 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         : replaceHostFile(path, merged, { ...HOST_FILE_WRITE, expectBefore: raw });
       const copies = copy === null ? [] : [copy];
 
-      const existing = readManifest(env.vault).installs[spec.target];
       const manifest: ManifestEntry = {
         target: spec.target,
         // The moment of the last write, which a run that writes nothing leaves.
@@ -339,7 +325,10 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         ? null
         : replaceHostFile(path, next, { ...HOST_FILE_WRITE, expectBefore: raw });
       const copies = copy === null ? [] : [copy];
-      removed_keys.push(`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`);
+      const were = next === raw ? null : serversIn(raw, spec);
+      for (const key of [O2B_KEY_FULL, O2B_KEY_WRITER]) {
+        if (were !== null && Object.hasOwn(were, key)) removed_keys.push(`${topKey}.${key}`);
+      }
       if (!opts.dryRun) {
         namingCopies(spec.target, copies, () => removeEntry(env.vault, spec.target));
       }
@@ -384,11 +373,13 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
           fix_hint: null,
         };
       }
-      const drift = (detail: string): VerifyResult => ({
+      const drift = (detail: string, edited = false): VerifyResult => ({
         target: spec.target,
         status: "drift",
         details: [detail],
-        fix_hint: spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`,
+        fix_hint:
+          (spec.fixHintForDrift ?? `o2b install --target ${spec.target} --apply`) +
+          (edited ? " --force" : ""),
       });
       if (!isThere(path)) return drift(`config file missing: ${path}`);
       const found = serversOnDisk(spec, path);
@@ -396,12 +387,15 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const missing = [O2B_KEY_FULL, O2B_KEY_WRITER].filter(
         (key) => !Object.hasOwn(found.servers, key),
       );
-      if (missing.length > 0) {
-        return drift(missing.map((key) => `${key} key missing`).join("; "));
-      }
       const part = entriesPart(ENTRIES, found.servers, expectedPayloadForSpec(spec, env), spec);
+      const named = vaultNamedBy(Object.values(plainEntries(found.servers, spec)));
+      // What an install without --force refuses.
+      const edited = partEdited(env.vault, spec.target, named, part);
+      if (missing.length > 0) {
+        return drift(missing.map((key) => `${key} key missing`).join("; "), edited);
+      }
       if (part.present !== part.next) {
-        return drift(`${path}: O2B keys differ from canonical payload`);
+        return drift(`${path}: O2B keys differ from canonical payload`, edited);
       }
       // The config matches. What that is EVIDENCE of depends on the host,
       // and the fact table is what decides: a target whose `RUNTIME_FACTS`

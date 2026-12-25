@@ -26,6 +26,7 @@ import {
   saveLater,
   serversIn,
   setProgram,
+  uninstall,
   update,
   usersFile,
   variables,
@@ -281,6 +282,50 @@ describe("Aider", () => {
     expect(update("aider", { ...then(), cwd: project }).status).toBe("applied");
     expect(read(file())).toContain(context(place.vault));
     expect(read(join(project, ".aider.conf.yml"))).toBe(mine);
+  });
+});
+
+describe("what is said of an entry", () => {
+  const file = () => join(place.home, ".cursor", "mcp.json");
+  const edit = (change: Parameters<typeof editServers>[2]) =>
+    editServers(file(), ["mcpServers"], change);
+  beforeEach(() => void install("cursor", then()));
+
+  test("an uninstall names the entries that were there and no other", () => {
+    edit((ours) => delete ours[WRITER]);
+    expect(uninstall("cursor", then()).removed_keys).toEqual([`mcpServers.${FULL}`]);
+    install("cursor", then());
+    edit((ours) => (delete ours[WRITER], delete ours[FULL]));
+    expect(uninstall("cursor", then()).removed_keys).toEqual([]);
+  });
+
+  test("the repair of an entry the user changed says --force, that of a stale one does not", () => {
+    const plain = "o2b install --target cursor --apply";
+    expect(verify("cursor", since()).fix_hint).toBe(plain);
+    edit((ours) => setProgram(ours[FULL]!, PROXY));
+    expect(verify("cursor", then()).fix_hint).toBe(`${plain} --force`);
+    edit((ours) => delete ours[FULL]);
+    expect(verify("cursor", then()).fix_hint).toBe(`${plain} --force`);
+    edit((ours) => delete ours[WRITER]);
+    expect(verify("cursor", then()).fix_hint).toBe(plain);
+  });
+
+  test("without a record no install and no uninstall that needs one is spoken of", () => {
+    edit((ours) => setProgram(ours[FULL]!, PROXY));
+    expect(update("cursor", then())).toMatchObject({
+      error: expect.stringContaining("after the last install"),
+      hint: expect.stringMatching(/`o2b uninstall --target cursor --apply` first$/),
+    });
+    forget(place.vault, "cursor", "record");
+    const kept = update("cursor", then());
+    expect(kept).toMatchObject({
+      ...KEPT,
+      hint: expect.stringMatching(
+        /`o2b uninstall --target cursor --apply --force-from-snippet` first$/,
+      ),
+    });
+    expect(kept.error).toContain("hand-edited");
+    expect(kept.error).not.toContain("last install");
   });
 });
 

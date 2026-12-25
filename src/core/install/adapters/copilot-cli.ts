@@ -30,9 +30,9 @@
  * words - see the note that used to be blanket in `_json-mcp.ts`.
  */
 
-import { callerSpawnEnv } from "../../runtime/index.ts";
+import { callerEnv } from "../../runtime/index.ts";
 import { INSTALL_TARGET_ID } from "../../paths/index.ts";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { HOST_FILE_WRITE, hostFileExists, readHostFile, replaceHostFile } from "../../fs-atomic.ts";
 import {
@@ -165,8 +165,7 @@ const defaultRunner: CopilotRunner = {
         stderr: "pipe",
         // The path `run` starts it from, which may have changed since this
         // process began; the session's in the shared MCP process.
-        env: { ...process.env },
-        ...callerSpawnEnv(),
+        env: { ...callerEnv() },
       });
       return r.exitCode === 0;
     } catch {
@@ -291,8 +290,9 @@ function applyViaFile(env: InstallEnv, payload: McpPayload, opts: ApplyOpts): Ap
   const servers = naming(path, () => serversIn(raw));
   const part = entriesPart(ENTRIES, servers, payload, ENTRY_FORM);
   const named = vaultNamedBy(Object.values(plainEntries(servers, ENTRY_FORM)));
+  const stored = readManifest(env.vault).installs[TARGET];
   if (!opts.force && partEdited(env.vault, TARGET, named, part)) {
-    throw keptByUser(TARGET, [path]);
+    throw keptByUser(TARGET, stored !== undefined, [path]);
   }
   const merged = mergeMcpServers(raw, payload, ENTRY_FORM);
   const changed = merged !== raw;
@@ -301,7 +301,6 @@ function applyViaFile(env: InstallEnv, payload: McpPayload, opts: ApplyOpts): Ap
     copy = replaceHostFile(path, merged, { ...HOST_FILE_WRITE, expectBefore: raw });
     opts.stderr.write(`copilot-cli: wrote MCP config to ${path} (file-fallback mode)\n`);
   }
-  const stored = readManifest(env.vault).installs[TARGET];
   return {
     target: TARGET,
     manifest: {
@@ -342,12 +341,8 @@ function uninstallViaCli(env: InstallEnv): {
 function uninstallViaFile(
   env: InstallEnv,
   dryRun: boolean,
-  storedPath?: string | null,
 ): { path: string; touched: boolean; copy: string | null } {
-  // Prefer the path recorded at install time; only fall back to env-derived
-  // resolution when the manifest entry didn't carry one. This keeps
-  // uninstall deterministic across XDG_CONFIG_HOME / HOME changes.
-  const path = storedPath ?? fallbackPath(env);
+  const path = fallbackPath(env);
   if (!hostFileExists(path)) return { path, touched: false, copy: null };
   const current = readHostFile(path);
   const next = naming(path, () => removeMcpServers(current));
@@ -367,8 +362,10 @@ export const copilotCliAdapter: InstallAdapter = {
 
   detect(env: InstallEnv): DetectResult {
     const cliAvailable = activeRunner.available();
+    let answered = false;
     if (cliAvailable) {
       const lst = activeRunner.list(env);
+      answered = lst.ok;
       if (lst.ok) {
         const has = (n: string) => lst.names.includes(n);
         if (has(O2B_KEY_FULL) && has(O2B_KEY_WRITER)) {
@@ -392,7 +389,10 @@ export const copilotCliAdapter: InstallAdapter = {
     const fb = fallbackPath(env);
     const found = serversOnDisk(ENTRY_FORM, fb);
     if ("problem" in found) {
-      return { target: TARGET, status: "drift", configPath: fb, notes: [found.problem] };
+      // The CLI has neither and no record names this host: it was never registered.
+      const unknown = answered && !(TARGET in readManifest(env.vault).installs);
+      const status = unknown ? "not-installed" : "drift";
+      return { target: TARGET, status, configPath: fb, notes: [found.problem] };
     }
     const present = SERVER_NAMES.filter((name) => Object.hasOwn(found.servers, name));
     if (present.length > 0) {
@@ -414,6 +414,15 @@ export const copilotCliAdapter: InstallAdapter = {
 
   plan(payload: McpPayload, env: InstallEnv): InstallPlan {
     void payload;
+    const file = serversOnDisk(ENTRY_FORM, fallbackPath(env));
+    if ("problem" in file) {
+      const preview = `nothing is changed: ${file.problem}`;
+      return {
+        target: TARGET,
+        steps: [{ kind: "json-merge", path: fallbackPath(env), preview }],
+        postNotes: activeRunner.available() ? ["copilot CLI present"] : [],
+      };
+    }
     if (usesCli(env)) {
       return {
         target: TARGET,
@@ -468,8 +477,11 @@ export const copilotCliAdapter: InstallAdapter = {
       // The CLI names what it has and not what it says: one of the two gone
       // is the only change by hand that can be seen.
       if (recorded && !opts.force && activeRunner.list(env).names.length === 1) {
-        throw keptByUser(TARGET, ["the registry of the copilot CLI"]);
+        throw keptByUser(TARGET, recorded, ["the registry of the copilot CLI"]);
       }
+      // The CLI takes away what it has before it registers anew, and the file
+      // is the way out when it refuses: one of no use stops the run before that.
+      applyViaFile(env, payload, { ...opts, dryRun: true });
       if (opts.dryRun || applyViaCli(env, payload, opts.stderr)) {
         result = {
           target: TARGET,
@@ -524,16 +536,19 @@ export const copilotCliAdapter: InstallAdapter = {
         failed = failures.length > 0;
       }
     } else {
-      const { path, touched, copy } = uninstallViaFile(
-        env,
-        opts.dryRun,
-        stored?.fallback_file ?? stored?.config_path ?? null,
-      );
+      const { path, touched, copy } = uninstallViaFile(env, opts.dryRun);
       if (copy !== null) copies.push(copy);
       if (touched) {
         removed_keys.push(`mcpServers.${O2B_KEY_FULL}`, `mcpServers.${O2B_KEY_WRITER}`);
       } else {
         skipped.push([path, "fallback file unchanged"]);
+      }
+      const recorded = stored?.fallback_file ?? stored?.config_path;
+      if (recorded && resolve(recorded) !== resolve(path)) {
+        skipped.push([
+          recorded,
+          "recorded, but not the file Copilot CLI reads here; left as it is",
+        ]);
       }
     }
     // Dropping the manifest entry after a FAILED removal makes the retry

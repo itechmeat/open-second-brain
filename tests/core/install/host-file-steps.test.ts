@@ -12,6 +12,7 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -107,6 +108,32 @@ describe("a step that fails after another one wrote", () => {
       unlock();
       expect(update("opencode", envAt(LATER)).status).toBe("applied");
       expect(verify("opencode", envAt(LATER)).status).toBe("ok");
+    },
+  );
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "opencode: the step that failed is the one named, when the record fails after it too",
+    () => {
+      install("opencode", envAt(THEN));
+      const plugin = join(PLUGINS(), readdirSync(PLUGINS())[0]!);
+      writeFileSync(plugin, "an older version");
+      const before = read(OPENCODE());
+      lock(PLUGINS());
+      lock(dirname(manifestOf(place.vault)));
+
+      const failed = update("opencode", envAt(SINCE));
+      expect(failed).toMatchObject({ status: "error", error: expect.stringContaining(plugin) });
+      expect(failed.copies!.map(read)).toEqual([before]);
+    },
+  );
+
+  test.each([false, true])(
+    "aider: markers that do not match are refused before the first write (dry run: %p)",
+    (dryRun) => {
+      put(at(".aider.conf.yml"), "# >>> open-second-brain managed >>>\nmodel: one\n");
+      const before = [treeOf(place.home), treeOf(place.vault)];
+      expect(() => install("aider", envAt(THEN), { dryRun })).toThrow("without matching end");
+      expect([treeOf(place.home), treeOf(place.vault)]).toEqual(before);
     },
   );
 
@@ -216,6 +243,15 @@ describe("a file that cannot be read", () => {
     },
   );
 
+  test.skipIf(IS_WINDOWS)("opencode: the check and the list say why", () => {
+    install("opencode", envAt(THEN));
+    unreachable(OPENCODE());
+    const { details } = verify("opencode", envAt(THEN));
+    expect(details.join()).toContain(OPENCODE());
+    expect(details.join()).not.toContain("parseable");
+    expect(defaultRegistry.get("opencode")!.detect(envAt(THEN)).notes).toEqual([...details]);
+  });
+
   const TEXTS: Readonly<Record<string, readonly [string[], string]>> = {
     ...Object.fromEntries(JSON_HOSTS.map((host) => [host.target, [[...host.file], "{}\n"]])),
     opencode: [[".config", "opencode", "opencode.json"], "{}\n"],
@@ -278,6 +314,66 @@ describe("a key of the host", () => {
     expect(servers[FULL]).not.toHaveProperty("enabled");
     expect(servers[WRITER]).toMatchObject({ timeout: { startup: 1 }, disabled: false });
   });
+});
+
+describe("what stands in and below a table of ours", () => {
+  const CODEX = () => at(".codex", "config.toml");
+  const TOML_HOSTS = [
+    ["codex", CODEX],
+    ["grok", GROK],
+  ] as const;
+  const serversOf = (text: string) =>
+    (Bun.TOML.parse(text) as { mcp_servers?: Record<string, Entry> }).mcp_servers ?? {};
+
+  const HEADERS = [
+    `[mcp_servers.${FULL}] # the brain`,
+    `[ mcp_servers . "${FULL}" ]`,
+    `[mcp_servers.'${FULL}']`,
+  ];
+  test.each(TOML_HOSTS.flatMap(([target, file]) => HEADERS.map((h) => [target, h, file] as const)))(
+    "%s: a table whose header reads %s is ours",
+    (target, header, file) => {
+      install(target, envAt(THEN));
+      const text = saveLater(file(), read(file()).replace(`[mcp_servers.${FULL}]`, header));
+      expect(update(target, envAt(SINCE))).toMatchObject({ kind: "user-modified-block" });
+      expect(read(file())).toBe(text);
+      expect(update(target, envAt(SINCE), true).status).toBe("applied");
+      expect(Object.keys(serversOf(read(file())))).toEqual([FULL, WRITER]);
+      saveLater(file(), read(file()).replace(`[mcp_servers.${FULL}]`, header));
+      uninstall(target, envAt(SINCE));
+      expect(serversOf(read(file()))).toEqual({});
+    },
+  );
+
+  test.each(TOML_HOSTS)("%s: an uninstall takes the tables below ours away too", (target, file) => {
+    install(target, envAt(THEN));
+    const team = '# keep: the server of my team\n[mcp_servers.team]\ncommand = "x"\n';
+    const tools = `[mcp_servers.${FULL}.tools.brain_search]\napproval_mode = "prompt"\n`;
+    saveLater(file(), `${read(file())}\n${tools}\n${team}`);
+    uninstall(target, envAt(THEN));
+    expect(read(file()).trimStart()).toBe(team);
+  });
+
+  test.each(["mcp", "mcp.servers"])(
+    "opencode: a comment in an entry is an edit where the entry is to be written again (%s)",
+    (key) => {
+      const file = at(".config", "opencode", "opencode.jsonc");
+      const servers = key
+        .split(".")
+        .toReversed()
+        .reduce<Entry>((inner, name) => ({ [name]: inner }), {});
+      put(file, `// mine\n${JSON.stringify(servers, null, 2)}\n`);
+      install("opencode", envAt(THEN));
+      const note = "// off until the audit is done, ask Ann";
+      const text = saveLater(file, read(file).replace(/"type": ?"local"/, `${note}\n$&`));
+      expect(text).toContain(note);
+      expect(update("opencode", envAt(THEN)).status).toBe("up-to-date");
+      expect(update("opencode", envAt(SINCE))).toMatchObject({ kind: "user-modified-block" });
+      expect(read(file)).toBe(text);
+      expect(update("opencode", envAt(SINCE), true).status).toBe("applied");
+      expect(read(file)).toStartWith("// mine\n");
+    },
+  );
 });
 
 describe("what the user took out", () => {
@@ -368,6 +464,39 @@ describe("the file a record names", () => {
     expect(update("copilot-cli", envAt(SINCE)).status).toBe("applied");
     expect(read(other)).toBe(text);
     expect(verify("copilot-cli", envAt(SINCE)).details[0]).toContain(at(...host!.file));
+
+    record("copilot-cli", { config_path: other, fallback_file: other });
+    const { skipped } = uninstall("copilot-cli", envAt(SINCE));
+    expect(read(other)).toBe(text);
+    expect(skipped.map(([path]) => path)).toEqual([other]);
+    expect(serversIn(at(...host!.file), host!.servers)).toEqual({});
+  });
+
+  test("aider: an uninstall takes away its own block and context file and no other", () => {
+    install("aider", envAt(THEN));
+    const [conf, notes] = [at(".codex", "config.toml"), at("notes.md")];
+    const block =
+      "# >>> open-second-brain managed >>>\ndeny = true\n# <<< open-second-brain managed <<<\n";
+    put(conf, block);
+    put(notes, "mine\n");
+    record("aider", { config_path: conf, owned_paths: [notes] });
+    const { skipped, removed_paths } = uninstall("aider", envAt(THEN));
+    expect([read(conf), read(notes)]).toEqual([block, "mine\n"]);
+    expect(skipped.map(([path]) => path)).toEqual([conf, notes]);
+    expect(removed_paths).toEqual([join(place.vault, ".open-second-brain", "aider-context.md")]);
+    expect(read(at(".aider.conf.yml"))).not.toContain("aider-context.md");
+  });
+
+  test.skipIf(IS_WINDOWS)("pi: an uninstall takes away its own link and no other", () => {
+    install("pi", envAt(THEN));
+    const other = at("bin", "tool");
+    mkdirSync(dirname(other), { recursive: true });
+    symlinkSync(place.vault, other);
+    record("pi", { owned_paths: [other] });
+    const { skipped, removed_paths } = uninstall("pi", envAt(THEN));
+    expect(lstatSync(other).isSymbolicLink()).toBe(true);
+    expect(skipped.map(([path]) => path)).toEqual([other]);
+    expect(removed_paths).toEqual([at(".pi", "skills", "brain-memory")]);
   });
 
   function record(target: string, over: Entry): void {
@@ -405,6 +534,79 @@ describe("the skill folder of Pi", () => {
       expect(dirname(copies![0]!)).toBe(at(".pi"));
     },
   );
+
+  /** A folder of skills in the home of the user, of the package `name` if one is given. */
+  function skillOf(folder: string, name?: string): string {
+    if (name !== undefined) put(at(folder, "package.json"), JSON.stringify({ name }));
+    put(at(folder, "skills", "brain-memory", "SKILL.md"), "mine\n");
+    return at(folder, "skills", "brain-memory");
+  }
+  function link(to: string): string {
+    rmSync(SKILL(), { force: true });
+    mkdirSync(dirname(SKILL()), { recursive: true });
+    symlinkSync(to, SKILL());
+    return to;
+  }
+  const FOREIGN = [
+    ["a folder of the user", () => skillOf("mine")],
+    ["another package", () => skillOf("fork", "my-brain")],
+    ["a folder that is away", () => at("usb", "my-skill")],
+  ] as const;
+
+  test.skipIf(IS_WINDOWS).each(FOREIGN)("a link to %s stays, and is named", (_name, target) => {
+    const to = link(target());
+    expect(update("pi", envAt(THEN)).status).toBe("skipped");
+    expect(() => install("pi", envAt(THEN))).toThrow(to);
+    install("pi", envAt(THEN), { force: true });
+    expect(readlinkSync(SKILL())).not.toBe(to);
+    link(to);
+    expect(update("pi", envAt(THEN))).toMatchObject({
+      kind: "user-modified-block",
+      error: expect.stringContaining(to),
+    });
+    expect(uninstall("pi", envAt(THEN)).skipped).toEqual([[SKILL(), expect.stringContaining(to)]]);
+    expect(readlinkSync(SKILL())).toBe(to);
+  });
+
+  test.skipIf(IS_WINDOWS).each([
+    ["an earlier package of ours", () => skillOf("before", "open-second-brain")],
+    ["one that is gone since", () => at("before", "skills", "brain-memory")],
+  ])("a link to %s is written again", (_name, target) => {
+    install("pi", envAt(THEN));
+    const to = link(target());
+    expect(update("pi", envAt(THEN)).status).toBe("applied");
+    expect(readlinkSync(SKILL())).not.toBe(to);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("an old link is replaced within its own folder", () => {
+    install("pi", envAt(THEN));
+    const to = link(at("before", "skills", "brain-memory"));
+    lock(at(".pi"));
+    expect(update("pi", envAt(THEN)).status).toBe("applied");
+    expect(readlinkSync(SKILL())).not.toBe(to);
+    expect(readdirSync(dirname(SKILL()))).toEqual(["brain-memory"]);
+  });
+
+  test("is named where it is when it cannot be put back, beside what failed first", () => {
+    put(join(SKILL(), "SKILL.md"), "mine\n");
+    const real = { ...fs };
+    const refuse = () => {
+      real.writeFileSync(SKILL(), "of another program");
+      throw new Error("EPERM: operation not permitted, symlink");
+    };
+    mock.module("node:fs", () => ({ ...real, default: real, symlinkSync: refuse }));
+    let failed: Partial<Error & { copies: string[] }> = {};
+    try {
+      install("pi", envAt(THEN), { force: true });
+    } catch (exc) {
+      failed = exc as typeof failed;
+    } finally {
+      mock.module("node:fs", () => real);
+    }
+    expect(failed.message).toContain("EPERM: operation not permitted, symlink");
+    expect(failed.copies!.map((copy) => read(join(copy, "SKILL.md")))).toEqual(["mine\n"]);
+    expect(failed.message).toContain(failed.copies![0]!);
+  });
 
   test("stays when no link can be made in its place", () => {
     put(join(SKILL(), "SKILL.md"), "mine\n");

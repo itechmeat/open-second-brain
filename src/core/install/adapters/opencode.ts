@@ -20,11 +20,12 @@
  * install can never report drift against itself. Files bearing JSONC
  * syntax (comments or trailing commas) are edited through the vendored
  * token-offset editor (`../jsonc.ts`) so operator comments survive
- * byte-for-byte; plain JSON at the V1 shape goes through the shared merge
- * of `../json-merge.ts`. When only `opencode.jsonc` exists it is the
- * resolved config path; when both (or neither) exist, `opencode.json`
- * wins, so a fresh install still creates the V1 file both host
- * generations read.
+ * byte-for-byte. One inside an entry of ours would go with the entry, so
+ * a stale entry with one counts as changed by hand. Plain JSON at the V1
+ * shape goes through the shared merge of `../json-merge.ts`. When only
+ * `opencode.jsonc` exists it is the resolved config path; when both (or
+ * neither) exist, `opencode.json` wins, so a fresh install still creates
+ * the V1 file both host generations read.
  *
  * An existing healthy top-level registration is NOT migrated by itself
  * when `mcp.servers` appears: V2 hosts keep reading a legacy declaration.
@@ -52,6 +53,7 @@ import {
 import { createJsonMcpAdapter } from "./_json-mcp.ts";
 import {
   JsoncEditError,
+  hasCommentInside,
   hasJsoncSyntax,
   parseJsoncObject,
   removeJsoncEntry,
@@ -443,7 +445,7 @@ function verifyConfig(env: InstallEnv, state: ConfigState): VerifyResult {
     return {
       target: "opencode",
       status: "drift",
-      details: [`config file is not parseable as JSON or JSONC: ${path}`],
+      details: [state.problem!.message],
       fix_hint: FIX_HINT,
     };
   }
@@ -599,7 +601,7 @@ function detectConfig({ path, ...state }: ConfigState): DetectResult {
       target: "opencode",
       status: "drift",
       configPath: path,
-      notes: ["config file is not parseable as JSON or JSONC"],
+      notes: [state.problem!.message],
     };
   }
   const shapePath = state.v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH;
@@ -757,15 +759,17 @@ export const opencodeAdapter = {
     const state = resolveConfigState(env);
     if (state.parsed === null) throw state.problem!;
     const old = readOldFile(env);
+    const stored = readManifest(env.vault).installs["opencode"];
     const payload = payloadForOpencode(rawPayload, env);
     const next = nextConfig(state, payload);
     const edited = opts.force
       ? { config: false, old: false }
-      : editedFiles(env, state, old, payload);
+      : editedFiles(env, state, old, payload, next);
     const ours = Object.keys(entriesRead(state)).length > 0;
     const kept = [...(edited.config ? [state.path] : []), ...(edited.old ? [old!.path] : [])];
     // Beside an edited old file only entries that are there already are written.
-    if (edited.config || (edited.old && !ours)) throw keptByUser(base.target, kept);
+    if (edited.config || (edited.old && !ours))
+      throw keptByUser(base.target, stored !== undefined, kept);
 
     const copies: string[] = [];
     let steps = 0;
@@ -781,7 +785,6 @@ export const opencodeAdapter = {
       steps += 1;
     };
     const plugin = pluginPath(env);
-    const stored = readManifest(env.vault).installs["opencode"];
     const shapePath = state.v2 ? V2_SHAPE_PATH : V1_SHAPE_PATH;
     const record = (): ManifestEntry => {
       const entry: ManifestEntry = {
@@ -808,12 +811,18 @@ export const opencodeAdapter = {
         replace(plugin, present ?? "", installedPluginContent(), {});
       } catch (exc) {
         // The entries are in place: the next run has to know them as ours.
-        if (steps > 0) record();
+        if (steps > 0) {
+          try {
+            record();
+          } catch {
+            // What failed first is the reason to name.
+          }
+        }
         throw exc;
       }
       return record();
     });
-    if (kept.length > 0) throw keptByUser(base.target, kept, copies);
+    if (kept.length > 0) throw keptByUser(base.target, stored !== undefined, kept, copies);
     return {
       target: "opencode",
       manifest,
@@ -890,12 +899,16 @@ export const opencodeAdapter = {
   },
 };
 
-/** Which of the two files hold entries of ours that were changed by hand. */
+/**
+ * Which of the two files hold entries of ours that were changed by hand.
+ * `next` is the text this version would give the settings file.
+ */
 function editedFiles(
   env: InstallEnv,
   state: ConfigState,
   old: OldFile | null,
   payload: McpPayload,
+  next: string,
 ): { readonly config: boolean; readonly old: boolean } {
   const named = namedVault(state, old);
   const edited = (
@@ -903,8 +916,13 @@ function editedFiles(
     block: Readonly<Record<string, unknown>> | null,
     form?: EntryForm,
   ) => partEdited(env.vault, base.target, named, entriesPart(name, block, payload, form));
+  const commented = () =>
+    [V2_SHAPE_PATH, V1_SHAPE_PATH].some((path) =>
+      OUR_KEYS.some((key) => hasCommentInside(state.raw, path, key)),
+    );
   return {
     config:
+      (state.jsonc && next !== state.raw && commented()) ||
       edited(ENTRIES, targetBlock(state), ENTRY_FORM) ||
       edited(ENTRIES, shadowedBlock(state), ENTRY_FORM),
     old: edited(OLD_FILE, old?.servers ?? null),

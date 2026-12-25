@@ -176,6 +176,42 @@ describe("copilot-cli adapter — the way the servers were registered", () => {
     expect(host.registered().toSorted()).toEqual(BOTH_KEYS);
   });
 
+  test.each([false, true])(
+    "through the CLI: a file that cannot be used stops the run before anything is removed (dry run: %p)",
+    (dryRun) => {
+      const host = fakeCopilotHost();
+      setCopilotRunner(host.runner);
+      apply();
+      host.calls.length = 0;
+      hosts.put(fallbackFile(), "{ broken");
+      const p = payload();
+      const plan = copilotCliAdapter.plan(p, env());
+      expect(plan.steps.map(({ preview }) => preview).join()).toContain(
+        `${fallbackFile()}: config file is not valid JSON`,
+      );
+      expect(() => copilotCliAdapter.apply(plan, p, env(), { ...applyOpts(), dryRun })).toThrow(
+        fallbackFile(),
+      );
+      expect(host.calls).toEqual([]);
+      expect(host.registered().toSorted()).toEqual(BOTH_KEYS);
+    },
+  );
+
+  test("a file that cannot be used is no installation where the CLI has none and none is recorded", () => {
+    const host = fakeCopilotHost();
+    setCopilotRunner(host.runner);
+    hosts.put(fallbackFile(), "{ broken");
+    expect(copilotCliAdapter.detect(env())).toMatchObject({
+      status: "not-installed",
+      notes: [expect.stringContaining(fallbackFile())],
+    });
+    hosts.put(fallbackFile(), "{}");
+    apply();
+    for (const name of BOTH_KEYS) host.runner.run(["mcp", "remove", name], env());
+    hosts.put(fallbackFile(), "{ broken");
+    expect(copilotCliAdapter.detect(env()).status).toBe("drift");
+  });
+
   test("in the file: they stay there when the CLI is installed later", () => {
     const host = fakeCopilotHost();
     setCopilotRunner({ ...host.runner, available: () => false });
