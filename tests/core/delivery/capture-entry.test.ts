@@ -420,6 +420,19 @@ describe("the settings of an entry", () => {
       ["another address", { ...service, OPEN_SECOND_BRAIN_EMBEDDING_BASE_URL: "http://localhost" }],
       ["another model", { ...service, OPEN_SECOND_BRAIN_EMBEDDING_MODEL: "other" }],
       ["another ranking", { ...service, OPEN_SECOND_BRAIN_SEARCH_RERANK_PROVIDER: "other" }],
+      ["open HTTP", { ...service, OPEN_SECOND_BRAIN_EMBEDDING_ALLOW_INSECURE_HTTP: "true" }],
+      [
+        "open HTTP for the ranking",
+        { ...service, OPEN_SECOND_BRAIN_SEARCH_RERANK_ALLOW_INSECURE_HTTP: "true" },
+      ],
+      [
+        "another address of the decision model",
+        { ...service, OPEN_SECOND_BRAIN_DECISION_MODEL_BASE_URL: "http://localhost" },
+      ],
+      [
+        "another provider of the decision model",
+        { ...service, OPEN_SECOND_BRAIN_DECISION_MODEL_ZEN_ID: "other" },
+      ],
       ["no key", { ...service, OPEN_SECOND_BRAIN_EMBEDDING_KEY: "" }],
     ])("a child of other words sends nothing: %s", (_case, own) => {
       expect(under(service, own)).toMatchObject(switches);
@@ -599,5 +612,22 @@ describe("the place of an event", () => {
       expect([key(project!), key(unnamed!)]).toEqual(["main", undefined]);
       // A folder no project may be named by names none afterwards either.
       expect(key({ folder: vault, via: "linked", name: "vault" })).toBeUndefined();
+    }));
+
+  test("a removed worktree of a bare repository is the project the repository names", () =>
+    withFolders(({ repository, vault }) => {
+      // Inside another repository, which must not name it.
+      const bare = join(repository, "atlas.git");
+      mkdirSync(bare);
+      writeFileSync(join(bare, "HEAD"), "ref: refs/heads/main\n");
+      writeFileSync(join(bare, "config"), "[core]\n\tbare = true\n");
+      const of = (name: string): string | undefined =>
+        goneProjectPlaceOf({ folder: join(repository, name), via: "repository" }, vault, {
+          configPaths: [],
+          tempRoots: [vault],
+        })?.identity.key;
+      expect(of("atlas.git")).toBe("atlas");
+      writeFileSync(join(bare, "config"), '[remote "origin"]\n\turl = h:o/compass.git\n');
+      expect(of("atlas.git")).toBe("compass");
     }));
 });

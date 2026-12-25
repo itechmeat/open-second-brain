@@ -119,15 +119,20 @@ const SENDING_NAMES = [
   "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER",
   "OPEN_SECOND_BRAIN_EMBEDDING_BASE_URL",
   "OPEN_SECOND_BRAIN_EMBEDDING_MODEL",
+  "OPEN_SECOND_BRAIN_EMBEDDING_ALLOW_INSECURE_HTTP",
   "OPEN_SECOND_BRAIN_SEARCH_RERANK_ENABLED",
   "OPEN_SECOND_BRAIN_SEARCH_RERANK_PROVIDER",
   "OPEN_SECOND_BRAIN_SEARCH_RERANK_BASE_URL",
   "OPEN_SECOND_BRAIN_SEARCH_RERANK_KIND",
   "OPEN_SECOND_BRAIN_SEARCH_RERANK_MODEL",
   "OPEN_SECOND_BRAIN_SEARCH_RERANK_ENV_KEY",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_ALLOW_INSECURE_HTTP",
 ] as const;
-/** The key itself is never looked at, only whether there is one. */
+/** Of a key only whether there is one: its value is never looked at. */
 const SENDING_KEY = "OPEN_SECOND_BRAIN_EMBEDDING_KEY";
+/** The model that can rank instead of a service; each of its providers has names of its own. */
+const SENDING_PREFIX = "OPEN_SECOND_BRAIN_DECISION_MODEL_";
+const HOLDS_A_KEY_RE = /(?<!_ENV)_KEY$/i;
 /** The switches of the two searches that send text. */
 const SENDING_SWITCHES = [
   "OPEN_SECOND_BRAIN_SEARCH_SEMANTIC",
@@ -518,9 +523,13 @@ export function captureSettingsOf(env: Environment): CaptureSettings {
 export function sendingOf(env: Environment): string | undefined {
   const values = SENDING_NAMES.map((name) => env[name] ?? null);
   const hasKey = Boolean(env[SENDING_KEY]);
-  if (!hasKey && values.every((value) => value === null)) return undefined;
+  const ranking = Object.keys(env)
+    .filter((name) => name.toUpperCase().startsWith(SENDING_PREFIX) && env[name] !== undefined)
+    .toSorted()
+    .map((name) => [name, HOLDS_A_KEY_RE.test(name) ? Boolean(env[name]) : env[name]]);
+  if (!hasKey && ranking.length === 0 && values.every((value) => value === null)) return undefined;
   return createHash("sha256")
-    .update(JSON.stringify([hasKey, ...values]))
+    .update(JSON.stringify([hasKey, ranking, ...values]))
     .digest("hex");
 }
 

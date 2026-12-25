@@ -799,8 +799,9 @@ async function takeEntry(run: Run, listed: Slot): Promise<void> {
     }
     if (release === null) run.busySessions.add(slot.session);
     // A child that did not answer and still holds the lock still captures.
-    // One that answered is through with the entry, whoever has the lock now.
-    if (release === null && typeof outcome === "object") return;
+    // One that answered is through with the entry, whoever has the lock now,
+    // and one that could not be started has never had it.
+    if (release === null && typeof outcome === "object" && !passing) return;
     settleEntry(run, claim, passing ? "gone" : outcome);
   } finally {
     release?.();

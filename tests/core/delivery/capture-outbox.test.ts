@@ -521,18 +521,23 @@ describe("an entry of other settings or another folder", () => {
     }
   });
 
-  test("a child that cannot be started for now spends no attempt", async () => {
+  test.each([
+    ["", false],
+    [", nor when the session cannot be locked again", true],
+  ])("a child that cannot be started for now spends no attempt%s", async (_case, locked) => {
     const { name } = await put(outbox, { vault: "/vault/b" });
     for (let run = 0; run < 4; run++) {
       // oxlint-disable-next-line no-await-in-loop -- one run after the other
       const result = await drain(outbox, {
         capture: refuse,
         captureApart: async () => {
+          if (locked) holdLock(captureSessionKey("s1"));
           throw Object.assign(new Error("no file handle is left"), { code: "EMFILE" });
         },
       });
       expect(result).toMatchObject({ failed: 0, parked: 0, faults: [{ code: "EMFILE" }] });
       expect(waitingIn(outbox)).toEqual([name]);
+      if (locked) rmSync(join(outbox, "locks", `${captureSessionKey("s1")}.holder`));
     }
   });
 
