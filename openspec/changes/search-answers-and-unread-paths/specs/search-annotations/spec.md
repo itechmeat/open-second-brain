@@ -1,0 +1,39 @@
+## ADDED Requirements
+
+### Requirement: The properties that can be filtered by are listed
+
+`o2b search properties` and `brain_search_fields` with `list` set to `properties` SHALL list the front matter keys of the indexed notes the caller may see, with the number of pages, the types and the most frequent values with their counts. In an index that is up to date the count of a value SHALL equal the number of pages the property filter of a search admits for it. A smallest count and paging SHALL narrow the list and SHALL NOT change a count.
+
+#### Scenario: Two states
+
+- **WHEN** three pages have `status: done` and two have `status: open`
+- **THEN** the counts are 3 and 2, and a search filtered by each value returns those pages
+
+#### Scenario: A smallest count
+
+- **WHEN** the same listing asks for values with at least three pages
+- **THEN** only `done` is listed, with the count 3
+
+#### Scenario: A withheld page
+
+- **WHEN** one of the three pages is withheld from the caller
+- **THEN** the count of `done` is 2, and nothing states that a page is missing
+
+#### Scenario: A wrong argument
+
+- **WHEN** the smallest count is not a positive whole number
+- **THEN** the call is refused and names the argument
+
+### Requirement: The notes that carry a comment are listed
+
+`o2b search comments` and `brain_search_fields` with `list` set to `comments` SHALL list path, line and text of every HTML comment that holds the given text, in the pages the caller may see. A comment inside a code fence SHALL NOT be listed. For a caller on another machine a comment inside a private region SHALL NOT be listed.
+
+#### Scenario: A mark in two of three notes
+
+- **WHEN** two notes hold `<!-- review -->` and a third holds it in a code fence
+- **THEN** exactly the two notes are listed, each with its line
+
+#### Scenario: A comment over several lines
+
+- **WHEN** a comment opens on line 4 and closes on line 9
+- **THEN** it is listed once, with line 4

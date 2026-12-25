@@ -1,0 +1,25 @@
+## ADDED Requirements
+
+### Requirement: A pack says what the budget left out
+
+A context pack SHALL give each skipped entry the path of its page, SHALL set `truncated` to true exactly when the token budget skipped a candidate, and SHALL then give `minimum_budget`, the smallest budget that holds every candidate the query and the guards let through. Every candidate SHALL be delivered or skipped, never both and never neither.
+
+#### Scenario: Two of five fit
+
+- **WHEN** five candidates of 100 tokens each are packed into 250
+- **THEN** two are delivered, three are skipped with their paths, `truncated` is true and `minimum_budget` is 500
+
+#### Scenario: The named budget is used
+
+- **WHEN** the same pack runs with 500
+- **THEN** five are delivered, none is skipped, and `truncated` is false
+
+#### Scenario: A guard left an entry out
+
+- **WHEN** an entry is skipped by a filter or a guard and all others fit
+- **THEN** `truncated` is false and no `minimum_budget` is given
+
+#### Scenario: A packing policy
+
+- **WHEN** a pack with a packing policy reports a `minimum_budget` and runs again with it
+- **THEN** no entry is skipped for the budget
