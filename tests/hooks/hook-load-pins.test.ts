@@ -44,6 +44,9 @@ import {
 import { TRACE_TIMEOUT_MS, traceHookEntry } from "../helpers/route-load-trace.ts";
 import { pathWithoutClaude } from "../helpers/without-claude.ts";
 
+/** Who holds a lock, as its record says. */
+const THE_TEST = "the-test";
+
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
@@ -490,7 +493,7 @@ async function prepareOutbox(
 ): Promise<void> {
   const outbox = captureOutboxDir({ platform: process.platform, home: f.root, env });
   if (side === "hook") {
-    const holder = { pid: process.pid, started: null, at: Date.now(), token: "the-test" };
+    const holder = { pid: process.pid, started: null, at: Date.now(), token: THE_TEST };
     mkdirSync(join(outbox, "locks"), { recursive: true });
     writeFileSync(join(outbox, "locks", "worker.holder"), JSON.stringify(holder));
     return;

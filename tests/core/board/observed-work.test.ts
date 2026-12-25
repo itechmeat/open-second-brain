@@ -147,8 +147,8 @@ describe("observed work becomes a card", () => {
 
   test("the private part of a request and a line with a credential are in no card and no record", async () => {
     const at = setup();
-    const secret = "password: zq7secretzq9";
-    await worked(at, `${secret}\nfix <private>zqhiddenzq</private> the port now`);
+    const line = "password: zq7secretzq9";
+    await worked(at, `${line}\nfix <private>zqhiddenzq</private> the port now`);
     await at.session.event("turn-over");
     expect(board()).toEqual([["fix the port now", "doing"]]);
     expect(only().evidence.map((e) => e.entry.quote)).toEqual(["the port now"]);

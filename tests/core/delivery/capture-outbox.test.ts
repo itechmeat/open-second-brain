@@ -60,6 +60,9 @@ import {
   waitingIn,
 } from "./fixtures/outbox.ts";
 
+/** Who holds a lock, as its record says. */
+const ANOTHER_PROCESS = "another-process";
+
 let scratch: Scratch;
 let outbox: string;
 beforeEach(() => {
@@ -98,7 +101,7 @@ function holdLock(lock: string, holder: Partial<Holder> = {}): void {
       pid: process.pid,
       started: processStartIdentity(process.pid),
       at: Date.now(),
-      token: "another-process",
+      token: ANOTHER_PROCESS,
       ...holder,
     }),
   );

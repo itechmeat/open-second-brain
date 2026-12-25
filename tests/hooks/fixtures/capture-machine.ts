@@ -23,6 +23,9 @@ import { makeStoreEnv, type StoreEnv } from "../../core/store/fixtures/store-env
 import { markedProcessesEnded, PROCESS_MARK_ENV } from "../../helpers/process-mark.ts";
 import { parkedIn, waitingIn } from "../../core/delivery/fixtures/outbox.ts";
 
+/** Who holds a lock, as its record says. */
+const THE_TEST = "the-test";
+
 export const CAPTURE_HOOK = join(import.meta.dir, "..", "..", "..", "hooks", "session-capture.ts");
 
 export interface CaptureMachine extends StoreEnv {
@@ -202,7 +205,7 @@ export function holdWorkerLock({ outbox }: CaptureMachine): () => void {
       pid: process.pid,
       started: processStartIdentity(process.pid),
       at: Date.now(),
-      token: "the-test",
+      token: THE_TEST,
     }),
   );
   return () => unlinkSync(holder);

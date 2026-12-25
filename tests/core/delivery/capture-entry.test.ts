@@ -205,7 +205,7 @@ describe("secrets", () => {
       VAULT_DIR: "/vault/a",
       OPEN_SECOND_BRAIN_EMBEDDING_KEY: FAKE_VENDOR_KEY,
       OPEN_SECOND_BRAIN_OF_TOMORROW: "unlisted",
-      AWS_SECRET: "unlisted",
+      AWS_PROFILE: "unlisted",
     };
     const entry = await entryFor({ prompt: "x" }, { env });
     expect(Object.keys(entry.settings).toSorted()).toEqual([...CAPTURE_SETTING_NAMES].toSorted());
