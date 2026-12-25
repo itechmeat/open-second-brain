@@ -82,7 +82,7 @@ const CASES: ReadonlyArray<readonly [what: string, tool: string, args: Args, pag
     { view: "today" },
     {
       "notes/a.md":
-        "# A\n\n@o2b loop pay the rent id=rent\n\n<private>\n@o2b loop call the clinic id=clinic\n@o2b loop close id=rent\n</private>\n",
+        "# A\n\n@o2b loop pay the rent id=rent\n@o2b loop call <private>the clinic</private> back id=back\n\n<private>\n@o2b loop see the doctor id=doctor\n@o2b loop close id=rent\n</private>\n",
     },
   ],
 ];
@@ -137,6 +137,10 @@ test("a row of the procedures says what the page says without its private part",
     path,
     "---\ntriggers: [<private>first, clinic, last</private>]\n---\n\n<private>\n# Clinic visit\n</private>\n\n# Visit\n",
   );
+  writeFileSync(
+    join(dirname(path), "backup.md"),
+    "---\ntags: [weekly]\n---\n\n# Backup\n\n<private>at home</private>\n",
+  );
   // The index is built from the whole page, for every later caller.
   await callTool(at, local, "brain_procedural_memory", { operation: "reconcile" });
   const list = (reach: TransportReach): Promise<string> =>
@@ -145,6 +149,15 @@ test("a row of the procedures says what the page says without its private part",
   const shown = await list(remote);
   expect(shown).toContain("Visit");
   expect(shown).not.toMatch(/clinic/i);
+  // The stored graph and hints name what the whole page names; a page whose
+  // private part names nothing of them keeps its node.
+  for (const operation of ["show", "hints"]) {
+    const graph = (reach: TransportReach): Promise<string> =>
+      callTool(at, reach, "brain_procedural_graph", { operation });
+    expect(await graph(local)).toMatch(/clinic/i);
+    expect(await graph(remote)).not.toMatch(/clinic/i);
+    expect(await graph(remote)).toMatch(/backup/i);
+  }
 });
 
 test("a write session describes its target without the private part", async () => {
