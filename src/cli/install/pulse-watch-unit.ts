@@ -426,17 +426,13 @@ function runSystemd(
   argvs: ReadonlyArray<ReadonlyArray<string>>,
 ): UnitFailure | null {
   const failed = runAll(runner, argvs);
-  return failed === null
-    ? null
-    : { argv: failed.argv, error: firstLine(failed.stderr), left: null };
+  return failed === null ? null : { argv: failed.argv, error: errorOf(failed), left: null };
 }
 
-// The same two answers `src/cli/mcp-http.ts` reads. They are not taken from
-// there: that file imports this one, and an update would load it for them.
 /** What `launchctl bootout` answers while the end is under way. */
-const LAUNCHD_IN_PROGRESS = 36;
+export const LAUNCHD_IN_PROGRESS = 36;
 /** What `launchctl print` answers for an agent launchd does not know. */
-const LAUNCHD_NO_SERVICE = 113;
+export const LAUNCHD_NO_SERVICE = 113;
 
 /** How long launchd may take to forget a stopped agent; it gives the service itself 20 s to end. */
 const LAUNCHD_GONE_WAIT_MS = 30_000;
@@ -460,7 +456,11 @@ function launchdCommands(place: PulseWatchUnitPlace, uid: number | null) {
   } as const;
 }
 
-/** What a failed command of launchd said, or its exit code when it said nothing. */
+/** Whether what `launchctl print` said of an agent shows it running. */
+const agentRuns = (printed: UnitCommandResult): boolean =>
+  /^\s*state = running$/m.test(printed.stdout);
+
+/** What a failed command said, or its exit code when it said nothing. */
 const errorOf = (result: UnitCommandResult): string =>
   firstLine(result.stderr) || `exit ${result.exitCode}`;
 
@@ -468,7 +468,9 @@ const errorOf = (result: UnitCommandResult): string =>
  * Load the agent, with `stop` after stopping a copy launchd already knows.
  * launchd forgets a stopped agent only once its process ended, and refuses
  * a load until then, so no load is tried before `print` says that the
- * service is unknown. A failed load is tried again after a pause.
+ * service is unknown. A failed load is tried again after a pause, unless
+ * the agent runs all the same: the copy before it is gone by then, so what
+ * runs is the one this load brought.
  */
 function loadAgent(
   place: PulseWatchUnitPlace,
@@ -484,20 +486,30 @@ function loadAgent(
       ? stopped
       : null;
 
-  /** Whether launchd says within the wait that it does not know the service. */
-  const gone = (endWhenKnown: boolean): boolean => {
+  /**
+   * Wait until launchd does not know the service ("gone") or knows it in a
+   * way that ends the wait ("known"). An answer that proves neither is
+   * asked for again.
+   */
+  const waitGone = (
+    endsWhenKnown: (printed: UnitCommandResult) => boolean,
+  ): "gone" | "known" | "no-answer" => {
     const end = clock.now() + LAUNCHD_GONE_WAIT_MS;
     for (;;) {
-      const { exitCode } = runner.run(commands.print);
-      if (exitCode === LAUNCHD_NO_SERVICE) return true;
-      if ((endWhenKnown && exitCode === 0) || clock.now() >= end) return false;
+      const printed = runner.run(commands.print);
+      if (printed.exitCode === LAUNCHD_NO_SERVICE) return "gone";
+      if (printed.exitCode === 0 && endsWhenKnown(printed)) return "known";
+      if (clock.now() >= end) return "no-answer";
       clock.sleep(LAUNCHD_GONE_POLL_MS);
     }
   };
 
-  if (!gone(refused !== null)) {
+  // Only a stop that went through is waited for while launchd still knows the service.
+  const before = waitGone(() => stopped === null || refused !== null);
+  if (before !== "gone") {
     if (refused !== null)
       return { argv: commands.bootout, error: errorOf(refused), left: "loaded" };
+    if (before === "known") return null;
     const seconds = LAUNCHD_GONE_WAIT_MS / 1000;
     return stopped === null
       ? {
@@ -515,9 +527,11 @@ function loadAgent(
     const failed = runAll(runner, [commands.enable, commands.bootstrap]);
     if (failed === null) return null;
     const failure = { argv: failed.argv, error: `${errorOf(failed)} (attempt ${attempt})` };
-    if (attempt === LAUNCHD_LOAD_ATTEMPTS) return { ...failure, left: "gone" };
     clock.sleep(LAUNCHD_LOAD_PAUSE_MS);
-    if (!gone(false)) return { ...failure, left: "loaded" };
+    const after = waitGone(agentRuns);
+    if (after === "known") return null;
+    if (after === "no-answer") return { ...failure, left: "loaded" };
+    if (attempt === LAUNCHD_LOAD_ATTEMPTS) return { ...failure, left: "gone" };
   }
 }
 
@@ -794,7 +808,7 @@ function keepUnit(
 
 /** What `o2b update` did with the running watch service. */
 export type PulseWatchRestartAction =
-  /** No service runs for the store. */
+  /** No service runs for the store, or none was looked at: the unit was left, or its own step failed. */
   | "none"
   /** The service runs this update's version: left. */
   | "current"
@@ -844,7 +858,7 @@ export interface PulseWatchRestartInput {
 interface UnitMain {
   readonly loaded: boolean;
   readonly active: boolean;
-  /** It is down for certain, not on its way up or down. */
+  /** It is down for certain: not on its way up or down, or ended and waiting for its next start. */
   readonly down: boolean;
   readonly pid: number | null;
 }
@@ -855,13 +869,17 @@ function unitMainOf(
   input: Pick<PulseWatchRestartInput, "runner" | "uid">,
 ): UnitMain | null {
   if (place.kind === "systemd") {
-    const shown = input.runner.run(sc("show", "-p", "ActiveState", "-p", "MainPID", place.name));
+    const shown = input.runner.run(
+      sc("show", "-p", "ActiveState", "-p", "SubState", "-p", "MainPID", place.name),
+    );
     if (shown.exitCode !== 0) return null;
     const pid = Number(/^MainPID=(\d+)$/m.exec(shown.stdout)?.[1] ?? "0");
     return {
       loaded: true,
       active: /^ActiveState=active$/m.test(shown.stdout),
-      down: /^ActiveState=(?:inactive|failed)$/m.test(shown.stdout),
+      down: /^(?:ActiveState=(?:inactive|failed)|SubState=auto-restart(?:-queued)?)$/m.test(
+        shown.stdout,
+      ),
       pid: Number.isInteger(pid) && pid > 0 ? pid : null,
     };
   }
@@ -877,7 +895,7 @@ function unitMainOf(
     return unknown ? { loaded: false, active: false, down: true, pid: null } : null;
   }
   const pid = Number(/^\s*pid = (\d+)$/m.exec(shown.stdout)?.[1] ?? "0");
-  const active = /^\s*state = running$/m.test(shown.stdout);
+  const active = agentRuns(shown);
   return {
     loaded: true,
     active,
@@ -1103,12 +1121,18 @@ function restartOlder(input: PulseWatchRestartInput): {
   };
 }
 
-/** Where the agent is after this run, for the advice: known to launchd or not. */
+/**
+ * Where the agent is after this run, for the advice. With no answer it
+ * counts as loaded: that advice stops it first, and so holds in both cases.
+ */
+const leftBy = (main: UnitMain | null): AgentLeft => (main?.loaded === false ? "gone" : "loaded");
+
+/** {@link leftBy} what launchd says of the agent now. */
 function agentLeftNow(
   place: PulseWatchUnitPlace,
   input: Pick<PulseWatchRestartInput, "runner" | "uid">,
 ): AgentLeft {
-  return unitMainOf(place, input)?.loaded === true ? "loaded" : "gone";
+  return leftBy(unitMainOf(place, input));
 }
 
 /** The line a run prints for the outcome of {@link restartOlderPulseWatch}. */
@@ -1634,7 +1658,7 @@ export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep
     unitLeft === null
       ? restartOlder(restartInput(input.dryRun))
       : {
-          restart: { action: "none", version: null, detail: "the agent was not loaded" } as const,
+          restart: { action: "none", version: null, detail: NOT_RESTARTED } as const,
           left: unitLeft,
         };
   const wanted = pulseWatchNeedHere(input.dirs, input.need).need !== "no";
@@ -1645,11 +1669,16 @@ export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep
   };
 }
 
+/** Why the restart of an older service was left out after a step of the unit that failed. */
+const NOT_RESTARTED = "no restart was tried, because the step of the unit failed";
+
 /**
  * The sentence of a service that ran as `before` under the unit at `place`
  * and is not found running after the update's steps, else `null`. A
- * systemd unit counts only when systemd says that it is down. An agent was
- * stopped by this run, so one launchd does not report as running counts.
+ * systemd unit counts only when systemd says that it is down, or that it
+ * ended and waits for its next start. An agent launchd does not report as
+ * running counts, unless launchd gives no answer and the service still
+ * answers as the process it was.
  */
 function lostService(
   place: PulseWatchUnitPlace,
@@ -1668,7 +1697,8 @@ function lostService(
   const main = unitMainOf(place, input);
   if (main?.active === true) return null;
   if (place.kind === "systemd" && main?.down !== true) return null;
-  return lost(main?.loaded === true ? "loaded" : "gone");
+  if (main === null && now !== null) return null;
+  return lost(leftBy(main));
 }
 
 /**

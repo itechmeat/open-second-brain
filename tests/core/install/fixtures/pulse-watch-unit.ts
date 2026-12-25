@@ -50,6 +50,8 @@ export interface LaunchdScript {
   readonly failedLoads?: number;
   /** How long a load that failed leaves the agent known. */
   readonly failedLoadLingersMs?: number;
+  /** A load that answers an error starts the agent all the same. */
+  readonly failedLoadRuns?: boolean;
   /** Until this time `print` of the agent answers a code that says nothing. */
   readonly printSilentUntil?: number;
   /** The main process of a loaded agent, asked at each load that goes through; `null` for one that ended. */
@@ -120,10 +122,10 @@ export class FakeLaunchd implements UnitCommandRunner {
     if (this.agent !== null) this.loadsWhileKnown.push(this.clock.now());
     if (this.agent !== null || this.failedLoads > 0) {
       this.failedLoads--;
-      this.agent ??= {
-        pid: null,
-        goneAt: this.clock.now() + (this.script.failedLoadLingersMs ?? 0),
-      };
+      this.agent ??=
+        this.script.failedLoadRuns === true
+          ? { pid: 4242, goneAt: Infinity }
+          : { pid: null, goneAt: this.clock.now() + (this.script.failedLoadLingersMs ?? 0) };
       return { exitCode: 5, stdout: "", stderr: "Bootstrap failed: 5: Input/output error" };
     }
     const pid = this.script.start === undefined ? 4242 : this.script.start();

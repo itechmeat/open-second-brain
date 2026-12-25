@@ -206,7 +206,9 @@ describe.skipIf(process.platform !== "linux")("o2b update and the ordinary machi
     const report = JSON.parse(stdout) as {
       readonly pulse_watch_unit: PulseWatchUnitResult;
       readonly pulse_watch_restart: PulseWatchRestart;
+      readonly pulse_watch_lost: string | null;
     };
+    expect(report.pulse_watch_lost).toBeNull();
     expect(report.pulse_watch_unit.action).toBe("kept");
     expect(report.pulse_watch_restart.action).toBe("restarted");
     expect(report.pulse_watch_restart.detail).toEndWith(
@@ -241,13 +243,15 @@ describe.skipIf(process.platform !== "linux")("o2b update and the ordinary machi
         writeFileSync(grok, text.replace(/^command = ".*"$/m, 'command = "/opt/with-proxy"'));
       }
       // oxlint-disable-next-line no-await-in-loop -- one machine after the other
-      const { code, stderr } = await update();
+      const { code, stdout, stderr } = await update();
+      const lost =
+        "the service ran before this update and does not run after it: start it with " +
+        `\`systemctl --user restart ${place.name}\``;
       expect({ code, stderr }).toEqual({
         code: changed ? 4 : 1,
-        stderr:
-          "error: pulse watch service: the service ran before this update and does not run after " +
-          `it: start it with \`systemctl --user restart ${place.name}\`\n`,
+        stderr: `error: pulse watch service: ${lost}\n`,
       });
+      expect(JSON.parse(stdout)).toMatchObject({ pulse_watch_lost: lost });
     }
   }, 120_000);
 });

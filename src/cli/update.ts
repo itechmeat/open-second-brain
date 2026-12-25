@@ -49,7 +49,8 @@
  *
  * The two steps change the exit code in one case: the service ran under
  * its unit before both and does not run after them. Then a line on
- * stderr names the command that starts it and the run ends with 1. A
+ * stderr names the command that starts it, as the `pulse_watch_lost` field
+ * of `--json` does (`null` otherwise), and the run ends with 1. A
  * service stopped because the machine needs it no more is no such case.
  *
  * Last, the machine config's permissions (POSIX only): a regular file that
@@ -301,6 +302,7 @@ function renderResult(
   }: Pick<StoreMigrationGroupsOf<"update">, "describeUpdateStoreMigration">,
   watchUnit: PulseWatchUnitResult,
   watchRestart: PulseWatchRestart,
+  watchLost: string | null,
   cliLinks: CliLinksReport | null,
   machineConfigPermissions: MachineConfigPermissions,
   sharedMcp: SharedUpdateReport,
@@ -314,6 +316,7 @@ function renderResult(
           store_migration: storeMigration,
           pulse_watch_unit: watchUnit,
           pulse_watch_restart: watchRestart,
+          pulse_watch_lost: watchLost,
           cli_links: cliLinks,
           machine_config_permissions: machineConfigPermissions,
           shared_mcp: sharedMcp,
@@ -515,6 +518,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     migrationStep,
     watchUnit,
     watchRestart,
+    watch.lost,
     cliLinks,
     machineConfigPermissions,
     sharedMcp,

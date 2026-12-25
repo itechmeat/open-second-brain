@@ -299,7 +299,18 @@ describe.skipIf(!POSIX)("o2b update restarts an older service its unit runs", ()
     const runner = scriptedManager(script);
     const result = restartOlderPulseWatch(inputOf(machine, runner));
     expect(runner.calls).toEqual([
-      ["systemctl", "--user", "show", "-p", "ActiveState", "-p", "MainPID", SYSTEMD_SERVICE],
+      [
+        "systemctl",
+        "--user",
+        "show",
+        "-p",
+        "ActiveState",
+        "-p",
+        "SubState",
+        "-p",
+        "MainPID",
+        SYSTEMD_SERVICE,
+      ],
       ["systemctl", "--user", "restart", SYSTEMD_SERVICE],
     ]);
     const now = readPulseWatchState(pulseWatchFiles(machine.store).state)!;

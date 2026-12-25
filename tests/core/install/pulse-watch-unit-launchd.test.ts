@@ -18,6 +18,7 @@ import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
   FakeLaunchd,
   machineDirs,
+  RecordingRunner,
   SteppedClock,
   unitInput,
   type LaunchdScript,
@@ -69,13 +70,20 @@ describe("an agent that is loaded again", () => {
       script: { runs: 7, failedLoads: 4 },
       loads: [0, 1000, 2000, 3000, 4000],
     },
+    {
+      what: "a load that answers an error and starts the agent",
+      script: { runs: 7, failedLoads: 1, failedLoadRuns: true },
+      loads: [0],
+    },
   ];
   for (const { what, script, loads } of cases) {
     test(`${what}: loaded, and never while launchd knows the label`, () => {
-      const { result, launchd } = rewrite(script);
+      const { result, launchd, clock } = rewrite(script);
       expect(launchd.loadsWhileKnown).toEqual([]);
       expect(launchd.loads).toEqual([...loads]);
       expect(result.action).toBe("updated");
+      // No wait goes on once launchd gave the answer it is for.
+      expect(clock.now()).toBeLessThan(6000);
     });
   }
 });
@@ -130,4 +138,24 @@ test("a current agent launchd does not know is loaded without a stop, again afte
   expect(keepPulseWatchUnit(unitInput(dirs, launchd, { clock })).action).toBe("kept");
   expect(launchd.loads).toEqual([0, 1000]);
   expect(launchd.calls.map((argv) => argv[1])).not.toContain("bootout");
+});
+
+test("a current agent that runs is kept when the first answer about it proves nothing", () => {
+  const dirs = machineDirs(mkTemp, "darwin");
+  keepPulseWatchUnit(unitInput(dirs, new FakeLaunchd(new SteppedClock())));
+  const clock = new SteppedClock();
+  const launchd = new FakeLaunchd(clock, { runs: 7, printSilentUntil: 400 });
+  expect(keepPulseWatchUnit(unitInput(dirs, launchd, { clock })).action).toBe("kept");
+  expect(clock.now()).toBe(400);
+  expect([...new Set(launchd.calls.map((argv) => argv[1]))]).toEqual(["print"]);
+});
+
+test("a command of systemd that fails without a word is named with its exit code", () => {
+  const runner = new RecordingRunner((argv) => ({
+    exitCode: argv.includes("daemon-reload") ? 1 : 0,
+    stdout: "",
+    stderr: "",
+  }));
+  const result = keepPulseWatchUnit(unitInput(machineDirs(mkTemp, "linux"), runner));
+  expect(result.detail).toEndWith("`systemctl --user daemon-reload` failed: exit 1");
 });

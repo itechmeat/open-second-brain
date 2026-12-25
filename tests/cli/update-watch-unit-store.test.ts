@@ -379,6 +379,78 @@ describe.skipIf(!POSIX)("a service that ran before the update", () => {
     });
   }
 
+  test("macOS: a stop that is refused does not say that the agent is not loaded", () => {
+    const { machine, old } = runningMachine("darwin", true);
+    const facts = FACTS("darwin");
+    const { unit, restart } = pulseWatchUpkeep({
+      store: machine.store,
+      configPath: machine.config,
+      dirs: machine.dirs,
+      runner: new FakeLaunchd(facts.clock, { runs: old, bootoutRefused: true }),
+      dryRun: false,
+      ...facts,
+    });
+    expect([unit.action, restart.action, restart.detail]).toEqual([
+      "failed",
+      "none",
+      "no restart was tried, because the step of the unit failed",
+    ]);
+  });
+
+  test("macOS: a service that goes on is not lost, whichever answer about it proves nothing", () => {
+    /** One update of a current service; the answer number `silent` of launchd about it says nothing. */
+    const update = (silent: number) => {
+      const { machine, old } = runningMachine("darwin", false);
+      writeServiceState(machine.store, old, "2.3.1");
+      const facts = FACTS("darwin");
+      const launchd = new FakeLaunchd(facts.clock, { runs: old });
+      let answers = 0;
+      const result = pulseWatchUpkeep({
+        store: machine.store,
+        configPath: machine.config,
+        dirs: machine.dirs,
+        runner: {
+          run(argv) {
+            const answer = launchd.run(argv);
+            const about = argv[1] === "print" && argv[2] === LAUNCHD_SERVICE;
+            return about && ++answers === silent ? { exitCode: 1, stdout: "", stderr: "" } : answer;
+          },
+        },
+        dryRun: false,
+        ...facts,
+      });
+      return { result, answers };
+    };
+    const { answers } = update(0);
+    expect(answers).toBeGreaterThan(1);
+    for (let silent = 1; silent <= answers; silent++) {
+      const { result } = update(silent);
+      expect([silent, result.lost, result.unit.action]).toEqual([
+        silent,
+        null,
+        silent === 1 ? "left" : "kept",
+      ]);
+    }
+  });
+
+  test("macOS: with no user id known, a unit is left as it is and launchd is asked nothing", () => {
+    const { machine, place, old } = runningMachine("darwin", true);
+    const unitText = readFileSync(place.path, "utf8");
+    const facts = FACTS("darwin");
+    const launchd = new FakeLaunchd(facts.clock, { runs: old });
+    const { unit, lost } = pulseWatchUpkeep({
+      store: machine.store,
+      configPath: machine.config,
+      dirs: machine.dirs,
+      runner: launchd,
+      dryRun: false,
+      ...facts,
+      uid: null,
+    });
+    expect([unit.action, lost, launchd.calls]).toEqual(["left", null, []]);
+    expect(readFileSync(place.path, "utf8")).toBe(unitText);
+  });
+
   test("macOS: with no login session, a unit needed no more still goes", () => {
     const machine = machineOnVaultStore("darwin");
     const place = installUnitOf(machine.dirs, machine.config);
@@ -394,22 +466,28 @@ describe.skipIf(!POSIX)("a service that ran before the update", () => {
     expect([result.unit.action, existsSync(place.path)]).toEqual(["removed", false]);
   });
 
-  test("Linux: lost only when systemd says that the unit is down", () => {
-    for (const [word, lost] of [
-      ["inactive", true],
-      ["failed", true],
-      ["activating", false],
-      ["active", false],
+  test("Linux: lost when systemd says that the unit is down or waits to start it again", () => {
+    for (const [word, sub, lost] of [
+      ["inactive", "dead", true],
+      ["failed", "failed", true],
+      ["activating", "auto-restart", true],
+      ["activating", "auto-restart-queued", true],
+      ["activating", "start", false],
+      ["active", "running", false],
     ] as const) {
       const { machine, place, old } = runningMachine("linux", false);
-      let state = "active";
+      let state = "ActiveState=active\nSubState=running\n";
       const runner: UnitCommandRunner = {
         run(argv) {
           if (argv[2] === "restart") {
             process.kill(old, "SIGKILL");
-            state = word;
+            state = `ActiveState=${word}\nSubState=${sub}\n`;
           }
-          return ok(argv[2] === "show" ? `ActiveState=${state}\nMainPID=${old}\n` : "");
+          // The manager answers the properties it is asked for and no other.
+          const shown = `${state}MainPID=${old}\n`
+            .split("\n")
+            .filter((line) => argv.includes(line.split("=")[0]!));
+          return ok(argv[2] === "show" ? `${shown.join("\n")}\n` : "");
         },
       };
       const result = pulseWatchUpkeep({
@@ -420,8 +498,8 @@ describe.skipIf(!POSIX)("a service that ran before the update", () => {
         dryRun: false,
         ...FACTS("linux"),
       });
-      expect([word, result.lost]).toEqual([
-        word,
+      expect([sub, result.lost]).toEqual([
+        sub,
         lost
           ? "the service ran before this update and does not run after it: start it with " +
             `\`systemctl --user restart ${place.name}\``
