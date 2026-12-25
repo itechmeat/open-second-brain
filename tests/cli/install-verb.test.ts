@@ -408,18 +408,27 @@ describe("o2b install --check tries the registered connection", () => {
     ]);
   });
 
-  test("a check that breaks off is a failed connection of each host, and drift still decides", async () => {
+  test("a check that breaks off is a failed connection of its entry or of each host, and drift still decides", async () => {
     await install("cursor");
     const env = { vault, home } as InstallEnv;
-    const tried = await triedNow(env, ["cursor", "kiro"], async () => {
+    const tried = await triedNow(env, ["cursor"], async () => {
       throw new Error("no list");
     });
-    const detail = "the check broke off: no list";
-    const failed = { entry: null, status: "failed" as const, detail };
+    const failed = { target: "cursor", status: "failed", detail: "the check broke off: no list" };
     expect(tried).toEqual([
-      { target: "cursor", ...failed },
-      { target: "kiro", ...failed },
+      { ...failed, entry: "open-second-brain" },
+      { ...failed, entry: "open-second-brain-writer" },
+    ] as typeof tried);
+    // A record nobody can read ends the look at every host.
+    const { manifestPath } = await openInstall().environment();
+    const record = manifestPath(vault);
+    const before = readFileSync(record, "utf8");
+    writeFileSync(record, "{");
+    expect(await triedNow(env, ["cursor", "kiro"], async () => [])).toMatchObject([
+      { target: "cursor", entry: null, status: "failed" },
+      { target: "kiro", entry: null, status: "failed" },
     ]);
+    writeFileSync(record, before);
     const cursor = { target: "cursor", details: [], fix_hint: null };
     expect(exitCodeForVerify([{ ...cursor, status: "ok" }], tried)).toBe(
       INSTALL_EXIT.mcpUnreachable,
