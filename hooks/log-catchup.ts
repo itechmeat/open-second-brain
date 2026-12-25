@@ -46,7 +46,12 @@
  */
 
 import { isConfiguredAgentName } from "../src/core/paths/index.ts";
-import { resolveAgentName, resolveDeviceId, resolveLogCatchupEnabled } from "../src/core/config.ts";
+import {
+  promptMemoryDeferred,
+  resolveAgentName,
+  resolveDeviceId,
+  resolveLogCatchupEnabled,
+} from "../src/core/config.ts";
 import { listLogShardFiles, readLogDay } from "../src/core/brain/log-jsonl.ts";
 import type { BrainLogEntry } from "../src/core/brain/log.ts";
 import { fenceUntrustedContent, neutralizeSingleLine } from "../src/core/text/index.ts";
@@ -224,7 +229,7 @@ function entryAgentLabel(entry: BrainLogEntry): string {
 async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no output.
-  if (!logCatchupEnabled()) return;
+  if (!logCatchupEnabled() || promptMemoryDeferred()) return;
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
   try {

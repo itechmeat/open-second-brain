@@ -2229,9 +2229,9 @@ The repairs of the releases since 2.6.3:
 - `rule-subjects-follow-rules` (since 2.6.4): a subject that sits in
   `private` for a rule the shared partition holds is copied to `shared`,
   where the pages read it; see "Upgrading to 2.6.4".
-- `rule-states-follow-rules`: the state of a rule the shared partition
-  holds (retired, confirmed, and when) that sits in `private` is copied to
-  `shared`, where the pages read it; see "Upgrading from 2.6.4".
+- `rule-states-follow-rules` (since 2.7.0): the state of a rule the shared
+  partition holds (retired, confirmed, and when) that sits in `private` is
+  copied to `shared`, where the pages read it; see "Upgrading from 2.6.4".
 - `obsolete-local-files`: `decide-asked.json`, which no release reads any
   more, is moved aside from the device-local folder.
 - `topics-by-project`: topics an earlier release made, and every topic

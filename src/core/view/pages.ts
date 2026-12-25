@@ -37,7 +37,12 @@
 
 import { posix } from "node:path";
 
-import { DAY_MS, LOG_EVENT_KIND, PREFERENCE_EVIDENCE_KIND } from "../store/constants.ts";
+import {
+  DAY_MS,
+  LEDGER_ROW_KIND,
+  LOG_EVENT_KIND,
+  PREFERENCE_EVIDENCE_KIND,
+} from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import {
   foldPreferences,
@@ -49,7 +54,7 @@ import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import type { DecisionTitles } from "../topics/index.ts";
 import { VIEW_HISTORY_DIR, VIEW_PAGE_EXT } from "./constants.ts";
-import type { ViewTopicOperations } from "./ports.ts";
+import { ViewOutOfTimeError, type ViewTopicOperations } from "./ports.ts";
 import type { ViewStrings } from "./i18n.ts";
 import { plainText } from "../text/index.ts";
 
@@ -165,21 +170,42 @@ const VIEW_EVENT_TYPES: ReadonlySet<unknown> = new Set([
 ]);
 
 /**
- * Whether the render needs `record`: every record but a log event no page
- * shows. A migrated store's log is mostly events of other types (evidence,
- * sessions, injections), and the render's read keeps only these, so it
- * never holds the whole log.
+ * Whether the render needs `record`: every record but a ledger row, which
+ * no page shows, and a log event no page shows. A migrated store's log is
+ * mostly events of other types (evidence, sessions, injections) and its
+ * ledgers hold a row per injection, so the render's read keeps neither.
  */
 export function isViewInput(
   record: StoreRecord,
   topics: Pick<ViewTopicOperations, "isDecisionEvent">,
 ): boolean {
+  if (record.kind === LEDGER_ROW_KIND) return false;
   return (
     record.kind !== LOG_EVENT_KIND ||
     VIEW_EVENT_TYPES.has(record.body["event_type"]) ||
     // Topic pages show a held decision's outcome (`topics/held-decisions.ts`).
     topics.isDecisionEvent(record)
   );
+}
+
+/**
+ * What a pass keeps of each record it reads ({@link isViewInput}). Past
+ * `readUntilMs` on the pass's clock the read ends in an error: a read of
+ * the whole store is one synchronous step, which no timer can end.
+ */
+export function viewInputs(options: {
+  readonly topics: Pick<ViewTopicOperations, "isDecisionEvent">;
+  readonly now?: () => number;
+  readonly readUntilMs?: number;
+}): (record: StoreRecord) => boolean {
+  const { topics, readUntilMs: until } = options;
+  const now = options.now ?? Date.now;
+  return (record) => {
+    if (until !== undefined && now() > until) {
+      throw new ViewOutOfTimeError();
+    }
+    return isViewInput(record, topics);
+  };
 }
 
 /** The confirmed and retired statuses of a preference. */

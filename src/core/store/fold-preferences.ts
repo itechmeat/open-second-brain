@@ -81,7 +81,12 @@ import {
   type Authority,
   type EvidenceResult,
 } from "./constants.ts";
-import { repairOf, withoutVoidedRepairs } from "./repair-records.ts";
+import {
+  foldRepairUndos,
+  REPAIR_UNDO_KIND,
+  repairOf,
+  withoutVoidedRepairs,
+} from "./repair-records.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { compareHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
 import {
@@ -160,6 +165,9 @@ const STATE_FIELDS = new Set<string>(PREFERENCE_STATE_FIELDS);
 /** The authority of a record the product's code wrote (`repairs/records.ts`). */
 const PRODUCT = "product";
 
+/** What a record says, also before it is written. */
+type SaidRecord = Pick<StoreRecord, "kind" | "body">;
+
 /** The record a state copy copies: its authority, clock and device (`moved`). */
 interface CopiedFrom {
   readonly authority: Authority;
@@ -172,7 +180,7 @@ interface CopiedFrom {
  * is no state copy: a `preference-set` with the product's authority,
  * repair provenance and `moved: { authority, at, device }`.
  */
-function copiedFrom(record: StoreRecord): CopiedFrom | null {
+function copiedFrom(record: SaidRecord): CopiedFrom | null {
   if (record.kind !== PREFERENCE_SET_KIND || record.body[AUTHORITY_FIELD] !== PRODUCT) return null;
   if (repairOf(record) === null) return null;
   const moved = record.body["moved"];
@@ -198,7 +206,7 @@ export const STATE_ONLY_FIELD = "state_only";
  * (`state_only: true`) or a state copy. Only its state fields are read,
  * it proposes no existence, and it is no version of the rule a page shows.
  */
-export function isStateOnlyRecord(record: StoreRecord): boolean {
+export function isStateOnlyRecord(record: SaidRecord): boolean {
   return (
     record.kind === PREFERENCE_SET_KIND &&
     (record.body[STATE_ONLY_FIELD] === true || copiedFrom(record) !== null)
@@ -221,8 +229,8 @@ export function preferenceRecordAuthority(record: StoreRecord): Authority | null
  * so nothing but the original shares that place.
  */
 function foldOrder(a: StoreRecord, b: StoreRecord): number {
-  const ka = orderKey(a);
-  const kb = orderKey(b);
+  const ka = foldPlace(a);
+  const kb = foldPlace(b);
   return (
     compareHlc(ka.hlc, kb.hlc) ||
     (ka.device === kb.device ? 0 : ka.device < kb.device ? -1 : 1) ||
@@ -231,7 +239,8 @@ function foldOrder(a: StoreRecord, b: StoreRecord): number {
   );
 }
 
-function orderKey(record: StoreRecord): {
+/** Where `record` stands in the fold: a state copy at the clock and device of what it copies. */
+export function foldPlace(record: StoreRecord): {
   readonly hlc: Hlc;
   readonly device: string;
   readonly copy: number;
@@ -240,6 +249,24 @@ function orderKey(record: StoreRecord): {
   return from !== null
     ? { hlc: from.at, device: from.device, copy: -1 }
     : { hlc: parseHlc(record.hlc)!, device: record.device, copy: 0 };
+}
+
+/** `prepared` (`prepareRecords`) in the order {@link foldPreferences} reads it. */
+export function inFoldOrder(prepared: ReadonlyArray<StoreRecord>): ReadonlyArray<StoreRecord> {
+  return prepared.some((record) => copiedFrom(record) !== null)
+    ? prepared.toSorted(foldOrder)
+    : prepared;
+}
+
+/** Whether the owner takes repairs back with `record`. */
+export const isRepairUndo = (record: StoreRecord): boolean => record.kind === REPAIR_UNDO_KIND;
+
+/** Records as {@link foldPreferences} reads them beside `undos`, folded once: without the repairs these take back. */
+export function withoutRepairsUndoneBy(
+  undos: ReadonlyArray<StoreRecord>,
+): (records: ReadonlyArray<StoreRecord>) => ReadonlyArray<StoreRecord> {
+  const undone = foldRepairUndos(undos);
+  return (records) => withoutVoidedRepairs(records, undone);
 }
 
 /** The fields a set offers: a state record or copy offers only its state fields. */
@@ -287,7 +314,7 @@ function endsRetirement(offer: Offer, retirement: Offer): boolean {
   if (fields["retired_at"] === null) return true;
   if (typeof fields["unconfirmed_until"] !== "string") return false;
   const created = secondOf(fields["created_at"]);
-  const retired = Math.floor(orderKey(retirement.record).hlc.physical / 1000);
+  const retired = Math.floor(foldPlace(retirement.record).hlc.physical / 1000);
   return created !== null && created >= retired;
 }
 
@@ -451,10 +478,7 @@ function zeroCounters(): Record<keyof PreferenceCounters, number> {
 export function foldPreferences(input: Iterable<StoreRecord>): PreferencesFold {
   // The owner's undo voids a repair's records; the state copies stand at
   // the clock of the record they copy.
-  const { records: prepared } = prepareRecords(withoutVoidedRepairs([...input]));
-  const records = prepared.some((r) => copiedFrom(r) !== null)
-    ? prepared.toSorted(foldOrder)
-    : prepared;
+  const records = inFoldOrder(prepareRecords(withoutVoidedRepairs([...input])).records);
   const existence = new RegisterSet<true>();
   const fields = new RegisterSet<unknown>();
   const fieldNames = new Map<string, Set<string>>();

@@ -30,11 +30,15 @@ import { gitFolderCall } from "../../paths/index.ts";
 import { callerEnv } from "../../runtime/index.ts";
 import {
   canonicalizeGitRemote,
+  checkoutStateOf,
+  type CheckoutState,
   type GitWorkspaceIdentity,
 } from "../../audit/lineage/git-identity.ts";
 
 export {
   canonicalizeGitRemote,
+  checkoutStateOf,
+  type CheckoutState,
   type GitWorkspaceIdentity,
 } from "../../audit/lineage/git-identity.ts";
 
@@ -104,7 +108,7 @@ interface RunGitOptions {
   readonly timeoutMs?: number;
   /** Discard git's stderr instead of inheriting the parent's. */
   readonly quiet?: boolean;
-  /** Text for git's standard input: a list too long for an argument list. */
+  /** Text for git's standard input: a list, or a name git would take for an option. */
   readonly input?: string;
   /** The most output taken, in bytes; 64 MiB when absent. Past it the run fails. */
   readonly maxOutputBytes?: number;
@@ -129,6 +133,8 @@ function childEnv(mode: RunGitOptions["env"]): NodeJS.ProcessEnv {
   if (mode !== "without-repository") return callerEnv();
   const env = { ...process.env };
   for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete env[name];
+  // A question about an object never fetches it from a partial clone's remote.
+  env["GIT_NO_LAZY_FETCH"] = "1";
   return env;
 }
 
@@ -150,7 +156,9 @@ function runGit(
       ...(opts.timeoutMs !== undefined
         ? { timeout: opts.timeoutMs, killSignal: "SIGKILL" as const }
         : {}),
-      ...(opts.quiet === true ? { stdio: ["ignore", "pipe", "ignore"] as const } : {}),
+      ...(opts.quiet === true
+        ? { stdio: [opts.input === undefined ? "ignore" : "pipe", "pipe", "ignore"] as const }
+        : {}),
     });
   } catch {
     // Fail-soft: a broken repo / missing git binary reads as "no
@@ -167,6 +175,23 @@ const LOG_ARGS: ReadonlyArray<string> = Object.freeze([
   "--pretty=format:%x01%H%x00%an%x00%ae%x00%aI%x00%s%x00%b%x02",
 ]);
 
+/** What git's configuration says of a remote that still holds objects the clone lacks. */
+const PARTIAL_CLONE_KEYS =
+  "^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$";
+
+/**
+ * {@link LOG_ARGS} for the repository at `repoPath`. Git compares the
+ * contents of files to tell a renamed and edited file from a new one. A
+ * clone made without them (`git clone --filter=blob:none`) would have to
+ * fetch them, which no folder call may do, and the whole run would fail.
+ * There only a rename that changed nothing is one, which the names of the
+ * objects show, and a file renamed and edited is listed under both paths.
+ */
+function logArgs(repoPath: string): string[] {
+  const partial = runGit(repoPath, ["config", "--get-regexp", PARTIAL_CLONE_KEYS], { quiet: true });
+  return partial === null ? [...LOG_ARGS] : [...LOG_ARGS, "--find-renames=100%"];
+}
+
 /**
  * Read commits oldest-first. `null` when the directory is not a git
  * repo or git fails; `[]` for a repo with no commits (yet).
@@ -179,7 +204,7 @@ export function readCommits(
   if (opts.sinceSha !== undefined && !isFullSha(opts.sinceSha)) {
     throw new Error(`sinceSha must be a full 40-hex git sha, got: ${String(opts.sinceSha)}`);
   }
-  const args = [...LOG_ARGS];
+  const args = logArgs(repoPath);
   if (opts.maxCount !== undefined) {
     args.push(`--max-count=${Math.max(1, Math.floor(opts.maxCount))}`);
   }
@@ -240,7 +265,7 @@ export function readCommitsBySha(
   const odd = shas.find((sha) => !isFullSha(sha));
   if (odd !== undefined) throw new Error(`not a full 40-hex git sha: ${odd}`);
   if (shas.length === 0) return [];
-  const raw = runGit(repoPath, [...LOG_ARGS, "--no-walk=unsorted", "--stdin"], {
+  const raw = runGit(repoPath, [...logArgs(repoPath), "--no-walk=unsorted", "--stdin"], {
     input: `${shas.join("\n")}\n`,
   });
   if (raw !== null) return parseCommits(raw);
@@ -442,7 +467,13 @@ export function readGitWorkspaceIdentity(
   const probe = (args: ReadonlyArray<string>): string => {
     const remaining = deadline - Date.now();
     if (remaining <= 0) return "";
-    return runGit(repoPath, args, { timeoutMs: remaining, quiet: true })?.trim() ?? "";
+    return (
+      runGit(repoPath, args, {
+        timeoutMs: remaining,
+        quiet: true,
+        env: "without-repository",
+      })?.trim() ?? ""
+    );
   };
 
   const [shaLine, refLine] = probe(["rev-parse", "HEAD", "--abbrev-ref", "HEAD"]).split("\n");
@@ -453,6 +484,120 @@ export function readGitWorkspaceIdentity(
 
   if (repo === null && branch === null && commit === null) return null;
   return Object.freeze({ repo, branch, commit });
+}
+
+/**
+ * The state of the checkout `dir` is in, as a record keeps it: one bounded
+ * probe ({@link readGitWorkspaceIdentity}) and {@link checkoutStateOf}.
+ */
+export function readCheckoutState(
+  dir: string,
+  names: { readonly project: string | null; readonly device: string | null },
+  opts: { readonly timeoutMs?: number } = {},
+): CheckoutState | null {
+  return checkoutStateOf(readGitWorkspaceIdentity(dir, opts), names);
+}
+
+// ----- What a session start tells of a checkout (change session-start-context) -----
+//
+// Each is one bounded run that leaves out the variables aiming git at another
+// repository, so a session started from a git hook reads its own folder.
+
+/** How one of the reads below is bounded. */
+export interface BoundedGitRead {
+  /** The most time the run may take; nothing runs with none left. */
+  readonly timeoutMs: number;
+}
+
+function boundedRun(
+  dir: string,
+  args: ReadonlyArray<string>,
+  opts: BoundedGitRead,
+  input?: string,
+): string | null {
+  const timeoutMs = Math.floor(opts.timeoutMs);
+  if (!(timeoutMs > 0)) return null;
+  return runGit(dir, args, {
+    timeoutMs,
+    quiet: true,
+    env: "without-repository",
+    ...(input !== undefined ? { input } : {}),
+  });
+}
+
+/** One of the newest commits: its short name, its date and its subject. */
+export interface GitCommitSubject {
+  readonly id: string;
+  /** The committer's date, `YYYY-MM-DD`. */
+  readonly date: string;
+  readonly subject: string;
+}
+
+/**
+ * The newest `limit` commits reachable from `HEAD`, newest first; none for a
+ * folder in no repository, one without commits, or a run that failed or took
+ * longer than its bound. `dir` may be any folder of the working tree. With
+ * `folder`, a path from the top of the working tree, only commits that touch
+ * something in that folder.
+ */
+export function readNewestCommitSubjects(
+  dir: string,
+  opts: BoundedGitRead & { readonly limit: number; readonly folder?: string },
+): ReadonlyArray<GitCommitSubject> {
+  const raw = boundedRun(
+    dir,
+    [
+      "log",
+      "--no-show-signature",
+      "--no-color",
+      `--max-count=${Math.max(1, Math.floor(opts.limit))}`,
+      "--pretty=format:%x01%h%x00%cs%x00%s",
+      ...(opts.folder === undefined ? [] : ["--", `:(top,literal)${opts.folder}`]),
+    ],
+    opts,
+  );
+  return (raw ?? "")
+    .split(RECORD_START)
+    .slice(1)
+    .flatMap((record) => {
+      const [id, date, subject] = record.trimEnd().split(FIELD_SEP);
+      return id && date && subject !== undefined ? [{ id, date, subject }] : [];
+    });
+}
+
+/** How many local branches are listed at most, the newest first. */
+const LOCAL_BRANCHES_MAX = 2000;
+
+/** The names of the local branches, those with the newest commits first; none when git fails. */
+export function readLocalBranches(dir: string, opts: BoundedGitRead): ReadonlyArray<string> {
+  const raw = boundedRun(
+    dir,
+    [
+      "for-each-ref",
+      "--format=%(refname:lstrip=2)",
+      "--sort=-committerdate",
+      `--count=${LOCAL_BRANCHES_MAX}`,
+      "refs/heads",
+    ],
+    opts,
+  );
+  return (raw ?? "").split(/\r?\n/).filter((name) => name !== "");
+}
+
+/**
+ * Whether the repository of `dir` holds the commit `sha`, `null` when git
+ * did not answer. A missing object is only looked for here: a partial clone
+ * fetches nothing for the question.
+ */
+export function holdsCommit(dir: string, sha: string, opts: BoundedGitRead): boolean | null {
+  if (!isFullSha(sha)) return null;
+  const answer = boundedRun(
+    dir,
+    ["cat-file", "--batch-check=%(objecttype)"],
+    opts,
+    `${sha}\n`,
+  )?.trim();
+  return answer === undefined || answer === "" ? null : answer === "commit";
 }
 
 // ----- Repository layout (change task-board, WP6, design D27.2) -------------

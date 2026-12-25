@@ -23,7 +23,11 @@
  * producer order, separated by a blank line. Crashes exit 0.
  */
 
-import { resolveHygieneDigestEnabled, resolveQuoteCheckEnabled } from "../src/core/config.ts";
+import {
+  promptMemoryDeferred,
+  resolveHygieneDigestEnabled,
+  resolveQuoteCheckEnabled,
+} from "../src/core/config.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import {
   stopAdvisoryHandsOver,
@@ -61,7 +65,8 @@ async function main(): Promise<void> {
   // and hand nothing over, so they are not waited for.
   if (stopGuardrailEnabled()) expected.push("stop-log-guardrail");
   if (switchOn(resolveQuoteCheckEnabled)) expected.push("answer-quote-check");
-  if (switchOn(resolveHygieneDigestEnabled)) expected.push("hygiene-digest");
+  if (switchOn(resolveHygieneDigestEnabled) && !promptMemoryDeferred())
+    expected.push("hygiene-digest");
   if (expected.length === 0) return;
 
   // Loaded before the take, which removes what it returns: a load that fails

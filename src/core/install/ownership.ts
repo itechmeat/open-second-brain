@@ -501,7 +501,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     created_by:
       "the first write to a brain store from this machine, the first search index build while a " +
       "brain store is in use, the first failed or skipped dual write (dual-write.json), the " +
-      "first pulse board call or session start that reads the board (pulse/), or the " +
+      "first pulse board call or session start that reads the board (pulse/), the first write " +
+      "staged for review while its owner asks for a report (pending-interest/), or the " +
       "first automatic store migration attempt for a vault (auto-migration/<vault key>/)",
     removed_by:
       "deleting that directory yourself while nothing writes to the store; locks and the clock " +
@@ -509,7 +510,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "from zero, and `o2b search index` rebuilds the search index. A vault's " +
       "auto-migration/<vault key>/ folder empties itself once its migration succeeded and the " +
       "session start showed the notice; deleting it by hand drops a failure's cooldown and an " +
-      "unshown notice, nothing else",
+      "unshown notice, nothing else; deleting pending-interest/ drops reports of settled writes " +
+      "nobody was told of yet",
     note:
       "Append locks, blob temp files, the persisted hybrid logical clock of this device and, " +
       "while a brain store is in use, the search index (index/<vault key>/ under the store id, " +
@@ -536,7 +538,11 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "removed when a quiet question can open or the private partition is left), and the " +
       "board's HTML page with its open stamp, lock and staging folder (board/board.html, " +
       "board/html-opened.json, board/html-open.lock, board/html-stage/: the whole local board, " +
-      "mode 0600, removed when the private partition is left or lost). It is never " +
+      "mode 0600, removed when the private partition is left or lost), and the staged writes " +
+      "an agent waits to hear of (pending-interest/<vault key>/<agent key>/: lane, a digest of " +
+      "the entry's id, time and, unless private, the target path; mode 0600, removed by " +
+      "a start of that agent with the reports on: once reported, or after 90 days without a " +
+      "verdict). It is never " +
       "synced and never " +
       "lives inside the store, so another machine never sees a lock or a clock of this one.",
     sources: [

@@ -19,11 +19,15 @@ import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
+import { VIEW_STATE_DIR } from "../../src/core/paths/index.ts";
+import { deviceStateDirFor } from "../../src/core/store/store-paths.ts";
+import { readStoreId } from "../../src/core/store/store-inspect.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
+import { linkProject } from "../helpers/link-project.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { PROCESS_MARK_ENV, markedProcesses } from "../helpers/process-mark.ts";
-import { RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
+import { HOOKS_SINCE_RELEASE, RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
 import {
   CONCISE_PREFERENCE_ID,
   ROUTE_NOW_ISO,
@@ -59,6 +63,10 @@ interface HookPin {
   readonly base: number;
   /** A row of its own when one entry is pinned on more than one route. */
   readonly route?: string;
+  /** The arguments of the process a hook starts for its work. */
+  readonly args?: ReadonlyArray<string>;
+  /** The hour's view pass was taken a moment ago: the entry starts no process. */
+  readonly hourTaken?: true;
   /** Payload fields beyond the minimal payload of the event. */
   readonly extra?: Readonly<Record<string, unknown>>;
   /** Environment beyond the one every traced hook runs under. */
@@ -74,6 +82,8 @@ interface HookPin {
   readonly indexed?: true;
   /** The session wrote a note: its transcript is in the payload. */
   readonly wroteNote?: true;
+  /** The session starts in a folder linked as a project. */
+  readonly inProject?: true;
   /** The figure of the same route with the decision model as the rerank. */
   readonly decisionPin?: number;
   /** Why the run with the decision rerank loads no file of the decision model. */
@@ -237,7 +247,54 @@ const HOOKS: ReadonlyArray<HookPin> = [
     reaches: "src/core/brain/sessions/mining-census.ts",
   },
   { name: "log-catchup", event: "SessionStart", pin: 207, base: 223 },
-  { name: "view-render", event: "SessionStart", pin: 448, base: 487 },
+  // The route taken by default asks for the hour's pass.
+  {
+    name: "view-render",
+    event: "SessionStart",
+    pin: 225,
+    base: 487,
+    env: { OPEN_SECOND_BRAIN_VIEW_WORKER: "on" },
+    hourTaken: true,
+    reaches: "src/core/view/start-pass.ts",
+  },
+  { name: "view-render", event: "SessionStart", pin: 221, base: 487, route: "turned off" },
+  {
+    name: "view-render",
+    event: "SessionStart",
+    pin: 448,
+    base: 487,
+    route: "the pass beside the start",
+    args: ["--pass"],
+    reaches: "src/core/view/render.ts",
+  },
+  // Four routes: no project, the switch turned off, a project, and the report of settled writes.
+  { name: "session-resume", event: "SessionStart", pin: 146, base: 146 },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 72,
+    base: 72,
+    route: "turned off",
+    env: { OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED: "false" },
+  },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 219,
+    base: 219,
+    route: "in a project",
+    inProject: true,
+    reaches: "src/core/project-history/resume/block.ts",
+  },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 152,
+    base: 152,
+    route: "reports settled writes",
+    env: { OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED: "true" },
+    reaches: "src/core/brain/notes/pending/settlement.ts",
+  },
   { name: "stop-log-guardrail", event: "Stop", pin: 224, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 255, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 72, base: 160 },
@@ -279,7 +336,9 @@ describe("the hook pins against release 2.6.4", () => {
 
   test("the route each hook takes by default has its figure", () => {
     const plain = HOOKS.filter((hook) => hook.route === undefined).map((hook) => hook.name);
-    expect(plain.filter((name) => RELEASED_HOOK_LOADS[name] === undefined)).toEqual([]);
+    expect(plain.filter((name) => RELEASED_HOOK_LOADS[name] === undefined)).toEqual([
+      ...HOOKS_SINCE_RELEASE,
+    ]);
   });
 
   for (const [label, { released, above }] of Object.entries(RELEASED_HOOK_LOADS)) {
@@ -312,6 +371,7 @@ function newFixture(hook: HookPin, config: string): Fixture {
   fresh.push(f);
   if (config !== "") appendFileSync(f.configPath, `\n${config}`);
   if (hook.indexed === true) buildSearchIndex(f);
+  if (hook.hourTaken === true) takeViewHour(f);
   return f;
 }
 
@@ -331,6 +391,21 @@ function hookEnv(f: Fixture): Record<string, string> {
     ...lingerGuardEnv(),
     [PROCESS_MARK_ENV]: basename(f.root),
   };
+}
+
+/** Record that the hour's view pass started just now, as a session start before this one did. */
+function takeViewHour(f: Fixture): void {
+  const env = envFor(f);
+  const state = deviceStateDirFor(readStoreId(join(f.storeRoot, "shared"))!, {
+    platform: process.platform,
+    home: env["HOME"]!,
+    env,
+  });
+  mkdirSync(join(state, VIEW_STATE_DIR), { recursive: true });
+  writeFileSync(
+    join(state, VIEW_STATE_DIR, "last-auto-pass.json"),
+    JSON.stringify({ at: Date.parse(ROUTE_NOW_ISO) }),
+  );
 }
 
 /**
@@ -387,6 +462,14 @@ function noteTranscript(f: Fixture): string {
   return path;
 }
 
+/** A folder linked as a project of the fixture's vault. */
+function linkedFolder(f: Fixture): string {
+  const folder = join(f.root, "app-one");
+  mkdirSync(folder, { recursive: true });
+  linkProject(folder, f.vault, f.configPath);
+  return folder;
+}
+
 function payloadFor(hook: HookPin, f: Fixture): string {
   const payload: Record<string, unknown> = {
     hook_event_name: hook.event,
@@ -399,6 +482,7 @@ function payloadFor(hook: HookPin, f: Fixture): string {
     payload["tool_input"] = { file_path: join(f.vault, "Brain", "note.md") };
   }
   if (hook.wroteNote === true) payload["transcript_path"] = noteTranscript(f);
+  if (hook.inProject === true) payload["cwd"] = linkedFolder(f);
   return JSON.stringify({ ...payload, ...hook.extra });
 }
 
@@ -429,6 +513,7 @@ describe("the load pins of the hook entries", () => {
           { ...hookEnv(f), ...hook.env },
           f.root,
           ROUTE_NOW_ISO,
+          hook.args,
         );
         expect(trace.exitCode).toBe(0);
         // Nothing the run started outlives it: no process carrying the

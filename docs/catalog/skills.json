@@ -14,6 +14,7 @@
         "`get_skill` returns SKILL.md or a named auxiliary file inside that skill's folder; a path cannot escape it",
         "`skills_attach` scores skills on the turn text with BM25 (name 3x, description 1x): top 3 within 1,200 chars",
         "Drops matches that rest only on terms more than half the skills share",
+        "A skill with `deprecated` in its front matter is never offered, stays readable and shows the mark",
         "Stays off until `skill_auto_attach` is set",
         "An optional `skills` decision-model use (shadow or enforce) picks finalists from the BM25 shortlist",
         "The `open-second-brain` skill teaches the memory layout, default workflow, search surfaces and safety rules"

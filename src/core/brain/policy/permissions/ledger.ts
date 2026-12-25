@@ -177,16 +177,21 @@ export function queryDecisionLedger(
   // they were read. The store rows, in fold order, are ordered by `ts`
   // (ties keep fold order); a store row with no string `ts` cannot be
   // placed and is not a decision row.
+  //
+  // A shard is named by the month of its rows (in a store by that of its
+  // clock, which is never behind them), so none from before `since` is read.
+  const since = filter.since?.slice(0, 7) ?? "";
+  const fromMonth = MONTH_RE.test(since) ? since : undefined;
   let legacy = false;
   const rows = readLedgerRows<DecisionLedgerRow>(
     DUAL_WRITE_LEDGERS.permissions,
     () => {
       legacy = true;
-      return readLegacyDecisionRows(legacyVaultOf(vault, "queryDecisionLedger"));
+      return readLegacyDecisionRows(legacyVaultOf(vault, "queryDecisionLedger"), fromMonth);
     },
     { vault },
     // As an unreadable legacy shard throws: never "this write was never gated".
-    { strict: true },
+    { strict: true, ...(fromMonth !== undefined ? { fromMonth } : {}) },
   );
   const ordered = legacy
     ? rows
@@ -196,10 +201,10 @@ export function queryDecisionLedger(
   return ordered.filter((row) => matches(row, filter)).slice(0, positiveLimit(filter));
 }
 
-/** The decision rows of an unswitched vault, merged across its shards. */
-function readLegacyDecisionRows(vault: string): DecisionLedgerRow[] {
+/** The decision rows of an unswitched vault, merged across its shards from the month `from` on. */
+function readLegacyDecisionRows(vault: string, from = ""): DecisionLedgerRow[] {
   const dir = decisionLedgerDir(vault);
-  const shards = listShardedFiles(dir, DECISIONS_GRAMMAR);
+  const shards = listShardedFiles(dir, DECISIONS_GRAMMAR).filter(({ base }) => base >= from);
   if (shards.length === 0) return [];
   const sharded: Array<ShardedRow<DecisionLedgerRow>> = [];
   for (const shard of shards) {

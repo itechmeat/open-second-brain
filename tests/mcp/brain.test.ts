@@ -748,17 +748,11 @@ describe("brain_query", () => {
     expect(s.events[0].event_type).toBe("apply-evidence");
   });
 
-  test("requires exactly one selector", async () => {
+  test("requires a selector", async () => {
     const server = makeServer();
     await initialize(server);
     const r = await call(server, "brain_query", {});
     expect(r.error.code).toBe(-32602);
-
-    const r2 = await call(server, "brain_query", {
-      preference: "pref-x",
-      topic: "y",
-    });
-    expect(r2.error.code).toBe(-32602);
   });
 
   test("unknown preference yields tool-level error (isError true)", async () => {

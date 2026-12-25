@@ -14,6 +14,7 @@ import { MIGRATION_HOST, UNDO_OPERATIONS } from "../../../helpers/store-migratio
 import { migrationSite } from "../../../helpers/store-migration-site.ts";
 
 export const { MigrationSwitchedError } = real;
+export const { LEGACY_ARCHIVE_DIR } = tree;
 
 export function removeLegacy(
   vault: string,

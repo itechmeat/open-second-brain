@@ -22,7 +22,7 @@
  * similarity / vault helpers, never the reverse.
  */
 
-import { originFields, type RecordOrigin } from "../../brain/record-origin.ts";
+import { eventOriginFields, type RecordOrigin } from "../../brain/record-origin.ts";
 import { normalizeAgentArgument } from "../../paths/index.ts";
 import { resolveAgentName } from "../../config.ts";
 import { sanitiseTextField } from "../../redactor.ts";
@@ -652,7 +652,7 @@ export function recordDecision(vault: string, input: RecordDecisionInput): Recor
           }
         : {}),
       agent,
-      ...originFields(input.origin),
+      ...eventOriginFields(input.origin),
     },
   });
 

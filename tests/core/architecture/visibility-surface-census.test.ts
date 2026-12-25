@@ -228,7 +228,10 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
     identifiers: ["buildConceptCluster"],
   },
   { specifierIncludes: "/brain/portability/sources.ts", identifiers: ["aggregateSources"] },
-  { specifierIncludes: "/search/query.ts", identifiers: ["queryByPreference", "queryByRuleTopic"] },
+  {
+    specifierIncludes: "/search/query.ts",
+    identifiers: ["queryByIds", "queryByPreference", "queryByRuleTopic"],
+  },
   { specifierIncludes: "/rules/pref-audit.ts", identifiers: ["readPrefAudit"] },
   {
     specifierIncludes: "/brain/link-graph/bridge-discovery.ts",

@@ -6,6 +6,8 @@
  * workspace imports them downward and keeps its exports.
  */
 
+import { createHash } from "node:crypto";
+
 /**
  * What a working directory can attest about itself. Every field is
  * explicitly `null` when git could not report it (no remote, detached
@@ -20,6 +22,64 @@ export interface GitWorkspaceIdentity {
   readonly branch: string | null;
   /** Full 40-hex commit sha; `null` on an unborn branch. */
   readonly commit: string | null;
+}
+
+/**
+ * The state of a checkout as a record keeps it (change
+ * session-start-context): enough to compare it with a later checkout, on
+ * this device or another, and nothing that names a branch, a host, an owner
+ * or a path. A value git could not attest is absent.
+ */
+export interface CheckoutState {
+  /**
+   * The project's name and eight hex digits of a hash over the host and path
+   * of the remote, `name@1a2b3c4d`: two clones compare equal over any
+   * transport, two repositories of one name do not. The name alone without a
+   * remote.
+   */
+  readonly repository?: string;
+  /** Twelve hex digits of a hash over the repository value and the branch name. */
+  readonly branch?: string;
+  /** The full id of the commit. */
+  readonly commit?: string;
+  /** The device that wrote the record. */
+  readonly device?: string;
+}
+
+/** The hash a record keeps in the place of the name of `branch` of `repository`. */
+export function branchFingerprint(repository: string, branch: string): string {
+  return createHash("sha256").update(`${repository}\0${branch}`).digest("hex").slice(0, 12);
+}
+
+/**
+ * The {@link CheckoutState} of a probed checkout: `null` when git attested
+ * nothing. `project` is the project key of the folder; without one there is
+ * no repository value, and no branch, whose hash is taken with it.
+ */
+export function checkoutStateOf(
+  identity: GitWorkspaceIdentity | null,
+  names: { readonly project: string | null; readonly device: string | null },
+): CheckoutState | null {
+  if (identity === null) return null;
+  const { project, device } = names;
+  const { repo, branch, commit } = identity;
+  const repository = project === null ? null : repositoryMark(project, repo);
+  if (repository === null && commit === null) return null;
+  return Object.freeze({
+    ...(repository !== null ? { repository } : {}),
+    ...(repository !== null && branch !== null
+      ? { branch: branchFingerprint(repository, branch) }
+      : {}),
+    ...(commit !== null ? { commit } : {}),
+    ...(device !== null && device !== "" ? { device } : {}),
+  });
+}
+
+function repositoryMark(project: string, remote: string | null): string {
+  if (remote === null) return project;
+  // Without the scheme, so an https and an ssh clone are one repository.
+  const place = remote.replace(/^[^:]+:\/\//, "");
+  return `${project}@${createHash("sha256").update(place).digest("hex").slice(0, 8)}`;
 }
 
 /** `user@host:path` - the scp-like remote syntax, which is not a URL. */

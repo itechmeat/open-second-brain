@@ -601,14 +601,13 @@ export async function applyMarkerWritebacks(
         (marker): marker is ParsedMarker => marker.kind === "set",
       );
       const queue = [...applied];
-      const ops: RewriteOp[] = [];
+      const ops = new Map<RewriteOp, number>();
       const consumedIndices = new Set<number>();
       for (const marker of fresh) {
         const idx = queue.findIndex((entry) => entry.originText === marker.originText);
         if (idx < 0) continue;
         const [match] = queue.splice(idx, 1);
-        ops.push({ marker, signalId: match!.signalId });
-        consumedIndices.add(match!.entryIndex);
+        ops.set({ marker, signalId: match!.signalId }, match!.entryIndex);
       }
       // Sequential by design: this file's markers must be consumed before a
       // later source mutates and line-shifts this note, or the rewrite would
@@ -616,15 +615,16 @@ export async function applyMarkerWritebacks(
       let rewriteError: string | null = null;
       try {
         // oxlint-disable-next-line no-await-in-loop
-        await rewriteMarkers(absSource, ops);
+        const consumed = await rewriteMarkers(absSource, [...ops.keys()]);
+        for (const op of consumed) consumedIndices.add(ops.get(op)!);
       } catch (err) {
         rewriteError = (err as Error).message ?? String(err);
       }
 
       // Downgrade any applied marker whose consumption is not confirmed:
       // the rewrite threw (nothing consumed in this file), or the marker was
-      // stale-skipped (its text no longer matched a live marker so no op was
-      // emitted). The mutation already stands, so the honest status is
+      // stale-skipped (its text no longer matched a live marker, so no op was
+      // emitted or the rewrite left it). The mutation already stands, so the honest status is
       // `applied-unconsumed` - a retry would re-apply otherwise.
       for (const entry of applied) {
         if (rewriteError === null && consumedIndices.has(entry.entryIndex)) continue;

@@ -22,6 +22,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { autoViewAudit, runAutoViewPass } from "../../../src/core/view/auto-render.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/paths/index.ts";
+import { openView } from "../../../src/core/view/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import {
@@ -62,26 +63,34 @@ describe("automatic view render", () => {
     expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start" })).toBeNull();
   });
 
-  test("the session-start trigger renders at most once an hour", () => {
+  test("a session start owes a pass at most once an hour; a pass asks nothing again", async () => {
     writerStore();
+    const { claimStartPass } = await openView().start();
     let clock = NOW;
     const now = () => clock;
-    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now })?.status).toBe(
-      "waiting-for-claim",
-    );
+    const owed = (): boolean => claimStartPass({ host: VIEW_PORTS.host, now });
+    const pass = () => runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now })?.status;
+    expect(owed()).toBe(true);
+    expect(pass()).toBe("waiting-for-claim");
     clock += HOUR - 1;
-    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now })).toEqual({
-      status: "throttled",
-    });
+    expect(owed()).toBe(false);
     clock += 2;
-    expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now })?.status).toBe(
-      "rendered",
-    );
+    expect(owed()).toBe(true);
+    expect(pass()).toBe("rendered");
     expect(fs.readFileSync(join(view, "about-me.md"), "utf8")).toContain("- Rule A.");
-    // The dream trigger is not throttled.
+    // The dream trigger does not ask for the hour.
     expect(runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null, now })?.status).toBe(
       "rendered",
     );
+  });
+
+  test("without a store or a device id no start owes a pass, and none is recorded", async () => {
+    const { claimStartPass } = await openView().start();
+    expect(claimStartPass({ host: VIEW_PORTS.host })).toBe(false);
+    const store = writerStore();
+    process.env["O2B_DEVICE_ID"] = "";
+    expect(claimStartPass({ host: VIEW_PORTS.host })).toBe(false);
+    expect(fs.existsSync(join(store.deviceStateDir, "view", "last-auto-pass.json"))).toBe(false);
   });
 
   test("over a damaged clock a pass answers with the damage and the command that ends it, and writes no page", () => {
@@ -102,10 +111,11 @@ describe("automatic view render", () => {
     expect([pass()?.status, pass()?.status]).toEqual(["waiting-for-claim", "rendered"]);
   });
 
-  test("a throttled session start with a refused folder resolves nothing past the throttle", () => {
+  test("a session start inside the hour, with a refused folder, resolves nothing past the question", async () => {
     writerStore();
     const now = () => NOW;
-    runAutoViewPass({ ...VIEW_PORTS, trigger: "session-start", now });
+    const { claimStartPass } = await openView().start();
+    expect(claimStartPass({ host: VIEW_PORTS.host, now })).toBe(true);
     // A folder inside the store is refused by the resolver, and only when the pass asks it.
     process.env[VIEW_TARGET_ENV] = join(root, "shared", "view");
     const calls: string[] = [];
@@ -130,12 +140,10 @@ describe("automatic view render", () => {
         collectGarbage: told("collectGarbage", steps.collectGarbage),
       },
     };
-    expect(runAutoViewPass({ ...ports, trigger: "session-start", now })).toEqual({
-      status: "throttled",
-    });
+    expect(claimStartPass({ host: ports.host, now })).toBe(false);
     expect(calls).toEqual(["vault", "deviceId"]);
     calls.length = 0;
-    // Past the throttle the pass asks for each value in turn and reports the refused folder itself.
+    // The pass asks for each value in turn and reports the refused folder itself.
     const late = runAutoViewPass({ ...ports, trigger: "session-start", now: () => NOW + 2 * HOUR });
     expect(late?.status).toBe("error");
     expect(calls).toEqual([
@@ -177,6 +185,24 @@ describe("automatic view render", () => {
         result.pages.length > 0 &&
         result.pages.every((p) => p.status === "deferred"),
     ).toBe(true);
+  });
+
+  test("a pass past its ceiling ends while it reads the store, writes nothing and leaves the lock and the pages to the next one", () => {
+    writerStore();
+    runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null });
+    const pass = { ...VIEW_PORTS, trigger: "session-start" } as const;
+    const late = runAutoViewPass({ ...pass, ceilingMs: -1 });
+    expect(late).toEqual({
+      status: "error",
+      error: "the pass ran out of its time while it read the store",
+    });
+    expect(fs.existsSync(view)).toBe(false);
+    const started = Date.now();
+    const next = runAutoViewPass({ ...pass, ceilingMs: 50_000 });
+    expect(next?.status === "rendered" && next.pages.some((p) => p.status === "written")).toBe(
+      true,
+    );
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 
   test("a dream or worker pass handed no board page step is refused before anything runs; a session start needs none", () => {

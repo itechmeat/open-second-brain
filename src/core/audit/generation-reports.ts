@@ -26,6 +26,7 @@
  */
 
 import { sha256Hex } from "../integrity/index.ts";
+import { stripSignInSecrets } from "../redactor.ts";
 import { emitGatedTelemetry } from "./continuity/emit.ts";
 import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
 import type { ContinuityRecord, ContinuitySourceRef } from "./continuity/types.ts";
@@ -85,10 +86,11 @@ export function emitGenerationReport<G>(
 ): ContinuityRecord | null {
   return emitGatedTelemetry(gate, () => {
     const createdAt = input.createdAt ?? new Date().toISOString();
-    const prompt = input.prompt;
-    if (typeof prompt !== "string") {
+    if (typeof input.prompt !== "string") {
       throw new TypeError("generation report prompt must be a string");
     }
+    // A digest or an exact length of the original would tell a short code.
+    const prompt = stripSignInSecrets(input.prompt);
     const payload: Record<string, unknown> = {
       handoff: { kind: input.handoff.kind, ref: input.handoff.ref },
       agent: input.agent,

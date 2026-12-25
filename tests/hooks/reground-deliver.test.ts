@@ -181,6 +181,16 @@ describe("reground-deliver hook", () => {
     expect(contextOf(on, "PostToolUse")).toBe(PART_2);
   });
 
+  test("with the prompt memory deferred no part is delivered, and the queue waits", async () => {
+    seedQueue();
+    const deferred = await runHook(postTool(), {
+      ...REGROUND_ON,
+      OPEN_SECOND_BRAIN_PROMPT_MEMORY: "deferred",
+    });
+    expect(deferred).toMatchObject({ exit: 0, stdout: "" });
+    expect(contextOf(await runHook(postTool(), REGROUND_ON), "PostToolUse")).toBe(PART_2);
+  });
+
   test("each PostToolUse delivers the next part, then nothing", async () => {
     seedQueue();
     const first = await runHook(postTool(), REGROUND_ON);

@@ -53,6 +53,7 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { COUNT_GUARD_WIRE_CODE, TOOL_ERROR_CODE } from "../tool-error-codes.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceBoolOptional, coerceStr, unknownOperationError } from "../coerce.ts";
+import { rpcCodeFor } from "./notes-shared.ts";
 import { coerceNonNegativeInteger, readCountGuardArgs } from "./shared.ts";
 import { refWithheld } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
@@ -295,7 +296,10 @@ async function toolBrainNoteLifecycle(
     // carries the number it measured, because "you said 5, it is 1" is
     // the whole of the remedy.
     if (err instanceof NoteLifecycleError) {
-      throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, { code: err.code });
+      // A busy note is answered as the note tools answer it.
+      const busy = err.code === "note_busy" ? { path: err.path, operations_written: 0 } : {};
+      const data = { code: err.code, ...busy };
+      throw new MCPError(rpcCodeFor(err.code), `${TOOL}: ${err.message}`, data);
     }
     if (err instanceof CreateNoteError) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, { code: err.code });
@@ -529,6 +533,7 @@ async function toolBrainScaffoldStub(
       ...(ifExists !== undefined ? { ifExists: ifExists as CreateNoteIfExists } : {}),
       ...(apply !== undefined ? { apply } : {}),
       configPath: ctx.configPath ?? defaultConfigPath(),
+      ...(await (await import("../rule-claims-operations.ts")).stagedWriteInterest(ctx)),
     });
     return {
       action,

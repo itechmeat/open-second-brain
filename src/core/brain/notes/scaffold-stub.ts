@@ -52,6 +52,7 @@ import {
   NoteTitleResolutionError,
   ScaffoldStubError,
 } from "../../paths/index.ts";
+import type { StagedWritePort } from "./pending/settlement.ts";
 
 export { ScaffoldStubError } from "../../paths/index.ts";
 
@@ -95,6 +96,8 @@ export interface ScaffoldStubInput {
    * every note may be read.
    */
   readonly readable?: (rel: string) => boolean;
+  /** Hears of a stub the review gate staged, forwarded to `createNote`. */
+  readonly onStaged?: StagedWritePort | undefined;
 }
 
 export interface ScaffoldStubResult {
@@ -298,6 +301,7 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
     platformDirsEnv: input.platformDirsEnv,
     warn: input.warn,
     ...(input.ifExists !== undefined ? { ifExists: input.ifExists } : {}),
+    onStaged: input.onStaged,
   });
   return Object.freeze({
     target,

@@ -1160,6 +1160,7 @@ const DOCTOR_MIGRATION_MEMBERS = Object.freeze([
   "autoMigrationReport",
   "knownVaultId",
   "readSyncCopiesArchive",
+  "readLeftFiles",
   "syncCopiesListPath",
   "cohortStatusHere",
   "migrationStoreHere",

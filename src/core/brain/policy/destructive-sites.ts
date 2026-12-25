@@ -351,6 +351,17 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "destroying anything.",
     },
 
+    "src/core/brain/notes/pending/settlement.ts": {
+      calls: ["renameSync", "unlinkSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "the interests of the agents whose staged writes wait for review, in this device's state " +
+        "folder and never in a vault: a rename claims one for a report and gives a claim back " +
+        "whose holder is gone, and the removal follows the written report, or 90 days without a " +
+        "verdict. The staged entry and the row of its verdict stay where they are; a lost " +
+        "interest costs one report.",
+    },
+
     "src/core/delivery/anticipatory-queue.ts": {
       calls: ["renameSync", "unlinkSync"],
       recovery: UNARCHIVED_BRAIN,
@@ -504,24 +515,23 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "dropped, so the bytes are reachable under two names at that instant and under one at " +
         "every other. The case-only rename cannot use that order - unlinking the source would " +
         "remove the destination with it - so it stages a third private name for the same inode " +
-        "first. A note lives outside `Brain/` by construction, which is why no archive covers " +
+        "first. A move that is repeated after it stopped halfway drops the old one of two names of " +
+        "the same inode, read under the note's lock, and a move that failed takes back the name " +
+        "it made only while the source still holds the same bytes. A note lives outside `Brain/` by construction, which is why no archive covers " +
         "it and why the DELETE arm of the same module is behind the gate instead - including " +
         "the `--delete-linked` cascade, whose extra unlinks all sit inside that one gate call " +
         "and whose Brain-resident half the archive therefore does hold.",
     },
 
     "src/core/brain/notes/folder-lifecycle.ts": {
-      calls: ["rmdirSync", "unlinkSync"],
+      calls: ["rmdirSync"],
       recovery: EMPTY_SHELL_ONLY,
       reason:
         "prunes the moved folder's own emptied directories after every file of the move set " +
         "has relocated: `rmdirSync` refuses a non-empty directory, so a folder whose " +
         "subtree still holds a failed file - or any file this surface does not address - " +
-        "keeps it, which is exactly where the report says the bytes are. The one " +
-        "`unlinkSync` drops a destination name a mid-set fault linked after the source " +
-        "name's own drop had already failed: the source name still holds that inode, so " +
-        "the bytes outlive the removal and the failure report's kept-path claim stays " +
-        "true. No file bytes are ever reached: both removals take names, never bytes.",
+        "keeps it, which is exactly where the report says the bytes are. No file " +
+        "bytes are ever reached.",
     },
 
     // --- Outside the vault entirely --------------------------------------

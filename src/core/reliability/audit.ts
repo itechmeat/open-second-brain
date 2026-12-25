@@ -3,11 +3,11 @@ import { basename, join } from "node:path";
 
 import {
   endsWithLabel as redactorEndsWithLabel,
+  keyHidesValue,
   labelEnding,
   privateRegionSpans,
   REDACTION_PLACEHOLDER,
   redactRawOutput,
-  SECRET_KEYS,
 } from "../redactor.ts";
 import { JSONL_LEDGER_EXT } from "../brain/path-constants.ts";
 import { resolveAppendShardId, type LedgerShardGrammar } from "../brain/ledger-shards.ts";
@@ -192,56 +192,6 @@ function keptField(top: boolean, key: string, value: unknown): boolean {
   if (key === "timestamp") return typeof value === "string";
   if (key === "ok") return typeof value === "boolean";
   return false;
-}
-
-/**
- * The words of a key, split at separators and at camel-case humps
- * (`githubToken`, `APIKey`, `x-api-key`), lower-cased.
- */
-function keyWords(key: string): string[] {
-  return key
-    .replace(/([a-z0-9])([A-Z])/gu, "$1_$2")
-    .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1_$2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/u)
-    .filter((word) => word !== "");
-}
-
-/** Whether `words` end with `tail`. */
-function endsWithWords(words: readonly string[], tail: readonly string[]): boolean {
-  return (
-    tail.length <= words.length &&
-    tail.every((word, k) => words[words.length - tail.length + k] === word)
-  );
-}
-
-/**
- * Whether a key's words end with a credential word ({@link SECRET_KEYS}),
- * in any case and spelling (`api_key`, `apiKey`, `APIKEY`), with any words
- * in front (`githubToken`, `db.password`) and optionally the secret half
- * of a key pair after it (`secretKey`, `secret_access_key`).
- */
-function credentialKeyWords(key: string): boolean {
-  const words = keyWords(key);
-  for (const tail of [[], ["key"], ["access", "key"]]) {
-    if (!endsWithWords(words, tail)) continue;
-    const head = words.slice(0, words.length - tail.length);
-    for (const secret of SECRET_KEYS) {
-      const parts = secret.split("_");
-      if (endsWithWords(head, parts) || head.at(-1) === parts.join("")) return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Whether a JSON entry under `key` holds a credential: the raw redactor
- * hides its value in a serialised row (`"token": …`, `"db_password": …`),
- * or the key's words end with a credential word ({@link credentialKeyWords}).
- */
-function keyHidesValue(key: string): boolean {
-  const entry = JSON.stringify({ [key]: 0 });
-  return redactRawOutput(entry, WHOLE) !== entry || credentialKeyWords(key);
 }
 
 /**

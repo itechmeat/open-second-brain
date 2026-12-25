@@ -35,6 +35,8 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const HASH = "a".repeat(64);
 const DONE = { isError: false, code: null } as const;
 const SESSION_TARGET = "Brain/notes/route-pin.md";
+/** The entry of the store the page at {@link SESSION_TARGET} is. */
+const SESSION_TARGET_ENTRY = `"entry":"route-pin"`;
 const SUBMITTED = "---\ntitle: Route pin\ntype: note\n---\n\n# Route pin\n\nBody.\n";
 
 /** One traced call; `readsRules` says whether the operation needs the rules handle at all. */
@@ -44,8 +46,8 @@ interface Route {
   readonly args: Record<string, unknown>;
   readonly answer: { readonly isError: boolean; readonly code: string | null };
   readonly readsRules: boolean;
-  /** The page a write-session submit commits: its session is opened first and named in the call. */
-  readonly commits?: string;
+  /** A write-session submit: its session is opened first and named in the call. */
+  readonly opensSession?: boolean;
   /** Texts the call leaves in the store: a tool may answer a failed write as a partial success. */
   readonly writes?: ReadonlyArray<string>;
   readonly pin: number;
@@ -173,7 +175,8 @@ const ROUTES: ReadonlyArray<Route> = [
     name: "brain_write_session",
     args: { op: "submit", text: SUBMITTED },
     answer: DONE,
-    commits: SESSION_TARGET,
+    opensSession: true,
+    writes: [SESSION_TARGET_ENTRY, "# Route pin"],
     readsRules: false,
     pin: 1035,
     base: 1656,
@@ -364,7 +367,7 @@ describe("the tools that hand operations to the notes files", () => {
         ...envFor(f),
         OPEN_SECOND_BRAIN_CONFIG: harness.configPath,
       };
-      const session = route.commits === undefined ? {} : openedSession(f, harness.vault, env);
+      const session = route.opensSession === true ? openedSession(f, harness.vault, env) : {};
       const trace = traceMcpRoute(
         harness.vault,
         harness.configPath,
@@ -376,9 +379,6 @@ describe("the tools that hand operations to the notes files", () => {
       console.log(`${route.label} loads ${trace.files.length} src files (before ${route.base})`);
       expect(trace.exitCode).toBe(0);
       expect(JSON.parse(trace.stdout)).toEqual(route.answer);
-      if (route.commits !== undefined) {
-        expect(readFileSync(join(harness.vault, route.commits), "utf8")).toContain("# Route pin");
-      }
       if (route.writes !== undefined) {
         const shards = [...new Bun.Glob("**/*.jsonl").scanSync({ cwd: f.storeRoot })];
         const text = shards.map((rel) => readFileSync(join(f.storeRoot, rel), "utf8")).join("\n");

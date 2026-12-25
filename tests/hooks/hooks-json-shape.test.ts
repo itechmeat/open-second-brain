@@ -58,15 +58,15 @@ describe("hooks.json command shape", () => {
     }
   });
 
-  test("SessionStart matcher covers compact - the supported post-compaction re-injection path", () => {
+  test("SessionStart covers compact - the supported post-compaction re-injection path - with every hook but the one about the project", () => {
     const parsed = JSON.parse(readFileSync(HOOKS_JSON, "utf8")) as {
       hooks: Record<string, Array<{ matcher?: string }>>;
     };
     const sessionStart = parsed.hooks["SessionStart"] ?? [];
     expect(sessionStart.length).toBeGreaterThan(0);
-    for (const group of sessionStart) {
-      expect(group.matcher).toBe("startup|resume|clear|compact");
-    }
+    const [every, ...narrowed] = sessionStart;
+    expect(every!.matcher).toBe("startup|resume|clear|compact");
+    expect(narrowed.map((group) => group.matcher)).toEqual(["startup|resume|clear"]);
   });
 
   test("reground-deliver rides the PostToolUse * and UserPromptSubmit * groups", () => {
@@ -281,8 +281,21 @@ describe("hooks.json SessionStart backlog-nudge entry", () => {
       }
     ).hooks["SessionStart"] ?? [];
 
-  test("the single SessionStart group carries exactly one backlog-nudge entry, after gap-agenda", () => {
-    expect(sessionStartGroups.length).toBe(1);
+  test("one group fires on every start, one on every start but a compaction", () => {
+    expect(sessionStartGroups.map((group) => group.matcher)).toEqual([
+      "startup|resume|clear|compact",
+      "startup|resume|clear",
+    ]);
+    const [every, narrowed] = sessionStartGroups;
+    expect(narrowed!.hooks).toHaveLength(1);
+    const [entry] = narrowed!.hooks;
+    const sibling = every!.hooks.find((h) => h.command.includes("o2b-hook log-catchup"))!;
+    expect(entry!.command).toBe(sibling.command.replaceAll("log-catchup", "session-resume"));
+    expect(entry!.timeout).toBe(10);
+    expect(existsSync(join(REPO, "hooks", "session-resume.ts"))).toBe(true);
+  });
+
+  test("the group of every start carries exactly one backlog-nudge entry, after gap-agenda", () => {
     const hooks = sessionStartGroups[0]!.hooks;
     const agenda = hooks.findIndex((h) => h.command.includes("o2b-hook gap-agenda"));
     expect(agenda).toBeGreaterThanOrEqual(0);
@@ -292,8 +305,7 @@ describe("hooks.json SessionStart backlog-nudge entry", () => {
     expect(nudgeIndices).toEqual([agenda + 1]);
   });
 
-  test("the single SessionStart group carries exactly one log-catchup entry, after backlog-nudge", () => {
-    expect(sessionStartGroups.length).toBe(1);
+  test("the group of every start carries exactly one log-catchup entry, after backlog-nudge", () => {
     const hooks = sessionStartGroups[0]!.hooks;
     const nudge = hooks.findIndex((h) => h.command.includes("o2b-hook backlog-nudge"));
     expect(nudge).toBeGreaterThanOrEqual(0);

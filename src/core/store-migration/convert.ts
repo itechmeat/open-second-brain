@@ -42,8 +42,8 @@
  */
 
 import type { PreferenceBodies } from "./destinations.ts";
-import { lstatSync, readFileSync } from "node:fs";
-import { relative, sep } from "node:path";
+import { lstatSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { PartitionUnavailableError } from "../store-engine/index.ts";
@@ -67,7 +67,8 @@ import {
   type RecordSums,
 } from "./journal.ts";
 import { dualWriteFromVault, type JournalScope } from "./journal-scope.ts";
-import { IMPORT_BATCH_ITEMS, ImportBatch } from "./import-batch.ts";
+import { IMPORT_BATCH_ITEMS, ImportBatch, type MissingText } from "./import-batch.ts";
+import type { LeftFileNotes } from "./transition-watermark.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
 import type { IncrementalReads } from "./incremental-reads.ts";
 import { emptyTally, readFileItem, ScanAbort, scanCopyLines, scanLocator } from "./legacy-scan.ts";
@@ -119,6 +120,8 @@ export interface ConvertContext {
   readonly hooks?: ConvertHooks;
   /** Called after each batch of items is journaled, with how many it held. */
   readonly onJournaled?: (items: number) => void;
+  /** Where the run notes the files that are older than what the store holds. */
+  readonly left?: LeftFileNotes;
   /** Items per import batch (`import-batch.ts`); the default when absent. */
   readonly batchItems?: number;
   /**
@@ -144,6 +147,10 @@ export interface PassResult {
   readonly devices: ReadonlySet<string>;
   /** Items left out because they belong to a partition this machine does not hold. */
   readonly heldBack: number;
+  /** The items this pass left for a later import (`import-batch.ts`), by key. */
+  readonly waits: ReadonlyArray<string>;
+  /** The lines of the store that left them, whose text has not arrived. */
+  readonly missing: ReadonlyArray<MissingText>;
   /** The `problems` that are items this pass could not parse (not the held-back ones). */
   readonly unparseable: ReadonlyArray<UnparseableItem>;
   /** What the sync tool's conflict copies and temp files became in this pass. */
@@ -355,6 +362,15 @@ export function fileCopyVerdicts(
   return out;
 }
 
+/** When the file at `path` was last written, in milliseconds; 0 when that cannot be told. */
+function writtenAt(path: string): number {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
 /** One pass over the whole catalogue. */
 export function convertPass(ctx: ConvertContext): PassResult {
   // One operation over every legacy row: the privacy judges share their
@@ -368,6 +384,7 @@ function runPass(ctx: ConvertContext): PassResult {
   const devices = new Set<string>();
   let imported = 0;
   let heldBack = 0;
+  const waits: string[] = [];
   // The scan records a held-back item as a problem too, under its error.
   const heldReasons = new Set<string>();
   const catalogue = migrationCatalogue(ctx.vault);
@@ -387,6 +404,9 @@ function runPass(ctx: ConvertContext): PassResult {
     scope: ctx.scope,
     matchCopy: (record) => ctx.pool.get(contentKey(record.kind, record.body))?.shift(),
     partitionFor: (records) => partitionFor(ctx.store, records),
+    writtenAt: (key) => writtenAt(join(ctx.vault, key)),
+    ...(ctx.left !== undefined ? { left: ctx.left } : {}),
+    onWaits: (key) => waits.push(key),
     afterItemAppended: () => {
       imported += 1;
       ctx.hooks?.afterItemAppended?.(imported);
@@ -549,6 +569,8 @@ function runPass(ctx: ConvertContext): PassResult {
     problems,
     devices,
     heldBack,
+    waits,
+    missing: batch.missing(),
     unparseable,
     syncCopies: copies.report(),
   };

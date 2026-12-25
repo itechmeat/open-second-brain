@@ -7,7 +7,6 @@
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { devNull } from "node:os";
 import { join } from "node:path";
 
 import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
@@ -123,8 +122,11 @@ function addToHead(abs: string, line: string): void {
 function commitAll(vault: string): void {
   const git = (...args: string[]): void => {
     execFileSync("git", ["-C", vault, "-c", "user.name=F", "-c", "user.email=f@x.io", ...args], {
-      env: { ...process.env, GIT_CONFIG_GLOBAL: devNull },
-      stdio: "ignore",
+      // Git reads this spelling on every platform; it cannot open the device
+      // path `os.devNull` gives on Windows, and ends before it does anything.
+      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" },
+      // What git says goes into the error a failed call throws.
+      stdio: ["ignore", "ignore", "pipe"],
     });
   };
   git("init", "-q");

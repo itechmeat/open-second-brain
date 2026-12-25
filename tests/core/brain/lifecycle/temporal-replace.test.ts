@@ -20,6 +20,7 @@ import {
   TemporalReplaceError,
   temporalReplace,
 } from "../../../../src/core/rules/lifecycle/temporal-replace.ts";
+import { holdNote } from "../../../helpers/held-note.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;
@@ -296,4 +297,31 @@ test("rollback keeps a predecessor edited again after its write and reports the 
   }
   expect(readFileSync(pred, "utf8")).toBe(edited);
   expect(readFileSync(succ, "utf8")).toBe(succBefore);
+});
+
+test("rollback leaves a predecessor another writer holds and names it", () => {
+  const pred = join(vault, writeFact("old"));
+  const succ = join(vault, writeFact("new"));
+  let letGo = (): void => {};
+  let held = "";
+  const spy = failSuccessorWrite(succ, () => {
+    held = readFileSync(pred, "utf8");
+    letGo = holdNote(pred);
+  });
+  try {
+    expect(() =>
+      temporalReplace({
+        host: LIFECYCLE_HOST,
+        vault,
+        predecessor: "Brain/preferences/pref-old.md",
+        successor: "Brain/preferences/pref-new.md",
+        at: AT,
+        agent: "t",
+      }),
+    ).toThrow(/rollback failed for .*pref-old\.md: .*another writer on this machine holds it/);
+  } finally {
+    letGo();
+    spy.mockRestore();
+  }
+  expect(readFileSync(pred, "utf8")).toBe(held);
 });

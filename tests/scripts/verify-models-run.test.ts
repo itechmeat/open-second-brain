@@ -60,15 +60,26 @@ function standIn(answer: (call: CheckerCall, index: number) => Behaviour) {
   return { calls, checker };
 }
 
+/** The control modules of the settlement report, each named by its fault. */
+const SETTLEMENT_CONTROLS: ReadonlySet<string> = new Set([
+  "askNobody",
+  "dropFirst",
+  "markAfter",
+  "skipVerdict",
+]);
+
 /**
  * The behaviour a correct sample, a correct pulse protocol and a correct
- * store append, store migration, rule lifecycle, dream owner and secret
- * custody model have. The store's out-of-assumption control
- * `concurrentStampsStale` is named apart from its single-rule controls.
+ * store append, store migration, rule lifecycle, dream owner, secret
+ * custody and settlement report model have. The store's out-of-assumption
+ * control `concurrentStampsStale` is named apart from its single-rule
+ * controls; the settlement report names its controls by their fault and its
+ * witnesses, like the sample, by what never happens.
  */
 const EXPECTED_WORDS = (call: CheckerCall): Behaviour =>
-  call.name === "neverHeld" ||
+  call.name.startsWith("never") ||
   call.main === "unguardedClaim" ||
+  SETTLEMENT_CONTROLS.has(call.main) ||
   call.main === "concurrentStampsStale" ||
   call.main.endsWith(CONTROL_MODULE_SUFFIX) ||
   call.name.endsWith(WITNESS_NAME_SUFFIX)
@@ -863,6 +874,41 @@ const rowsOf = (
 ): Array<Array<string | number>> =>
   checks.map((c) => [c.protocol, c.id, c.kind, c.name, c.maxSteps, c.expected, c.actual]);
 
+/** The protocol of the settlement report model. */
+const SETTLEMENT_REPORT_PROTOCOL = "settlement-report";
+
+/** The settlement report checks (`verification/settlement-report/checks.json`) as the runner reports them. */
+const SETTLEMENT_REPORT_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["settlement-report", "after-settled", "invariant", "reportAfterSettled", 10, "PASS", "PASS"],
+  [
+    "settlement-report",
+    "after-settled-control",
+    "control",
+    "reportAfterSettled",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["settlement-report", "after-settled-witness", "witness", "neverReported", 10, "FAIL", "FAIL"],
+  ["settlement-report", "once", "invariant", "reportOnce", 10, "PASS", "PASS"],
+  ["settlement-report", "once-control", "control", "reportOnce", 10, "FAIL", "FAIL"],
+  ["settlement-report", "once-witness", "witness", "neverTwoLooked", 10, "FAIL", "FAIL"],
+  ["settlement-report", "not-lost", "invariant", "reportNotLost", 10, "PASS", "PASS"],
+  ["settlement-report", "not-lost-control", "control", "reportNotLost", 10, "FAIL", "FAIL"],
+  [
+    "settlement-report",
+    "not-lost-witness",
+    "witness",
+    "neverReportedAfterCrash",
+    10,
+    "FAIL",
+    "FAIL",
+  ],
+  ["settlement-report", "only-asked", "invariant", "reportOnlyAsked", 10, "PASS", "PASS"],
+  ["settlement-report", "only-asked-control", "control", "reportOnlyAsked", 10, "FAIL", "FAIL"],
+  ["settlement-report", "only-asked-witness", "witness", "neverSettledUnasked", 10, "FAIL", "FAIL"],
+];
+
 /**
  * `null` when a run's checks are exactly the discovery expected for its
  * selection (every protocol in name order, or the sample alone), else a
@@ -881,6 +927,7 @@ function discoveryMismatch(
           ...RULE_LIFECYCLE_ROWS,
           ...SAMPLE_ROWS,
           ...SECRET_CUSTODY_ROWS,
+          ...SETTLEMENT_REPORT_ROWS,
           ...STORE_APPEND_ROWS,
           ...STORE_MIGRATION_ROWS,
         ];
@@ -897,7 +944,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give the dream owner, pulse, rule lifecycle, sample, secret custody, store append and store migration checks in name order, --only sample the sample alone", async () => {
+  test("all protocols give the dream owner, pulse, rule lifecycle, sample, secret custody, settlement report, store append and store migration checks in name order, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -920,6 +967,7 @@ describe("the real sample", () => {
       RULE_LIFECYCLE_PROTOCOL,
       DREAM_OWNER_PROTOCOL,
       SECRET_CUSTODY_PROTOCOL,
+      SETTLEMENT_REPORT_PROTOCOL,
     ]) {
       const withoutProtocol = all.filter((row) => row[0] !== protocol);
       expect(discoveryMismatch(null, withoutProtocol)).toContain("expected");

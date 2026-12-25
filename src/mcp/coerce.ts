@@ -36,6 +36,53 @@ export function coerceStrList(args: Record<string, unknown>, key: string): strin
   return [...value] as string[];
 }
 
+/** One way a call names what it asks for, and how to read it. */
+export interface Selector<T extends { readonly found: boolean }> {
+  readonly name: string;
+  readonly read: () => T | Promise<T>;
+}
+
+/** Why a sent selector was not applied. */
+export interface IgnoredSelector {
+  readonly name: string;
+  readonly reason: "lower_precedence" | "not_found";
+}
+
+/**
+ * The one selector of a call that is applied: the first of `selectors`, in
+ * their documented order, whose read finds something. When none does it is
+ * the first one, with its own empty outcome or refusal. No selector after
+ * the applied one is read. The rest are named with the reason, for a
+ * receipt beside the answer.
+ */
+export async function pickSelector<T extends { readonly found: boolean }>(
+  selectors: readonly [Selector<T>, ...Selector<T>[]],
+): Promise<{
+  readonly applied: string;
+  readonly outcome: T;
+  readonly ignored: ReadonlyArray<IgnoredSelector>;
+}> {
+  const outcomes: T[] = [];
+  for (const { read } of selectors) {
+    // Narrowest first, so a wider read is never paid for in vain.
+    // oxlint-disable-next-line no-await-in-loop
+    const outcome = await read();
+    outcomes.push(outcome);
+    if (outcome.found) break;
+  }
+  const last = outcomes.length - 1;
+  const at = outcomes[last]!.found ? last : 0;
+  return {
+    applied: selectors[at]!.name,
+    outcome: outcomes[at]!,
+    ignored: selectors.flatMap(({ name }, index) =>
+      index === at
+        ? []
+        : [{ name, reason: index > last ? "lower_precedence" : "not_found" } as const],
+    ),
+  };
+}
+
 export function coerceInt(
   args: Record<string, unknown>,
   key: string,
@@ -350,6 +397,39 @@ export function coerceIsoDate(args: Record<string, unknown>, key: string): Date 
   if (Number.isNaN(d.getTime()))
     throw new MCPError(INVALID_PARAMS, `argument '${key}' must be a valid ISO-8601 timestamp`);
   return d;
+}
+
+/** A day, or a day and a time with an optional zone; `+00` is a six-digit year's lead. */
+const EXACT_DATE_RE =
+  /^(?:\+00)?(\d{4}-\d{2}-\d{2})(?:([Tt ])(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)([Zz]|[+-]\d{2}:?\d{2})?)?$/u;
+
+/**
+ * A date that is stored: an exact ISO 8601 day or time that exists, or a
+ * refusal that names the accepted forms. {@link coerceIsoDate} takes
+ * whatever the engine's date parser takes: words (`May 2 2023`) read in the
+ * machine's time zone, which can land on the day before, and a day that
+ * does not exist rolled into the next month. A time without a zone is read
+ * as UTC, so its day never depends on the machine.
+ */
+export function coerceExactIsoDate(args: Record<string, unknown>, key: string): Date | null {
+  const raw = coerceStr(args, key, false);
+  if (raw === null) return null;
+  const parts = EXACT_DATE_RE.exec(raw.trim());
+  if (parts !== null) {
+    const [, day, separator, time, zone] = parts;
+    const midnight = new Date(`${day}T00:00:00Z`);
+    // The parser rolls 31 February over into March: the day it answers must be the day given.
+    if (!Number.isNaN(midnight.getTime()) && midnight.toISOString().startsWith(day!)) {
+      const at = separator === undefined ? midnight : new Date(`${day}T${time}${zone ?? "Z"}`);
+      if (!Number.isNaN(at.getTime())) return at;
+    }
+  }
+  throw new MCPError(
+    INVALID_PARAMS,
+    `argument '${key}' must be an existing day as YYYY-MM-DD, or a time as ` +
+      `YYYY-MM-DDTHH:MM[:SS] with Z or an offset such as +02:00 (UTC without one); ` +
+      `got ${JSON.stringify(raw.slice(0, 40))}`,
+  );
 }
 
 export function coerceFormat(args: Record<string, unknown>, key = "format"): "markdown" | "json" {

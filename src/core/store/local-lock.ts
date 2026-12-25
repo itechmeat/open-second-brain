@@ -40,12 +40,14 @@
  * often it loses; a directory that refuses new entries fails at once.
  */
 
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry, sleepSync } from "../fs-atomic.ts";
 import { lockDirSync } from "../fs-lock.ts";
+import { landingPath } from "../fs/index.ts";
 import {
   allowedLockWaitMs,
   lockWaitAllowanceLeft,
@@ -53,6 +55,7 @@ import {
   spendLockWait,
 } from "../lock-wait-allowance.ts";
 import { LockBusyError } from "../store-engine/index.ts";
+import { storesStateDir } from "./store-paths.ts";
 
 /** The store engine's error class, re-exported by name so both interfaces share one constructor. */
 export { LockBusyError };
@@ -633,6 +636,73 @@ export function withLocalLock<T>(lockTarget: string, fn: () => T, budgetMs?: num
   // and left to the age rule, and the work stands.
   releaseReporting(lockTarget, release);
   return value;
+}
+
+/**
+ * The lock target of the vault note at `path`, in this device's state
+ * folder and never in the vault. Every name of the note gives one target:
+ * links are resolved, and letter case and the composition of accents are
+ * folded on every system, because a file system may ignore either. Two
+ * notes whose names differ in nothing else then share a lock, which costs
+ * a short wait and loses nothing. Case is folded to lower and then to
+ * upper: some letters have two lower forms and only one upper form.
+ */
+export function noteLockTarget(path: string): string {
+  const name = landingPath(path).toLowerCase().toUpperCase().normalize("NFC");
+  const key = createHash("sha256").update(name).digest("hex").slice(0, 32);
+  return join(dirname(storesStateDir()), "note-locks", key);
+}
+
+/** The note locks the synchronous call that runs now holds. */
+const heldNotes = new Set<string>();
+
+/**
+ * Run the synchronous `fn`, the last comparison of the vault note at
+ * `path` and the write over it, while holding the note's lock on this
+ * device. A writer that takes no lock between the two (an editor, a
+ * release before this lock) can still be written over.
+ *
+ * A write of the same note inside `fn` runs under the lock already held.
+ * A lock that stays busy past the wait budget throws
+ * {@link LockBusyError} and `fn` never runs, so nothing is written, and so
+ * does a state folder where no lock can be made, by its own error. A lock
+ * whose holder died is taken over at {@link STORE_LOCK_STALE_MS}. The
+ * messages can reach a caller on another machine, so they name neither the
+ * holder nor the full path of the folder; `holder` and `cause` do. Hold one
+ * note at a time: two writers that each wait for the note of the other
+ * would both end refused.
+ */
+export function withNoteLock<T>(path: string, fn: () => T): T {
+  const target = noteLockTarget(path);
+  if (heldNotes.has(target)) return fn();
+  let ran = false;
+  try {
+    return withLocalLock(target, () => {
+      ran = true;
+      heldNotes.add(target);
+      try {
+        return fn();
+      } finally {
+        heldNotes.delete(target);
+      }
+    });
+  } catch (err) {
+    if (ran) throw err;
+    if (!(err instanceof LockBusyError)) {
+      const code = (err as NodeJS.ErrnoException | null)?.code;
+      const message =
+        `${basename(path)} was left as it is: its lock could not be made in the state folder ` +
+        `of this machine (open-second-brain/note-locks, ${code ?? "unknown error"})`;
+      throw Object.assign(new Error(message, { cause: err }), code === undefined ? {} : { code });
+    }
+    throw new LockBusyError(
+      `${basename(path)} was left as it is: another writer on this machine holds it; ` +
+        "try again shortly",
+      target,
+      err.holder,
+      err,
+    );
+  }
 }
 
 /**

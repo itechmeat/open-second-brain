@@ -112,8 +112,9 @@ export function traceHookEntry(
   env: Record<string, string>,
   cwd: string,
   now: string,
+  args: ReadonlyArray<string> = [],
 ): RouteTrace {
-  return traceSpawn(join(HOOKS, `${name}.ts`), [], input, env, cwd, now);
+  return traceSpawn(join(HOOKS, `${name}.ts`), args, input, env, cwd, now);
 }
 
 /** The child runs beside the vault, outside it and outside the repository. */

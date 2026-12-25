@@ -757,6 +757,23 @@ export function continuityRecordIsPrivate(
 }
 
 /**
+ * Whether what a machine without a store holds in its vault would belong in
+ * `private` on one with a store: the judge the writers above apply, for a
+ * reader that shows records, log events and pages of a vault. One judge
+ * serves one operation, and what it cannot judge is private.
+ */
+export function vaultContentJudge(vault: string): (content: unknown) => boolean {
+  const judge = rowPrivacyJudge(vault);
+  return (content) => {
+    try {
+      return judge(content);
+    } catch {
+      return true;
+    }
+  };
+}
+
+/**
  * Read every stored record across every device shard, optionally skipping
  * whole months that a `since`/`until` filter proves cannot contribute a
  * matching record.

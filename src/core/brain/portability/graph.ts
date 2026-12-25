@@ -31,7 +31,7 @@ import {
   parseFrontmatterText,
   readPageForEdit,
   writeEditedPage,
-  writeFrontmatterAtomic,
+  formatFrontmatter,
 } from "../../vault.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 import { endsInsideOpenFence } from "../../text/index.ts";
@@ -44,7 +44,8 @@ import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { isUnderBrainRoot } from "../paths.ts";
-import { isViewPageFile } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isFileDrift, isViewPageFile } from "../../fs-atomic.ts";
+import { refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
 import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
@@ -161,7 +162,7 @@ export interface GraphImportResult {
   readonly rejected: string[];
   /** Those of `rejected` that are pages of the human view, each with why. */
   readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
-  /** Those of `rejected` whose page an overwrite could not read or change without a loss, each with why. */
+  /** Those of `rejected` whose page could not be read, changed without a loss or taken, each with why. */
   readonly unreadablePages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
@@ -272,7 +273,12 @@ function mergeIntoPage(
     throw new FrontmatterEditError("its text ends inside an open code fence");
   }
   const next = lines.length === 0 ? body : [body, appended].filter(Boolean).join("\n\n");
-  writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, next), withNoteLock);
+}
+
+/** How the report names a page an edit refused. */
+function leftAsItIs(path: string, err: FrontmatterEditError): { path: string; reason: string } {
+  return { path, reason: `the page was left as it is: ${err.message}` };
 }
 
 const LIVE_WIKILINK_ENDS = ["]]", "|", "#"] as const;
@@ -341,7 +347,7 @@ function overwritePage(path: string, stub: FrontmatterMap, body: string): void {
     (key) => isRelation(key) || !Object.hasOwn(held, key),
   );
   const changes = { ...Object.fromEntries(gone.map((key) => [key, null])), ...given };
-  writeEditedPage(path, raw, editFrontmatterText(raw, changes, text, true));
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, text, true), withNoteLock);
 }
 
 /**
@@ -515,7 +521,8 @@ export function importVaultGraph(
         result.merged.push(node.path);
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
-        result.rejected.push(node.path); // left as it is
+        result.rejected.push(node.path);
+        result.unreadablePages.push(leftAsItIs(node.path, err));
       }
       continue;
     }
@@ -531,19 +538,28 @@ export function importVaultGraph(
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
         result.rejected.push(node.path);
-        result.unreadablePages.push({
-          path: node.path,
-          reason: `${err.message}, so it was left as it is`,
-        });
+        result.unreadablePages.push(leftAsItIs(node.path, err));
       }
       continue;
     }
     mkdirSync(dirname(path), { recursive: true });
-    writeFrontmatterAtomic(path, ...relationsAsLinks(stub, body, () => true), {
-      overwrite: true,
-      vaultForRelativePath: vault,
-    });
-    result.created.push(node.path);
+    // A note another writer made since the look above is not the import's to
+    // replace; it is named, and the import goes on.
+    const text = formatFrontmatter(...relationsAsLinks(stub, body, () => true));
+    try {
+      withNoteLock(path, () => atomicWriteFileSync(path, text, { expectBefore: null }));
+      result.created.push(node.path);
+    } catch (err) {
+      const drift = isFileDrift(err);
+      if (!drift && !refusedByBusyLock(err)) throw err;
+      result.rejected.push(node.path);
+      result.unreadablePages.push({
+        path: node.path,
+        reason: drift
+          ? "the page already exists: another writer made it meanwhile, so it was left as it is"
+          : (err as Error).message,
+      });
+    }
   }
 
   return result;

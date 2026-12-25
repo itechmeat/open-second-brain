@@ -35,6 +35,7 @@ import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
 import { assertUpsertsAtReach, upsertEntity } from "./entities/registry.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { withNoteLock } from "../store/local-lock.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 
 import { resolveNotePathIn } from "../paths/index.ts";
@@ -241,7 +242,7 @@ export function assignNoteLabel(
     },
   ]);
   if (changed) {
-    writeEditedPage(path, raw, editFrontmatterText(raw, { labels: next }));
+    writeEditedPage(path, raw, editFrontmatterText(raw, { labels: next }), withNoteLock);
   }
   upsertEntity(vault, {
     category: LABEL_ENTITY_CATEGORY,
@@ -284,7 +285,7 @@ export function removeNoteLabel(
   const removed = next.length !== existing.length;
   if (removed) {
     const change = { labels: next.length > 0 ? next : null };
-    writeEditedPage(path, raw, editFrontmatterText(raw, change));
+    writeEditedPage(path, raw, editFrontmatterText(raw, change), withNoteLock);
   }
   return { path: relPath, labels: next, changed: removed, removed };
 }

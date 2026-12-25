@@ -26,6 +26,7 @@
 import { existsSync } from "node:fs";
 import { isViewPageFile } from "../../fs-atomic.ts";
 import { isPrivatePageFile } from "../../store/lane-pages.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import {
   MAINTENANCE_LANE_REACH,
   requirePlatformDirsEnv,
@@ -284,7 +285,7 @@ function appendEdge(abs: string, target: string, apply: boolean): boolean {
       ? [body, link]
       : [body, "", REPAIR_SECTION_HEADING, "", link];
     const next = editFrontmatterText(raw, {}, lines.join(eol));
-    if (apply) writeEditedPage(abs, raw, next);
+    if (apply) writeEditedPage(abs, raw, next, withNoteLock);
     return true;
   } catch (err) {
     if (err instanceof FrontmatterEditError) return false;

@@ -97,6 +97,32 @@ describe("a folder that came with a link to a brain", () => {
     expect(await sessionStart("two", host())).not.toContain("systemMessage");
   });
 
+  test("a Claude Code with a folder of its own is told too, by a transcript there alone", async () => {
+    const own = join(home, "claude-work");
+    env = { ...env, CLAUDE_CONFIG_DIR: own };
+    const at = (root: string) => ({ transcript_path: join(root, "projects", "p", "s.jsonl") });
+    expect(await sessionStart("one", at(join(home, "elsewhere")))).not.toContain("systemMessage");
+    const answer = JSON.parse(await sessionStart("two", at(own))) as { systemMessage?: string };
+    expect(answer.systemMessage).toContain("project link");
+    expect(await sessionStart("three", at(own))).not.toContain("systemMessage");
+  });
+
+  test.each([
+    ["no rule", null],
+    ["a rule", "Rule: keep the changelog short."],
+  ])("a start with the prompt memory deferred and %s tells the person too", async (_, rule) => {
+    env["OPEN_SECOND_BRAIN_PROMPT_MEMORY"] = "deferred";
+    if (rule !== null) writeFileSync(join(vault, "Brain", "standing-rules.md"), `${rule}\n`);
+    const answer = JSON.parse(await sessionStart("one")) as {
+      systemMessage?: string;
+      hookSpecificOutput?: { additionalContext?: string };
+    };
+    expect(answer.systemMessage).toContain("project link");
+    const context = answer.hookSpecificOutput?.additionalContext ?? "";
+    expect(context.includes(String(rule))).toBe(rule !== null);
+    expect(context).not.toContain("project link");
+  });
+
   test("a command at a terminal says it once beside its answer", async () => {
     const before = Object.getOwnPropertyDescriptor(process.stderr, "isTTY");
     Object.defineProperty(process.stderr, "isTTY", { value: true, configurable: true });

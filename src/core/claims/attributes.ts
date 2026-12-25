@@ -24,6 +24,7 @@ import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
 import { normalizeSchemaToken } from "../text/index.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { withNoteLock } from "../store/local-lock.ts";
 import { resolveNotePathIn } from "../paths/index.ts";
 
 /**
@@ -194,7 +195,7 @@ export function assignNoteAttribute(
   const changed = !sameEntries(existing, next);
   if (changed) {
     const text = editFrontmatterText(raw, { attributes: next });
-    if (opts.dryRun !== true) writeEditedPage(path, raw, text);
+    if (opts.dryRun !== true) writeEditedPage(path, raw, text, withNoteLock);
   }
   return { path: relPath, attributes: next, changed };
 }
@@ -222,7 +223,7 @@ export function removeNoteAttribute(
   const removed = next.length !== existing.length;
   if (removed) {
     const change = { attributes: next.length > 0 ? next : null };
-    writeEditedPage(path, raw, editFrontmatterText(raw, change));
+    writeEditedPage(path, raw, editFrontmatterText(raw, change), withNoteLock);
   }
   return { path: relPath, attributes: next, changed: removed, removed };
 }

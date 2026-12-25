@@ -375,7 +375,7 @@ describe("store in use", () => {
           ...opts,
         },
         defaultConfigPath(),
-      ).warnings.filter((i) => i.code === STORE_ROOT_INVALID_CODE);
+      ).errors.filter((i) => i.code === STORE_ROOT_INVALID_CODE);
     const original = readFileSync(privateIdentity, "utf8");
     for (const broken of ["{ not json", original.replace(sharedId, otherId)]) {
       writeFileSync(privateIdentity, broken);

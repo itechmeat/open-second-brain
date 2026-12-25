@@ -281,6 +281,8 @@ const DOCTOR_REGISTERED_CODES: ReadonlyArray<string> = [
   "embeddings-backlog",
   "entity-label-malformed",
   "entity-quote-variant-collision",
+  "files-older-than-store",
+  "files-wait-for-store",
   "freshen-failing",
   "git-tracked-derived-state",
   "inbox-archivable",

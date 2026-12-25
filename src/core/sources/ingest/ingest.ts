@@ -33,6 +33,7 @@ import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { normToken, REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
+import { stripSignInSecrets } from "../../redactor.ts";
 import { assertCheckpointId } from "../../brain/checkpoint-store.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
 import { sourcePagePath } from "../../brain/paths.ts";
@@ -96,6 +97,7 @@ import {
 } from "./source-read.ts";
 import {
   SOURCE_FORMAT_FRONTMATTER_KEY,
+  archivableSourceText,
   deriveSourceSection,
   type PartsOutcome,
   type TableOutcome,
@@ -127,6 +129,7 @@ import {
 } from "../../store/lane-pages.ts";
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
 import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
+import type { StagedWritePort } from "../../brain/notes/index.ts";
 import {
   assertCreateMatchAtReach,
   assertLaneWriteAtReach,
@@ -191,6 +194,11 @@ export interface IngestSourceOptions {
    * `agent`, then to the config identity.
    */
   readonly subject?: WriteSubject;
+  /**
+   * Hears of a summary page the review gate staged. The entity pages of the
+   * same ingest are staged in bulk and are not told of.
+   */
+  readonly onStaged?: StagedWritePort | undefined;
   /**
    * Reads the mode of the write-time markdown neutralization gate,
    * supplied by the entry code (`runtime/markdown-neutralize-mode.ts`),
@@ -529,7 +537,7 @@ export function ingestSource(
   // so a shadow-mode seam has nothing to run. The gate itself was resolved
   // at the top of this function, before any write: only the DECISION lives
   // here.
-  const summaryText = input.summary.trim();
+  const summaryText = stripSignInSecrets(input.summary.trim());
   let storedSummary = summaryText;
   let neutralized: FrontmatterMap = {};
   if (trust === INTAKE_TRUST.untrusted) {
@@ -650,8 +658,13 @@ export function ingestSource(
       pendingId:
         open !== undefined
           ? open.id
-          : opts.policy.stageForReview(vault, REVIEW_LANE.ingest, summaryPath, () => nextContents)
-              .pendingId,
+          : opts.policy.stageForReview(
+              vault,
+              REVIEW_LANE.ingest,
+              summaryPath,
+              () => nextContents,
+              opts.onStaged,
+            ).pendingId,
     };
   }
   if (stagedFields === undefined && !withheld && !unchanged) {
@@ -904,7 +917,9 @@ function captureTrustedSourceArchive(
     // The archive is the machine's own content-addressed store: its dedup
     // and repair read the fold of every partition, whatever the caller's
     // reach, as a local ingest does (the write rule).
-    const put = withPrivateShown(() => putSourceArchive(vault, origin.bytes!));
+    const put = withPrivateShown(() =>
+      putSourceArchive(vault, archivableSourceText(canonicalSource, origin.bytes!)),
+    );
     return { hash: put.hash, bytes: put.bytes };
   } catch (error) {
     return { refusal: archiveRefusalMessage(error) };

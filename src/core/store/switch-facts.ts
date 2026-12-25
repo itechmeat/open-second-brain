@@ -114,6 +114,32 @@ export function switchedDevices(records: Iterable<StoreRecord>): Set<string> {
   return out;
 }
 
+/** The human switch records a device wrote about itself, around one of its records. */
+export interface AroundRecord {
+  /** The latest before the record, in fold order. */
+  readonly last: StoreRecord | undefined;
+  /** The first after it. */
+  readonly next: StoreRecord | undefined;
+}
+
+/** The switch records among `settings` ({@link sharedSettings}), by a record of their device. */
+export function switchesAround(
+  settings: Iterable<StoreRecord>,
+): (record: StoreRecord) => AroundRecord {
+  const marks = new Map<string, StoreRecord[]>();
+  for (const record of settings) {
+    if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
+    if (record.body["device"] !== record.device || !isHuman(record)) continue;
+    marks.set(record.device, [...(marks.get(record.device) ?? []), record]);
+  }
+  for (const list of marks.values()) list.sort(compareRecords);
+  return (record) => {
+    const own = marks.get(record.device) ?? [];
+    const next = own.find((mark) => compareRecords(mark, record) >= 0);
+    return { last: own.findLast((mark) => compareRecords(mark, record) < 0), next };
+  };
+}
+
 /**
  * Whether `deviceId` has switched to the store: the store holds its own
  * `device-switched` record, not undone by a later `device-unswitched`.

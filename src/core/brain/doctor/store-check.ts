@@ -675,7 +675,14 @@ export const storeCheck: StoreSideDoctorCheck = {
         lostPartitionFinding(err, ctx, out);
         return;
       }
-      warn(out, STORE_ROOT_INVALID_CODE, storeOpenFailureDetail(err, root.root, ctx), root.root);
+      // An error, as a lost partition is: the brain of this machine cannot
+      // be read, so `ok` and the exit code must not read as healthy.
+      out.issues.push({
+        severity: "error",
+        code: STORE_ROOT_INVALID_CODE,
+        path: root.root,
+        message: storeOpenFailureDetail(err, root.root, ctx),
+      });
       return;
     }
     if (store === null) {

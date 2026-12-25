@@ -61,21 +61,38 @@ export function documentSourceFor(source: SearchSource): DocumentSource {
 }
 
 /**
- * `index_state` key set once the index has read a record that sets or
- * clears an entity's lifecycle status (`forgotten.ts`): from then on a
- * catch-up that adds a record of an entity fold looks for marked entities
- * again, as it does once the index holds a tombstone.
- */
-export const STORE_LIFECYCLE_MARKS_KEY = "store_lifecycle_marks_seen";
-
-/**
- * `index_state` key set before a catch-up completes the pending body of a
- * fold record (a late tombstone, mark or approval) and cleared only once
- * the forgetting fold that follows has run: a pass that throws in between
- * leaves it set, and every later catch-up runs that fold before it may
- * take its no-change early return.
+ * `index_state` key set once a catch-up read a record that can change what
+ * the index must hold (a page's new version, a tombstone, a mark, an
+ * approval, a late body of one), before the shard counts as read, and
+ * cleared only once the fold that follows has run: a pass that throws in
+ * between leaves it set, and every later catch-up runs that fold before it
+ * may take its no-change early return.
  */
 export const STORE_FOLD_CLEANUP_KEY = "store_fold_cleanup_owed";
+
+/**
+ * `index_state` key of the body fields the index left out of a record's
+ * text because a later version replaced them (`forgotten.ts`,
+ * `replacedText`): JSON, record id to the hash of the text written so and
+ * the field paths. A record it does not name holds its whole text, and of
+ * one whose text has another hash by now nothing is known: a process that
+ * leaves nothing out, or a pass that stopped, wrote it since.
+ */
+export const STORE_LEFT_OUT_KEY = "store_left_out_fields";
+
+/**
+ * `index_state` key of how far the shards the folds read were indexed, and
+ * which of their bodies were still awaited, when a fold last settled every
+ * record. A pass that finds another state owes that fold: the index was
+ * built before versions were told apart, or a process of such a release,
+ * which moves the reading marks and settles nothing, read records since.
+ * It starts with {@link STORE_FOLD_REVISION}, so a change of the rules
+ * settles an index once more too.
+ */
+export const STORE_FOLD_SETTLED_KEY = "store_fold_settled_at";
+
+/** The rules of `forgotten.ts`, raised by a change that lets them leave out or keep another text. */
+export const STORE_FOLD_REVISION = 1;
 
 /** `index_state` key of the index generation the change probe's watermarks are bound to. */
 export const STORE_INDEX_GENERATION_KEY = "store_index_generation";

@@ -22,6 +22,9 @@ import { restrictToOwner } from "../../core/runtime/index.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
+import { rpcCodeFor } from "./notes-shared.ts";
+import { refusedByBusyLock, withNoteLock } from "../../core/store/local-lock.ts";
+import { isFileDrift } from "../../core/fs-atomic.ts";
 import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/text/index.ts";
@@ -277,13 +280,17 @@ export async function toolBrainTiers(
         next[r.field] = frontmatterValueFromSnapshot(r.expected, r.field);
       }
       try {
-        editPageFrontmatter(absolute, next);
+        editPageFrontmatter(absolute, next, undefined, withNoteLock);
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
-        throw new MCPError(
-          INVALID_PARAMS,
-          `brain_tiers restore: ${path} was left as it is: ${err.message}`,
-        );
+        const message = `brain_tiers restore: ${path} was left as it is: ${err.message}`;
+        // A note another writer holds or has just changed is no fault of the request.
+        const changed = isFileDrift(err.cause) ? "target_changed" : null;
+        const code = refusedByBusyLock(err) ? "note_busy" : changed;
+        if (code !== null) {
+          throw new MCPError(rpcCodeFor(code), message, { code, path, operations_written: 0 });
+        }
+        throw new MCPError(INVALID_PARAMS, message);
       }
       for (const r of rows) store.clearTierDrift(docId, r.field);
       return { restored: rows.map((r) => r.field), path };

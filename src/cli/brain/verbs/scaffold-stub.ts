@@ -31,6 +31,7 @@ import {
   resolveBrainVault,
   openRulePolicy,
   noteWriteOperations,
+  stagedWriteInterest,
   vaultMapOperations,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
@@ -175,6 +176,7 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
       sources,
       ...(ifExistsRaw !== null ? { ifExists: ifExistsRaw as CreateNoteIfExists } : {}),
       apply: flags["apply"] === true,
+      ...(await stagedWriteInterest(vault, config)),
     });
     if (wantsJson) okJson(renderStubJson(res));
     else {

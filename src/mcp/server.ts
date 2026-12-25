@@ -22,6 +22,7 @@ import {
   resolveAgentName,
   resolveMcpRouteMetricsEnabled,
   machinePlace,
+  promptMemoryDeferred,
 } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import {
@@ -33,7 +34,7 @@ import {
 import type { ConfigDiscovery } from "../core/types.ts";
 import { emitMcpRouteLatency, type McpRouteStatus } from "../core/audit/mcp-route-metrics.ts";
 import { createRouteScope } from "../core/answers/route-scope.ts";
-import { assertKnownArguments } from "./argument-guard.ts";
+import { assertKnownArguments, withCallGuidance } from "./argument-guard.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import {
   MigrationInProgressError,
@@ -100,6 +101,7 @@ import {
   type ToolDefinition,
   type VaultMissing,
   openRulePolicy,
+  wireTool,
 } from "./tool-contract.ts";
 import type { RequestIdentity } from "../core/serving/index.ts";
 import { runAsReader, withConfigFile } from "../core/paths/index.ts";
@@ -503,7 +505,8 @@ export class MCPServer {
    * handler, because a refused call is not a route to measure. Placing it
    * here rather than in `handleToolsCall` is what makes it cover the CLI
    * bridge too, while leaving the many tests that call `tool.handler`
-   * directly exactly as they were.
+   * directly exactly as they were. A handler's own refusal of an argument
+   * passes `withCallGuidance` on the way out, which adds the call to send.
    *
    * `onProgress` is the per-request half of the same idea: one seam, so
    * the request-scoped sink reaches every handler without editing any of
@@ -560,7 +563,7 @@ export class MCPServer {
           tool.handler(this.contextFor(identity, tool.name), args, onProgress),
         );
       } catch (exc) {
-        throw this.mapFrozen(tool, exc, identity, gate.refused);
+        throw withCallGuidance(tool, args, this.mapFrozen(tool, exc, identity, gate.refused));
       }
     }
     const start = performance.now();
@@ -574,7 +577,7 @@ export class MCPServer {
       );
     } catch (exc) {
       status = "error";
-      throw this.mapFrozen(tool, exc, identity, gate.refused);
+      throw withCallGuidance(tool, args, this.mapFrozen(tool, exc, identity, gate.refused));
     } finally {
       // The route metric is a vault continuity record: none without a vault.
       if (this.vault !== null) {
@@ -790,10 +793,25 @@ export class MCPServer {
     // product here. Its note names device and agent names, so it is shown
     // at local reach only. A token that may only read starts no pass and
     // gets the sentence that says what it may do instead.
-    const note =
-      requestIdentity?.readOnly === true
-        ? (await import("./token-access.ts")).readTokenNote(TOOL_ERROR_CODE.tokenReadOnly)
-        : await this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
+    // With the prompt memory deferred the check still runs, and its note is
+    // not taken, so an ordinary session shows it.
+    const deferred = promptMemoryDeferred();
+    const readOnly = requestIdentity?.readOnly === true;
+    const dayNote = readOnly
+      ? null
+      : await this.checkDreamDay(!deferred && this.reach === TRANSPORT_REACH.local, false);
+    const answer = {
+      protocolVersion: negotiated,
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false, subscribe: false },
+      },
+      serverInfo: { name: this.serverName, version: SERVER_VERSION },
+    };
+    if (deferred) return answer;
+    const note = readOnly
+      ? (await import("./token-access.ts")).readTokenNote(TOOL_ERROR_CODE.tokenReadOnly)
+      : dayNote;
     const { boardStoreSource } = await openMaintenance().boardStore();
     const instructions = buildInstructions({
       agent: identity,
@@ -810,12 +828,7 @@ export class MCPServer {
       reach: this.reach,
     });
     return {
-      protocolVersion: negotiated,
-      capabilities: {
-        tools: { listChanged: false },
-        resources: { listChanged: false, subscribe: false },
-      },
-      serverInfo: { name: this.serverName, version: SERVER_VERSION },
+      ...answer,
       instructions: note === null ? instructions : `${instructions}\n\n${note}`,
     };
   }
@@ -908,14 +921,7 @@ export class MCPServer {
     // callable but are not advertised - the list is what every client
     // pays tokens for.
     return {
-      tools: this.tools
-        .filter((t) => t.hidden !== true)
-        .map((t) => ({
-          name: t.name,
-          description: t.description,
-          inputSchema: t.inputSchema,
-          ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}),
-        })),
+      tools: this.tools.filter((t) => t.hidden !== true).map(wireTool),
     };
   }
 

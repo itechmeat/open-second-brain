@@ -1016,6 +1016,9 @@ export const HOOK_CENSUS: Readonly<Record<string, HookRow>> = Object.freeze({
   "SessionStart:gap-agenda": { kind: "reader" },
   "SessionStart:log-catchup": { kind: "reader" },
   "SessionStart:session-capture": { kind: "writer", guard: V },
+  // Moves and deletes the interest files of settled writes in this device's state folder, never a
+  // file of the vault.
+  "SessionStart:session-resume": { kind: "reader" },
   "SessionStart:view-render": { kind: "reader" },
   "Stop:answer-quote-check": { kind: "reader" },
   "Stop:hygiene-digest": { kind: "reader" },
@@ -1076,6 +1079,9 @@ export const WORKER_CENSUS: Readonly<Record<string, WorkerRow>> = Object.freeze(
     kind: "same-as",
     entry: "cli:brain repair run",
   },
+  // The hourly view pass runs beside the session start that owes it: the
+  // same script with `--pass`.
+  "view pass (view-render --pass)": { kind: "same-as", entry: "hook:SessionStart:view-render" },
   "search writer-lock heartbeat thread": { kind: "outside", reason: "server" },
   "automatic store migration worker log": { kind: "outside", reason: "deviceState" },
   "lost automatic migration worker record": { kind: "outside", reason: "deviceState" },
@@ -1128,6 +1134,7 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
     calls: 2,
     starts: ["deferred session capture", "anticipatory refresh worker"],
   },
+  "hooks/view-render.ts": { calls: 1, starts: ["view pass (view-render --pass)"] },
   "src/core/maintenance/ensure-current.ts": {
     // The self-heal upgrade, the self-heal reindex, the migration worker.
     calls: 3,

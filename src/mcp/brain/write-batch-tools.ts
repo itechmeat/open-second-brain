@@ -286,6 +286,7 @@ async function toolBrainWriteBatch(
     origin: contextRecordOrigin(ctx),
     configPath: ctx.configPath ?? defaultConfigPath(),
     ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),
+    ...(await (await import("../rule-claims-operations.ts")).stagedWriteInterest(ctx)),
   };
   const { applyWriteBatch } = await (
     await import("../../core/brain/notes/index.ts")

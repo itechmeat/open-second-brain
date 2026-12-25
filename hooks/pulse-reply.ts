@@ -63,6 +63,7 @@
  *     snapshot's own items, as 2.2.0 did.
  */
 
+import { promptMemoryDeferred } from "../src/core/config.ts";
 import { fenceUntrustedContent } from "../src/core/text/index.ts";
 import { openPulse, type PulseGroupsOf } from "../src/core/pulse/index.ts";
 import type { StoreHandle } from "../src/core/store/store-handle.ts";
@@ -137,11 +138,12 @@ interface ReplyRoom {
  * server instructions are read once at the start, so a later turn is
  * given the duty to raise a notice again. Printed on every prompt that
  * holds no item token, never beside one (the reply lines then carry the
- * context), and only while the setting `pulse.turn_reminder` is on.
+ * context), and only while the setting `pulse.turn_reminder` is on and the
+ * prompt memory is not deferred.
  */
 function turnReminderLine(board: ReplyBoard, store: StoreHandle): string | null {
   const { PULSE_ASK_RULE, PULSE_BLOCK_ORIGIN, PULSE_LANGUAGE_RULE, PULSE_STRINGS } = board;
-  if (!board.pulseTurnReminderOn(store)) return null;
+  if (promptMemoryDeferred() || !board.pulseTurnReminderOn(store)) return null;
   // The ask rule's sentence is a fixed English text like every fixed word
   // (the pulse ask rule); the one instruction on the language of the
   // board's texts ends the reminder, naming no language.

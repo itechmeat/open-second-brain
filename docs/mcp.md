@@ -48,9 +48,22 @@ every undeclared argument, with a did-you-mean where a declared name is
 close enough by edit distance:
 
 ```
-brain_search: unknown argument 'quiery' (did you mean 'query'?). This
-tool's inputSchema declares the <n> argument names it accepts.
+brain_search: unknown argument 'quiery' (did you mean 'query'?). Send:
+brain_search {"query":"<string>"}
 ```
+
+The message ends with a call to send. It is built from the tool's schema
+and from the names of the refused call: a name the tool knows stays, a
+mistyped one takes the suggested name, and a missing required one is
+added. Every value is a placeholder of its type, such as `"<string>"`,
+`"<true|false>"`, `1` or `"positive|negative"`; no value of the refused call
+is repeated there, so a flag you had switched off has to be set again.
+When such a call would be empty, the message lists the names the tool
+accepts instead (`Arguments: ...`). The same sentence follows the refusal
+of a missing required argument, of a wrong type and of a value outside its
+list, each for the arguments themselves and not for the items of a list or
+the fields of an object. It promises what the schema declares: a tool that needs more in one
+of its operations says so itself.
 
 An argument with no near match is told so rather than pointed at an
 unrelated parameter: `unknown argument 'wombat' (no close match)`.
@@ -69,6 +82,28 @@ the schema-completeness audit in `src/mcp/registry-guard.ts`. Output
 schemas are out of scope for that audit - their vocabulary declares
 union-typed fields with no `type` on purpose, and responses are validated
 against them at request time instead.
+
+### Marks on every tool
+
+Every tool of `tools/list` carries `annotations`, the hints the protocol
+defines for a host that decides which calls need a question first:
+
+- `readOnlyHint` is `true` exactly for a read-classified tool. It changes
+  no content of the brain. The product's own records of a call, its daily
+  upkeep, and a record the caller asks for (`telemetry`, `receipt`) are not
+  counted.
+- `destructiveHint` stands on every write-classified tool. It is `true` when
+  one of the tool's operations can delete or replace content that is not
+  kept readable, and `false` when the tool only adds. `brain_note` and
+  `brain_search` only add; `brain_delete_by_source` deletes.
+- `openWorldHint` is `true` for a tool that can start a program outside the
+  product, such as the agent of a dream, `git` or a command you declared. An
+  embedding endpoint you configured does not count.
+
+A tool has one mark for all its operations, by the strongest one, so a host
+may ask before a harmless call of a tool that can also delete. The marks are
+the same for every caller and give no right: what a token, a profile or a
+frozen vault refuses, it refuses as before.
 
 ### Vault-relative paths are forward-slash on every host
 
@@ -642,6 +677,32 @@ itself. Per-view parameters keep their old names (for example
 `brain_daily_brief` did, and `brain_analytics` with
 `view: "attention_flows"` defaults `operation` to `list`). The full
 alias-to-replacement table lives in `docs/updating.md`.
+
+`brain_query` reads memories by one of four selectors: `preference` (one
+rule with its evidence), `ids` (1 to 20 ids of preferences, retired rules
+and signals), `topic` or `since`. With `ids` the answer holds `items`, one row for
+each asked id in the asked order, each with what the read of that id alone
+gives. An id that does not exist, is malformed or may not be read by the
+caller gives `{id, found: false}` in its place, and the others are still
+answered. So does a signal the answer for its topic leaves out: one that was
+corrected away, that still waits in `Brain/pending/`, or whose page holds
+another id than its file name. A page that cannot
+be read as a memory adds `reason: "unparseable"`, except under an owner
+scope, where its owner is unknown and the row is a plain miss. Reading by id
+hides nothing for its age, so an expired memory is returned with its
+`expiration_date`.
+
+A call with more than one selector is answered by the first that finds
+something, in the order `preference`, `ids`, `topic`, `since`. The answer
+then holds `selector`, with the `applied` one and the `ignored` ones, each
+with the reason `lower_precedence` or `not_found`. `at` and `show_expired`
+go with `topic`: the entry of an ignored `topic` names them under
+`arguments`, and without a `topic` they are refused. When nothing finds
+anything, the first sent selector in that order answers: a `preference` with
+its refusal, the others with their empty answer and `selector`. A
+`preference` whose page is damaged ends the call with the error of its read,
+and no other selector is tried; under an owner scope its owner is unknown, so
+it counts as not found.
 
 `second_brain_query` accepts `pattern` (string) and `limit` (1–500, default 50).
 `vault_health` accepts `repo` (string) for plugin manifest validation.
@@ -2023,6 +2084,12 @@ brain_brief with view=digest." This is how a host without a session start
 hook learns of it; hosts with a session start hook also show the digest
 once at session start.
 
+With `OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` in the environment of the
+connection the answer to `initialize` has no `instructions` at all, and
+nothing it would have announced counts as shown. `tools/list` is the same.
+The hooks read the same variable
+([how it works](how-it-works.md)).
+
 ## Skill surface (since v0.37.0)
 
 `list_skills` returns the agent skills shipped in the plugin's
@@ -2038,6 +2105,14 @@ scorer and returns a char-budgeted block of top matches; it returns
 `enabled: false` with an empty block unless the `skill_auto_attach`
 config key is `"true"`, so default per-turn injection is unchanged. The
 native Hermes provider calls it from `prefetch()` fail-soft.
+
+A line `deprecated: true` or `deprecated: <reason>` in the front matter of a
+`SKILL.md` retires the skill. `skills_attach` no longer offers it, with or
+without the decision model, and it changes the score of no other skill.
+`list_skills` and `get_skill` still return it, with `deprecated` holding
+`true` or the reason; other skills do not carry the field. `false` and an
+empty value retire nothing. A retired copy in the machine's own folder still
+hides the shipped skill of the same name, so neither is offered.
 
 Three properties of that surface come from the offer chain (v1.43.0):
 
@@ -3799,6 +3874,61 @@ file that starts with the generated line is the page, edited or not. With
 the view folder at the vault root, the note tools refuse `pulse.md`
 and its copies as they refuse the other view pages.
 
+## Two writers of one note
+
+Sessions, tools and commands on one machine may write the same note outside
+`Brain/` at the same time. No other write replaces one that is reported as
+applied, because each writer compares the note with what it read and replaces
+it under one lock of that note. A write that would lose another one is
+refused instead, with nothing of it written. The note tools and batches
+answer with a code, and other writers (labels, attributes, link repairs,
+imports, reverts) say so in their message or name the note in their report:
+
+- `target_changed`: the note changed after the call read it. The call is
+  right to repeat; it then reads the note again.
+- `note_busy`: another writer held the note longer than a write waits for
+  it (five seconds, or `OPEN_SECOND_BRAIN_LOCK_WAIT_MS`). Try again. The
+  lock of a writer that was killed is taken over once it is a minute old.
+  When the clock of the machine was set back meanwhile, the lock is dated
+  in the future, and the note stays refused until the clock has passed that
+  date by a minute.
+
+`brain_note_lifecycle` and `brain_tiers` with `restore` answer `note_busy`
+for a held note as well, and `brain_tiers` answers `target_changed` for one
+that changed meanwhile; a folder action names the note in `move_failures`
+and moves the others. The answers do not say which process holds the note. A
+state folder in which no lock can be made refuses the write by an error of
+its own.
+
+A batch looks at every note before its first write, and holds one note at a
+time. A note that changes, turns busy or takes the name of a new one after
+that stops the batch there:
+`operations_written` says how many operations before it are written, and
+`index` which one was refused. Repeat only the operations from `index` on.
+An I/O error during a write has neither field: its message says from which
+index to repeat, or to repeat none of them. When it says neither, no
+operation was written, and the whole batch may be repeated. When a log line
+was written and only its day page was not, the message counts it as written.
+Once an operation is written, the whole batch sent again, also with the same
+`request_id`, writes it a second time.
+
+A note made under a name that was free is never written over another one that
+took the name meanwhile: a graph import names it, a captured idea is added
+to it, and a revert reports the drift. The one exception is a file system
+without hard links (some network, FAT and exFAT volumes): there the writer
+looks once more right before it puts the file in place, and a note made
+between that look and the write is replaced.
+
+What the lock does not cover:
+
+- A delete takes no lock. One that runs at the same moment can take an
+  applied append with it.
+- The lock holds for the processes that share one state folder. The locks
+  lie there, never in the vault, so they do not reach another machine, a
+  session with a state folder of its own, an editor or a process of an older
+  release: such a program can still save over a note at the moment a tool
+  replaces it, or the other way round.
+
 ## Write-time page lint (since v1.46.0)
 
 The four note-write tools - `brain_create_note`, `brain_update_note`,
@@ -4221,7 +4351,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
 - Since v1.40.0 `brain_session_summary` accepts an optional
   `project_scope`, normalized by the same slug rule as the session axis.
   A digest written without one keeps its existing dedupe key byte for
-  byte, so deduplication of pre-existing digests is unaffected.
+  byte. At local reach a `write` that names none takes the project of the
+  folder the server was started in, as a checkpoint does, and that project
+  is part of its dedupe key: the same content stored earlier without a
+  project is then a digest of its own.
 - Since v1.40.0 `brain_analytics` accepts `view: dedup`, folding the new
   `ingest_dedup` continuity records into a trend. The counts are exact-hash
   drops only; the semantic layers nominate candidates and never drop, so
@@ -4927,7 +5060,7 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `view="digest"` and `brain_event_trace`, `brain_claims` (current and
   history), `brain_backlinks` and `o2b://backlinks/{id}`,
   `o2b://log/{date}`, `o2b://topic/{topic}`, `o2b://preference/{id}`,
-  `brain_query` with `since`, `topic` or `preference`, `brain_moc_audit`
+  `brain_query` with any selector, `brain_moc_audit`
   and every `brain_doctor` finding answer at the caller's reach: a record
   is judged under each id it answers to (`pref-` and `ret-`), a log
   entry naming such a record is dropped before any limit or total, and a
