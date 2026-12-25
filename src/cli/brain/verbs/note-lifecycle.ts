@@ -372,7 +372,8 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       });
       if (flags["json"] === true) okJson(renderFolderJson(res));
       else ok(renderFolderText(res));
-      return 0;
+      // A folder of which a note stayed behind was not moved.
+      return res.moveFailures.length === 0 ? 0 : 1;
     }
     const res = await noteLifecycle(
       vault,

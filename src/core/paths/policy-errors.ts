@@ -200,6 +200,8 @@ export type NoteLifecycleErrorCode =
   | "reference_scan_incomplete"
   /** The destination is already occupied. */
   | "destination_occupied"
+  /** Another writer on this machine held the source longer than a write waits for it. */
+  | "note_busy"
   /** Source and destination are the same path. */
   | "destination_unchanged"
   /** A move whose destination directory sits inside the source subtree. */

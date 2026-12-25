@@ -251,6 +251,7 @@ const NOTE_LIFECYCLE_CODES = exhaustiveMembers<NoteLifecycleErrorCode>()([
   "destination_forbidden",
   "reference_scan_incomplete",
   "destination_occupied",
+  "note_busy",
   "destination_unchanged",
   "destination_inside_source",
   "move_set_empty",

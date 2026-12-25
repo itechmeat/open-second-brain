@@ -30,7 +30,7 @@ import {
   importVaultGraph,
 } from "../../../../src/core/brain/portability/graph.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../../helpers/platform.ts";
-import { withStepBeforeLock } from "../../../helpers/held-note.ts";
+import { withStepBeforeLock, withStepBeforeName } from "../../../helpers/held-note.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let vault: string;
@@ -98,9 +98,12 @@ describe("importVaultGraph", () => {
     expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(before);
   });
 
-  test("a page another writer makes right before the import is left as it is and named", async () => {
+  test.each([
+    ["before its lock", withStepBeforeLock],
+    ["after its last look", withStepBeforeName],
+  ])("a page another writer makes %s is left as it is and named", async (_, withStep) => {
     const alpha = join(vault, "Notes", "Alpha.md");
-    const result = await withStepBeforeLock(
+    const result = await withStep(
       alpha,
       () => writeFileSync(alpha, "made meanwhile\n"),
       () =>
@@ -114,6 +117,7 @@ describe("importVaultGraph", () => {
     expect(readFileSync(alpha, "utf8")).toBe("made meanwhile\n");
     expect(result.rejected).toEqual(["Notes/Alpha.md"]);
     expect(result.unreadablePages.map((page) => page.path)).toEqual(["Notes/Alpha.md"]);
+    expect(result.unreadablePages[0]!.reason).toContain("already exists");
     expect(result.created).toEqual(["Notes/Beta.md"]);
   });
 

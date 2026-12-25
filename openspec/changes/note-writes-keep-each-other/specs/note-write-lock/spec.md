@@ -4,7 +4,7 @@
 
 ### Requirement: An applied write of a note stays
 
-A write that reads a vault note outside `Brain/`, changes it and writes it back SHALL make its last comparison with the text it read and the replacement of the note under one lock of that note on this machine. A write that is reported as applied MUST NOT be replaced by another such write that did not read it.
+A write that reads a vault note outside `Brain/`, changes it and writes it back SHALL make its last comparison with the text it read and the replacement of the note under one lock of that note, shared by the processes that use one state folder. A write that is reported as applied MUST NOT be replaced by another such write that did not read it. A deletion takes no lock and is not such a write.
 
 #### Scenario: Two processes append to one note
 
@@ -33,12 +33,22 @@ A write that reads a vault note outside `Brain/`, changes it and writes it back 
 
 #### Scenario: A note appears while an import or a capture makes it
 
-- **WHEN** another writer makes a note between the look of a graph import or a captured idea at its name and the write
+- **WHEN** another writer makes a note, or moves one there, at any moment before a graph import or a captured idea takes its name
 - **THEN** the text of the other writer stays; the import leaves the note as it is and names it, and the idea is added to it
+
+#### Scenario: A note appears while a revert restores it
+
+- **WHEN** another writer makes a note again right before a revert restores the deleted one
+- **THEN** the text of the other writer stays, and the revert names the drift
+
+#### Scenario: A folder move cannot take a note
+
+- **WHEN** a folder move fails on a note before it made the new name, and another writer made a note of that name
+- **THEN** the note of the other writer stays, and the move names the note it left
 
 ### Requirement: A busy note is refused with nothing written
 
-A write whose note stays held by another writer SHALL end within the wait limit of the locks of the machine, and MUST NOT change the note. The note tools SHALL answer with the code `note_busy`, the path of the note and the number of operations that are written.
+A write whose note stays held by another writer SHALL end within the wait limit of the locks of the machine, and MUST NOT change the note. The note tools SHALL answer with the code `note_busy`, the path of the note and the number of operations that are written. The refusal MUST NOT name the process that holds the note.
 
 #### Scenario: A note tool meets a held note
 
@@ -49,6 +59,16 @@ A write whose note stays held by another writer SHALL end within the wait limit 
 
 - **WHEN** one of the notes of a batch is held before the batch writes its first
 - **THEN** the batch is refused with `note_busy` and none of its notes is changed
+
+#### Scenario: A batch stops after its first note
+
+- **WHEN** a note changes or turns busy after the batch wrote an earlier one
+- **THEN** the answer carries the index of the refused operation and says to repeat only the operations from it on
+
+#### Scenario: A move meets a held note
+
+- **WHEN** another process holds the note a move names, or one of the folder it names
+- **THEN** `brain_note_lifecycle` answers `note_busy` for the note, a folder move names the note and moves the others, and the command exits 1
 
 #### Scenario: A run over many notes
 
@@ -67,7 +87,7 @@ The lock SHALL lie in the state folder of the machine and never in the vault. Al
 #### Scenario: A state folder that takes no lock
 
 - **WHEN** no lock can be made in the state folder of the machine
-- **THEN** the write is refused by an error that names the folder, and the note is unchanged
+- **THEN** the write is refused by an error that says so, and the note is unchanged
 
 #### Scenario: The vault while a note is written
 
@@ -86,4 +106,4 @@ A write inside a write of the same note SHALL run without waiting for itself. Th
 #### Scenario: A writer is killed
 
 - **WHEN** a process is killed while it holds a note
-- **THEN** writes of that note are refused with nothing written until the lock is a minute old, and then succeed
+- **THEN** writes of that note are refused with nothing written until the lock is a minute old by the clock of the machine, and then succeed

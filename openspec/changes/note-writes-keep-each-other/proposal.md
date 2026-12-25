@@ -10,7 +10,8 @@ Two processes on one machine that wrote the same vault note could lose text that
 2. A move holds the lock of the note it moves, and a revert the lock of the note it puts back or removes. A revert also compares the note once more right before it writes.
 3. A move and `links normalize` rewrite the links in the text a note holds at that moment, not in the text an earlier read found.
 4. A note whose lock stays busy is refused, and nothing of it is written. The note tools answer with the new code `note_busy`.
-5. `o2b brain links normalize --write` names a note it had to leave and exits 1.
+5. `o2b brain links normalize --write` names a note it had to leave and exits 1, and so does a folder move of `o2b brain note-lifecycle`.
+6. A note made under a free name by an import, a capture or a revert never replaces one that took the name meanwhile.
 
 ## Capabilities
 

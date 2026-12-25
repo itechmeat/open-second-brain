@@ -122,6 +122,7 @@ import {
 import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, isUnderBrainRoot } from "../path-constants.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { requireNextStep } from "../../answers/next-step.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
@@ -541,6 +542,19 @@ function statOrNull(target: string): Stats | null {
     return statSync(target);
   } catch {
     return null;
+  }
+}
+
+/**
+ * Whether dropping the name `made`, made from `source` by this call, loses
+ * no text: it leads nowhere, is the same file, or holds the same bytes.
+ */
+function holdsNothingOfItsOwn(made: string, source: string): boolean {
+  if (!existsSync(made) || namesSameEntry(made, source)) return true;
+  try {
+    return readFileSync(made).equals(readFileSync(source));
+  } catch {
+    return false;
   }
 }
 
@@ -1261,8 +1275,13 @@ export async function folderLifecycle(
     // undoing them would unlink destination names - new destructive
     // behavior no gate covers. The report names the split instead.
     for (const move of planned) {
+      let created = false;
+      const onCreated = (): void => {
+        created = true;
+      };
       try {
-        (input.relocate ?? relocateFileBytes)(move.fromAbs, move.toAbs, move.toRel, move.sameEntry);
+        const relocate = input.relocate ?? relocateFileBytes;
+        relocate(move.fromAbs, move.toAbs, move.toRel, move.sameEntry, onCreated);
         moved.push({ from: move.fromRel, to: move.toRel });
       } catch (err) {
         let reason = err instanceof Error ? err.message : String(err);
@@ -1279,17 +1298,21 @@ export async function folderLifecycle(
         // following the link would see nothing and leave it standing.
         // A source that no longer exists means the unlink SUCCEEDED and
         // a later step threw - the file moved, and the destination name
-        // is the only copy, so it stays. And a destination this call
-        // never created is never this operation's to drop: the
-        // pre-flight cleared the name, so `destination_occupied` means a
-        // foreign file appeared there between the check and the link,
-        // and unlinking it would delete bytes this operation did not
-        // write.
-        const occupied = err instanceof NoteLifecycleError && err.code === "destination_occupied";
-        if (!move.sameEntry && !occupied && lstatOrNull(move.toAbs) !== null) {
+        // is the only copy, so it stays. And a destination this move
+        // never created is never this operation's to drop: the pre-flight
+        // cleared the name, so a file there is another writer's, whatever
+        // the move failed on (an occupied name, a source another writer
+        // holds, a state folder that takes no lock). Neither is one that
+        // was written since: the drop looks again under that note's lock.
+        if (!move.sameEntry && created && lstatOrNull(move.toAbs) !== null) {
           if (existsSync(move.fromAbs)) {
             try {
-              unlinkSync(move.toAbs);
+              const dropped = withNoteLock(move.toAbs, () => {
+                if (!holdsNothingOfItsOwn(move.toAbs, move.fromAbs)) return false;
+                unlinkSync(move.toAbs);
+                return true;
+              });
+              if (!dropped) reason += `; ${move.toRel} was changed meanwhile, so it stays as well`;
             } catch (cleanup) {
               reason +=
                 `; the destination name ${move.toRel} was written before the fault and ` +

@@ -53,6 +53,7 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { COUNT_GUARD_WIRE_CODE, TOOL_ERROR_CODE } from "../tool-error-codes.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceBoolOptional, coerceStr, unknownOperationError } from "../coerce.ts";
+import { rpcCodeFor } from "./notes-shared.ts";
 import { coerceNonNegativeInteger, readCountGuardArgs } from "./shared.ts";
 import { refWithheld } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
@@ -295,7 +296,7 @@ async function toolBrainNoteLifecycle(
     // carries the number it measured, because "you said 5, it is 1" is
     // the whole of the remedy.
     if (err instanceof NoteLifecycleError) {
-      throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, { code: err.code });
+      throw new MCPError(rpcCodeFor(err.code), `${TOOL}: ${err.message}`, { code: err.code });
     }
     if (err instanceof CreateNoteError) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, { code: err.code });

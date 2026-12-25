@@ -84,9 +84,12 @@ export interface AtomicWriteOptions {
    * string and an absent file are different states. `undefined` (the
    * default) keeps the unconditional overwrite.
    *
-   * The window between the final re-read and `rename(2)` stays open: it is
-   * the same advisory window `skipIfUnchanged` has, and closing it needs an
-   * OS lock that vault sync tools do not honour.
+   * With `null` the finished file is linked into place, so a file made at
+   * any moment before that is never replaced; only where no hard link can be
+   * made does the rename take its place. For a string the window between the
+   * final re-read and `rename(2)` stays open: it is the same advisory window
+   * `skipIfUnchanged` has, and closing it needs an OS lock that vault sync
+   * tools do not honour.
    */
   readonly expectBefore?: string | null;
   /**
@@ -579,6 +582,16 @@ export function atomicWriteFileSync(
       // Re-read right before the rename: the temp write and fsync are the
       // slow part, and an edit that landed during them must not be lost.
       if (expected !== undefined) assertExpectedBefore(target, expected);
+      if (expected === null) {
+        opts.beforeRename?.();
+        try {
+          if (linkedInto(tmpPath, target)) return;
+        } catch (err) {
+          if (!isFileDrift(err)) throw err;
+          // A name that is a link to nothing counts as absent, and is replaced.
+          assertExpectedBefore(target, expected);
+        }
+      }
       // POSIX `rename(2)` is atomic and clobbers an existing target — that's
       // exactly the "overwrite" semantic we want. No exclusivity guarantee.
       // Windows `MoveFileEx(REPLACE_EXISTING)` is too, once no reader holds

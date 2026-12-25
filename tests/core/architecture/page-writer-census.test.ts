@@ -50,7 +50,6 @@ const WRITERS: Readonly<Record<string, ReadonlyArray<Way>>> = {
   "src/core/brain/notes/pending/pending-lanes.ts": ["create", "create", "edit"],
   "src/core/brain/notes/write-session/personas.ts": ["held"],
   "src/core/brain/notes/write-session/store.ts": ["data", "data"],
-  "src/core/brain/portability/graph.ts": ["create"],
   "src/core/brain/portability/okf.ts": ["whole"],
   "src/core/repairs/privacy-marker-restamp.ts": ["edit"],
   "src/core/brain/temporal/report-snapshot.ts": ["data"],

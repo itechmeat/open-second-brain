@@ -145,8 +145,6 @@
 import { randomBytes } from "node:crypto";
 import { identityOfStats, sameIdentity } from "../../fs/index.ts";
 import {
-  constants,
-  copyFileSync,
   existsSync,
   linkSync,
   mkdirSync,
@@ -157,7 +155,12 @@ import {
 } from "node:fs";
 import { dirname, join, posix } from "node:path";
 
-import { isFileAlreadyExists, renameWithRetry } from "../../fs-atomic.ts";
+import {
+  atomicCopyFileSync,
+  isFileAlreadyExists,
+  isFileDrift,
+  renameWithRetry,
+} from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import { assertExpectedCount } from "../../answers/count-guard.ts";
@@ -191,7 +194,7 @@ import {
 } from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
-import { withNoteLock } from "../../store/local-lock.ts";
+import { refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import {
   NOTE_TARGET_POLICY_MEMBERS,
@@ -741,9 +744,10 @@ function bigintStatOrNull(target: string): BigIntStats | null {
  * refuse-to-overwrite guarantee stays race-free.
  *
  * The `EXDEV` arm is for a vault with a mount point inside it, where no
- * hard link can span the boundary. `copyFileSync` with `COPYFILE_EXCL`
- * has the same two properties that matter here - byte-exact and
- * refuse-if-present - and differs only in doing real work.
+ * hard link can span the boundary. The atomic copy has the same two
+ * properties that matter here - byte-exact and refuse-if-present - and
+ * differs only in doing real work. Its bytes are whole before they get the
+ * name `to`, so a failure of either arm leaves nothing under that name.
  */
 function linkOneName(from: string, to: string, label: string): void {
   try {
@@ -752,10 +756,11 @@ function linkOneName(from: string, to: string, label: string): void {
       return;
     } catch (err) {
       if ((err as NodeJS.ErrnoException | null)?.code !== CROSS_DEVICE_CODE) throw err;
-      copyFileSync(from, to, constants.COPYFILE_EXCL);
+      const mode = statSync(from).mode & 0o7777;
+      atomicCopyFileSync(from, to, { mode, exactMode: true, expectBefore: null });
     }
   } catch (err) {
-    if (isFileAlreadyExists(err)) {
+    if (isFileAlreadyExists(err) || isFileDrift(err)) {
       throw new NoteLifecycleError("destination_occupied", `destination already exists: ${label}`);
     }
     throw err;
@@ -789,7 +794,16 @@ function relocateBytes(
   destination: ResolvedNoteTarget,
   sameEntry: boolean,
 ): void {
-  relocateFileBytes(source.abs, destination.abs, destination.relPath, sameEntry);
+  try {
+    relocateFileBytes(source.abs, destination.abs, destination.relPath, sameEntry);
+  } catch (err) {
+    if (!refusedByBusyLock(err)) throw err;
+    throw new NoteLifecycleError(
+      "note_busy",
+      `${source.relPath} was left as it is: another writer on this machine holds it; ` +
+        "try again shortly",
+    );
+  }
 }
 
 /**
@@ -802,20 +816,31 @@ function relocateBytes(
  *
  * It holds the note's lock: text another writer of this device put into
  * the source between the new name and the drop of the old one would go
- * with the old one.
+ * with the old one. `onCreated` runs once the name `toAbs` is made: a
+ * failure without it made nothing there, and a file of that name is
+ * another writer's.
  */
 export function relocateFileBytes(
   fromAbs: string,
   toAbs: string,
   label: string,
   sameEntry: boolean,
+  onCreated?: () => void,
 ): void {
-  mkdirSync(dirname(toAbs), { recursive: true });
-  withNoteLock(fromAbs, () => moveName(fromAbs, toAbs, label, sameEntry));
+  withNoteLock(fromAbs, () => {
+    mkdirSync(dirname(toAbs), { recursive: true });
+    moveName(fromAbs, toAbs, label, sameEntry, onCreated);
+  });
 }
 
 /** The steps of {@link relocateFileBytes} under the note's lock. */
-function moveName(fromAbs: string, toAbs: string, label: string, sameEntry: boolean): void {
+function moveName(
+  fromAbs: string,
+  toAbs: string,
+  label: string,
+  sameEntry: boolean,
+  onCreated?: () => void,
+): void {
   if (sameEntry) {
     const staged = `${toAbs}.${randomBytes(8).toString("hex")}.relocating`;
     linkOneName(fromAbs, staged, label);
@@ -826,6 +851,7 @@ function moveName(fromAbs: string, toAbs: string, label: string, sameEntry: bool
     renameWithRetry(staged, toAbs);
   } else {
     linkOneName(fromAbs, toAbs, label);
+    onCreated?.();
     if (!existsSync(toAbs)) {
       throw new Error(`noteLifecycle: write of ${label} reported success but the file is absent`);
     }

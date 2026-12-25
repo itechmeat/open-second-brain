@@ -666,7 +666,9 @@ const heldNotes = new Set<string>();
  * A lock that stays busy past the wait budget throws
  * {@link LockBusyError} and `fn` never runs, so nothing is written, and so
  * does a state folder where no lock can be made, by its own error. A lock
- * whose holder died is taken over at {@link STORE_LOCK_STALE_MS}. Hold one
+ * whose holder died is taken over at {@link STORE_LOCK_STALE_MS}. The
+ * messages can reach a caller on another machine, so they name neither the
+ * holder nor the full path of the folder; `holder` and `cause` do. Hold one
  * note at a time: two writers that each wait for the note of the other
  * would both end refused.
  */
@@ -690,12 +692,12 @@ export function withNoteLock<T>(path: string, fn: () => T): T {
       const code = (err as NodeJS.ErrnoException | null)?.code;
       const message =
         `${basename(path)} was left as it is: its lock could not be made in the state folder ` +
-        `of this machine, ${dirname(target)} (${code ?? String(err)})`;
+        `of this machine (open-second-brain/note-locks, ${code ?? "unknown error"})`;
       throw Object.assign(new Error(message, { cause: err }), code === undefined ? {} : { code });
     }
     throw new LockBusyError(
-      `${basename(path)} was left as it is: another writer on this machine holds it ` +
-        `(${err.holder ?? "its holder is not recorded"}); try again shortly`,
+      `${basename(path)} was left as it is: another writer on this machine holds it; ` +
+        "try again shortly",
       target,
       err.holder,
       err,

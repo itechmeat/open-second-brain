@@ -58,6 +58,7 @@ import { BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
+import { holdNote, withStepBeforeName } from "../../../helpers/held-note.ts";
 
 const SEED = "agent-seed";
 const A = "agent-a";
@@ -485,6 +486,49 @@ describe("applyNoteRevert", () => {
     expect(result.applied).toHaveLength(0);
     expect(result.refused.map((entry) => entry.reason)).toEqual([NOTE_REVERT_REFUSAL.drift]);
     expect(noteBytes()).toBe("written meanwhile");
+  });
+
+  test("a note another writer holds is named as failed and left as it is", () => {
+    seedTwoUpdatesByA();
+    const plan = planNoteRevert(vault, { agent: A });
+    const letGo = holdNote(join(vault, TARGET));
+    try {
+      const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        now: new Date(at(9)),
+        configPath,
+      });
+      expect(result.applied).toHaveLength(0);
+      expect(result.failed.map((entry) => entry.target)).toEqual([TARGET]);
+      expect(result.failed[0]!.reason).toContain("another writer on this machine holds it");
+    } finally {
+      letGo();
+    }
+    expect(noteBytes()).toBe("v2");
+  });
+
+  test("a deleted note another writer makes again is not replaced by the restored one", async () => {
+    seedWrite({ bytes: "v0", agent: A, at: at(1) });
+    const options = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      agent: REVERTER,
+      configPath,
+    };
+    const removal = planNoteRevert(vault, { agent: A });
+    applyNoteRevert(vault, { agent: A }, removal.digest, SNAPSHOT_GATE, options);
+    expect(existsSync(join(vault, TARGET))).toBe(false);
+
+    const plan = planNoteRevert(vault, { agent: REVERTER });
+    const result = await withStepBeforeName(
+      join(vault, TARGET),
+      () => writeFileSync(join(vault, TARGET), "made meanwhile"),
+      () => applyNoteRevert(vault, { agent: REVERTER }, plan.digest, SNAPSHOT_GATE, options),
+    );
+    expect(result.applied).toHaveLength(0);
+    expect(result.refused.map((entry) => entry.reason)).toEqual([NOTE_REVERT_REFUSAL.drift]);
+    expect(noteBytes()).toBe("made meanwhile");
   });
 
   test("a frozen vault refuses the revert by name, before the snapshot", () => {

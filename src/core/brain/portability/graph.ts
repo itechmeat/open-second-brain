@@ -31,7 +31,7 @@ import {
   parseFrontmatterText,
   readPageForEdit,
   writeEditedPage,
-  writeFrontmatterAtomic,
+  formatFrontmatter,
 } from "../../vault.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 import { endsInsideOpenFence } from "../../text/index.ts";
@@ -44,7 +44,7 @@ import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { isUnderBrainRoot } from "../paths.ts";
-import { isViewPageFile } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isFileDrift, isViewPageFile } from "../../fs-atomic.ts";
 import { refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
 import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -542,27 +542,20 @@ export function importVaultGraph(
     mkdirSync(dirname(path), { recursive: true });
     // A note another writer made since the look above is not the import's to
     // replace; it is named, and the import goes on.
-    let reason = "another writer made the page meanwhile, so it was left as it is";
-    let made = false;
+    const text = formatFrontmatter(...relationsAsLinks(stub, body, () => true));
     try {
-      made = withNoteLock(
-        path,
-        () =>
-          !existsSync(path) &&
-          writeFrontmatterAtomic(path, ...relationsAsLinks(stub, body, () => true), {
-            overwrite: true,
-            vaultForRelativePath: vault,
-          }),
-      );
-    } catch (err) {
-      if (!refusedByBusyLock(err)) throw err;
-      reason = (err as Error).message;
-    }
-    if (made) {
+      withNoteLock(path, () => atomicWriteFileSync(path, text, { expectBefore: null }));
       result.created.push(node.path);
-    } else {
+    } catch (err) {
+      const drift = isFileDrift(err);
+      if (!drift && !refusedByBusyLock(err)) throw err;
       result.rejected.push(node.path);
-      result.unreadablePages.push({ path: node.path, reason });
+      result.unreadablePages.push({
+        path: node.path,
+        reason: drift
+          ? "the page already exists: another writer made it meanwhile, so it was left as it is"
+          : (err as Error).message,
+      });
     }
   }
 

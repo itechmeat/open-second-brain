@@ -13,6 +13,8 @@
 - [x] 2.3 The annotation of markers, the rewrite of links, the move and the revert.
 - [x] 2.4 A test that finds every editor of a page that neither takes the lock nor edits pages below `Brain/` alone.
 
+- [x] 2.5 New notes of an import, a capture and a revert made exclusively, and a failed folder move that drops only a name it made.
+
 ## 3. Checks
 
 - [x] 3.1 The load figures of hooks and commands are unchanged, and the cost of one write is measured.

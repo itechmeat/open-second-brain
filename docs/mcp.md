@@ -3620,26 +3620,45 @@ and its copies as they refuse the other view pages.
 ## Two writers of one note
 
 Sessions, tools and commands on one machine may write the same note at the
-same time: a write that is reported as applied stays, because each writer
-compares the note with what it read and replaces it under one lock of that
-note. A write that would lose another one is refused instead, with nothing
-of it written:
+same time. No other write replaces one that is reported as applied, because
+each writer compares the note with what it read and replaces it under one
+lock of that note. A write that would lose another one is refused instead,
+with nothing of it written:
 
 - `target_changed`: the note changed after the call read it. The call is
   right to repeat; it then reads the note again.
 - `note_busy`: another writer held the note longer than a write waits for
-  it (five seconds, or `OPEN_SECOND_BRAIN_LOCK_WAIT_MS`). Try again. A
-  writer that was killed holds the note for a minute at most.
+  it (five seconds, or `OPEN_SECOND_BRAIN_LOCK_WAIT_MS`). Try again. The
+  lock of a writer that was killed is taken over once it is a minute old.
+  When the clock of the machine was set back meanwhile, the lock is dated
+  in the future, and the note stays refused until the clock has passed that
+  date by a minute.
 
-A state folder in which no lock can be made refuses the write as well, by
-an error that names the folder.
+`brain_note_lifecycle` answers `note_busy` for a held note as well; a folder
+action names the note in `move_failures` and moves the others. The answers
+do not say which process holds the note. A state folder in which no lock can
+be made refuses the write by an error of its own.
 
-In both, `operations_written` says how many operations of a batch before
-this one are written. A batch looks at every note before its first write,
-and holds one note at a time. The locks lie in the state folder of the
-machine, never in the vault, so they do not reach an editor, another
-machine or a process of an older release: such a program can still save
-over a note at the moment a tool replaces it, or the other way round.
+A batch looks at every note before its first write, and holds one note at a
+time. A note that changes or turns busy after that stops the batch there:
+`operations_written` says how many operations before it are written, and
+`index` which one was refused. Repeat only the operations from `index` on.
+The whole batch sent again, also with the same `request_id`, writes the
+earlier ones a second time.
+
+A note made under a name that was free is never written over another one that
+took the name meanwhile: a graph import names it, a captured idea is added
+to it, and a revert reports the drift.
+
+What the lock does not cover:
+
+- A delete takes no lock. One that runs at the same moment can take an
+  applied append with it.
+- The lock holds for the processes that share one state folder. The locks
+  lie there, never in the vault, so they do not reach another machine, a
+  session with a state folder of its own, an editor or a process of an older
+  release: such a program can still save over a note at the moment a tool
+  replaces it, or the other way round.
 
 ## Write-time page lint (since v1.46.0)
 

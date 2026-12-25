@@ -42,6 +42,7 @@ import {
   BASENAME_REWRITE,
   NOTE_ARCHIVE_ROOT,
   noteLifecycle,
+  relocateFileBytes,
 } from "../../../../src/core/brain/notes/lifecycle.ts";
 import {
   isNoteLifecycleAction,
@@ -53,6 +54,7 @@ import {
   folderLifecycle,
   isFolderLifecycleAction,
 } from "../../../../src/core/brain/notes/folder-lifecycle.ts";
+import { holdNote } from "../../../helpers/held-note.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
@@ -1093,6 +1095,82 @@ describe("move-folder", () => {
     expect(existsSync(join(vault, "Projects/Old/a.md"))).toBe(true);
   });
 
+  test.each([
+    ["the source is held", "another writer on this machine holds it"],
+    ["the state folder takes no lock", "its lock could not be made"],
+  ])("a note made at the destination stays when %s", async (fault, reason) => {
+    const source = join(vault, "Projects/Old/a.md");
+    const made = join(vault, "Archive/Old/a.md");
+    note("Projects/Old/a.md", "alpha\n");
+    mkdirSync(join(vault, "Archive"), { recursive: true });
+    const noFolder = join(vault, "no-folder");
+    const res = await folderLifecycle(vault, {
+      refreshSpawn: async () => {},
+      refresh: noteRefreshOperations(searchOperations),
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      action: NOTE_LIFECYCLE_ACTION.moveFolder,
+      path: "Projects/Old",
+      to: "Archive",
+      apply: true,
+      relocate: (...step) => {
+        note("Archive/Old/a.md", "the other session\n");
+        const state = process.env["XDG_STATE_HOME"];
+        let letGo = (): void => {};
+        if (fault === "the source is held") letGo = holdNote(source);
+        else {
+          writeFileSync(noFolder, "");
+          process.env["XDG_STATE_HOME"] = noFolder;
+        }
+        try {
+          relocateFileBytes(...step);
+        } finally {
+          if (state === undefined) delete process.env["XDG_STATE_HOME"];
+          else process.env["XDG_STATE_HOME"] = state;
+          letGo();
+        }
+      },
+      configPath: defaultConfigPath(),
+    });
+    expect(res.moved).toEqual([]);
+    expect(res.moveFailures.map((failure) => failure.path)).toEqual(["Projects/Old/a.md"]);
+    expect(res.moveFailures[0]!.reason).toContain(reason);
+    expect(readFileSync(made, "utf8")).toBe("the other session\n");
+    expect(readFileSync(source, "utf8")).toBe("alpha\n");
+  });
+
+  test("a name the move made is dropped after a fault, unless it was written to since", async () => {
+    note("Projects/Old/a.md", "alpha\n");
+    note("Projects/Old/b.md", "beta\n");
+    mkdirSync(join(vault, "Archive"), { recursive: true });
+    const res = await folderLifecycle(vault, {
+      refreshSpawn: async () => {},
+      refresh: noteRefreshOperations(searchOperations),
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      action: NOTE_LIFECYCLE_ACTION.moveFolder,
+      path: "Projects/Old",
+      to: "Archive",
+      apply: true,
+      relocate: (fromAbs, toAbs, label, _sameEntry, onCreated) => {
+        atomicWriteFileSync(toAbs, readFileSync(fromAbs));
+        onCreated?.();
+        if (label.endsWith("b.md")) atomicWriteFileSync(toAbs, "beta\nadded\n");
+        throw new Error("the old name could not be dropped");
+      },
+      configPath: defaultConfigPath(),
+    });
+    expect(res.moved).toEqual([]);
+    expect(res.moveFailures[1]!.reason).toContain("was changed meanwhile, so it stays");
+    expect(existsSync(join(vault, "Archive/Old/a.md"))).toBe(false);
+    expect(readFileSync(join(vault, "Archive/Old/b.md"), "utf8")).toBe("beta\nadded\n");
+    for (const name of ["a", "b"]) {
+      expect(existsSync(join(vault, `Projects/Old/${name}.md`))).toBe(true);
+    }
+  });
+
   test("a top-level folder moves under a sibling top-level directory", async () => {
     note("Old/a.md", "alpha\n");
     mkdirSync(join(vault, "Archive"), { recursive: true });
@@ -1741,8 +1819,9 @@ describe("symlinked entries in the move set (judged by real location)", () => {
       path: "Projects/Old",
       to: "Archive",
       apply: true,
-      relocate: (fromAbs, toAbs, label) => {
+      relocate: (fromAbs, toAbs, label, _sameEntry, onCreated) => {
         symlinkSync(join(fromAbs, "../never-here.md"), toAbs);
+        onCreated?.();
         throw new Error(`noteLifecycle: write of ${label} reported success but the file is absent`);
       },
       configPath: defaultConfigPath(),

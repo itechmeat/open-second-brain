@@ -1182,6 +1182,17 @@ function projectAppendNote(
  */
 type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { readonly wrote: false };
 
+/**
+ * What a refusal at operation `index` of a batch says about the `written`
+ * ones before it. They stand and no receipt of the batch is kept, so the whole
+ * batch sent again, under the same request id too, would write them twice.
+ */
+function writtenBefore(index: number, written: number): string {
+  return written === 0
+    ? ""
+    : `; the operations before it are written: repeat only those from index ${index} on`;
+}
+
 /** The refusal of a rewrite whose note changed since it was read; `written` operations stand. */
 function noteChanged(relPath: string, index: number, written: number): WriteBatchError {
   const reason = "the note changed while this write was being prepared";
@@ -1189,7 +1200,7 @@ function noteChanged(relPath: string, index: number, written: number): WriteBatc
     "target_changed",
     index,
     `operation ${index}: note ${relPath} was left as it is: ${reason}` +
-      (written > 0 ? "; the operations before it are written" : ""),
+      writtenBefore(index, written),
     { path: relPath, reason, operations_written: written },
   );
 }
@@ -1215,8 +1226,8 @@ function holdingNote<T>(
       "note_busy",
       index,
       `operation ${index}: note ${target.relPath} was left as it is: ${reason}; try again ` +
-        "shortly (one that was killed holds it for a minute at most)" +
-        (written > 0 ? "; the operations before it are written" : ""),
+        "shortly (one that was killed holds it for a minute)" +
+        writtenBefore(index, written),
       { path: target.relPath, reason, operations_written: written },
     );
   }

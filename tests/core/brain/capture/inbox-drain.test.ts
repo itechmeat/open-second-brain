@@ -45,7 +45,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
 import { admitIngest } from "../../../helpers/upkeep-ports.ts";
-import { withStepBeforeLock } from "../../../helpers/held-note.ts";
+import { withStepBeforeLock, withStepBeforeName } from "../../../helpers/held-note.ts";
 import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 const { createIdeaHubStager } = await openLinkGraph().hubs();
@@ -226,7 +226,10 @@ test("an idea whose slug already exists merges instead of forking", () => {
   expect(notes).toHaveLength(1);
 });
 
-test("an idea whose note another drain makes right before is added to it", async () => {
+test.each([
+  ["before its lock", withStepBeforeLock],
+  ["after its last look", withStepBeforeName],
+])("an idea whose note another drain makes %s is added to it", async (_, withStep) => {
   writeCaptureNote(vault, {
     ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -234,7 +237,7 @@ test("an idea whose note another drain makes right before is added to it", async
     provenance: prov(1),
   });
   const note = join(vault, CAPTURED_NOTES_DIR_REL, "twin-idea.md");
-  const report = await withStepBeforeLock(
+  const report = await withStep(
     note,
     () => writeFileSync(note, "---\nkind: brain-captured-idea\n---\n\nThe other idea.\n"),
     () =>

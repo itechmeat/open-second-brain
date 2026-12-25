@@ -56,7 +56,7 @@ import {
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
 import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import type { BrainLogParseWarning } from "../log.ts";
@@ -738,7 +738,12 @@ export function applyNoteRevert(
             if (bytes === null) return { refusal: NOTE_REVERT_REFUSAL.imageMissing };
             if (before !== null) storeBeforeImage(vault, before);
             mkdirSync(dirname(abs), { recursive: true });
-            atomicWriteFileSync(abs, bytes, { expectBefore: before });
+            try {
+              atomicWriteFileSync(abs, bytes, { expectBefore: before });
+            } catch (err) {
+              if (!isFileDrift(err)) throw err;
+              return { refusal: NOTE_REVERT_REFUSAL.drift };
+            }
             return { before, after: bytes };
           });
           if ("refusal" in outcome) {

@@ -518,6 +518,30 @@ describe("a rename beside another writer", () => {
     expect(existsSync(join(vault, "Projects/New.md"))).toBe(false);
   });
 
+  test("a move to another device copies the bytes and replaces no note made meanwhile", async () => {
+    note("Projects/Old.md", "body\n");
+    const [from, to] = ["Old", "New"].map((name) => join(vault, `Projects/${name}.md`));
+    const link = fs.linkSync;
+    let made = (): void => note("Projects/New.md", "the other session\n");
+    const spy = spyOn(fs, "linkSync").mockImplementation((source, target) => {
+      if (source === from) throw Object.assign(new Error("cross-device"), { code: "EXDEV" });
+      if (target === to) made();
+      link(source, target);
+    });
+    try {
+      expect(await rename().then(() => null, String)).toContain("destination already exists");
+      expect(read("Projects/New.md")).toBe("the other session\n");
+      expect(read("Projects/Old.md")).toBe("body\n");
+      fs.rmSync(to!);
+      made = () => {};
+      expect((await rename()).applied).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(read("Projects/New.md")).toBe("body\n");
+    expect(existsSync(from!)).toBe(false);
+  });
+
   test(
     "an append of another process while the note moves is refused, not dropped",
     async () => {

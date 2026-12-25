@@ -323,6 +323,17 @@ function atomicWriteFileSync(path, contents, opts = {}) {
   }, (tmpPath) => {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
+    if (expected === null) {
+      opts.beforeRename?.();
+      try {
+        if (linkedInto(tmpPath, target))
+          return;
+      } catch (err) {
+        if (!isFileDrift(err))
+          throw err;
+        assertExpectedBefore(target, expected);
+      }
+    }
     renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
   }, opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 420, undefined, opts.exactMode);
   return true;
@@ -406,6 +417,17 @@ function assertExpectedBefore(target, expected) {
   if (!fileMatchesExpected(target, expected))
     throw new FileDriftError(target);
 }
+function isFileDrift(err) {
+  let current = err;
+  for (let depth = 0;depth < CAUSE_WALK_LIMIT; depth += 1) {
+    if (typeof current !== "object" || current === null)
+      return false;
+    if (current.code === FILE_DRIFT_CODE)
+      return true;
+    current = current.cause;
+  }
+  return false;
+}
 function atomicWriteText(path, candidate, opts = {}) {
   opts.validate?.(candidate);
   const targetPath = opts.followLink === true ? linkedFile(path) : path;
@@ -476,7 +498,7 @@ function withTempFile(target, contents, commit, access, flushDir, exactMode = fa
     throw err;
   }
 }
-var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, REMOVE_TREE_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", NAME_MAX_BYTES = 255;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, REMOVE_TREE_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", CAUSE_WALK_LIMIT = 8, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   HOST_FILE_WRITE = Object.freeze({
     followLink: true,

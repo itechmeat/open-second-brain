@@ -29,7 +29,7 @@ import { WRITE_BATCH_TOOLS } from "../../../../src/mcp/brain/write-batch-tools.t
 import { MCPError } from "../../../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../../../src/mcp/tool-contract.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
-import { holdNote } from "../../../helpers/held-note.ts";
+import { HOLDER_COMMAND, holdNote, withStepBeforeName } from "../../../helpers/held-note.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -241,7 +241,11 @@ describe("a note another process holds", () => {
     expect((thrown as Error).message).toStartWith(
       "Plan.md was left as it is: another writer on this machine holds it",
     );
-    expect((thrown as Error).message).not.toContain(root);
+    // The message can reach another machine; the holder is on the error alone.
+    for (const own of [root, HOLDER_COMMAND, String(process.pid)]) {
+      expect((thrown as Error).message).not.toContain(own);
+    }
+    expect((thrown as LockBusyError).holder).toContain(HOLDER_COMMAND);
   });
 
   test("the note tools refuse it with note_busy", async () => {
@@ -275,6 +279,31 @@ describe("a note another process holds", () => {
     await call("brain_write_batch", { operations });
     for (const note of [first, second]) expect(fs.readFileSync(note, "utf8")).toContain("New.");
   });
+
+  test.each(["note_busy", "target_changed"])(
+    "a batch %s stops after its first note says which operations to repeat",
+    async (code) => {
+      const first = seed("First.md");
+      const second = seed("Second.md");
+      const operations = ["First", "Second"].map((name) => ({
+        op: "append_note",
+        path: `Notes/${name}.md`,
+        content: "New.",
+      }));
+      const refused = await withStepBeforeName(
+        first,
+        () => {
+          if (code === "note_busy") heldElsewhere(second);
+          else fs.writeFileSync(second, "Changed.\n");
+        },
+        () => refusalOf(call("brain_write_batch", { operations, request_id: "one-batch" })),
+      );
+      expect(refused.data).toMatchObject({ code, index: 1, operations_written: 1 });
+      expect(refused.message).toContain("repeat only those from index 1 on");
+      expect(fs.readFileSync(first, "utf8")).toContain("New.");
+      expect(fs.readFileSync(second, "utf8")).not.toContain("New.");
+    },
+  );
 
   test("a page edit refuses it as an edit that was not made", () => {
     const note = seed("Plan.md");

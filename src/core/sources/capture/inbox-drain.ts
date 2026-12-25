@@ -44,7 +44,7 @@ import { dirname, join } from "node:path";
 
 import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
-import { atomicWriteText } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { privateRegionSpans } from "../../redactor.ts";
 import { laneEntryInPrivate, readLanePageToReplace } from "../../store/lane-pages.ts";
@@ -439,11 +439,13 @@ function writeIdeaNote(
     };
     // Another drain may have made the note since the plan: its idea stays,
     // and this one is added to it below.
-    const made = withNoteLock(
-      abs,
-      () => !existsSync(abs) && atomicWriteText(abs, formatFrontmatter(meta, body)),
-    );
-    if (made) return;
+    const text = formatFrontmatter(meta, body);
+    try {
+      withNoteLock(abs, () => atomicWriteFileSync(abs, text, { expectBefore: null }));
+      return;
+    } catch (err) {
+      if (!isFileDrift(err)) throw err;
+    }
   }
   const raw = readPageForEdit(abs);
   const [, existing] = parseFrontmatterText(raw);
