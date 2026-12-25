@@ -635,6 +635,92 @@ describe("planEntityMerge", () => {
 });
 
 describe("applyEntityMerge", () => {
+  for (const [declares, visibility] of [
+    ["visibility: [private]", ["private"]],
+    ["access: private", ["private"]],
+    ['"visibility": private', ["private"]],
+    ["visibility: [team]", ["team"]],
+    ["aliases: [Countess]", undefined],
+  ] as const) {
+    test(`a survivor takes the reservation with the text of a page with ${declares}`, () => {
+      const { keepId, dropId } = seedPair();
+      const refs = { keep: keepId, drop: dropId };
+      const dropPath = getEntity(vault, { query: "Ada" })!.path;
+      const text = readFileSync(dropPath, "utf8");
+      writeFileSync(dropPath, text.replace("---\n", `---\n${declares}\n`));
+      __clearEntityIndexCache();
+      const expectHash = entityMergePlanHash(planEntityMerge(vault, refs));
+      applyEntityMerge(vault, refs, {
+        agent: "test-agent",
+        now: NOW,
+        expectHash,
+        withDestructiveSnapshot,
+      });
+      const [meta, body] = parseFrontmatter(getEntity(vault, { query: "Ada Lovelace" })!.path);
+      expect(body).toContain("Short note about Ada.");
+      expect(meta["visibility"]).toEqual(visibility as unknown as string[]);
+    });
+  }
+
+  /** Merge Ada into Ada Lovelace with each line of `marks` in the head of the page it names. */
+  function mergeWith(marks: Readonly<Record<string, string>>, pair = seedPair()): void {
+    const { keepId, dropId } = pair;
+    for (const [name, line] of Object.entries(marks)) {
+      const path = getEntity(vault, { query: name })!.path;
+      writeFileSync(path, readFileSync(path, "utf8").replace("---\n", `---\n${line}\n`));
+    }
+    __clearEntityIndexCache();
+    const refs = { keep: keepId, drop: dropId };
+    const expectHash = entityMergePlanHash(planEntityMerge(vault, refs));
+    applyEntityMerge(vault, refs, { agent: "a", now: NOW, expectHash, withDestructiveSnapshot });
+  }
+
+  test("a survivor keeps its own reservation beside the one it takes over", () => {
+    mergeWith({ "Ada Lovelace": "visibility: private", Ada: "visibility: [team]" });
+    const [meta] = parseFrontmatter(getEntity(vault, { query: "Ada Lovelace" })!.path);
+    expect(meta["visibility"]).toEqual(["private"]);
+  });
+
+  for (const [survivor, own, names] of [
+    ["an open", "aliases: [Countess]", "ada-lovelace"],
+    ["a private", "visibility: private", "ada"],
+    ["a private, unclearly marked", '"visibility": private', "ada"],
+  ] as const) {
+    test(`an open page linked to the dropped one, after a merge into ${survivor} page`, () => {
+      const other = upsertEntity(vault, {
+        category: "people",
+        name: "Charles Babbage",
+        agent: "test-agent",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+      }).entity;
+      const pair = seedPair();
+      writeFileSync(
+        other.path,
+        readFileSync(other.path, "utf8").replace("---\n", `---\nrelated: ["[[${pair.dropId}]]"]\n`),
+      );
+      mergeWith({ "Ada Lovelace": own }, pair);
+      const text = readFileSync(other.path, "utf8");
+      expect(text).toContain(`[[ent-people-${names}]]`);
+      expect(text.includes("ada-lovelace")).toBe(names === "ada-lovelace");
+    });
+  }
+
+  test("a private page linked to the dropped one takes the name of a private survivor", () => {
+    const other = upsertEntity(vault, {
+      category: "people",
+      name: "Charles Babbage",
+      agent: "test-agent",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    }).entity;
+    const pair = seedPair();
+    const head = `---\naccess: secret\nrelated: ["[[${pair.dropId}]]"]\n`;
+    writeFileSync(other.path, readFileSync(other.path, "utf8").replace("---\n", head));
+    mergeWith({ "Ada Lovelace": "visibility: private" }, pair);
+    expect(readFileSync(other.path, "utf8")).toContain("[[ent-people-ada-lovelace]]");
+  });
+
   test("refuses before any write without a verified hash", () => {
     const { keepId, dropId } = seedPair();
     const before = vaultFingerprint(vault);

@@ -23,7 +23,7 @@
  */
 
 import { resolveOpenAiCompatEndpoint } from "../embeddings/provider-resolve.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
+import { endpointLeavesMachine, REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { carriesPrivateText, stripPrivateRegions } from "../../redactor.ts";
 import type { BrainSearchResult } from "../search-result.ts";
 import type { ResolvedRerankConfig } from "../types.ts";
@@ -181,6 +181,22 @@ function reorderTopK(
       reasons: Object.freeze([...s.result.reasons, `cross_encoder: ${fmtScore(s.score)}`]),
     }),
   );
+}
+
+/**
+ * Whether a candidate handed to the configured reranker leaves this machine:
+ * the bundled one sends nothing, and one hosted entry in the provider chain
+ * of a decision model is enough.
+ */
+export function rerankTextLeavesMachine(
+  config: ResolvedRerankConfig,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean {
+  if (config.kind === "local") return false;
+  if (config.kind !== "decision-model") return endpointLeavesMachine(config.baseUrl, env);
+  const model = config.decisionModel;
+  const chain = model?.providers?.length ? model.providers : [model];
+  return chain.some((entry) => endpointLeavesMachine(entry?.baseUrl, env));
 }
 
 /**

@@ -26,7 +26,7 @@ import {
 import { diarize, DiarizationError } from "../../core/brain/temporal/diarization.ts";
 import { discoverIdeas, ideaCandidates } from "../../core/brain/temporal/idea-discovery.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { isoSecond } from "../../core/paths/index.ts";
@@ -36,6 +36,8 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput, openRulePolicy } from "../tool-contract.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
+import { posixRel } from "../../core/path-safety.ts";
+import { ownWordsReadable } from "../../core/sources/provenance/reach-read.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceAgentScope, coerceStr, coerceBool, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, toolSafeguard } from "./shared.ts";
@@ -65,6 +67,33 @@ export function laneVisible(ctx: ServerContext, vault: string): (rel: string) =>
     reachView(vault, contextReach(ctx)),
   );
   return (rel) => view.visible(rel);
+}
+
+/**
+ * Who may be told of a page that lists notes of the whole vault (a cluster, the
+ * proposed bridges). Every other reader below local reach is refused such a
+ * page whole; the two handlers here answer for its rows one by one instead, so
+ * only what the page says of itself is asked: its owner and its own tags.
+ */
+function generatedListVisible(ctx: ServerContext, vault: string): (rel: string) => boolean {
+  if (contextReach(ctx) === TRANSPORT_REACH.local || lanePagesInStore(vault)) {
+    return laneVisible(ctx, vault);
+  }
+  const owned = gatedOwnerScopeView(
+    vault,
+    ctx.agentName,
+    defaultConfigPath(),
+    OWNER_SCOPE_DELIVERY_POLICY,
+  );
+  return (rel) => ownWordsReadable(vault, posixRel(rel), new Map()) && owned.visible(rel);
+}
+
+/** The caller's composed owner and reach rule over the notes a row names. */
+function namedNotesView(ctx: ServerContext, vault: string): ArtifactRefView {
+  return everyArtifactRefView(
+    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
+    reachView(vault, contextReach(ctx)),
+  );
 }
 
 /**
@@ -219,6 +248,8 @@ export async function toolBrainBridges(
     )
       .openLinkGraph()
       .bridges();
+    // A page the caller may not read answers as a missing one.
+    const readable = readableAtContextReachOrUndefined(ctx);
     try {
       const configPath = ctx.configPath ?? defaultConfigPath();
       const claims = await (
@@ -233,6 +264,7 @@ export async function toolBrainBridges(
         const scope = await policy.scope();
         return {
           ...acceptBridge(ctx.vault, source, target, {
+            ...(readable !== undefined ? { readable } : {}),
             pack,
             matchScope: scope.matchScope,
             resolveScopeRules: () => scope.resolveVaultScope().rules,
@@ -250,7 +282,9 @@ export async function toolBrainBridges(
       const message = (exc as Error).message ?? String(exc);
       if (
         exc instanceof FrontmatterEditError ||
-        /outside the vault|does not exist|link constraint|drive-relative note path/.test(message)
+        /outside the vault|does not exist|nothing was linked|link constraint|drive-relative note path/.test(
+          message,
+        )
       ) {
         throw new MCPError(INVALID_PARAMS, `brain_bridges accept: ${message}`);
       }
@@ -266,7 +300,7 @@ export async function toolBrainBridges(
     // proposals page answers exactly as an absent one - the same shape
     // the by-path read primitives hold. A lane page (a store record once
     // switched) is read through the lane page store.
-    if (!lanePageExists(vault, path) || !laneVisible(ctx, vault)(rel)) {
+    if (!lanePageExists(vault, path) || !generatedListVisible(ctx, vault)(rel)) {
       return { exists: false, proposals: 0 };
     }
     const [meta, content] = parseLanePage(vault, path);
@@ -286,10 +320,7 @@ export async function toolBrainBridges(
     if (claimed > 0 && (rows === null || rows.length === 0)) {
       return { exists: false, proposals: 0 };
     }
-    const view = everyArtifactRefView(
-      gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
-      reachView(vault, contextReach(ctx)),
-    );
+    const view = namedNotesView(ctx, vault);
     const visible = (rows ?? []).filter((row) => view.row(row.source, row.target)).length;
     return {
       exists: true,
@@ -413,13 +444,18 @@ export async function toolBrainClusters(
     // Root closure: a directory listing by path, outside the three read
     // roots, so the rule is asked per page here. A withheld cluster is
     // dropped and nothing counts it - the caller cannot tell this listing
-    // from one over a vault that never held the page.
-    const visible = laneVisible(ctx, vault);
+    // from one over a vault that never held the page. A cluster is named
+    // after its first member and counts them all, so it is dropped with any
+    // member the caller may not see, as `run` drops it.
+    const visible = generatedListVisible(ctx, vault);
+    const view = namedNotesView(ctx, vault);
     const clusters = listLaneFiles(vault, dir)
       .map((f) => {
         const rel = join(BRAIN_CLUSTERS_REL, f);
         if (!visible(rel)) return null;
         const [meta] = parseLanePage(vault, join(dir, f));
+        const members = meta["members"];
+        if (Array.isArray(members) && !view.row(...members)) return null;
         return meta["kind"] === "brain-cluster"
           ? {
               path: rel,

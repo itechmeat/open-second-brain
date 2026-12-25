@@ -17,6 +17,7 @@ import { join } from "node:path";
 
 import {
   WriteSessionRequestError,
+  assertSessionTargetReadable,
   commitArtifact,
   loadLiveSession,
   recordFailedAttempt,
@@ -74,6 +75,8 @@ export interface OpenPanelSessionInput {
   readonly requireReview?: boolean;
   readonly retryCap?: number;
   readonly ttlMs?: number;
+  /** Whether the caller may read a vault-relative page; absent, it may read every page. */
+  readonly readable?: (rel: string) => boolean;
   readonly now?: string;
 }
 
@@ -100,6 +103,7 @@ export function openPanelSession(
   // Below local reach a session is never opened on a target the store
   // holds in `private`, as for an artifact session (`engine.ts`).
   assertLaneWriteAtReach(vault, [join(vault, targetPath)]);
+  assertSessionTargetReadable(vault, targetPath, input.readable);
   const first = personas[0]!;
   const expiresAt = new Date(Date.parse(now) + (input.ttlMs ?? DEFAULT_TTL_MS)).toISOString();
   const record = createWriteSession(vault, now, input.readDeviceId, (id) =>

@@ -30,6 +30,7 @@ import {
 } from "../vault.ts";
 import { BRAIN_ROOT_REL } from "../brain/paths.ts";
 import { planHealEnrichmentPrepared, prepareHealPhrases } from "./heal-enrich.ts";
+import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { OPERATION } from "../brain/policy/index.ts";
 import {
@@ -144,6 +145,10 @@ function healEnrichmentRun(
   // per-page exclusion map so a page is never linked to its own title
   // OR its own aliases.
   const known = new Set<string>();
+  // The titles and aliases an open page may be linked by: those an open page
+  // carries. A link on one made from a private page's title would say there is
+  // such a page.
+  const knownOpen = new Set<string>();
   const ownTokens = new Map<string, Set<string>>();
   for (const p of pages) {
     // Both loops are per page and both are unbounded in the vault's size,
@@ -152,8 +157,10 @@ function healEnrichmentRun(
     // twice the length it has.
     opts.safeguard?.checkpoint();
     const own = new Set<string>();
+    const open = !isPrivateFrontmatter(p.metadata);
     if (p.title.trim().length > 0) {
       known.add(p.title);
+      if (open) knownOpen.add(p.title);
       own.add(p.title);
     }
     const aliases = p.metadata["aliases"];
@@ -161,6 +168,7 @@ function healEnrichmentRun(
       for (const a of aliases) {
         if (typeof a === "string" && a.trim()) {
           known.add(a);
+          if (open) knownOpen.add(a);
           own.add(a);
         }
       }
@@ -180,6 +188,8 @@ function healEnrichmentRun(
   // side. The build itself is not interruptible, and the header says so.
   opts.safeguard?.checkpoint();
   const prepared = prepareHealPhrases([...known]);
+  const preparedOpen =
+    knownOpen.size === known.size ? prepared : prepareHealPhrases([...knownOpen]);
 
   const changed: string[] = [];
   const skipped: Array<{ path: string; reason: string }> = [];
@@ -191,7 +201,11 @@ function healEnrichmentRun(
       const [meta, body] = parseFrontmatterText(raw);
       // Never link a page to its own title or aliases.
       const own = ownTokens.get(p.path) ?? new Set<string>();
-      const plan = planHealEnrichmentPrepared({ frontmatter: meta, body }, prepared, own);
+      const plan = planHealEnrichmentPrepared(
+        { frontmatter: meta, body },
+        isPrivateFrontmatter(meta) ? prepared : preparedOpen,
+        own,
+      );
       if (!plan.changed) continue;
       const next = editFrontmatterText(
         raw,

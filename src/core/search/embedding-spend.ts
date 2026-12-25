@@ -3,7 +3,7 @@
  *
  * Four places price embedding spend: the phase gate, the maintenance
  * preview, the vector-backfill dry run and the `search status` refresh
- * estimate. They all read {@link planEmbeddingSpend}, so what a run
+ * estimate. They all read `planEmbeddingSpend` of the indexer, so what a run
  * announces, refuses, spends and receipts is one computation: one pending
  * census (optionally path-scoped), one model resolution, one token
  * estimate, one price quote and one gate verdict.
@@ -28,8 +28,7 @@ import {
   LOCAL_EMBEDDING_MODEL,
 } from "./embeddings/signature.ts";
 import { sha256Hex } from "../integrity/index.ts";
-import type { Store } from "./store.ts";
-import type { ChunkHoldExclusion, PendingVectorScope } from "./store/chunks.ts";
+import type { ChunkHoldExclusion } from "./store/chunks.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 
 /** Why a gate refused. The value leaves TypeScript in previews and JSON. */
@@ -137,14 +136,6 @@ export interface EmbeddingSpendPlan {
   readonly gate: EmbeddingGateVerdict;
 }
 
-/** Options of {@link planEmbeddingSpend}. */
-export interface EmbeddingSpendPlanOptions {
-  /** Path scope of the pending census; vault-wide when absent. */
-  readonly scope?: PendingVectorScope;
-  /** A forced plan never blocks. */
-  readonly forced?: boolean;
-}
-
 /**
  * The pending-census exclusion key for this config's chunk holds
  * (chunk skip-and-hold, F2): the (model, window, signature) triple under
@@ -194,30 +185,12 @@ function holdKeySignature(config: ResolvedSearchConfig, model: string): string {
 }
 
 /**
- * Plan the spend of embedding every pending chunk in scope. Reads only:
- * the phase in `indexer.ts` remains the only spender and throws on a
- * blocked verdict. Chunks held under the config's own key are not
- * pending: they leave the census before they can be priced.
- */
-export function planEmbeddingSpend(
-  store: Store,
-  config: ResolvedSearchConfig,
-  opts: EmbeddingSpendPlanOptions = {},
-): EmbeddingSpendPlan {
-  const hold = chunkHoldExclusion(config);
-  return priceSpendPlan(
-    store.findChunksWithoutEmbeddings(opts.scope, hold ?? undefined),
-    config,
-    opts.forced,
-  );
-}
-
-/**
  * Price `pending` under the current config: the model, the quote, the
  * estimate and the gate verdict, with no census read. The embedding
  * phase re-prices a plan a caller handed in this way, so the verdict it
  * gates on is never one the caller computed forced or under another
- * config.
+ * config. A census is taken by `planEmbeddingSpend` of the indexer, which
+ * keeps private text out of it; nothing here reads the index.
  */
 export function priceSpendPlan(
   pending: EmbeddingSpendPlan["pending"],

@@ -75,7 +75,12 @@
  * place - the frozen object and the derived union - are what ship.
  */
 
-import { ConfigReadError, discoverConfigAt, MissingOperationError } from "../paths/index.ts";
+import {
+  endpointLeavesMachine,
+  ConfigReadError,
+  discoverConfigAt,
+  MissingOperationError,
+} from "../paths/index.ts";
 import { envOrConfig, parseBool } from "../validate.ts";
 import { resolveSemanticCapability, type SemanticCapability } from "./capability-tier.ts";
 import type { ResolvedEmbeddingConfig } from "./types.ts";
@@ -283,6 +288,25 @@ function declinedUnreadable(
   });
 }
 
+/** The environment a caller handed over, or the one of this process. */
+function environmentOf(env: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv {
+  return env ?? process.env;
+}
+
+/**
+ * Whether a text handed to the configured embedding provider leaves this
+ * machine: never for the local provider, which computes in this process, and
+ * for any other by its address ({@link endpointLeavesMachine}).
+ */
+export function embeddingTextLeavesMachine(
+  semantic: Pick<ResolvedEmbeddingConfig, "provider" | "baseUrl">,
+  env?: NodeJS.ProcessEnv,
+): boolean {
+  return (
+    semantic.provider !== "local" && endpointLeavesMachine(semantic.baseUrl, environmentOf(env))
+  );
+}
+
 /**
  * Resolve what the operator's configuration says about the embedding
  * provider.
@@ -295,7 +319,7 @@ function declinedUnreadable(
 export function resolveProviderConsent(request: ProviderConsentRequest): ProviderConsent {
   const capability =
     request.semantic === undefined ? null : resolveSemanticCapability(request.semantic);
-  const env = request.env ?? process.env;
+  const env = environmentOf(request.env);
 
   // The record. An unreadable one is a decline, never an absence: the
   // operator's settings exist and are not the ones in force, which is

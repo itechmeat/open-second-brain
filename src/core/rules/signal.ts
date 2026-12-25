@@ -221,6 +221,13 @@ export interface WriteSignalInput {
    */
   readonly expiration_date?: string;
   /**
+   * The visibility of the text the signal was taken from (tokens as
+   * `pageVisibility` gives them), so that a signal and every rule made of it
+   * reach no further than their source. Absent or empty, no `visibility` is
+   * written.
+   */
+  readonly visibility?: ReadonlyArray<string>;
+  /**
    * The project and session the signal was captured in (`record-origin.ts`),
    * resolved by the caller from launch or host facts, never from a tool
    * argument. Stamped into frontmatter as `project` and `session` so topic
@@ -771,6 +778,9 @@ function renderSignalDocument(
   }
   for (const [key, value] of Object.entries(originFields(sanitised.origin))) {
     metadata[key] = value;
+  }
+  if (sanitised.visibility !== undefined && sanitised.visibility.length > 0) {
+    metadata["visibility"] = [...sanitised.visibility];
   }
   if (sanitised.source && sanitised.source.length > 0) {
     metadata["source"] = [...sanitised.source];

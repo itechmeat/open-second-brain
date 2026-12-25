@@ -33,6 +33,7 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
+import { sourceLinksShown } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
@@ -288,6 +289,7 @@ export async function toolBrainAnticipatoryContext(
         sessionId,
         now,
         visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)),
+        links: sourceLinksShown(ctx),
         ...(anticipatoryScope !== undefined ? { agentScope: anticipatoryScope } : {}),
         ...(maxTokens !== undefined ? { maxTokens } : {}),
         ...(typeof signal === "string" ? { signalText: signal } : {}),

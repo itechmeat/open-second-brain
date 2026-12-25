@@ -60,6 +60,7 @@ import { join } from "node:path";
 
 import { parseFrontmatter } from "../vault.ts";
 import { ensureInsideVault } from "../path-safety.ts";
+import { isPrivatePageFile } from "../store/private-page.ts";
 import { isoSecond } from "../paths/index.ts";
 import { markManifestRetired } from "../sources/ingest/content-manifest.ts";
 import { appendContinuitySourceInvalidation } from "../audit/continuity/store.ts";
@@ -390,6 +391,15 @@ function retireOneCopy(
   }
   if (!existsSync(join(vault, copy.canonical))) {
     throw new Error(`canonical page not found on disk: ${copy.canonical}`);
+  }
+  // The rewritten links would name a private page on open ones, and the open
+  // page would be gone: the refusal `page-dedup` gives the same pair.
+  if (isPrivatePageFile(join(vault, copy.canonical)) && !isPrivatePageFile(abs)) {
+    throw new Error(
+      `retirement refused, the copy stays in place, because ${copy.canonical} is private and ` +
+        `${copy.path} is not: mark ${copy.path} \`visibility: private\` as well, ` +
+        `or remove one of the two`,
+    );
   }
 
   // 1. Links first, so no reader between steps ever sees a stranded

@@ -24,7 +24,9 @@ import {
   type SearchGroupsOf,
   type SearchOutcome,
 } from "../core/search/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../core/paths/index.ts";
+import { PRIVATE_REGION_PLACEHOLDER, withoutPrivateParts } from "../core/redactor.ts";
+import { type FrontmatterCache, pageTextAt } from "../core/sources/provenance/reach-read.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, TRANSPORT_REACH, normToken } from "../core/paths/index.ts";
 import { rethrowVaultUnreadable } from "./vault-unreachable.ts";
 import {
   defaultConfigPath,
@@ -735,6 +737,52 @@ function rowDeliveryRel(row: { path: string; origin?: string }, globalSearch: bo
     : row.path;
 }
 
+type OriginRow = { readonly path: string; readonly origin?: string };
+
+/** Another vault a search reads, with the texts of its pages asked for so far. */
+interface ForeignPages {
+  readonly vault: string;
+  readonly cache: FrontmatterCache;
+  readonly pages: Map<string, string | null>;
+}
+
+/**
+ * The bodies of a cross-vault search for a caller below local reach: what the
+ * page of another vault keeps in a private region is taken out by that page, read
+ * in its own vault. A page that cannot be read there gives no text at all. The
+ * rows of this vault, and every row at local reach, stay for the shaper.
+ */
+async function foreignBodies(
+  ctx: ServerContext,
+  globalSearch: boolean,
+): Promise<(text: string, row: OriginRow) => string> {
+  if (!globalSearch || contextReach(ctx) === TRANSPORT_REACH.local) return (text) => text;
+  const { listSearchOrigins } = await (
+    await import("../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("origins");
+  const origins = listSearchOrigins(ctx.configPath ?? defaultConfigPath(), ctx.vault);
+  // One cache for each vault: a page is known there by its path alone.
+  const sources = new Map(
+    origins.map(({ label, vault }) => [label, { vault, cache: new Map(), pages: new Map() }]),
+  );
+  const pageOf = (path: string, origin: string): string | null => {
+    const source: ForeignPages | undefined = sources.get(origin);
+    if (source === undefined) return null;
+    const known = source.pages.get(path);
+    if (known !== undefined) return known;
+    const page = pageTextAt(source.vault, path, source.cache);
+    source.pages.set(path, page);
+    return page;
+  };
+  return (text, { path, origin }) => {
+    if (origin === undefined || origin === LOCAL_ORIGIN) return text;
+    const page = pageOf(path, origin);
+    return page === null ? PRIVATE_REGION_PLACEHOLDER : withoutPrivateParts(text, page);
+  };
+}
+
 /**
  * The `content` window for one MCP result: at most `max` characters
  * INCLUDING its continuation markers, centred on the first significant
@@ -1151,6 +1199,7 @@ async function toolBrainSearch(
   // applied AFTER the window so the fence wraps the exact snippet the
   // pre-wave shape carried, inside the same field.
   const delivery = storedTextDelivery(ctx);
+  const foreign = await foreignBodies(ctx, globalSearch);
   // Under disclosure:'cards' the surfaced rows live on `cards`, not
   // `results`; both shapes carry documentId/chunkId/path/score, so the
   // telemetry count/status/top-artifacts stay honest either way.
@@ -1205,14 +1254,17 @@ async function toolBrainSearch(
       path: r.path,
       title: r.title,
       content: delivery.shape(
-        windowContent(r.content, query, MCP_CONTENT_MAX, {
-          alignToCodePointStart,
-          windowStartWithin,
-          matchOffset,
-          HEAD_WINDOW_START,
-          ELLIPSIS,
-          markWindow,
-        }),
+        foreign(
+          windowContent(r.content, query, MCP_CONTENT_MAX, {
+            alignToCodePointStart,
+            windowStartWithin,
+            matchOffset,
+            HEAD_WINDOW_START,
+            ELLIPSIS,
+            markWindow,
+          }),
+          r,
+        ),
         rowDeliveryRel(r, globalSearch),
       ),
       score: r.score,
@@ -1238,7 +1290,8 @@ async function toolBrainSearch(
       ? {
           cards: outcome.cards.map((c) => {
             const card = serializeSearchCard(c);
-            return { ...card, snippet: delivery.shape(c.snippet, rowDeliveryRel(c, globalSearch)) };
+            const snippet = foreign(c.snippet, c);
+            return { ...card, snippet: delivery.shape(snippet, rowDeliveryRel(c, globalSearch)) };
           }),
         }
       : {}),
@@ -2239,6 +2292,25 @@ export const SEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
 ]);
 
 /**
+ * The status fields without what tells how much of the index is private: the
+ * count itself, and the chunk total with the vector count, whose difference is
+ * the same number. They are left out whether or not anything is withheld, so
+ * that their absence says nothing.
+ */
+function withoutPrivateCounts(status: Record<string, unknown>): Record<string, unknown> {
+  const {
+    embedding_withheld: _withheld,
+    chunks: _chunks,
+    embeddings: _embeddings,
+    chunk_window_undeclared: window,
+    ...rest
+  } = status;
+  if (window === undefined) return rest;
+  const { chunks_measured: _measured, ...undeclared } = window as Record<string, unknown>;
+  return { ...rest, chunk_window_undeclared: undeclared };
+}
+
+/**
  * `search.*` block for `second_brain_status`. Mirrors design §9
  * exactly. Returns `{ exists: false, hint }` if the index does not exist
  * and surfaces every error, a failed load included, as
@@ -2258,7 +2330,11 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
       configPath: ctx.configPath ?? defaultConfigPath(),
       searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     });
-    const snap = await indexStatus(config);
+    const local = contextReach(ctx) === TRANSPORT_REACH.local;
+    const snap = await indexStatus(config, {
+      chunkTotal: local,
+      pendingPages: local ? "full" : "none",
+    });
     if (!snap.exists) {
       return { exists: false, hint: "run: o2b search index" };
     }
@@ -2280,8 +2356,9 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
       estimated_refresh_cost_usd: _estimatedRefreshCostUsd,
       refresh_price_source: _refreshPriceSource,
       warnings,
-      ...rest
-    } = serializeIndexStatus(snap);
+      ...full
+    } = serializeIndexStatus(snap) as Record<string, unknown>;
+    const rest = local ? full : withoutPrivateCounts(full);
     // Held chunks travel as a COUNT, never as the item list: the items'
     // paths are an operator diagnostic (`o2b search status`, the doctor),
     // while this block reaches callers a transport may serve at `remote`

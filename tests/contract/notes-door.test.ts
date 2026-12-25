@@ -164,6 +164,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "approveSession",
       "openArtifactSession",
       "sessionEnvelope",
+      "sessionTargetWithheld",
     ],
     types: ["SessionSubmitPolicy", "WriteSessionRequestReason"],
   },
@@ -231,7 +232,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 75;
+const MEMBER_COUNT = 76;
 const TYPE_COUNT = 57;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;

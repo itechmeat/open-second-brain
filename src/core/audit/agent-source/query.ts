@@ -78,7 +78,7 @@ export function queryAgentSources(
         (ownerScope === null || isOwnerVisible(contribution.owner ?? null, ownerScope)) &&
         (opts.view === undefined || opts.view.row(...contributionRefs(contribution))),
     )
-    .map(withoutPrivateMark);
+    .map(withoutInternalFields);
   const availableAgents = summarizeAgentSources(visible);
   const availableIds = new Set(availableAgents.map((a) => a.id));
   const selectedAgents = normalizeAgents(
@@ -163,13 +163,18 @@ function matchesText(contribution: AgentSourceContribution, query: string): bool
 
 /**
  * The references a contribution answers for: its id (a preference or
- * signal id resolves to that Brain page), the page a `note` contribution
- * names, and every string of the event body it echoes.
+ * signal id resolves to that Brain page), the page it was read from, the
+ * page a `note` contribution names, and every string of the event body it
+ * echoes.
  */
 function contributionRefs(
   contribution: AgentSourceContribution,
 ): ReadonlyArray<string | undefined> {
-  const refs: Array<string | undefined> = [contribution.id, contribution.path];
+  const refs: Array<string | undefined> = [
+    contribution.id,
+    contribution.path,
+    contribution.readFrom,
+  ];
   const body = contribution.data["body"];
   if (body !== null && typeof body === "object") {
     for (const value of Object.values(body as Record<string, unknown>)) {
@@ -181,9 +186,11 @@ function contributionRefs(
   return refs;
 }
 
-/** The contribution as it leaves this module: without the private mark. */
-function withoutPrivateMark(contribution: AgentSourceContribution): AgentSourceContribution {
-  if (contribution.fromPrivatePartition === undefined) return contribution;
-  const { fromPrivatePartition: _mark, ...rest } = contribution;
+/** The contribution as it leaves this module: without its internal fields. */
+function withoutInternalFields(contribution: AgentSourceContribution): AgentSourceContribution {
+  if (contribution.fromPrivatePartition === undefined && contribution.readFrom === undefined) {
+    return contribution;
+  }
+  const { fromPrivatePartition: _mark, readFrom: _page, ...rest } = contribution;
   return Object.freeze(rest);
 }

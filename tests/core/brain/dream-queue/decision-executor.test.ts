@@ -251,6 +251,22 @@ describe("runDecisionExecutor", () => {
     expect(again.requests).toEqual([]);
   });
 
+  test("a private item and a model on this machine: asked, and not through a proxy", async () => {
+    twoRouteItems({ private: true });
+    f.tune("topic_route", { route_min: 0.6 });
+    const local = { OPEN_SECOND_BRAIN_DECISION_MODEL_BASE_URL: "http://127.0.0.1:9/v1" };
+    const proxied = { ...local, HTTP_PROXY: "http://proxy.example:3128" };
+    const behind = routeAnswer();
+    await run(behind, "topic_route:enforce", proxied);
+    expect(behind.requests).toHaveLength(1);
+    const again = routeAnswer();
+    await run(again, "topic_route:enforce", proxied);
+    expect(again.requests).toEqual([]);
+    const direct = routeAnswer();
+    await run(direct, "topic_route:enforce", local);
+    expect(direct.requests).toHaveLength(1);
+  });
+
   test("a timeout is a failed attempt with a retry time", async () => {
     twoRouteItems();
     f.tune("topic_route", { route_min: 0.6 });

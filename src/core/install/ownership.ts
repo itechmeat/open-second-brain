@@ -789,6 +789,11 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "nothing behind on the machine",
   ],
   [
+    "src/core/runtime/owner-acl.ts",
+    "it reads which home folder the system records for this account, so a brain can be told " +
+      "from a scratch one; it returns that path and creates, changes and removes nothing there",
+  ],
+  [
     "src/core/runtime/custom-task-host.ts",
     "it reads the home directory only to start a declared custom command in it when the " +
       "declaration names no directory; it builds no path to write, and whatever the operator's " +

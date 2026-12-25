@@ -3,11 +3,11 @@
  * (`src/cli/helpers.ts`): a terminal no agent host marked, and a scratch
  * brain. The account's home folder and the terminal are stood in for, since
  * the first is read from the system's own record and the second is whatever
- * runs the tests.
+ * runs the tests. The record itself is read in `tests/core/brain/secrets/owner-acl.test.ts`.
  */
 import { afterAll, beforeAll, describe, expect, mock, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import * as os from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join, parse } from "node:path";
 import * as tty from "node:tty";
 
@@ -18,20 +18,20 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 /** The streams that are a terminal: all three, none, or the one of a descriptor. */
 let terminal: boolean | number = false;
 let accountHome = "";
-const realOs = { ...os };
 const realTty = { ...tty };
-mock.module("node:os", () => ({
-  ...realOs,
-  default: realOs,
-  userInfo: () => ({ ...realOs.userInfo(), homedir: accountHome }),
-}));
+/** The file that reads the account's home, stood in for by name. */
+const OWNER_ACL_MODULE = "../../src/core/runtime/owner-acl.ts";
+const realOwnerAcl = { ...(await import(OWNER_ACL_MODULE)) };
+mock.module(OWNER_ACL_MODULE, () => ({ ...realOwnerAcl, accountHome: () => accountHome }));
 mock.module("node:tty", () => ({
   ...realTty,
   default: realTty,
   isatty: (descriptor: number) => terminal === true || terminal === descriptor,
 }));
 
+const { deviceTokenStorePath } = await import("../../src/core/brain/secrets/index.ts");
 const { configPathFromEnv } = await import("../../src/core/paths/index.ts");
+const { STORE_RELOCATED_FILE } = await import("../../src/core/store-engine/index.ts");
 const { runCli } = await import("../helpers/run-cli.ts");
 
 /** The home of an account that has no brain. */
@@ -53,9 +53,13 @@ const NO_MARKS: Record<string, string> = {
 let folder: string;
 
 /** Whether `o2b view accept` goes on under a machine config of `lines`. */
-async function goesOn(lines: string, env: Record<string, string> = {}): Promise<boolean> {
+async function goesOn(
+  lines: string,
+  env: Record<string, string> = {},
+  configFile?: string,
+): Promise<boolean> {
   const home = mkdtempSync(join(folder, "home-"));
-  const config = join(home, "config.yaml");
+  const config = configFile ?? join(home, "config.yaml");
   writeFileSync(config, `${lines}\nagent_name: tester\n`);
   const run = await runCli(["view", "accept", "x", "--apply", "y"], {
     env: {
@@ -70,14 +74,20 @@ async function goesOn(lines: string, env: Record<string, string> = {}): Promise<
   return !/owner-only|child-session/.test(run.stdout + run.stderr);
 }
 
+/** The marker a store leaves at `root` when it moves to `to`. */
+function leaveMarker(root: string, to: string): void {
+  const moved = { store_id: "01HZXK3V9Q2M4N6P8R0S2T4V6W", to, device: "d", at: "now", files: {} };
+  writeFileSync(join(root, STORE_RELOCATED_FILE), JSON.stringify(moved));
+}
+
 beforeAll(() => {
-  folder = realpathSync(mkdtempSync(join(realOs.tmpdir(), "o2b-owner-call-")));
+  folder = realpathSync(mkdtempSync(join(tmpdir(), "o2b-owner-call-")));
   accountHome = NO_HOME;
 });
 
 afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
-  mock.module("node:os", () => realOs);
+  mock.module(OWNER_ACL_MODULE, () => realOwnerAcl);
   mock.module("node:tty", () => realTty);
 });
 
@@ -131,6 +141,25 @@ describe("a scratch brain", () => {
     expect(await goesOn(`vault: ${vault}`, { VAULT_DIR: FAR })).toBe(false);
   });
 
+  test("stays one in a process whose own home is a temporary folder", async () => {
+    const home = vaultIn("sandboxed-home");
+    const config = join(home, "config.yaml");
+    writeFileSync(config, `vault: ${vaultIn("vault")}\n`);
+    // A process of its own, where nothing stands in for the account's home.
+    const run = await runCli(["view", "accept", "x", "--apply", "y"], {
+      env: {
+        HOME: home,
+        USERPROFILE: home,
+        OPEN_SECOND_BRAIN_CONFIG: config,
+        OPEN_SECOND_BRAIN_STORE_ROOT: join(home, "store"),
+        OPEN_SECOND_BRAIN_SESSION_ROLE: "",
+        CODEX_CI: "1",
+      },
+      subprocess: true,
+    });
+    expect(run.stdout + run.stderr).not.toContain("owner-only");
+  });
+
   test("may be named by the environment alone, with its store in the vault", async () => {
     const own = { VAULT_DIR: vaultIn("session-vault"), OPEN_SECOND_BRAIN_STORE_ROOT: "" };
     expect(await goesOn("timezone: UTC", own)).toBe(true);
@@ -160,6 +189,16 @@ describe("a scratch brain", () => {
     },
   );
 
+  test("is judged by where its moved store is opened", async () => {
+    const vault = vaultIn("moved-vault");
+    const store = vaultIn("moved-store");
+    const env = { OPEN_SECOND_BRAIN_STORE_ROOT: store };
+    leaveMarker(store, vaultIn("moved-to"));
+    expect(await goesOn(`vault: ${vault}`, env)).toBe(true);
+    leaveMarker(store, join(FAR, "store"));
+    expect(await goesOn(`vault: ${vault}`, env)).toBe(false);
+  });
+
   test("may lie anywhere when its config says so", async () => {
     expect(await goesOn(`vault: ${FAR}\nscratch_brain: true`)).toBe(true);
     expect(await goesOn(`vault: ${FAR}\nscratch_brain: false`)).toBe(false);
@@ -183,6 +222,24 @@ describe("a scratch brain", () => {
       writeFileSync(config, `vault: ${mine}\nview_target: ${vaultIn("my-pages")}\n`);
       const pages = `vault: ${vaultIn("other")}\nview_target: ${vaultIn("my-pages")}`;
       expect(await goesOn(`${pages}\nscratch_brain: true`)).toBe(false);
+      // Nor is a store that moved into the account's, or the one the account's moved to.
+      const [root, away] = [vaultIn("my-store"), vaultIn("my-moved-store")];
+      writeFileSync(config, `vault: ${mine}\nstore_root: ${root}\n`);
+      const apart = `vault: ${vaultIn("other")}\nscratch_brain: true`;
+      const old = vaultIn("old-store");
+      expect(await goesOn(apart, { OPEN_SECOND_BRAIN_STORE_ROOT: old })).toBe(true);
+      leaveMarker(old, root);
+      expect(await goesOn(apart, { OPEN_SECOND_BRAIN_STORE_ROOT: old })).toBe(false);
+      expect(await goesOn(apart, { OPEN_SECOND_BRAIN_STORE_ROOT: away })).toBe(true);
+      leaveMarker(root, away);
+      expect(await goesOn(apart, { OPEN_SECOND_BRAIN_STORE_ROOT: away })).toBe(false);
+      // The token map lies beside the config, so a config beside the account's shares it.
+      expect(await goesOn(apart, {}, join(dirname(config), "scratch.yaml"))).toBe(false);
+      if (process.platform !== "win32") {
+        const linked = vaultIn("linked-config");
+        symlinkSync(deviceTokenStorePath(config), deviceTokenStorePath(join(linked, "c.yaml")));
+        expect(await goesOn(apart, {}, join(linked, "c.yaml"))).toBe(false);
+      }
       // `~` in the account's config is the account's home, whatever HOME says.
       const tilde = join(accountHome, "vault");
       mkdirSync(tilde);

@@ -47,12 +47,14 @@ afterEach(() => {
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 });
 
-/** A checkout with the launcher's precheck and, when `present`, the probe file. */
+/** A checkout with the launcher's files and, when `present`, the probe file. */
 function checkout(present: boolean): string {
   const root = mkdtempSync(join(tmpdir(), "o2b-deps-"));
   roots.push(root);
   mkdirSync(join(root, "scripts"), { recursive: true });
   writeFileSync(join(root, "scripts", "_bun-precheck.sh"), PRECHECK);
+  // The settings file a started entry is given on Windows.
+  writeFileSync(join(root, "scripts", "_empty-settings"), "");
   if (present) {
     const probe = join(root, ...dependencyProbeOf(PRECHECK)!.split("/"));
     mkdirSync(join(probe, ".."), { recursive: true });

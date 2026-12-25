@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * "Each item change has one op", "Change times are the times the changes
  * took effect", "The first snapshot on a machine is a baseline").
  */
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   appendFileSync,
   chmodSync,
@@ -1055,9 +1055,9 @@ describe("changes between two snapshots", () => {
   });
 });
 
-/** The budget of each refresh below, and what a return within it may exceed it by. */
+/** The budget of each refresh below, and what a wait within it may exceed it by: the sleep it ends in. */
 const BUDGET_MS = 100;
-const MARGIN_MS = 300;
+const MARGIN_MS = 25;
 /** The store's lock wait, far above the budget, so a wait that ignores the budget shows. */
 const withLongLockWait = <T>(fn: () => T): T => {
   const savedWait = process.env[LOCK_WAIT_BUDGET_ENV];
@@ -1067,6 +1067,31 @@ const withLongLockWait = <T>(fn: () => T): T => {
   } finally {
     if (savedWait === undefined) delete process.env[LOCK_WAIT_BUDGET_ENV];
     else process.env[LOCK_WAIT_BUDGET_ENV] = savedWait;
+  }
+};
+/**
+ * What `fn` returns, and how long it waited: on a clock of its own, which
+ * only the sleep between two attempts at a lock moves, so the work of a
+ * busy machine is no wait.
+ */
+const waitOf = <T>(fn: () => T): { readonly result: T; readonly waitedMs: number } => {
+  const started = Date.now();
+  let at = started;
+  const clock = spyOn(Date, "now").mockImplementation(() => at);
+  const sleep = spyOn(Atomics, "wait").mockImplementation(((
+    _cell: unknown,
+    _index: number,
+    _value: unknown,
+    ms: number,
+  ) => {
+    at += ms;
+    return "timed-out";
+  }) as typeof Atomics.wait);
+  try {
+    return { result: withLongLockWait(fn), waitedMs: at - started };
+  } finally {
+    sleep.mockRestore();
+    clock.mockRestore();
   }
 };
 /** Hold the lock at `target` until the returned function is called. */
@@ -1088,11 +1113,10 @@ describe("a hook's refresh stays within its budget", () => {
     deliver(raisedOnDevB("from dev-b"));
     const release = hold(clockFilePath(handle.deviceStateDir, DEVICE));
     try {
-      const started = Date.now();
-      const result = withLongLockWait(() =>
+      const { result, waitedMs } = waitOf(() =>
         refreshPulse(handle, { view: PULSE_VIEW_OPERATIONS, now: Date.now, budgetMs: BUDGET_MS }),
       );
-      expect(Date.now() - started).toBeLessThan(BUDGET_MS + MARGIN_MS);
+      expect(waitedMs).toBeLessThan(BUDGET_MS + MARGIN_MS);
       expect(result.rebuilt).toBe(true);
       expect(result.snapshot.language).toBe(onDisk().language);
       expect(onDisk().groups[0]!.items.map((i) => i.summary)).toContain("from dev-b");
@@ -1114,8 +1138,7 @@ describe("a hook's refresh stays within its budget", () => {
     deliver(raisedOnDevB("second from dev-b"));
     const release = hold(join(handle.deviceStateDir, PULSE_STATE_DIR, PULSE_PAGE_LOCK));
     try {
-      const started = Date.now();
-      const result = withLongLockWait(() =>
+      const { result, waitedMs } = waitOf(() =>
         refreshPulse(handle, {
           view: PULSE_VIEW_OPERATIONS,
           now: Date.now,
@@ -1123,7 +1146,7 @@ describe("a hook's refresh stays within its budget", () => {
           budgetMs: BUDGET_MS,
         }),
       );
-      expect(Date.now() - started).toBeLessThan(BUDGET_MS + MARGIN_MS);
+      expect(waitedMs).toBeLessThan(BUDGET_MS + MARGIN_MS);
       expect(result.rebuilt).toBe(true);
       expect(result.changes.changes.length).toBeGreaterThan(0);
       // The page lock stayed busy: the page was left for the next refresh.
@@ -1219,7 +1242,6 @@ describe("a change of the settings alone (A9, A11)", () => {
 
 /** The budget of a refresh with one deadline, and what a return within it may exceed it by: a second wait of the whole budget is far above it. */
 const DEADLINE_MS = 300;
-const DEADLINE_MARGIN_MS = 150;
 const pageLock = () => join(handle.deviceStateDir, PULSE_STATE_DIR, PULSE_PAGE_LOCK);
 const refreshLock = () => join(handle.deviceStateDir, PULSE_STATE_DIR, PULSE_REFRESH_LOCK);
 /** The device-local note of a page a refresh left for later. */
@@ -1246,8 +1268,7 @@ describe("a budgeted refresh has one deadline", () => {
     writeLines("building");
     const release = hold(pageLock());
     try {
-      const started = Date.now();
-      const result = withLongLockWait(() =>
+      const { result, waitedMs } = waitOf(() =>
         refreshPulse(handle, {
           view: PULSE_VIEW_OPERATIONS,
           now: Date.now,
@@ -1255,7 +1276,8 @@ describe("a budgeted refresh has one deadline", () => {
           budgetMs: DEADLINE_MS,
         }),
       );
-      expect(Date.now() - started).toBeLessThan(DEADLINE_MS + DEADLINE_MARGIN_MS);
+      expect(waitedMs).toBeGreaterThanOrEqual(DEADLINE_MS);
+      expect(waitedMs).toBeLessThan(DEADLINE_MS + MARGIN_MS);
       expect(result.rebuilt).toBe(true);
       expect(result.changes.changes).toEqual([]);
       expect(result.changes.line_changes).toHaveLength(1);
@@ -1292,8 +1314,7 @@ describe("a budgeted refresh has one deadline", () => {
       // A change of the lines reaches the board: the next refresh waits for the refresh lock, then for the page.
       writeLines("shipping");
       releaseRefresh = hold(refreshLock());
-      const started = Date.now();
-      const result = withLongLockWait(() =>
+      const { result, waitedMs } = waitOf(() =>
         refreshPulse(handle, {
           view: PULSE_VIEW_OPERATIONS,
           now: Date.now,
@@ -1301,7 +1322,8 @@ describe("a budgeted refresh has one deadline", () => {
           budgetMs: DEADLINE_MS,
         }),
       );
-      expect(Date.now() - started).toBeLessThan(DEADLINE_MS + DEADLINE_MARGIN_MS);
+      expect(waitedMs).toBeGreaterThanOrEqual(DEADLINE_MS);
+      expect(waitedMs).toBeLessThan(DEADLINE_MS + MARGIN_MS);
       expect(result.rebuilt).toBe(false);
       expect(existsSync(pendingNote())).toBe(true);
     } finally {

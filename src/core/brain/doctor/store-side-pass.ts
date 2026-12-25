@@ -43,6 +43,7 @@ import { boardCheck, requireBoardReads } from "./board-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
+import { privacyMarkerCheck } from "./privacy-marker-check.ts";
 
 /** What the store-side checks call of the dream and the topics. */
 const STORE_SIDE_READ_MEMBERS = Object.freeze([
@@ -114,6 +115,8 @@ export function storeSideChecks(
     // The names of the HTTP MCP callers: the device's token map is served
     // with no vault too.
     mcpTokenAgentCheck,
+    // The notes stay files of the vault when the brain moves to the store.
+    privacyMarkerCheck,
   ]);
   return STORE_SIDE_CHECKS;
 }

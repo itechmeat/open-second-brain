@@ -22,7 +22,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { pathIsInside, posixRel } from "../path-safety.ts";
 import type { FrontmatterCache } from "../brain/artifact-ref-view.ts";
-import { isPathReadableAtReach } from "./provenance/reach-read.ts";
+import { isPathReadableAtReach, sendableVisibility } from "./provenance/reach-read.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import {
@@ -125,4 +125,15 @@ export function reachView(vault: string | null, reach: TransportReach): ReachVie
     ),
     withholdsPrivate: true,
   });
+}
+
+/**
+ * What an entry hands to a sender that may not read pages by the page rule
+ * itself: the visibility of the page of `vault` at a path, the notes it repeats
+ * included, or `null` when it may not be told ({@link sendableVisibility}).
+ */
+export function pageSendVisibility(
+  vault: string,
+): (rel: string, leavesMachine: boolean) => ReadonlyArray<string> | null {
+  return (rel, leavesMachine) => sendableVisibility(vault, rel, new Map(), leavesMachine);
 }

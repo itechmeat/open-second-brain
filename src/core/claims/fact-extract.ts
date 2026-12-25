@@ -38,10 +38,10 @@ import {
 import { appendLogEvent } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
-import { sanitiseTextField } from "../redactor.ts";
+import { sanitiseTextField, stripPrivateRegions } from "../redactor.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
-import { buildEntityIndex } from "./entities/index-builder.ts";
+import { buildEntityIndex, mayNameEntity } from "./entities/index-builder.ts";
 import {
   MIN_ANCHOR_FORM_LENGTH,
   entityMatchForms,
@@ -60,7 +60,7 @@ export interface ExtractedFact {
   readonly family: FactFamily;
   /** Whitespace-collapsed matched span, length-capped. */
   readonly text: string;
-  /** 1-based line number in the (sanitised) input. */
+  /** 1-based line number in the (sanitised) input, its private regions cut. */
   readonly line: number;
 }
 
@@ -158,7 +158,8 @@ function collapse(span: string): string {
  */
 export function extractFacts(text: string): ExtractedFact[] {
   if (!text || text.trim().length === 0) return [];
-  const lines = sanitise(text).split(/\r?\n/);
+  // A fact goes into an open signal, so a private region gives none.
+  const lines = sanitise(stripPrivateRegions(text)).split(/\r?\n/);
   const out: ExtractedFact[] = [];
   const seenSpans = new Set<string>();
 
@@ -679,7 +680,14 @@ export function routeExtractedFacts(
       withheld++;
       continue;
     }
-    const anchors = unionAnchors(input.linkDerivedEntityIds, entityAnchors(anchorables, fact.text));
+    // The signal is open, so the name of a private entity stays off it.
+    const anchors = unionAnchors(
+      input.linkDerivedEntityIds,
+      entityAnchors(anchorables, fact.text),
+    ).filter((id) => {
+      const entity = entityIndex.entities.find((each) => each.id === id);
+      return entity === undefined || mayNameEntity(vault, null, entity);
+    });
     const topic = `fact-${fact.family}`;
     try {
       const result = input.host.writeSignal(

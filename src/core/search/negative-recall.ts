@@ -222,6 +222,8 @@ export interface CoverageIndexSnapshot {
   readonly embeddingSignature: string | null;
   readonly lastIndexedAt: string | null;
   readonly staleEmbeddings: number;
+  /** Text kept from the embedding provider on purpose; absent when none is. */
+  readonly embeddingWithheld?: { readonly chunks: number };
 }
 
 /** The two universes a negative is judged against. */
@@ -486,8 +488,12 @@ export function classifyNegativeRecall(input: NegativeRecallInput): NegativeReca
   // answer, which is how a verdict stops being read. The receipt carries
   // the vector count and the signature and the digest binds both, so a
   // consumer can see the negative was keyword-only and judge for itself.
+  //
+  // Text kept from a provider on another machine is no unfinished run
+  // either: no run ever embeds it there, and it is searched by words.
   const embeddingModelRecorded = snapshot.embeddingSignature !== null;
-  if (embeddingModelRecorded && snapshot.embeddings < snapshot.chunks) {
+  const owed = snapshot.chunks - (snapshot.embeddingWithheld?.chunks ?? 0);
+  if (embeddingModelRecorded && snapshot.embeddings < owed) {
     return unknownVerdict(
       NEGATIVE_RECALL_UNKNOWN_REASON.embeddingsIncomplete,
       `the index records embedding model '${snapshot.embeddingSignature}' and holds ${snapshot.embeddings} embedding(s) for ${snapshot.chunks} chunk(s), so its run is unfinished and part of the corpus is unreachable by a semantic query`,

@@ -37,7 +37,7 @@ import {
 } from "./pool-filters.ts";
 import { applyRankAdjusters, type RankAdjuster } from "../rank-adjust.ts";
 import { applyReinforceBoost, loadReinforceStrengths } from "../reinforce.ts";
-import { applyCrossEncoderRerank } from "../rerank/index.ts";
+import { applyCrossEncoderRerank, rerankTextLeavesMachine } from "../rerank/index.ts";
 import { applyRelationalRerankPin } from "./relational-arm.ts";
 import type { DecisionRerankExtras } from "../rerank/decision-model.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
@@ -48,6 +48,7 @@ import {
 } from "../result-filters.ts";
 import {
   isPathReadableAtReach,
+  pageTextForRemote,
   readCachedFrontmatterEntry,
   storedMemoryPageText,
 } from "../../sources/provenance/reach-read.ts";
@@ -333,17 +334,19 @@ export type PageSendRules = Required<
 
 /**
  * The rules of {@link PageSendRules} for the pages of `vault`, one build for
- * every way to an endpoint, each page read once.
+ * every way to an endpoint, each page read once. `leavesMachine` is the answer
+ * of `rerankTextLeavesMachine` for the endpoint that would get the text.
  */
 export function pageSendRules(
   vault: string | null,
   frontmatterCache: FrontmatterCache,
+  leavesMachine: boolean,
 ): PageSendRules {
   const regionsByPath = new Map<string, ReadonlyArray<string> | null>();
   return {
     // A candidate leaves the machine only when its page's visibility
     // resolves and does not carry `private`, whatever the kind.
-    resolveVisibility: (path) => sendableVisibility(vault, path, frontmatterCache),
+    resolveVisibility: (path) => sendableVisibility(vault, path, frontmatterCache, leavesMachine),
     // The index keeps a page's text whole, and a long `<private>` region
     // can be split across chunks, so the page's own regions are read to
     // tell whether a chunk carries part of one. Unreadable: null, withheld.
@@ -365,6 +368,35 @@ export function pageSendRules(
       return regions;
     },
   };
+}
+
+/**
+ * The keyword hits that have no vector because their text may not reach an
+ * embedding provider on another machine: the page is withheld from it whole
+ * (`pageTextForRemote`), or holds a private region. A hit that merely waits
+ * for the next index run is not among them.
+ */
+export function chunksWithheldFromEmbedding(
+  hits: ReadonlyArray<{ readonly chunkId: number }>,
+  hydrated: ReadonlyMap<number, HydratedChunk>,
+  store: Pick<Store, "chunkIdsWithoutVector">,
+  vault: string | null,
+  frontmatterCache: FrontmatterCache,
+): ReadonlySet<number> {
+  const withheld = new Map<string, boolean>();
+  const out = new Set<number>();
+  for (const id of store.chunkIdsWithoutVector(hits.map((hit) => hit.chunkId))) {
+    const path = hydrated.get(id)?.path;
+    if (path === undefined) continue;
+    let stays = withheld.get(path);
+    if (stays === undefined) {
+      const page = pageTextForRemote(vault, path, [], frontmatterCache);
+      stays = page.refusal !== null || privateRegionTexts(page.text).length > 0;
+      withheld.set(path, stays);
+    }
+    if (stays) out.add(id);
+  }
+  return out;
 }
 
 /**
@@ -608,7 +640,11 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
           warnings.push(`rerank_degraded: ${failure.reason}`);
         });
       },
-      ...pageSendRules(config.vault, frontmatterCache),
+      ...pageSendRules(
+        config.vault,
+        frontmatterCache,
+        rerankTextLeavesMachine(config.rerank, config.env),
+      ),
       // Decision-model kind only: the declared `status` and `updated` of a
       // result's page travel beside its passage, so an archived or older
       // copy can be told from the current one. Nothing else is read.

@@ -43,7 +43,11 @@ import { PINNED_CLEAR_KIND, PINNED_SET_KIND } from "../store/constants.ts";
 import { pinnedRecord } from "../store/dual-write-records.ts";
 import { authorityFromOrigin, isDualWriteEnabled } from "../store/dual-write.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { LaneEntryWithheldError } from "../store/lane-reach-guard.ts";
+import {
+  KEEP_PRIVATE_PART,
+  LaneEntryWithheldError,
+  assertKeepsPrivateParts,
+} from "../store/lane-reach-guard.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
 import { configuredStore, readEntitiesOf } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
@@ -51,6 +55,7 @@ import { isStoreOnly } from "../store/store-only.ts";
 import { storesStateDir } from "../store/store-paths.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
+
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
 import { pinnedTextIsPrivate } from "../store/reference-privacy.ts";
 import { sanitiseTextField } from "../redactor.ts";
@@ -272,6 +277,7 @@ function writeUnderConfig(vault: string | null, content: unknown): PinnedContext
   assertPinnedWritableAtReach(vault);
   return withPinnedLock(vault, () => {
     assertPinnedWritableAtReach(vault);
+    assertKeepsPrivateParts(readPinnedContext(vault).content, normalised, KEEP_PRIVATE_PART.pinned);
     return commitPinnedContent(vault, normalised, "write");
   });
 }
@@ -337,6 +343,7 @@ function clearUnderConfig(vault: string | null): PinnedContext {
   const path = pinnedLocation(vault);
   return withPinnedLock(vault, () => {
     assertPinnedWritableAtReach(vault);
+    if (privateWithheld()) assertKeepsPrivateParts(readPinnedContext(vault).content, "");
     // A clear goes where a set of the text it clears goes, so it lands in
     // the same partition register as that set. The text is read only for
     // the dual write: with the flag off a clear never depends on reading
@@ -487,11 +494,17 @@ function applyUnderConfig(
     assertPinnedWritableAtReach(vault);
     // Projected from the content read under the lock, so a batch never
     // overwrites a write that landed between its read and its commit.
-    let projected = readPinnedContext(vault).content;
+    const held = readPinnedContext(vault).content;
+    const rewrites = operations.some((operation) => operation?.op !== "append");
+    // Asked before any operation runs, so the answer of a `replace` below
+    // local reach tells nothing about a private part.
+    if (rewrites) assertKeepsPrivateParts(held, "");
+    let projected = held;
     operations.forEach((operation, index) => {
       projected = projectPinnedOperation(projected, operation, index);
     });
 
+    if (rewrites) assertKeepsPrivateParts(held, projected, KEEP_PRIVATE_PART.pinned);
     assertWithinPinnedBudget(projected, "batch");
 
     const path = pinnedLocation(vault);

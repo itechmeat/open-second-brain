@@ -51,8 +51,7 @@ import { join, posix, relative } from "node:path";
 import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
 import { EXCLUDED_DIRS, parseFrontmatterText } from "../../vault.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { pageVisibility } from "../../paths/index.ts";
-import { hasPrivacyDenyMarker } from "../../paths/index.ts";
+import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import {
   omittedPageReferenceMatcher,
   readContentClass,
@@ -520,13 +519,10 @@ function preferenceOwner(vault: string, id: string, policy: PackReadPort): strin
 }
 
 function pageBlockReason(page: OkfPage): KnowledgePackBlockReason | null {
-  if (pageVisibility(page.frontmatter).length > 0) return "visibility";
-  // An informal privacy marker (`access: private` and its siblings) denies
-  // a remote read just as the reserved token does
-  // (paths/privacy-markers.ts), so a marker-only page - which declares no
-  // `visibility:` at all - is blocked under the same reason rather than
-  // shipped with its body.
-  if (hasPrivacyDenyMarker(page.frontmatter)) return "visibility";
+  // Any declared token, an informal privacy marker (`access: private` and its
+  // siblings), and a declaration that cannot be read for certain: the same
+  // verdict a remote read is denied by (paths/privacy-markers.ts).
+  if (remoteDenyVisibilityTokens(page.frontmatter).length > 0) return "visibility";
   const owner = page.frontmatter["owner"];
   if (typeof owner === "string" && owner.trim() !== "") return "owner";
   // The reserved class joins the operator-set scopes: a page stamped

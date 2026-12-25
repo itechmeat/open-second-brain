@@ -51,7 +51,7 @@
 import { readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-import { parseFrontmatterText } from "../vault.ts";
+import { parseReservedFrontmatter } from "../vault.ts";
 import { entityNameEqualsAnchorForm } from "../claims/atomic-facts.ts";
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
 import { resolveEntityLexicon } from "../claims/entities/lexicon.ts";
@@ -310,7 +310,7 @@ export function intakePledges(
   // Read once, derived twice: the containment haystack above and the
   // visibility the created pages inherit. The write pass hands both to
   // `createPledgePage`, so a full batch never re-reads the source.
-  const [sourceMeta] = parseFrontmatterText(sourceText);
+  const [sourceMeta] = parseReservedFrontmatter(sourceText);
   // The full union, so a source reserving itself under an informal key
   // (`confidentiality: secret`) reserves the derived pledge pages too -
   // their evidence fields quote the source, so the quotes inherit the

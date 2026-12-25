@@ -4,7 +4,7 @@
  * same envelopes as the CLI.
  */
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +16,8 @@ import {
   VISIBILITY_SURFACE_KIND,
   VISIBILITY_SURFACE_REGISTRY,
 } from "../../src/core/search/visibility-surface-registry.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;
@@ -210,4 +212,87 @@ test("op=list's all-agents view is the visibility registry's recorded exclusion,
   expect(entry?.category).toBe(VISIBILITY_SURFACE_CATEGORY.excluded);
   expect(entry?.reason).toContain("listWriteSessions");
   expect(entry?.reason).toContain("no visibility check");
+});
+
+// The word the title of each closed page carries, and nothing the caller typed does.
+const CLOSED_TITLE = "zzclosedtitlezz";
+
+const CLOSED_HEADS = {
+  "marked private": "visibility: private",
+  "whose mark cannot be read": '"visibility": private',
+} as const;
+
+describe.each(Object.entries(CLOSED_HEADS))("below local reach a page %s", (_name, head) => {
+  const TARGET = "Brain/reports/plan.md";
+  const CLOSED = `---\n${head}\n---\n\n# ${CLOSED_TITLE}\n`;
+  const open = async (reach: TransportReach, more: Record<string, unknown>) =>
+    (await tool().handler({ ...ctx(), reach }, { op: "open", target: TARGET, ...more })) as Record<
+      string,
+      unknown
+    >;
+
+  function writeClosed(): void {
+    mkdirSync(join(vault, "Brain", "reports"), { recursive: true });
+    writeFileSync(join(vault, TARGET), CLOSED);
+  }
+
+  test.each([
+    { kind: "artifact", intent: "create" },
+    { kind: "artifact", intent: "overwrite" },
+    { kind: "artifact", intent: "merge" },
+    { kind: "panel", topic: "Plan" },
+  ])("opens no session and is not described: %o", async (args) => {
+    writeClosed();
+    await expect(open(TRANSPORT_REACH.remote, args)).rejects.toThrow(LANE_ENTRY_WITHHELD_MESSAGE);
+    const listed = await tool().handler({ ...ctx(), reach: TRANSPORT_REACH.local }, { op: "list" });
+    expect(listed).toMatchObject({ total: 0 });
+  });
+
+  test("a session it was opened on before it was closed is an unknown one", async () => {
+    const remote = { ...ctx(), reach: TRANSPORT_REACH.remote };
+    const { session_id: id } = await open(TRANSPORT_REACH.remote, { intent: "overwrite" });
+    writeClosed();
+    for (const args of [
+      { op: "submit", text: GOOD },
+      { op: "approve" },
+      { op: "status" },
+      { op: "abandon" },
+    ]) {
+      await expect(tool().handler(remote, { ...args, session_id: id })).rejects.toThrow(
+        `unknown write-session: ${String(id)}`,
+      );
+    }
+    expect(await tool().handler(remote, { op: "list" })).toMatchObject({ total: 0, sessions: [] });
+    expect(readFileSync(join(vault, TARGET), "utf8")).toBe(CLOSED);
+  });
+
+  test("at local reach it is described and written as before", async () => {
+    writeClosed();
+    const local = { ...ctx(), reach: TRANSPORT_REACH.local };
+    const opened = await open(TRANSPORT_REACH.local, { intent: "overwrite" });
+    expect(opened).toMatchObject({ existing: { first_heading: CLOSED_TITLE } });
+    const id = opened["session_id"];
+    expect(await tool().handler(local, { op: "list" })).toMatchObject({ total: 1 });
+    expect(await tool().handler(local, { op: "submit", session_id: id, text: GOOD })).toMatchObject(
+      { status: "done" },
+    );
+  });
+});
+
+test("a target outside the lanes of a session answers the same whether its page is closed or absent", async () => {
+  const ask = async () => {
+    const args = { op: "open", target: "Brain/log/x.md" };
+    try {
+      return JSON.stringify(
+        await tool().handler({ ...ctx(), reach: TRANSPORT_REACH.remote }, args),
+      );
+    } catch (err) {
+      return String(err);
+    }
+  };
+  const absent = await ask();
+  mkdirSync(join(vault, "Brain", "log"), { recursive: true });
+  writeFileSync(join(vault, "Brain", "log", "x.md"), "---\nvisibility: private\n---\n\n# X\n");
+  expect(await ask()).toBe(absent);
+  expect(absent).toContain("target rejected");
 });
