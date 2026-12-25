@@ -470,6 +470,46 @@ describe.skipIf(!POSIX)("a service that ran before the update", () => {
     }
   });
 
+  test("macOS: the agent of a unit needed no more stays until launchd shows that it is gone", () => {
+    const answers = (exitCode: number) => ({ exitCode, stdout: "", stderr: "" });
+    // The stop fails; then launchd says nothing, still knows the agent, or does not know it.
+    for (const [print, goes] of [
+      [1, false],
+      [0, false],
+      [113, true],
+    ] as const) {
+      const { machine, place, old } = runningMachine("darwin", false);
+      const facts = FACTS("darwin");
+      const launchd = new FakeLaunchd(facts.clock, { runs: old });
+      let asked = false;
+      const runner: UnitCommandRunner = {
+        run(argv) {
+          asked ||= argv[1] === "bootout";
+          if (!asked) return launchd.run(argv);
+          return answers(argv[1] === "print" && argv[2] === LAUNCHD_SERVICE ? print : 1);
+        },
+      };
+      const step = { configPath: machine.config, dirs: machine.dirs, dryRun: false, ...facts };
+      const update = (by: UnitCommandRunner) =>
+        pulseWatchUpkeep({ ...step, store: machine.store, runner: by, need: NOT_NEEDED });
+      const { unit, restart, lost } = update(runner);
+      expect([print, unit.action, existsSync(place.path), lost]).toEqual([
+        print,
+        goes ? "removed" : "failed",
+        !goes,
+        null,
+      ]);
+      if (goes) continue;
+      expect(restart.action).toBe("none");
+      expect(unit.detail).toBe(
+        `the launchd agent ${place.path} is kept, because it may still be loaded: \`launchctl ` +
+          `bootout ${LAUNCHD_SERVICE}\` failed: exit 1; run that command, then run this again`,
+      );
+      // A later run, which finds the agent by its file, finishes the work.
+      expect([update(launchd).unit.action, existsSync(place.path)]).toEqual(["removed", false]);
+    }
+  });
+
   test("macOS: with no user id known, a unit is left as it is and launchd is asked nothing", () => {
     const { machine, place, old } = runningMachine("darwin", true);
     const unitText = readFileSync(place.path, "utf8");

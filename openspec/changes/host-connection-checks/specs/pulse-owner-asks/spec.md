@@ -65,6 +65,20 @@ An answer of the service manager that proves nothing SHALL NOT make a running se
 - **WHEN** the restart fails, the service manager gives no answer after it, and the process of the service has ended
 - **THEN** the update exits 1, says that the manager does not say whether the service runs, and prints the command that starts it
 
+### Requirement: A unit that goes leaves no loaded agent behind
+
+On macOS the update and `o2b uninstall --apply-local` SHALL remove the file of an agent only once the stop was accepted or launchd says that it does not know the agent. Otherwise the file SHALL stay, so that a later run finds the agent, and the line SHALL say that the agent may still be loaded and name the exact `launchctl bootout` command. The uninstall SHALL then keep the machine-local configuration and exit 1.
+
+#### Scenario: The stop fails and launchd says nothing
+
+- **WHEN** the machine needs the service no more, `launchctl bootout` fails, and launchd does not say that it does not know the agent
+- **THEN** the file stays, the line names the command, and a later run whose stop goes through removes the file
+
+#### Scenario: The agent is not loaded
+
+- **WHEN** `launchctl bootout` fails and launchd answers that it does not know the agent
+- **THEN** the file is removed
+
 ## MODIFIED Requirements
 
 ### Requirement: An update says whether the restart took

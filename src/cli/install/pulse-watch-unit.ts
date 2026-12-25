@@ -368,8 +368,8 @@ interface Manager {
   load(): UnitFailure | null;
   /** The file is unchanged: make sure it is enabled and runs. */
   keep(): UnitFailure | null;
-  /** Before the file goes: stop it and stop starting it. */
-  unload(): void;
+  /** Before the file goes: stop it and stop starting it; the failure when it may still be loaded. */
+  unload(): UnitFailure | null;
   /** After the file went. */
   forget(): void;
   /** Why the service does not run, as the manager tells it; `null` when it tells nothing. */
@@ -578,6 +578,7 @@ function managerOf(
       keep: () => runSystemd(runner, [sc("enable", "--now", place.name)]),
       unload: () => {
         runner.run(sc("disable", "--now", place.name));
+        return null;
       },
       forget: () => {
         runner.run(sc("daemon-reload"));
@@ -601,7 +602,12 @@ function managerOf(
     load: () => loadAgent(place, input, true),
     keep: () => (runner.run(commands.print).exitCode === 0 ? null : loadAgent(place, input, false)),
     unload: () => {
-      if (input.uid !== null) runner.run(commands.bootout);
+      const stopped = runner.run(commands.bootout);
+      if (stopped.exitCode === 0 || stopped.exitCode === LAUNCHD_IN_PROGRESS) return null;
+      // An agent that is not loaded fails too.
+      return unitMainOf(place, input)?.loaded === false
+        ? null
+        : { argv: commands.bootout, error: errorOf(stopped), left: "loaded" };
     },
     forget: () => undefined,
     whyNotRunning: () => {
@@ -622,15 +628,15 @@ const NO_MANAGER: Readonly<Record<PulseWatchUnitPlace["kind"], string>> = Object
     "`o2b brain pulse watch` yourself, or let a session start it",
 });
 
-/** A unit whose file is in place and which its manager did not start. */
+/** A unit whose file is in place and which its manager did not start, or did not stop. */
 interface UnitNotStarted {
   readonly place: PulseWatchUnitPlace;
-  /** The file, as the line of the run names it: "in place" or "written". */
-  readonly file: "in place" | "written";
+  /** The file, as the line of the run names it; "kept" is one that goes once its agent is stopped. */
+  readonly file: "in place" | "written" | "kept";
   readonly failure: UnitFailure;
 }
 
-/** The outcome of {@link keepUnit}, with the commands of a failed start written by `word`. */
+/** The outcome of {@link keepUnit}, with the commands of a failure written by `word`. */
 function unitResultOf(
   kept: PulseWatchUnitResult | UnitNotStarted,
   uid: number | null,
@@ -638,15 +644,24 @@ function unitResultOf(
 ): PulseWatchUnitResult {
   if (!("failure" in kept)) return kept;
   const { place, failure } = kept;
+  const command = `\`${commandLine(failure.argv, word)}\` failed: ${failure.error}`;
+  if (kept.file === "kept") {
+    return {
+      action: "failed",
+      kind: place.kind,
+      path: place.path,
+      detail:
+        `the ${kindLabel(place)} ${place.path} is kept, because it may still be loaded: ` +
+        `${command}; run that command, then run this again`,
+    };
+  }
   const advice =
     failure.left === null ? "" : `; ${agentStartAdvice(place, uid, failure.left, word)}`;
   return {
     action: "failed",
     kind: place.kind,
     path: place.path,
-    detail:
-      `the ${kindLabel(place)} ${place.path} is ${kept.file}, but ` +
-      `\`${commandLine(failure.argv, word)}\` failed: ${failure.error}${advice}`,
+    detail: `the ${kindLabel(place)} ${place.path} is ${kept.file}, but ${command}${advice}`,
   };
 }
 
@@ -704,7 +719,9 @@ function keepUnit(
     if (input.dryRun) return at("would-remove", `would remove the ${label} ${place.path}`);
     const answers = manager.available();
     // launchd may run the agent and only not have answered for the domain.
-    if (answers || place.kind === "launchd") manager.unload();
+    const failed = answers || place.kind === "launchd" ? manager.unload() : null;
+    // A later run finds the agent by its file alone, so the file stays until the agent is gone.
+    if (failed !== null) return { place, file: "kept", failure: failed };
     try {
       rmSync(place.path, { force: true });
       // With no manager to ask, its enable link goes by its path: no dangling link stays.
@@ -1840,7 +1857,8 @@ export interface PulseWatchUninstall {
   readonly lines: ReadonlyArray<string>;
   /**
    * The store's service still runs after the request to stop and the kill,
-   * or a process that may be it runs and cannot be confirmed: the uninstall
+   * a process that may be it runs and cannot be confirmed, or its agent may
+   * still be loaded and start it again: the uninstall
    * keeps the machine-local config folder and exits non-zero, so the owner
    * can see and stop it.
    */
@@ -1861,17 +1879,19 @@ export function pulseWatchUninstall(configPath: string): PulseWatchUninstall {
   let serviceStillRuns = false;
   // The unit first: unloaded and disabled before the service is signalled,
   // so its manager cannot start it again in between.
-  // A removal starts nothing, so no command of a failed start is written here.
-  const unit = unitResultOf(
-    pulseWatchUnitStep({
-      configPath,
-      dryRun: false,
-      need: { need: "no", reason: "o2b uninstall --apply-local" },
-    }),
-    userId(),
-    String,
-  );
-  lines.push(unit.detail);
+  const unit = pulseWatchUnitStep({
+    configPath,
+    dryRun: false,
+    need: { need: "no", reason: "o2b uninstall --apply-local" },
+  });
+  // A removal starts nothing: the command of a failure names the agent alone, one word of a shell.
+  const { detail } = unitResultOf(unit, userId(), String);
+  if ("failure" in unit) {
+    serviceStillRuns = true;
+    lines.push(`${detail}; the machine-local config folder is kept`);
+  } else {
+    lines.push(detail);
+  }
   const opened = openPulseStore(configPath, { deviceId: readDeviceId });
   if (opened.store === null) {
     lines.push(

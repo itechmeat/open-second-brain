@@ -20,7 +20,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   PULSE_WATCH_AUTO_ENV,
@@ -45,6 +45,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
+const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
 const SERVICE_LOG_ENV = "O2B_TEST_SERVICE_LOG";
 const SERVICE_STOP_MARKER = "service SIGTERM";
 const SERVICE_STOP_SCRIPT = [
@@ -205,6 +206,30 @@ describe.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
       const uninstall = await run(u, ["uninstall", "--apply-local"]);
       expect(uninstall.stdout).toContain("pulse watch service: removed the");
       expect(existsSync(u.unit)).toBe(false);
+    });
+
+    test("macOS: uninstall --apply-local keeps the configuration while launchd may still hold the agent", async () => {
+      const u = unitMachine();
+      const home = u.env["HOME"]!;
+      const agent = pulseWatchUnitPlace({ platform: "darwin", home, env: u.env })!;
+      mkdirSync(dirname(agent.path), { recursive: true });
+      writeFileSync(agent.path, "an agent\n");
+      // This run takes any system for a Mac, whose launchd refuses every command.
+      const mac = join(home, "mac.ts");
+      writeFileSync(mac, 'Object.defineProperty(process, "platform", { value: "darwin" });\n');
+      writeFileSync(join(u.log, "..", "launchctl"), "#!/bin/sh\nexit 1\n");
+      const child = Bun.spawnSync(
+        [process.execPath, "--preload", mac, CLI_ENTRY, "uninstall", "--apply-local"],
+        { env: u.env, cwd: home },
+      );
+      const said = child.stdout.toString();
+      expect(said).toContain(`pulse watch service: the launchd agent ${agent.path} is kept`);
+      expect(said).toContain("the machine-local config folder is kept");
+      expect([child.exitCode, existsSync(agent.path), existsSync(u.m.config)]).toEqual([
+        1,
+        true,
+        true,
+      ]);
     });
 
     test("uninstall --apply-local stops the store's service that runs, then removes the unit", async () => {
