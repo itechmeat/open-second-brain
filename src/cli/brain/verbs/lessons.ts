@@ -72,7 +72,7 @@ import {
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
-import { fail, ok, okJson, writeJson } from "../../output.ts";
+import { copyLines, fail, ok, okJson, tellCopies, writeJson } from "../../output.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
 
 /**
@@ -428,14 +428,13 @@ function writeBlock(
     readonly force: boolean;
     readonly installedAtMs: number | null;
   },
-): { readonly changed: boolean } {
+): { readonly changed: boolean; readonly backupPath: string | null } {
   if (!opts.dryRun) assertVaultIdentityForWrite(vault);
-  const result = writeRulesBlock(file, RULES_BLOCK_ID.lessons, body, {
+  return writeRulesBlock(file, RULES_BLOCK_ID.lessons, body, {
     dryRun: opts.dryRun,
     force: opts.force,
     ...(opts.installedAtMs !== null ? { installedAtMs: opts.installedAtMs } : {}),
   });
-  return { changed: result.changed };
 }
 
 // ----- candidates -------------------------------------------------------------
@@ -656,6 +655,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   }
 
   const written: string[] = [];
+  const copies: string[] = [];
   try {
     for (const target of targets.targets) {
       const body = canonicalBodyFor(blocks, sim.promotable, simulated, target, vault, policy);
@@ -666,8 +666,10 @@ async function lessonsApprove(argv: string[]): Promise<number> {
         installedAtMs: installedAtMsFor(ledger, target),
       });
       if (result.changed) written.push(target);
+      if (result.backupPath !== null) copies.push(result.backupPath);
     }
   } catch (err) {
+    tellCopies(copies);
     return fail(rulesBlockErrorLine(err));
   }
 
@@ -726,13 +728,14 @@ async function lessonsApprove(argv: string[]): Promise<number> {
       written: written.length > 0,
       targets: targets.targets,
       changed: written,
+      copies,
       dropped,
     });
   } else {
     ok(
       `approved: ${prefId} (targets: ${targets.targets.join(", ")}; ` +
         `${written.length > 0 ? `wrote ${written.join(", ")}` : "block already current"})` +
-        (droppedLines.length > 0 ? `\n${droppedLines.join("\n")}` : ""),
+        [...copyLines(copies), ...droppedLines].map((line) => `\n${line}`).join(""),
     );
   }
   return LESSONS_EXIT.ok;
@@ -1031,9 +1034,11 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
   }
 
   let real: RefreshPassResult;
+  const copies: string[] = [];
   try {
-    real = runRefreshPass(vault, actions, { dryRun: false, force });
+    real = runRefreshPass(vault, actions, { dryRun: false, force, copies });
   } catch (err) {
+    tellCopies(copies);
     process.stderr.write(`error: ${rulesBlockErrorLine(err)}\n`);
     return LESSONS_EXIT.runtimeError;
   }
@@ -1066,6 +1071,7 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
       changed: real.changed,
       removed: real.removed,
       current: real.unchanged,
+      copies,
       skips,
       stale,
       dropped: droppedByTarget,
@@ -1075,6 +1081,7 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
     const lines = [
       ...real.changed.map((target) => `wrote: ${target}`),
       ...real.removed.map((target) => `removed the lessons block from: ${target}`),
+      ...copyLines(copies),
       ...real.unchanged.map((target) => `already current: ${target}`),
       ...dropLines,
       ...skips.map((skip) => `skipped: ${skip.target} (${skip.reason})`),
@@ -1093,11 +1100,11 @@ interface RefreshPassResult {
   readonly removed: string[];
 }
 
-/** One pass over the planned actions, dry or real; refusals propagate. */
+/** One pass over the planned actions, dry or real; refusals propagate. Each copy it makes goes into `copies`. */
 function runRefreshPass(
   vault: string,
   actions: ReadonlyArray<RefreshAction>,
-  opts: { readonly dryRun: boolean; readonly force: boolean },
+  opts: { readonly dryRun: boolean; readonly force: boolean; readonly copies?: string[] },
 ): RefreshPassResult {
   const changed: string[] = [];
   const unchanged: string[] = [];
@@ -1112,11 +1119,13 @@ function runRefreshPass(
       });
       if (result.changed) changed.push(action.target);
       else unchanged.push(action.target);
+      if (result.backupPath !== null) opts.copies?.push(result.backupPath);
     } else {
       if (!opts.dryRun) assertVaultIdentityForWrite(vault);
       const result = removeRulesBlock(file, RULES_BLOCK_ID.lessons, { dryRun: opts.dryRun });
       if (result.removed) removed.push(action.target);
       else unchanged.push(action.target);
+      if (result.backupPath !== null) opts.copies?.push(result.backupPath);
     }
   }
   return { changed, unchanged, removed };

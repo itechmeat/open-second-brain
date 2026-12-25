@@ -1582,11 +1582,13 @@ async function toolSurfaceOf(
   });
 }
 
+const CONFIG_FLAG = "--config";
+
 /**
  * The tools a server of this version lists when it is started as
  * `o2b mcp <args>` in `env` and in the folder `cwd`, or null when it refuses that start. Every
- * setting is read from `env`, the config file it names included, and the
- * environment of this process stays as it is.
+ * setting is read from `env`, the config file it names included, a relative
+ * one below `cwd`, and the environment of this process stays as it is.
  */
 async function expectedTools(
   args: ReadonlyArray<string>,
@@ -1594,12 +1596,19 @@ async function expectedTools(
   cwd: string,
 ): Promise<ReadonlyArray<string> | null> {
   const machine = processDirsEnv();
-  const config = configPathFromEnv({ ...machine, env });
+  // A program takes its home folder from the environment it is started in.
+  const home = env[machine.platform === "win32" ? "USERPROFILE" : "HOME"] || machine.home;
+  const config = resolve(cwd, configPathFromEnv({ ...machine, home, env }));
+  const own = args.map((arg, at) => {
+    if (args[at - 1] === CONFIG_FLAG) return resolve(cwd, arg);
+    const inline = arg.startsWith(`${CONFIG_FLAG}=`) ? arg.slice(CONFIG_FLAG.length + 1) : "";
+    return inline === "" ? arg : `${CONFIG_FLAG}=${resolve(cwd, inline)}`;
+  });
   const connection = { id: "connection-check", env: { ...env }, cwd };
   const listed = async (): Promise<ReadonlyArray<string> | null> => {
     try {
       // The file of the arguments counts over that of the environment.
-      const launch = await resolveMcpLaunch(["--config", config, ...args], () => {});
+      const launch = await resolveMcpLaunch([CONFIG_FLAG, config, ...own], () => {});
       if (typeof launch === "number" || launch.kind !== "serve") return null;
       const { tools } = await toolSurfaceOf(launch);
       return tools.filter((tool) => tool.hidden !== true).map((tool) => tool.name);

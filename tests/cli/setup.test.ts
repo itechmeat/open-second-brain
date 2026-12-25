@@ -390,7 +390,10 @@ describe("o2b setup", () => {
         plan: cursorAdapter.plan,
         apply: cursorAdapter.apply,
         verify: cursorAdapter.verify,
+        entriesFile: cursorAdapter.entriesFile,
       };
+      // No server is started: the file the check would read is not there.
+      cursorAdapter.entriesFile = () => join(home, "no-file.json");
       let calls = 0;
       cursorAdapter.plan = (payload, env) =>
         original.plan.call(cursorAdapter, payload, { ...env, home });

@@ -71,9 +71,10 @@ const VARIABLES_FILE_KEY = "envFile";
 
 /**
  * The places a host fills in: `${NAME}` and `${env:NAME}`, `{env:NAME}` and
- * `{file:path}`, and `$NAME` as a whole value or at the head of a path.
+ * `{file:path}`, and `$NAME` as a whole value, as a part of a path or behind
+ * an equals sign.
  */
-const PLACEHOLDER_RE = /\$\{[^}]*\}|\{(?:env|file):[^}]*\}|^\$[A-Za-z_]\w*(?=$|[\\/])/;
+const PLACEHOLDER_RE = /\$\{[^}]*\}|\{(?:env|file):[^}]*\}|(?:^|[\\/=])\$[A-Za-z_]\w*(?=$|[\\/])/;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -90,7 +91,28 @@ export function readRegisteredEntries(
   hostKeys: ReadonlyArray<string> = [],
 ): ReadonlyArray<RegisteredEntry> {
   const root = parsedJson(raw);
-  return root === undefined ? tomlEntries(raw, hostKeys) : jsonEntries(root, hostKeys);
+  if (root !== undefined) return jsonEntries(root, hostKeys);
+  return OPEN_OBJECT_RE.test(raw)
+    ? unreadableEntries((name) => raw.includes(`"${name}"`), "", "the file is no valid JSON")
+    : tomlEntries(raw, hostKeys);
+}
+
+/** The begin of a JSON object, which is none of a TOML file; comments may stand before it. */
+const OPEN_OBJECT_RE = /^\ufeff?(?:\s|\/\/[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)*\{/;
+
+/** Our entries in a file that cannot be read, by the names that stand in its text. */
+function unreadableEntries(
+  named: (name: string) => boolean,
+  under: string,
+  reason: string,
+): RegisteredEntry[] {
+  return OUR_NAMES.filter(named).map((key) => ({
+    kind: "unreadable",
+    key,
+    place: `${under}${key}`,
+    off: null,
+    reason,
+  }));
 }
 
 /** The JSON value in `raw`, comments and trailing commas allowed; undefined when it is no JSON. */
@@ -141,13 +163,11 @@ function tomlEntries(raw: string, hostKeys: ReadonlyArray<string>): RegisteredEn
     return tables.map(([key, table]) => entryOf(key, `${TABLES_KEY}.${key}`, table, hostKeys));
   }
   // No table was read: the file has none of ours, or it is no TOML.
-  return OUR_NAMES.filter((name) => mcpServerTables(raw, [name]) !== "").map((key) => ({
-    kind: "unreadable",
-    key,
-    place: `${TABLES_KEY}.${key}`,
-    off: null,
-    reason: "the file is no valid TOML",
-  }));
+  return unreadableEntries(
+    (name) => mcpServerTables(raw, [name]) !== "",
+    `${TABLES_KEY}.`,
+    "the file is no valid TOML",
+  );
 }
 
 function entryOf(

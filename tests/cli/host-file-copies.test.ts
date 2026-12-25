@@ -9,11 +9,15 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
+import { bootstrapReceiptPath } from "../../src/cli/bootstrap/receipt.ts";
+import { tokenStorePath } from "../../src/core/brain/secrets/index.ts";
+import { restrictToOwner } from "../../src/core/runtime/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { pathWithLauncher } from "../helpers/launcher-path.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
@@ -157,6 +161,29 @@ test("a bootstrap of the host and its removal name each copy", async () => {
   for (const { stdout, copies } of [added, removed]) {
     expect(copies).toHaveLength(1);
     expect(stdout).toContain(`copy of the file as it was: ${copies[0]}\n`);
+  }
+});
+
+test("a bootstrap that fails after it changed the file of the host names the copy", async () => {
+  mkdirSync(opencodeFolder(), { recursive: true });
+  writeFileSync(join(opencodeFolder(), "opencode.json"), '{ "theme": "dark" }\n');
+  const receipt = bootstrapReceiptPath(vault);
+  mkdirSync(dirname(receipt), { recursive: true });
+  writeFileSync(receipt, "no receipt\n");
+  const agent = ["--agent", "reviewer", "--token"];
+  const added = await made(() => run("bootstrap", "--target", "opencode", ...agent));
+  rmSync(receipt);
+  configure("Europe/Paris");
+  await run("bootstrap", "--target", "opencode", "--agent", "reviewer");
+  // The removal takes the token away last, and cannot read where it is kept.
+  const store = tokenStorePath(vault, restrictToOwner);
+  expect(existsSync(store)).toBe(true);
+  writeFileSync(store, "no store\n");
+  const removed = await made(() => run("bootstrap", "--remove", "opencode"));
+  for (const { stderr, copies, returncode } of [added, removed]) {
+    expect(returncode).not.toBe(0);
+    expect(copies).toHaveLength(1);
+    expect(stderr).toContain(`copy of the file as it was: ${copies[0]}\n`);
   }
 });
 

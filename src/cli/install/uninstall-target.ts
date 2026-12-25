@@ -11,7 +11,7 @@
 import { parseFlags } from "../argparse.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveInstallVault } from "./install.ts";
-import { copyLines } from "./render.ts";
+import { copyLines, tellCopies } from "../output.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
 import "../../core/install/adapters/aider.ts";
 import "../../core/install/adapters/codex.ts";
@@ -182,8 +182,9 @@ export async function cmdUninstallTarget(argv: string[]): Promise<number> {
     process.stdout.write(lines.join("\n"));
     return 0;
   } catch (e) {
-    const replaced = copies ?? (e instanceof InstallError ? e.copies : undefined);
-    for (const line of copyLines(replaced)) process.stderr.write(`${line}\n`);
+    // Those of the step that failed stand in its error.
+    tellCopies(copies);
+    if (e instanceof InstallError) tellCopies(e.copies);
     if (e instanceof InstallError) {
       process.stderr.write(`error: ${e.message}\n`);
       if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);

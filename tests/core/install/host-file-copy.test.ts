@@ -7,6 +7,7 @@ import { afterAll, beforeEach, describe, expect, setSystemTime, test } from "bun
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import { moveAside } from "../../../src/core/fs-atomic.ts";
 import { openInstall } from "../../../src/core/install/index.ts";
 import { treeOf } from "../../helpers/host-install-fixture.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
@@ -57,6 +58,14 @@ const HOSTS = [
     text: "# mine\nmodel: one\n",
   },
 ];
+
+test("a folder that cannot be moved away is the one the error names", () => {
+  const folder = join(place.home, "skill");
+  put(join(folder, "SKILL.md"), "mine\n");
+  const beside = join(place.home, "not there", "skill");
+  expect(() => moveAside(folder, beside)).toThrow(`no copy of ${folder} could be made`);
+  expect(readFileSync(join(folder, "SKILL.md"), "utf8")).toBe("mine\n");
+});
 
 test.each(HOSTS)(
   "$name: an install and an uninstall each keep the bytes they replaced",

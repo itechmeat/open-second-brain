@@ -290,11 +290,7 @@ export class InstallError extends Error {
  * it made into `copies`. When one fails, its error names the copies made
  * until then.
  */
-export function namingCopies<T>(
-  target: InstallTargetId,
-  copies: ReadonlyArray<string>,
-  run: () => T,
-): T {
+export function namingCopies<T>(target: string, copies: ReadonlyArray<string>, run: () => T): T {
   try {
     return run();
   } catch (exc) {

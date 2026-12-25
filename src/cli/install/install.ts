@@ -38,7 +38,7 @@
 
 import { parseFlags } from "../argparse.ts";
 import { assertDestinationOutsideView, searchConfigOperations } from "../helpers.ts";
-import { ok } from "../output.ts";
+import { copyLines, ok, tellCopies } from "../output.ts";
 import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../../core/config.ts";
@@ -83,7 +83,6 @@ import type { InstructionBlockPlan } from "../../core/install/index.ts";
 import { RULES_BLOCK_ERROR_KIND, RulesBlockError } from "../../core/install/rules-block.ts";
 import {
   connectionFailed,
-  copyLines,
   renderApplyJson,
   type ApplyInstructionBlockOutcome,
   renderApplyResult,
@@ -717,11 +716,11 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     }
     return INSTALL_EXIT.ok;
   } catch (e) {
-    const replaced = copies ?? (e instanceof InstallError ? e.copies : undefined) ?? [];
+    // Those of the step that failed stand in its error.
+    tellCopies(copies);
+    if (e instanceof InstallError) tellCopies(e.copies);
     const rules = instructionApply?.backupPath ?? null;
-    for (const line of copyLines([...replaced, ...(rules === null ? [] : [rules])])) {
-      process.stderr.write(`${line}\n`);
-    }
+    if (rules !== null) tellCopies([rules]);
     if (e instanceof InstallError) {
       process.stderr.write(`error: ${e.message}\n`);
       if (e.hint) process.stderr.write(`hint: ${e.hint}\n`);

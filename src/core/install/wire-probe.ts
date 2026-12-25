@@ -20,6 +20,7 @@ import onExit from "signal-exit";
 import { isSecretKeyName, redactRawOutput, REDACTION_PLACEHOLDER } from "../redactor.ts";
 import { CONNECTION_CHECK_ENV, CONNECTION_CHECK_ON, loadAgentPrograms } from "../runtime/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
+import { OWN_VARIABLES } from "./payload-host.ts";
 
 /** The protocol revision the check speaks, the one the tool server names (`src/mcp/protocol.ts`). */
 const PROTOCOL_VERSION = "2025-06-18";
@@ -136,7 +137,7 @@ export async function probeWire(request: WireRequest): Promise<WireOutcome> {
   if ("error" in invocation) {
     return { kind: "undecided", reason: `the program could not be started: ${invocation.error}` };
   }
-  const tell = lineTeller(entry.env, request.env);
+  const tell = lineTeller(entry, request.env);
   let child: ChildProcess;
   try {
     child = spawn(invocation.command, [...invocation.args], {
@@ -277,6 +278,7 @@ async function converse(
     // nothing else. A line that is none is a failure and not skipped: a host
     // may end the connection over it, and which hosts do is not known here.
     if (!isObject(message) || message["jsonrpc"] !== JSON_RPC) {
+      lines.close();
       stop(
         new WireStop("failed", `the program wrote a line that is not the protocol: ${tell(line)}`),
       );
@@ -317,7 +319,10 @@ async function converse(
   });
   const timer = setTimeout(() => {
     stop(
-      new WireStop("silent", `no answer to ${asked} within ${timeoutMs / 1000} seconds${said()}`),
+      new WireStop(
+        "silent",
+        `no answer to ${asked} within ${(timeoutMs / 1000).toFixed(1)} seconds${said()}`,
+      ),
     );
   }, timeoutMs);
 
@@ -376,12 +381,13 @@ class OutputLines {
     }
     let from = 0;
     for (let end = chunk.indexOf(10); end !== -1; end = chunk.indexOf(10, from)) {
+      if (this.#closed) return;
       const text = Buffer.concat([...this.#open, chunk.subarray(from, end)]).toString("utf8");
       this.#open = [];
       from = end + 1;
       this.line(text);
     }
-    if (from < chunk.length) this.#open.push(chunk.subarray(from));
+    if (from < chunk.length && !this.#closed) this.#open.push(chunk.subarray(from));
   }
 
   close(): void {
@@ -448,14 +454,29 @@ const PIECE_CHARS = 8;
 /** The shortest value that is also looked for in encoded forms, and inside a word. */
 const SHORT_VALUE_CHARS = 4;
 
+/** The values `args` give to options whose name declares a credential. */
+function argumentCredentials(args: ReadonlyArray<string>): string[] {
+  return args.flatMap((arg, at) => {
+    const [option = "", ...value] = arg.split("=");
+    if (!option.startsWith("-") || !isSecretKeyName(option.replace(/^-+/, ""))) return [];
+    const given = value.length > 0 ? value.join("=") : args[at + 1];
+    return given === undefined ? [] : [given];
+  });
+}
+
 /**
  * What repeats a line of the program: on one line, without the values of
- * the entry's environment and the credentials of the caller's, through the
- * redactor and cut to {@link MAX_LINE_CHARS}. Of a line longer than
- * {@link MAX_READ_CHARS} only the start is read.
+ * the entry's environment and the credentials of its arguments and of the
+ * caller's environment, through the redactor and cut to
+ * {@link MAX_LINE_CHARS}. The variables an install writes stay: they hold a
+ * name, a time zone and a path, which a reader needs to repair the entry. Of
+ * a line longer than {@link MAX_READ_CHARS} only the start is read.
  */
-function lineTeller(entry: WireEntry["env"], caller: WireRequest["env"]): (line: string) => string {
-  const values = Object.values(entry);
+function lineTeller(entry: WireEntry, caller: WireRequest["env"]): (line: string) => string {
+  const values = argumentCredentials(entry.args);
+  for (const [name, value] of Object.entries(entry.env)) {
+    if (!OWN_VARIABLES.includes(name)) values.push(value);
+  }
   for (const [name, value] of Object.entries(caller)) {
     if (value === undefined || SHELL_FOLDERS.has(name)) continue;
     if (isSecretKeyName(name)) values.push(value);
@@ -533,7 +554,8 @@ function formsOf(raw: string, value: string): string[] {
   const bytes = Buffer.from(raw, "utf8");
   const forms = [
     value,
-    encodeURIComponent(raw),
+    // A half of a character has no such form, and the bytes hold none.
+    encodeURIComponent(bytes.toString("utf8")),
     JSON.stringify(raw).slice(1, -1),
     bytes.toString("hex"),
   ];

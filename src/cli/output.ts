@@ -22,6 +22,16 @@ export function fail(message: string): number {
   return 1;
 }
 
+/** One line per copy a command made of a file before it changed it. */
+export function copyLines(copies: ReadonlyArray<string> | undefined): ReadonlyArray<string> {
+  return (copies ?? []).map((path) => `copy of the file as it was: ${path}`);
+}
+
+/** Name on stderr what a failed run already replaced, beside its error. */
+export function tellCopies(copies: ReadonlyArray<string> | undefined): void {
+  for (const line of copyLines(copies)) process.stderr.write(`${line}\n`);
+}
+
 /** Emit an informational line on stdout (no `error:` prefix). */
 export function info(message: string): void {
   process.stdout.write(message + (message.endsWith("\n") ? "" : "\n"));

@@ -26,6 +26,7 @@ import {
   restrictToOwner,
 } from "../../../src/core/runtime/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { markedProcesses, PROCESS_MARK_ENV } from "../../helpers/process-mark.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { standInServer } from "../../helpers/stand-in-server.ts";
 import type { WireServerScript } from "./fixtures/wire-server.ts";
@@ -172,6 +173,19 @@ describe("the connections of the recorded hosts", () => {
     for (const { detail } of results) expect(detail).toContain("without arguments");
   });
 
+  test("a file the environment of the caller moves is read where the host reads it", async () => {
+    const moved = join(root, "moved");
+    const args = JSON.stringify(serving({ pages: [TOOLS] }));
+    const command = JSON.stringify(process.execPath);
+    record({ codex: null }, hostFile("codex"));
+    put(
+      join(moved, "config.toml"),
+      `[mcp_servers.${FULL}]\ncommand = ${command}\nargs = ${args}\n`,
+    );
+    const results = await check(everyTool, undefined, { ...HOST_ENV, CODEX_HOME: moved });
+    expect(results).toMatchObject([{ entry: FULL, status: CONNECTION_STATUS.passed }]);
+  });
+
   test("a missing tool fails its entry alone", async () => {
     const other = { command: process.execPath, args: serving({ pages: [TOOLS] }) };
     record({
@@ -181,6 +195,31 @@ describe("the connections of the recorded hosts", () => {
     expect(full).toMatchObject({ entry: FULL, status: CONNECTION_STATUS.failed });
     expect(full!.detail).toContain("brain_search");
     expect(writer).toMatchObject({ entry: WRITER, status: CONNECTION_STATUS.passed });
+  });
+
+  test("an error of the check fails its entry alone, and an operation the caller left out ends it", async () => {
+    const entry = { command: process.execPath, args: serving({ pages: [TOOLS] }) };
+    record({
+      cursor: mcpServers({ [FULL]: { ...entry, env: { OF_THE_ENTRY: "broken" } } }),
+      kiro: mcpServers({ [FULL]: entry }),
+    });
+    const refusing =
+      (error: Error): ExpectedTools =>
+      async (_, env) => {
+        if (env["OF_THE_ENTRY"] === "broken") throw error;
+        return TOOLS;
+      };
+    expect(await check(refusing(new Error("no such list")))).toMatchObject([
+      {
+        target: "cursor",
+        entry: FULL,
+        status: CONNECTION_STATUS.failed,
+        detail: "the check broke off: no such list",
+      },
+      { target: "kiro", entry: FULL, status: CONNECTION_STATUS.passed },
+    ]);
+    const missing = new MissingOperationError("no names given");
+    await expect(check(refusing(missing))).rejects.toBe(missing);
   });
 
   test("a missing name proves nothing where the names are a guess, and why they are one is told", async () => {
@@ -401,6 +440,7 @@ describe("what the file of a host says", () => {
     ["an empty list", under(["mcp"], { command: [] }), "command is no text"],
     ["arguments as one text", under(["mcpServers"], { ...PLAIN, args: "mcp" }), "arguments"],
     ["a number as a variable", under(["mcpServers"], { ...PLAIN, env: { A: 1 } }), "environment"],
+    ["broken JSON", `// mine\n${under(["mcpServers"], PLAIN).slice(0, -1)}`, "no valid JSON"],
     ["broken TOML", `${HEADER}command = "o2b\n`, "TOML"],
     ["servers of others", under(["mcpServers"], PLAIN).replace(FULL, "another"), "no server"],
   ])("no command to start: %s", async (_, text, named) => {
@@ -423,6 +463,18 @@ describe("what the file of a host says", () => {
       "gemini-cli",
       under(["mcpServers"], { ...PLAIN, env: { OF_THE_ENTRY: "$HOME/config.yaml" } }),
       "OF_THE_ENTRY",
+    ],
+    [
+      "a part of an argument",
+      "gemini-cli",
+      under(["mcpServers"], { ...PLAIN, args: ["mcp", "--config=$HOME/config.yaml"] }),
+      "arguments",
+    ],
+    [
+      "a folder inside a path",
+      "gemini-cli",
+      under(["mcpServers"], { ...PLAIN, args: ["mcp", "--config", "/data/$USER/config.yaml"] }),
+      "arguments",
     ],
     [
       "the text of a file",
@@ -473,6 +525,7 @@ describe("what the file of a host says", () => {
       ["run", "C:\\p\\src\\cli\\main.ts", "mcp", "--x"],
       ["--x"],
     ],
+    ["a program made of it", "C:\\absent\\o2b.exe", ["mcp", "--x"], ["--x"]],
     ["a script around it", "/absent/start-o2b.sh", ["mcp", "--x"], []],
     ["another verb", "/absent/o2b", ["status", "--x"], []],
     ["the name of the server alone", "o2b-mcp", ["--x"], ["--x"]],
@@ -541,10 +594,12 @@ describe("the readiness probe", () => {
   test("silence is unknown inside the limit of the report, and no process is left", async () => {
     const pids = join(root, "pids");
     record({ cursor: cursor({ silentFrom: "tools/list", lingerPidFile: pids, stubborn: true }) });
-    const verdict = await probed({ perCheckTimeoutMs: 10_000 });
+    const env = { ...HOST_ENV, [PROCESS_MARK_ENV]: root };
+    const verdict = await probed({ env, perCheckTimeoutMs: 10_000 });
     expect(verdict.status).toBe(READINESS_STATUS.unknown);
     // Its own words and not those of the cutoff around it.
     expect(verdict.detail).toMatch(/no answer to (initialize|tools\/list)/);
+    expect(markedProcesses(root)).toEqual([]);
     // A start slower than the limit is ended before it wrote anything.
     if (!existsSync(pids)) return;
     const running = readFileSync(pids, "utf8").split(" ").map(Number);

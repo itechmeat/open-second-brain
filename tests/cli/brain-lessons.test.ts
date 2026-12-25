@@ -445,7 +445,12 @@ describe("o2b brain lessons refresh-blocks", () => {
       { env: env() },
     );
     expect(approval.returncode).toBe(0);
-    expect(readFileSync(join(vault, "AGENTS.md"), "utf8")).toContain(PRINCIPLE);
+    const approved = readFileSync(join(vault, "AGENTS.md"), "utf8");
+    expect(approved).toContain(PRINCIPLE);
+    // The copy of the file as it was before is named.
+    const copyIn = (text: string): string =>
+      /copy of the file as it was: (.+)/.exec(text)?.[1]?.trim() ?? "";
+    expect(readFileSync(copyIn(approval.stdout), "utf8")).toBe("# house rules\n");
 
     // The operator edits the approved preference: the pinned hash goes stale.
     const prefPath = join(vault, "Brain", "preferences", "pref-stale-lesson.md");
@@ -456,6 +461,7 @@ describe("o2b brain lessons refresh-blocks", () => {
       env: env(),
     });
     expect(refresh.returncode).toBe(0);
+    expect(readFileSync(copyIn(refresh.stdout), "utf8")).toBe(approved);
     expect(refresh.stdout).toContain("pref-stale-lesson");
     const rules = readFileSync(join(vault, "AGENTS.md"), "utf8");
     expect(rules).not.toContain(PRINCIPLE);

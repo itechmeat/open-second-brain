@@ -283,7 +283,7 @@ describe("a program that is no server", () => {
     );
     expect(outcome.kind).toBe("silent");
     // A cold start may outlast the limit: then it is `initialize` that got no answer.
-    expect(reasonOf(outcome)).toMatch(/^no answer to (initialize|tools\/list) within /);
+    expect(reasonOf(outcome)).toMatch(/^no answer to (initialize|tools\/list) within 1\.5 seconds/);
   });
 
   test("no value of the entry reaches the reason, in no form", async () => {
@@ -328,6 +328,29 @@ describe("a program that is no server", () => {
     expect(reasonOf(outcome)).not.toContain("plainword");
   });
 
+  test("a credential among the arguments is hidden, and no other argument is", async () => {
+    const [first, second] = [
+      fakeCredential("hunter", "wordone"),
+      fakeCredential("hunter", "wordtwo"),
+    ];
+    const line = `error: ${first} and ${second} are no words of catalog`;
+    const outcome = await started({
+      command: process.execPath,
+      args: [
+        SERVER,
+        "--api-key",
+        first,
+        `--auth-token=${second}`,
+        "--profile",
+        "catalog",
+        JSON.stringify({ exit: 1, errors: [line] }),
+      ],
+    });
+    expect(reasonOf(outcome)).toMatch(/error: \S+ and \S+ are no words of catalog/);
+    expect(reasonOf(outcome)).not.toContain(first);
+    expect(reasonOf(outcome)).not.toContain(second);
+  });
+
   test("the credentials of an address are hidden, whatever its variable is called", async () => {
     const value = fakeCredential("zq81", "kdvw");
     const outcome = await probe(
@@ -336,6 +359,26 @@ describe("a program that is no server", () => {
     );
     expect(reasonOf(outcome)).toContain("cannot connect to postgres://");
     expect(reasonOf(outcome)).not.toContain(value);
+  });
+
+  test("what an install writes into the entry stays, and any other value of it goes", async () => {
+    const place = "/home/user/brain/config.yaml";
+    const outcome = await probe(
+      {
+        exit: 1,
+        errors: ["error: no brain at /home/user/brain/vault for reviewer {SERVER_LOGIN}"],
+      },
+      {
+        env: {
+          OPEN_SECOND_BRAIN_CONFIG: place,
+          VAULT_AGENT_NAME: "reviewer",
+          // Half of a character, which a file in JSON can hold.
+          SERVER_LOGIN: "plainword\ud800",
+        },
+      },
+    );
+    expect(reasonOf(outcome)).toContain("error: no brain at /home/user/brain/vault for reviewer");
+    expect(reasonOf(outcome)).not.toContain("plainword");
   });
 
   test("the working folder of the shell is no credential", async () => {

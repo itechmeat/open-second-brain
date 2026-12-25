@@ -9,6 +9,7 @@
 
 import { readFileSync } from "node:fs";
 
+import { MissingOperationError } from "../paths/index.ts";
 import { registerRecordedAdapters } from "./adapters/recorded.ts";
 import { readManifest } from "./manifest.ts";
 import { runScriptIndex } from "./payload.ts";
@@ -92,13 +93,38 @@ export async function checkConnections(
   const found: Array<ConnectionResult | Trial> = [];
   for (const target of check.targets ?? Object.keys(installs)) {
     const recorded = Object.hasOwn(installs, target) ? installs[target] : undefined;
-    for (const item of entriesOf(target, recorded, registry.get(target), check)) {
+    let items: ReturnType<typeof entriesOf>;
+    try {
+      items = entriesOf(target, recorded, registry.get(target), check);
+    } catch (err) {
+      items = [brokenOff(target, null, err)];
+    }
+    for (const item of items) {
       // The names of one entry after those of another, from an environment of its own.
-      // oxlint-disable-next-line no-await-in-loop
-      found.push("status" in item ? item : await trialOf(target, item, check));
+      found.push(
+        "status" in item
+          ? item
+          : // oxlint-disable-next-line no-await-in-loop
+            await trialOf(target, item, check).catch((err: unknown) =>
+              brokenOff(target, item.key, err),
+            ),
+      );
     }
   }
-  return Promise.all(found.map((item) => ("status" in item ? item : tried(item, check))));
+  return Promise.all(
+    found.map((item) =>
+      "status" in item
+        ? item
+        : tried(item, check).catch((err: unknown) => brokenOff(item.target, item.entry.key, err)),
+    ),
+  );
+}
+
+/** An error of the check itself, for the one entry it befell. An operation its caller left out ends the check. */
+function brokenOff(target: string, entry: string | null, err: unknown): ConnectionResult {
+  if (err instanceof MissingOperationError) throw err;
+  const detail = `the check broke off: ${err instanceof Error ? err.message : String(err)}`;
+  return { target, entry, status: CONNECTION_STATUS.failed, detail };
 }
 
 function notChecked(target: string, entry: string | null, detail: string): ConnectionResult {
@@ -218,7 +244,7 @@ async function tried(
  * Bun runs. The group matches the launcher of the tool server itself, which
  * takes no verb.
  */
-const OWN_PROGRAM_RE = /(?:^|[\\/])o2b(-mcp)?(?:\.cmd|\.js)?$/i;
+const OWN_PROGRAM_RE = /(?:^|[\\/])o2b(-mcp)?(?:\.cmd|\.exe|\.js)?$/i;
 const OWN_SCRIPT_RE =
   /(?:^|[\\/])(?:bin[\\/]o2b(-mcp)?\.js|src[\\/]cli[\\/](?:main|deps-bootstrap)\.ts)$/;
 const BUN_RE = /(?:^|[\\/])bun[\w-]*(?:\.exe)?$/i;

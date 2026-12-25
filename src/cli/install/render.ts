@@ -29,6 +29,7 @@ import type {
   InstallPlan,
   VerifyResult,
 } from "../../core/install/index.ts";
+import { copyLines } from "../output.ts";
 import type { PulseWatchUnitResult } from "./pulse-watch-unit.ts";
 
 /**
@@ -161,11 +162,6 @@ export function renderPlan(plan: InstallPlan, opts: { readonly consent?: boolean
   return lines.join("\n");
 }
 
-/** One line for each copy of a changed file, for the text of a command. */
-export function copyLines(copies: ReadonlyArray<string> | undefined): ReadonlyArray<string> {
-  return (copies ?? []).map((path) => `copy of the file as it was: ${path}`);
-}
-
 export function renderApplyResult(result: ApplyResult, consent: LaneConsentVerdict): string {
   const m = result.manifest;
   const lines: string[] = [];
@@ -277,8 +273,8 @@ export function connectionWord({ status }: ConnectionResult): string {
 }
 
 /** Whether the connection was tried and does not work, a server without an answer included. */
-export function connectionFailed(connection: ConnectionResult): boolean {
-  return connectionWord(connection) === CONNECTION_WORDS.failed;
+export function connectionFailed({ status }: ConnectionResult): boolean {
+  return status !== "passed" && status !== "not-checked";
 }
 
 /** One line per connection, or nothing. */

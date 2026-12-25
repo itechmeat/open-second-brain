@@ -71,6 +71,7 @@ import {
   McpTokenStoreError,
 } from "../../core/brain/secrets/token-store.ts";
 import { parseFlags } from "../argparse.ts";
+import { copyLines, tellCopies } from "../output.ts";
 import { HTTP_BOUNDARY_NOTICE, SHOWN_ONCE_NOTICE } from "./token-cli.ts";
 import {
   receiptEntryEqualsExcludingTimestamp,
@@ -105,9 +106,15 @@ export const BOOTSTRAP_EXIT = Object.freeze({
 
 class BootstrapUsageError extends Error {}
 
-/** One line per copy, in the words of `../install/render.ts`, which this command does not load. */
-const copyLines = (copies: ReadonlyArray<string> = []): ReadonlyArray<string> =>
-  copies.map((path) => `copy of the file as it was: ${path}`);
+/** Run the steps after the change of the host's file; when one fails, `copies` are named first. */
+function afterChange<T>(copies: ReadonlyArray<string> | undefined, steps: () => T): T {
+  try {
+    return steps();
+  } catch (e) {
+    tellCopies(copies);
+    throw e;
+  }
+}
 
 interface ParsedBootstrapArgs {
   readonly target: string | null;
@@ -554,7 +561,7 @@ async function runProvision(input: ProvisionInput): Promise<number> {
       result = adapter.apply(adapter.plan(payload, env), payload, env, opts);
     } catch (e) {
       if (e instanceof InstallError) {
-        for (const line of copyLines(e.copies)) process.stderr.write(`${line}\n`);
+        tellCopies(e.copies);
         process.stderr.write(`error: ${e.message}\n`);
         if (e.hint !== undefined) process.stderr.write(`hint: ${e.hint}\n`);
         // The mint already happened: the material is live in the store
@@ -587,17 +594,21 @@ async function runProvision(input: ProvisionInput): Promise<number> {
   }
 
   // ----- receipt (no-churn: skip when nothing would change) --------------
-  const refreshed =
-    listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
-    (existing !== null && existing.status === "active" ? existing : null);
   const receiptPath = bootstrapReceiptPath(vault);
-  if (mode !== "verify-only" || refreshed !== null) {
-    const current = readBootstrapReceipt(vault).entries[target];
-    const next = composeEntry({ target, mode, agent, name, manifest, current, refreshed, now });
-    if (current === undefined || !receiptEntryEqualsExcludingTimestamp(current, next)) {
-      upsertBootstrapReceiptEntry(vault, next);
+  const refreshed = afterChange(copies, () => {
+    const token =
+      listAgentTokens(vault, defaultConfigPath(), restrictToOwner).find((t) => t.name === name) ??
+      (existing !== null && existing.status === "active" ? existing : null);
+    if (mode !== "verify-only" || token !== null) {
+      const current = readBootstrapReceipt(vault).entries[target];
+      const entry = { target, mode, agent, name, manifest, current, refreshed: token, now };
+      const next = composeEntry(entry);
+      if (current === undefined || !receiptEntryEqualsExcludingTimestamp(current, next)) {
+        upsertBootstrapReceiptEntry(vault, next);
+      }
     }
-  }
+    return token;
+  });
 
   // ----- output ---------------------------------------------------------
   const header = `bootstrap: ${target} (${mode === "print" ? "print-and-paste" : mode === "verify-only" ? "plugin runtime; verify only" : "adapter"})`;
@@ -709,6 +720,7 @@ async function runRemove(input: RemoveInput): Promise<number> {
     return BOOTSTRAP_EXIT.ok;
   }
   const out: string[] = [`bootstrap remove: ${target}`];
+  let copies: ReadonlyArray<string> | undefined;
 
   if (entry.mode === "adapter") {
     const adapter = defaultRegistry.get(target);
@@ -732,7 +744,7 @@ async function runRemove(input: RemoveInput): Promise<number> {
       });
     } catch (e) {
       if (e instanceof InstallError) {
-        for (const line of copyLines(e.copies)) process.stderr.write(`${line}\n`);
+        tellCopies(e.copies);
         process.stderr.write(`error: ${e.message}\n`);
         if (e.hint !== undefined) process.stderr.write(`hint: ${e.hint}\n`);
         // The receipt entry survives so a retry can find what is left.
@@ -740,13 +752,14 @@ async function runRemove(input: RemoveInput): Promise<number> {
       }
       throw e;
     }
+    copies = result.copies;
     const removed = [...result.removed_keys, ...result.removed_paths];
     out.push(
       removed.length > 0
         ? `  registration: removed ${removed.join(", ")}`
         : "  registration: nothing left to remove",
     );
-    for (const line of copyLines(result.copies)) out.push(`  ${line}`);
+    for (const line of copyLines(copies)) out.push(`  ${line}`);
     for (const [what, why] of result.skipped) out.push(`  skipped: ${what} (${why})`);
   } else if (entry.mode === "print") {
     out.push("  registration: print-and-paste wrote no harness config; nothing to remove");
@@ -754,13 +767,14 @@ async function runRemove(input: RemoveInput): Promise<number> {
     out.push("  registration: plugin-managed; bootstrap wrote no harness config to remove");
   }
 
-  if (entry.token !== undefined) {
-    const revoked = revokeAgentToken(vault, entry.token.name, defaultConfigPath(), restrictToOwner);
-    out.push(
-      `  token: ${entry.token.name} ${revoked ? "revoked" : "was already revoked or absent"}`,
-    );
-  }
-  removeBootstrapReceiptEntry(vault, target);
+  const { token } = entry;
+  afterChange(copies, () => {
+    if (token !== undefined) {
+      const revoked = revokeAgentToken(vault, token.name, defaultConfigPath(), restrictToOwner);
+      out.push(`  token: ${token.name} ${revoked ? "revoked" : "was already revoked or absent"}`);
+    }
+    removeBootstrapReceiptEntry(vault, target);
+  });
   out.push(`  receipt: entry removed from ${bootstrapReceiptPath(vault)}`);
   process.stdout.write(out.join("\n") + "\n");
   return BOOTSTRAP_EXIT.ok;

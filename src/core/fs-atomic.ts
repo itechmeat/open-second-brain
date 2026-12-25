@@ -1102,19 +1102,19 @@ const HOST_COPY_ATTEMPTS = 128;
 /**
  * The first name beside `file` that `take` could give what is kept of it.
  * `take` answers false for a name that is in use, and is never asked to
- * replace one.
+ * replace one. An error names `kept`, what the name is for.
  */
-function keptBeside(file: string, take: (kept: string) => boolean): string {
+function keptBeside(file: string, take: (name: string) => boolean, kept = file): string {
   const base = `${file}.bak.${Date.now()}`;
   for (let attempt = 1; attempt <= HOST_COPY_ATTEMPTS; attempt += 1) {
-    const kept = attempt === 1 ? base : `${base}-${attempt}`;
+    const name = attempt === 1 ? base : `${base}-${attempt}`;
     try {
-      if (take(kept)) return kept;
+      if (take(name)) return name;
     } catch (err) {
-      throw new HostCopyError(file, (err as Error).message, { cause: err });
+      throw new HostCopyError(kept, (err as Error).message, { cause: err });
     }
   }
-  throw new HostCopyError(file, `${HOST_COPY_ATTEMPTS} names are in use`);
+  throw new HostCopyError(kept, `${HOST_COPY_ATTEMPTS} names are in use`);
 }
 
 /**
@@ -1231,11 +1231,12 @@ export function replaceHostFile(
  * reads everything in that folder. The name is returned.
  */
 export function moveAside(path: string, place = path): string {
-  return keptBeside(place, (kept) => {
-    if (lstatSync(kept, { throwIfNoEntry: false }) !== undefined) return false;
-    renameWithRetry(path, kept);
+  const take = (name: string): boolean => {
+    if (lstatSync(name, { throwIfNoEntry: false }) !== undefined) return false;
+    renameWithRetry(path, name);
     return true;
-  });
+  };
+  return keptBeside(place, take, path);
 }
 
 /** The longest file name common file systems take, in bytes. */

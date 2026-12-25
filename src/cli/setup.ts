@@ -29,7 +29,8 @@ import type {
 } from "../core/install/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { INSTALL_EXIT, triedNow } from "./install/install.ts";
-import { connectionFailed, connectionWord, copyLines } from "./install/render.ts";
+import { connectionFailed, connectionWord } from "./install/render.ts";
+import { copyLines } from "./output.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import { processDirsEnv } from "../core/runtime/index.ts";

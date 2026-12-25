@@ -5,10 +5,11 @@
  * tool, and for a host whose registration is in no file setup writes.
  */
 import { beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { configPathFromEnv, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { processDirsEnv } from "../../src/core/runtime/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -110,6 +111,40 @@ testWithSelftest("a server without a tool fails setup, which names the tool", as
     status: "failed",
     details: [expect.stringContaining("brain_search")],
   });
+});
+
+test("the names expected of an entry are those of the configuration its server reads", async () => {
+  const [vault, home] = [join(root, "vault"), join(root, "home")];
+  mkdirSync(vault);
+  const target = ["--target", "kiro", "--vault", vault];
+  expect((await run(["install", ...target, "--apply", "--yes"])).returncode).toBe(0);
+  const file = join(home, ".kiro", "settings.json");
+  const written = JSON.parse(readFileSync(file, "utf8")) as {
+    mcpServers: Record<string, { args: string[]; env: Record<string, string> }>;
+  };
+  const entry = written.mcpServers["open-second-brain"]!;
+  const { OPEN_SECOND_BRAIN_CONFIG: _, ...rest } = entry.env;
+  const other = join(root, "other home");
+  const { platform } = process;
+  const place = configPathFromEnv({ ...processDirsEnv(), platform, home: other, env: {} });
+  // Each file sets a smaller tool profile than the caller's configuration.
+  for (const path of [place, join(home, "own.yaml")]) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "mcp_tool_profile: minimal\n");
+  }
+  const moved = { ...rest, ...homeEnv(other), XDG_CONFIG_HOME: "", OPEN_SECOND_BRAIN_CONFIG: "" };
+  for (const own of [
+    { ...entry, env: moved },
+    { ...entry, args: [...entry.args, "--config", "own.yaml"] },
+    { ...entry, env: { ...entry.env, OPEN_SECOND_BRAIN_CONFIG: "own.yaml" } },
+  ]) {
+    writeFileSync(file, JSON.stringify({ mcpServers: { "open-second-brain": own } }));
+    const { stdout } = await run(["install", ...target, "--check", "--json"]);
+    const { connections } = JSON.parse(stdout) as {
+      connections: ReadonlyArray<{ status: string; detail: string }>;
+    };
+    expect(connections).toMatchObject([{ status: "passed" }]);
+  }
 });
 
 test("a host with its own plugin mechanism is told that its connection was not checked", async () => {
