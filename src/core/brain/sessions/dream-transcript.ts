@@ -1,8 +1,8 @@
 /**
  * Whose words a session holds: whether a transcript belongs to a dream
- * session, and what of a turn the miners may take for the person's. Both
- * stand in this one file because the live capture asks both on the route of
- * a hook, where one more file is one too many.
+ * session, what of a turn the miners may take for the person's, and what of
+ * it a card may show. They stand in this one file because the live capture
+ * asks on the route of a hook, where one more file is one too many.
  *
  * Whether a host transcript is a dream session's (change
  * `dream-launched-agent`, design D2): its first user message begins with
@@ -19,7 +19,12 @@ import { existsSync } from "node:fs";
 
 import { beginsWithDreamSessionLine } from "../../paths/index.ts";
 import { readSessionDetectHead } from "../../paths/index.ts";
-import { hideCredentials, stripSignInSecrets } from "../../redactor.ts";
+import {
+  hideCredentials,
+  PRIVATE_REGION_PLACEHOLDER,
+  stripPrivateRegions,
+  stripSignInSecrets,
+} from "../../redactor.ts";
 import { personWords } from "../../text/index.ts";
 import { detectAdapterFromHead, getAdapter } from "./registry.ts";
 import type { SessionAdapterId, SessionTurn } from "../../paths/index.ts";
@@ -73,4 +78,26 @@ export function minedWords(
   if (turn.role !== "user") return stripSignInSecrets(turn.text);
   if (turn.inserted === true || turn.sidechain === true || turn.agentId !== undefined) return null;
   return minedPrompt(turn.text);
+}
+
+/**
+ * The lines of a request a card may show, each in the parts its private
+ * regions leave. A line that held a secret is left out whole, not shown with
+ * the secret hidden, and so is one a longer secret runs through. Nothing is
+ * shown of a turn the person did not write, nor of a message `leavesOut`, the
+ * capture boundary's judgement of the text as received, takes out.
+ */
+export function shownLines(
+  turn: Pick<SessionTurn, "role" | "text" | "inserted" | "sidechain" | "agentId">,
+  leavesOut: (text: string) => boolean,
+): string[][] {
+  if (turn.role !== "user" || turn.text === undefined) return [];
+  if (turn.inserted === true || turn.sidechain === true || turn.agentId !== undefined) return [];
+  const words = personWords(turn.text);
+  if (words === null || leavesOut(turn.text)) return [];
+  const untouched = new Set(stripPrivateRegions(hideCredentials(words)).split(/\r?\n/u));
+  return stripPrivateRegions(words)
+    .split(/\r?\n/u)
+    .filter((line) => untouched.has(line) && hideCredentials(line) === line)
+    .map((line) => line.split(PRIVATE_REGION_PLACEHOLDER));
 }

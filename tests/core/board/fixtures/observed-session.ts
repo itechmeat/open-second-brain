@@ -15,16 +15,10 @@ import {
   type ObservedContext,
   type ObservedGit,
 } from "../../../../src/core/board/index.ts";
-import { getAdapter } from "../../../../src/core/brain/sessions/index.ts";
+import { getAdapter, shownLines } from "../../../../src/core/brain/sessions/index.ts";
 import { openInstall } from "../../../../src/core/install/index.ts";
-import type { SessionTurn } from "../../../../src/core/paths/index.ts";
 import { openProjectHistory } from "../../../../src/core/project-history/index.ts";
-import {
-  hideCredentials,
-  PRIVATE_REGION_PLACEHOLDER,
-  stripPrivateRegions,
-} from "../../../../src/core/redactor.ts";
-import { personWords } from "../../../../src/core/text/index.ts";
+import { hideCredentials } from "../../../../src/core/redactor.ts";
 import { OWN_STORE } from "../../../helpers/own-store.ts";
 import type { StoreEnv } from "../../store/fixtures/store-env.ts";
 
@@ -45,17 +39,6 @@ export const REAL_GIT: ObservedGit = {
   commitsSince: (dir, since) => commitsSince(dir, since, GIT_LIMIT),
   uncommittedPaths: (dir, paths) => uncommittedPaths(dir, paths, GIT_LIMIT),
 };
-
-/** The lines of a typed turn that may be shown, as {@link ObservedContext} asks for them. */
-export function shownLines(turn: SessionTurn): string[][] {
-  const words = personWords(turn.text ?? "");
-  if (words === null) return [];
-  const safe = new Set(stripPrivateRegions(hideCredentials(words)).split(/\r?\n/u));
-  return stripPrivateRegions(words)
-    .split(/\r?\n/u)
-    .filter((line) => safe.has(line) && hideCredentials(line) === line)
-    .map((line) => line.split(PRIVATE_REGION_PLACEHOLDER));
-}
 
 /** The time of a test, one for all of its sessions. */
 export class Clock {
@@ -207,7 +190,7 @@ export function observedContext(
     host: {
       readTranscript: (path, place) => claude.readOn!(path, place),
       readTurnAt: (path, offset) => claude.readTurnAt!(path, offset),
-      shownLines,
+      shownLines: (turn) => shownLines(turn, () => false),
       hideSecrets: hideCredentials,
       git: REAL_GIT,
     },

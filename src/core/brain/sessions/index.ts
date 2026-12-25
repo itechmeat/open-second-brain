@@ -6,7 +6,12 @@ export {
   recordSessionImports,
   runtimeForPath,
 } from "./discover.ts";
-export { isDreamSessionTranscript, minedPrompt, minedWords } from "./dream-transcript.ts";
+export {
+  isDreamSessionTranscript,
+  minedPrompt,
+  minedWords,
+  shownLines,
+} from "./dream-transcript.ts";
 export type { RuntimeCoverage, SessionDiscovery, SessionImportRecord } from "./discover.ts";
 export { buildMiningCensus, minedTurnMaterial } from "./mining-census.ts";
 export type { SessionMiningCensus } from "./mining-census.ts";

@@ -38,6 +38,7 @@ import {
   importSession,
   minedPrompt,
   minedWords,
+  shownLines,
   readSessionDetectHead,
   recordSessionImports,
   SessionImportError,
@@ -468,5 +469,35 @@ describe("the pinned instant", () => {
         });
     });
     expect(stamps).toEqual([NOW_SECOND]);
+  });
+});
+
+describe("7. a card shows only lines that need no hiding", () => {
+  const nothingLeftOut = (): boolean => false;
+  const said = (text: string) => ({ role: "user", text }) as const;
+
+  test("each line in the parts its private regions leave, one with a secret left out whole", () => {
+    const text = [
+      "<system-reminder>\nfrom the host\n</system-reminder>fix <private>the hidden</private> the port",
+      "password: example-value and more",
+      "then <private>two",
+      "lines</private> the tests",
+    ].join("\n");
+    expect(shownLines(said(text), nothingLeftOut)).toEqual([
+      ["fix ", " the port"],
+      ["then ", " the tests"],
+    ]);
+  });
+
+  test("a turn nobody typed and a message the boundary leaves out show nothing", () => {
+    const text = "fix the port";
+    expect(shownLines(said(text), nothingLeftOut)).toEqual([["fix the port"]]);
+    for (const mark of [{ inserted: true }, { sidechain: true }, { agentId: "a-1" }] as const) {
+      expect(shownLines({ ...said(text), ...mark }, nothingLeftOut)).toEqual([]);
+    }
+    expect(shownLines({ role: "assistant", text }, nothingLeftOut)).toEqual([]);
+    // The boundary is asked about the text as it was received.
+    const received = `${text}\n<system-reminder>host</system-reminder>`;
+    expect(shownLines(said(received), (asked) => asked === received)).toEqual([]);
   });
 });
