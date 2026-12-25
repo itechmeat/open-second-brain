@@ -905,6 +905,9 @@ export const RECEIPT_CONTENT_DRIFT_CODE = "receipt-content-drift";
 /** Derived brain state git is already carrying. */
 export const GIT_TRACKED_DERIVED_STATE_CODE = "git-tracked-derived-state";
 
+/** A `Brain/` folder keeps this machine off the records of its store (`store/store-only.ts`). */
+export const STORE_SET_ASIDE_CODE = "store-set-aside";
+
 /** A bad line in the middle of a held shard. */
 export const STORE_SHARD_CORRUPT_LINE_CODE = "store-shard-corrupt-line";
 

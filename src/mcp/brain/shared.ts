@@ -16,7 +16,7 @@ import {
 import type { CheckoutState } from "../../core/project-history/index.ts";
 import type { RecallTelemetryOptions } from "../../core/search/index.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
-import { isoSecond } from "../../core/paths/index.ts";
+import { isoSecond, PrivatePartsHeldError } from "../../core/paths/index.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -119,6 +119,9 @@ export async function wrapToolErrors<T>(
       throw new MCPError(INVALID_PARAMS, `${tool}: ${(err as Error).message}`);
     }
     if (err instanceof MCPError) throw err;
+    if (err instanceof PrivatePartsHeldError) {
+      throw new MCPError(INVALID_PARAMS, `${tool}: ${err.message}`, { code: err.code });
+    }
     const reason = err instanceof Error ? err.message : String(err);
     throw new MCPError(INTERNAL_ERROR, `${tool}: ${reason}`);
   }

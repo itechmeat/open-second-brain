@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -79,7 +79,14 @@ function writeConfig(enabled: boolean): void {
   );
 }
 
+/** The page a receipt below names: one that is gone is withheld from a remote reader. */
+function writeRule(id: string): void {
+  mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
+  writeFileSync(join(vault, "Brain", "preferences", `${id}.md`), `---\nid: ${id}\n---\n`);
+}
+
 function seedReceipt(): { sampleId: string; finalTextHash: string; itemCount: number } {
+  for (const id of ["pref-a", "pref-b"]) writeRule(id);
   const record = emitContextReceipt(vault, {
     options: { host: "test", trigger: "context_pack", createdAt: "2026-07-01T00:00:00.000Z" },
     items: [

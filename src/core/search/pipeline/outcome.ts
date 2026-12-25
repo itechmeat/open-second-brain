@@ -481,7 +481,7 @@ export async function probeRetrievalCorpus(
       .openNotes()
       .walk();
     const config = resolveConfig();
-    const status = await indexStatus(config);
+    const status = await indexStatus(config, { pendingPages: "owed" });
     const { openPolicy } = await import("../../brain/policy/index.ts");
     policyHandle = openPolicy({
       vault: config.vault,

@@ -265,6 +265,16 @@ describe("classifyNegativeRecall", () => {
     expect(verdict.unknown_reason).toBe(NEGATIVE_RECALL_UNKNOWN_REASON.embeddingsIncomplete);
   });
 
+  test("text kept from the provider on purpose is no unfinished run, and no cover for one", () => {
+    const at = (chunks: number) =>
+      classifyNegativeRecall({
+        snapshot: snapshot({ embeddings: 300, embeddingWithheld: { chunks } }),
+        scope: scope(),
+      });
+    expect(at(11).state).toBe(NEGATIVE_RECALL_STATE.notFound);
+    expect(at(10).unknown_reason).toBe(NEGATIVE_RECALL_UNKNOWN_REASON.embeddingsIncomplete);
+  });
+
   test("a vault that never configured a model still receives a not_found", () => {
     // Running without embeddings is a supported configuration, not an
     // unfinished job: semantic search needs a key an operator may not

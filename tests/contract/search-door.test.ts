@@ -187,11 +187,13 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./indexer.ts": {
     values: [
       "embeddingSpendOf",
+      "embeddingTextGate",
       "estimatePendingEmbeddingSpend",
       "indexBehindCount",
       "indexCheck",
       "indexStatus",
       "indexVault",
+      "parkedIndexStatus",
       "reindexVault",
     ],
     types: ["EmbeddingSpendPreview", "IndexVaultOptions"],
@@ -225,7 +227,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["PackStampReads"],
   },
   "./parked-index.ts": {
-    values: ["describeKeptParkedIndex", "parkedIndexStatus"],
+    values: ["describeKeptParkedIndex"],
     types: ["ParkedIndexStatus", "ParkedIndexTarget"],
   },
   "./parked-set-aside.ts": { values: ["setAsideParkedIndex"], types: [] },
@@ -493,7 +495,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   ),
 ];
 
-const MEMBER_COUNT = 233;
+const MEMBER_COUNT = 234;
 const TYPE_COUNT = 89;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */

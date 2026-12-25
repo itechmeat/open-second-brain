@@ -37,6 +37,7 @@ import { homeEnv } from "../../../helpers/platform.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { agentFixture, type AgentFixture } from "./fixture.ts";
 import { readdirSync, statSync } from "node:fs";
+import { markerOperation } from "../../../helpers/store-migration-site.ts";
 
 let x: AgentFixture;
 let f: ClosedFixture;
@@ -45,7 +46,7 @@ let q: DreamQueue;
 beforeEach(() => {
   x = agentFixture();
   f = x.f;
-  bootstrapBrain(f.vault);
+  bootstrapBrain(f.vault, markerOperation());
   q = dreamQueueOn(f.a, {
     preferencePageProse: testDreamOperations.preferencePageProse,
     place: testPlace(),

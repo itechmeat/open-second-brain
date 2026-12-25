@@ -8,11 +8,12 @@
  * result as it is.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { PRIVATE_REGION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { pathsForCaller, REDACTED_DEVICE_PATH } from "../../src/mcp/brain/device-path.ts";
@@ -138,6 +139,28 @@ describe("pathsForCaller in prose", () => {
     expect(pathsForCaller(value, env.vault, TRANSPORT_REACH.local, env.configPath)).toEqual(value);
     writeFileSync(env.configPath, `vault: ${env.vault}\nexpose_host_paths: true\n`);
     expect(remote(env, value)).toEqual(value);
+  });
+
+  test("a private region leaves every string of a remote answer, a JSON body and a refusal too", () => {
+    env = makeStoreEnv("o2b-paths-region-");
+    const held = "open <private>a clinic</private> open";
+    const shown = `open ${PRIVATE_REGION_PLACEHOLDER} open`;
+    const value = { rows: [{ text: held }], body: JSON.stringify({ text: held }, null, 2) };
+    const expected = { rows: [{ text: shown }], body: JSON.stringify({ text: shown }, null, 2) };
+    expect(remote(env, value)).toEqual(expected);
+    expect(pathsForCaller(value, env.vault, TRANSPORT_REACH.local, env.configPath)).toEqual(value);
+    // The switch is about paths alone.
+    writeFileSync(env.configPath, `vault: ${env.vault}\nexpose_host_paths: true\n`);
+    expect(remote(env, value)).toEqual(expected);
+  });
+
+  test("a skill the product ships reaches a remote caller whole", () => {
+    env = makeStoreEnv("o2b-paths-skills-");
+    const skills = join(import.meta.dir, "..", "..", "skills");
+    for (const name of readdirSync(skills)) {
+      const text = readFileSync(join(skills, name, "SKILL.md"), "utf8");
+      expect(remote(env, { text }), name).toEqual({ text });
+    }
   });
 
   test("a refusal frame and a resource answer at remote reach name no host path", async () => {

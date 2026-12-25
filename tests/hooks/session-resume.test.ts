@@ -4,7 +4,7 @@
  * told of its project, and when it is told nothing.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 
 import { appendSessionSummary } from "../../src/core/brain/session-summary.ts";
@@ -106,7 +106,13 @@ for (const over of ["store", "vault"] as const) {
     async function handoff(
       minutes: number,
       request: string,
-      over: { readonly session?: string; readonly dir?: string; readonly project?: string } = {},
+      over: {
+        readonly session?: string;
+        readonly dir?: string;
+        readonly project?: string;
+        /** The file the session wrote. */
+        readonly wrote?: string;
+      } = {},
     ): Promise<string> {
       const now = ago(minutes);
       const project = over.project ?? "app-one";
@@ -124,6 +130,9 @@ for (const over of ["store", "vault"] as const) {
             timestamp: now.toISOString(),
             role: "assistant",
             text: `Next step: test ${request}`,
+            ...(over.wrote === undefined
+              ? {}
+              : { toolCalls: [{ name: "Write", input: { file_path: over.wrote } }] }),
           },
         ],
       }).path;
@@ -322,6 +331,29 @@ for (const over of ["store", "vault"] as const) {
       writeLanePage(env.vault, path, { ...fields, visibility: "private" }, body, {
         overwrite: true,
       });
+      const block = await start();
+      expect(block).toContain("Newest commits:");
+      expect(block).not.toContain("secret");
+    });
+
+    test("the handoff of a session that wrote a private page is held back like the page", async () => {
+      const wrote = join(env.vault, "Daily", "clinic.md");
+      mkdirSync(join(env.vault, "Daily"), { recursive: true });
+      writeFileSync(wrote, "open\n");
+      await handoff(120, "an open visit", { wrote, session: "session-open" });
+      expect(await start()).toContain("Request: an open visit");
+      // A mark the reader cannot take counts as one that reserves the page.
+      writeFileSync(wrote, '---\n"visibility": private\n---\nbody\n');
+      await handoff(60, "a held visit", { wrote });
+      const block = (await start()) ?? "";
+      expect(block).toContain("Newest commits:");
+      expect(block).not.toMatch(/held|clinic/);
+    });
+
+    test.if(over === "vault")("a handoff page whose mark cannot be read says nothing", async () => {
+      const path = await handoff(120, "a secret plan");
+      const page = readFileSync(path, "utf8");
+      writeFileSync(path, page.replace("---\n", '---\n"visibility": private\n'));
       const block = await start();
       expect(block).toContain("Newest commits:");
       expect(block).not.toContain("secret");

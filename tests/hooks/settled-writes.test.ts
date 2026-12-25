@@ -268,6 +268,31 @@ for (const over of ["store", "vault"] as const) {
       );
     });
 
+    test("what is private for its source or by a mark that cannot be read is reported without its path", async () => {
+      askForReports();
+      mkdirSync(join(env.vault, "Daily"), { recursive: true });
+      writeFileSync(join(env.vault, "Daily", "visit.md"), "---\nvisibility: private\n---\nbody\n");
+      await tool("brain_scaffold_stub", {
+        action: "write",
+        target: "Clinic",
+        sources: ["Daily/visit.md"],
+        apply: true,
+      });
+      const marked = await tool("brain_create_note", {
+        path: "Notes/Clinic.md",
+        content: '---\n"visibility": private\n---\nbody\n',
+      });
+      const interests = interestFiles(folder());
+      expect(interests).toHaveLength(2);
+      for (const file of interests) expect(readFileSync(file, "utf8")).not.toContain("Clinic");
+      const id = String(marked["pending_id"]);
+      const stub = `${id.slice(0, "note-0000-00-00-".length)}Clinic`;
+      for (const pending of [stub, id]) reject(pending, "names the clinic");
+      const said = (await start()) ?? "";
+      expect(said.match(/Settled: a private note, staged [\d-]+, was rejected\./g)).toHaveLength(2);
+      expect(said).not.toMatch(/clinic/i);
+    });
+
     test("a batch, a stub and a source page register, the entity pages of an extraction do not", async () => {
       askForReports();
       await tool("brain_write_batch", {

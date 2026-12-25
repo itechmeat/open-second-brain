@@ -166,7 +166,7 @@ describe("doctor without a legacy tree", () => {
     ).toEqual([]);
   });
 
-  test("an unbound vault with no Brain/ keeps the root-absent warning despite a store", () => {
+  test("an unbound vault with no Brain/ is warned about beside a store, and not sent to brain init", () => {
     // The Unit J case: a legacy machine whose vault root resolved wrong,
     // with a store that phase 1 dual write created.
     env = makeStoreEnv("o2b-doctor-misresolved-", { legacyTree: false });
@@ -185,8 +185,9 @@ describe("doctor without a legacy tree", () => {
       },
       defaultConfigPath(),
     );
-    expect(codes(result)).toEqual(["brain-root-absent"]);
+    expect(codes(result)).toEqual(["store-not-connected"]);
     expect(result.warnings[0]!.message).toContain("o2b init --vault");
+    expect(result.warnings[0]!.message).toContain("the resolved vault root is wrong");
   });
 
   test("a vault with no Brain/ on a switched machine and an empty store: clean", () => {

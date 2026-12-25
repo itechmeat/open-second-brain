@@ -65,7 +65,11 @@ import {
   rewriteLaneText,
   writeLaneText,
 } from "../../store/lane-pages.ts";
-import { assertCreateMatchAtReach, assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
+import {
+  assertCreateMatchAtReach,
+  assertKeepsPrivateParts,
+  assertLaneWriteAtReach,
+} from "../../store/lane-reach-guard.ts";
 import { laneTextLandsPrivate } from "../../store/lane-entry-store.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 
@@ -689,6 +693,7 @@ export function backfillOutcome(vault: string, input: BackfillOutcomeInput): Dec
     singleLine: true,
   }).trim();
   if (!outcome) throw new DecisionError("decision: outcome is required for backfill");
+  assertKeepsPrivateParts(prior.outcome, outcome);
   const now = input.now ?? new Date();
 
   const explicitAgent = normalizeAgentArgument(input.agent ?? null);
@@ -740,6 +745,7 @@ export function updateRating(vault: string, input: UpdateRatingInput): DecisionR
     input.rationale !== undefined
       ? sanitiseTextField(input.rationale, { maxLen: FIELD_MAX_LEN, singleLine: true }).trim()
       : prior.rationale;
+  if (input.rationale !== undefined) assertKeepsPrivateParts(prior.rationale, rationale);
   const now = input.now ?? new Date();
 
   const explicitAgent = normalizeAgentArgument(input.agent ?? null);

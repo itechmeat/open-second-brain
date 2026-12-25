@@ -34,6 +34,9 @@ import {
   withLaneLock,
 } from "../store/lane-pages.ts";
 import { laneEntryInPrivate, lanePagesInStore } from "../store/lane-entry-store.ts";
+import { textAtReach } from "../store/lane-reach-guard.ts";
+import type { FrontmatterMap } from "../text/index.ts";
+import { parseFrontmatterText } from "../vault.ts";
 
 interface UsageRecord {
   readonly usedCount: number;
@@ -146,8 +149,27 @@ export function listProceduralMemory(
   const entries = withPrivateShown(() => readIndexEntries(vault));
   if (!privateWithheld()) return entries;
   return Object.freeze(
-    entries.filter((entry: unknown) => sharedBelowReach(vault, entry, configPath)),
+    entries
+      .filter((entry: unknown) => sharedBelowReach(vault, entry, configPath))
+      .flatMap((entry) => shownEntry(vault, entry)),
   );
+}
+
+/**
+ * The index row `entry` as a caller below local reach may see it. The index is
+ * built from the whole page, so what a row says of its page can come out of a
+ * private region: it is read again from the text without one. A page that
+ * cannot be read gives no row.
+ */
+function shownEntry(vault: string, entry: ProceduralMemoryEntry): ProceduralMemoryEntry[] {
+  let text: string;
+  try {
+    text = readLaneFile(vault, join(vault, entry.sourcePath));
+  } catch {
+    return [];
+  }
+  const [fields, body] = parseFrontmatterText(textAtReach(text));
+  return [Object.freeze({ ...entry, ...pageFields(fields, body, entry.sourcePath) })];
 }
 
 /**
@@ -382,35 +404,52 @@ function collectEntries(vault: string, roots: ReadonlyArray<string>): Procedural
       if (detectedKind === null) continue;
 
       const [fm, body] = parseLanePage(vault, filePath);
-      const title = extractTitle(body, rel);
       const id = proceduralEntryId(rel);
+      const { title, triggers, tags, permissions, source, version, ...contract } = pageFields(
+        fm,
+        body,
+        rel,
+      );
       out.push({
         id,
         kind: detectedKind,
         sourcePath: rel,
         title,
-        triggers: asStringArray(fm["triggers"]),
-        tags: asStringArray(fm["tags"]),
-        permissions: asStringArray(fm["permissions"]),
-        source: asStringOrNull(fm["source"]),
-        version: asStringOrNull(fm["version"]),
+        triggers,
+        tags,
+        permissions,
+        source,
+        version,
         lastUsedAt: null,
         usedCount: 0,
         successCount: 0,
         failureCount: 0,
-        // Execution contract (no-dead-ends, Unit I). Same reader as the
-        // trigger/tag/permission lists above: absent frontmatter is an
-        // empty list, so a procedure written before the contract existed
-        // reads exactly as it did.
-        prerequisites: asStringArray(fm["prerequisites"]),
-        rollback: asStringArray(fm["rollback"]),
-        sideEffects: asStringArray(fm["side_effects"]),
-        verification: asStringArray(fm["verification"]),
+        ...contract,
       });
     }
   }
 
   return out.toSorted((left, right) => left.sourcePath.localeCompare(right.sourcePath));
+}
+
+/** What a row of the index says of its page. */
+function pageFields(fm: FrontmatterMap, body: string, rel: string) {
+  return {
+    title: extractTitle(body, rel),
+    triggers: asStringArray(fm["triggers"]),
+    tags: asStringArray(fm["tags"]),
+    permissions: asStringArray(fm["permissions"]),
+    source: asStringOrNull(fm["source"]),
+    version: asStringOrNull(fm["version"]),
+    // Execution contract (no-dead-ends, Unit I). Same reader as the
+    // trigger/tag/permission lists above: absent frontmatter is an
+    // empty list, so a procedure written before the contract existed
+    // reads exactly as it did.
+    prerequisites: asStringArray(fm["prerequisites"]),
+    rollback: asStringArray(fm["rollback"]),
+    sideEffects: asStringArray(fm["side_effects"]),
+    verification: asStringArray(fm["verification"]),
+  };
 }
 
 function detectKind(vaultRelPath: string): ProceduralEntryKind | null {

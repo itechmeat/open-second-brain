@@ -171,3 +171,20 @@ function trippedGuard(): Safeguard {
     },
   });
 }
+
+test("an open page is not linked by the title or alias of a private page", () => {
+  const head = "title: Ada Clinic\naliases: [adac]";
+  note("Health/visit.md", `---\nvisibility: private\n${head}\n---\nx\n`);
+  note("Notes/Acme.md", "---\ntitle: Acme\n---\nx\n");
+  const text = "Ada Clinic, adac and Acme\n";
+  const open = note("Notes/open.md", `---\ntitle: Open\n---\n${text}`);
+  const hidden = note("Notes/hidden.md", `---\ntitle: Hidden\naccess: private\n---\n${text}`);
+  runHealEnrichment(vault);
+  expect(readFileSync(open, "utf8")).toEndWith("Ada Clinic, adac and [[Acme]]\n");
+  expect(readFileSync(hidden, "utf8")).toEndWith("[[Ada Clinic]], [[adac]] and [[Acme]]\n");
+
+  // An open page that carries the same title makes it a name an open page may use.
+  note("Notes/other.md", "---\ntitle: Ada Clinic\n---\nx\n");
+  runHealEnrichment(vault);
+  expect(readFileSync(open, "utf8")).toEndWith("[[Ada Clinic]], adac and [[Acme]]\n");
+});

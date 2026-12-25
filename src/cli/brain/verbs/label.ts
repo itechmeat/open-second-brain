@@ -140,6 +140,11 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
           resolveSecret: resolveConfiguredSecret,
           protectToOwner: restrictToOwner,
           pack,
+          // Read only when a note is about to be sent: the page rule is ten files.
+          noteVisibility: async (rel, leavesMachine) => {
+            const { pageSendVisibility } = await import("../../../core/sources/reach-view.ts");
+            return pageSendVisibility(noteRoot)(rel, leavesMachine);
+          },
           ...(dimensions.length > 0 ? { dimensions } : {}),
           configPath: config,
         },

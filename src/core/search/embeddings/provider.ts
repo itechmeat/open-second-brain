@@ -34,6 +34,7 @@ import {
   providerConsentIsDeclined,
   resolveProviderConsent,
   type ProviderConsent,
+  embeddingTextLeavesMachine,
 } from "../provider-consent.ts";
 
 export function makeProvider(
@@ -81,13 +82,17 @@ export function makeProvider(
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { OpenAICompatProvider } =
       require("./openai-compat.ts") as typeof import("./openai-compat.ts");
-    return new OpenAICompatProvider(config);
+    return new OpenAICompatProvider(config, {
+      textStaysOnMachine: !embeddingTextLeavesMachine(config),
+    });
   }
   if (config.provider === "zeroentropy") {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { ZeroEntropyProvider } =
       require("./zeroentropy.ts") as typeof import("./zeroentropy.ts");
-    return new ZeroEntropyProvider(config);
+    return new ZeroEntropyProvider(config, {
+      textStaysOnMachine: !embeddingTextLeavesMachine(config),
+    });
   }
   throw new SearchError(
     "INVALID_INPUT",

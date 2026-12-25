@@ -31,6 +31,7 @@ import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { isDeviceSwitched, MIGRATION_STREAM } from "../../../src/core/store/switch-facts.ts";
 import { LEGACY_TREE_REMOVED_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import { rollback } from "./fixtures/outcome.ts";
+import { isOwnLine } from "./fixtures/own-lines.ts";
 import { repairLaneEntryIds } from "../../../src/core/store-migration/lane-id-repair.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { readLanePage, writeLaneText } from "../../../src/core/store/lane-pages.ts";
@@ -196,6 +197,38 @@ describe("rollback", () => {
     for (const rel of ["inbox/processed/2026-10-01-old.md", "pending/2026-11-02-staged.md"]) {
       expect(existsSync(join(a.vault, "Brain", ...rel.split("/")))).toBe(true);
     }
+  });
+
+  test("the page of a retired open rule comes back without a link to a private successor", () => {
+    fleet = makeFleet(["dev-a"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    expect(runMigration(a.vault, FAST).ok).toBe(true);
+    const at = afterTheSwitch();
+    const set = (preference: string, fields: Record<string, unknown>, now: number): void => {
+      appendRecord(
+        a.store(),
+        {
+          partition: "private",
+          stream: "events",
+          kind: "preference-set",
+          agent: "t",
+          body: { authority: "human", preference, fields },
+        },
+        { now: () => now },
+      );
+    };
+    const retired = { status: "retired", retired_reason: "merged-into" };
+    set("pref-later", { principle: "Later rule", status: "active", visibility: "private" }, at);
+    set("pref-open", { ...retired, superseded_by: "[[pref-secret|Secret rule]]" }, at + 1);
+    set("pref-secret", { ...retired, superseded_by: "[[pref-later|Later rule]]" }, at + 2);
+    rollback(a.vault);
+    const page = (slug: string): string =>
+      readFileSync(join(a.vault, "Brain", "retired", `ret-${slug}.md`), "utf8");
+    expect(page("open")).toContain("retired_reason: merged-into");
+    expect(page("open")).not.toContain("ecret");
+    // A private page keeps its link whole.
+    expect(page("secret")).toContain("[[pref-later|Later rule]]");
   });
 
   test("a preference's prose survives migrate then rollback byte for byte in its body", () => {
@@ -375,10 +408,10 @@ describe("rollback", () => {
 
     const byId = new Map(a.records().map((r) => [r.id, r]));
     const replayed = result.replayed.map((id) => byId.get(id)!);
-    // The migration's own snapshot event was logged after the snapshot it
-    // records, so it is absent from the restored tree and written back too.
-    const ours = replayed.filter((r) => r.body["event_type"] !== "snapshot");
-    expect(replayed.length - ours.length).toBe(1);
+    // The migration's own two lines were logged after the snapshot was
+    // taken, so they are absent from the restored tree and written back too.
+    const ours = replayed.filter((r) => !isOwnLine(r));
+    expect(replayed.length - ours.length).toBe(2);
     expect(ours.map((r) => r.kind)).toEqual([
       "log-event",
       "signal",

@@ -54,6 +54,7 @@ import { COUNT_GUARD_WIRE_CODE, TOOL_ERROR_CODE } from "../tool-error-codes.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceBoolOptional, coerceStr, unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeInteger, readCountGuardArgs } from "./shared.ts";
+import { refWithheld } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
@@ -464,6 +465,10 @@ async function toolBrainScaffoldStub(
       },
       defaultConfigPath(),
     );
+    // A link the index could not resolve may still name a page that is there.
+    const withheld = refWithheld(ctx);
+    const targets =
+      withheld === undefined ? scan.targets : scan.targets.filter((t) => !withheld(t.target));
     // The schema admits `limit: 0` and the pre-cursor surface answered it
     // with an empty list, so a schema-valid zero keeps that meaning: an
     // empty page with the walk already exhausted. `pageSlice` only takes
@@ -475,8 +480,8 @@ async function toolBrainScaffoldStub(
     // not every dangling target in one unbounded answer.
     const page =
       limit === 0
-        ? { items: [], total: scan.targets.length, next_cursor: null as string | null }
-        : pageSlice(scan.targets, offset, limit ?? DANGLING_SCAN_DEFAULT_LIMIT);
+        ? { items: [], total: targets.length, next_cursor: null as string | null }
+        : pageSlice(targets, offset, limit ?? DANGLING_SCAN_DEFAULT_LIMIT);
     return {
       action,
       state: scan.state,

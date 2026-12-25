@@ -638,6 +638,17 @@ export interface ContextPackOptions {
    * keeps every candidate (the operator's own local surfaces).
    */
   readonly visible?: (absPath: string) => boolean;
+  /**
+   * What the texts of the kept pages may name to this caller: `text` answers a
+   * text without the links it may not follow, `ref` whether one reference may
+   * be named. Applied with {@link ContextPackOptions.visible}, before a query
+   * is matched and a token is counted, so neither tells what a link named.
+   * Omitted keeps every text as it is.
+   */
+  readonly links?: {
+    readonly text: (text: string) => string;
+    readonly ref: (ref: string) => boolean;
+  };
 }
 
 interface Candidate {
@@ -767,6 +778,22 @@ function applyCouplingToCandidates(
     );
     return verdict.action === "serve_coupled";
   });
+}
+
+/** A candidate without the links and the evidence its reader may not be told of. */
+function withShownLinks(
+  candidate: Candidate,
+  links: NonNullable<ContextPackOptions["links"]>,
+): Candidate {
+  const body = links.text(candidate.body);
+  return {
+    ...candidate,
+    topic: links.text(candidate.topic),
+    principle: links.text(candidate.principle),
+    body,
+    tokens: body === candidate.body ? candidate.tokens : estimateTokens(body),
+    evidenceRefs: candidate.evidenceRefs.filter(links.ref),
+  };
 }
 
 function collectCandidates(
@@ -963,11 +990,13 @@ export function packContext(
     historical: opts.includeHistorical === true,
   }).kept;
   const withheldIds = new Set<string>();
-  const candidates = tips.filter((c) => {
+  const visible = tips.filter((c) => {
     if (opts.visible === undefined || opts.visible(c.path)) return true;
     withheldIds.add(c.id);
     return false;
   });
+  const { links } = opts;
+  const candidates = links === undefined ? visible : visible.map((c) => withShownLinks(c, links));
   // Reported only under `warn`, where nothing was withheld - see
   // `formatOwnerScopeWarning` for why `fail` stays silent.
   const ownerScopeWarning = formatOwnerScopeWarning(ownerScope, collected.hiddenByOwnerScope);

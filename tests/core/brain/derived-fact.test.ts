@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -22,6 +22,10 @@ import { deriveFact, DeriveFactError } from "../../../src/core/claims/derived-fa
 import { sortByProvenanceTrust } from "../../../src/core/text/index.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
 import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
+import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
+import { parseFrontmatter } from "../../../src/core/vault.ts";
+import { makeStoreEnv } from "../store/fixtures/store-env.ts";
+import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";
 import { unconfirmedWindowDays } from "../../helpers/policy-capabilities.ts";
 
 // The premise read and the preference write the caller supplies (`DeriveFactHost`).
@@ -45,9 +49,9 @@ afterEach(() => {
   rmSync(configHome, { recursive: true, force: true });
 });
 
-function seedPremise(slug: string): void {
+function seedPremise(slug: string, at = vault): void {
   writePreference(
-    vault,
+    at,
     {
       slug,
       topic: slug,
@@ -222,5 +226,60 @@ describe("sortByProvenanceTrust", () => {
       "ded",
       "inf",
     ]);
+  });
+});
+
+describe("a fact derived from a private premise", () => {
+  const derive = (at: string, premises: string[], visibility?: string[]): void => {
+    deriveFact(
+      at,
+      { slug: "therefore", topic: "derived", principle: "Therefore C", premises, level: "deduced" },
+      {
+        policy: testRulePolicy,
+        unconfirmedWindowDays: 14,
+        platformDirsEnv: processDirsEnv(),
+        host: DERIVE_FACT_HOST,
+        now: NOW,
+        ...(visibility !== undefined ? { visibility } : {}),
+      },
+      defaultConfigPath(),
+    );
+  };
+  const visibilityOf = (): unknown =>
+    parseFrontmatter(preferencePath(vault, "therefore"))[0]["visibility"];
+
+  test.each(["visibility: private", '"visibility": private'])(
+    "is private, and keeps what the caller asked for: %s",
+    (line) => {
+      seedPremise("a");
+      seedPremise("b");
+      const page = preferencePath(vault, "b");
+      writeFileSync(page, readFileSync(page, "utf8").replace("---\n", `---\n${line}\n`));
+      derive(vault, ["a", "b"], ["team"]);
+      expect(visibilityOf()).toEqual(["team", "private"]);
+    },
+  );
+
+  test("stays open over open premises", () => {
+    seedPremise("a");
+    derive(vault, ["a"]);
+    expect(visibilityOf()).toBeUndefined();
+  });
+
+  test("lands in the private part of a store-only machine", () => {
+    const env = makeStoreEnv("o2b-derive-store-", { dualWrite: false });
+    try {
+      switchDevice(env.storeRoot);
+      withOperationPrivacy(true, () => seedPremise("b", env.vault));
+      seedPremise("a", env.vault);
+      derive(env.vault, ["a", "b"]);
+      const text = (partition: "shared" | "private"): string =>
+        JSON.stringify(partitionRecords(env.storeRoot, partition));
+      expect(text("private")).toContain("Therefore C");
+      expect(text("shared")).toContain("premise a");
+      expect(text("shared")).not.toContain("Therefore C");
+    } finally {
+      env.cleanup();
+    }
   });
 });

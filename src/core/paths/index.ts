@@ -54,9 +54,13 @@ export { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./front
 export { normalisePathSegments, pathCovers, resolveNotePath } from "./note-path.ts";
 export type { ResolveNotePathOptions } from "./note-path.ts";
 export {
+  declaresVisibilityUnclearly,
+  judgedFrontmatter,
+  visibilityIsUnclear,
   hasPrivacyDenyMarker,
   hasPrivacyMarkerKey,
   markerDenyTokens,
+  plainVisibilityTokens,
   PRIVACY_DENY_MARKER_VALUES,
   PRIVACY_MARKER_KEYS,
   remoteDenyVisibilityTokens,
@@ -205,6 +209,8 @@ export type {
   SkillRewriteMode,
 } from "./config-values.ts";
 export {
+  endpointLeavesMachine,
+  isLoopbackAddress,
   isTransportReach,
   MAINTENANCE_LANE_REACH,
   resolvedTransportReach,
@@ -533,7 +539,9 @@ export {
   NoteTemplateError,
   NoteTitleResolutionError,
   PENDING_STAGE_CONFLICT_CODE,
+  PRIVATE_PARTS_HELD_CODE,
   PendingStageConflictError,
+  PrivatePartsHeldError,
   ScaffoldStubError,
   WriteBatchError,
 } from "./policy-errors.ts";
@@ -623,6 +631,7 @@ export {
   DEFAULT_SCAN_IDS,
   ENTITY_QUOTE_VARIANT_COLLISION_CODE,
   GIT_TRACKED_DERIVED_STATE_CODE,
+  STORE_SET_ASIDE_CODE,
   HYGIENE_DETECTOR_IDS,
   LANE_TASKS,
   LINT_CONSOLIDATE_KIND,

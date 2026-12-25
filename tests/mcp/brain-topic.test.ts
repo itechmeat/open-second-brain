@@ -13,7 +13,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { SESSION_ENV, SESSION_FIELD, sessionKey } from "../../src/core/text/index.ts";
-import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { PrivatePartsHeldError, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
@@ -373,6 +373,32 @@ describe("brain_topic authority and item checks", () => {
     });
     expect(((await local({ action: "list" }))["topics"] as Answer[]).length).toBe(1);
     expect(((await remote({ action: "list" }))["topics"] as Answer[]).length).toBe(0);
+  });
+});
+
+describe("a private version of a shared topic's text", () => {
+  test.each([
+    ["title", "rename", "Harbour"],
+    ["description", "rename", "By the harbour"],
+    ["goal", "goal", "Reach the harbour"],
+  ])("the %s is not replaced from below local reach", async (field, action, secret) => {
+    const topic = (await local({ action: "create", title: "Store", scope: "project:o2b" }))[
+      "topic"
+    ] as string;
+    const change = async (value: string): Promise<Answer> =>
+      remote({ action, topic, [field]: value });
+    await change("Open");
+    await local({ action, topic, [field]: `<private>${secret}</private>` });
+    const before = topicRecords("private").length + topicRecords("shared").length;
+    const held = await change("Other").catch((err: unknown) => err);
+    expect(held).toBeInstanceOf(PrivatePartsHeldError);
+    expect(String(held)).not.toContain(secret);
+    expect(topicRecords("private").length + topicRecords("shared").length).toBe(before);
+    // The owner changes it, and the other texts stay open to a remote caller.
+    const other =
+      field === "goal" ? { action: "rename", title: "New" } : { action: "goal", goal: "New" };
+    await remote({ ...other, topic });
+    await local({ action, topic, [field]: "Mine" });
   });
 });
 

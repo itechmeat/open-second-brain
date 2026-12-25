@@ -7,6 +7,7 @@
  * by the caller and keyed by vault-relative path.
  */
 
+import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
 import {
@@ -15,12 +16,24 @@ import {
   parseFrontmatterWithNotices,
   quotedNotes,
   quotesReadable,
+  restatedNote,
 } from "../../vault.ts";
+import { privateRegionSpans } from "../../redactor.ts";
 import { pathIsInside, posixRel } from "../../path-safety.ts";
-import { isBrainLogRel, isCompiledDigestRel } from "../../brain/path-constants.ts";
+import {
+  isBrainLogRel,
+  isCompiledDigestRel,
+  isGeneratedListRel,
+} from "../../brain/path-constants.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../paths/index.ts";
+import {
+  declaresVisibilityUnclearly,
+  plainVisibilityTokens,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  isRemotelyReadable,
+  visibilityIsUnclear,
+} from "../../paths/index.ts";
 import { isOwnerVisible, pageOwner, remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
 import { storeRecordPages } from "../../rules/memory-pages.ts";
@@ -146,6 +159,32 @@ export function storedMemoryPageText(
   return storedPageAt(cache, vault, posixRel(path))?.text ?? null;
 }
 
+/**
+ * A new cache to ask again about `paths` with: every file is read anew. The
+ * memory pages the store rebuilt for `cache` are taken over, because a build
+ * reads the whole store; only when one of `paths` is such a page, or repeats
+ * another one, are they built again as well.
+ */
+export function cacheForRecheck(
+  cache: FrontmatterCache,
+  vault: string | null,
+  paths: Iterable<string>,
+): FrontmatterCache {
+  const next: FrontmatterCache = new Map();
+  for (const path of paths) {
+    const { meta } = readCachedFrontmatterEntry(cache, vault, path);
+    if (storedPageAt(cache, vault, path) !== null || repeatsNotes(meta)) return next;
+  }
+  const built = STORED_PAGES.get(cache);
+  if (built !== undefined) STORED_PAGES.set(next, built);
+  return next;
+}
+
+/** Whether a page with this frontmatter quotes or restates another page. */
+function repeatsNotes(meta: FrontmatterMap): boolean {
+  return quotedNotes(meta).length > 0 || restatedNote(meta) !== null;
+}
+
 /** The entry of a path that names no page: unreadable, as a missing file reads. */
 const MISSING_PAGE: CachedFrontmatter = Object.freeze({ meta: {}, unreadable: true });
 
@@ -212,7 +251,8 @@ const FRONTMATTER_CACHE_SITE = "search.result-filters";
  * `false` at remote reach whatever its frontmatter says: it compiles
  * records that may be reserved, and its own tags cannot say so. Its
  * dedicated readers render it per reader and never ask this predicate
- * about the page itself.
+ * about the page itself. The same holds of a page that lists the notes of the
+ * vault ({@link BRAIN_GENERATED_LISTS_REL}).
  *
  * A Brain log page ({@link isBrainLogRel}) answers `false` below local
  * reach for the same reason: its event bodies name reserved preference
@@ -226,8 +266,9 @@ const FRONTMATTER_CACHE_SITE = "search.result-filters";
  * page does. Store records reach local callers only until the store has
  * per-record visibility of its own.
  *
- * A tension page is judged by the two notes it quotes as well
- * ({@link quotedNotesReadable}), unless `asksQuotes` says that the caller asks
+ * A page is judged by the notes it quotes or restates as well
+ * ({@link quotedNotesReadable}): a tension, a pledge, a distillation, an
+ * ingest summary; unless `asksQuotes` says that the caller asks
  * about them itself.
  */
 export function isPathReadableAtReach(
@@ -239,10 +280,7 @@ export function isPathReadableAtReach(
   asksQuotes = false,
 ): boolean {
   if (vault !== null && !pathIsInside(join(vault, path), vault)) return false;
-  if (
-    reach !== TRANSPORT_REACH.local &&
-    (isCompiledDigestRel(path) || isBrainLogRel(path) || isStoreRecordPath(path))
-  ) {
+  if (reach !== TRANSPORT_REACH.local && (namesNotesUnsaid(path) || isStoreRecordPath(path))) {
     return false;
   }
   const entry = readCachedFrontmatterEntry(frontmatterCache, vault, path);
@@ -255,44 +293,178 @@ export function isPathReadableAtReach(
 }
 
 /**
+ * Who asks about the notes a page repeats: a reader; a sender, whose text is
+ * about to leave the machine; or a model on this machine, which gets a note
+ * whose visibility cannot be told as the owner does.
+ */
+type QuoteAsker = "reader" | "sender" | "local-model";
+
+/**
  * May a caller at `reach` read the notes a page with this frontmatter
- * quotes? {@link quotesReadable} over the notes of `vault`; a page that
- * quotes none is answered without a read.
+ * quotes or restates? {@link quotesReadable} over the notes of `vault`; a page
+ * that repeats none is answered without a read. For a sender the question is
+ * stricter: a note that holds a private region gives nothing to a page that
+ * repeats it, because the page does not say where on the note a sentence stood.
  */
 export function quotedNotesReadable(
   vault: string | null,
   meta: FrontmatterMap,
   reach: TransportReach,
   cache: FrontmatterCache,
+  asker: QuoteAsker = "reader",
+  asked: ReadonlySet<string> = new Set(),
 ): boolean {
-  if (reach === TRANSPORT_REACH.local || quotedNotes(meta).length === 0) return true;
-  if (vault === null) return false;
+  if (reach === TRANSPORT_REACH.local) return true;
+  if (!repeatsNotes(meta)) return true;
+  if (vault === null) return quotedNotes(meta).length === 0 && asker !== "sender";
   return quotesReadable(
+    vault,
     meta,
-    (rel) =>
-      quotedNotes(readCachedFrontmatterEntry(cache, vault, rel).meta).length === 0 &&
-      isPathReadableAtReach(vault, rel, reach, cache),
+    (rel) => {
+      const note = readCachedFrontmatterEntry(cache, vault, rel).meta;
+      return (
+        !asked.has(rel) &&
+        quotedNotes(note).length === 0 &&
+        (isPathReadableAtReach(vault, rel, reach, cache, [], true) ||
+          (asker === "local-model" && isOpenButUnclear(vault, rel, note))) &&
+        (asker !== "sender" || givesQuotes(vault, rel, cache)) &&
+        quotedNotesReadable(vault, note, reach, cache, asker, new Set([...asked, rel]))
+      );
+    },
     (id) => notesByDeclaredId(vault, cache).get(id) ?? [],
+    (rel) =>
+      pathIsInside(join(vault, rel), vault) &&
+      (existsSync(join(vault, rel)) || storedMemoryPageText(cache, vault, rel) !== null),
+  );
+}
+
+/**
+ * Whether the page at `path` is one the product compiles from notes and rules
+ * that may be private, without a visibility that says so: a digest, a list over
+ * the vault, a log page.
+ */
+function namesNotesUnsaid(path: string): boolean {
+  return isCompiledDigestRel(path) || isGeneratedListRel(path) || isBrainLogRel(path);
+}
+
+/** Whether only a visibility that cannot be told closes the page at `path` to a remote reader. */
+function isOpenButUnclear(vault: string, path: string, meta: FrontmatterMap): boolean {
+  return (
+    visibilityIsUnclear(meta) &&
+    pathIsInside(join(vault, path), vault) &&
+    !namesNotesUnsaid(path) &&
+    !isStoreRecordPath(path)
+  );
+}
+
+/** Whether a sentence repeated from the page at `path` may leave this machine with another page. */
+function givesQuotes(vault: string, path: string, cache: FrontmatterCache): boolean {
+  const text = pageTextAt(vault, path, cache);
+  return (
+    text !== null && !declaresVisibilityUnclearly(text) && privateRegionSpans(text).length === 0
   );
 }
 
 /**
  * The visibility tokens that say whether the page at `path` may be sent to a
- * model outside this machine, or `null` when it may not be told: the page
- * cannot be read, or it quotes a note a remote caller may not read. The tokens
- * fold in an informal privacy marker's reservation (`paths/privacy-markers.ts`),
- * so a marker-only page, which has no caller-scope token at all, is withheld
- * like a formal one.
+ * model, or `null` when it may not be told: the page cannot be read, or it
+ * repeats a note a remote caller may not read. The tokens fold in an informal
+ * privacy marker's reservation (`paths/privacy-markers.ts`), so a marker-only
+ * page, which has no caller-scope token at all, is withheld like a formal one.
+ *
+ * `leavesMachine` says that the model runs on another machine, which is what
+ * is assumed of a caller that does not say: a page whose visibility cannot be
+ * told is `null` then, the notes it repeats are held to the same, and so is a
+ * page the product compiles from notes it does not mark ({@link namesNotesUnsaid}).
  */
 export function sendableVisibility(
   vault: string | null,
   path: string,
   cache: FrontmatterCache,
+  leavesMachine = true,
 ): ReadonlyArray<string> | null {
+  if (leavesMachine && namesNotesUnsaid(path)) return null;
   const entry = readCachedFrontmatterEntry(cache, vault, path);
   if (entry.unreadable) return null;
-  if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache)) return null;
+  const asker = leavesMachine ? "sender" : "local-model";
+  if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache, asker)) return null;
+  if (!leavesMachine) return plainVisibilityTokens(entry.meta);
+  const text = pageTextAt(vault, path, cache);
+  if (text === null || declaresVisibilityUnclearly(text)) return null;
   return remoteDenyVisibilityTokens(entry.meta);
+}
+
+/**
+ * Whether the page at `path` is open to a remote reader by what it says of
+ * itself and by the notes it repeats, whatever kind of page it is. For a caller
+ * that answers for the rows of a list the product writes
+ * ({@link isPathReadableAtReach} withholds the page whole).
+ */
+export function ownWordsReadable(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+): boolean {
+  const entry = readCachedFrontmatterEntry(cache, vault, path);
+  return (
+    !entry.unreadable &&
+    isRemotelyReadable(remoteDenyVisibilityTokens(entry.meta), TRANSPORT_REACH.remote) &&
+    quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache)
+  );
+}
+
+/** Why a page's text stays: the page is no page of the vault, is reserved, or its reservation is unknown. */
+export type RemoteTextRefusal = "internal" | "private" | "unreadable";
+
+/**
+ * The text of the page at `path` for a service on another machine that
+ * stores what it is sent, or why it stays here. The page rule is the one of
+ * every remote reader ({@link isPathReadableAtReach}); a page whose
+ * reservation cannot be told is refused as well. `indexed` are the tokens an
+ * index measured for text it captured earlier, `null` when it measured none.
+ * Private regions are the caller's to cut.
+ */
+export function pageTextForRemote(
+  vault: string | null,
+  path: string,
+  indexed: ReadonlyArray<string> | null,
+  cache: FrontmatterCache,
+): { readonly refusal: RemoteTextRefusal } | { readonly refusal: null; readonly text: string } {
+  if (isStoreRecordPath(path)) return { refusal: "internal" };
+  // What the index says is settled without the file: a search that finds
+  // nothing asks this of every page that waits for a vector.
+  if (indexed?.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return { refusal: "private" };
+  if (indexed === null || readCachedFrontmatterEntry(cache, vault, path).unreadable) {
+    return { refusal: "unreadable" };
+  }
+  if (!isPathReadableAtReach(vault, path, TRANSPORT_REACH.remote, cache, indexed)) {
+    const open = ownWordsReadable(vault, path, cache);
+    return { refusal: open ? "internal" : "private" };
+  }
+  const text = pageTextAt(vault, path, cache);
+  if (text === null || declaresVisibilityUnclearly(text)) return { refusal: "unreadable" };
+  const { meta } = readCachedFrontmatterEntry(cache, vault, path);
+  if (!quotedNotesReadable(vault, meta, TRANSPORT_REACH.remote, cache, "sender")) {
+    return { refusal: "private" };
+  }
+  return { refusal: null, text };
+}
+
+/** The whole text of a page, from the store or its file; `null` when it cannot be read. */
+export function pageTextAt(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+): string | null {
+  const stored = storedMemoryPageText(cache, vault, path);
+  if (stored !== null) return stored;
+  if (vault === null) return null;
+  try {
+    // Strict, and without a leading byte order mark: the text as the indexer reads it.
+    return new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(join(vault, path)));
+  } catch {
+    return null;
+  }
 }
 
 /** The notes of a vault by the `id:` they declare, read once per call (one cache) and vault. */

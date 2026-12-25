@@ -856,6 +856,7 @@ describe("visibility surface census", () => {
       expect(covered).toEqual([
         "brain_agent_diff",
         "brain_agent_query",
+        "brain_anticipatory_context",
         "brain_append_note",
         "brain_apply_evidence",
         "brain_backlinks",
@@ -863,6 +864,8 @@ describe("visibility surface census", () => {
         "brain_claims",
         "brain_clusters",
         "brain_context",
+        "brain_context_pack",
+        "brain_context_receipts",
         "brain_create_note",
         "brain_dead_ends",
         "brain_decision",

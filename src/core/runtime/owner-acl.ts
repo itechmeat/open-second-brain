@@ -20,11 +20,13 @@
  */
 
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { existsSync } from "node:fs";
+import { homedir, userInfo } from "node:os";
 import { resolve, win32 } from "node:path";
 
 import type { OwnerProtection, OwnerRestriction, OwnerWarning } from "../paths/index.ts";
 
-/** How long `icacls` or `whoami` may take before the protection is reported as failed. */
+/** How long `icacls`, `whoami` or `reg` may take before its answer counts as none. */
 const TOOL_TIMEOUT_MS = 10_000;
 
 /**
@@ -81,6 +83,60 @@ export function currentWindowsIdentity(): WindowsIdentity | null {
     cachedIdentity = null;
   }
   return cachedIdentity;
+}
+
+/** Where Windows keeps the profile folder of each account, by SID. */
+const PROFILE_LIST_KEY = "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList";
+
+/**
+ * The folder in what `reg query <profile> /v ProfileImagePath` prints, or
+ * null for anything but a plain absolute path. `reg` writes in the code page
+ * of the console, so a name past ASCII cannot be read with certainty and is
+ * null too.
+ */
+export function parseProfileFolder(stdout: string): string | null {
+  const folder = /^\s+ProfileImagePath\s+REG_(?:EXPAND_)?SZ\s+(\S.*?)\s*$/m.exec(stdout)?.[1];
+  return folder !== undefined && /^[A-Za-z]:\\[ -~]+$/.test(folder) && !/[%?]/.test(folder)
+    ? folder
+    : null;
+}
+
+let cachedProfileFolder: string | null | undefined;
+
+/** The profile folder Windows itself records for this account, or null when it cannot be read. */
+function windowsProfileFolder(): string | null {
+  if (cachedProfileFolder !== undefined) return cachedProfileFolder;
+  cachedProfileFolder = null;
+  const identity = currentWindowsIdentity();
+  if (identity === null) return null;
+  const key = `${PROFILE_LIST_KEY}\\${identity.sid}`;
+  const proc = spawnSync(system32Tool("reg.exe"), ["query", key, "/v", "ProfileImagePath"], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: TOOL_TIMEOUT_MS,
+  });
+  const folder = succeeded(proc) ? parseProfileFolder(proc.stdout) : null;
+  // The code page may have put a like letter for one it lacks: that folder is not there.
+  if (folder !== null && existsSync(folder)) cachedProfileFolder = folder;
+  return cachedProfileFolder;
+}
+
+/**
+ * This account's home folder by the system's own record, which `HOME` and
+ * `USERPROFILE` do not change. On Windows the runtime answers `userInfo()`
+ * from `USERPROFILE`, so the registry is asked there, in two short
+ * processes. Where no record can be read it is the home the environment names.
+ */
+export function accountHome(
+  platform: string = process.platform,
+  profileFolder: () => string | null = windowsProfileFolder,
+): string {
+  if (platform === "win32") return profileFolder() ?? homedir();
+  try {
+    return userInfo().homedir;
+  } catch {
+    return homedir();
+  }
 }
 
 /**

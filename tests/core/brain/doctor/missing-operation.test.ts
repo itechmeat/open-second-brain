@@ -93,6 +93,7 @@ const PASS = [
   "interruptedSwitch",
   "isNameablePlace",
   "isPersonCategory",
+  "knownVaultId",
   "legacyDeviceEvidence",
   "legacyTreeRemovedRecords",
   "lessonIdsInBlockBody",

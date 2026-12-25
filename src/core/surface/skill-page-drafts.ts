@@ -40,7 +40,7 @@ import { posix, relative } from "node:path";
 import { resolveSkillsDir } from "../config.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { discoverSkills, skillRoots } from "./skills.ts";
-import { EXCLUDED_DIRS, listVaultPages } from "../vault.ts";
+import { EXCLUDED_DIRS, listVaultPages, parseFrontmatterText } from "../vault.ts";
 import { matchFrontmatterBlock } from "../paths/index.ts";
 import { slugify } from "../text/index.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
@@ -53,6 +53,7 @@ import {
   PAGE_TIER,
   readTier,
   type PageTier,
+  remoteDenyVisibilityTokens,
 } from "../paths/index.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import {
@@ -416,8 +417,14 @@ export function commitSkillPageDraft(
     triggers: draft.triggers,
     body: draft.body,
     sourceRefs: [`[[${rel}]]`],
+    visibility: pageDraftVisibility(abs),
     now: opts.now,
   });
+}
+
+/** The visibility a draft made from the page at `abs` inherits; `private` when it cannot be told. */
+function pageDraftVisibility(abs: string): ReadonlyArray<string> {
+  return remoteDenyVisibilityTokens(parseFrontmatterText(readFileSync(abs, "utf8"))[0]);
 }
 
 // ----- Internals ------------------------------------------------------------

@@ -195,6 +195,32 @@ describe("acceptBridge", () => {
     expect(readFileSync(join(vault, "src.md"), "utf8")).toBe(page);
   });
 
+  test("refuses a private target on an open page, and takes it on a private one", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+    const open = "# Src\n\nBody.\n";
+    writeFileSync(join(vault, "src.md"), open);
+    writeFileSync(join(vault, "tgt.md"), "---\nvisibility: private\n---\nBody.\n");
+    expect(() => acceptBridge(vault, "src.md", "tgt.md", accept)).toThrow(
+      "nothing was linked, because tgt.md is private and src.md is not",
+    );
+    expect(readFileSync(join(vault, "src.md"), "utf8")).toBe(open);
+    writeFileSync(join(vault, "src.md"), `---\nvisibility: private\n---\n${open}`);
+    expect(acceptBridge(vault, "src.md", "tgt.md", accept).changed).toBe(true);
+  });
+
+  test("a page the caller may not read is answered as one that is not there", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+    writeFileSync(join(vault, "src.md"), "# Src\n");
+    writeFileSync(join(vault, "tgt.md"), "# Tgt\n");
+    for (const hidden of ["src.md", "tgt.md"]) {
+      const readable = (rel: string) => rel !== hidden;
+      expect(() => acceptBridge(vault, "src.md", "tgt.md", { ...accept, readable })).toThrow(
+        `note does not exist: ${hidden}`,
+      );
+    }
+    expect(readFileSync(join(vault, "src.md"), "utf8")).toBe("# Src\n");
+  });
+
   test("keeps every other byte of the source page", async () => {
     const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     const head = "---\n# mine\nplace:\n  city: Lyon\nnote: |\n  one\n";

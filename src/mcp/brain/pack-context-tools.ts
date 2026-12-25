@@ -45,6 +45,7 @@ import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
+import { sourceLinksShown } from "./reach-events.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { exceedsMcpQueryCap, MCP_QUERY_CAP_MESSAGE } from "../search-tools.ts";
 import {
@@ -363,7 +364,10 @@ export async function toolBrainContextPack(
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             ...(remote
-              ? { visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)) }
+              ? {
+                  visible: (abs: string) => view.visible(vaultRelative(ctx.vault, abs)),
+                  links: sourceLinksShown(ctx),
+                }
               : {}),
             maxTokens,
             ...(agentScope !== undefined ? { agentScope } : {}),

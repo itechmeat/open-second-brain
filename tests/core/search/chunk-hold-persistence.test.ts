@@ -20,12 +20,12 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 
 import { runEmbeddingPhase, type EmbeddingPhaseTally } from "../../../src/core/search/indexer.ts";
-import { estimatePendingEmbeddingSpend } from "../../../src/core/search/indexer.ts";
-import { Store } from "../../../src/core/search/store.ts";
 import {
-  chunkHoldExclusion,
+  estimatePendingEmbeddingSpend,
   planEmbeddingSpend,
-} from "../../../src/core/search/embedding-spend.ts";
+} from "../../../src/core/search/indexer.ts";
+import { Store } from "../../../src/core/search/store.ts";
+import { chunkHoldExclusion } from "../../../src/core/search/embedding-spend.ts";
 import type { ChunkHoldExclusion } from "../../../src/core/search/store/chunks.ts";
 import {
   declaredInputWindowTokens,

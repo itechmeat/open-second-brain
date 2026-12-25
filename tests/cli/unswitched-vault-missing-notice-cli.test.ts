@@ -91,15 +91,18 @@ for (const shape of STORE_SHAPES) {
     const res = run([CLI, "brain", "doctor"]);
     expect(res.code).toBe(0);
     const missing = res.out.indexOf("vault-folder-missing");
-    const absent = res.out.indexOf("brain-root-absent");
+    // Beside a store the way on is to connect to it, not a new brain.
+    const [code, advice] = shape.withStore
+      ? ["store-not-connected", "next: o2b init --vault <path>"]
+      : ["brain-root-absent", "next: o2b brain init"];
+    const absent = res.out.indexOf(code);
     expect(missing).toBeGreaterThan(-1);
     expect(absent).toBeGreaterThan(-1);
     // The missing folder comes first, and its exit comes before the
-    // `o2b brain init` advice, which stays.
+    // advice for the absent layer, which stays.
     expect(missing).toBeLessThan(absent);
-    expect(res.out.indexOf("next: o2b status")).toBeLessThan(
-      res.out.indexOf("next: o2b brain init"),
-    );
+    expect(res.out).toContain(advice);
+    expect(res.out.indexOf("next: o2b status")).toBeLessThan(res.out.indexOf(advice));
     for (const word of MISSING_VAULT_WORDS) expect(res.out).toContain(word);
   });
 

@@ -34,6 +34,7 @@ import {
   MERGED_FROM_FIELD,
   preferenceEvidenceRecord,
 } from "../store/dual-write-records.ts";
+import { citationsNamePrivatePage } from "../store/reference-privacy.ts";
 import { storeWrite } from "../store/store-write.ts";
 
 import { regenerateActiveQuiet } from "./active.ts";
@@ -256,7 +257,16 @@ export function mergePreferences(
     }
   }
 
-  const merged_evidenced_by = mergeEvidencedBy(keep.evidenced_by, drop.evidenced_by);
+  // The page of an open keep takes over no signal that is private: its link
+  // names it. The retired drop still lists them all. Once switched no page is
+  // written, and the records of the merge go where their references belong.
+  const keepOpen = !storeOnly && !isPrivatePageFile(keepPath);
+  const merged_evidenced_by = mergeEvidencedBy(
+    keep.evidenced_by,
+    keepOpen
+      ? drop.evidenced_by.filter((ref) => !citationsNamePrivatePage(vault, [ref]))
+      : drop.evidenced_by,
+  );
   // Once switched, a shared preference's private uses stay out of the
   // sums the merge log event and audit trail carry (task 3.18), and a drop
   // record an earlier, interrupted run of this merge already copied to the

@@ -145,6 +145,13 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "writing a guessed one could join the records to the wrong store",
   },
   {
+    code: "store-unreadable",
+    reason:
+      "the vault has no Brain/ folder and its brain store has not arrived in full or cannot be " +
+      "read; the cause is named in the finding, and no command brings the missing files: sync or " +
+      "a backup does",
+  },
+  {
     code: "store-digest-divergent",
     reason:
       "two machines folded identical records into different state, which is a defect in the " +
@@ -389,6 +396,15 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "reviewed",
   },
   {
+    // The second finding of the privacy-marker check: pages closed to a
+    // remote reader because their visibility cannot be read.
+    code: "visibility-unclear",
+    reason:
+      "the page is closed because the product cannot tell what its author meant, so no command " +
+      "can settle it: either the line that names the visibility is written plainly or it goes, " +
+      "and which of the two is right is known only to the author",
+  },
+  {
     // The delivery-trust wave's unknown-provenance count (t_1af24938). The fence already
     // does the safe thing at every read; the warning exists so the widening stays
     // observable, and resolving it is a per-page editorial decision.
@@ -555,6 +571,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "replaced, not repaired in place, and replacing it is a decision about the derived copy " +
       "rather than about the vault it indexes. Reporting a count of zero here would read as a " +
       "fully embedded index, which is precisely the failed-read-as-healthy the check refuses",
+  },
+  {
+    code: "embedding-text-withheld",
+    reason:
+      "text stays out of embedding on purpose: the embedding provider is on another machine, and " +
+      "the pages counted are private, or do not say clearly that they are not. Nothing is broken " +
+      "and no command is owed; search finds these pages by words. Whether a page should stop being " +
+      "private, or the provider run on this machine, is the owner's choice",
   },
   {
     code: "vault-freeze-unexamined",

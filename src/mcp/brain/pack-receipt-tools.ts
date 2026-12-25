@@ -28,6 +28,7 @@ import {
   isOperatorRuleItem,
   isRuleOnlyInjection,
   itemIdIn,
+  receiptItemWithheld,
 } from "../../core/audit/continuity/operator-rule-receipts.ts";
 import { observedReuseRates } from "../../core/audit/observed-use.ts";
 import { EventTraceSelectorError, resolveLogEventTraces } from "../../core/audit/event-trace.ts";
@@ -45,6 +46,8 @@ import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { loadVaultPathField } from "../../core/runtime/index.ts";
 import { coerceBool, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, optionalStringArg } from "./shared.ts";
+import { sourceRefShown } from "./reach-events.ts";
+import type { SourceShown } from "./reach-readable.ts";
 
 // ----- brain_context_receipts ---------------------------------------------
 
@@ -76,12 +79,13 @@ export async function toolBrainContextReceipts(
       ...(sessionId !== undefined ? { sessionId } : {}),
       ...(local ? {} : { exclude: isRuleOnlyInjection }),
     });
+    const shown = receiptRefShown(ctx);
     // The join is show-only: summarizeContextReceipt's second parameter
     // is the presence join, so the summaries are mapped through an arrow
     // - a point-free `.map(summarizeContextReceipt)` would hand every
     // row's ARRAY INDEX to that parameter.
     const summaries = receipts
-      .map((receipt) => receiptAtReach(receipt, local))
+      .map((receipt) => receiptAtReach(receipt, shown))
       .map((receipt) => summarizeContextReceipt(receipt));
     const page = pageSlice(summaries, offset, limit ?? Math.max(summaries.length, 1));
     return {
@@ -104,7 +108,7 @@ export async function toolBrainContextReceipts(
     if (stored === null || (!local && isRuleOnlyInjection(stored))) {
       throw new MCPError(INVALID_PARAMS, `brain_context_receipts: receipt not found: ${id}`);
     }
-    const receipt = receiptAtReach(stored, local);
+    const receipt = receiptAtReach(stored, receiptRefShown(ctx));
     return {
       id: receipt.id,
       kind: receipt.kind,
@@ -117,15 +121,14 @@ export async function toolBrainContextReceipts(
       // per-note verdicts of the session's latest reply_presence record,
       // or the named unjoined outcome - a receipt whose session checked
       // no turn, or that names no session at all, says so instead of
-      // reading as silently absent. The lookup runs on the reach-adjusted
-      // record, so a payload redacted below local reach joins only on
-      // what it still carries - and through the caller's reach view, so
+      // reading as silently absent. The lookup runs on the stored record
+      // through the caller's reach view, so
       // a note row naming a page reserved below local reach drops from
       // `per_note` (counted in `withheld`) instead of disclosing its
       // path, range and verdict to a caller the page withheld itself from.
       reply_presence: lookupReceiptReplyPresence(
         ctx.vault,
-        receipt,
+        stored,
         reachView(ctx.vault, contextReach(ctx)),
       ),
     };
@@ -235,27 +238,95 @@ export const INJECTION_TOTAL_FIELDS = ["final_text_hash", "final_text_chars"] as
 export const INJECTION_EXTRA_TOTAL_FIELDS = ["total_bytes", "total_tokens"] as const;
 export const BUDGET_RULE_FIELDS = ["scoped_rules_chars", "budgeted_source_count"] as const;
 
+/** What the items of a receipt are judged by below local reach; nothing at local reach. */
+export function receiptRefShown(ctx: ServerContext): SourceShown | undefined {
+  return contextReach(ctx) === TRANSPORT_REACH.local ? undefined : sourceRefShown(ctx);
+}
+
+/** The figures of a pack receipt that count or measure its items as a whole. */
+const ITEM_TOTAL_FIELDS = ["budget", "skipped_count"] as const;
+
 /**
  * A stored receipt as the caller may see it at its reach.
  *
- * At local reach the record is returned unchanged. Below it, an injection
- * receipt says nothing about the operator's standing and scoped rules:
+ * At local reach (`shown` absent) the record is returned unchanged. Below it
+ * the items are judged when the receipt is read, whoever it was written for:
+ * see {@link withoutHiddenItems} and {@link injectionWithoutRules}.
+ */
+export function receiptAtReach(record: ContinuityRecord, shown?: SourceShown): ContinuityRecord {
+  if (shown === undefined) return record;
+  return injectionWithoutRules(withoutHiddenItems(record, shown));
+}
+
+/**
+ * The receipt without the items that name a page the caller may not read, by
+ * path or by id, a page that is gone included: nobody can say any more whether
+ * it was reserved. The evidence an item rests on and the item it repeats are
+ * held to the same. When an item left, the figures over the whole pack (its
+ * hash, its length, its budget, the entries it skipped) go with it, since they
+ * measure the text of that page too.
+ */
+function withoutHiddenItems(record: ContinuityRecord, shown: SourceShown): ContinuityRecord {
+  const hidden = receiptItemWithheld(shown);
+  const stored = Array.isArray(record.payload["items"])
+    ? (record.payload["items"] as ReadonlyArray<unknown>)
+    : [];
+  const kept = stored.filter((item) => !hidden(item));
+  const items = kept.map((item) => itemRefsShown(item, shown));
+  const sourceRefs = record.sourceRefs.filter((ref) => !hidden(ref));
+  if (kept.length === stored.length && sourceRefs.length === record.sourceRefs.length) {
+    return items.every((item, at) => item === stored[at])
+      ? record
+      : { ...record, payload: { ...record.payload, items } };
+  }
+  const payload: Record<string, unknown> = { ...record.payload };
+  for (const field of [...INJECTION_TOTAL_FIELDS, ...ITEM_TOTAL_FIELDS]) delete payload[field];
+  return {
+    ...record,
+    sourceRefs,
+    payload: { ...payload, items: ranked(items), item_count: items.length },
+  };
+}
+
+/** One item without the references of its own that the caller may not see. */
+function itemRefsShown(item: unknown, shown: SourceShown): unknown {
+  if (typeof item !== "object" || item === null) return item;
+  const { evidence_refs: refs, deduped_from: first, ...rest } = item as Record<string, unknown>;
+  const kept = Array.isArray(refs)
+    ? refs.filter((ref) => typeof ref !== "string" || shown(ref))
+    : [];
+  const firstHidden = typeof first === "string" && !shown(first);
+  if (!firstHidden && (!Array.isArray(refs) || kept.length === refs.length)) return item;
+  return {
+    ...rest,
+    ...(kept.length > 0 ? { evidence_refs: kept } : {}),
+    ...(first !== undefined && !firstHidden ? { deduped_from: first } : {}),
+  };
+}
+
+/** Items numbered anew after some of them left. */
+function ranked(items: ReadonlyArray<unknown>): ReadonlyArray<unknown> {
+  return items.map((item, index) =>
+    typeof item === "object" && item !== null ? { ...item, original_rank: index + 1 } : item,
+  );
+}
+
+/**
+ * An injection receipt that says nothing about the operator's standing and scoped rules:
  * their items and source references are dropped (the remaining items
  * re-ranked), and every figure that counts or measures them - the item
  * count, the whole-text hash and lengths, the scoped characters and the
  * budgeted source count - is removed, so a session that injected rules
  * answers like one that did not.
  */
-export function receiptAtReach(record: ContinuityRecord, local: boolean): ContinuityRecord {
-  if (local || record.payload["trigger"] !== "session_inject") return record;
+function injectionWithoutRules(record: ContinuityRecord): ContinuityRecord {
+  if (record.payload["trigger"] !== "session_inject") return record;
   const payload: Record<string, unknown> = { ...record.payload };
   if (Array.isArray(payload["items"])) {
     const items = (payload["items"] as ReadonlyArray<unknown>).filter(
       (item) => !isOperatorRuleItem(item),
     );
-    payload["items"] = items.map((item, index) =>
-      typeof item === "object" && item !== null ? { ...item, original_rank: index + 1 } : item,
-    );
+    payload["items"] = ranked(items);
     payload["item_count"] = items.length;
   }
   for (const field of INJECTION_TOTAL_FIELDS) delete payload[field];
@@ -340,13 +411,20 @@ export async function summarizeReceipts(
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
   };
-  const local = contextReach(ctx) === TRANSPORT_REACH.local;
+  const shown = receiptRefShown(ctx);
+  const hidden = shown === undefined ? undefined : receiptItemWithheld(shown);
   const fold = summarizeContextReceiptSession(ctx.vault, {
     ...window,
     ...(maxReceipts !== undefined ? { maxReceipts } : {}),
     // Below local reach the operator-rule items leave the item figures,
-    // and a receipt that recorded nothing else is not folded at all.
-    ...(local ? {} : { exclude: isRuleOnlyInjection, excludeItem: isOperatorRuleItem }),
+    // and a receipt that recorded nothing else is not folded at all. An item
+    // that names a page the caller may not read leaves them as well.
+    ...(hidden === undefined
+      ? {}
+      : {
+          exclude: isRuleOnlyInjection,
+          excludeItem: (item: unknown) => isOperatorRuleItem(item) || hidden(item),
+        }),
   });
   if (!fold.recorded) {
     return {

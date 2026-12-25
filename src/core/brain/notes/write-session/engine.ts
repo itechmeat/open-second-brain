@@ -57,7 +57,12 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import { assertLaneWriteAtReach } from "../../../store/lane-reach-guard.ts";
+import {
+  KEEP_PRIVATE_PART,
+  assertKeepsPrivateParts,
+  assertLaneWriteAtReach,
+  LaneEntryWithheldError,
+} from "../../../store/lane-reach-guard.ts";
 
 export const DEFAULT_RETRY_CAP = 3;
 export const DEFAULT_TTL_MS = 24 * 3600 * 1000;
@@ -102,8 +107,35 @@ export interface OpenArtifactSessionInput {
   readonly requireReview?: boolean;
   readonly retryCap?: number;
   readonly ttlMs?: number;
+  /** Whether the caller may read a vault-relative page; absent, it may read every page. */
+  readonly readable?: (rel: string) => boolean;
   /** ISO timestamp; fixtures pass a constant for determinism. */
   readonly now?: string;
+}
+
+/**
+ * Whether a page is at the target of a session that its caller may not read:
+ * the envelope would describe it, and a commit would replace it.
+ */
+export function sessionTargetWithheld(
+  vault: string,
+  targetPath: string,
+  readable: ((rel: string) => boolean) | undefined,
+): boolean {
+  if (readable === undefined || readable(targetPath)) return false;
+  return inspectExistingTarget(vault, targetPath) !== null;
+}
+
+/**
+ * Refuse such a target with the fixed answer. Asked once the target passed
+ * its own rules, so a session cannot be used to ask about any other page.
+ */
+export function assertSessionTargetReadable(
+  vault: string,
+  targetPath: string,
+  readable: ((rel: string) => boolean) | undefined,
+): void {
+  if (sessionTargetWithheld(vault, targetPath, readable)) throw new LaneEntryWithheldError();
 }
 
 /** Open an artifact session; throws {@link WriteSessionRequestError} on a bad target. */
@@ -122,6 +154,10 @@ export function openArtifactSession(
   // Below local reach a session is never opened on a target the store
   // holds in `private`: refused with the fixed answer before it exists.
   assertLaneWriteAtReach(vault, [join(vault, input.targetPath)]);
+  assertSessionTargetReadable(vault, input.targetPath, input.readable);
+  if (input.intent === "overwrite") {
+    assertKeepsPrivateParts(targetText(vault, join(vault, input.targetPath)) ?? "", "");
+  }
   const now = resolveNow(input.now);
   const schemaType = input.schemaType?.trim() || null;
   const expiresAt = new Date(Date.parse(now) + normalizeTtlMs(input.ttlMs)).toISOString();
@@ -504,19 +540,13 @@ export function commitArtifact(
   }
   const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
   mkdirSync(dirname(absolute), { recursive: true });
-  const mergedOnto =
-    session.intent !== "merge"
-      ? null
-      : stored !== undefined
-        ? stored
-        : existsSync(absolute)
-          ? readFileSync(absolute, "utf8")
-          : null;
-  if (mergedOnto !== null) {
-    const existing = mergedOnto.replace(/\s+$/u, "");
+  const held = targetText(vault, absolute);
+  if (session.intent === "merge" && held !== null) {
+    const existing = held.replace(/\s+$/u, "");
     const merged = `${existing}\n\n<!-- o2b:ws-merge ${session.id} -->\n\n${body}`;
     atomicWriteFileSync(absolute, merged);
   } else {
+    assertKeepsPrivateParts(held ?? "", body, KEEP_PRIVATE_PART.write);
     atomicWriteFileSync(absolute, body);
   }
   const done: WriteSessionRecord = Object.freeze({
@@ -530,6 +560,13 @@ export function commitArtifact(
   saveWriteSession(vault, done);
   auditTerminal(vault, done, now);
   return sessionEnvelope(done);
+}
+
+/** The text a commit onto `absolute` would replace or add to: the store's, else the file's. */
+function targetText(vault: string, absolute: string): string | null {
+  const read = storeTargetText(vault, absolute);
+  if (read !== undefined && (read !== null || !storeTargetNeverHeld(vault, absolute))) return read;
+  return existsSync(absolute) ? readFileSync(absolute, "utf8") : null;
 }
 
 /**

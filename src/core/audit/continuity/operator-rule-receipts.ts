@@ -32,6 +32,20 @@ export const OPERATOR_RULE_ITEM_IDS: ReadonlySet<string> = new Set([
 export const isOperatorRuleItem = itemIdIn(OPERATOR_RULE_ITEM_IDS);
 
 /**
+ * Predicate: a receipt item (or a source reference of a receipt) that names,
+ * by its path or by its id, a page `shown` refuses. A receipt is written once
+ * and read later by others: what its reader may see is asked when it is read,
+ * so a page reserved since is withheld as well. An item that names no page (the
+ * injected bodies, the rule blocks) is kept.
+ */
+export const receiptItemWithheld =
+  (shown: (ref: string) => boolean) =>
+  (item: unknown): boolean => {
+    const { path, id } = (item ?? {}) as { path?: unknown; id?: unknown };
+    return [path, id].some((ref) => typeof ref === "string" && ref !== "" && !shown(ref));
+  };
+
+/**
  * A measured injection receipt whose every item was an operator-rule
  * block: the hook recorded it only because rules applied (a session with
  * no `active.md` body to inject). Below local reach it

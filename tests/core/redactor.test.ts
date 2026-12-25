@@ -1,15 +1,17 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import {
   PRIVATE_REGION_PLACEHOLDER,
   REDACTION_PLACEHOLDER,
   SCAN_TRUNCATED_MARKER,
+  carriesPrivateText,
   normaliseTextField,
   privateRegionTexts,
   redactRawOutput,
   sanitiseTextField,
   stripPrivateRegions,
   wasScanTruncated,
+  withoutPrivateParts,
 } from "../../src/core/redactor.ts";
 import { EGRESS_OUTCOME, redactForEgress } from "../../src/core/egress/guard.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
@@ -455,6 +457,75 @@ describe("bare JWT (three base64url segments)", () => {
   test("short dotted words that merely start like a header stay prose", () => {
     const text = "see ewok.item.list and eyAb.cdef.ghij here";
     expect(redactRawOutput(text)).toBe(text);
+  });
+});
+
+describe("withoutPrivateParts", () => {
+  const P = PRIVATE_REGION_PLACEHOLDER;
+  const page =
+    "# Clinic\n\nopen one\n<private>first line\nsecond   line\n\nlast line</private>\nopen two " +
+    "<private>a<private>b</private>c</private> open three\n";
+  const cut = (from: string, to: string): string =>
+    page.slice(page.indexOf(from), page.indexOf(to) + to.length);
+  const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+  test.each([
+    ["the page itself", page, `# Clinic\n\nopen one\n${P}\nopen two ${P} open three\n`],
+    ["a slice of open text", cut("open two ", " "), cut("open two ", " ")],
+    ["a slice inside a region", cut("second", "last"), P],
+    ["a slice that starts inside", cut("line\n\nlast", "open two"), `${P}\nopen two`],
+    ["a slice that ends inside", cut("open one", "second"), `open one\n${P}`],
+    ["a slice that starts inside a tag", cut("ivate>first", "second"), P],
+    ["a window with marks", `…${cut("second", "last")}…`, `…${P}…`],
+    ["a window inside a nested region", cut("b</private>c", " open three"), `${P} open three`],
+    ["a card inside a region", `...${flat(cut("second", "last"))}...`, P],
+    ["a card that starts inside", flat(cut("second", "open two")), `${P} open two`],
+    ["a card that ends inside", flat(cut("open one", "second")), `open one ${P}`],
+    ["a line around a region inside a region", `a${P}c`, P],
+    ["a slice between two regions", cut("last line", "<private>a"), `${P}\nopen two ${P}`],
+  ])("%s", (_name, text, shown) => {
+    expect(withoutPrivateParts(text, page)).toBe(shown);
+  });
+
+  test("a whole open line stays when a region only holds it in part, and goes when it is a line there", () => {
+    const held = "the plan\nyes\n<private>the plan is off\nyes</private>";
+    expect(withoutPrivateParts("yes\nthe plan", held)).toBe(`${P}\nthe plan`);
+  });
+
+  test("a page of many regions is looked through once, not once per line", () => {
+    const lines = Array.from({ length: 400 }, (_, n) => `open ${n}\n<private>kept ${n}</private>`);
+    const many = lines.join("\n");
+    const includes = spyOn(String.prototype, "includes");
+    try {
+      const shown = withoutPrivateParts(`${many.replaceAll("open", "open ")}\n`, many);
+      expect(includes.mock.calls.length).toBeLessThan(4 * lines.length);
+      expect(shown.split("\n").filter((line) => line === P)).toHaveLength(lines.length);
+    } finally {
+      includes.mockRestore();
+    }
+  });
+
+  test("a text of a page without a region stays as it is", () => {
+    for (const text of ["", "a\n\n  b…", "...x...", "the private part <privately>"]) {
+      expect(withoutPrivateParts(text, "a\n\n  b and more")).toBe(text);
+      expect(withoutPrivateParts(text)).toBe(text);
+    }
+  });
+
+  test("a text whose page is not known loses its regions, whole or cut", () => {
+    expect(withoutPrivateParts("a <private>b</private> c")).toBe(`a ${P} c`);
+    expect(withoutPrivateParts("a <private>b")).toBe(`a ${P}`);
+    expect(withoutPrivateParts("b</private> c")).toBe(`${P} c`);
+  });
+});
+
+describe("carriesPrivateText", () => {
+  test("knows a line around a region inside the region, and no other line with a placeholder", () => {
+    const region = "<private>one before <private>in</private> after two</private>";
+    const cut = stripPrivateRegions("before <private>in</private> after");
+    expect(carriesPrivateText(cut, [region])).toBe(true);
+    expect(carriesPrivateText(`open ${PRIVATE_REGION_PLACEHOLDER} text`, [region])).toBe(false);
+    expect(carriesPrivateText(PRIVATE_REGION_PLACEHOLDER, [region])).toBe(false);
   });
 });
 

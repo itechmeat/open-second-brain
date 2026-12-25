@@ -145,6 +145,11 @@ describe("brain_context_pack tool — round trip", () => {
   });
 
   test("emits derived epistemic status and evidence_refs from provenance metadata", async () => {
+    // The evidence is a page that is there: one that is gone is withheld from a remote reader.
+    writeFileSync(
+      join(vault, "Brain", "preferences", "pref-a.md"),
+      "---\nid: pref-a\ntopic: a\nprinciple: evidence\ntier: peripheral\ncreated_at: 2026-04-01T00:00:00Z\n---\n",
+    );
     writeFileSync(
       join(vault, "Brain", "preferences", "pref-derived.md"),
       '---\nid: pref-derived\ntopic: x\nprinciple: derived principle\ntier: core\nprovenance: inferred\n_evidenced_by: ["[[pref-a]]"]\n---\n',

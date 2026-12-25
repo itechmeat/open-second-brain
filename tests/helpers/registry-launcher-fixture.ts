@@ -9,7 +9,10 @@ export function makeLauncherRoot(requiredBun = Bun.version): string {
   mkdirSync(join(root, "bin"), { recursive: true });
   mkdirSync(join(root, "src", "cli"), { recursive: true });
   mkdirSync(join(root, "hooks"), { recursive: true });
+  mkdirSync(join(root, "scripts"), { recursive: true });
   try {
+    // The settings file the launcher names to the runtime on Windows.
+    cpSync(join(REPO, "scripts", "_empty-settings"), join(root, "scripts", "_empty-settings"));
     for (const name of ["_launch.js", "o2b.js", "o2b-mcp.js", "o2b-hook.js"]) {
       cpSync(join(REPO, "bin", name), join(root, "bin", name));
     }

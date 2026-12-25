@@ -319,7 +319,7 @@ type SearchableStreams = DryRunSearchReads["SEARCHABLE_STORE_STREAMS"];
  */
 export type MigrationCheck = Pick<
   MigrationDryRun,
-  "ok" | "unreadable_folders" | "unmapped" | "unparseable" | "totals"
+  "ok" | "unreadable_folders" | "unmapped" | "unparseable" | "totals" | "sync_copies"
 > & {
   readonly devices: Pick<MigrationDryRun["devices"], "cohort">;
   readonly surfaces: ReadonlyArray<Omit<SurfaceReport, "searchable_documents">>;
