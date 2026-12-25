@@ -395,7 +395,8 @@ export function setMergedInto(
   routeWrite({
     legacy: () => atomicWriteFileSync(secondaryPath, `${nextHead}\n${closer}${tail}`),
     // Brain store dual write (task 1.11): the one field this write sets.
-    store: () => mergedIntoRecord(secondaryId, canonicalId, isPrivatePageFile(secondaryPath)),
+    store: () =>
+      mergedIntoRecord(secondaryId, canonicalId, isPrivatePageFile(secondaryPath, vault)),
     context: { vault },
   });
   return Object.freeze({

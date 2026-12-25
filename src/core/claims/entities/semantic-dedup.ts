@@ -19,24 +19,15 @@
  * preserving O2B's deterministic, audit-friendly core.
  */
 
-import {
-  declaresVisibilityUnclearly,
-  pluginConfigData,
-  type PlatformDirsEnv,
-} from "../../paths/index.ts";
+import { pluginConfigData, type PlatformDirsEnv } from "../../paths/index.ts";
 import { envOrConfig, parseBool, parseFloat01 } from "../../validate.ts";
 import { jaccard, tokenise } from "../../text/index.ts";
-import { buildEntityIndex } from "./index-builder.ts";
+import { buildEntityIndex, heldApart, isPrivateEntity } from "./index-builder.ts";
 import { normalizeEntityName } from "./canonical.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { providerProducesVectors } from "../../egress/provider-vectors.ts";
 import type { BrainEntity } from "./types.ts";
-import {
-  laneEntryInPrivate,
-  parseLanePage,
-  readLaneText,
-  vaultOfBrainPath,
-} from "../../store/lane-pages.ts";
+import { parseLanePage, vaultOfBrainPath } from "../../store/lane-pages.ts";
 import type { OwnerProtection } from "../../brain/secrets/index.ts";
 
 /**
@@ -229,9 +220,7 @@ function activeEntities(vault: string, keep?: (entity: BrainEntity) => boolean):
  * is neither reserved nor held in the private partition, and says so clearly.
  */
 function nameMayLeave(vault: string, entity: BrainEntity): boolean {
-  if (entity.reserved === true || laneEntryInPrivate(vault, entity.path)) return false;
-  const text = readLaneText(vault, entity.path);
-  return text !== null && !declaresVisibilityUnclearly(text);
+  return !isPrivateEntity(vault, entity);
 }
 
 /** True when a and b already reference each other by canonical name / alias. */
@@ -249,8 +238,9 @@ interface Pairing {
 
 /**
  * Enumerate comparable pairs: same category, distinct entities, not
- * already linked by an alias. Cross-category pairs are excluded — aliases
- * resolve within a category, so a cross-category "match" is noise.
+ * already linked by an alias, not held apart by a person. Cross-category
+ * pairs are excluded: aliases resolve within a category, so a
+ * cross-category "match" is noise.
  */
 function comparablePairs(entities: ReadonlyArray<BrainEntity>): Pairing[] {
   const byCategory = new Map<string, BrainEntity[]>();
@@ -265,7 +255,7 @@ function comparablePairs(entities: ReadonlyArray<BrainEntity>): Pairing[] {
       for (let j = i + 1; j < bucket.length; j++) {
         const a = bucket[i]!;
         const b = bucket[j]!;
-        if (alreadyLinked(a, b)) continue;
+        if (alreadyLinked(a, b) || heldApart(a, b)) continue;
         pairs.push({ a, b });
       }
     }

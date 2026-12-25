@@ -275,7 +275,7 @@ async function toolBrainConceptSynthesis(
       defaultConfigPath(),
       OWNER_SCOPE_DELIVERY_POLICY,
     ).scope,
-    withholdsPrivate: refs.withholdsPrivate === true,
+    ...(refs.withholdsPrivate === true ? { refs } : {}),
   });
   const targetShown = recordReadable(refs, cluster.targetId);
   return {

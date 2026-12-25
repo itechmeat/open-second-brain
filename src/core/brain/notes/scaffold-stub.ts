@@ -279,7 +279,7 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
   );
   // The stub names its sources, and its title is a word of theirs: it is
   // private when one of them is.
-  if (sources.some((source) => isPrivatePageFile(join(vault, source)))) {
+  if (sources.some((source) => isPrivatePageFile(join(vault, source), vault))) {
     frontmatter["visibility"] = REMOTE_DENY_VISIBILITY_TOKEN;
   }
 

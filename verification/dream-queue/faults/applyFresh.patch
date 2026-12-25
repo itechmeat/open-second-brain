@@ -1,0 +1,11 @@
+--- a/src/core/dream/queue/queue.ts
++++ b/src/core/dream/queue/queue.ts
+@@ -1527,7 +1527,7 @@
+       // Topic planning applies these under its own lock.
+       if (operation.appliedBy === "planning") continue;
+       try {
+-        if (operation.checksInputItself !== true) {
++        if (operation.checksInputItself === false) {
+           const checked = step.recheck(item, { applying: true, known: state });
+           if (checked.status === "unavailable") continue;
+           if (checked.status !== "current") {

@@ -27,3 +27,20 @@ export const FAKE_DECISION_KEY = fakeCredential("dm", "-test-", "key-7c1e");
 
 /** A credential value for query-parameter refusal cases (`?api_key=` et al). */
 export const FAKE_QUERY_KEY = fakeCredential("qk", "-", "9f8e7d6c5b4a3210");
+
+/** A new token of each of several vendors, in the shape the vendor gives it. */
+export function vendorTokens(): Readonly<
+  Record<"github" | "gitlab" | "slack" | "aws" | "google" | "openai" | "stripe", string>
+> {
+  const value = (length: number) =>
+    fakeCredential(crypto.randomUUID(), crypto.randomUUID()).replaceAll("-", "").slice(0, length);
+  return {
+    github: fakeCredential("ghp", "_", value(36)),
+    gitlab: fakeCredential("glpat", "-", value(20)),
+    slack: fakeCredential("xoxb", "-", value(12), "-", value(24)),
+    aws: fakeCredential("AK", "IA", value(16).toUpperCase()),
+    google: fakeCredential("AI", "za", value(35)),
+    openai: fakeCredential("sk", "-", "proj-", value(40)),
+    stripe: fakeCredential("sk", "_", "live_", value(24)),
+  };
+}

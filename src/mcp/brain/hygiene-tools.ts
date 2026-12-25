@@ -80,7 +80,7 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { enforceCountGuard, readCountGuardArgs, vaultRelativeSafe } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
-import { sourceRefShown } from "./reach-events.ts";
+import { rulesCountedFor, sourceRefShown } from "./reach-events.ts";
 import {
   readableAtContextReach,
   readableAtContextReachOrUndefined,
@@ -478,7 +478,7 @@ async function toolBrainHygiene(
     detectors,
     now,
     view,
-    operations,
+    await rulesCountedFor(ctx, operations),
     { runHygieneScan, resolveConflictFindings },
     await openSettingReads(),
   );

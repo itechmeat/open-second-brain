@@ -32,15 +32,15 @@ import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { openSettingReads } from "../tool-contract.ts";
 import { normalizeAgentScope } from "../../core/paths/index.ts";
-import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
+import { isPreferenceVisible, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
-import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { logEntriesAtReach } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/answers/offset-cursor.ts";
-import { deliveryView, signalDeliveryRel } from "./reach-events.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
+import { recordDelivery } from "./reach-events.ts";
 import {
+  agentQueryReads,
   serializeLogEntry,
-  shapeContribution,
   shapePreferencePayload,
   shapeSignalPayload,
 } from "./query-serialize.ts";
@@ -224,7 +224,7 @@ async function toolBrainQuery(
   const queryView = reachView(vault, contextReach(ctx));
   // The delivery binding (delivery-trust, lane A): one reach resolution
   // and one frontmatter cache for every payload body this tool returns.
-  const delivery = deliveryView(ctx);
+  const delivery = await recordDelivery(ctx, queryView, vault, served);
 
   // Fail closed: an owner-private fact outside the requested scope is
   // indistinguishable from absent, so it cannot leak across owners.
@@ -234,10 +234,14 @@ async function toolBrainQuery(
   const isOwnedInScope = ({ owner }: { readonly owner?: string }): boolean =>
     ownerScope === null || isPreferenceVisible({ owner }, ownerScope);
   /** One rule with its evidence as this caller may see it, `null` when it may not. */
-  const shapeRule = ({ preference: rule, evidence }: ReturnType<typeof queryByPreference>) =>
-    isOwnedInScope(rule) && queryView.visible(rule.id)
+  const shapeRule = ({
+    preference: rule,
+    evidence,
+    readFrom,
+  }: ReturnType<typeof queryByPreference>) =>
+    isOwnedInScope(rule)
       ? {
-          preference: shapePreferencePayload(delivery, rule),
+          preference: shapePreferencePayload(delivery, rule, evidence, readFrom),
           evidence: logEntriesAtReach(queryView, evidence).map(serializeLogEntry),
         }
       : null;
@@ -256,10 +260,7 @@ async function toolBrainQuery(
     const { recordReadOperations } = await import("../rule-claims-operations.ts");
     const records = await recordReadOperations();
     try {
-      // Asked before the page is parsed: a withheld page that fails to
-      // parse would otherwise answer with the parser's error, which
-      // names the page an absent id never could.
-      const memory = queryView.row(...recordRefs(id)) ? lookUpRule(id, records) : null;
+      const memory = lookUpRule(id, records);
       const rule = memory === null ? null : shapeRule(memory);
       // Every refusal carries the CALLER'S OWN ARGUMENT, which is what
       // `queryByPreference` throws for a preference that does not
@@ -281,13 +282,12 @@ async function toolBrainQuery(
 
   const readIds = async (asked: ReadonlyArray<string>): Promise<QueryOutcome> => {
     const { recordReadOperations } = await import("../rule-claims-operations.ts");
-    // A withheld id is asked for as an empty one, so its page is never
-    // parsed and its row is the row of an id that names nothing.
-    const readable = asked.map((id) => {
-      const key = id.trim();
-      return queryView.row(...(key.startsWith("sig-") ? [key] : recordRefs(key))) ? key : "";
-    });
-    const memories = queryByIds(vault, readable, await recordReadOperations(), queryView);
+    const memories = queryByIds(
+      vault,
+      asked.map((id) => id.trim()),
+      await recordReadOperations(),
+      queryView,
+    );
     const items = memories.map((memory, index): Record<string, unknown> => {
       const id = asked[index]!;
       // The owner of a damaged page is unknown, so under an owner scope
@@ -300,7 +300,11 @@ async function toolBrainQuery(
         const rule = shapeRule(memory);
         return rule === null ? { id, found: false } : { id, found: true, ...rule };
       }
-      return { id, found: true, signal: shapeSignalPayload(delivery, vault, memory) };
+      return {
+        id,
+        found: true,
+        signal: shapeSignalPayload(delivery, memory.signal, memory.readFrom),
+      };
     });
     const count = items.filter((item) => item["found"] === true).length;
     return { found: count > 0, count, answer: { mode: "ids", items } };
@@ -321,18 +325,18 @@ async function toolBrainQuery(
     // back verbatim by `brain_recall_telemetry`, so a pre-filter number
     // tells the caller how many rows it was not shown - a count oracle
     // reached through a second tool rather than this one.
-    // The signals come judged by their own pages. The page a signal is
-    // shaped for is asked as well: a copy behind a page this caller may not
-    // read is left out.
-    const signals = queryView.keep(res.signals, (sig) => [
-      sig.id,
-      signalDeliveryRel(vault, sig.id),
-    ]);
+    // The signals and the rule come judged by their pages.
+    const { signals } = res;
     const logEvents = logEntriesAtReach(queryView, res.all_log_events);
     const count = signals.length + logEvents.length;
     const rule =
       res.preference !== null && isOwnedInScope(res.preference)
-        ? shapePreferencePayload(delivery, res.preference)
+        ? shapePreferencePayload(
+            delivery,
+            res.preference,
+            res.all_log_events,
+            res.readFrom.get(res.preference)!,
+          )
         : null;
     return {
       found: count > 0 || rule !== null,
@@ -340,7 +344,7 @@ async function toolBrainQuery(
       answer: {
         mode: "topic",
         topic: slug,
-        signals: signals.map((s) => shapeSignalPayload(delivery, vault, s)),
+        signals: signals.map((s) => shapeSignalPayload(delivery, s, res.readFrom.get(s)!)),
         preference: rule,
         all_log_events: logEvents.map(serializeLogEntry),
       },
@@ -426,9 +430,8 @@ async function toolBrainAgentQuery(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { parseSignalPage } = await openRules().recordReads();
-  const { parsePreferenceMeta, parseRetiredMeta } = await openRules().recordReads();
-  const { memoryFolderPages } = await openRules().recordReads();
+  const { memoryFolderPages, parsePreferenceMeta, parseRetiredMeta, parseSignalPage } =
+    await openRules().recordReads();
   const topic = coerceStr(args, "topic", false);
   const query = coerceStr(args, "query", false);
   const kind = coerceAgentContributionKind(args, "kind");
@@ -446,34 +449,27 @@ async function toolBrainAgentQuery(
   // Cursor paging is cut at this layer: the core query slices from the
   // first match, so the full matched set is fetched (the collection pass
   // already reads every page) and one offset window is taken here.
-  const full = queryAgentSources(
-    ctx.vault,
-    {
-      readAllLogEntries,
-      memoryFolderPages,
-      parseSignalPage,
-      parsePreferenceMeta,
-      parseRetiredMeta,
-      preferenceOwner,
-    },
-    {
-      agents: coerceStrList(args, "agents"),
-      ...(topic !== null ? { topic } : {}),
-      ...(query !== null ? { query } : {}),
-      ...(kind !== null ? { kind } : {}),
-      ...(ownerScope !== undefined ? { ownerScope } : {}),
-      // A note contribution echoes the write event's body, which carries
-      // the page's digest and size: a page the caller may not read at its
-      // reach is withheld exactly as an absent one.
-      view: reachView(ctx.vault, contextReach(ctx)),
-      limit: Number.MAX_SAFE_INTEGER,
-    },
-  );
-  const page = pageSlice(full.contributions, offset, limit);
   // Delivery shaping (delivery-trust, lane A): the note-write bodies and
   // the principle echoes ride the request's one binding; log rows pass
   // through untouched.
-  const delivery = deliveryView(ctx);
+  const { deps, atReach, shape } = await agentQueryReads(
+    ctx,
+    { memoryFolderPages, parsePreferenceMeta, parseRetiredMeta, parseSignalPage },
+    readAllLogEntries(ctx.vault),
+  );
+  const full = queryAgentSources(ctx.vault, deps, {
+    agents: coerceStrList(args, "agents"),
+    ...(topic !== null ? { topic } : {}),
+    ...(query !== null ? { query } : {}),
+    ...(kind !== null ? { kind } : {}),
+    ...(ownerScope !== undefined ? { ownerScope } : {}),
+    // A note contribution echoes the write event's body, which carries
+    // the page's digest and size: a page the caller may not read at its
+    // reach is withheld exactly as an absent one.
+    ...atReach,
+    limit: Number.MAX_SAFE_INTEGER,
+  });
+  const page = pageSlice(full.contributions, offset, limit);
   return {
     mode: full.mode,
     // `filters.limit` echoes the PAGE size the caller asked for, not the
@@ -483,7 +479,7 @@ async function toolBrainAgentQuery(
     unknown_agents: full.unknown_agents,
     total_matched: full.total_matched,
     returned: page.items.length,
-    contributions: page.items.map((c) => shapeContribution(delivery, ctx.vault, c)),
+    contributions: page.items.map(shape),
     // The core already computed the summary over the WHOLE matched set
     // (the fetch-all above), so it does not move between pages - the
     // same whole-set semantics the sibling `brain_agent_diff` keeps.

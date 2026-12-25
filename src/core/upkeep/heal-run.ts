@@ -21,6 +21,7 @@
 
 import {
   EXCLUDED_DIRS,
+  insideWithheldSkill,
   listVaultPages,
   editFrontmatterText,
   FrontmatterEditError,
@@ -146,6 +147,7 @@ function healEnrichmentRun(
   // per-page exclusion map so a page is never linked to its own title
   // OR its own aliases.
   const known = new Set<string>();
+  const ofPrivateSkill = insideWithheldSkill(vault, false);
   // The titles and aliases an open page may be linked by: those an open page
   // carries. A link on one made from a private page's title would say there is
   // such a page.
@@ -158,7 +160,7 @@ function healEnrichmentRun(
     // twice the length it has.
     opts.safeguard?.checkpoint();
     const own = new Set<string>();
-    const open = !isPrivateFrontmatter(p.metadata);
+    const open = !isPrivateFrontmatter(p.metadata) && !ofPrivateSkill(p.path);
     if (p.title.trim().length > 0) {
       known.add(p.title);
       if (open) knownOpen.add(p.title);
@@ -204,7 +206,7 @@ function healEnrichmentRun(
       const own = ownTokens.get(p.path) ?? new Set<string>();
       const plan = planHealEnrichmentPrepared(
         { frontmatter: meta, body },
-        isPrivateFrontmatter(meta) ? prepared : preparedOpen,
+        isPrivateFrontmatter(meta) || ofPrivateSkill(p.path) ? prepared : preparedOpen,
         own,
       );
       if (!plan.changed) continue;

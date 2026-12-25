@@ -795,10 +795,14 @@ class Step {
    * item whose input a private record now stands behind is a changed
    * input even when its text is the same: the successor is private, so no
    * executor is handed the text as shared. A device that does not hold
-   * the private partition cancels it.
+   * the private partition cancels it. With `applying`, an input that is only
+   * more private holds: the apply that follows writes as private, also over a
+   * shared note a pass left that stopped before its record. `known` is the
+   * fold to look a successor up in, when the caller holds a newer one.
    */
   recheck(
     item: DreamWorkItem,
+    options: { readonly applying?: boolean; readonly known?: DreamWorkState } = {},
   ):
     | { readonly status: "current" }
     | { readonly status: "cancelled"; readonly reason: string }
@@ -819,7 +823,9 @@ class Step {
       this.close(item, "cancelled", reason, null, "agent");
       return { status: "cancelled", reason };
     }
-    if (input.input_hash === item.body.input_hash && !madePrivate) return { status: "current" };
+    if (input.input_hash === item.body.input_hash && (!madePrivate || options.applying === true)) {
+      return { status: "current" };
+    }
     const identity = {
       operation: item.body.operation,
       subject: item.body.subject,
@@ -839,7 +845,7 @@ class Step {
     // queue again for what this step wrote, so closing many stale items
     // in one take costs one fold, not one per item. What this step wrote
     // as items is known by id.
-    const known = this.#state ?? this.#base();
+    const known = options.known ?? this.#state ?? this.#base();
     if (successor.id === item.id || known.items.get(successor.id)?.state === "closed") {
       for (let attempt = 1; ; attempt += 1) {
         const reopened = {
@@ -1482,12 +1488,21 @@ function answer(step: Step, input: AnswerInput, known?: DreamWorkItem): AnswerRe
 export interface ApplyResult {
   readonly applied: ReadonlyArray<string>;
   readonly failed: ReadonlyArray<{ readonly item: string; readonly reason: string }>;
+  /** Answers left out because their input changed or is gone, each with how its item was closed; absent when none was. */
+  readonly skipped?: ReadonlyArray<{
+    readonly item: string;
+    readonly status: "cancelled" | "superseded";
+  }>;
 }
 
 /**
- * Apply every accepted answer, in queue order, on the owner's device. A
- * pass hands over what it read of the session logs (`boardReads`), which
- * each apply finds in its context.
+ * Apply every accepted answer, in queue order, on the owner's device. The
+ * input of each item is reread right before its apply, under the lock that
+ * covers it: an answer over a changed or a vanished input closes its item and
+ * writes nothing, one over an input that cannot be read in full waits for the
+ * next call. A change takes no lock of the queue, so one that lands between
+ * the reread and the write is not seen. A pass hands over what it read of the
+ * session logs (`boardReads`), which each apply finds in its context.
  */
 export function applyAccepted(
   queue: DreamQueue,
@@ -1498,7 +1513,9 @@ export function applyAccepted(
     step.settle();
     const applied: string[] = [];
     const failed: Array<{ item: string; reason: string }> = [];
-    const state = step.fold();
+    const skipped: Array<{ item: string; status: "cancelled" | "superseded" }> = [];
+    let state = step.fold();
+    // The order as the call began: an item a recheck writes has no answer yet.
     for (const id of state.order) {
       const item = state.items.get(id)!;
       if (item.state !== "accepted" || item.answer === null) continue;
@@ -1510,6 +1527,16 @@ export function applyAccepted(
       // Topic planning applies these under its own lock.
       if (operation.appliedBy === "planning") continue;
       try {
+        if (operation.checksInputItself !== true) {
+          const checked = step.recheck(item, { applying: true, known: state });
+          if (checked.status === "unavailable") continue;
+          if (checked.status !== "current") {
+            skipped.push({ item: item.id, status: checked.status });
+            // What the closed item held back is judged on the queue without it.
+            state = step.fold();
+            continue;
+          }
+        }
         const effects = operation.apply(item, item.answer, {
           ...step.context,
           ...(boardReads !== undefined ? { boardReads } : {}),
@@ -1527,7 +1554,7 @@ export function applyAccepted(
         failed.push({ item: item.id, reason: err instanceof Error ? err.message : String(err) });
       }
     }
-    return { applied, failed };
+    return { applied, failed, ...(skipped.length > 0 ? { skipped } : {}) };
   });
 }
 

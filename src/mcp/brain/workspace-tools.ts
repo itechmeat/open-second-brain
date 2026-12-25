@@ -138,13 +138,25 @@ function toolBrainIntention(
 
 // ----- brain_trigger (Workspace Insight Suite) ------------------------------
 
-function triggerToJson(record: TriggerRecord): Record<string, unknown> {
+/** What a trigger about how a rule was used says of times and ages. */
+const USE_TIMES_RE = / for \d+ days \(last: [^)]*\)| \(\S+ to \S+\)/u;
+
+/**
+ * One stored trigger for this caller. Its words are written once, with the
+ * figures of the owner: below local reach they tell no time a rule was used
+ * or confirmed, since that use may stand beside a withheld page. A scan goes
+ * by the figures of the owner for every caller: it writes into the owner's own
+ * queue, where a rule in use must not be called unused.
+ */
+function triggerToJson(ctx: ServerContext, record: TriggerRecord): Record<string, unknown> {
+  const tellsUses = record.kind === "stale_claim" || record.kind === "batch_inflation";
+  const isLocal = contextReach(ctx) === TRANSPORT_REACH.local;
   return {
     id: record.id,
     kind: record.kind,
     status: record.effectiveStatus,
     urgency: record.urgency,
-    reason: record.reason,
+    reason: tellsUses && !isLocal ? record.reason.replace(USE_TIMES_RE, "") : record.reason,
     suggested_action: record.suggestedAction,
     source_artifacts: record.sourceArtifacts,
     cooldown_key: record.cooldownKey,
@@ -287,7 +299,9 @@ async function toolBrainTrigger(
     return {
       operation,
       candidates: result.candidates,
-      created: result.created.filter((r) => named(triggerRefs(r))).map(triggerToJson),
+      created: result.created
+        .filter((r) => named(triggerRefs(r)))
+        .map((r) => triggerToJson(ctx, r)),
       // A cooldown key is `<kind>:<artifact>:<artifact-or-action>` - it
       // is BUILT from the ids the candidate fired on, so a `skipped` row
       // names the same preferences a `created` one does. Split on the
@@ -324,7 +338,7 @@ async function toolBrainTrigger(
     // read and held nothing rather than that part of it was skipped.
     return {
       operation,
-      triggers: records.filter((r) => named(triggerRefs(r))).map(triggerToJson),
+      triggers: records.filter((r) => named(triggerRefs(r))).map((r) => triggerToJson(ctx, r)),
       unreadable: scan.unreadable.map(unreadableTriggerJson),
     };
   }
@@ -343,7 +357,7 @@ async function toolBrainTrigger(
       }
       return {
         operation,
-        trigger: triggerToJson(transitionTrigger(vault, id, operation, { now })),
+        trigger: triggerToJson(ctx, transitionTrigger(vault, id, operation, { now })),
       };
     } catch (err) {
       // One code for the whole transition refusal: a separate code for

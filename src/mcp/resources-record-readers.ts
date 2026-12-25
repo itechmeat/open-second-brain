@@ -8,15 +8,15 @@
 
 import { openRules } from "../core/rules/index.ts";
 import { logDayReader } from "../core/audit/log-days.ts";
-import { vaultRelative } from "../core/path-safety.ts";
 import { formatFrontmatter } from "../core/vault.ts";
 import { readFileSync } from "node:fs";
+import { join, posix } from "node:path";
 import { listLogMarkdownFiles } from "../core/brain/log-jsonl.ts";
-import { preferencePath, retiredPath, validateIsoDate, validateSlug } from "../core/brain/paths.ts";
+import { brainDirs, validateIsoDate, validateSlug } from "../core/brain/paths.ts";
 import { BRAIN_PREFERENCES_REL } from "../core/brain/path-constants.ts";
 import type { RecordReads, SearchRecordsGroup } from "../core/search/index.ts";
 import { type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
-import { logEntriesAtReach, recordRefs } from "../core/brain/log-events-at-reach.ts";
+import { logEntriesAtReach } from "../core/brain/log-events-at-reach.ts";
 import {
   parseLogDayFile,
   renderLogDayHeader,
@@ -24,11 +24,11 @@ import {
   type ParseLogDayResult,
 } from "../core/brain/log.ts";
 import type { BrainPreference, BrainRetired } from "../core/brain/types.ts";
-import { deliveryRelForBrainArtifact, signalDeliveryRel } from "./brain/reach-events.ts";
+import { type RecordDelivery, signalDeliveryRel } from "./brain/reach-events.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
-import { MIME_MARKDOWN, deliveryFor, readMarkdown } from "./resources-shared.ts";
+import { MIME_MARKDOWN, readMarkdown, recordDeliveryFor } from "./resources-shared.ts";
 
 /**
  * The record reads of the context. The query that takes them refuses a
@@ -38,22 +38,9 @@ function recordReadsOf(ctx: ResourceContext): RecordReads {
   return ctx.policy as ResourceContext["policy"] & RecordReads;
 }
 
-/**
- * The error a resource raises for something the caller may not see.
- *
- * Byte-identical to the one a genuinely ABSENT artifact produces
- * (`BrainNotFoundError`, rendered as `INTERNAL_ERROR` below), because a
- * distinguishable refusal is an existence oracle over exactly the
- * population the gate exists to hide - the same convention
- * `preferences-collect.ts` states for counts and `brain_search_expand`
- * already follows for a chunk id.
- */
-function notFound(
-  id: string,
-  { BrainNotFoundError }: Pick<SearchRecordsGroup, "BrainNotFoundError">,
-): MCPError {
-  return new MCPError(INTERNAL_ERROR, new BrainNotFoundError(id).message);
-}
+/** A shaped text of a record, its links judged below local reach. */
+const linksShown = (records: RecordDelivery["records"], text: string): string =>
+  records === null ? text : records.text(text);
 
 export async function readPreference(
   ctx: ResourceContext,
@@ -88,10 +75,6 @@ export async function readPreference(
   }
   const normalized =
     rawId.startsWith("pref-") || rawId.startsWith("ret-") ? rawId : `pref-${rawId}`;
-  // Asked before the page is parsed: a withheld page that fails to parse
-  // would otherwise answer with the parser's error, which names the page
-  // an absent id never could.
-  if (!view.refs.row(...recordRefs(normalized))) throw notFound(normalized, { BrainNotFoundError });
   let result;
   try {
     result = queryByPreference(ctx.vault, normalized, recordReadsOf(ctx), view.refs);
@@ -101,51 +84,30 @@ export async function readPreference(
     }
     throw err;
   }
-  // queryByPreference returns the parsed object but not its path; we
-  // re-derive the path from the resolved id so we can hand back the
-  // raw markdown body (the resource contract is "give me the file",
-  // not "give me a structured projection").
-  const resolvedId = result.preference.id;
-  const resolvedSlug = resolvedId.startsWith("pref-")
-    ? resolvedId.slice("pref-".length)
-    : resolvedId.slice("ret-".length);
-  const filePath = resolvedId.startsWith("pref-")
-    ? preferencePath(ctx.vault, resolvedSlug)
-    : retiredPath(ctx.vault, resolvedSlug);
-  // The whole file, `owner:` line and body prose included, is what this
-  // reader hands back - so the ownership question is asked before the
-  // read, not filtered out of the bytes afterwards.
-  //
-  // `normalized`, not `rawId`: the absent branch above rethrows what
-  // `queryByPreference` threw, and that names the NORMALISED id. This
-  // reader accepts the bare slug too, so echoing the raw one here made
-  // `o2b://preference/acme` answer "...for id 'acme'" when the page
-  // existed and was withheld, against "...for id 'pref-acme'" when it did
-  // not - the presence of the prefix a one-bit existence oracle over the
-  // whole reserved population.
-  // The path is asked beside the id: an id that ends like a file name can
-  // resolve to another page than the one returned here.
-  const fileRel = vaultRelative(filePath, ctx.vault);
-  if (!view.refs.visible(resolvedId) || !view.refs.visible(fileRel)) {
-    throw notFound(normalized, { BrainNotFoundError });
-  }
+  // The raw markdown of the page the rule was read from (the resource
+  // contract is "give me the file", not "give me a structured projection").
+  const { preference, evidence, readFrom } = result;
   // On a store-only machine the page is the one the fold rebuilds (task 2.10).
-  const stored = storeMemoryPageAt(ctx.vault, fileRel);
+  const stored = storeMemoryPageAt(ctx.vault, readFrom);
+  const { preferences, retired } = brainDirs(ctx.vault);
+  const folder = preference.kind === "brain-retired" ? retired : preferences;
   const file =
     stored === null
-      ? readMarkdown(uri, filePath)
+      ? readMarkdown(uri, join(folder, posix.basename(readFrom)))
       : { uri, mimeType: MIME_MARKDOWN, text: formatFrontmatter(...stored.read()) };
+  const { shape, records } = await recordDeliveryFor(ctx, view);
+  const text =
+    records === null
+      ? file.text
+      : records.page(file.text, preference, records.rule(preference, evidence));
   return {
     ...file,
     // The whole file - frontmatter and body - is the delivery
     // (delivery-trust, lane A): fenced at remote reach through the
     // binding, named for the page's own derived provenance; local keeps
-    // the bytes. The probe asks the RESOLVED page - the id the
-    // active-to-retired fallback answered - never the caller's spelling.
-    text: deliveryFor(ctx, view).shape(
-      file.text,
-      deliveryRelForBrainArtifact(ctx.vault, resolvedId),
-    ),
+    // the bytes. The probe asks the page that was read, never the caller's
+    // spelling nor the id the page declares.
+    text: linksShown(records, shape(text, readFrom)),
   };
 }
 
@@ -186,9 +148,18 @@ export async function readRuleTopic(
   // topic whose ONLY rule is one this caller may not see is reported as
   // a topic with no rule, not as a topic that refused - the renderer
   // already has that shape for a topic that never reached promotion.
+  const { shape, records } = await recordDeliveryFor(ctx, view);
+  const rule = result.preference;
   const scoped = Object.freeze({
     ...result,
-    signals: view.refs.keep(result.signals, (s) => [s.id, signalDeliveryRel(ctx.vault, s.id)]),
+    preference:
+      rule === null || records === null ? rule : records.rule(rule, result.all_log_events),
+    // The query takes a signal by reach alone; whose it is, is asked here, of
+    // the page it was read from and of the one its id names.
+    signals: view.refs.keep(result.signals, (s) => {
+      const named = signalDeliveryRel(ctx.vault, s.id);
+      return [result.readFrom.get(s), view.refs.pages?.hasPath(named) === true ? named : undefined];
+    }),
     all_log_events: logEntriesAtReach(view.refs, result.all_log_events),
   });
   // The synthesis is composed from spans shaped at the page each span
@@ -198,24 +169,24 @@ export async function readRuleTopic(
   // and the objection block under the page ITS text quotes, because the
   // strongest objection may quote an agent-authored counter-signal
   // whose page is not the page that decided the body's treatment.
-  const delivery = deliveryFor(ctx, view);
-  const preferenceRel = result.preference
-    ? deliveryRelForBrainArtifact(ctx.vault, result.preference.id)
-    : `${BRAIN_PREFERENCES_REL}/pref-${rawSlug}.md`;
+  const shaped = (text: string, rel: string): string => linksShown(records, shape(text, rel));
+  const preferenceRel =
+    (rule === null ? undefined : result.readFrom.get(rule)) ??
+    `${BRAIN_PREFERENCES_REL}/pref-${rawSlug}.md`;
   const objection = ruleTopicObjectionSection(ctx.vault, scoped);
   let text: string;
   if (objection.rel === null) {
     // The block quotes the governing preference itself (or no page at
     // all): one document, one probe. The trailing newline keeps the
     // unfenced bytes identical to the pre-shaping document.
-    text = delivery.shape(
+    text = shaped(
       `${renderRuleTopicMarkdown(rawSlug, scoped)}\n${objection.text}\n`,
       preferenceRel,
     );
   } else {
     text =
-      `${delivery.shape(renderRuleTopicMarkdown(rawSlug, scoped), preferenceRel)}\n` +
-      `${delivery.shape(objection.text, objection.rel)}\n`;
+      `${shaped(renderRuleTopicMarkdown(rawSlug, scoped), preferenceRel)}\n` +
+      `${shaped(objection.text, objection.rel)}\n`;
   }
   return { uri, mimeType: MIME_MARKDOWN, text };
 }
@@ -396,7 +367,7 @@ export function buildRuleTopicObjection(
     const n = negatives[0]!;
     return {
       sentence: `A recorded counter-signal (\`${n.id}\`) argues against this: "${n.principle}". Treat the preference as contested.`,
-      rel: signalDeliveryRel(vault, n.id),
+      rel: result.readFrom.get(n) ?? signalDeliveryRel(vault, n.id),
     };
   }
   if (pref) {

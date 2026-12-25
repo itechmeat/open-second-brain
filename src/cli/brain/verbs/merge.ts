@@ -14,6 +14,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
     vault: { type: "string" },
     "dry-run": { type: "boolean" },
     force: { type: "boolean" },
+    "drop-details": { type: "boolean" },
     agent: { type: "string" },
     json: { type: "boolean" },
   });
@@ -24,6 +25,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
   const agent = resolveBrainAgent(flags, config);
   const dryRun = flags["dry-run"] === true;
   const force = flags["force"] === true;
+  const dropDetails = flags["drop-details"] === true;
   const wantJson = flags["json"] === true;
   const policy = await openRulePolicy();
 
@@ -36,6 +38,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
       agentName: agent,
       dryRun: true,
       bypassEntityGuard: force,
+      dropDetails,
       platformDirsEnv: processDirsEnv(),
     });
   } catch (exc) {
@@ -43,6 +46,8 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
     return fail(`brain merge: failed to plan merge: ${(exc as Error).message ?? exc}`);
   }
 
+  const droppedLines = ({ dropped_details }: typeof plan): string[] =>
+    dropped_details.length > 0 ? [`  dropped details: ${dropped_details.join(", ")}`] : [];
   const planLines = [
     `merge plan:`,
     `  keep: ${plan.keep_id}`,
@@ -52,6 +57,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
     `  applied_sum: ${plan.applied_sum}`,
     `  violated_sum: ${plan.violated_sum}`,
     `  last_evidence_at: ${plan.last_evidence_at ?? "—"}`,
+    ...droppedLines(plan),
   ];
 
   if (dryRun) {
@@ -82,13 +88,17 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
     }
   }
 
+  // What was merged, not what was previewed: a rule may have changed while the
+  // question stood.
+  let merged: typeof plan;
   try {
-    rules.mergePreferences(vault, keepId, dropId, {
+    merged = rules.mergePreferences(vault, keepId, dropId, {
       policy,
       configPath: defaultConfigPath(),
       now: new Date(),
       agentName: agent,
       bypassEntityGuard: force,
+      dropDetails,
       platformDirsEnv: processDirsEnv(),
     });
   } catch (exc) {
@@ -97,9 +107,10 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
   }
 
   if (wantJson) {
-    okJson({ merged: true, plan });
+    okJson({ merged: true, plan: merged });
   } else {
-    ok(`merged: ${plan.drop_id} → ${plan.keep_id} (retired as merged-into)`);
+    ok(`merged: ${merged.drop_id} → ${merged.keep_id} (retired as merged-into)`);
+    for (const line of droppedLines(merged)) ok(line);
   }
   return 0;
 }

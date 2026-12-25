@@ -16,6 +16,10 @@
  * level does NOT bypass them — it only skips the interactive
  * confirmation prompt.
  *
+ * The principle of `drop` leaves the live rules, so a merge that would
+ * take a number, a date or a name with it is refused as `details-lost`
+ * and names them ({@link missingDetails}); `dropDetails` accepts it.
+ *
  * No snapshot is created. Merge is point-precise (one keep, one
  * drop). Roll-back: copy `Brain/retired/ret-<drop>.md` back to
  * `Brain/preferences/pref-<drop>.md`, rerun `o2b brain dream` to
@@ -36,6 +40,12 @@ import {
 } from "../store/dual-write-records.ts";
 import { citationsNamePrivatePage } from "../store/reference-privacy.ts";
 import { storeWrite } from "../store/store-write.ts";
+import {
+  PRIVATE_CLOSE_TAG_RE,
+  PRIVATE_OPEN_TAG_RE,
+  redactRawOutput,
+  stripPrivateRegions,
+} from "../redactor.ts";
 
 import { regenerateActiveQuiet } from "./active.ts";
 import { preferencesStoreOnly, storePreferenceEntry } from "./preference-store.ts";
@@ -73,7 +83,8 @@ export type BrainMergeErrorCode =
   | "scope-mismatch"
   | "pin-parity"
   | "unsupported-status"
-  | "entity-guard";
+  | "entity-guard"
+  | "details-lost";
 
 export class BrainMergeError extends Error {
   readonly code: BrainMergeErrorCode;
@@ -102,6 +113,13 @@ export interface MergeOptions {
    * about different people/orgs into one preference.
    */
   readonly bypassEntityGuard?: boolean;
+  /**
+   * Accept that numbers, dates and names of the dropped rule which the
+   * kept one lacks leave the live rules: the plan and the log event name
+   * them. The CLI maps `--drop-details` here; the bypass of the entity
+   * guard does not imply it.
+   */
+  readonly dropDetails?: boolean;
 }
 
 export interface MergePlan {
@@ -114,6 +132,8 @@ export interface MergePlan {
   readonly violated_sum: number;
   readonly last_evidence_at: string | null;
   readonly retired_path: string;
+  /** Numbers, dates and names of the dropped rule the kept one lacks, accepted by the caller. */
+  readonly dropped_details: ReadonlyArray<string>;
 }
 
 /**
@@ -257,10 +277,28 @@ export function mergePreferences(
     }
   }
 
+  const dropped_details = missingDetails(keep.principle, drop.principle);
+  if (dropped_details.length > 0) {
+    // Below local reach a private rule's words stay out of the answer, and
+    // who cannot read what is lost cannot accept the loss.
+    if (privateWithheld() && isPrivatePreference(vault, dropSlug)) {
+      throw new LaneEntryWithheldError();
+    }
+    if (opts.dropDetails !== true) {
+      throw new BrainMergeError(
+        "details-lost",
+        `the kept rule '${keepId}' does not hold ${dropped_details
+          .map((detail) => (detail === PRIVATE_DETAIL ? detail : `'${detail}'`))
+          .join(", ")} of '${dropId}';` +
+          " put what is missing into it first, or pass --drop-details to leave it out",
+      );
+    }
+  }
+
   // The page of an open keep takes over no signal that is private: its link
   // names it. The retired drop still lists them all. Once switched no page is
   // written, and the records of the merge go where their references belong.
-  const keepOpen = !storeOnly && !isPrivatePageFile(keepPath);
+  const keepOpen = !storeOnly && !isPrivatePageFile(keepPath, vault);
   const merged_evidenced_by = mergeEvidencedBy(
     keep.evidenced_by,
     keepOpen
@@ -318,6 +356,7 @@ export function mergePreferences(
     retired_path: storeOnly
       ? `ret-${dropSlug}`
       : join(brainDirs(vault).retired, `ret-${dropSlug}.md`),
+    dropped_details,
   });
 
   if (dryRun) return plan;
@@ -449,7 +488,7 @@ export function mergePreferences(
         private: () =>
           (storeOnly
             ? (storePreferenceEntry(keepSlug)?.private ?? true)
-            : isPrivatePageFile(keepPath)) || isPrivatePreference(vault, dropSlug),
+            : isPrivatePageFile(keepPath, vault)) || isPrivatePreference(vault, dropSlug),
       },
       { now },
     );
@@ -464,11 +503,13 @@ export function mergePreferences(
       timestamp: isoSecondAt({ nowMs: now.getTime() }),
       eventType: BRAIN_LOG_EVENT_KIND.merge,
       body: {
-        keep: renderPrefLink({ id: keep.id, principle: keep.principle }),
-        drop: renderPrefLink({ id: drop.id, principle: drop.principle }),
+        // The log reaches further than what the rules hide.
+        keep: renderPrefLink({ id: keep.id, principle: shownText(keep.principle) }),
+        drop: renderPrefLink({ id: drop.id, principle: shownText(drop.principle) }),
         signal_union: `${merged_evidenced_by.length} (was ${keep.evidenced_by.length}, ${drop.evidenced_by.length})`,
         applied_sum: `${applied_sum} (was ${keepCounts.applied}, ${dropCounts.applied})`,
         violated_sum: `${violated_sum} (was ${keepCounts.violated}, ${dropCounts.violated})`,
+        ...(dropped_details.length > 0 ? { dropped_details: dropped_details.join("; ") } : {}),
         agent: opts.agentName ?? "unknown",
       },
     },
@@ -515,4 +556,189 @@ function maxIso(a: string | null, b: string | null): string | null {
 
 function isMergeableStatus(status: string): boolean {
   return status === "confirmed" || status === "quarantine";
+}
+
+// --- what a merge would lose -----------------------------------------------
+//
+// The dates written in digits, the numbers and the names of two or more
+// capitalised words. The reader holds no list of months, units or words, so it
+// reads every language the same way. What it cannot tell apart it reports: a
+// refusal names the detail and can be accepted, a silent loss is found by
+// nobody. It stands here and not in a file of its own, because every command
+// that loads the merge would load one file more.
+
+/**
+ * Digits with one separator of thousands, the same throughout, and a decimal
+ * part behind the other mark: `5,000`, `1'234'567`, `1,234.50`, `1 234,50`.
+ */
+const GROUPED = String.raw`(?<![\p{Nd}.,:])\p{Nd}{1,3}([,'_ ])\p{Nd}{3}(?:\1\p{Nd}{3})*(?!\p{Nd})(?:(?!\1)[.,]\p{Nd}+)?`;
+
+/** Digits as written, with what joins them inside one figure: `1.5.0`, `1,5`, `10:30`, `.5`. */
+const PLAIN = String.raw`(?:(?<![\p{L}\p{M}\p{N}.])\.)?\p{Nd}+(?:[.,:]\p{Nd}+)*`;
+
+/** A minus at the start of a figure; between two words or figures it is a dash. */
+const MINUS = String.raw`(?:(?<=^|[\s(\[{=<>≤≥~"':;,/|])-)?`;
+
+const NUMBER = new RegExp(`${MINUS}(?:${GROUPED}|${PLAIN})`, "gu");
+
+/** A date in digits, the year first or last, one separator throughout. */
+const DATE =
+  /(?<!\p{Nd}|\p{Nd}[-/.])(?:\p{Nd}{4}([-/.])\p{Nd}{1,2}\1\p{Nd}{1,2}|\p{Nd}{1,2}([-/.])\p{Nd}{1,2}\2(?:\p{Nd}{4}|\p{Nd}{2}))(?![-/.]?\p{Nd})/gu;
+
+const WORD_SOURCE = String.raw`[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*`;
+const WORD = new RegExp(WORD_SOURCE, "gu");
+
+const NOT_IN_A_WORD = String.raw`(?<![\p{L}\p{M}\p{N}])`;
+const CAPITALISED = String.raw`(?=[\p{Lu}\p{Lt}])${WORD_SOURCE}`;
+/** The dot after an initial, as in `Ada K. Lovelace`. */
+const INITIAL_DOT = String.raw`(?:(?<=${NOT_IN_A_WORD}\p{Lu})\.)?`;
+/** Two or more capitalised words in a row, on one line. */
+const NAME = new RegExp(
+  String.raw`${NOT_IN_A_WORD}${CAPITALISED}(?:${INITIAL_DOT}[^\S\n]+${CAPITALISED})+`,
+  "gu",
+);
+
+/**
+ * Whether the word at `at` is the first of a sentence or a list item. A colon
+ * starts none: behind `Region:` the first word belongs to the name.
+ */
+function startsSentence(text: string, at: number): boolean {
+  // Step by step and no pattern over the whole text before `at`: a long run of
+  // dots would be read again from each of its dots, for every name behind it.
+  for (let end = at; end > 0;) {
+    const char = String.fromCodePoint(text.codePointAt(end - 2) ?? 0);
+    const before = char.length === 2 ? char : text[end - 1]!;
+    if (/[.!?\n]/.test(before)) return true;
+    if (!/[\s\p{P}\p{S}]/u.test(before)) return false;
+    end -= before.length;
+  }
+  return true;
+}
+
+/** What stands for the missing details of a private region or a secret. */
+const PRIVATE_DETAIL = "a private detail";
+
+interface Reading {
+  readonly dates: ReadonlySet<string>;
+  readonly numbers: ReadonlySet<string>;
+  /** Every word in lower case, one space around each. */
+  readonly words: string;
+}
+
+interface Detail {
+  /** Where it stands in its text. */
+  readonly at: number;
+  /** As its text writes it, for the person who reads the refusal. */
+  readonly written: string;
+  /** What {@link heldBy} looks for: two details with one key are held by the same texts. */
+  readonly key: string;
+  readonly heldBy: (other: Reading) => boolean;
+}
+
+/** One spelling of wide digits, narrow spaces, composed letters, apostrophes and the minus. */
+function normalised(text: string): string {
+  return text.normalize("NFKC").replaceAll("\u2019", "'").replaceAll("\u2212", "-");
+}
+
+/** The words in lower case, without the ending of a possessive. */
+function wordsOf(text: string): string[] {
+  return [...text.matchAll(WORD)].map((match) => match[0].toLowerCase().replace(/'s$/, ""));
+}
+
+/**
+ * Whether `words` of {@link Reading} hold `name` at word limits. A name can
+ * start behind an apostrophe (`d'Ada Lovelace`), and behind a hyphen when the
+ * dropped rule writes it so; one that a hyphen makes longer (`Mary Smith-Jones`,
+ * `Anne-Marie Smith`) is another name.
+ */
+function holdsName(words: string, name: ReadonlyArray<string>, behindHyphen: boolean): boolean {
+  const starts = behindHyphen ? [" ", "'", "-"] : [" ", "'"];
+  return starts.some((before) => words.includes(`${before}${name.join(" ")} `));
+}
+
+/** `1,234.50` as `1234.50` and `.5` as `0.5`; any other figure as written. */
+function numberKey(match: RegExpMatchArray): string {
+  const figure = match[1] === undefined ? match[0] : match[0].replaceAll(match[1], "");
+  return figure.replace(/^(-?)\./, "$10.");
+}
+
+/** The text with its dates blanked in place, so their parts are not read as numbers. */
+function withoutDates(text: string): string {
+  return text.replace(DATE, (date) => "\n".repeat(date.length));
+}
+
+const PRIVATE_TAG = new RegExp(
+  `${PRIVATE_OPEN_TAG_RE.source}|${PRIVATE_CLOSE_TAG_RE.source}`,
+  "gi",
+);
+
+/** The text with the tags of its private regions blanked in place; they are no words of the rule. */
+function withoutTags(text: string): string {
+  // An open tag without its `>` runs up to the next `<`, over words of the rule.
+  return text.replace(PRIVATE_TAG, (tag) =>
+    tag.endsWith(">") ? " ".repeat(tag.length) : tag.replace(/^<private/i, " ".repeat(8)),
+  );
+}
+
+function readingOf(text: string): Reading {
+  return {
+    dates: new Set([...text.matchAll(DATE)].map((match) => match[0])),
+    numbers: new Set([...withoutDates(text).matchAll(NUMBER)].map(numberKey)),
+    words: ` ${wordsOf(text).join(" ")} `,
+  };
+}
+
+/** The text as every reader may see it: without its private regions and its secrets. */
+function shownText(text: string): string {
+  return redactRawOutput(stripPrivateRegions(text), {
+    redactVendorTokens: true,
+    redactUrlCredentials: true,
+  });
+}
+
+function detailsOf(text: string): Detail[] {
+  const found: Detail[] = [];
+  const add = (match: RegExpExecArray, key: string, heldBy: Detail["heldBy"]): void => {
+    found.push({ at: match.index, written: match[0], key, heldBy });
+  };
+  for (const match of text.matchAll(DATE)) {
+    add(match, `date ${match[0]}`, (other) => other.dates.has(match[0]));
+  }
+  for (const match of withoutDates(text).matchAll(NUMBER)) {
+    const key = numberKey(match);
+    add(match, `number ${key}`, (other) => other.numbers.has(key));
+  }
+  for (const match of text.matchAll(NAME)) {
+    const words = wordsOf(match[0]);
+    // A hyphen that joins two words; a dash or a list marker is none.
+    const before = text.slice(Math.max(0, match.index - 3), match.index);
+    const behindHyphen = /[\p{L}\p{M}\p{N}]-$/u.test(before);
+    // An ordinary word has a capital at the start of a sentence, so there the
+    // first one may be missing.
+    const least = startsSentence(text, match.index) ? words.slice(1) : words;
+    add(match, `name ${behindHyphen} ${least.join(" ")}`, (other) =>
+      holdsName(other.words, least, behindHyphen),
+    );
+  }
+  return found.toSorted((a, b) => a.at - b.at);
+}
+
+/**
+ * The dates, numbers and names of `dropped` that `kept` does not hold, each
+ * once, as written and in the order they stand. Letter case, white space,
+ * separators of thousands and the order of the details make no difference. What
+ * is missing of a private region or a secret is said without its words, because
+ * the answer and the log reach further than those do.
+ */
+function missingDetails(kept: string, dropped: string): ReadonlyArray<string> {
+  const open = readingOf(normalised(shownText(kept)));
+  const whole = readingOf(withoutTags(normalised(kept)));
+  const shown = detailsOf(normalised(shownText(dropped)));
+  const readable = new Set(shown.map((detail) => detail.key));
+  // A detail everyone could read is held only where everyone still reads it.
+  const missing = shown.filter((detail) => !detail.heldBy(open)).map((detail) => detail.written);
+  const hidden = detailsOf(withoutTags(normalised(dropped))).some(
+    ({ key, heldBy }) => !readable.has(key) && !heldBy(whole),
+  );
+  return [...new Set(missing), ...(hidden ? [PRIVATE_DETAIL] : [])];
 }

@@ -796,6 +796,22 @@ const DREAM_OWNER_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
   ["dream-owner", "releaseSound-unread", "witness", "releaseUnreadUnreached", 10, "FAIL", "FAIL"],
 ];
 
+const DREAM_QUEUE_PROTOCOL = "dream-queue";
+
+/** The 10 late answer checks (`verification/dream-queue/checks.json`) as the runner reports them. */
+const DREAM_QUEUE_ROWS: ReadonlyArray<ReadonlyArray<string | number>> = [
+  ["dream-queue", "applyFresh", "invariant", "applyFresh", 10, "PASS", "PASS"],
+  ["dream-queue", "applyFresh-control", "control", "applyFresh", 10, "FAIL", "FAIL"],
+  ["dream-queue", "applyFresh-witness", "witness", "goneAtApplyUnreached", 10, "FAIL", "FAIL"],
+  ["dream-queue", "applyFresh-between", "witness", "removedBetweenUnreached", 10, "FAIL", "FAIL"],
+  ["dream-queue", "applyOnce", "invariant", "applyOnce", 10, "PASS", "PASS"],
+  ["dream-queue", "applyOnce-control", "control", "applyOnce", 10, "FAIL", "FAIL"],
+  ["dream-queue", "applyOnce-witness", "witness", "finishedAgainUnreached", 10, "FAIL", "FAIL"],
+  ["dream-queue", "privateNote", "invariant", "privateNote", 10, "PASS", "PASS"],
+  ["dream-queue", "privateNote-control", "control", "privateNote", 10, "FAIL", "FAIL"],
+  ["dream-queue", "privateNote-witness", "witness", "sharedBeforeUnreached", 10, "FAIL", "FAIL"],
+];
+
 /** The protocol of the secret custody model. */
 const SECRET_CUSTODY_PROTOCOL = "secret-custody";
 
@@ -923,6 +939,7 @@ function discoveryMismatch(
       ? SAMPLE_ROWS
       : [
           ...DREAM_OWNER_ROWS,
+          ...DREAM_QUEUE_ROWS,
           ...PULSE_MATRIX_ROWS,
           ...RULE_LIFECYCLE_ROWS,
           ...SAMPLE_ROWS,
@@ -944,7 +961,7 @@ describe("the real sample", () => {
       readFileSync(join(REPO_ROOT, "verification", "sample", name), "utf8"),
     ]);
 
-  test("all protocols give the dream owner, pulse, rule lifecycle, sample, secret custody, settlement report, store append and store migration checks in name order, --only sample the sample alone", async () => {
+  test("all protocols give the dream owner, dream queue, pulse, rule lifecycle, sample, secret custody, settlement report, store append and store migration checks in name order, --only sample the sample alone", async () => {
     for (const only of [null, SAMPLE_PROTOCOL] as const) {
       const result = await run(only === null ? [] : ["--only", only], REPO_ROOT);
       expect(result.exitCode).toBe(0);
@@ -966,6 +983,7 @@ describe("the real sample", () => {
     for (const protocol of [
       RULE_LIFECYCLE_PROTOCOL,
       DREAM_OWNER_PROTOCOL,
+      DREAM_QUEUE_PROTOCOL,
       SECRET_CUSTODY_PROTOCOL,
       SETTLEMENT_REPORT_PROTOCOL,
     ]) {

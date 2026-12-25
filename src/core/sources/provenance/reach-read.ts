@@ -12,18 +12,23 @@ import { isAbsolute, join } from "node:path";
 
 import {
   declaredNoteIds,
+  insideWithheldSkill,
   listVaultNotePaths,
   parseFrontmatterWithNotices,
   quotedNotes,
   quotesReadable,
   restatedNote,
+  rewrittenSkillOpen,
 } from "../../vault.ts";
+import { resolveSkillsDir } from "../../config.ts";
+import { machineStateLocation } from "../../state/machine-state.ts";
 import { privateRegionSpans } from "../../redactor.ts";
 import { pathIsInside, posixRel } from "../../path-safety.ts";
 import {
   isBrainLogRel,
   isCompiledDigestRel,
   isGeneratedListRel,
+  SWITCHED_SKILLS_DIR,
 } from "../../brain/path-constants.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
@@ -269,7 +274,8 @@ const FRONTMATTER_CACHE_SITE = "search.result-filters";
  * A page is judged by the notes it quotes or restates as well
  * ({@link quotedNotesReadable}): a tension, a pledge, a distillation, an
  * ingest summary; unless `asksQuotes` says that the caller asks
- * about them itself.
+ * about them itself. Below local reach a page of a skill, or a rewrite of one,
+ * is judged by that skill too ({@link skillKeepsPage}).
  */
 export function isPathReadableAtReach(
   vault: string | null,
@@ -288,8 +294,53 @@ export function isPathReadableAtReach(
   return (
     isRemotelyReadable(tags, reach) &&
     isRemotelyReadable(indexedTags, reach) &&
+    (reach === TRANSPORT_REACH.local ||
+      !skillKeepsPage(vault, path, entry.meta, frontmatterCache)) &&
     (asksQuotes || quotedNotesReadable(vault, entry.meta, reach, frontmatterCache))
   );
+}
+
+/** The skill folders of a vault as one call judged them (one cache), by vault. */
+const SKILL_FOLDERS = new WeakMap<FrontmatterCache, Map<string, (rel: string) => boolean>>();
+
+/**
+ * Whether a skill withheld from a reader on another machine keeps the page at
+ * `path` with it: the page lies in that skill's folder, or is a staged rewrite
+ * of it. Neither says so itself.
+ */
+function skillKeepsPage(
+  vault: string | null,
+  path: string,
+  meta: FrontmatterMap,
+  cache: FrontmatterCache,
+): boolean {
+  if (!rewriteShown(vault, meta)) return true;
+  if (vault === null) return false;
+  let byVault = SKILL_FOLDERS.get(cache);
+  if (byVault === undefined) {
+    byVault = new Map();
+    SKILL_FOLDERS.set(cache, byVault);
+  }
+  let inside = byVault.get(vault);
+  if (inside === undefined) {
+    inside = insideWithheldSkill(vault);
+    byVault.set(vault, inside);
+  }
+  return inside(join(vault, path));
+}
+
+/**
+ * {@link rewrittenSkillOpen} for the skills of this machine: those of the vault
+ * (of the device with none) and those of the configured `skills_dir`.
+ */
+export function rewriteShown(vault: string | null, meta: FrontmatterMap): boolean {
+  return rewrittenSkillOpen(vault, meta, () => {
+    const configured = resolveSkillsDir();
+    return [
+      ...(configured === null ? [] : [configured]),
+      ...(vault === null ? [join(machineStateLocation(null).root, SWITCHED_SKILLS_DIR)] : []),
+    ];
+  });
 }
 
 /**
@@ -374,8 +425,9 @@ function givesQuotes(vault: string, path: string, cache: FrontmatterCache): bool
  *
  * `leavesMachine` says that the model runs on another machine, which is what
  * is assumed of a caller that does not say: a page whose visibility cannot be
- * told is `null` then, the notes it repeats are held to the same, and so is a
- * page the product compiles from notes it does not mark ({@link namesNotesUnsaid}).
+ * told is `null` then, the notes it repeats are held to the same, and so are a
+ * page the product compiles from notes it does not mark ({@link namesNotesUnsaid})
+ * and a page a withheld skill keeps ({@link skillKeepsPage}).
  */
 export function sendableVisibility(
   vault: string | null,
@@ -391,12 +443,13 @@ export function sendableVisibility(
   if (!leavesMachine) return plainVisibilityTokens(entry.meta);
   const text = pageTextAt(vault, path, cache);
   if (text === null || declaresVisibilityUnclearly(text)) return null;
+  if (skillKeepsPage(vault, path, entry.meta, cache)) return null;
   return remoteDenyVisibilityTokens(entry.meta);
 }
 
 /**
  * Whether the page at `path` is open to a remote reader by what it says of
- * itself and by the notes it repeats, whatever kind of page it is. For a caller
+ * itself, by its skill and by the notes it repeats, whatever kind of page it is. For a caller
  * that answers for the rows of a list the product writes
  * ({@link isPathReadableAtReach} withholds the page whole).
  */
@@ -409,6 +462,7 @@ export function ownWordsReadable(
   return (
     !entry.unreadable &&
     isRemotelyReadable(remoteDenyVisibilityTokens(entry.meta), TRANSPORT_REACH.remote) &&
+    !skillKeepsPage(vault, path, entry.meta, cache) &&
     quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache)
   );
 }

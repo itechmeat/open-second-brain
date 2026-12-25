@@ -299,7 +299,7 @@ export function assertUnsettledFileAtReach(
   absolute: string,
   target?: SessionTarget,
 ): void {
-  if (!leftFileWithheld(absolute)) return;
+  if (!leftFileWithheld(vault, absolute)) return;
   if ((target ?? sessionTargetAt(vault, absolute)).kind === "unsettled") {
     throw new LaneEntryWithheldError();
   }

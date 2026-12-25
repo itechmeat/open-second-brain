@@ -28,6 +28,7 @@ import {
   redactRawOutput,
   stripPrivateAfterCodes,
   stripSignInSecrets,
+  type TextPlace,
 } from "../../redactor.ts";
 import { countChunkTokens } from "../../text/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
@@ -211,10 +212,7 @@ function utf8Length(text: string): number {
 
 type Records = string[][];
 /** Where a field stands in the parsed text, its quotes included. */
-interface FieldSpan {
-  readonly start: number;
-  readonly end: number;
-}
+type FieldSpan = TextPlace;
 /** A quote that never closes leaves the records before the open one and the place where that one starts. */
 type ParseOutcome =
   | { readonly ok: true; readonly records: Records }
@@ -232,7 +230,8 @@ type ParseOutcome =
  * literal quote, delimiters and line breaks are literal), text after the
  * closing quote is appended literally, and a bare `"` elsewhere is kept.
  * Stops after `maxRecords` records. With `spans`, the place of each field
- * is pushed there, record by record. Linear in the input.
+ * is pushed there, record by record, and last the fields that ended before a
+ * quote that never closes. Linear in the input.
  */
 function parseRecords(
   text: string,
@@ -301,7 +300,10 @@ function parseRecords(
     }
     i += 1;
   }
-  if (inQuotes) return { ok: false, record: records.length + 1, records, start: recordStart };
+  if (inQuotes) {
+    spans?.push(recordSpans);
+    return { ok: false, record: records.length + 1, records, start: recordStart };
+  }
   if (recordStarted && records.length < maxRecords) endRecord();
   return { ok: true, records };
 }
@@ -624,6 +626,55 @@ function placedRecords(text: string, delimiter: string, csv: boolean): PlacedRec
 }
 
 /**
+ * The place of a cell without its quotes, since a code may have to end the
+ * text it is in; text may follow the closing quote.
+ */
+function insideQuotes(text: string, span: FieldSpan, csv: boolean): FieldSpan {
+  const close = csv && text[span.start] === QUOTE ? text.lastIndexOf(QUOTE, span.end - 1) : -1;
+  return close > span.start ? { start: span.start + 1, end: close } : span;
+}
+
+/**
+ * The text of the CSV or TSV source at `path` without its private regions and
+ * the one-time codes whose words may stand in one ({@link
+ * stripPrivateAfterCodes}). `tableStart` says where the table begins in the
+ * text without its regions.
+ */
+export function visibleTableText(
+  path: string,
+  text: string,
+  tableStart: (visible: string) => number = () => 0,
+): string {
+  const csv = tableFormatOf(path) === SOURCE_FORMAT.csv;
+  return stripPrivateAfterCodes(text, (visible) => {
+    const from = tableStart(visible);
+    const table = visible.slice(from);
+    const delimiter = DELIMITER_CHAR[csv ? csvDelimiter(table) : TABLE_DELIMITER.tab];
+    const spans: FieldSpan[][] = [];
+    parseRecords(table, delimiter, csv, Number.POSITIVE_INFINITY, spans);
+    return spans.flat().map((span) => {
+      const { start, end } = insideQuotes(table, span, csv);
+      return { start: from + start, end: from + end };
+    });
+  });
+}
+
+/** `text` with the one-time codes and login links out of every cell its quoted reading finished. */
+function withoutSignInCells(text: string, delimiter: string, csv: boolean): string {
+  const spans: FieldSpan[][] = [];
+  parseRecords(text, delimiter, csv, Number.POSITIVE_INFINITY, spans);
+  const out: string[] = [];
+  let copied = 0;
+  for (const span of spans.flat()) {
+    const { start, end } = insideQuotes(text, span, csv);
+    out.push(text.slice(copied, start), stripSignInSecrets(text.slice(start, end)));
+    copied = end;
+  }
+  out.push(text.slice(copied));
+  return out.join("");
+}
+
+/**
  * The text of the CSV or TSV source at `path` with the cells that hold a
  * credential by their name replaced: the value of a setting named as one,
  * and the column headed as one, with the cells past the header under a last
@@ -631,11 +682,17 @@ function placedRecords(text: string, delimiter: string, csv: boolean): PlacedRec
  * quoting and line ends included. Private regions are expected to be taken
  * out already.
  */
-export function hideTableCredentials(path: string, text: string): string {
-  const format = tableFormatOf(path);
-  const csv = format === SOURCE_FORMAT.csv;
-  const delimiter = DELIMITER_CHAR[csv ? csvDelimiter(text) : TABLE_DELIMITER.tab];
-  const readings = placedRecords(text, delimiter, csv);
+export function hideTableCredentials(path: string, given: string): string {
+  const csv = tableFormatOf(path) === SOURCE_FORMAT.csv;
+  const delimiter = DELIMITER_CHAR[csv ? csvDelimiter(given) : TABLE_DELIMITER.tab];
+  let text = given;
+  let readings = placedRecords(text, delimiter, csv);
+  if (readings.length > 1) {
+    // The two readings part the text at different places, so the cells that
+    // ended before the quote lose their codes in a pass of its own.
+    text = withoutSignInCells(text, delimiter, csv);
+    readings = placedRecords(text, delimiter, csv);
+  }
   const first = readings.find(({ records }) => records.length > 0)?.records[0];
   if (first === undefined) return text;
   const layout = settingsLayout(first);
@@ -661,13 +718,10 @@ export function hideTableCredentials(path: string, text: string): string {
         if (holdsValue(column) || heading === "credential" || hidesValue(heading, cell)) {
           edits.push({ span, text: REDACTION_PLACEHOLDER });
         } else if (readings.length === 1) {
-          // Without its quotes, since a code may have to end the text it is
-          // in; text may follow the closing quote.
-          const close = csv && text[span.start] === '"' ? text.lastIndexOf('"', span.end - 1) : -1;
-          const inner = close > span.start ? { start: span.start + 1, end: close } : span;
-          const given = text.slice(inner.start, inner.end);
-          const kept = stripSignInSecrets(given);
-          if (kept !== given) edits.push({ span: inner, text: kept });
+          const inner = insideQuotes(text, span, csv);
+          const words = text.slice(inner.start, inner.end);
+          const kept = stripSignInSecrets(words);
+          if (kept !== words) edits.push({ span: inner, text: kept });
         }
       }
     }
@@ -818,7 +872,7 @@ export function tableNote(path: string, bytes: Uint8Array): TableNoteResult {
   // region that spans records hides every row between its tags, not only
   // the cells that hold a tag. The codes go first: a region can hold the words
   // that name one.
-  text = stripPrivateAfterCodes(text);
+  text = visibleTableText(path, text);
 
   const delimiter = format === SOURCE_FORMAT.tsv ? TABLE_DELIMITER.tab : csvDelimiter(text);
   const parsed = parseRecords(text, DELIMITER_CHAR[delimiter], format === SOURCE_FORMAT.csv);

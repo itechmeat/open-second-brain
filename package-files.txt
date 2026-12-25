@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9781823 bytes
-# Maximum unpacked size: 33691954 bytes
+# Maximum packed size: 9838985 bytes
+# Maximum unpacked size: 33881732 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -944,6 +944,7 @@ src/core/claims/entities/index-builder.ts
 src/core/claims/entities/label-hygiene.ts
 src/core/claims/entities/lexicon.ts
 src/core/claims/entities/locked-write.ts
+src/core/claims/entities/not-same.ts
 src/core/claims/entities/page-merge.ts
 src/core/claims/entities/page-privacy.ts
 src/core/claims/entities/page-scope.ts
@@ -2359,6 +2360,7 @@ src/mcp/brain/recall-outcome-tools.ts
 src/mcp/brain/recall-session-tools.ts
 src/mcp/brain/recall-tools.ts
 src/mcp/brain/receipt-tools.ts
+src/mcp/brain/record-at-reach.ts
 src/mcp/brain/research-tools.ts
 src/mcp/brain/retrieval-plan-pack.ts
 src/mcp/brain/review-tools.ts

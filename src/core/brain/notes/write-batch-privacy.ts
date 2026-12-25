@@ -25,8 +25,8 @@
  *    that would be refused cannot be judged and counts as private;
  *  - `append_log_line`: the note event's own verdict (`brainNotePrivacy`);
  *  - `create_note`: the frontmatter it creates reserves the page as
- *    private, or its frontmatter or content names a private page or
- *    carries a region;
+ *    private, the page is one of a private skill, or its frontmatter or
+ *    content names a private page or carries a region;
  *  - `update_note`, `append_note`: the page it changes is private or
  *    cannot be judged (missing, unreadable, outside the vault), the
  *    frontmatter an update merges reserves it, or the text it writes names
@@ -40,7 +40,7 @@ import type { NoteEvidencePrivacyPolicy, NoteTargetPolicy } from "./note-walk.ts
 import { type PlatformDirsEnv, requirePolicyOperations } from "../../paths/index.ts";
 import { existsSync } from "node:fs";
 
-import { isPrivateFrontmatter, isPrivatePageFile } from "../../store/dual-write-records.ts";
+import { fieldsReserve, isPrivatePageFile } from "../../store/dual-write-records.ts";
 import {
   callerInput,
   opaqueFields,
@@ -50,6 +50,7 @@ import {
   type PrivacyVerdict,
 } from "../../store/operation-privacy.ts";
 import type { AppendApplyEvidenceInput } from "../../rules/index.ts";
+import { insideWithheldSkill, parseFrontmatter } from "../../vault.ts";
 import { brainNotePrivacy } from "./note.ts";
 import { NOTE_TARGET_POLICY_MEMBERS, resolveNoteTarget } from "./create-note.ts";
 import { createNotePrivacy, type JudgedCreate } from "./create-note-privacy.ts";
@@ -109,11 +110,14 @@ export function writeBatchPrivacy(
   return operationPrivacy(vault, {
     content: [callerInput({ operations, requestId: requestId ?? null }, BATCH_INPUT_OPAQUE)],
     inherit: [
-      () =>
-        operations.some((op) => {
+      () => {
+        // One for the batch: notes of one folder ask about it once.
+        const ofSkill = insideWithheldSkill(vault);
+        return operations.some((op) => {
           const verdict = operationVerdict(
             vault,
             op as JudgedOperation,
+            ofSkill,
             readable,
             platformDirsEnv,
             configPath,
@@ -121,7 +125,8 @@ export function writeBatchPrivacy(
             memo,
           );
           return typeof verdict === "function" ? verdict() : verdict;
-        }),
+        });
+      },
     ],
   });
 }
@@ -129,6 +134,7 @@ export function writeBatchPrivacy(
 function operationVerdict(
   vault: string,
   op: JudgedOperation,
+  ofSkill: (file: string) => boolean,
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
@@ -141,17 +147,26 @@ function operationVerdict(
     case "append_log_line":
       return brainNotePrivacy(vault, op.input);
     case "create_note":
-      return createNotePrivacy(vault, op);
+      return createNotePrivacy(vault, op, ofSkill);
     case "update_note":
       return operationPrivacy(vault, {
         target: () =>
-          pageIsPrivate(vault, op.path, platformDirsEnv, configPath, policy, memo) ||
-          isPrivateFrontmatter(op.frontmatter ?? {}),
+          pageIsPrivate(
+            vault,
+            op.path,
+            ofSkill,
+            platformDirsEnv,
+            configPath,
+            policy,
+            memo,
+            op.frontmatter,
+          ),
         content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
       });
     case "append_note":
       return operationPrivacy(vault, {
-        target: () => pageIsPrivate(vault, op.path, platformDirsEnv, configPath, policy, memo),
+        target: () =>
+          pageIsPrivate(vault, op.path, ofSkill, platformDirsEnv, configPath, policy, memo),
         content: [text({ content: op.content })],
       });
     default:
@@ -163,14 +178,19 @@ function text(value: unknown): JudgedContent {
   return { value };
 }
 
-/** A page that cannot be resolved, found or read counts as private. */
+/**
+ * A page that cannot be resolved, found or read counts as private. `merged` are
+ * the fields an update puts over those of the page, judged with them.
+ */
 function pageIsPrivate(
   vault: string,
   path: string,
+  ofSkill: (file: string) => boolean,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
   policy: NoteTargetPolicy,
   memo?: PolicyReadMemo,
+  merged?: Readonly<Record<string, unknown>>,
 ): boolean {
   let abs: string;
   try {
@@ -178,5 +198,6 @@ function pageIsPrivate(
   } catch {
     return true;
   }
-  return !existsSync(abs) || isPrivatePageFile(abs);
+  if (!existsSync(abs) || isPrivatePageFile(abs, vault, ofSkill)) return true;
+  return merged !== undefined && fieldsReserve(vault, { ...parseFrontmatter(abs)[0], ...merged });
 }

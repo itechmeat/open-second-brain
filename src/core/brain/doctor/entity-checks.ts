@@ -151,7 +151,7 @@ export function personVariantCollisionMessage(a: BrainEntity, b: BrainEntity): s
  */
 function derivedVariantCollisionMessages(
   derivedIndex: PersonDerivedIndex,
-  policy: Pick<DoctorPolicy, "isPersonCategory">,
+  policy: Pick<DoctorPolicy, "heldApart" | "isPersonCategory">,
   keep: ((path: string) => boolean) | undefined,
 ): string[] {
   const seenPairs = new Set<string>();
@@ -166,6 +166,7 @@ function derivedVariantCollisionMessages(
       for (const claimant of claimants.declared) {
         if (deriver.id === claimant.id) continue;
         if (!policy.isPersonCategory(claimant.category)) continue;
+        if (policy.heldApart(deriver, claimant)) continue;
         if (keep !== undefined && !(keep(deriver.path) && keep(claimant.path))) continue;
         const pairKey = [deriver.id, claimant.id].toSorted().join("\u0000");
         if (seenPairs.has(pairKey)) continue;

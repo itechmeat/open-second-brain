@@ -139,7 +139,7 @@ Brain verbs (observing memory):
   scan-inline         Capture @o2b markers from folders listed under the notes.read_paths brain setting
   scan-citations      Promote inline [Source: <name>, YYYY-MM-DD] markers to dated provenance events
   import-session      Replay signals from a registered agent session .jsonl (or directory)
-  entity              Canonical entity registry: set, get, list, relate, archive, prune, lexicon, merge
+  entity              Canonical entity registry: set, get, list, relate, archive, distinct, prune, lexicon, merge
   session-hook        Capture one runtime hook payload from stdin (internal hook bridge)
   import-claude-memory  Import metadata.type:feedback MEMORY entries as confirmed preferences
   page-dedup          Detect (and optionally merge) near-duplicate vault pages
@@ -1074,12 +1074,16 @@ export const VERB_HELP: Record<string, string> = {
     "Default is --dry-run; --apply requires --yes and --approval-digest in\n" +
     "non-interactive mode.\n",
   entity:
-    "usage: o2b brain entity <set|get|list|relate|archive|prune|lexicon|merge> [args]\n" +
+    "usage: o2b brain entity <set|get|list|relate|archive|distinct|prune|lexicon|merge> [args]\n" +
     "  set <category> <name> [--alias <a>]... [--body <md>] [--confidence <c>] [--json]\n" +
     "  get <name-or-alias> [--category <c>] [--json]      exit 2 when not found\n" +
     "  list [--category <c>] [--status active|archived] [--json]\n" +
     "  relate <from> <relation> <to> [--from-category <c>] [--to-category <c>] [--json]\n" +
     "  archive <name-or-alias> [--restore] [--category <c>] [--json]\n" +
+    "  distinct <a> <b> [--undo] [--json]                 record that two entities (ids, names or\n" +
+    "                                                     aliases) are not the same: no scan names\n" +
+    "                                                     the pair again and no merge folds it, not\n" +
+    "                                                     with --force either; --undo takes it back\n" +
     "  prune [--confirm] [--include-advisory] [--json]    dry-run default; snapshot before removal;\n" +
     "                                                     advisory verdicts need the opt-in\n" +
     "  lexicon rebuild [--apply] [--json]                 dry-run default; writes only the\n" +
@@ -1173,8 +1177,8 @@ export const VERB_HELP: Record<string, string> = {
     "name; --all on its own does the same.\n",
   merge:
     "usage: o2b brain merge <keep-pref-id> <drop-pref-id>\n" +
-    "                       [--dry-run] [--force] [--vault <path>] [--json]\n" +
-    "                       [--agent <name>]\n" +
+    "                       [--dry-run] [--force] [--drop-details]\n" +
+    "                       [--vault <path>] [--json] [--agent <name>]\n" +
     "Merge two near-duplicate preferences. <keep> retains identity and\n" +
     "principle; <drop> retires with reason 'merged-into' and a\n" +
     "superseded_by wikilink to <keep>. <keep> picks up the sorted-dedup\n" +
@@ -1183,7 +1187,11 @@ export const VERB_HELP: Record<string, string> = {
     "dream pass — not by merge itself.\n" +
     "--dry-run prints the plan and writes nothing.\n" +
     "--force skips the interactive prompt but does NOT bypass invariant\n" +
-    "guards (topic/scope mismatch, pin parity).\n",
+    "guards (topic/scope mismatch, pin parity).\n" +
+    "A merge is refused, and names what is missing, when <drop> holds a\n" +
+    "number, a date in digits or a name of two or more capitalised words\n" +
+    "that <keep> does not. Put it into <keep> first, or pass\n" +
+    "--drop-details to leave it out; --force alone does not.\n",
   export:
     "usage: o2b brain export --format json|llms-txt|transcripts-jsonl\n" +
     "                         [--vault <path>] [--out <path>] [--force]\n" +

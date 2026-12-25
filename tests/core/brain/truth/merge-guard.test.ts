@@ -308,6 +308,7 @@ describe("mergePreferences integration", () => {
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       bypassEntityGuard: true,
+      dropDetails: true,
       dryRun: true,
       configPath: defaultConfigPath(),
     });

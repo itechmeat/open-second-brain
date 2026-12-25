@@ -77,6 +77,7 @@ import {
   type DeclaredSkillProposalResult,
 } from "./skill-proposals.ts";
 import { assertCreateMatchAtReach, LaneEntryWithheldError } from "../store/lane-reach-guard.ts";
+import { inheritedVisibility } from "../store/private-page.ts";
 import { BRAIN_CONFIDENCE, readConfidence, type PageConfidence } from "../brain/types.ts";
 import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 
@@ -417,14 +418,15 @@ export function commitSkillPageDraft(
     triggers: draft.triggers,
     body: draft.body,
     sourceRefs: [`[[${rel}]]`],
-    visibility: pageDraftVisibility(abs),
+    visibility: pageDraftVisibility(vault, abs),
     now: opts.now,
   });
 }
 
 /** The visibility a draft made from the page at `abs` inherits; `private` when it cannot be told. */
-function pageDraftVisibility(abs: string): ReadonlyArray<string> {
-  return remoteDenyVisibilityTokens(parseFrontmatterText(readFileSync(abs, "utf8"))[0]);
+function pageDraftVisibility(vault: string, abs: string): ReadonlyArray<string> {
+  const own = remoteDenyVisibilityTokens(parseFrontmatterText(readFileSync(abs, "utf8"))[0]);
+  return inheritedVisibility(abs, vault, own);
 }
 
 // ----- Internals ------------------------------------------------------------

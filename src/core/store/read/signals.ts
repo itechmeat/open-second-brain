@@ -31,7 +31,7 @@ import {
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
 } from "../../brain/path-constants.ts";
-import { parseFrontmatterText } from "../../vault.ts";
+import { insideWithheldSkill, parseFrontmatterText } from "../../vault.ts";
 import { LIVE_SIGNAL_STATES, type SignalLifecycle } from "../fold-signals.ts";
 import { isPrivatePageFile } from "../private-page.ts";
 import { readSource, type ReadContext } from "./read-context.ts";
@@ -124,6 +124,7 @@ function legacyIn(vault: string, rel: string, state: SignalLifecycle): SignalEnt
     return [];
   }
   const out: SignalEntry[] = [];
+  const ofSkill = insideWithheldSkill(vault);
   for (const name of names) {
     const path = join(dir, name);
     let text: string;
@@ -142,7 +143,7 @@ function legacyIn(vault: string, rel: string, state: SignalLifecycle): SignalEnt
       state,
       frontmatter: { ...frontmatter },
       raw: rawOf(body),
-      private: isPrivatePageFile(path),
+      private: isPrivatePageFile(path, vault, ofSkill),
     });
   }
   return out;

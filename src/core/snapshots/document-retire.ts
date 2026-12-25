@@ -394,7 +394,7 @@ function retireOneCopy(
   }
   // The rewritten links would name a private page on open ones, and the open
   // page would be gone: the refusal `page-dedup` gives the same pair.
-  if (isPrivatePageFile(join(vault, copy.canonical)) && !isPrivatePageFile(abs)) {
+  if (isPrivatePageFile(join(vault, copy.canonical), vault) && !isPrivatePageFile(abs, vault)) {
     throw new Error(
       `retirement refused, the copy stays in place, because ${copy.canonical} is private and ` +
         `${copy.path} is not: mark ${copy.path} \`visibility: private\` as well, ` +

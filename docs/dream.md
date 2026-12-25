@@ -448,6 +448,30 @@ Every text answer is kept with its author. The shared setting
    [yours alone](cli-reference.md#the-owners-commands); at your own
    terminal they run without `--as-owner` too.
 
+Right before an accepted rollup summary is written, the pass reads again
+what it was written from. Answers about the board and the topics are checked
+by their own steps, which are not part of the count below.
+
+1. A source that was removed or retired since is gone from the input. The
+   answer is not written, its item is closed, and an item over the sources
+   that are left waits instead. With no source left the item is cancelled.
+2. A source that became private makes the note private. A machine that does
+   not hold the private part of the store cancels the item and writes nothing.
+3. While a part of the store cannot be read, or has not arrived, the
+   answer waits for the next pass.
+
+A summary over summaries leaves out a lower one that was closed without a
+result. The pass reports how many answers it left out: `left out` on its
+`model_work` line, `model_work.skipped` in its JSON. Three limits stand:
+
+1. The input is the set of the sources, so a rule whose words changed does
+   not ask for its summary again.
+2. A source removed between the reading and the write is not seen by that
+   pass.
+3. When a pass was stopped after it wrote a note and before it recorded
+   that, and the source is removed before the next pass, the item is closed
+   and the note stays.
+
 ## The board
 
 A pass keeps this machine's task board (`o2b brain board`) after topic

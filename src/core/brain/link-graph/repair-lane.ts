@@ -335,7 +335,7 @@ export function runRepairLane(
   const isPrivatePage = (abs: string): boolean => {
     const known = privateByPath.get(abs);
     if (known !== undefined) return known;
-    const judged = isPrivatePageFile(abs);
+    const judged = isPrivatePageFile(abs, vault);
     privateByPath.set(abs, judged);
     return judged;
   };

@@ -31,6 +31,7 @@ The declaration omits `forbidExternal`: the module starts no program itself, but
 ## Known limits
 
 - Two devices can pass the live gate at the same time after a forced take, after two claims that are longer in transit than one look, and when a role is given to the first of two requests while the second is in transit. The witness traces are kept in `verification/dream-owner/traces/` and named in `verification/dream-owner/invariants.md`.
+- An accepted answer is written over a source that is removed between the last read of its input and its write; the witness is `verification/dream-queue/traces/removed-behind-the-recheck.json`. A note stays when its pass stopped before the record and the source is removed before the next pass; `verification/dream-queue/traces/stopped-after-the-note-then-removed.json`.
 - A pass on a brain without a store that stops between its last write and its log leaves the change in the run journal only.
 
 ## Exceptions
