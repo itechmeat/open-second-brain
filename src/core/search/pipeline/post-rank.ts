@@ -55,7 +55,7 @@ import {
   storedMemoryPageText,
 } from "../../sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
-import { notesBefore } from "../cards.ts";
+import { holdsPrivate, type HitDetailsContext, notesBefore } from "../cards.ts";
 import { applyStructuredExclusions } from "../structured-lanes.ts";
 import { SEARCH_TRUST_GATE_MODE } from "../trust-gate-mode.ts";
 import type { RangeFilterOutcome } from "./event-time.ts";
@@ -551,7 +551,9 @@ function applyCorrectionCoupling(
  * What a search says about the pages its date range met outside the results:
  * the warnings, and the notes from before `sinceMs`. The range is applied
  * before the caller's own filters, so nothing here names a page until they
- * admit it.
+ * admit it. For a caller below local reach no warning names a page with a
+ * private region: the date it speaks of may stand in there alone, and moving
+ * the range would tell it.
  *
  * A note passes what a result passes. A page that names a successor is a
  * result only beside that successor, which a list of pointers cannot give,
@@ -578,8 +580,16 @@ export function admitOutsideRange(
   const ctx: FilterContext = { vault, store, frontmatterCache, snapshot: operations };
   const refs = admitIndexRefs([...pages.values()], resolvePoolFilters(opts), ctx);
   const admitted = new Set(refs.map((page) => page.documentId));
+  const details: HitDetailsContext = {
+    store,
+    config,
+    frontmatterCache,
+    query: input.query,
+    transportReach: opts.transportReach,
+    nowMs: input.nowMs,
+  };
   const warnings = input.filtered.warnings
-    .filter((w) => admitted.has(w.page.documentId))
+    .filter(({ page }) => admitted.has(page.documentId) && !holdsPrivate(page, details))
     .map((w) => w.text);
   if (sinceMs === null) return { warnings, beforeWindow: [] };
 
@@ -601,15 +611,7 @@ export function admitOutsideRange(
     const refusedPaths = new Set(refused.map((refusal) => refusal.path));
     rows = rows.filter((row) => !refusedPaths.has(row.path));
   }
-  const beforeWindow = notesBefore(rows, sinceMs, {
-    store,
-    config,
-    frontmatterCache,
-    query: input.query,
-    transportReach: opts.transportReach,
-    nowMs: input.nowMs,
-  });
-  return { warnings, beforeWindow };
+  return { warnings, beforeWindow: notesBefore(rows, sinceMs, details) };
 }
 
 export async function applyPostRankPhases(input: PostRankInput): Promise<PostRankOutcome> {

@@ -410,7 +410,7 @@ export function notesBefore(
     if (dated !== null) notes.push(Object.freeze({ path, title, ...dated }));
   }
   // The text of a note is read here, so only of the ones in question.
-  return newestNotes(notes, ({ path }) => !readNote(rowOf.get(path)!, ctx).note.holdsPrivate);
+  return newestNotes(notes, ({ path }) => !holdsPrivate(rowOf.get(path)!, ctx));
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -487,6 +487,11 @@ interface NoteOfHit extends StoredNote {
 function noteOfHit(chunk: HydratedChunk, ctx: HitDetailsContext): NoteOfHit {
   const { note, chunkIds } = readNote(chunk, ctx);
   return { ...note, chunkIds, dates: hitDates(datesInput(chunk, note.holdsPrivate, ctx)) };
+}
+
+/** Whether the caller of the search has to be kept from a private region of the note of `chunk`. */
+export function holdsPrivate(chunk: HydratedChunk, ctx: HitDetailsContext): boolean {
+  return readNote(chunk, ctx).note.holdsPrivate;
 }
 
 /** The note of `chunk` as the caller of the search may see it. */

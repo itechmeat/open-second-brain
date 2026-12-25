@@ -5307,8 +5307,8 @@ format characters), when it contains NUL, or when it exceeds the cap.
   before it, newest first: `path`, `title`, `date`, `source` and, over
   several vaults, `origin`. They are no results and change none, and the key
   is absent when there is none. Below local reach a page with a private
-  region is not listed. The list and the warnings of a dated search name only
-  pages the caller may read.
+  region is not listed, and no warning about the range names it. The list and
+  the warnings of a dated search name only pages the caller may read.
 - A query of 500 characters or more, or one longer than the effective
   embedding input window, is embedded by its last question, else by its last
   sentence, else by its end, while the keyword lane uses the whole query.

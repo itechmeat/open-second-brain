@@ -192,6 +192,20 @@ test("for a caller on another machine a page with a private region is not named"
   }
 });
 
+test("for a caller on another machine no warning names a page with a private region", async () => {
+  // Both leave the results by a date in the text. Moving the range would tell the private one.
+  note("date.md", "", "two. <private>On 2026-03-03.</private>", INSIDE);
+  note("open.md", "", "three. On 2026-03-04", INSIDE);
+  await indexVault(config());
+  const named = async (transportReach?: "local" | "remote") => {
+    const { warnings } = await ask({ ...IN_APRIL, transportReach });
+    return ["date.md", "open.md"].filter((page) => warnings.some((w) => w.includes(page)));
+  };
+  expect(await named("local")).toEqual(["date.md", "open.md"]);
+  expect(await named("remote")).toEqual(["open.md"]);
+  expect(await named()).toEqual(["open.md"]);
+});
+
 test("a page of the exact-state folder, in an index of an older version, is not named", async () => {
   note("state.md", "", "nine on 2026-03-15", EARLIER);
   note("unclear.md", "valid_until: some day", "eight", EARLIER);
